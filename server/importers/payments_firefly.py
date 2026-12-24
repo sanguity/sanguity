@@ -35,7 +35,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
-from ._claims import hkey
+from ._claims import currency_said, hkey
 from .common import MAX_MONEY, NotRead, says_a_date, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-firefly"
@@ -209,7 +209,7 @@ def parse(files, choose=None, hints=()):
     out = {"data": data, "warnings": warn.list(), "choices": choices}
     if choose is None:
         return out
-    payments, left = [], collections.Counter()
+    payments, left, currencies = [], collections.Counter(), set()
     for r in read:
         if not r["ok"]:
             continue
@@ -228,6 +228,9 @@ def parse(files, choose=None, hints=()):
             p = _payment(r)
             if p:
                 payments.append(p)
+                currencies.add(r["row"].get("currency_code", "").strip().upper()[:3])
+    if said := currency_said(currencies):
+        out["warnings"] = [*out["warnings"], said]
     payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
     data["outOfPocket"]["payments"] = payments
     out["choice"] = pay.applied(choose, read=len(read), kept=len(payments), left_out=[(left[w], w) for w in LEFT_OUT])

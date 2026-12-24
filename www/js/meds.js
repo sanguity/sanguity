@@ -207,13 +207,14 @@ function medChart(m, find) {
 /* a day's badge's month: "Nov", or "Nov ’25" in another year (as the Medications tab's rows, medications.js medRows) */
 const medBadgeMonth = ts => { const d = zdate(ts); return d.getFullYear() === zdate(Date.now()).getFullYear() ? d.toLocaleDateString(undefined, {month: "short"}) : ckMonth(ts); };
 /* (#1290) a list of dated ledger rows, as the Overview's Up next (.ov-row.up-row): rows [{ts, say, r, s, open}], the
-   day in a badge (seen, not said: r says the date), say the row's one button where it opens something (open), else
-   plain words; under it r, when, and s, the rest, where there is any */
+   day in a badge (seen, not said: r says the date, medDaySaid where the badge is all there is to see of it), say the
+   row's one button where it opens something (open), else plain words; under it r, when, and s, the rest, where there is any */
+const medDaySaid = ts => el("span", {class: "vh", text: fmtD(ts)});
 function medDayRows(cls, label, rows) {
   return el("ul", {class: "med-ledger " + cls, "aria-label": label}, rows.map(o => el("li", {class: "ov-row up-row" + (o.open ? "" : " still"), onclick: o.open},
-    el("span", {class: "up-date", "aria-hidden": "true"}, el("b", {text: zdate(o.ts).getDate()}), el("small", {text: medBadgeMonth(o.ts)})),
+    el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(o.ts, medBadgeMonth(o.ts))),
     o.open ? el("button", {class: "cell-btn n", type: "button", text: o.say}) : el("span", {class: "n plain", text: o.say}),
-    el("span", {class: "r", text: o.r}), o.s ? el("span", {class: "s", text: o.s}) : null)));
+    el("span", {class: "r"}, o.r), o.s ? el("span", {class: "s", text: o.s}) : null)));
 }
 function openMedication(m) {
   if (drawerHeld(openMedication, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
@@ -234,18 +235,18 @@ function openMedication(m) {
     say: [s.title !== m.name && s.title, s.dose].filter(Boolean).join(" · ") || s.title || m.name, r: medSpanWhen(s), open: opens(s.ids?.[0]),   // (its name the drawer's, said once)
     s: [s.status, s.prescriber && "Prescribed by " + s.prescriber, ...(s.sources?.length ? s.sources : [...new Set((s.ids || []).map(id => importName(byId.get(id)?.imp)).filter(Boolean))])].filter(Boolean).join(" · ")}))));
   if (m.changes.length) body.append(el("div", {class: "sect", text: "Changes"}), medDayRows("medchanges", "Changes", m.changes.map(c => ({ts: dayTs(c.t),
-    say: `${c.from} → ${c.to}`, r: fmtD(dayTs(c.t)), open: opens(c.id)}))));
+    say: `${c.from} → ${c.to}`, r: medDaySaid(dayTs(c.t)), open: opens(c.id)}))));
+  body.append(...medReminderSection(m));   // its schedule, and its reminders through the calendar feed (#1094, #162)
+  body.append(...supplyPart(m));           // its supply as counted, and its own numbers (supply.js, refill 5, #1667)
   if (m.fills.length) {
-    // the drug's name only on a fill that names it otherwise (each fill on its own, so the others don't repeat it);
-    // the pharmacy only where it's given
+    // the newest first, under its schedule and supply, as they can be many; the drug's name only on a fill that names it
+    // otherwise (each fill on its own, so the others don't repeat it); the pharmacy only where it's given
     // (refill 1) a claim the insurer denied or replaced said as one, with no days' supply
     const other = f => f.title && f.title.toLowerCase() !== m.name.toLowerCase(),
       days = medFillSays;
-    body.append(el("div", {class: "sect", text: "Pharmacy fills"}), medDayRows("medfills", "Pharmacy fills", m.fills.map(f => ({ts: f.ts,
-      say: other(f) ? f.title : days(f) || "Filled", r: [fmtD(f.ts), other(f) && days(f)].filter(Boolean).join(" · "), s: f.pharmacy || "", open: opens(f.id)}))));
+    body.append(el("div", {class: "sect", text: "Pharmacy fills"}), medDayRows("medfills", "Pharmacy fills", [...m.fills].sort((a, b) => b.ts - a.ts).map(f => ({ts: f.ts,
+      say: other(f) ? f.title : days(f) || "Filled", r: [medDaySaid(f.ts), other(f) && days(f) ? " " + days(f) : null], s: f.pharmacy || "", open: opens(f.id)}))));
   }
-  body.append(...medReminderSection(m));   // its schedule, and its reminders through the calendar feed (#1094, #162)
-  body.append(...supplyPart(m));           // its supply as counted, and its own numbers (supply.js, refill 5, #1667)
   body.append(...medLogSection(m));        // the doses logged (medlog.js, #235)
   const notes = JOURNAL.filter(e => e.j.med && (m.own ? e.j.med === m.name : medKeyOf(e.j.med) === m.key));   // your own: by its name (#1091)
   if (notes.length) body.append(el("div", {class: "sect", text: "Journal entries linked to it"}),
@@ -540,7 +541,7 @@ function mrFields(r, start, msg, {zoneOf = false, blank = false} = {}) {
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();
   // (#1684) the zone by its place ("New York time", dates.js zonePlace); UTC only because none is set (none read, or the
   // browser's own, which the first sign-in sets: settings.js atDefault's "at its default") said so, with where to set it
-  const toSet = () => el("a", {href: "settings.html#sec-dates", text: "Settings → Display"});
+  const toSet = () => el("a", {href: "settings.html#sec-dates", text: "Settings → You → Display"});
   const zoneSaid = zoneOf && r.tz ? [`Times are in ${zonePlace(zone)}, the time zone it was set in.`]
     : zonePlace(zone) === "UTC" && (!DATES.zone || DATES.zone === browserZone())
       ? ["Times are in UTC, as no time zone is set. Set your time zone in ", toSet(), "."]

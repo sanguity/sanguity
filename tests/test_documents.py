@@ -239,12 +239,73 @@ class DetailsForm(unittest.TestCase):
         from pagejs import NODES, page_js
         return page_js("(async () => {" + DETAILS + body + "})()", ["doc-details.js"], NODES + DETAILS_PAGE)
 
+    def test_mark_filed_offers_its_undo(self):
+        got = self.page("""const waits = docDetailsPart({...e, doc: {kind: "letter", tags: [], filed: false}}, {type: "file", url: "documents/AAA"}).part[0], out = [];
+          docUndoToast = (...a) => out.push(a); ANSWERS = [[200, {records: {}, undo: "u.1"}]]; waits.querySelector("#docFile").fire("click"); await settle(); return [out, SENT];""")
+        self.assertEqual(got, [[["Filed.", "u.1", 1]], [["details", {"filed": True}]]])
+
+    def test_a_note_changed_since_is_shown_and_saved_over_only_when_asked_again(self):
+        got = self.page("""ANSWERS = [[409, {detail: "Changed.", now: {note: "Ask Dr Lee"}}]]; f("#docNote").value = "Copy sent";
+          await press("Save"); const said = SAID, there = f("#docNote").value; await press("Save"); return [said, there, SENT, AFTER];""")
+        self.assertEqual(got, ["Someone else changed this since you opened it. Note now says “Ask Dr Lee”. What you typed is still here: press Save again to save yours instead.",
+                               "Copy sent", [["details", {"note": "Copy sent", "was": {"note": "Old"}}], ["details", {"note": "Copy sent", "was": {"note": "Ask Dr Lee"}}]], 1])
+
+    def test_a_legal_kind_that_goes_with_its_kind_is_asked_about_when_changed_since(self):
+        got = self.page("""DOC_KINDS.key = "Key document"; KEYDOC.polst = "POLST";
+          const key = docDetailsPart({...e, doc: {kind: "key", keyKind: "polst", tags: []}}, {type: "file", url: "documents/AAA"}).part[0];
+          for (const x of [key, ...key.all(() => true)]) x.isConnected = true;
+          const go = async t => { key.all(c => c.tag === "button" && c.textContent === t).at(-1).fire("click"); await settle(); };
+          await go("Edit"); key.querySelector("#docKind").value = "letter"; ANSWERS = [[409, {detail: "Changed.", now: {keyKind: "poa"}}]];
+          await go("Save"); const said = SAID; await go("Save"); return [said.split(". What")[0], SENT];""")
+        self.assertEqual(got, ["Someone else changed this since you opened it. Legal kind now says “Power of attorney”",
+                               [["details", {"kind": "letter", "keyKind": "", "was": {"kind": "key", "keyKind": k}}] for k in ("polst", "poa")]])
+
     def test_a_tag_typed_but_not_added_is_added_by_save(self):
         got = self.page("""ANSWERS = [[201, {tag: {id: 7, name: "School", colour: 1}}]]; await press("+ Tag"); f("#docNewTag").value = "School"; await press("Save"); return SENT;""")
         self.assertEqual(got, [["doc-tags", {"name": "School", "colour": 1}], ["details", {"add_tags": [7]}]])
         got = self.page("""ANSWERS = [[409, {detail: "There's a tag of that name already."}]]; await press("+ Tag"); f("#docNewTag").value = "Clinic"; f("#docNote").value = "New";
           await press("Save"); return [SENT.length, SAID, f("#docNewTag").value, AFTER];""")
         self.assertEqual(got, [1, "There's a tag of that name already.", "Clinic", 0], "refused: nothing saved, said, the words still there")
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class SeveralAtOnce(unittest.TestCase):
+    """www/js/doc-bulk.js and documents.js: a change's Undo in its toast (docUndoToast)"""
+
+    PRE = AGAIN_PAGE + """ var TOASTS = [], SENT = [], ANSWERS = [], STORED = 0, announce = t => { TOASTS.push(["said", t]); }, noServer = () => "no server", signedOutToast = () => TOASTS.push(["signed out"]),
+      toast = (t, o = {}) => { TOASTS.push([t, o.action || null]); LAST = o.onAction; return {close: () => { CLOSED.push(t); }}; }, CLOSED = [], LAST = null, storeRecords = () => { STORED++; }, sayIn = () => {};
+      api = async (p, o) => { if (o?.method) SENT.push([p, JSON.parse(o.body)]); const [status, body] = o?.method ? ANSWERS.shift() : [200, {docs: []}]; if (!status) throw new Error("down");
+        return {ok: status < 400, status, json: async () => body}; };"""
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        return page_js("(async () => { DATA = {events: [{id: 1}], details: {}}; const settle = async () => { for (let i = 0; i < 100; i++) await null; }; " + body + "})()",
+                       ["dates.js", "documents.js", "doc-bulk.js"], self.PRE)
+
+    def test_a_bulk_change_offers_its_undo(self):
+        got = self.page("""docUI = {wrap: {isConnected: false}}; docBulkUI = {bar: {setAttribute() {}, removeAttribute() {}}}; docSel.add("A"); docSel.add("B");
+          ANSWERS = [[200, {changed: 2, missing: [], undo: "u.1", records: {}}], [0], [400, {detail: "Not this one."}], [401, {}], [200, {restored: 1, kept: 1, records: {}}]];
+          await docBulkSend({kind: "letter"}); const undo = LAST, out = []; for (let i = 0; i < 4; i++) { PROFILE = {id: i < 3 ? 1 : 2}; out.push(await undo() === false); }
+          return [SENT, TOASTS, out, STORED];""")
+        self.assertEqual(got[0], [["profiles/1/documents/bulk", {"docs": ["A", "B"], "kind": "letter"}]] + [["profiles/1/documents/bulk", {"undo": "u.1"}]] * 4)
+        self.assertEqual(got[1], [["Changed 2 documents.", "Undo"], ["no server", None], ["Not this one.", None], ["signed out"],
+                                  ["Undone: 1 document back as it was. 1 document changed since was left as it is.", None]])
+        self.assertEqual(got[2:], [[True, True, True, False], 1], "it stays to press again until done; another profile shown by then isn't given these records")
+
+    def test_a_new_undo_takes_the_place_of_the_one_before(self):
+        self.assertEqual(self.page("""docUndoToast("One.", "u.1", 1); docUndoToast("Two.", "u.2", 1); return [TOASTS, CLOSED];"""),
+                         [[["One.", "Undo"], ["Two.", "Undo"]], ["One."]])
+
+    def test_the_tab_says_its_name_once(self):
+        got = self.page("""let head; tabHead = (...a) => { head = a; }; OFFLINE = {on: true}; $ = () => ({replaceChildren() {}}); renderDocuments(); return head;""")
+        self.assertEqual(got, [], "the bar over it has the name already")
+
+    def test_select_all_shown(self):
+        got = self.page("""const box = d => ({checked: false, dataset: {doc: d}}), boxes = [box("A"), box("B")]; docUI = {list: {querySelectorAll: () => boxes}};
+          docBulkDraw = () => {}; docSel.add("Z"); docPickShown(); const with_ = [[...docSel], boxes.map(b => b.checked), TOASTS.length];
+          docSel.clear(); docPickShown(); return [with_, [...docSel], TOASTS];""")
+        self.assertEqual(got, [[["Z", "A", "B"], [True, True], 0], ["A", "B"], [["said", "2 selected"]]], "those in the list, with one chosen before")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
@@ -265,6 +326,20 @@ class AskedAgain(unittest.TestCase):
           docLoad(); await settle();
           return {first, second, back, kept: ASKED};""")
         self.assertEqual(got, {"first": [1, 1, True], "second": [2, 2, True], "back": [3, 3, True], "kept": 3})
+
+    def test_from_the_import_is_said_of_an_imports_records_alone(self):
+        from pagejs import page_js
+        got = page_js("""(async () => {""" + AGAIN + """
+          DATA.imports = {1: {origin: "upload", format: "fhir"}, 2: {origin: "manual", format: "documents"}, 3: {origin: "manual", format: "manual"}};
+          [1, 2, 3].forEach(n => byId.set(n, {id: n, imp: n, title: "R" + n, ts: 0, k: "document"}));
+          DATA.oop = {bills: [{id: 4, provider: "Clinic", service: "2026-05-01"}]};
+          const marked = links => { docList = {pid: 1, docs: [{doc: "AAA", events: [1], links}]};
+            return [docLinksPart({id: 9}, {type: "file", url: "documents/AAA"}), recDocsPart(links[0])].map(p => shown(p.part[0]).includes("From the import")); };
+          return [[{type: "event", id: 1, from: "import"}], [{type: "event", id: 2, from: "import"}], [{type: "event", id: 3, from: "import"}], [{type: "event", id: 1}],
+            [{type: "bill", id: 4, from: "import"}]].map((ls, i) => marked(ls.map(x => ({h: "h" + i, ...x}))));
+        })()""", ["dates.js", "sources.js", "documents.js", "doc-links.js"], AGAIN_PAGE + " var kindIcon = () => null, KIND_LABEL = {};")
+        self.assertEqual(got, [[True, True], [False, False], [False, False], [False, False], [False, False]],
+                         "an import's record; one added on Documents; results typed in from it; a person's own link; a typed bill")
 
     def test_a_drawer_asks_again_once_and_says_what_came(self):
         for part, failed, there in (

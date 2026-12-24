@@ -501,7 +501,7 @@ function prepAfterRows() {
   const before = card.querySelector(":scope > a.btn"), today = zToday();
   const row = (cls, data, d, text, open) => { const z = zdate(dayTs(d));
     card.insertBefore(el("div", {class: `ov-row up-row ${cls}`, ...data, ...pressable(ev => openFrom(ev.currentTarget, open))},
-      el("span", {class: "up-date", "aria-hidden": "true"}, el("small", {text: z.toLocaleDateString(undefined, {month: "short"})}), el("b", {text: z.getDate()})),
+      el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(z)),
       el("span", {class: "n", text})), before); };
   for (const p of prepMissingDue(PREP.view, today)) row("up-missing", {"data-missing": p.id}, prepApptDay(p.appt), prepMissingLine(p), () => prepMissingOpen(p.id));
   for (const {p, d, n} of prepAfterDue(PREP.view, today)) row("up-after", {"data-after": p.id}, d, prepAfterLine(p, n), () => prepAfterOpen(p.id));

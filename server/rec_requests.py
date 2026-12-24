@@ -185,6 +185,15 @@ def listing(db, pid, raw=False):
     return [_shown(r, b, imports) for r, b in rows]
 
 
+def received_by(db, pid):
+    """{import id: how many requests linked to it are marked received}: what undoing that import leaves as it is"""
+    n = {}
+    for r, b in _rows(db, pid):
+        if r["import_id"] is not None and b["status"] == "received":
+            n[r["import_id"]] = n.get(r["import_id"], 0) + 1
+    return n
+
+
 def get(db, pid, rid):
     r = db.execute("SELECT body, created_by, created_name, changed_by FROM records_requests WHERE id=? AND profile_id=?", (rid, pid)).fetchone()
     return _whose(r, json.loads(crypto.dec(r["body"]))) if r else None

@@ -30,7 +30,7 @@ function tlLaneEvents() {
   return by;
 }
 const tlStepsIn = () => STEPS.filter(([ts]) => ts + DAY >= state.from && ts <= state.to);
-const tlName = (c, narrow) => narrow ? c.label.replace(" & studies", "").replace(" & docs", "") : c.label;
+const tlName = (c, narrow) => narrow ? c.label.replace(" & studies", "").replace(" & docs", "").replace(" and chart notes", "") : c.label;
 /* a notification, a ring beside the recordings' dots (#182) */
 const tlHollow = e => e.k === "appt_msg" || e.k === "auto_msg" || e.k === "rhythm";
 /* marks within 6 px of a group's first, and drawn alike (a notification's ring isn't merged into a recording's dot):
@@ -384,7 +384,7 @@ function tlMore(n) {
   $("#tlMore")?.remove();
   while (L.at < L.days.length && L.n < n) {
     const d = L.days[L.at++], mon = d.key.slice(0, 7), z = zdate(d.ts);
-    if (mon !== L.mon) { L.mon = mon; frag.append(L.sec = el("section", {class: "tl-month"}, el("div", {class: "month", text: fmtMonth(d.ts)}))); }
+    if (mon !== L.mon) { L.mon = mon; frag.append(L.sec = el("section", {class: "tl-month"}, el("div", {class: "month", role: "heading", "aria-level": 4, text: fmtMonth(d.ts)}))); }
     const day = el("div", {class: "tl-day"}, el("span", {class: "dd", "aria-hidden": "true"}, el("b", {text: z.getDate()}), z.toLocaleDateString(undefined, {weekday: "short"})));
     for (const r of d.rows) day.append(...(Array.isArray(r) ? tlFold(r, d) : [tlRow(r)]));
     first ??= day.querySelector(".tl-row");

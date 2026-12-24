@@ -64,7 +64,7 @@ SECTIONS = [("allergies", "Allergies"), ("conditions", "Conditions"), ("out_of_r
             ("prep", "Questions and notes")]
 NOTICE = ("Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and "
           "out-of-range results are flagged against the reference range printed on each result's own report "
-          "(or, for a result whose report gives none, a range set in Settings, marked as such). "
+          "(or, for a result whose report gives none, a range set under Labs and ranges, marked as such). "
           "Your care team interprets them in context.")
 SETTINGS_NOTE = "(settings): a range from settings, set by you for results whose report gives none; not from the lab."
 MAX_QUESTIONS, MAX_QUESTION_TEXT, MAX_PICKED = 30, 4000, 20   # (MAX_QUESTION_TEXT: the bound on an old page's ignored questions)
@@ -855,7 +855,8 @@ def build(db, pid, uid, profile_name, opts):
     extra = []
     for sid, lbl, fn in EXTRA:
         if sid in wanted:
-            extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
+            with dated(out):
+                extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
     out["extra"] = extra
     if any(map(from_settings, out.get("out_of_range") or [])) or any(map(uses_settings, out.get("trends") or [])):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does

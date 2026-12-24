@@ -286,7 +286,7 @@
       node("p", {class: "howto"}, "Sanguity doesn't know these test names. Type or pick the series each belongs to, or leave it empty to keep it " +
         "separate; your choice is used for this profile's later imports from this source. ",
         about("matching lab names", "In a series, a result is charted with the same test from other labs. Only the series changes: each result keeps the " +
-        "name the lab gave it. A match made before can be changed here for this import; to change it for good, and to see every match: Profile, Labs and ranges, Lab name matches.")),
+        "name the lab gave it. A match made before can be changed here for this import; to change it for good, and to see every match: Profile → Labs and ranges → Lab name matches.")),
       node("table", {class: "data stack"},
         node("thead", {}, node("tr", {}, node("th", {scope: "col", text: "Name from the lab"}), node("th", {scope: "col", class: "num", text: "Results"}),
                                          node("th", {scope: "col", text: "Series"}))),
@@ -369,7 +369,7 @@
         "this profile's later imports too. " + (listed.every(unitNeeds) ? "" : listed.some(unitNeeds)
           ? "One left unchosen is kept as its own chart, unless it says to choose. " : "One left unchosen is kept as its own chart. "),
         about("tests in another unit", "Sanguity converts only by exact, fixed factors, never an estimate. Results in a unit with no such factor " +
-        "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources, Waiting for you.")),
+        "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources → Waiting for you.")),
       node("ul", {}, rows.map(r => r.li)));
     const picks = rs => Object.fromEntries(rs.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
     // (moved, labTable's: a question all of whose rows were filed elsewhere is neither asked nor answered)
@@ -457,7 +457,7 @@
   /* (#955) each record here this file updates in place, by name, with what it changes (the server's changed.items:
      [field, as it is, as it'd be]), and a box to leave it as it is ("x:" refs, sent with the duplicates kept) */
   const FIELD = {title: "name", sub: "summary", t: "date", end: "end", date: "date", status: "status", who: "who", where: "where",
-    dx: "diagnosis", instructions: "instructions", billed: "billed", paid: "plan paid", owe: "you owe", note: "note"};
+    dx: "diagnosis", instructions: "instructions", billed: "billed", paid: "paid by insurance", owe: "you owe", note: "note"};
   const fieldSaid = (f, v) => !v ? "none" : ["t", "end", "date"].includes(f) && /^\d{4}-\d{2}-\d{2}/.test(v) ? day(v.slice(0, 10)) : v;
   function changeChoices(j) {
     // the lab results it updates come first, then the records; and those left as they are, this file being the older,
@@ -593,6 +593,9 @@
     return n > 0 ? node("p", {class: "hint", text: `${plural(n, ["question or note for a visit was", "questions and notes for visits were"])
       } left out` + (most > 0 ? `: a profile keeps at most ${most.toLocaleString("en-US")} of them.` : ".")}) : null;
   }
+  // an export's plan years that overlap one here, left out: on its result
+  const plansLeftLine = r => (n => n > 0 ? node("p", {class: "hint", text: `${plural(n, ["plan year", "plan years"])} from the export left out, as ${
+    n === 1 ? "it overlaps one" : "they overlap ones"} this profile has: plan years can't overlap.`}) : null)((r || {}).costPlansLeft);
   // (#1899) an export's document links left out, said on a saved import's result and under a cancelled card's words
   function droppedLine(n) {
     if (!(n > 0)) return null;
@@ -817,7 +820,7 @@
   const CSV_REQUIRED = [["date", "the date"], ["test", "the test's name"], ["value", "the value"]];
   const joinAnd = xs => xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs.at(-1) : xs[0] || "";
   function typeInLink(pid, label) {
-    const a = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}#manual`, text: label});
+    const a = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}${document.getElementById("guideSteps") ? "&guide=records" : ""}#manual`, text: label});
     if (typeof SgSources !== "undefined" && SgSources.pid() === +pid) a.addEventListener("click", ev => {
       ev.preventDefault();
       SgSources.show("manual");
@@ -1250,6 +1253,7 @@
       j.import_id > 0 && (c.results || 0) > 0 ? flaggedLine(pid, j.import_id) : null,
       restoredLine(j.restored, true, !!j.takes_back, j.takes_back_meds),
       prepLeftLine(j.restored, j.prepMost),
+      plansLeftLine(j.restored),
       ...ownLine(j),
       droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,
@@ -1415,6 +1419,8 @@
       (!back.length ? "" : back.length === 1 && back[0][0] === 1 ? ` The ${back[0][1]} it brought goes too, unless it was changed since.`
        : ` The ${back.map(([k, one, many]) => plural(k, [one, many])).join(" and ")} it brought go too, but for any changed since.`) +
       (also ? ` The file of a later import had ${also} of these too: they go as well, and importing that file again brings them back.` : "") +
+      (!e.requests ? "" : e.requests === 1 ? " The records request linked to it stays marked received: change its status if you're still waiting for records."
+       : ` The ${e.requests} records requests linked to it stay marked received: change their status if you're still waiting for records.`) +
       ` This can't be reversed; you can ${typed ? "type them in" : "import the files"} again.`;
   }
   /* an import saved or undone, told to the page (#508) as document's "sg:imports", detail {pid, id, undone, wait(p),

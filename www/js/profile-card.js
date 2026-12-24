@@ -58,7 +58,8 @@ function profileDelete(p) {
     run: async typed => {
       const r = await fresh(() => call(`profiles/${p.id}`, "DELETE", {confirm_name: typed}), prove, `delete “${p.name}”`);
       forgetProfiles(id => id === p.id);   // what this browser kept of it (pwa.js, #936)
-      toast(`Deleted “${p.name}”.` + (r && r.unlinked_build ? " Its records came from the setup build, which won't be loaded into a profile again unless an admin asks for it." : ""));
+      toast(`Deleted “${p.name}”.` + (r && r.unlinked_build ? " Its records came from the setup build, which won't be loaded into a profile again unless an admin asks for it." : "")
+        + (ME.profiles.some(x => x.id !== p.id) ? " This page now shows another of your profiles." : ""));
       await profileGone();
     }}).node, prove];
 }

@@ -2452,5 +2452,40 @@ class Fhir(unittest.TestCase):
         self.assertEqual((m["spans"][0]["to"], m["stop"]), ("2024-03-01", "2024-03-01"))
 
 
+class Page(unittest.TestCase):
+    """The Medications tab and a medication's drawer as drawn, in node over a small document (tests/pagejs.py DOM_PAGE)."""
+    FILES = ["util.js", "dates.js", "util-app.js", "meds.js", "medications.js"]
+    PRE = """
+N.prototype.getBoundingClientRect = () => ({width: 0});
+var state = {preset: "all", from: 0, to: 0, cats: new Set()}, MILESTONES = [], PROFILE = {id: 1}, DOSES = [], JOURNAL = [], EVENTS = [], byId = new Map(), DAY = 864e5;
+var drawerHeld = () => false, BODY = new N("div"), drawer = new N("aside"); document.body.append(BODY, drawer);
+{ const v = new N("div"); v.id = "view-medications"; document.body.append(v); }
+$ = s => document.querySelector(s); var drawerHead = () => { BODY.replaceChildren(); return BODY; }, showDrawer = () => {}, renderTimeline = () => {}, drawerFacts = () => null, dosesOf = () => [];
+var ckSoloRO = {observe() {}}, ckSpanStrip = () => new N("i"), ckMonth = t => "M" + t, medMineSection = () => [], supplyPart = () => [el("div", {class: "sect", text: "Supply"})], medLogSection = () => [];
+var hideTip = () => {}, ckK = () => 1, doseCounts = () => ({}), canEdit = () => false, shownTabs = () => [], tabHead = () => {}, todayDoses = () => null, supplyCard = () => null, supplyEst = () => null, supplyCurrentSays = () => "", medAddBtn = () => null, medHiddenCard = () => null, importName = () => "";
+"""
+
+    def run_js(self, expr, m):
+        from pagejs import DOM_PAGE, page_js
+        return page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), drawMedLane = () => {{}}, {expr}", self.FILES, DOM_PAGE + self.PRE)
+
+    M = {"name": "Fictorin", "key": "fictorin", "rxnorm": [], "changes": [], "start": "2025-01-05", "stop": None,
+         "spans": [{"from": "2025-01-05", "to": None, "open": True, "stopped": False, "dose": "", "title": "Fictorin", "status": "active", "sources": ["A"], "ids": [1], "lead": True}],
+         "fills": [{"t": "2025-01-06", "id": 2, "title": "Fictorin", "pharmacy": "", "supply": 30}, {"t": "2025-02-07", "id": 3, "title": "Fictorin 5 mg", "pharmacy": "", "supply": 60}]}
+
+    def test_the_drawer_lists_the_newest_fill_first_its_date_seen_once(self):
+        rows, heads = self.run_js("""openMedication(MEDS[0]), [BODY.querySelectorAll("ul.medfills > li").map(li => { const r = li.querySelector(".r");
+            return [li.querySelector(".n").textContent, r.querySelector(".vh").textContent, r.childNodes.filter(n => n.nodeType === 3).map(n => n.textContent).join("")]; }),
+            BODY.querySelectorAll(".sect").map(x => x.textContent)]""", self.M)
+        self.assertEqual([[r[0], r[2]] for r in rows], [["Fictorin 5 mg", " 60 days\u2019 supply"], ["30 days\u2019 supply", ""]])
+        self.assertTrue(all("2025" in r[1] for r in rows), rows)
+        self.assertLess(heads.index("Supply"), heads.index("Pharmacy fills"))
+
+    def test_the_six_months_strips_have_a_key(self):
+        said = self.run_js("""renderMedications(), $("#medCurrent .about-words").textContent""", self.M)
+        for words in ("bar for each listing", "triangle under it for each pharmacy fill", "each dose logged, shorter for one skipped"):
+            self.assertIn(words, said)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
    (GET profiles/<id>/activity) on the Sharing page, under Activity (#168); the install's account events (GET activity)
    in Settings' Install (#991). Uses the page's own call() and when() (sharing.js, settings.js). */
 "use strict";
-const KIND_NAME = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
+const KIND_NAME = {visit: "Visits", contact: "Calls and chart notes", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
   message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};   // #237
 /* a server setting's value in the install log (#1006): on or off, a list, a number or some text */
 const setVal = v => v === true ? "on" : v === false ? "off" : Array.isArray(v) ? (v.length ? v.join(", ") : "none")
@@ -64,6 +64,7 @@ const WHAT = {
       "hsa" in d && (d.hsa ? ` as paid with an ${d.hsa}` : d.hsa === "" ? " as paid with neither an HSA nor an FSA" : " to be tagged from what it says"),
       "claim" in d && ({claim: " as paying a claim", none: " as paying no claim"}[d.claim] || " to be matched again"),
       "same" in d && (d.same === false ? " as a payment of its own" : d.same === true ? " as the same payment as another" : " to be checked for duplicates again")].filter(Boolean).join(",") :
+    d.action === "not_same_visit" && d.of === "payment" ? (d.undone ? "undid saying" : "said") + ` a payment didn't pay part of “${d.title || "a claim"}”` :
     d.action === "not_same_visit" ? (d.undone ? "undid saying" : "said") + ` two records titled “${d.title || "a visit"}” from different sources aren't the same` :   // needs-a-look 3 (#1671)
     d.action === "unit" ? (d.undone ? `asked again about results of “${d.title || "a test"}” in ${d.unit || "another unit"}`
       : d.choice === "alias" ? `said ${d.unit || "another unit"} is the same unit as ${d.to || "its chart's"} for “${d.title || "a test"}”`
@@ -89,7 +90,7 @@ const WHAT = {
     : `${d.reconnect ? "signed in again to" : "connected"} ${d.source}` + (d.kinds ? ` (${d.kinds.join(", ")})` : ""),
   disconnect: d => d.ended ? `lost access to ${d.source} (the vendor ended it)` : `disconnected ${d.source}` + (d.removed ? `, removing ${d.removed} import${d.removed === 1 ? "" : "s"}` : ""),
   documents: d => d.change === "delete" ? "deleted a document" : d.change === "details" ? "changed a document's details"
-    : d.change === "bulk" ? `changed ${d.count} documents` : d.change === "tag" ? "changed the document tags"
+    : d.change === "bulk" ? (d.undo ? `undid a change to ${d.count} document${d.count === 1 ? "" : "s"}` : `changed ${d.count} documents`) : d.change === "tag" ? "changed the document tags"
     : d.change === "link" ? (d.import ? (d.count > 1 ? `showed ${d.count} documents' links to the record they came with again` : "showed a document's link to the record it came with again")
       : d.count > 1 ? `linked ${d.count} documents to a record` : "linked a document to a record")
     : d.change === "unlink" ? (d.import ? "unlinked a document from the record it came with" : "unlinked a document from a record")

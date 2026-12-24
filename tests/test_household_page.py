@@ -9,7 +9,7 @@ import os, re, shutil, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from pagejs import page_js, SHEET_PAGE   # noqa: E402
+from pagejs import DOM_PAGE, page_html, page_js, SHEET_PAGE   # noqa: E402
 
 HH_FILES = ("dates.js", "ranges.js", "doserow.js", "household.js")
 HH_PAGE = SHEET_PAGE + "var possessive = n => n + \"'s\", PHONE = {matches: false}, OFFLINE = {on: false}, aboutWords = () => null;"
@@ -385,6 +385,14 @@ class HouseholdChoose(unittest.TestCase):
         self.assertNotIn("there are none to show", got[1])
         self.assertIn("3 more profiles aren't shown: Household lists 30 at most. Choose profiles to pick which.", got[2])
         self.assertNotIn("Left off", got[2])
+
+    def test_the_sidebar_leads_here_with_two_profiles(self):
+        expr = """(() => { const at = () => document.querySelectorAll('a').filter(a => /^household\\.html/.test(a.getAttribute('href') || '')).map(a => [a.closest('.side-manage') !== null, a.hidden]),
+            me = n => Array.from({length: n}, (_, i) => ({id: i + 1, name: "P" + i, role: "owner", demo: i > 1, empty: []})), out = [];
+          for (const list of [me(1), me(2), [me(1)[0], me(3)[2]]]) { SgNav.profiles(list); out.push(at()); }
+          return out; })()"""
+        got = page_js(expr, ("util.js", "dates.js", "util-app.js", "groups.js", "nav.js"), DOM_PAGE + page_html("household.html") + "var URLSearchParams = new URL(\"http://x/\").searchParams.constructor, fetch = () => new Promise(() => {}), getComputedStyle = () => ({fontSize: \"16px\"});")
+        self.assertEqual(got, [[[False, h], [False, h], [True, h]] for h in (True, False, True)], "the menus' and the one in Manage, shown for two that aren't the demo")
 
 
 if __name__ == "__main__":

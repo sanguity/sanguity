@@ -56,7 +56,7 @@ Written as it's sent, a resource at a time, like Export everything (export.py).
 """
 import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
 
-from . import clock, crypto, ecg, edits, export, medications, problems, profiles as prof, settings
+from . import clock, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
 from .importers import common
 
 # what can be ticked, in the order the page lists them (www/js/sharing.js asks for them: GET .../export/fhir)
@@ -182,7 +182,9 @@ def plan(db, pid, parts, cycle=False):
     created = db.execute("SELECT created FROM profiles WHERE id=?", (pid,)).fetchone()["created"]
     left = {what: n for what, table, more in LEFT_TABLES
             if (n := db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?{more}", (pid,)).fetchone()[0])}
-    return {**base, "parts": set(parts), "created": created, "left": left,
+    # (whether the emergency card, read as its own page reads it, names an allergy: only that, nothing of the card goes out)
+    card = ecard.check(have.get("emergency.card") or {})["sections"]["allergies"]["lines"]
+    return {**base, "parts": set(parts), "created": created, "left": left, "card_allergy": any(not problems.none_code({"name": x["text"]}) for x in card),
             "person": {"birthDate": have.get("person.birthDate") or "", "sex": have.get("person.sex") or "",
                        "heights": have.get("person.heights") or []}}
 
@@ -730,7 +732,8 @@ def _encounters(b, data):
                                                   {"actor": b.party("Location", u.get("where")), "status": "accepted"} if _text(u.get("where")) else None) if x]})
 
 
-def _problems(b, data):
+def _problems(b, data, card_allergy=False):
+    allergic = card_allergy or problems.has_allergy(data)
     for p in data.get("problems") or []:
         if not isinstance(p, dict):
             continue
@@ -742,10 +745,11 @@ def _problems(b, data):
             crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower())
             system = {"SNOMED CT": "http://snomed.info/sct", "RxNorm": RXNORM}.get(p.get("system"), p.get("system")
                                                                                    if str(p.get("system") or "").startswith(("http", "urn:")) else None)
+            none = None if allergic or system and p.get("code") else problems.none_code(p)   # (none known, and no record of one: coded as that)
             yield _clean({"resourceType": "AllergyIntolerance", "id": b.rid("AllergyIntolerance", key),
                           "clinicalStatus": cc(status, coding("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
                                                               ALLERGY_STATUS.get(status.lower()))) if status.lower() in ALLERGY_STATUS else None,
-                          "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding(system, p.get("code")) if system else None),
+                          "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding("http://snomed.info/sct", none) if none else coding(system, p.get("code")) if system else None),
                           "patient": b.subject(), "onsetDateTime": date,
                           "reaction": [{"manifestation": [cc(r) for r in told if _text(r)],
                                         "severity": sev if sev in ("mild", "moderate", "severe") else None}] if told else []})
@@ -1003,9 +1007,13 @@ def _documents(b, p, data):
             if not doc or not os.path.isfile(doc[0]):
                 b.leave("documents whose file is no longer on the server")
                 continue
-            path = f"documents/{m.group(1)}/{os.path.basename(doc[0])}"
-            b.files[path] = ("doc", m.group(1), doc)
             ext = (d.get("ext") or doc[1] or "").lower()
+            # its date and title, as Export everything names it; an HTML record its stored name (its pages link beside it)
+            name = (p.get("names") or {}).get(m.group(1)) or os.path.basename(doc[0])
+            if doc[1] and not name.lower().endswith(f".{doc[1].lower()}"):   # kept here under a name with no extension
+                name += f".{doc[1]}"
+            path = f"documents/{m.group(1)}/{name}"
+            b.files[path] = ("doc", m.group(1), doc)
             frag = d["url"].split("#", 1)[1] if "#" in d["url"] else ""   # a page in it (#page=2), as the link had it
             att = {"contentType": CTYPE.get(ext), "url": urllib.parse.quote(path) + (f"#{frag}" if frag else ""), "title": e.get("title")}
         else:
@@ -1261,7 +1269,7 @@ def resources(p, b):
     if "visits" in parts:
         yield from _encounters(b, data)
     if "problems" in parts:
-        yield from _problems(b, data)
+        yield from _problems(b, data, p["card_allergy"])
     if "family" in parts:
         yield from _family(b, data)
     if "meds" in parts:

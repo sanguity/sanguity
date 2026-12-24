@@ -43,8 +43,8 @@ function telHref(number) {
 }
 /* a claim's status that says it wasn't paid, as the importers read it (claims_csv.py _DENIED, medications.VOID_STATUS) */
 const claimDenied = s => /denied|rejected|not[ _]covered/i.test(s || "");
-const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Chart activity",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
-const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots"};   // what else a kind is searched by, on the Timeline and in the palette
+const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Call or chart note",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
+const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots", contact: "calls chart activity notes reviews faxes telephone phone"};   // what else a kind is searched by, on the Timeline and in the palette
 /* the app's neutral inks for a mark JS colours: the system's text in forced colours (--fc-ink, app.css), where SVG
    keeps the app's, under 3:1 on the system's background with the app's theme opposite (#1053). Not --ink2 itself:
    the heatmap's marks keep the app's ink on cells in its colours. OTHER is the data's neutral grey (--other, #1265):
@@ -57,13 +57,13 @@ const SERIES2 = "var(--fc-ink,var(--series-2))", SERIES3 = "var(--fc-ink,var(--s
    too (#470): its events off the records page, counted as the Timeline lists them and shown with their kinds' icons.
    Each kind's colour is the same in its chip, its Timeline lane, its rows and the drawer. Eight kinds have a colour of
    their own (#301, tokens.css: validated in light and dark); the rest are in the data's neutral grey and known by their
-   icon and label: chart activity, immunizations, letters, medications, claims, the watch's workouts and ECGs in --other
+   icon and label: calls and chart notes, immunizations, letters, medications, claims, the watch's workouts and ECGs in --other
    (#1265: they were --ink2 and --muted, near the controls' ink; #612: claims were in --axis, 1.8:1 on the card),
    hospital stays in --stay-line. */
 const CATS = [
   {k:"stay",      label:"Hospital stays",   color:"var(--stay-line)", kinds:["stay"]},
   {k:"visit",     label:"Visits",           color:"var(--c-visit)",   kinds:["visit"]},
-  {k:"contact",   label:"Chart activity",   color:OTHER,      kinds:["contact"]},   // chart reviews, calls, faxes (#236)
+  {k:"contact",   label:"Calls and chart notes", color:OTHER,      kinds:["contact"]},   // chart reviews, calls, faxes (#236)
   {k:"lab",       label:"Labs",             color:"var(--c-lab)",     kinds:["lab"]},
   {k:"imaging",   label:"Imaging",          color:"var(--c-imaging)", kinds:["imaging"]},
   {k:"procedure", label:"Procedures",       color:"var(--c-procedure)",kinds:["procedure"]},

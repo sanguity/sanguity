@@ -132,7 +132,7 @@ Checked against Hetzner's pages on 2026-12-22: [WebDAV](https://docs.hetzner.com
 - **Large backups:** each copy is one upload. For these, Nextcloud's manual says the time limits of PHP and the web server decide.
   - Apache newer than 2.4.53 refuses more than 1 GiB unless `LimitRequestBody` is changed.
   - For nginx the manual names `client_max_body_size` and `fastcgi_read_timeout`.
-- **The trash bin** keeps what Sanguity deletes: see [A WebDAV folder](../README.md#a-webdav-folder).
+- **The trash bin** keeps what Sanguity deletes: see [A WebDAV folder](off-site-copies.md#a-webdav-folder).
 
 Checked against Nextcloud's manuals on 2026-12-22: [WebDAV](https://docs.nextcloud.com/server/stable/user_manual/en/files/access_webdav.html),
 [app passwords](https://docs.nextcloud.com/server/stable/user_manual/en/session_management.html),
@@ -162,4 +162,4 @@ Checked against Wasabi's pages on 2026-12-22: [addresses](https://docs.wasabi.co
 ## Other storage
 
 Any S3-compatible storage or WebDAV server may work: **Test connection** says. Sanguity's own tests recover a server from copies in
-MinIO. For WebDAV, [A WebDAV folder](../README.md#a-webdav-folder) says what the server must allow.
+MinIO. For WebDAV, [A WebDAV folder](off-site-copies.md#a-webdav-folder) says what the server must allow.

@@ -15,6 +15,8 @@
      Two payments), each with an Undo in its toast; a visit, stay, procedure or imaging from two at the same minute with
      the same title (Merge…, the records page with the older one's Merge with… open and the other chosen; Not the
      same, kept: needs-a-look 3).
+   - Possibly part of a claim: a payment that may have paid part of a claim's share (Yes, part of it: linked, as on Costs;
+     Not this claim, kept: the next claim it may be of is asked about; It paid no claim, which settles it for every claim).
    - Dates that can't be right: a record, or a day of an import's lab results, dated after today, before the birth date
      or before 1900, with Open (the record on the records page, palette.js) when it has one to open, and The date is
      right (needs-a-look 2, #1671: not asked again, with an Undo in its toast).
@@ -29,9 +31,11 @@
      GET    api/profiles/{pid}/look                 what's waiting (look.listing)
      POST   api/profiles/{pid}/jobs/{id}/discard    Cancel import…
      POST   api/profiles/{pid}/same                 {ref, same}: Same result, Not the same; DELETE .../same/{id} undoes it
-     PUT    api/profiles/{pid}/costs/mark           {payment, same}: Same payment, Two payments; same "auto" undoes it
+     PUT    api/profiles/{pid}/costs/mark           {payment, same}: Same payment, Two payments; same "auto" undoes it.
+                                                    {payment, claim}: Yes, part of it; claim 0: It
+                                                    paid no claim; claim -1 undoes either
      POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok" | "not_same_visit"}: The date is right, Not the
-                                                    same of a visit twice; DELETE .../look/marks/{id} undoes it (the
+                                                    same of a visit twice, No of a part paid; DELETE .../look/marks/{id} undoes it (the
                                                     toast's Undo, Your answers' Ask again)
      POST   api/profiles/{pid}/look/dates           {ref, day: "YYYY-MM-DD", days, mins} (dates.js dayShift): Fix the date…
                                                     for a lab day (needs-a-look 8);
@@ -40,6 +44,11 @@
                                                     DELETE .../look/units/{id} undoes a kept one (the toast's Undo, Ask
                                                     again), POST .../labmaps/undo/{change} another test's */
 "use strict";   // $, el and api come from util.js
+/* where two payments came from, one sentence ("Typed in by you and from a payments file you uploaded"); the same twice, "Both from …" */
+function paidFrom(a, b) {
+  const low = s => s[0].toLowerCase() + s.slice(1);
+  return a && b ? a === b ? `Both ${low(a)}` : `${a} and ${low(b)}` : a || b || "Two imports";
+}
 (() => {
   const wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview"), msg = $("#lookMsg");
   const none = emptyState("Nothing is waiting for you.");
@@ -78,6 +87,7 @@
     portals: {box: $("#lookPortals"), title: "Portals"},
     units: {box: $("#lookUnits"), title: "Results in a unit Sanguity can't convert"},   // (needs-a-look 4, #1648)
     same: {box: $("#lookSame"), title: "Possibly the same"},
+    parts: {box: $("#lookParts"), title: "Possibly part of a claim"},
     dates: {box: $("#lookDates"), title: "Dates that can't be right"},
   };
   for (const s of Object.values(SECTIONS)) { s.list = s.box.querySelector("ul"); s.h = s.box.querySelector("h2"); s.all = false; }
@@ -197,7 +207,7 @@
     const mark = same => api(`profiles/${pid}/costs/mark`, {method: "PUT", body: JSON.stringify({payment: x.key, same})});
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("banknote"),
       el("div", {class: "src-wait-t"}, el("b", {text: `Payment ${money(x.amount)} to ${payee}, ${when}`}),
-        el("p", {text: `${[x.a.src, x.b.src].filter(Boolean).join(" and ") || "Two imports"}${x.counted_once ? " (counted once)" : " (counted twice for now)"}`})));
+        el("p", {text: `${paidFrom(x.a.src, x.b.src)}${x.counted_once ? " (counted once)" : " (counted twice for now)"}`})));
     const go = same => answer("same", li, () => mark(same),
       same ? "Noted: the same payment, counted once." : "Noted: two payments, each counted.", () => mark("auto"));
     const what = `${money(x.amount)} to ${payee}, ${when}`;
@@ -223,6 +233,28 @@
                     "data-tip": "Opens the older record on the Timeline, its Merge with… open and the other chosen. Nothing is merged until you save.",
                     onclick: () => SgPalette.openMerge(x.a.event, x.b.event)}, "Merge…"),
       el("button", {class: "btn small needs-server", type: "button", "data-key": "not" + x.ref, "aria-label": `Not the same: ${what}`, onclick: not}, "Not the same")));
+    return li;
+  }
+
+  /* a payment that may have paid part of a claim's share: Costs counts both until it's said (Yes links it, No is kept) */
+  function partRow(x) {
+    const pid = SgSources.pid(), c = x.claim, title = c.title || "a claim", some = c.owe - c.left >= 0.005;
+    const what = `${money(x.amount)} to ${x.payee || "(no payee)"}, ${day(x.d)}`, of = `“${title}”, ${day(String(c.d || "").slice(0, 10))}`;
+    const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("banknote"),
+      el("div", {class: "src-wait-t"}, el("b", {text: `Payment ${what}`}),
+        el("p", {text: `Did it pay part of your share of ${of} (${some ? `${money(c.left)} left of ` : ""}${money(c.owe)})? Costs counts both in full until you say.`})));
+    const mark = claim => api(`profiles/${pid}/costs/mark`, {method: "PUT", body: JSON.stringify({payment: x.key, claim})});
+    const left = j => { const s = ((j.oop || {}).claims || []).find(s => s.id === c.event);   // as Costs shows it now: another payment may be the rest
+      return s ? `; ${s.counted >= 0.005 ? money(s.counted) : "nothing"} left` : ""; };
+    const yes = () => answer("parts", li, () => mark(c.event), j => `Noted: it paid part of the claim${left(j)}.`, () => mark(-1));
+    const none = () => answer("parts", li, () => mark(0), "Noted: it paid no claim; not asked again.", () => mark(-1));
+    const no = () => answer("parts", li,
+      () => api(`profiles/${pid}/look/marks`, {method: "POST", body: JSON.stringify({ref: x.ref, kind: "not_same_visit"})}),
+      "Noted: it didn't pay that claim; not asked again.", j => api(`profiles/${pid}/look/marks/${j.id}`, {method: "DELETE"}));
+    li.append(el("div", {class: "src-wait-acts"},
+      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "part" + x.ref, "aria-label": `Yes, part of it: ${what}, for ${of}`, onclick: yes}, "Yes, part of it"),
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "not" + x.ref, "aria-label": `Not this claim: ${what}, for ${of}`, onclick: no}, "Not this claim"),
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "none" + x.ref, "aria-label": `It paid no claim: ${what}`, onclick: none}, "It paid no claim")));
     return li;
   }
 
@@ -357,10 +389,12 @@
     }
     // its day as listed when answered; none (an answer from a hand-made export) leaves it out, never "Jan 1, 1970"
     const when = typeof x.t === "string" && x.t ? day(x.t) : "", name = (x.title || "A record") + (when ? `, ${when}` : "");
-    const said = (x.kind === "not_same_visit" ? "Said the two aren't the same"   // (needs-a-look 3) a visit twice
+    const paid = x.of === "payment" ? /^(\S*) (.*)$/s.exec(x.label || "") || ["", "", ""] : null;   // the payment's day and payee (look.say)
+    const said = (paid ? `Said the payment${paid[1] ? ` of ${day(paid[1])}` : ""} to ${paid[2] || "(no payee)"} didn't pay part of it`
+      : x.kind === "not_same_visit" ? "Said the two aren't the same"   // (needs-a-look 3) a visit twice
       : "Said the date is right" + (x.n > 1 ? ` (${plural(x.n, "result", "results")})` : ""))
       + (x.by ? ` · ${x.by}` : "") + (x.at ? ` · ${fmtD(x.at * 1000)}` : "");
-    const li = el("li", {class: "src-wait-row", "data-mark": x.id}, icon(x.kind === "not_same_visit" ? "stethoscope" : "calendar"),
+    const li = el("li", {class: "src-wait-row", "data-mark": x.id}, icon(x.of === "payment" ? "banknote" : x.kind === "not_same_visit" ? "stethoscope" : "calendar"),
       el("div", {class: "src-wait-t"}, el("b", {text: name}), el("p", {text: said})));
     li.append(el("div", {class: "src-wait-acts"},
       el("button", {class: "btn small needs-server", type: "button", "data-key": "again" + x.id, "aria-label": `Ask again: ${name}`,
@@ -396,7 +430,9 @@
     SECTIONS.imports.box.hidden = !jobs.length && !review.children.length;
     SECTIONS.portals.box.hidden = !section(SECTIONS.portals, j.portals || [], portalRow, c.portals || 0);
     SECTIONS.units.box.hidden = !section(SECTIONS.units, j.units || [], unitRow, c.units || 0);   // (needs-a-look 4)
-    SECTIONS.same.box.hidden = !section(SECTIONS.same, j.same || [], x => x.kind === "payment" ? paymentRow(x) : x.kind === "visit" ? visitRow(x) : resultRow(x), c.same || 0);
+    const part = x => x.kind === "part";   // (counted with the same: a section of their own)
+    SECTIONS.same.box.hidden = !section(SECTIONS.same, (j.same || []).filter(x => !part(x)), x => x.kind === "payment" ? paymentRow(x) : x.kind === "visit" ? visitRow(x) : resultRow(x), (c.same || 0) - (j.parts || 0));
+    SECTIONS.parts.box.hidden = !section(SECTIONS.parts, (j.same || []).filter(part), partRow, j.parts || 0);
     SECTIONS.dates.box.hidden = !section(SECTIONS.dates, j.dates || [], dateRow, c.dates || 0);
     SAID.box.hidden = !section(SAID, (j.said && j.said.items) || [], saidRow, (j.said && j.said.n) || 0);   // (open or closed as it was)
     none.hidden = Object.values(SECTIONS).some(s => !s.box.hidden);   // (Your answers isn't waiting)

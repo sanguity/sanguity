@@ -11,7 +11,7 @@ Fictional data only.
 
   python3 tests/test_settings.py
 """
-import base64, contextlib, copy, io, json, os, shutil, sys, tempfile, unittest, zipfile
+import base64, contextlib, copy, io, json, os, re, shutil, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,6 +32,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 from server import accounts, config, crypto, db as dbm, export, main, profiles as prof, settings, watch_keys, watch_store   # noqa: E402
 from server.importers import common   # noqa: E402
 import logging   # noqa: E402
+from tests.pagejs import DOM_PAGE, page_html, page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -2745,6 +2746,131 @@ class Settings(unittest.TestCase):
             html = f.read()
         self.assertNotIn("<script>", html)          # strict CSP: scripts only from js/
         self.assertNotRegex(html, r"\son[a-z]+=")   # and no inline handlers
+
+
+class PageWords(unittest.TestCase):
+    """What Settings, the profile's page and the pages that send people there say, and the parts they fold."""
+
+    def test_a_place_is_written_one_way(self):
+        """Settings → You → Display: arrows, and the part (You or Install) named, on every page and in the server's words."""
+        bad = {}
+        for folder, ext in (("www", ".html"), (os.path.join("www", "js"), ".js"), ("server", ".py")):
+            for name in sorted(os.listdir(os.path.join(ROOT, folder))):
+                if not name.endswith(ext):
+                    continue
+                with open(os.path.join(ROOT, folder, name), encoding="utf-8") as fh:
+                    text = fh.read()
+                if ext == ".py":   # (only words in quotes: docstrings and comments are left out)
+                    import ast
+                    tree = ast.parse(text)
+                    docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+                    text = "\n".join(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs)
+                else:
+                    text = re.sub(r"/\*.*?\*/|<!--.*?-->|(?<![:\"'])//[^\n]*", "", text, flags=re.S)
+                found = re.findall(r"Settings → (?!You\b|Install\b|Apps\b)[A-Z]\w+|(?:under|in|on) (?:Settings|Sources), [A-Z]\w+|: Profile, [A-Z]\w+", " ".join(text.split()))
+                if found:
+                    bad[name] = found
+        self.assertEqual(bad, {})
+
+    NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+
+    @NODE
+    def test_the_fields_of_a_target_not_in_use_open_when_asked_for(self):
+        got = page_js("""(() => {
+          const box = targetsCard({id: 1}, {can_change: true, targets: {weight: {low: null, high: 70, unit: "kg"}}}, {}, null, null, () => {}, () => null);
+          document.body.append(box);
+          const forms = () => [...box.querySelectorAll(".tgt-form")].filter(f => !f.hidden).map(f => f.closest("[data-field]").dataset.field), one = forms();
+          const add = box.querySelectorAll(".tgt-add"), said = add.map(b => b.getAttribute("aria-label"));
+          add.find(b => b.id === "tgt-temp-add").click();
+          return [one, said, forms(), document.activeElement.id, !!document.getElementById("tgt-temp-add"),
+                  box.querySelectorAll(".tgt-now").filter(p => p.textContent === "No target entered.").length]; })()""",
+                      ["util.js", "dates.js", "util-app.js", "targets.js"], DOM_PAGE)
+        self.assertEqual(got, [["weight"], ["Add a target for blood pressure", "Add a target for blood glucose, meter readings", "Add a target for CGM time in range",
+                                            "Add a target for body temperature", "Add a target for blood oxygen", "Add a target for steps a day"],
+                               ["temp", "weight"], "tgt-temp-low", False, 6])
+
+    @NODE
+    def test_the_rarer_sign_in_rules_are_folded_and_all_there(self):
+        rules = [{**{k: v for k, v in vars_.items()}, "value": vars_["default"], "from": "default"} for vars_ in (
+            {"key": st.key, "label": st.label, "help": st.help, "kind": st.kind, "default": st.default, "min": 1, "max": 99,
+             "choices": settings.CHOICES.get(st.key)} for st in settings.SETTINGS.values() if st.section == "security")]
+        got = page_js("""(() => {
+          const card = document.getElementById("signin-rules"), box = el("div", {id: "rsIn-signin-rules"}, el("p", {text: "Password checks at once"}));
+          card.append(box);
+          const d = %s, keys = xs => xs.map(r => r.dataset.key), out = [];
+          gsDraw({sections: [d], variables: {}});
+          const more = () => document.getElementById("gs-more");
+          out.push(keys(document.querySelectorAll("#genSecBody > [data-key]")), keys(more().querySelectorAll("[data-key]")), more().open, more().contains(box));
+          gsDraw({sections: [d], variables: {}}, "", {"security.triesHere": "4"});
+          out.push(more().open, more().contains(box));
+          gsDraw({sections: [d], variables: {}});
+          return [...out, more().open]; })()""" % json.dumps({"id": "security", "settings": rules}),
+                      ["util.js", "dates.js", "util-app.js", "gen-security.js"], DOM_PAGE + page_html("settings.html")
+                      + "var ME = {}, sessLasts = () => {}, same = (a, b) => a === b;")
+        self.assertEqual(got, [["security." + k for k in ("sessionDays", "sessionHours", "idleMinutes", "profiles")],
+                               ["security." + k for k in ("passwordMin", "passwordMin2fa", "tempPasswordDays", "reauthMinutes", "cookieSecure",
+                                                          "triesHere", "triesAddress", "triesAccount")], False, True, True, True, True])
+
+    @NODE
+    def test_a_question_doesnt_carry_the_error_said_before_it(self):
+        got = page_js("""(() => { announce("Give the medication's name.", {error: true}); runTimers();
+          const alert = document.getElementById("sgAlert"), was = alert.textContent;
+          ask({title: "Discard your changes?"});
+          return [was, alert.closest("dialog") !== null, alert.textContent]; })()""", ["util.js"], DOM_PAGE)
+        self.assertEqual(got, ["Give the medication's name.", True, ""])
+
+    @NODE
+    def test_where_two_payments_came_from_is_one_sentence(self):
+        with open(os.path.join(ROOT, "www", "js", "sources-waiting.js"), encoding="utf-8") as fh:
+            fn = re.search(r"function paidFrom\(a, b\) \{.*?\n\}", fh.read(), re.S).group(0)
+        got = page_js("(() => { %s; const f = 'From a payments file you uploaded', t = 'Typed in by you'; return [paidFrom(f, f), paidFrom(t, f), paidFrom(f, ''), paidFrom('', '')]; })()" % fn, [])
+        self.assertEqual(got, ["Both from a payments file you uploaded", "Typed in by you and from a payments file you uploaded",
+                               "From a payments file you uploaded", "Two imports"])
+
+    def test_help_answers_sharing_and_adding_someone(self):
+        with open(os.path.join(ROOT, "www", "help.html"), encoding="utf-8") as fh:
+            text = fh.read()
+        ask = re.search(r'<section class="card" id="ask".*?</section>', text, re.S).group(0)
+        for says in ("How do I share this with my doctor?", 'href="sharing.html#links" data-carry', 'href="sharing.html#summary" data-carry',
+                     "How do I add someone in my family?", 'href="guide.html?new"', 'href="sharing.html#people" data-carry'):
+            self.assertIn(says, " ".join(ask.split()))
+
+    @NODE
+    def test_help_offers_a_new_profile_to_those_who_may_create_one(self):
+        said = {}
+        for may in (True, False):
+            said[may] = page_js("""(async () => {
+              for (const f of READY) f();
+              await new Promise(r => setImmediate(r));
+              const p = document.querySelector("#ask").querySelectorAll("p").at(-1), link = p.querySelector('a[href="guide.html?new"]');
+              const shown = n => n.nodeType === 3 ? n.data : n.hidden ? "" : n.childNodes.map(shown).join("");
+              return [link.checkVisibility(), shown(p).replace(/\\s+/g, " ").split(". ")[0]]; })()""",
+                                ["util.js", "dates.js", "util-app.js", "groups.js", "nav.js"], DOM_PAGE + page_html("help.html") + """
+              const READY = [], setImmediate = f => { let n = 50; const step = () => n-- ? Promise.resolve().then(step) : f(); step(); };
+              document.addEventListener = (t, f) => { if (t === "DOMContentLoaded") READY.push(f); };
+              var URLSearchParams = new URL("http://x/").searchParams.constructor, getComputedStyle = () => ({fontSize: "16px"});
+              var fetch = async () => ({ok: true, status: 200, headers: {get: () => null}, json: async () =>
+                ({username: "robin", is_admin: false, profiles: [], may_create_profiles: %s})});""" % json.dumps(may))
+        self.assertEqual(said, {True: [True, "To keep someone's records, start a new profile for them"],
+                                False: [False, "To keep someone's records, ask an admin to start a profile for them"]})
+
+    @NODE
+    def test_a_target_emptied_and_saved_with_enter_keeps_focus_there(self):
+        got = page_js("""(async () => {
+          const mk = (id, ...kids) => el("section", {id}, ...kids);
+          document.body.append(mk("about", el("div", {id: "aboutBody"}), el("p", {id: "aboutMsg"})), mk("targets", el("div", {id: "targetsBody"}), el("p", {id: "targetsMsg"})));
+          const p = {id: 1, name: "P", role: "owner"}, was = {can_change: true, contacts: [], heights: [], targets: {weight: {low: null, high: 70, unit: "kg"}}};
+          ABOUT_P = p; ABOUT_A = was;
+          showAbout = (q, a) => { ABOUT_A = a; document.getElementById("targetsBody").replaceChildren(targetsCard(q, a, {}, null, null, () => {}, () => null)); };
+          showAbout(p, was);
+          const high = document.getElementById("tgt-weight-high");
+          high.value = ""; high.focus();
+          await aboutSave([document.getElementById("targets")], document.getElementById("targetsMsg"), false);
+          return [SENT, document.activeElement.id, document.activeElement.checkVisibility()]; })()""",
+                      ["util.js", "dates.js", "util-app.js", "targets.js", "about.js"], DOM_PAGE + """
+          Object.defineProperty(N.prototype, "defaultValue", {get() { return this.attrs.value ?? ""; }});
+          var SENT = [], quoted = xs => xs.join(), call = async (path, method, body) => { document.dispatchEvent = () => true; SENT.push([method, body]); return {can_change: true, contacts: [], heights: [], targets: {}}; };""")
+        self.assertEqual(got, [[["PUT", {"targets": {"weight": None}}]], "tgt-weight-add", True])
 
 
 class SavedAtOnce(unittest.TestCase):

@@ -18,7 +18,11 @@
                                                         {changed, missing} counts them and names the gone ones; refused
                                                         in words (400: Key document, more than 500, nothing to change, a
                                                         tag not the profile's), logged once as a count ({"change": "bulk",
-                                                        "count": n}) when one changed
+                                                        "count": n}) when one changed. Its reply's "undo", and that of a
+                                                        Details PUT of {filed: true} alone, sent back alone ({undo})
+                                                        undoes it (doccat.undo_change): {restored, kept}, those
+                                                        changed since left as they are, logged with "undo": true; 400
+                                                        for one not given for this profile
   GET    /api/profiles/{pid}/doc-tags                   viewers and up: the profile's tags, each with the number of
                                                         documents holding it ({"tags": [{id, name, colour, count}]})
   POST   /api/profiles/{pid}/doc-tags                   editors and up: a tag made, {name, colour} (201)
@@ -87,7 +91,7 @@ _CLOCK = re.compile(r"T\d{2}:\d{2}(:\d{2})?")
 
 class Was(BaseModel):
     """What each field a Details save changes held on the page (Details.was): None, nothing."""
-    title: Optional[str] = Field(None, max_length=4000)
+    title: Optional[str] = None   # (no cap: an imported title can be longer than one typed may be)
     date: Optional[str] = Field(None, max_length=40)
     kind: Optional[str] = Field(None, max_length=40)
     keyKind: Optional[str] = Field(None, max_length=40)
@@ -114,16 +118,26 @@ class Details(BaseModel):
     was: Optional[Was] = None   # (left out: nothing is compared)
 
 
+def _alike(k, v):
+    """What the field k holds or is sent, as it's compared: as it would be kept (a note's own indentation is part of it), so
+    spaces, line breaks and characters that aren't kept are never someone's change."""
+    return (doccat._note(v) if k == "note" else doccat._folded(v) if k in ("title", "from", "kept") else v) or ""
+
+
 def _changed_since(db, pid, eid, key, sent, was):
     """{field: what it holds now} of the fields sent that someone changed since the page read them (was), to something
-    other than what's sent. The Kind only once it's picked, and Title and Date as the record eid is shown (a Title
-    without the spaces at its ends, as the page sends it)."""
+    other than what's sent, each compared as _alike says. The Kind only once it's picked, and Title and Date as the record
+    eid is shown (a Title without the spaces at its ends, as the page sends it)."""
     have = doccat.row(db, pid, key)
     now = {k: v for k, v in (have["body"] if have else {}).items() if k in was}
     if "title" in was or "date" in was:
         e = next((e for e in json.loads(records.served(db, pid) or b"{}").get("events") or [] if e.get("id") == eid), {})
         now.update({k: v for k, v in (("title", str(e.get("title") or "").strip()), ("date", str(e.get("t") or "")[:10])) if k in was})
-    return {k: now.get(k) for k in was if k in sent and (k != "kind" or now.get(k)) and (now.get(k) or "") not in ((was[k] or "").strip(), (sent[k] or "").strip())}
+    out = {k: now.get(k) for k in was if k in sent and (k != "kind" or now.get(k))
+           and _alike(k, now.get(k)) not in (_alike(k, was[k]), _alike(k, sent[k]))}
+    if "keyKind" in out and not out["keyKind"]:   # no key document any more: its Kind is said too, so Save again sends both
+        out["kind"] = have["body"].get("kind") if have else None
+    return out
 
 
 def _clock(db, pid, e):
@@ -158,38 +172,44 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
             if date is not None:
                 edits.add(db, pid, s["id"], "date", e["id"], t=date + _clock(db, pid, e))
                 activity.log(db, "edit", s, pid, {"action": "date", "title": e.get("title")}, ip)
-            doccat.change(db, pid, key, (lambda was: sent) if quiet else (lambda was: {**sent, "filed": True}), s["id"])
+            had = doccat.row(db, pid, key) if asked == {"filed": True} else None
+            body = doccat.change(db, pid, key, (lambda was: sent) if quiet else (lambda was: {**sent, "filed": True}), s["id"])
+            undo = doccat.change_undo(db, pid, [(doccat.key_hash(db, key), had["body"] if had else {}, body)]) if asked == {"filed": True} else None
             if not quiet:
                 activity.log(db, "documents", s, pid, {"change": "details", "count": 1}, ip)
     except doccat.CatalogError as x:
         raise HTTPException(404 if isinstance(x, doccat.NotFound) else 400, str(x)) from None
     except edits.EditError as x:
         raise HTTPException(400, str(x)) from None
-    return with_records(db, pid, {"doc": doc})
+    return with_records(db, pid, {"doc": doc, **({"undo": undo} if undo else {})})
 
 
 class Bulk(BaseModel):
     """What the bulk bar sends: the documents and only what it changes (a field left out is kept, as Details). The
     500 cap is doccat.bulk's to say in words (lead ruling F8); a generous outer bound only here."""
-    docs: List[constr(max_length=64)] = Field(max_length=doccat.BULK_MOST * 2)
+    docs: List[constr(max_length=64)] = Field([], max_length=doccat.BULK_MOST * 2)
     add_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)
     remove_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)
     kind: Optional[str] = Field(None, max_length=40)
     from_: Optional[str] = Field(None, alias="from", max_length=doccat.FROM_MOST * 2)
     filed: Optional[Literal[True]] = None
+    undo: Optional[str] = Field(None, max_length=doccat.CHANGE_UNDO_MOST)   # alone: a change's own (its reply's), undone
 
 
 @router.post("/api/profiles/{pid}/documents/bulk")
 def bulk(pid: int, body: Bulk, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     sent = body.model_dump(exclude_unset=True, by_alias=True)   # (lead ruling F9) what's left out is kept
-    docs = sent.pop("docs")
+    docs = sent.pop("docs", [])
+    if "undo" in sent and (docs or len(sent) > 1):
+        raise HTTPException(400, "There's nothing to change.")
     try:
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock
-            got = doccat.bulk(db, pid, docs, sent, s["id"])
-            if got["changed"]:
-                activity.log(db, "documents", s, pid, {"change": "bulk", "count": got["changed"]}, _client_ip(request))
+            back = "undo" in sent
+            got = doccat.undo_change(db, pid, sent["undo"]) if back else doccat.bulk(db, pid, docs, sent, s["id"])
+            if n := got["restored" if back else "changed"]:
+                activity.log(db, "documents", s, pid, {"change": "bulk", "count": n, **({"undo": True} if back else {})}, _client_ip(request))
     except doccat.CatalogError as x:
         raise HTTPException(400, str(x)) from None
     return with_records(db, pid, got)

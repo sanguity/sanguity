@@ -84,12 +84,12 @@ function switchTab(t, view, push) {
 }
 /* the records bar: its period, on every tab and view with time that follows it (#171); each tab's own filters are in
    the tab (the Timeline's kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192).
-   Not on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
+   Not on a profile with nothing a period could leave out (periodless), nor on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
    called as a tab is switched to and as Costs draws a view. Shown again, its Since buttons are fitted to the row,
    which they can't be while it's hidden (core.js presetsFit) */
 function periodBar() {
   const f = $(".filters"), t = state.tab, was = f.style.display === "none";
-  const off = t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
+  const off = periodless() || t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
   f.style.display = off ? "none" : "";
   if (was && !off && booted) presetsFit();
 }
@@ -231,6 +231,7 @@ const TAB_SHOWS = {overview: ["events", "labs", "medications"], health: ["events
   timeline: ["events", "medications", "journal"], documents: ["events"], words: ["labs"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
 storeOn(STORE_PARTS, parts => {
   if (parts.has("medications")) doseOffer();
+  if (booted) periodBar();   // the first record, or none left
   if (booted && TAB_SHOWS[state.tab].some(p => parts.has(p))) keepFocus(renderAll);
 });
 /* no records to show (an empty profile, none shared, or an error): a message instead of the tabs, and none of the
@@ -284,6 +285,8 @@ const noRecords = () => ({imports: {}, events: [], details: {}, labs: [], costs:
 /* the profile shown has nothing at all yet (noRecords, or none of it left): its first record is shown where it is */
 const recordless = () => !DATA || !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length
   && !(DATA.journal || []).length && !MEDS.length && !WATCH;
+/* nothing a period could leave out: not even what comes with no import, bills, payments, cycle records or doses */
+const periodless = () => recordless() && !((DATA?.oop || {}).bills || []).length && !((DATA?.outOfPocket || {}).payments || []).length && !CYCLE.length && !DOSES.length;
 /* an import of the profile shown undone (a toast's Undo, import-jobs.js told, #508): its records read again and drawn
    in place (recordsAgain: its watch data and cycle records too, #522), none left drawn as a profile with no records
    (noRecords), as a reload would show it; focus, where the import's card isn't shown (the upload dialog closed), on

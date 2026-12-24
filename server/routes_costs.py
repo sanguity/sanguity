@@ -91,6 +91,11 @@ def mark(pid: int, body: Mark, request: Request, response: Response, s=Depends(u
         raise HTTPException(400, "Nothing to change.")
     with dbm.transaction(db):
         now = oop.set_mark(db, pid, s["id"], key, **said)
+        if said.get("claim", "") is None:   # matched again: nor by what was said of a copy of it, which it takes (oop.annotate)
+            of = {p["i"] for p in o["payments"] if p["key"] == key}
+            for p in o["payments"]:
+                if p["dup"] in of and p["marked"]:
+                    oop.set_mark(db, pid, s["id"], p["key"], claim=None)
         log = {k: (("claim" if v else "none" if v == "" else "auto") if k == "claim" else v) for k, v in said.items()}
         activity.log(db, "edit", s, pid, {"action": "cost", "of": what, **log}, _client_ip(request))
     return {"mark": {k: (v if k != "claim" else bool(v)) for k, v in now.items()}, **_oop(db, pid, response)}

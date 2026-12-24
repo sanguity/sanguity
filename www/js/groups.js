@@ -60,7 +60,7 @@ const SG_PAGES = {
     // (needs-a-look 1) a group of its own, second: the first is the page's default, and on a phone All sources is the
     // hub that leads to every group; no part, as All sources has none
     {id: "waiting", title: "Waiting for you", icon: "inbox", has: ["waiting"], needs: "editor",
-     words: "waiting for you review cancel import fix sign in again needs a look possibly the same duplicate duplicates result payment two payments counted once dates can't be right the date is right your answers ask again visit visits twice appointment merge unit units convert keep apart same unit another test chart"},
+     words: "waiting for you review cancel import fix sign in again needs a look possibly the same duplicate duplicates result payment two payments counted once dates can't be right the date is right your answers ask again visit visits twice appointment merge unit units convert keep apart same unit another test chart yes part of it not this claim it paid no claim"},
     {id: "portals", title: "Portals and health plans", icon: "plug", part: "Connected", has: ["mine"], needs: "editor", cs: true,   // the ways in: owners' and editors' (#401)
      words: "connect portal patient health plan insurance fhir sync epic mychart oracle cerner find hospital clinic " +
        "sync now pull again sign in again reconnect disconnect what it pulls use server defaults fetch anyway name city state"},   // (#515: the vendors' and portals' names; #528: a connection's)
@@ -68,12 +68,12 @@ const SG_PAGES = {
      words: "health connect android watch phone steps sleep iphone apple health auto export upload address header key make new secret qr code",
      finds: [["Cycle tracking", "cycle", "period menstrual turn off stop delete data"]]},   // (#495: an iPhone's words; #499: its danger zone's)
     {id: "upload", title: "Upload files", icon: "upload", part: "One-off", has: ["importer"], needs: "editor", words: "import zip folder files export takeout pdf lab report quest labcorp payments bank card hsa ofx qfx qif firefly budget"},
-    {id: "documents", title: "Documents", icon: "file-up", part: "One-off", has: ["srcDocs"], needs: "editor",   // Add documents and Scan pages, as the Documents tab's (doc-add.js, #1862)
+    {id: "documents", title: "Add documents", icon: "file-up", part: "One-off", has: ["srcDocs"], needs: "editor",   // Add documents and Scan pages, as the Documents tab's (doc-add.js, #1862)
      words: "add documents document pdf photo photos picture jpeg png scan pages camera paper letter report one pdf"},
     {id: "manual", title: "Type records in", icon: "keyboard", part: "One-off", has: ["typeIn"], needs: "editor",
      words: "manual enter lab result home reading blood pressure weight payment cost"},
     {id: "link", title: "Paste a Health Link", icon: "link", part: "One-off", has: ["healthLink"], needs: "editor", words: "smart health link shl qr code experimental"},
-    {id: "history", title: "Import history", icon: "history", part: "History", has: ["history"], words: "imports undo remove what it brought"},
+    {id: "history", title: "Import history", icon: "history", part: "History", has: ["history"], words: "imports undo remove what it brought upload uploads"},
   ]},
   /* (#1166, the owner's decision) the profile's own page, "<name>'s profile" in the profile menu: About (the person;
      Settings' This person's before, who: "profile", their settings this profile's, said so over them as Settings
@@ -81,7 +81,7 @@ const SG_PAGES = {
      group is found by its old place's name too (place: "settings", "sharing") */
   sharing: {page: "sharing.html", title: "Profile", icon: "square-user", profile: true, words: "profile person this person share sharing who sees", groups: [
     {id: "about", title: "About this person", icon: "user", part: "About", who: "profile", place: "settings", has: ["about", "targets"],   // #194, #234; on Sharing before #267
-     finds: [["Birth date, sex and height", "about", "age birthday date of birth dob born child baby due date growth tall cm inches maximum heart rate measured bpm early add blood type group abo rh emergency contacts ice phone number relationship optional"], ["Targets of your own", "targets", "goals"]]},   // (an emergency contact's fields, #524)
+     finds: [["Birth date, sex and height", "about", "age birthday date of birth dob born child baby due date growth tall cm inches maximum heart rate measured bpm early add blood type group abo rh emergency contacts ice phone number relationship optional"], ["Targets of your own", "targets", "goals add a target"]]},   // (an emergency contact's fields, #524)
     {id: "insurance", title: "Insurance cards", icon: "wallet-cards", part: "About", who: "profile", place: "settings", has: ["insurance"],   // #1137
      words: "health plan insurer member id group number card photo front back phone add change take off show at the desk read",   // (#1168)
      finds: [["Remove a plan", "insurance", "delete"]]},   // (its own: in the group's words, "remove member" found it before Who has access, #510)
@@ -116,7 +116,7 @@ const SG_PAGES = {
      // Settings page comes first, then this. No part of its own titled with "from" or "kind": Install's Outside
      // connections has fields From and Kind, which then found it first, #524)
     {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
-     words: "share who has access invite account owner editor viewer role leave profile",
+     words: "share who has access invite account owner editor viewer role leave profile family caregiver carer",
      finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"],
        ["Sharing", "people", "who sees access"]]},   // (#1166: the Sharing page before, its part now, from its first group: #423, at once)   // (#510: what's done to one, on its own: in the group's, "remove account" and "make owner" found it before Admin's Accounts)
     {id: "links", title: "Share links", icon: "send", part: "Sharing", place: "sharing", has: ["links"], needs: "owner", why: "Share links are made by a profile's owners.",
@@ -126,7 +126,7 @@ const SG_PAGES = {
      words: "doctor appointment print pdf download questions notes prepare changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"],
        ["Questions and notes for this visit", "sumPrep", "prepare ask add question note only me shared since last pull journal result follow-up"]]},   // (#1668, visit-prep 5: its Add a question and Add a note found here, #524; visit-prep 6: its Add from since the last visit)
     {id: "export", title: "Export everything", icon: "download", part: "Sharing", place: "sharing", has: ["export"], needs: "editor", why: "A profile's owners and editors can export it.",
-     words: "download backup zip copy"},
+     words: "download backup zip copy my records"},
     {id: "activity", title: "Activity", icon: "scroll-text", part: "Sharing", place: "sharing", has: ["activity"], needs: "owner", why: "A profile's activity is for its owners.",
      words: "log who opened viewed changes audit"},
   ]},

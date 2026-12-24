@@ -25,7 +25,7 @@ import logging, shutil   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, medications, profiles as prof, records, settings, share_links   # noqa: E402
+from server import accounts, crypto, db as dbm, edits, main, measures, medications, profiles as prof, records, settings, share_links   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -196,6 +196,27 @@ class ShareLinks(unittest.TestCase):
                 self.view(r["path"].split("#", 1)[1])   # the same link, wherever it's opened
 
     # ---------------------------------------------------------------- what a link shows
+
+    def test_a_merged_visit_says_nothing_of_one_outside_the_dates(self):
+        """A visit with no clinician or clinic of its own shows those of the one merged into it, but on a link only where
+        that one's own day is in the link's dates; one merged into that one before, by its own day."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Merged visits (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [
+                {"id": 1, "t": D(-5) + "T10:00:00", "k": "visit", "title": "Clinic visit", "sub": ""},
+                {"id": 2, "t": D(-4) + "T10:00:00", "k": "visit", "title": "Visit two", "sub": ""},
+                {"id": 3, "t": D(-2) + "T10:00:00", "k": "visit", "title": "Visit three", "sub": "Dr. OUTSIDE (fictional)"}],
+                "labs": [], "costs": [], "details": {}}, "dataset")
+        ids = {e["title"]: e["id"] for e in json.loads(records.served(db, pid))["events"]}
+        visits = lambda **dates: [(v["title"], v["sub"]) for v in self.view(self.make(pid=pid, **dates)[0]).json()["visits"]]   # noqa: E731
+        for a, b in (("Visit two", "Visit three"), ("Clinic visit", "Visit two")):
+            with dbm.transaction(db):
+                edits.add(db, pid, self.uid["robin"], "merge", ids[a], other_id=ids[b])
+        self.assertEqual(visits(), [("Clinic visit", "Dr. OUTSIDE (fictional)")])
+        self.assertEqual(visits(**{"from": D(-6), "to": D(-2)}), [("Clinic visit", "Dr. OUTSIDE (fictional)")])
+        self.assertEqual(visits(**{"from": D(-6), "to": D(-3)}), [("Clinic visit", "")], "its own day is after the link's dates")
 
     def test_only_the_chosen_sections_labs_and_range(self):
         token, link = self.make(label="Dr. Rivera", sections=["visits", "results", "procedures"], labs=["Hemoglobin"],
@@ -1483,6 +1504,30 @@ class ShareLinks(unittest.TestCase):
 
 
 NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+@NEEDS_NODE
+class PageOrder(unittest.TestCase):
+    """www/js/share.js: what a link's page shows first, and its claims"""
+
+    def test_medications_and_labs_first_and_claims_folded(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import DOM_PAGE, page_html, page_js
+        got = page_js("""(async () => { for (let i = 0; i < 60; i++) { runTimers(); await null; }
+          const b = document.querySelector('.share-unfold'), f = document.getElementById('shareFold'), now = () => [b.getAttribute('aria-expanded'), f.classList.contains('open')];
+          const out = [document.querySelectorAll('#shareBody section').map(s => s.id), document.querySelectorAll('#shareBar .chip').map(c => c.textContent), b.textContent, f.querySelectorAll('tbody tr').length, now()];
+          b.click(); out.push(now()); b.click(); out.push(now()); document.querySelectorAll('#shareBar .chip').at(-1).click(); return [...out, now()]; })()""",
+                      ["util.js", "util-app.js", "dates.js", "ranges.js", "chartkit.js", "units.js", "lab-ledger.js", "share.js"],
+                      DOM_PAGE + page_html("share.html") + """
+            document.fonts = {addEventListener() {}}; history.replaceState = () => {}; location.hash = "#" + "a".repeat(30); N.prototype.getBoundingClientRect = () => ({width: 1, top: 0, bottom: 9});
+            var scrollY = 0, getComputedStyle = () => ({}), fetch = async () => ({ok: true, status: 200, json: async () => ({profile: "Ana (fictional)", expires: 1, visits: [], results: [], medications: [],
+              sections: ["visits", "results", "medications", "journal", "costs"].map(id => ({id, label: id, what: ""})), journal: [], cut: {costs: 45},
+              costs: [{t: "2026-01-02", title: "Visit", provider: "Clinic", billed: 5, paid: 3, owe: 2}]})});""")
+        order = ["medications", "results", "visits", "journal", "costs"]
+        self.assertEqual(got[:4], [["share-" + s for s in order], order, "45 claims", 1])
+        self.assertEqual(got[4:], [["false", False], ["true", True], ["false", False], ["true", True]], "shut; opened and shut by its button; opened by its chip")
+        css = read("www", "css", "share.css")
+        self.assertIn("@media screen{.share-fold:not(.open){display:none}}", css, "on paper the claims are always there")
+
+
 # share-links.js's globals at load, and el() as a plain tree, for its #1679 note
 LOCAL_PAGE = ("var matchMedia = () => ({matches: false}), ME = null;"
               "var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)});"

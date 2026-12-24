@@ -348,6 +348,14 @@ function hFlagSay(rs) {
 const hSpark = (pts, days = 7) => { pts = pts.filter(p => Number.isFinite(p[1]));
   const faint = pts.length > 1 && pts.at(-1)[0] - pts[0][0] > 150 * DAY ? weekly(pts.map(p => [p[0], p[1]])) : pts;
   return ckSpark(faint.map(p => ckPt(p[0], p[1])), {band: false, color: "var(--measure)", trend: rolling(pts, days)}); };
+/* the sleep tile's stages, each a night's average over the nights with stages, one with no figure for that stage counted
+   as 0; a stage no night has a figure for is left out: "62 min deep · 95 min REM"; the light sleep alone where it sent only that; "" with none */
+function hStages(nights) {
+  const st = nights.filter(p => p[2] + p[3] + p[4] > 0), said = (i, w) => st.some(p => p[i] > 0) ? `${Math.round(mean(st.map(p => p[i])) * 60)} min ${w}` : "";
+  return [said(2, "deep"), said(3, "REM")].filter(Boolean).join("\u00a0· ") || said(4, "light");
+}
+/* a day's totals (steps) less today's, which isn't over: an average a day counts whole days; today's alone stays */
+const hDaysDone = pts => { const done = pts.filter(p => isoDay(p[0]) !== zToday()); return done.length ? done : pts; };
 /* the card's line: the finding as the Overview's featured trend says its own (.ov-feat-find), dates kept whole */
 const hFind = s => el("p", {class: "ov-feat-find h-find"}, ...keepDates(s + "."));
 function renderHealth() {
@@ -405,9 +413,9 @@ function renderHealth() {
   gTile(tile, a, b);   // blood glucose (#181, below)
   const sIn = inR(H.sleep, a, b), sAvg = mean(sIn.map(p => p[1])), sPrev = mean(prev(H.sleep).map(p => p[1]));
   // the stage averages are hours (H.sleep's p[2], p[3]); shown in minutes, as the chart's tooltip and table give them (#216)
-  if (H.sleep.length) tile("Sleep", sAvg != null ? sAvg.toFixed(1) : "–", "h / night", sIn.some(p => p[2] + p[3] + p[4] > 0) ? (st => `${Math.round(mean(st.map(p => p[2])) * 60)} min deep\u00a0· ${Math.round(mean(st.map(p => p[3])) * 60)} min REM`)(sIn.filter(p => p[2] + p[3] + p[4] > 0))
+  if (H.sleep.length) tile("Sleep", sAvg != null ? sAvg.toFixed(1) : "–", "h / night", hStages(sIn) ? hStages(sIn)
     : sIn.length ? `${sIn.length} night${sIn.length === 1 ? "" : "s"}\u00a0· no stage data` : none(H.sleep, "nights of sleep"), "#h-sleep", hSpark(sIn, tDays));
-  const stIn = mean(inR(H.steps, a, b).map(p => p[1])), stPrev = mean(prev(H.steps).map(p => p[1]));
+  const stDone = hDaysDone(inR(H.steps, a, b)), stIn = mean(stDone.map(p => p[1])), stPrev = mean(prev(H.steps).map(p => p[1]));
   if (H.steps.length) tile("Steps", stIn != null ? Math.round(stIn).toLocaleString("en-US") : "–", "/ day", stIn == null ? none(H.steps, "step counts") : stPrev != null ? `${chg(stIn, stPrev, v => Math.round(v).toLocaleString("en-US"))} vs previous period` : NO_EARLIER,
     "#h-activity", hSpark(inR(H.steps, a, b), tDays));
   // workouts: the minutes each week of the period, Monday's (hMonday), their weeks without any as none. The sparkline
@@ -438,7 +446,7 @@ function renderHealth() {
   F.hrv = hAvgSay("Heart rate variability", inR(H.hrv, a, b), prev(H.hrv), r0, " ms", per) || hNoneSay("heart rate variability readings", per, lastOf(H.hrv));
   F.sleep = hAvgSay("Sleep", sIn, prev(H.sleep), f1v, " h", per, " a night") || hNoneSay("nights of sleep", per, lastOf(H.sleep));
   const exW = exIn.length ? `${exIn.length} workout${exIn.length === 1 ? "" : "s"}` : "no workouts";
-  F.steps = hAvgSay("Steps", inR(H.steps, a, b), prev(H.steps), n0, "", per, " a day") || (H.steps.length ? hNoneSay("steps", per, lastOf(H.steps)) : null);
+  F.steps = hAvgSay("Steps", stDone, prev(H.steps), n0, "", per, " a day") || (H.steps.length ? hNoneSay("steps", per, lastOf(H.steps)) : null);
   F.activity = stIn == null && !exIn.length ? hNoneSay(H.steps.length ? "steps or workouts" : "workouts", per, Math.max(lastOf(H.steps) || 0, H.ex.at(-1)?.t || 0) || null)
     : F.steps ? `${F.steps}; ${exW}` : `${exW[0].toUpperCase() + exW.slice(1)} ${per}`;
   const heads = [wIn.length > 1 ? `weight ${hUpDown(wIn.at(-1)[1] - wIn[0][1], f1v, " " + H.wu) || "unchanged"}` : null,
@@ -562,6 +570,7 @@ function renderHealth() {
   if (H.steps.length || H.ex.length) {
     const act = el("div", {class: "card", id: "h-activity"}, head("Steps and workouts", "#h-activity"), hFind(F.activity),
       el("p", {class: "hint", text: long ? "Average steps per day, by week, with a 30-day average line." : "Steps per day, with a 7-day average line."}),
+      stDone.length < inR(H.steps, a, b).length ? el("p", {class: "hint", text: "Today isn't over, so its steps aren't in the average a day."}) : null,
       H.slow.length ? el("p", {class: "hint", text: (H.slow.length > 3 ? `${H.slow.length} workout rules` : listOf(H.slow.map(n => `“${n}”`)))
         + ` took too long to match the visit titles, so ${H.slow.length === 1 ? "its visits aren't" : "their visits aren't"} counted here. A simpler rule is matched in time.`}) : null,
       H.vwNote ? el("p", {class: "hint", text: H.vwNote}) : null);
@@ -665,7 +674,14 @@ function bpCard(box, a, b, long, legend, head, home, clinic, per) {
   // the latest readings, listed (all of them with Table)
   const recent = all.slice(-5).reverse();
   if (recent.length) card.append(el("h4", {class: "sub next", text: all.length > 5 ? `Latest 5 of ${all.length} readings in this period (Table lists them all)` : "Readings in this period"}),
-    el("div", {class: "h-reads"}, ...recent.map(r => hRead(r, `${bpText(r)} mmHg`, flagsOf(r), r.pulse != null ? `pulse ${fmtNum(r.pulse)}` : ""))));
+    el("div", {class: "h-reads"}, ...recent.map(r => hRead(r, `${bpText(r)} mmHg`, flagsOf(r), r.pulse != null ? `pulse ${fmtNum(r.pulse)}` : ""))), hTypedFix(recent));
+}
+/* under a card's latest readings, for those who can change them, where one was typed in: how it's put right */
+function hTypedFix(recent) {
+  if (!canEdit() || !recent.some(r => r.typed || r.typedToo)) return "";
+  const at = (hash, text) => el("a", {href: `sources.html?profile=${PROFILE.id}#${hash}`, text});
+  return el("p", {class: "hint h-typed-fix"}, "One typed in wrong? ", at("manual", "Type it again"), " for the same date and time, and the new values are shown. If the date or time was wrong, undo that save in ",
+    at("history", "Import history"), ", then type it again.");
 }
 /* a reading as a row of the ledger (#1285), as the Overview's: where it was taken (or the phone, for a day's figures),
    the date, the value; under them what flagged it, in --crit (a clinic's report's flag, or above or below a target of
@@ -906,7 +922,7 @@ function latestList(card, all, n, text, flags) {
   const recent = all.slice(-n).reverse();
   if (!recent.length) return;
   card.append(el("h4", {class: "sub next", text: all.length > n ? `Latest ${n} of ${all.length} in this period (Table lists them all)` : "In this period"}),
-    el("div", {class: "h-reads"}, ...recent.map(r => hRead(r, text(r), flags(r)))));
+    el("div", {class: "h-reads"}, ...recent.map(r => hRead(r, text(r), flags(r)))), hTypedFix(recent));
 }
 /* body temperature (#184): each reading at home and at a visit, in the unit chosen */
 function tempCard(box, a, b, legend, head, {unit, chosen, home, clinic}, per) {
@@ -916,7 +932,7 @@ function tempCard(box, a, b, legend, head, {unit, chosen, home, clinic}, per) {
   const inP = [...home, ...clinic].filter(r => r.t >= a && r.t <= b).sort((p, q) => p.t - q.t), latest = [...home, ...clinic].sort((p, q) => p.t - q.t).at(-1);
   const find = (inP.length ? hReadsSay("temperature", inP, val, per) : hNoneSay("temperature readings", per, latest?.t, latest && val(latest))) + hFlagSay(inP);   // (#1281)
   const card = el("div", {class: "card", id: "h-temp", tabindex: -1}, head("Body temperature", "#h-temp"), hFind(find),
-    el("p", {class: "hint", text: `Each reading of a thermometer at home, and the readings taken at visits, in ${unit}${chosen ? " (Settings → Display → Units)" : ""}.`
+    el("p", {class: "hint", text: `Each reading of a thermometer at home, and the readings taken at visits, in ${unit}${chosen ? " (Settings → You → Display → Units)" : ""}.`
       + (clinic.some(r => r.f[0]) ? " ▲ or ▼ marks a reading the clinic's report flagged as high or low." : "")}));
   box.append(card);
   const all = [...home, ...clinic].filter(r => r.t >= a && r.t <= b).sort((p, q) => p.t - q.t);

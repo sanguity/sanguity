@@ -30,6 +30,10 @@ class AppImage(unittest.TestCase):
         self.assertRegex(s, r"(?m)^COPY LICENSE LICENSE-EXCEPTION\.md docker/licenses/ /app/licenses/$")
         with open(os.path.join(ROOT, "docker", "licenses", "tesseract-LICENSE.txt"), encoding="utf-8") as f:
             self.assertIn("Apache License", f.read())
+        with open(os.path.join(ROOT, "docker", "licenses", "leptonica-LICENSE.txt"), encoding="utf-8") as f:
+            text = f.read()
+        for words in ("Leptonica.  All rights reserved.", "Redistributions in binary form must reproduce the above", 'PROVIDED BY THE COPYRIGHT HOLDERS'):
+            self.assertIn(words, text)
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
             part = f.read().split("\n## License\n", 1)[1]
         for name in ("Tesseract", "Leptonica", "tessdata_fast", "SecLists"):

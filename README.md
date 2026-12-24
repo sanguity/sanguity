@@ -125,7 +125,7 @@ and labs and ranges) and **Sharing** (below). Over the profile's settings it say
 everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
 Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
-way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, results in a unit Sanguity can't convert, possibly the same result, payment or visit, dates that can't be right (answered there: **Fix the date…** for lab results, **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
+way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, results in a unit Sanguity can't convert, possibly the same result, payment or visit, a payment that may have paid part of a claim, dates that can't be right (answered there: **Fix the date…** for lab results, **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
 Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
 roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
 profile menu's.
@@ -259,188 +259,20 @@ So a locked-out admin on CasaOS runs `docker exec -it sanguity-app python3 -m se
 
 ### The server's settings
 
-Sanguity is configured the way Sonarr and Radarr are (#1158): **every server setting is changed in the app**, under
-**Settings → Install**, and kept in the data folder (the database, and `server-settings.json` for those that need a
-restart). That's the public addresses, the phone upload address, sign-in lengths and idle sign-out, the shortest
-passwords and the other sign-in limits, the Secure sign-in cookie, how long the activity log keeps entries, the upload and Health Link limits, the password checks at once, the trusted proxies, the
-URL base, built-in HTTPS, the sharing port, the log level, the outbound proxy, the phone receiver's time zone and days, and how long it
-waits for other servers (each with its feature: a Health Link's server, the sign-in
-provider, the notification server and text-recognition downloads). Each one's value
-is the one saved in the app, else its default.
+**Every server setting is changed in the app**, under **Settings → Install**, and kept in the data folder. `.env` (and the
+templates' variables) holds only what the container itself needs: the user and group IDs, the folders, the published
+ports, the containers' clock and, for a release, the image's tag.
+[docs/server-settings.md](docs/server-settings.md) has the rest: upgrading from a version that read its settings from
+`.env`, keeping the sign-in provider's and other secrets in the environment, a URL base, built-in HTTPS and an outbound
+proxy, and the settings that need a restart.
 
-`.env` (and the templates' variables) holds only what the container itself needs: the user and group IDs (`PUID`,
-`PGID`), the folders, the published ports (`WEB_PORT`, `RECEIVER_PORT`, for a release's built-in HTTPS
-`HTTPS_PUBLISHED_PORT`, and for the sharing port `SHARING_PUBLISHED_PORT`), the containers' clock (`TZ`) and, for a release, the image's tag (`SANGUITY_VERSION`, which
-picks the image; About shows the version the image itself carries).
-For this release the Unraid template keeps its Public Origins and Secure Cookie fields, marked legacy: an
-upgraded app carries them into the one-time import below; clear them afterwards. Settings → Install shows those as facts, with where they're set. `tests/test_env_audit.py`
-lists every variable the server reads and why each that isn't a setting can't be one.
-
-**Upgrading from a version that read them from `.env`:** on the first start of this version, each setting still set
-in the environment is copied into the app once. Install activity says which, and Settings → Install → General says so
-once. It reads the app's own environment, whatever put a value there: `.env` (the compose files hand it to the app as
-it is), `docker run -e`, the TrueNAS app's fields or an Unraid variable. From then on a change to it there is ignored,
-with a warning in the app's log naming it; take those lines out at your leisure.
-
-**Opt-in: managed by the environment.** The sign-in provider's fields (`OIDC_ISSUER`, `OIDC_CLIENT_ID`,
-`OIDC_CLIENT_SECRET`, `OIDC_SCOPES`, `OIDC_BUTTON`, `OIDC_ACR`, `OIDC_ONLY`) and the notification token
-(`NOTIFY_TOKEN`) and the outbound proxy's password (`OUTBOUND_PROXY_PASSWORD`) may be kept in the environment on purpose, as an install that manages its identity provider as code
-or rotates secrets in a secret manager would. While one is set it wins and the app shows its row locked, **Managed by
-the environment**; each may instead be `NAME_FILE`, the path of a file holding it (a Docker secret), read at each use.
-A sign-in file that can't be read never lets passwords back in: `OIDC_ONLY_FILE` (or an `OIDC_ONLY` value it doesn't
-take, like a typo) keeps Sign in with OIDC only on, and `OIDC_ISSUER_FILE` or `OIDC_CLIENT_ID_FILE` keeps the value last
-read from it (none read yet, signing in with the provider is off); an empty file is one that can't be read, and an
-issuer or client ID it doesn't take is none, never the page's; the app's log says which variable.
-Take it out and the app's own value is used again. See `.env.example`. The environment's client secret and proxy
-password go only to the issuer or proxy (its scheme, host and port) they were first sent to, whatever their value later,
-so an admin who points the app elsewhere doesn't receive them: after moving the provider or the proxy on purpose, run
-`python -m server.manage secrets-rebind`, which clears both, and each goes to the one in force at its next use.
-
-**A URL base, built-in HTTPS and an outbound proxy** (#1159; Settings → Install → General → Host, and Outside
-connections for the proxy) are tried at the next start and kept once the server runs healthy with them. With a URL base (Sanguity at
-`https://example.com/sanguity`), what your reverse proxy forwards depends on the install (#1178): to the released image
-(`compose.release.yaml`, TrueNAS, Unraid, CasaOS), whose nginx serves under the base, forward the path as it is, or
-with the base taken off (a proxy that does sends `X-Forwarded-For` or `X-Forwarded-Prefix`, and most do); to a
-checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it is), take the base off, or every page
-is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
-of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
-base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-template, a port to add on Unraid ([how](deploy/unraid/README.md)), a few lines in `compose.override.yaml` on a release install ([how](#ports-and-other-changes-of-your-own)), a mapping to uncomment in CasaOS's file) once a certificate is set. It
-keeps nginx's limits (#1519, #1640): a connection's TLS handshake must finish within 60 seconds (Python's own limit),
-a request's head must all arrive within 60 seconds, and its body may not stop arriving for 60 seconds, or the
-connection is closed; and it holds at most 1,024 connections at once, closing any more without an answer as soon as
-its handshake is done (until then it holds a file descriptor, for those 60 seconds at most). Its
-**HSTS** setting (off by default, #1177) makes that port send `Strict-Transport-Security: max-age=31536000`: a browser
-that has seen it then uses only HTTPS for the whole host name for a year, whatever the port, so the plain-http
-`WEB_PORT` on that name (and anything else served over plain http on it) stops working there, and turning it off
-doesn't undo that. Only the built-in HTTPS port sends it, never the plain-http one. With an
-outbound proxy, Outside connections' host blocks still apply to names, but a block of an address can't apply to a
-name the proxy looks up for itself. Health Links are the exception: the server looks up a link's host itself, to check
-it's a public address, then connects to that address through the proxy, so that name reaches the server's own DNS.
-
-Every change to one in the app asks the admin to confirm it's them (the password, a code or a passkey, unless they did
-within the last few minutes), and goes in the install's activity log with who made it and its old and new value.
-
-**When a value saved in the app locks everyone out** (public addresses that leave out the one people open it at, a sign-in
-that ends at once), there are two ways back in without the page:
-
-| Command | What it does |
-|---|---|
-| `docker compose exec app python -m server.manage config show` | Each setting's value, and whether it was saved in the app or it's the default |
-| `docker compose exec app python -m server.manage config reset SETTING` | Takes away the value saved in the app for one (its variable, like `PUBLIC_ORIGINS`, or a key like `security.sessionDays`); the running app uses the default within seconds |
-| `docker compose exec app python -m server.manage config reset --all` | The same for every one |
-| `docker compose exec app python -m server.manage config set SETTING VALUE` | Saves a value for one, checked as the page checks it (one that needs a restart: at the next start) |
-
-Or start the app with `SANGUITY_SAVED_SETTINGS=off` in `.env` (TrueNAS: Additional Environment Variables; Unraid: add
-the variable): every value saved in the app is left out, each setting its default, until it's
-taken out again. Sign in, put the setting right in the app, then take the line out and `docker compose up -d`.
-
-**Settings that need a restart.** Some are read only as the server starts: the upload limits (`UPLOAD_MAX_FILE_MB`,
-`UPLOAD_MAX_TOTAL_MB`, `UPLOAD_MAX_FILES`, `UPLOAD_MAX_ZIP_RATIO`, `JOURNAL_PHOTO_MAX_MB`) and Health Links' (`SHL_MAX_MB`, `SHL_MAX_FILES`,
-`SHL_TIMEOUT`) limits, the password checks at once (`HASH_PARALLEL`), the trusted proxies (`FORWARDED_ALLOW_IPS`:
-addresses or networks, or `*`; `*` by default under Sanguity's templates, where only nginx can reach the app, else
-`127.0.0.1`), the phone receiver's time zone (`TZ`), unclaimed data's days (`SLOT_GRACE_DAYS`) and its own trusted
-proxies (`RECEIVER_TRUSTED_PROXIES`: none by default),
-and how long what a restore replaced is kept (`RESTORE_KEEP_DAYS`), with the URL base, built-in HTTPS, the log level
-(`LOG_LEVEL`) and the outbound proxy. Ports and the bind address stay Docker's. An admin changes each where it belongs
-on Settings → Install (#1173): the upload and Health Link limits under General → Uploads and Health Links, the trusted
-proxies, URL base and built-in HTTPS under General → Host, the receiver's under General → Phone receiver, the password
-checks at once under Accounts and sign-in → Sign-in rules, the log level under Logs and activity → Logging, what a
-restore replaced under Backups, and each wait for another
-server with its feature. Each row says **Applies after a restart**. Each is checked against its bounds and saved to
-`server-settings.json` in the data folder (readable only by the app's user); saving asks whether to **Restart now** or
-**Later**, and while changes wait a bar over Install says which, with **Restart now** (the same confirmation as any
-server setting; logged), which stops the app; Docker's restart policy (`unless-stopped`, in every template) starts it
-again. The receiver restarts itself when its own settings change.
-
-A new value never leaves the server unable to start: it's tried at the next start and kept once the server has
-been up and serving for 30 seconds. If the server stops before that, or isn't healthy within 3 minutes (then it
-stops itself), the next start goes back to the last values that worked, drops the new ones, and the bar over Install
-says why.
-`docker compose exec app python -m server.manage config show` lists them too (with the value after a restart), and
-`config reset NAME` (or `--all`) puts the default back for the next start: then `docker compose restart app`.
-
-If `server-settings.json` can't be read (damaged, or not readable by the app's user), a running server keeps the values
-it has and refuses changes and **Restart now** until it can; a server starting without a good copy refuses to start and
-says so in its log, rather than drop the outbound proxy or raise the upload limits. Give the file back to the app's
-user (`chown` it to `PUID:PGID`) or restore it from a backup; or start with the defaults by moving it aside, or with
-`docker compose run --rm app python -m server.manage config reset --all` (which also resets the settings saved in the
-app).
+If a saved value locks everyone out, `docker compose exec app python -m server.manage config show` lists the settings and
+`config reset SETTING` puts one back to its default. The same page has the other ways back in.
 
 ### Public demo mode
 
-Public demo mode (#1176) runs the real app on fictional records only, for a public "try it" site, never for an install
-with real records. A visitor is signed in as a viewer with no account and no cookie, nothing they do is saved, and the
-records are made again every night.
-
-To run one, use a compose file of your own (not `compose.release.yaml` as it is: its `app` service waits for `setup`,
-which writes a setup build into the data folder, and a setup build makes demo mode refuse to start; it also publishes
-no plain port). Run only the app: no `setup`, no `web` (nginx serves `setup.html` and `admin.html` by name, around the
-app's rules) and no `receiver`. A sketch, with the image and folders of `compose.release.yaml`; don't copy its
-`SANGUITY_DEPLOYMENT` (it makes `FORWARDED_ALLOW_IPS` default to `*`, every address), or copy it only with
-`FORWARDED_ALLOW_IPS` set as below:
-
-```yaml
-services:
-  app:
-    image: ghcr.io/sanguity/sanguity:latest
-    user: "1000:1000"
-    command: ["python3", "-m", "server"]
-    restart: unless-stopped
-    environment:
-      SANGUITY_DEMO: "1"
-      SANGUITY_SERVE_STATIC: "1"
-      FORWARDED_ALLOW_IPS: "172.18.0.1"   # the proxy's own address as the app sees it (see below), never "*"
-      TZ: UTC
-    ports:
-      - "127.0.0.1:8000:8000"   # the app's plain port, for a proxy on the same host only
-    volumes:
-      - ./auth:/run/secrets/sanguity   # the app makes its key here on the first start
-      - ./data:/data                   # empty to begin with
-```
-
-Make both folders before the first start, owned by the app's user (`mkdir auth data && sudo chown 1000:1000 auth data`):
-a folder Docker makes for you is root's, and the app can't write to it.
-
-`SANGUITY_DEMO=1` turns demo mode on, and `SANGUITY_SERVE_STATIC=1` makes the app serve its own pages (built-in HTTPS
-does too, but see the proxy note below).
-The start log says "Demo mode: read-only, fictional records only."
-
-On a data folder that holds anything but the demo, without the app serving its own pages, or with `FORWARDED_ALLOW_IPS`
-trusting every address (`*`), the app refuses to start and says why. `python -m server` exits with 1 then; uvicorn run directly exits with 3. A refused start may have
-written the settings file (it holds no health data).
-
-Every day the records are made again at 00:05 in the server's time zone (`TZ`), and after a start on a later day.
-`docker compose exec app python -m server.manage demo reset` does it by hand while the app runs. A failed reset keeps
-yesterday's records and logs the generator's last line.
-
-Each visitor address gets 600 API requests in 5 minutes and 6 renders a minute (the summary's preview, PDF and lab day,
-the emergency card's preview, PDF and image, and the documents' text search), and at most 2 renders run at once across
-the whole server (a third waits up to 5 seconds, then gets "busy"). Past a limit the answer is "The demo is busy for
-this address. Try again in a minute." Addresses are kept in no log and not in the database, only as a salted hash in
-memory, and an IPv6 address counts by its /64 network. Behind a proxy (Cloudflare, a tunnel), use the plain port with
-`SANGUITY_SERVE_STATIC=1`, set `FORWARDED_ALLOW_IPS` to the proxy's own address before the first start, and have the
-proxy pass the visitor's address in `X-Forwarded-For` (from `CF-Connecting-IP` behind Cloudflare). Never `*`: then any
-visitor could send a made-up address in `X-Forwarded-For` with each request and never reach a limit, so demo mode
-refuses to start with it, as it does with a network of every client (`::ffff:0:0/96`, every IPv4 client of a server
-bound to `::`, or one as wide as `2000::/3`). A refused start takes nothing in, so setting `FORWARDED_ALLOW_IPS` in the
-environment and starting again is enough; where an earlier start took a value in, change it with
-`docker compose run --rm app python -m server.manage config set FORWARDED_ALLOW_IPS ADDRESS`. The address to trust is the one the proxy's connections come from as the app sees them: for a
-proxy on the same host reaching the published `127.0.0.1` port, that is usually the gateway of the app's Docker
-network; read it with `docker network inspect` (the network's `Gateway`), don't assume `172.18.0.1`. Publish the port on
-`127.0.0.1` only, as in the sketch: published on every interface, outside clients can arrive from that same gateway
-address and claim any address too. `FORWARDED_ALLOW_IPS` applies to the plain port only: on built-in HTTPS proxy
-headers are off, so behind a proxy every visitor would be one address and the demo would answer "busy" to all of them
-(never unlimited). The same happens if the proxy isn't the trusted address.
-
-The demo makes no outside contact (every connection is refused; only the import, text-recognition and reset workers
-run), keeps no visitor's browser, session or action and no address in any log or the database, and reaches no admin, sign-in or setup page. Manage it
-with `python -m server.manage`.
-
-To turn it off, stop the container and delete its data folder. A data folder that was a demo, started without
-`SANGUITY_DEMO`, has only the two built-in accounts, which can't sign in, so no setup code is made: make an admin with
-`python -m server.manage create-user NAME --admin`; that admin also owns the leftover fictional demo profile, so for a
-clean start use an empty folder instead.
+`SANGUITY_DEMO=1` runs the real app on fictional records only, for a public "try it" site, never for an install with real
+records. [docs/demo-mode.md](docs/demo-mode.md) says how to host one.
 
 ### Ports and other changes of your own
 
@@ -656,113 +488,12 @@ one: see [docs/anonymising-exports.md](docs/anonymising-exports.md)), or write a
 
 ### Connecting a phone (watch and scale data)
 
-Each profile has its own receiver secret, so each person's phone uploads to their own profile. Under **Sources →
-Phone and watch**, a profile's owners and editors see the upload address to give the phone app (each
-`PUBLIC_ORIGINS` host on `RECEIVER_PORT`, else the host the page was opened at, behind a reverse proxy the one it says
-it served; or the upload address under Settings → Install → General → Phone receiver, `WATCH_UPLOAD_URL`, if the
-receiver is behind your own HTTPS proxy: name that proxy there too, under Receiver's trusted proxies, so the receiver
-counts bad uploads by the address the proxy names and a stranger's hold up only the stranger) and
-**Make a secret**, and when the phone last sent something (the receiver notes when each upload came beside the
-summary, `received.json`, so a summary written again without one, after a restore say, doesn't move it). The secret is shown once, to copy into the app; **Make a new secret** replaces it (the old one
-stops working). A secret goes when the person who made it can no longer change the profile (removed, made a viewer, or
-their account disabled), so their phone stops uploading; Sharing's Remove says so first, and someone who can change the
-profile makes a new one. An install from before kept working: `auth/watch_secret` stays the first profile's secret until that
-profile makes one here. The app hands the secrets to the receiver, encrypted, in `WATCH_DIR/keys/`. If the receiver
-can't read that file (damaged, or sealed with a key it doesn't have), it keeps the secrets it read last, or with none
-read yet refuses every upload, `auth/watch_secret`'s too, and says so in its log until it can.
-
-**"The receiver got an upload, but this app can't see it."** The receiver notes in `WATCH_DIR/keys/` when it last
-wrote each profile's summary (`receiver-status.json`: only the profile's number and a time). When it wrote one more
-recently than the summary the app reads, or the app has none, **Phone and watch** says so, with when, in place of
-*Waiting for the first upload* or an old time: the app and the receiver use different watch folders, so the phone's
-uploads are taken but never shown. Give both the same `WATCH_DIR`: with compose, the app's watch volumes
-(`WATCH_DIR/public`, `WATCH_DIR/keys`, and `WATCH_DIR` itself) and the receiver's (`WATCH_DIR`) must come from the one
-folder; on TrueNAS, Unraid or CasaOS, the same Watch Data folder. Then restart them.
-
-**What the receiver keeps, and how long.** A profile's phone data (its database, every upload, its summary and ECG
-samples) stays in `WATCH_DIR` while the profile is there, and goes when the profile is deleted. Phone data no profile
-reads and no secret uploads to (left behind by a profile deleted with an older version) is deleted a week after the
-receiver first finds it so (`SLOT_GRACE_DAYS` on the receiver, 7); what a restore replaced, 30 days after the restore
-(`RESTORE_KEEP_DAYS`, on the receiver and on the app for its own, see [Backup and restore](#backup-and-restore)). Backups keep what they hold until they're deleted.
-
-One phone app, Life Dashboard, uploads to that address from either phone; give it the upload address and the secret,
-and it signs each upload with the secret. Right after a secret is made, the **Phone and watch** section also shows a
-pairing code to scan with Life Dashboard's own QR scanner, which takes both.
-The section's live check asks the server for a new upload every 5 seconds while its setup steps are open (and while it
-waits for the first upload with a secret), every 30 seconds with them closed, and only while the section is in view
-and the tab is visible.
-
-- **Android:** Life Dashboard, on [Google Play](https://play.google.com/store/apps/details?id=com.owen282000.lifedashboard)
-  as **Health Data for Home Assistant** (a one-time fee) or free from
-  [F-Droid](https://f-droid.org/packages/com.owen282000.lifedashboard/) (Home Assistant isn't needed), reads
-  Health Connect.
-- **iPhone:** Life Dashboard for iPhone, listed on the [App Store](https://apps.apple.com/app/id6824075761) as
-  **Health Data for Home Assistant** (US$5.99 once; Home Assistant isn't needed: add a webhook destination), reads
-  Apple Health. An iPhone sends to a plain `http://` address only on the home network (an IP address or a `.local`
-  name); anywhere else the address needs `https://`.
-- **iPhone, optional: Health Auto Export**, for what Life Dashboard doesn't send: a watch's ECG recordings, irregular
-  rhythm notifications and Apple Health's Medications doses (its REST API automations need the app's Premium
-  subscription or trial). Add a REST API automation for each, with the upload address as its URL and a header
-  `Authorization` with the value `Bearer <the secret>`, synced daily since the last sync (an ECG recording is about
-  1 MB as the app sends it). Health Auto Export setups from before, with Health Metrics and Workouts, keep working;
-  where both apps send a day's reading, Life Dashboard's is used.
-
-The steps are on the **Phone and watch** section too. Repeated and overlapping uploads count once, and the days are made the same way as
-  for an uploaded Apple Health export, so both phones give the same Body and activity tab.
-
-The receiver is checked on every change against the
-[Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol)'s own checker, release 1.4.0
-(tests/protocol/README.md says what it checks).
-
-Garmin Connect, Fitbit, Withings and most other watches and scales reach Sanguity this way, with no integration of
-their own: turn on their app's sync to Health Connect (Android) or Apple Health (iPhone), and the phone app above
-passes the readings on.
-
-Blood glucose (#181) comes the same way, from a meter or a continuous glucose monitor (CGM: Dexcom, Libre and others
-write to Health Connect and Apple Health). Body and activity shows a meter's readings as they are and a CGM's days
-summarised: the average, the lowest and highest reading, the hours with readings (a gap in a sensor's readings shows
-as fewer), and the share of readings below 54, below 70, 70–180 and above 180 mg/dL, the standard published ranges
-(not advice), in mg/dL or mmol/L as chosen under **Settings → You → Display → Units**. A reading is a CGM's when it says so (Health
-Connect's specimen, interstitial fluid) or when its source sends readings minutes apart (`server/glucose.py`). The
-receiver keeps every reading, encrypted, so a reading sent twice counts once: a CGM adds about 10 MB a year to its
-`watch.db` and 3 MB to `raw/` in `WATCH_DIR` (both in the app's backups, see [Backup and restore](#backup-and-restore)),
-and only the days reach the page. An uploaded Apple Health `export.xml` brings its glucose in too (#223), read by the
-same rules, so a reading both brought counts once.
-
-Menstrual cycle tracking (#183) is off for every profile until one of its owners turns it on under **Sources → Phone
-and watch → Cycle tracking**: periods, flow, ovulation tests, cervical mucus and spotting from either phone app. Off,
-the receiver takes them out of each upload before keeping anything, so they're never stored, not even in `raw/`;
-sexual activity is never kept, on or off. On, owners and editors (not viewers) see them as a Timeline lane and, when
-ticked, under the Labs charts; they're never in a share link, and in an export or the visit summary only when ticked
-each time. **Delete all cycle data** (or turning it off) deletes the receiver's copy and every archived upload's; the
-card says what it can't reach (backups made before, files already downloaded, the phone). An uploaded Apple Health
-export's cycle records (#223) are read only while it's on, kept as that import's own (undoing the import removes
-them) and deleted with the rest; the uploaded file itself is written again without them then (#555), and one uploaded
-while it's off is kept without them, sexual activity never (one an older version kept is written so at the first
-start after updating). Nothing predicts periods or fertile days.
-ECG recordings and irregular rhythm notifications (#182) from an Apple Watch come through Health Auto Export, or in
-an uploaded Apple Health export (its `electrocardiograms/` folder and `export.xml`); Health Connect has no ECG type,
-so Android watches' ECGs don't reach it. Each is an event on the Timeline ("ECG & rhythm"), and the same recording
-sent both ways is one. Its drawer shows what the watch said, word for word: the classification ("Sinus Rhythm",
-"Atrial Fibrillation", "Inconclusive"...), the average heart rate (only Health Auto Export sends it), symptoms, the
-device, lead and software version; Sanguity doesn't read or judge the trace. The trace is drawn small with a time and
-mV scale, its 15,360 samples (30 seconds at 512 Hz) loaded only when the drawer opens and downloadable as CSV. The
-samples are kept apart from the summary, one sealed file per recording: about 50 KB each, beside the receiver's
-`daily.json` in `WATCH_DIR` (`ecg/`) or in the profile's folder for an import. ECGs are in a share link or the visit
-summary only when ticked there (#225): the date and what the watch said, never the trace; Export everything carries
-each recording's samples as `watch/ecg/<key>.json`. The name and birth date at the top of each of Apple's ECG files are read past and never kept.
-Heart rate zones on workouts (#197) are the commonly published five (50–60%, 60–70%, 70–80%, 80–90% and 90% and
-above of a maximum heart rate), from a maximum measured and typed in **About this person** (on the profile's page), or
-else estimated by the common formula, 220 minus the age on the workout's day; without a birth date or a maximum
-there are none. Health Auto Export sends each workout's heart rate minute by minute, and Health Connect keeps the
-watch's heart rate samples during it, so both give the time in each zone; an uploaded Apple Health export gives only
-each workout's average and highest. The receiver keeps a workout's readings as seconds at each heart rate, so a birth
-date or maximum entered later applies to every workout; the page gets the minutes in each zone, never the readings.
-A convention, labelled so, not advice.
-Medication doses (#235) logged in Apple Health's Medications (iOS 26 and later) come through Health Auto Export's
-medications automation: the receiver keeps those marked Taken or Skipped, once each, and drops one later marked
-otherwise (Not Logged, Snoozed...); they join the doses typed in on the medication's log, said to be from Apple Health,
-and can't be changed in Sanguity. Health Connect has no dose events, so from Android doses are typed in only.
+A phone app sends watch and scale readings, from Health Connect on Android or Apple Health on iPhone, to a profile's own
+upload address, with a secret made for it under **Sources → Phone and watch**, where the steps are too.
+[docs/connecting-a-phone.md](docs/connecting-a-phone.md) says how to set it up: the upload address and the secret, the
+apps for Android and iPhone, and the folders to check when the receiver isn't ready or the app can't see an upload. It also says what the receiver
+keeps and for how long, and how blood glucose, menstrual cycle tracking, ECG recordings, heart rate zones and medication
+doses are read.
 
 ### Uploading records in the app
 
@@ -913,7 +644,7 @@ server doesn't answer; one that never goes through is in Install activity, witho
 **Profile → Sharing → Share links** (owners) makes a read-only link to part of a profile for someone without an
 account, such as a clinician or a relative. You choose the sections (visits and stays, lab results, medications,
 procedures and imaging, upcoming appointments, the journal and, ticked on its own, its photos, costs), which labs, and a date range, and the form says
-plainly what anyone holding the link will see: the profile's name and those records, nothing else (no documents,
+plainly what anyone holding the link will see: a name for whose records they are (“Patient” until you type another; left empty, the profile's own name) and those records, nothing else (no documents,
 report text, settings or other profiles, and nothing can be changed). Its page lists each lab's latest result, in the unit shown,
 by the names you give labs, with its history (a chart of it over a table) a click away, has a bar to go to each
 section, and prints cleanly. A result dated ahead of today (a year typed wrong) is marked so and doesn't stand as its
@@ -1215,80 +946,11 @@ who lost the phone holding them.
 
 ### Sign in with OIDC
 
-An install can have one OpenID Connect provider, set up by an admin under **Settings → Install → Accounts and sign-in → Sign-in
-provider**; the sign-in page then offers **Sign in with** it (the button's name is yours to choose). Nobody is
-contacted until it's set up.
-
-1. At the provider, make an app (a client) for Sanguity: OpenID Connect, the authorization code flow, confidential
-   (with a client secret) or public (PKCE alone; Sanguity always uses PKCE with S256), ID tokens signed with RS256 or
-   ES256. Its **redirect URI** is your Sanguity's sign-in page, exactly as Accounts and sign-in → Sign-in provider shows it:
-   `https://health.example.com/login.html` (made from the first address under General → Host, `PUBLIC_ORIGINS`).
-2. In Sanguity, give the **issuer** (exactly as the provider shows it), the **client ID** and the **client secret**,
-   and press **Test connection**. The secret is kept encrypted and never shown again. Or keep the provider in the
-   environment on purpose (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` or `OIDC_CLIENT_SECRET_FILE`...: see
-   The server's settings), which then wins, shown locked.
-3. Each person links their identity under **Settings → You → Sign-in and security → Sign-in provider** (with their
-   password, as for adding a passkey), or an admin links one for an account under **Settings → Install →
-   Accounts and sign-in**, by its subject (the provider's ID for the person, the `sub` of its ID tokens). No account is made
-   automatically: an identity linked to no account is refused.
-
-The provider's sign-in counts as two-factor sign-in when its ID token says so: `amr` saying `mfa`, or naming
-methods of two factors (a password and a code or key, say: `pwd` and `otp`; a code sent by email alone, or a password with
-a risk check, is one factor), or an `acr` you set under
-Sign-in provider. Otherwise Sanguity asks for the account's
-own code or passkey after it, where the account has one, as after a password. A sign-in with the provider counts as
-having just confirmed it's you (for changes that ask again) only while its ID token's `auth_time` says the provider
-signed you in within the last few minutes; a provider that sends no `auth_time` never counts, so there a code or a
-passkey confirms it's you.
-
-Logging out of Sanguity doesn't log you out of the provider: its own sign-in stays until you log out there. So that
-the next person on a shared browser isn't sent straight back as you, once a browser has signed in to Sanguity (any
-way, with a provider set up), every **Sign in with** in it asks the provider to sign its person in again
-(`prompt=login`), however the last sign-in ended: **Log out**, expired, signed out for being idle, or signed out by a
-change elsewhere. The browser keeps that mark (a cookie, nothing on the server) for the sign-in's length and 30 days
-more; a browser's first sign-in here uses the provider's own sign-in as it is. The sign-in page says logging out
-doesn't log out of the provider. On a shared device, log out at the provider as well.
-
-**Sign in with OIDC only** turns off passwords and passkeys on their own for every account: everyone signs in with the
-provider. It's offered only once your own identity there has signed in, and, unless you have a code or a passkey,
-once its ID tokens carry `auth_time` (until they do, your last code or passkey can't be removed while it's on); while it's on the provider's settings can't be changed. Where Sanguity would ask for the password (to confirm it's you, to turn on two-factor sign-in, to
-add a passkey), it asks for a code, a passkey or signing in again at the provider instead, and nobody is held at a
-password change. If the provider stops working, turn it back on the server:
+An install can have one OpenID Connect provider (Authentik, Keycloak, Authelia, Google and others), set up by an admin under
+**Settings → Install → Accounts and sign-in → Sign-in provider**; the sign-in page then offers **Sign in with** it.
+Nobody is contacted until it's set up. [docs/oidc.md](docs/oidc.md) has the steps, what counts as two-factor sign-in,
+logging out, and each of those providers' settings. If **Sign in with OIDC only** is on and the provider stops working, turn it off on the server:
 `docker compose exec app python -m server.manage oidc-only off`.
-
-Examples (`health.example.com` is your Sanguity's address):
-
-- **Authentik:** Applications → Providers → Create → OAuth2/OpenID Provider: client type Confidential, redirect URI
-  `https://health.example.com/login.html` (strict), signing key your certificate (RS256). Its issuer is
-  `https://auth.example.com/application/o/<application slug>/`, with the last slash. With an MFA stage in its flow,
-  its ID tokens say `amr: ["pwd", "mfa"]`.
-- **Keycloak:** your realm → Clients → Create client: OpenID Connect, Client authentication on, Standard flow,
-  valid redirect URI `https://health.example.com/login.html`; under Advanced, PKCE method S256. The issuer is
-  `https://auth.example.com/realms/<realm>`; the secret is under Credentials. Keycloak says two factors with `acr`
-  (set up under Authentication → Flows and the realm's ACR to LoA mapping): put that acr value under Sign-in provider.
-- **Authelia:** under `identity_providers.oidc.clients` in its configuration:
-
-  ```yaml
-  - client_id: sanguity
-    client_name: Sanguity
-    client_secret: '$pbkdf2-sha512$...'   # the hashed secret; give Sanguity the plain one
-    authorization_policy: two_factor
-    redirect_uris: ['https://health.example.com/login.html']
-    scopes: [openid, email, profile]
-    require_pkce: true
-    pkce_challenge_method: S256
-    token_endpoint_auth_method: client_secret_basic
-  ```
-
-  The issuer is Authelia's own address, like `https://auth.example.com`; with `two_factor` its ID tokens say
-  `amr` with `mfa`.
-- **Google:** Google Cloud console → APIs & Services → Credentials → Create credentials → OAuth client ID, type Web
-  application, authorized redirect URI `https://health.example.com/login.html`. The issuer is
-  `https://accounts.google.com`; its token endpoint and signing keys are on other hosts (`oauth2.googleapis.com`,
-  `www.googleapis.com`), which Sanguity contacts because Google's own discovery document names them, as listed under
-  Outside connections. Google's ID tokens don't say whether two factors were used, so the account's own code or
-  passkey follows, where it has one; and where they don't say when it signed you in (`auth_time`), its sign-in
-  never counts as having just confirmed it's you.
 
 ### Changing nginx's settings on a release install
 
@@ -1505,52 +1167,10 @@ A restore checks the key opens the backup, by a sealed file in it or, when it ha
 
 **Settings → Install → Backups → Off-site copies** (admins) sends a copy of every backup to storage you choose:
 S3-compatible storage (Backblaze B2, Cloudflare R2, Amazon S3, Wasabi or MinIO), or a WebDAV folder (Nextcloud,
-ownCloud, a NAS; [below](#a-webdav-folder)). Each copy is encrypted again before it leaves, with a
-key made from this install's own, so the storage sees only file names (the backup's date and time), sizes and when
-they arrived. Off-site copies hold every profile on the server. The storage's address is the one host this contacts,
-listed under Outside connections, Off-site backups, whose switch turns it off.
-
-- **Setting up** takes three steps. *Where:* for S3, the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
-  `auto` as the region for Cloudflare R2), the bucket, a folder within it, and an access key. **Test connection**
-  writes, lists and reads a small test file, deletes it too (unless “My storage does” is chosen), and says whether
-  the bucket has object lock, or that it couldn't tell (Sanguity then won't lock copies there); nothing is saved
-  until a test of those values has passed (a test with "My storage does" counts only for saving that). For WebDAV,
-  the folder's URL, a folder within it, a user name and a password. An S3
-  key needs permission to write, list, read and delete in that folder, or no
-  permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
-  if this server is lost (or keep the key file yourself instead, below). *How often and how long:* below. **Start
-  sending** asks you to confirm it's you, then sends the newest backup at once.
-- **The recovery phrase or the key file.** Your backups open only with this install's key. With the phrase (the
-  default), the key is kept at the storage in a key envelope that only the phrase opens; write the words down, or
-  print or download the recovery sheet, and keep them somewhere other than this server. The page asks for two of
-  them back before it keeps the phrase, and never shows it again. **New recovery phrase** makes another; once it's
-  confirmed, the key envelope is written under it and this server keeps only the new one. Envelopes the storage still
-  holds under the old phrase (still locked, older versions the storage keeps, or any with “My storage does”) open with
-  the old phrase until they're deleted. Choosing to keep the key file yourself first deletes this server's key
-  envelopes from the storage, then forgets the phrase. Until the deleting has finished the phrase stays kept, the card
-  says so, and it's tried again every hour; any envelope that is still locked, or left because the storage deletes
-  old copies itself, is named on the card with the reason, tried again at each look, and still opens with the old phrase
-  until it is gone. Once none is left, the key file is the only way to open the copies. If the storage can't be reached
-  any more, **Change where** is allowed after that, and the card says the envelopes stay at the earlier place. If someone may hold both an envelope and the words, rotate the key (below, Rotate the key).
-- **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
-  7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
-  storage does", where Sanguity never deletes a copy there: set a lifecycle rule at the storage and give Sanguity a
-  key without permission to delete in a bucket that keeps older versions (such a key can still write over a copy),
-  which keeps copies safe even from someone who takes over this server (S3; for WebDAV, below). **Lock each
-  copy for (days):** object lock, on a bucket made with it on (S3 only); a locked copy can't be deleted by anyone
-  until its lock ends.
-- **Checks.** Monthly by default (or weekly, or never), the newest copy is downloaded and test-restored into a
-  temporary folder; **Check** beside a copy does it now. **Bring back** puts a copy back as a backup on this server.
-  The card says when a send failed, a check found a copy not good, or a copy has gone from the storage, and
-  "late" shows beside Backups in the sidebar.
-- **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on (the copies stay at that
-  storage, named in the dialog, and Sanguity no longer deletes old ones there); or deletes
-  every copy and this server's key envelopes there, except what's still locked, and forgets both (not offered with "My
-  storage does"). Locked copies and envelopes stay until their lock ends, and the card says how many are left. **Change where** doesn't delete what is at the
-  earlier place either: the page says how many copies are still there, and the delete-a-profile dialog says records stay in them
-  until they're deleted at that storage. Where the storage keeps older
-  versions of files (Backblaze B2 does unless told not to), a deleted copy or key envelope stays there as an older version
-  until the storage's own rule removes it.
+ownCloud, a NAS). Each copy is encrypted again before it leaves. Keep the recovery phrase it gives you, or this
+install's key file, somewhere other than this server: without one of them the copies can't be opened.
+[docs/off-site-copies.md](docs/off-site-copies.md) says how to set it up, how often copies are sent and how long they're kept, locking and
+checking them, and what turning it off leaves at the storage.
 
 #### Settings by provider
 
@@ -1562,27 +1182,8 @@ They're listed because people use them. Sanguity has no tie to any of them.
 
 #### A WebDAV folder
 
-- **Address:** the folder's own URL, like `https://cloud.example.com/remote.php/dav/files/alice` (Nextcloud: Files →
-  Files settings shows it as WebDAV), and a folder within it (`sanguity`), made if it isn't there. `http://` works only for a
-  server on your local network. Give Sanguity a folder of its own: one with thousands of other
-  files can't be listed.
-- **Sign-in:** a user name and a password. On Nextcloud and ownCloud make an app password for it (in its own security settings),
-  so it can be revoked on its own and works with two-factor sign-in.
-- **What the server must allow:** creating, listing, reading, renaming and deleting files, and saying when each was last
-  changed. Each file goes up under a temporary name (`sanguity-sending-….sge`), its size is checked, and it's renamed
-  once it's whole, so an upload cut short never replaces a good copy. **Test connection** tries each of these, but with a
-  small file.
-- **Upload size limit:** each copy is sent as one upload. The server, and any reverse proxy before it, must take a file as
-  large as your largest backup, and wait long enough for it (nginx: `client_max_body_size` and its timeouts; for
-  Nextcloud, PHP's and the web server's time limits). A refused or broken upload is said on the card.
-- **No object lock:** WebDAV has none, so copies can't be locked. With "My storage does" the server needs a rule of its own
-  that deletes old copies, and old key envelopes with them. An account that can rename files can usually delete them too, so
-  unlike an S3 key without permission to delete in a bucket that keeps older versions, this doesn't protect copies from someone who takes over this server.
-- **The trash bin:** what Sanguity deletes on Nextcloud or ownCloud goes to the account's trash bin and counts toward its
-  space until it's emptied. That includes key envelopes under an old recovery phrase, which the old phrase still opens:
-  after changing the phrase because someone else may have it, empty the trash bin too.
-- **A stopped upload:** if this server stops in the middle of one, the temporary file stays there until the next copy
-  is sent.
+[docs/off-site-copies.md](docs/off-site-copies.md#a-webdav-folder) says what to type, what the server must allow, and what its
+trash bin keeps.
 
 #### Recovering on a new machine
 
@@ -1813,7 +1414,7 @@ They're the Latin and Latin Extended files of Inter's variable font and the Lati
 The released image holds [Tesseract](https://github.com/tesseract-ocr/tesseract) and its English data
 ([tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)), which read the words in scans, under the Apache License 2.0
 (`docker/licenses/tesseract-LICENSE.txt`), and the library Tesseract uses, [Leptonica](http://www.leptonica.org), under a
-BSD 2-clause licence. The image's `/app/licenses` has Sanguity's own licence and Tesseract's.
+BSD 2-clause licence (`docker/licenses/leptonica-LICENSE.txt`). The image's `/app/licenses` has these and Sanguity's own.
 
 The list of passwords found in public breaches (`server/passwords/common.txt.gz`) is made from
 [SecLists](https://github.com/danielmiessler/SecLists), under the MIT License ([its text](server/passwords/README.md)).

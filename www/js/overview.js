@@ -121,7 +121,7 @@ function ovUpcoming() {
   const FEW = 4, at = up.slice(0, FEW).some(u => !u.where) ? listOf(up.map(u => u.where)) : "";   // (said on every row: not again)
   const uc = el("div", {class: "card", id: "ovUpcoming"}, el("h2", {text: "Up next"}), at ? el("p", {class: "hint", text: "Scheduled at " + at}) : null);
   up.slice(0, FEW).forEach((u, i) => { const d = zdate(dayTs(upDay(u))); uc.append(el("div", {class: "ov-row up-row", "data-up": i, ...pressable(ev => openFrom(ev.currentTarget, () => openUpcoming(u)))},
-    el("span", {class: "up-date", "aria-hidden": "true"}, el("small", {text: d.toLocaleDateString(undefined, {month: "short"})}), el("b", {text: d.getDate()})),
+    el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(d)),
     el("span", {class: "n", text: u.title || "Appointment"}),
     [u.who, u.where].some(Boolean) ? el("span", {class: "s", text: [u.who, u.where].filter(Boolean).join(" · ")}) : null,
     el("span", {class: "r"}, ...keepDates(`${capFirst(inDays(upDay(u)))} · ${upWhen(u)}`)), prepAskTag(u))); });
@@ -363,12 +363,12 @@ function ovHomeLine(lastDraw) {
       ev.preventDefault(); pickTab("health"); }})] : []));
 }
 
-/* ---- the Overview's period (#1316): one for the page, in its top bar (#pageTools): 6 months to All, or since the
+/* ---- the Overview's period (#1316): one for the page, in its top bar (#pageTools): All to 6 months, or since the
    first milestone (only where it's before the latest draw), the featured trend drawn over it and Key labs' sparklines
    ("Trend in period") each up to its own latest result. Its own, not the records bar's (which the Overview hides):
    a lab opened from here opens on Labs at the same period (goSeries, #1681) */
 let ovSpan = "2y";
-const OV_SPANS = [["6m", "6 months", 182], ["1y", "1 year", 365], ["2y", "2 years", 730], ["all", "All", null]];
+const OV_SPANS = [["all", "All", null], ["2y", "2 years", 730], ["1y", "1 year", 365], ["6m", "6 months", 182]];   // in the records bar's order (core.js PRESETS)
 const ovSpans = end => { const pm = primaryMs(); return [...OV_SPANS, ...(pm && end && dayTs(pm.date) < end ? [["ms", "Since " + lcLabel(pm.label), null]] : [])]; };
 function ovSpanOf(end) {
   const sp = ovSpans(end);
@@ -557,8 +557,7 @@ function ovSteps() {
   const words = `Steps a day, ${fmtD(a + DAY)} to ${fmtD(b)}: ${hi} of ${days.size} days at 8,000 or more`;
   return [el("h3", {class: "ov-steps-h", text: head}),
     ckCalendar(days, a + DAY, b, {level: v => v < 4000 ? 1 : v < 8000 ? 2 : 3, tip: (t, v) => [el("b", {text: fmtD(t)}), el("br"), `${fmt(v)} steps`], label: words + ".", h: 150}),
-    el("div", {class: "ov-cal-key", "aria-hidden": "true"}, el("i", {class: "l0"}), "No data", " · Fewer", ...[1, 2, 3].map(i => el("i", {class: "l" + i})), "More",   // no data isn't the scale's low end
-      el("span", {class: "hint", text: "under 4,000 · 4,000–8,000 · 8,000 or more"}))];
+    el("div", {class: "ov-cal-key", "aria-hidden": "true"}, el("i", {class: "l0"}), "No data", ...["under 4,000", "4,000–8,000", "8,000 or more"].map((t, i) => el("span", {}, el("i", {class: "l" + (i + 1)}), t)))];   // each colour's steps beside it
 }
 
 /* a record's row (the Recent list's, the immunizations'): its kind's icon in its lane's colour, as on the Timeline (#354) */
@@ -580,14 +579,14 @@ const NOT_CLINICAL = new Set(["exercise", "ecg", "rhythm", "journal", "mood", "c
 function ovRecord() {
   const left = [], right = [];
   let probCard = null;
-  // Problems (allergies have a card of their own, under it: #179): the active first, then the rest (resolved, inactive…)
+  // Conditions (the problem list; allergies have a card of their own, under it: #179): the active first, then the rest (resolved, inactive…)
   // with the status the record gives in a pill, each "Since" the month it gives and who recorded it. Past 8 the rest
   // behind a button that shows them in place. Not one entered in error: the record takes it back
-  const probs = (DATA.problems || []).filter(p => p.type !== "Allergy" && !/^entered in error$/i.test(p.status || ""))
+  const probs = (DATA.problems || []).filter(p => p.type !== "Allergy" && !/^entered[ -]in[ -]error$/i.test(p.status || ""))
     .map((p, i) => [p, i]).sort(([a, i], [b, j]) => ((a.status || "").toLowerCase() !== "active") - ((b.status || "").toLowerCase() !== "active") || i - j).map(([p]) => p);
   if (probs.length) {
     // (no "As recorded by …" hint over them: each row names its source, and beside Up next two names took the hint two lines, #280)
-    const pc = el("div", {class: "card", id: "ovProblems"}, el("h2", {text: "Problems"}));
+    const pc = el("div", {class: "card", id: "ovProblems"}, el("h2", {text: "Conditions"}));
     const FEW = 8, rows = probs.map(p => el("div", {class: "ov-row still prob-row", role: "listitem"}, el("span", {class: "n plain", text: p.name}),
       p.status ? el("span", {class: "pill", text: capFirst(p.status)}) : null,
       p.date || p.src ? el("span", {class: "s", text: [p.date ? "Since " + (/^\d{4}-\d{2}(-\d{2})?/.test(p.date) ? monthYear(p.date.length === 7 ? p.date + "-15" : p.date) : p.date) : "", p.src].filter(Boolean).join(" · ")}) : null));
@@ -603,7 +602,7 @@ function ovRecord() {
     probCard = pc;
   }
   // ---- allergies and immunizations (#179): as the records say them, from C-CDA, FHIR, a Health Card or typed in
-  const ended = s => /^(resolved|inactive|refuted|entered in error)$/i.test(s || "");
+  const ended = s => /^(resolved|inactive|refuted|entered[ -]in[ -]error)$/i.test(s || "");
   const allergies = (DATA.problems || []).filter(p => p.type === "Allergy" && !ended(p.status));
   if (allergies.length) {
     const ac = el("div", {class: "card", id: "ovAllergies"}, el("h2", {text: `Allergies and intolerances (${allergies.length - allergies.filter(ovNoneKnown).length})`}),
@@ -668,7 +667,7 @@ function ovRecord() {
       el("div", {class: "ov-feat-foot"}, dx.length ? el("span", {class: "hint", text: `Claims from ${fmtD(dayTs(dx.reduce((m, r) => r.d < m ? r.d : m, dx[0].d)))} on`}) : el("span"), ovGo("costs", "Open Costs", () => { if (pm) periodVisit(msKey(pm), "costs"); costState.view = "claims"; pickTab("costs"); }))));   // the same period, on Claims (#443), as the Overview's other ways to a tab (#440)
   }
   // the problems first, then Recent activity, then the rest of the record, then the costs (right's last)
-  const recentCard = right.shift(), rest = left.length || probCard ? left : [ovEmpty("Health record", "Problems, allergies, immunizations and family history appear here, as the records list them.")];
+  const recentCard = right.shift(), rest = left.length || probCard ? left : [ovEmpty("Health record", "Conditions, allergies, immunizations and family history appear here, as the records list them.")];
   return [probCard, recentCard, ...rest, ...right].filter(Boolean);
 }
 

@@ -55,6 +55,7 @@ class NewAppeal(Appeal):
     claim: Optional[StrictInt] = None          # the claim's event id; kept as its key (appeals.claim_key)
     bill: Optional[StrictInt] = None           # (claim appeals 3) a dispute's bill: its id (appeals.bill_here)
     links: Optional[List[DocBack]] = Field(None, max_length=doccat.RELINK_MOST)   # (#1897) a Remove's Undo: its documents
+    again: Optional[StrictInt] = None          # a Remove's Undo: the id it had, for the level after it (appeals.rejoin)
     show: Optional[StrictBool] = None   # (claim appeals 2) a Remove's Undo: the caller's own feed choice, put back
 
 
@@ -97,13 +98,13 @@ def add(pid: int, body: NewAppeal, request: Request, s=Depends(user), db=Depends
             raise HTTPException(400, appeals.BILL_NO_CLAIM)
         if body.bill is None:
             raise HTTPException(400, appeals.SAY_BILL)
-        fields = body.model_dump(exclude={"claim", "links", "was", "show"})
+        fields = body.model_dump(exclude={"claim", "links", "was", "show", "again"})
     else:
         if body.bill is not None:
             raise HTTPException(400, appeals.CLAIM_NO_BILL)
         if body.claim is None:
             raise HTTPException(400, appeals.SAY_CLAIM)
-        fields = {**body.model_dump(exclude={"claim", "links", "was", "show", "bill"}), "claim": _said(appeals.claim_key, db, pid, body.claim)}
+        fields = {**body.model_dump(exclude={"claim", "links", "was", "show", "again", "bill"}), "claim": _said(appeals.claim_key, db, pid, body.claim)}
     b = _said(appeals.check, fields)
     with dbm.transaction(db):
         if body.of == "bill":
@@ -113,6 +114,8 @@ def add(pid: int, body: NewAppeal, request: Request, s=Depends(user), db=Depends
         if body.show:   # (#1194) only the caller's own choice comes back with it, never another's
             b = appeals.with_choice(db, pid, s, b, True)
         aid = _said(appeals.add, db, pid, s, b)
+        if body.again is not None:
+            appeals.rejoin(db, pid, body.again, aid, b)
         relink(db, s, pid, {"type": "appeal", "id": aid}, plan, request)
         _log(db, s, pid, "add", request, _what(b))
     return _reply(db, pid, {"id": aid}, 201)

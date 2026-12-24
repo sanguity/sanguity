@@ -54,7 +54,9 @@ otherwise as written), with ":2", ":3"... for a second and third row the same in
 two payments). A key an earlier file of the upload made is that row listed twice, left out and counted, as it is when
 the files are uploaded one after the other. The same file uploaded again, or an export overlapping an earlier one, adds only the payments not here
 yet. A row whose masking changed its text also carries "before", the key it had until 0.4.0, so a file saved by an
-earlier release is still found as here; preview.trim drops it, and it is never saved.
+earlier release is still found as here; preview.trim drops it, and it is never saved. The amount in a key is as it was
+read until 0.4.0 ("1.250" beside decimal commas as 1.25); a row it's read otherwise for now carries "reread", dropped
+too, and the amount of the payment found here is corrected in place (preview._changed).
 """
 import collections
 import csv
@@ -64,6 +66,7 @@ import re
 from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
 from . import _payments as pay
+from ._claims import currency_said
 from ._payments import GROUPS, KNOWN, group_of   # noqa: F401 (GROUPS, KNOWN: as they were here)
 from .common import MAX_MONEY, Check, NotRead, too_much_money
 
@@ -298,8 +301,9 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             errors.append((rel, str(e)))
             continue
         status = next((i for i, h in enumerate(header) if i not in cols.values() and _csv._norm(h) in _STATUS), None)
-        _claims_csv._not_read(warn, rel, header, cols, rows, {status, *(i for i, h in enumerate(header) if _csv._norm(h) in _BOOKKEEPING)})
-        found.append((rel, rows, cols, status))
+        currency = _claims_csv.currency_column(header, cols)
+        _claims_csv._not_read(warn, rel, header, cols, rows, {status, _claims_csv.currency_read(currency, rows), *(i for i, h in enumerate(header) if _csv._norm(h) in _BOOKKEEPING)})
+        found.append((rel, rows, cols, status, currency))
     if not found:
         if errors:
             raise ValueError(" ".join(e for _, e in errors))
@@ -314,7 +318,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     seen, twice = set(), 0   # the keys of the files read so far; the rows a later file repeats
     # (finance 7) what the review offers, over every row read whatever is chosen; a row of zero is no payment
     total, days, texts, counts, grouped, zero, anything = 0, [], [], collections.Counter(), False, 0, False
-    for rel, rows, cols, status in found:
+    currencies = set()   # of the rows chosen
+    for rel, rows, cols, status, currency in found:
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         grouped = grouped or "group" in cols
         amounts = [get(c, "amount") for _, c in rows]
@@ -327,7 +332,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
         # a money-in column counts only where a row holds a number in it (not a Yes/No refund flag)
         inflow = "refund" in cols and any(_claims_csv._money(get(c, "refund"), decimal_comma) for _, c in rows)
         read = []   # (day, payee, amount, paid with, memo, for, hsa, sign settled by the row's own columns, amount as written, chosen,
-        #            (payee, memo) masked, Transaction Type)
+        #            (payee, memo) masked, Transaction Type, the amount as its key holds it, without its sign)
         for line, cells in rows:
             if not any(c.strip() for c in cells):
                 continue
@@ -350,6 +355,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
                 continue
             amount = _claims_csv._money(get(cells, "amount"), decimal_comma)
             written = amount
+            was = _claims_csv._money(get(cells, "amount"), decimal_comma, before=True)   # as its key holds it
             back = _claims_csv._money(get(cells, "refund"), decimal_comma) if inflow else None
             big = next((x for x in (amount, back) if x is not None and too_much_money(x)), None)
             if big is not None:   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
@@ -358,7 +364,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             way = _direction(get(cells, "direction")) if "direction" in cols else None
             settled = True
             if inflow and not amount and back:   # money in, in a column of its own: a refund
-                amount = -abs(back)
+                amount, was = -abs(back), _claims_csv._money(get(cells, "refund"), decimal_comma, before=True)
             elif amount is None or not get(cells, "amount"):
                 skip("with no amount that could be read", f"{where} ({get(cells, 'amount')!r})")
                 continue
@@ -371,7 +377,9 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             if not pay.clean(payee, pay.PAYEE_MAX):   # (finance 7) nothing but marks is no payee either
                 skip("with no payee", where)
                 continue
-            read.append((t[:10], payee, amount, get(cells, "account"), memo, group, get(cells, "hsa"), settled, written, chosen, shown, get(cells, "direction")))
+            if chosen:
+                currencies |= _claims_csv.row_currencies(cells, currency, (get(cells, "amount"), get(cells, "refund")))
+            read.append((t[:10], payee, amount, get(cells, "account"), memo, group, get(cells, "hsa"), settled, written, chosen, shown, get(cells, "direction"), abs(was)))
         anything = anything or bool(read)
         # which sign is money out, for the file as a whole (#1199): its own columns, else most of its amounts as written
         # (rows a Transaction Type settles count towards which sign the file writes money out with, and keep theirs);
@@ -427,10 +435,12 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
                 warn.add(f"{rel}: {n} amount{'s are' if n != 1 else ' is'} negative, read as {'refunds' if n != 1 else 'a refund'}.")
         keys, olds, mine = pay.Keys(NAME), pay.Keys(NAME), set()   # counted file by file: ":2" is a second one within a file
         for r in read:
-            d, payee, amount, account, memo, group, hsa, settled, _, chosen, masked, _ = r
+            d, payee, amount, account, memo, group, hsa, settled, _, chosen, masked, _, was = r
             amount = round(-amount if flip and not settled else amount, 2)
             shown = (masked[0], pay.masked_account(account), masked[1])
-            key, old = keys(d, shown[0], f"{amount:.2f}", *shown[1:]), olds(d, payee, f"{amount:.2f}", account, memo)
+            read_as = round(-was if amount < 0 else was, 2)   # (as a version before this one read it)
+            was = f"{read_as:.2f}"
+            key, old = keys(d, shown[0], was, *shown[1:]), olds(d, payee, was, account, memo)
             if abs(amount) < 0.005:   # (finance 7) a split's own row in Actual Budget, a $0 line: never a payment
                 zero += chosen
                 continue
@@ -454,6 +464,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
                  "est": False, "key": key}
             if old != key:
                 p[pay.BEFORE] = old
+            if was != f"{amount:.2f}":
+                p[pay.REREAD] = {"amount": read_as}
             tag = re.search(r"\b(HSA|FSA)\b", hsa, re.I) if hsa else None
             if tag:
                 p["hsa"] = tag.group(1).upper()
@@ -462,6 +474,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
     if not anything:
         msgs = warn.list()
         raise ValueError("No payments could be read from the spreadsheet." + (" " + " ".join(msgs) if msgs else ""))
+    if said := currency_said(currencies):
+        warn.add(said)
     if twice:
         warn.add(f"Left out {twice} payment{'s' if twice != 1 else ''} that another file of this upload has too.")
     if put_in:

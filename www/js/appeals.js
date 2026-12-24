@@ -41,6 +41,7 @@ const APL_NOTE = {
 const APL_AMOUNT_NOTE = "A hearing and a court review need a minimum amount in question, set each year; your decision letter gives it.";
 const APL_LONGER = "Your plan's letter says if it takes longer.";   // (a Medicare Advantage plan's decision, care before or after)
 const APL_PAST = "Past the date the rule you picked gives";
+const APL_PAST_OWN = "Past the date your own days give";
 // (claim appeals 2) a claim's chip on Costs' Claims: its latest appeal's status, or once decided its outcome
 const APL_CHIP = {drafting: "Appeal: drafting", sent: "Appeal: sent", withdrawn: "Appeal: withdrawn", approved: "Appeal: approved",
   partly: "Appeal: partly approved", upheld: "Appeal: upheld"};
@@ -88,11 +89,11 @@ function aplStatusWords(a) {
 /* "First appeal · Sent Apr 2, 2026" */
 const aplStatusLine = a => [aplLevel(a), aplStatusWords(a)].filter(Boolean).join(" · ");
 /* the server's date as the page says it: {text: its lead and day, why: the rule that gave it in brackets, past:
-   APL_PAST once the day has gone by}, or null with none */
+   APL_PAST (APL_PAST_OWN) once the day has gone by}, or null with none */
 function aplDueLine(a, today = zToday()) {
   if (!a?.due) return null;
   const d = a.due;
-  return {text: d.day ? `${d.lead} ${fmtD(dayTs(d.day))}` : d.lead, why: d.why ? `(${d.why})` : "", past: d.day && d.day < today ? APL_PAST : ""};
+  return {text: d.day ? `${d.lead} ${fmtD(dayTs(d.day))}` : d.lead, why: d.why ? `(${d.why})` : "", past: d.day && d.day < today ? (a.rule === "other" ? APL_PAST_OWN : APL_PAST) : ""};
 }
 /* what a drafting one with no date to file by yet needs for it, or "" (its rule gives none at this level, or your own days
    aren't typed: a date wouldn't help) */
@@ -102,8 +103,12 @@ function aplNeedsDate(a) {
   return `Add ${{"Denial notice": "the denial notice's date", "Bill dated": "the bill's date"}[label]
     || `the date of the decision you're ${aplIsBill(a) ? "disputing" : "appealing"}`} to see the file-by date.`;
 }
-/* "In question: $260.00 · Plan's reference: AP-1" (core.js usd2: with its cents, as typed) */
-const aplMoneyLine = a => [a.amount != null ? `In question: ${usd2(a.amount)}` : "", a.ref ? `Plan's reference: ${a.ref}` : ""].filter(Boolean).join(" · ");
+/* "In question: $260.00 · Plan's reference: AP-1" (core.js usd2: with its cents, as typed); on Costs' cards, what tells
+   apart those whose claim or bill isn't here */
+const aplMoneyLine = a => [a.amount != null ? `In question: ${usd2(a.amount)}` : "", a.ref ? `${aplIsBill(a) ? "Provider's" : "Plan's"} reference: ${a.ref}` : ""].filter(Boolean).join(" · ");
+/* a dispute decided for the person: its bill's amount is theirs to change, as what Costs counts is the bill as typed; "" else */
+const aplBillStill = (a, bl) => !bl || a.status !== "decided" || !["approved", "partly"].includes(a.outcome) ? ""
+  : `Costs still has its bill as you typed it in, ${usd2(bl.amount)}. If the provider changed it, change its amount under Bills.`;
 /* the date an appeal starts from: the denial notice at a rule's first level, the decision appealed after it; (claim
    appeals 3) a dispute's: the bill's date at the billing office, the decision disputed after it */
 const aplNoticeLabel = (rule, level, of) => of === "bill" ? (level === "provider" ? "Bill dated" : "Decision you're disputing, dated")
@@ -163,12 +168,15 @@ function aplCardOf(plans, insurer) {
   return (plans || []).find(p => ins && (p.payers || []).some(x => String(x).toLowerCase() === ins)) || (med.length === 1 ? med[0] : null);
 }
 /* the design's letter (§5.4), facts and blanks only: x {name, member, day, insurer, claimId, service, provider,
-   denied, titles}, days as YYYY-MM-DD */
+   denied, titles, level}, days as YYYY-MM-DD. Past the plan's own review (APL_OWN_REVIEW), it goes to someone else than who
+   decided: "the decision", and who it's to left blank */
+const APL_OWN_REVIEW = ["internal", "internal2", "plan", "redetermination"];
 function aplLetter(x) {
+  const own = !x.level || APL_OWN_REVIEW.includes(x.level);
   const f = v => v || APL_BLANK, on = d => d ? fmtD(dayTs(d)) : APL_BLANK;
-  return [`${x.name}${x.member ? `, member ID ${x.member}` : ""}`, on(x.day), `To: ${f(x.insurer)}`,
+  return [`${x.name}${x.member ? `, member ID ${x.member}` : ""}`, on(x.day), `To: ${f(own && x.insurer)}`,
     `Re: Appeal of claim ${f(x.claimId)} for services on ${on(x.service)} by ${f(x.provider)}`, "",
-    `I am asking for a review of your decision on the claim above, dated ${on(x.denied)}.`, "[Your reasons]",
+    `I am asking for a review of ${own ? "your" : "the"} decision on the claim above, dated ${on(x.denied)}.`, "[Your reasons]",
     ...((x.titles || []).length ? [`Enclosed: ${x.titles.join("; ")}`] : []), ""].join("\n");
 }
 
@@ -188,10 +196,10 @@ function aplCostsCard(of = "claim") {
   const whose = a => bill ? (b => b ? {prov: b.provider, ts: dayTs(b.service)} : null)(billOf(a))
     : (e => e ? {prov: aplProvider(a.claim), ts: e.ts} : null)(ev(a));
   const line = a => {
-    const e = ev(a), l = aplCardLine(a, whose(a), today), needs = canEdit() ? aplNeedsDate(a) : "";
+    const e = ev(a), l = aplCardLine(a, whose(a), today), needs = canEdit() ? aplNeedsDate(a) : "", facts = gone(a) ? aplMoneyLine(a) : "";
     return el("li", {}, el("button", {class: "cell-btn apl-line", type: "button", "data-apl": a.id,
       onclick: () => drawerGuard(() => e ? openEvent(e) : openAppeal(a.id))}, l.text, l.past ? [" · ", el("span", {class: "abn", text: l.past})] : null),
-      needs ? el("p", {class: "hint", text: needs}) : null);
+      facts ? el("p", {class: "hint", text: facts}) : null, needs ? el("p", {class: "hint", text: needs}) : null);
   };
   const at = a => whose(a)?.ts ?? -Infinity, sorted = [...all].sort((x, y) => at(y) - at(x) || y.id - x.id);
   const open = sorted.filter(aplOpen), rest = sorted.filter(a => !aplOpen(a));
@@ -268,6 +276,7 @@ function openAppeal(id) {
     drawerFacts([["In question", a.amount != null ? usd2(a.amount) : ""], [bill ? "Provider's reference" : "Plan's reference", a.ref], ["Note", a.note],
       ["Added by", a.by || ""]]),
     ...(feed ? aplShowPart(a) : []),   // (#1194, claim appeals 2) Show its words, each person's own
+    bill && edit && aplBillStill(a, bl) ? el("p", {class: "hint", text: aplBillStill(a, bl)}) : null,
     hearing ? el("p", {class: "hint", text: APL_AMOUNT_NOTE}) : null,
     bill ? (bl ? null : el("p", {class: "hint", text: "Its bill was removed."})) : c ? null : el("p", {class: "hint", text: "Its claim isn't in the records now."}),
     drawerActs(c ? goBtn("Open the claim", () => drawerGuard(() => openEvent(byId.get(a.claim)))) : null,
@@ -316,7 +325,7 @@ async function aplLetterView(id) {
   const cost = aplCost(e), d = (e && DATA.details?.[e.id]) || {}, insurer = cost?.ins || d.insurer || "", prov = aplProvider(a.claim);
   const titles = recDocsNow([{type: "appeal", id}], docs || []).map(x => x.title).filter(Boolean);
   const text = aplLetter({name: PROFILE.name, member: aplCardOf(plans, insurer)?.member || "", day: zToday(), insurer, claimId: d.claimId || "",
-    service: cost?.d || (e ? isoDay(e.ts) : ""), provider: prov, denied: a.denied || "", titles});
+    service: cost?.d || (e ? isoDay(e.ts) : ""), provider: prov, denied: a.denied || "", titles, level: a.level});
   const body = drawerHead("letter", "Letter draft", e ? `Appeal of ${prov || "a claim"} · ${fmtD(e.ts)}` : aplTitle(a));
   drawerStill = () => !!aplById(id);
   const msg = el("p", {class: "hint edit-msg", role: "status"});
@@ -471,8 +480,8 @@ async function aplForm(a, o = {}) {
   rule.focus({preventScroll: true});
 }
 /* Remove this appeal (Change…'s): its letters' links go with it, the documents stay; Undo, while its claim is in the
-   records (a dispute's: while its bill is here), adds it again with them (a new id: the level after it no longer names
-   it as the one before) */
+   records (a dispute's: while its bill is here), adds it again with them (a new id, which the
+   level after it then names as the one before: again) */
 async function aplRemove(a, msg = null) {
   const j = await ownSend("DELETE", `appeals/${a.id}`, null, msg);
   if (!j) return;
@@ -482,7 +491,7 @@ async function aplRemove(a, msg = null) {
   const here = bill ? !!aplBill(a) : claim != null && !!byId.get(claim);
   const t = toast(bill ? "Removed the dispute." : "Removed the appeal.", here ? {action: "Undo", onAction: async () => {
     const back = await ownSend("POST", "appeals", {...was, prev: was.prev != null && aplById(was.prev) ? was.prev : null, ...(bill ? {} : {claim}),
-      links: j.links || []});   // (#1897) its documents linked again
+      links: j.links || [], again: a.id});   // (#1897) its documents linked again
     if (back) { openAppeal(back.id); announce(bill ? "The dispute is back." : "The appeal is back."); }
   }} : undefined);
   requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });

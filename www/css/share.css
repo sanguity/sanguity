@@ -35,6 +35,11 @@
   .share-page>header :focus-visible{outline-color:var(--side-ink)}
   .share-page>header .meta{color:var(--side-mut);border:1px solid var(--side-line);border-radius:var(--r-pill);padding:0 var(--sp-2)}
 }
+/* the claims, shut until their count is pressed: on a screen only, so a print has them */
+@media screen{.share-fold:not(.open){display:none}}
+.share-fold{margin-top:var(--sp-3)}
+#shareBody .share-unfold[aria-expanded="true"] .icon{transform:rotate(180deg)}
+@media print{#shareBody .share-unfold{display:none}}
 .share .share-hd,.share .share-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2)}
 .share .share-count{color:var(--ink2);font-weight:var(--fw-medium)}
 .acct .share-latest>tbody>tr>th{border-top:1px solid var(--grid);color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-medium)}
@@ -45,6 +50,8 @@
 .share-latest .share-v{font-size:var(--fs-4);font-weight:var(--fw-semibold);white-space:nowrap}
 .share-latest .share-v.in-words{white-space:normal;overflow-wrap:anywhere}   /* a latest result given in words: wrapped, never past its cell */
 .share-latest tr.out>td>.share-v,.share .share-flag{font-weight:var(--fw-semibold);color:var(--crit)}
+/* a test's name on one line as before up to 18rem, a longer one wrapped, a long word too: it ran the table past its card */
+.share-latest .share-open{width:max-content;max-width:18rem;white-space:normal;overflow-wrap:anywhere}
 .share-latest .share-when{display:block;color:var(--muted);font-size:var(--fs-2)}
 .share-latest td.share-pos{width:18%;min-width:88px}
 .share-latest td.share-n{color:var(--ink2)}
@@ -62,6 +69,7 @@
   .acct .share-latest>tbody>tr>th{grid-area:lbl;border:0;padding:0}
   .acct .share-latest>tbody>tr>td[data-label]::before{content:none}
   .share-latest .share-spark{width:100%}
+  .share-latest .share-open{max-width:100%}
   .share-latest .share-n-w{display:inline}
 }
 /* Visits and Upcoming appointments as compact rows where their table would be a cell a line (#1314: Visits was 4,460
@@ -104,6 +112,7 @@
      first test and history (#501); and no room under the page's last line, which with the last page full made a blank one */
   .share .share-find{font-size:var(--fs-4);margin-top:var(--sp-2)}.share .share-next{font-size:var(--fs-3)}
   .share-latest .share-spark{height:20px}
+  .share-latest .share-open{max-width:100%}
   main.share .share-notice{margin-bottom:0}
   .share-scroll:has(+.share-split),.share-split>table:not(:last-child),.share-histp>.hint{break-after:avoid}   /* a test's row kept with its history, its other name too (#514) */
 }

@@ -35,7 +35,7 @@
       el("p", {class: "hint", text: "Entries from a source that always go to another category, in every import from it, made with " +
         "Change category on an entry. An entry moved on its own stays where it was put."}),
       el("ul", {class: "hist", id: "kindRuleList", "aria-label": "Category rules"})));
-  const CATEGORY = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
+  const CATEGORY = {visit: "Visits", contact: "Calls and chart notes", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
                     message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};
   ($("main") || document.body).append(section);
   const say = (text, bad = false) => sayIn($("#historyMsg"), text, bad);   // shown and said (util.js, #209)
@@ -65,8 +65,7 @@
   function badge(t) {
     const d = zdate(t * 1000), other = d.getFullYear() !== zdate(Date.now()).getFullYear();
     const mon = d.toLocaleDateString(undefined, {month: "short"});
-    return el("span", {class: "up-date", "aria-hidden": "true"}, el("b", {text: d.getDate()}),
-      el("small", {text: other ? `${mon} '${String(d.getFullYear()).slice(-2)}` : mon}));
+    return el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(d, other ? `${mon} '${String(d.getFullYear()).slice(-2)}` : mon));
   }
 
   async function call(path, method = "GET") {
@@ -134,7 +133,7 @@
     if (cur?.state === "undone") return refused(e, opener, "This import was undone already.", true);
     if (!await ask({title: e.removal ? "Put back what this took out?" : "Undo this import?",
       message: e.removal ? `What comes back: ${counts(e).toLowerCase()}.` :
-        sanguityImport.undoAsks({...e, lab_matches: cur?.lab_matches ?? e.lab_matches, also: cur ? cur.also : e.also}) + (e.origin === "dataset" ? " What it replaced when it was loaded won't come back." : ""),
+        sanguityImport.undoAsks({...e, lab_matches: cur?.lab_matches ?? e.lab_matches, also: cur ? cur.also : e.also, requests: cur ? cur.requests : e.requests}) + (e.origin === "dataset" ? " What it replaced when it was loaded won't come back." : ""),
       action: e.removal ? "Put them back" : "Undo import", cancel: "Keep it", danger: true})) return;
     opener.disabled = true;
     say("Undoing…");

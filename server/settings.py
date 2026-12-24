@@ -327,7 +327,7 @@ def workout_rules(most=50):
             if regex is None:
                 regex = bool(_REGEX_SIGNS.search(match))
             if not isinstance(regex, bool):
-                raise SettingError("“Regular expression” must be on or off.")
+                raise SettingError("“Match a pattern” must be on or off.")
             if regex:
                 safe_regex(match)
             else:
@@ -626,7 +626,7 @@ define("notify.url", "notify", "Notification server", "", notify_url, scope="ins
        help="Your ntfy server's address, like https://ntfy.example.com. https:// only, unless the server is on your "
             "local network (like http://192.168.1.20, or http://ntfy.lan). Empty: nothing is sent.\nChanging it to "
             "another server (another scheme, name or port) makes every person's topic new: each sees the new address "
-            "under Settings, Notifications, and subscribes to it again.")
+            "under Settings → You → Notifications, and subscribes to it again.")
 
 
 # ---------------------------------------------------------------- Accounts and sign-in → Sign-in rules (#1001)
@@ -830,7 +830,7 @@ def _rules_still_safe(v):
 
 define("visitWorkouts", "health", "Visits that count as workouts", [], workout_rules(), kind="rules", reread=_rules_still_safe,
        help="Past visits whose title contains the text count as a workout of that many minutes, once a day per rule.\n"
-            "The text is matched ignoring case. Tick “Regular expression” to match a pattern instead (an advanced option).")
+            "The text is matched ignoring case. Tick “Match a pattern” to match a regular expression instead (an advanced option).")
 
 
 # ---------------------------------------------------------------- #39 milestones
@@ -941,7 +941,7 @@ define("textSize", "appearance", "Text size", "normal", one_of(TEXT_SIZES, "The 
 CHOICES["textSize"] = TEXT_SIZES
 TONES = {"warm": "Warm", "cool": "Cool"}   # (#1316) the neutrals: data-tone on <html> when cool, util.js applyTheme; warm the default
 define("tone", "appearance", "Tone", "warm", one_of(TONES, "The tone"), scope="user", kind="choice", private=False,
-       help="The page's greys, warm or cool, in light and dark alike. The data's colours stay the same.")
+       help="The page's grays, warm or cool, in light and dark alike. The data's colors stay the same.")
 CHOICES["tone"] = TONES
 IN_RANGE = {"grey": "Blue", "green": "Green"}   # (#1108) the heatmap's in-range cells: data-inrange on <html>, util.js applyTheme;
 # "grey" the reference band's blue wash since #1300 (the key kept, as people have it saved)
@@ -1147,7 +1147,7 @@ def _range_check(f):
 
 
 section("ranges", "Reference ranges", "Your own ranges, used only for results whose report gives none.\nEach is "
-        "labelled “range from settings” wherever it colours a result; a range printed on a report is always the one used.")
+        "labeled “range from settings” wherever it colors a result; a range printed on a report is always the one used.")
 define("ranges.overrides", "ranges", "Ranges for results without one", [], _range_check(_ranges.check_overrides),
        kind="ranges", help="By the lab's name in the records and its unit. Leave the age empty for every age.\n"
                            "A result in another unit gets none, and nothing is converted. A row for female or male wins over "
@@ -1177,7 +1177,7 @@ define("person.birthDate", "person", "Birth date", "", _person_check(_person.che
 define("person.sex", "person", "Sex used for reference ranges", "", _person_check(_person.check_sex), kind="rangesex",
        screen=False, help="What labs base their reference ranges on: female, male, or not set. Not gender identity.")
 define("person.heights", "person", "Height", [], _person_check(_person.check_heights), kind="heights", screen=False,
-       help="Dated heights, in centimetres, each with the unit it was typed in.")
+       help="Dated heights, in centimeters, each with the unit it was typed in.")
 from . import hrzones as _hrzones   # #197: a measured maximum heart rate, for heart rate zones on workouts
 
 

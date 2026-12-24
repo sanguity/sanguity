@@ -2,7 +2,7 @@
 
 A portal's encounter list holds more than appointments: chart reviews and result checks, phone calls, care
 management, faxes, refills, documentation and orders-only encounters. Importers file them all as "visit", so
-tidy() moves them to their own kind, CONTACT ("Chart activity"), which nothing counts as a visit (the Overview,
+tidy() moves them to their own kind, CONTACT ("Calls and chart notes"), which nothing counts as a visit (the Overview,
 the visit summary, share links). It also gives a visit titled by its procedure code's description ("PR
 OFFICE/OUTPATIENT ESTABLISHED HIGH MDM 40 MIN") a plain name, keeping the description in its detail ("billed"),
 and makes every appointment reminder an "appt_msg" (some sources send them as automated messages).

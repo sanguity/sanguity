@@ -21,7 +21,8 @@ Profile events (profile_id set), readable by the profile's owners:
                 (crossmatch.py, title: the test); "date_ok": a date that can't be right said to be right, in Waiting
                 for you (look.py, title: the record's; n: results, when more than one; needs-a-look 2, #1671);
                 "not_same_visit": two records of one appointment from two imports said not to be the same (look.py,
-                title: the older record's; needs-a-look 3); "unit": a test's results in a unit Sanguity can't convert,
+                title: the older record's; needs-a-look 3), or, with "of": "payment", a payment said not to have
+                paid part of a claim (title: the claim's; never the payment's amount or payee); "unit": a test's results in a unit Sanguity can't convert,
                 kept apart, said to be its chart's unit, or charted as another test (look.py; title: the test, unit,
                 to; choice; needs-a-look 4, #1648); "result_day": a lab result's or a day's results' date changed
                 (edits.py, look.py; day, n, undone; never a test name or value; needs-a-look 8, #1671)
@@ -93,7 +94,8 @@ Profile events (profile_id set), readable by the profile's owners:
   documents     {"change": "add" | "delete" | "details" | "bulk" | "tag" | "link" | "unlink" | "rule", "count",
                 "import"?, "apply"?, "undo"?}:
                 documents added on the Documents page or one deleted (doc_add.py, documents 2, #1400); a document's
-                Details changed, or a key document marked or unmarked ("details"), several changed at once ("bulk"),
+                Details changed, or a key document marked or unmarked ("details"), several changed at once ("bulk"; "undo":
+                true, that or a Mark filed undone),
                 or the profile's document tags changed ("tag") (doccat.py, documents 3, #1401); a document linked to a
                 record or unlinked, "import" when the link was one the import made (routes_doccat.py, documents 3b,
                 #1766); the profile's document rules made, changed, moved or deleted ("rule"), one applied to its

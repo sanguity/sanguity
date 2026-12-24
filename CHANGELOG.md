@@ -293,6 +293,13 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Import: the review names records already here that a file marks as entered in error, cancelled or withdrawn. It
   leaves them as they are.
 - Type records in: a payment may be a refund.
+- Documents: Undo after Mark filed and after a change to several documents at once (Kind, From, tags): each goes back
+  to what it was, in the Inbox if it waited there. One changed since is left as it is, and the message says so. Select
+  all shown chooses every document in the list at once.
+- The search box finds a document by its note, its From and its tags.
+- Household is in the sidebar's Manage and under More on a phone, for an account on two or more profiles.
+- Help answers "How do I share this with my doctor?" and "How do I add someone in my family?".
+- Waiting for you asks about a payment that may have paid part of a claim ($100 to the provider of a $250 share): "Yes, part of it" links it, so only what's left stays not yet paid; "Not this claim" is kept, isn't asked again, and can be taken back under Your answers; "It paid no claim" settles it for every claim at once. Costs counts both until you say.
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -445,6 +452,24 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
   from this….
 - Deleting a profile now asks you to confirm it's you (password, a code or a passkey), after its name is typed.
 - `server.manage import` asks before it replaces a profile's records or its own settings (`--yes` in a script).
+- The README is shorter: signing in with OIDC, connecting a phone and off-site copies each have a page in `docs/`,
+  linked from their old places.
+- Timeline: "Chart activity" is now "Calls and chart notes". The Overview and Search say "Conditions", as the visit
+  summary does. Settings and document tags use American spelling throughout.
+- Settings, Sources and messages write a place one way, with arrows and its part: Settings → You → Display. Password
+  lengths, the fresh check, the cookie and wrong tries are under Advanced in the sign-in rules; searching for one
+  opens it.
+- Documents says its name once at the top. The Overview's periods run in the same order as the other pages'.
+- Disabling another admin's account asks you to confirm it's you, as making or removing an admin does.
+- A document's Details: a field someone else changed meanwhile is shown before yours is saved over it.
+- The sign-in page gives the whole command that resets a forgotten password, to run in Sanguity's folder, with a link to how other kinds of install run it.
+- The recovery sheet says where to get Sanguity, and not to create an account before recovering.
+- Share link: medications and lab results come before visits, and the claims are folded until you open them; a print has them all.
+- New share link: the name they'll see starts as "Patient". The profile's own name is shown when you type it in or leave the field empty. Links already made stay as they are.
+- Sources: "Documents" is now "Add documents".
+- Lab spreadsheets: the review names, in one line shown open, the columns that weren't read.
+- Costs, a claim's details, Type records in and share links say "Paid by insurance" for what insurance paid.
+- The README is shorter: the server's settings and public demo mode each have a page in `docs/`, linked from their old places.
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -996,6 +1021,87 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Several starts or commands at once on an older version's database no longer stop on an error.
 - The command line says in words what is in its way: no room, a missing path, a number that isn't one, an unreadable
   key file. Off-site recovery says when the key envelope is damaged, instead of that the words are wrong.
+- Labs' charts, share links and the visit summary's charts say a lab's reference range also when every result is past
+  its limit and the range itself is off the chart's scale.
+- Labs, Compare: the line under the heading says in words where in its range each lab's latest result is ("in the
+  lower third (20%)", "above it (117%)"), and the band keeps its name in larger text.
+- Labs, Latest: the columns' names stand over their columns; on a phone, a line says what the two pictures under each
+  lab are. Two results of a lab no longer draw a lone dot in place of a trend.
+- Screen readers: Labs' headings have each lab's name alone, without its Rename button, the Timeline has a heading for
+  each month, and a question such as Discard your changes? no longer has the error before it inside it.
+- The Overview's steps calendar says each color's steps beside it.
+- A problem or allergy whose record says "entered-in-error", with hyphens, is left out of the Overview and Search
+  records, as one spelled with spaces is.
+- What a test measures: valproic acid, tacrolimus, cyclosporine, beta-hCG and hs-CRP say their main use, and fasting
+  glucose says water is allowed.
+- A medication's drawer lists its newest pharmacy fill first, each date once, under its schedule and supply. An ⓘ
+  beside Current says what the bars, triangles and lines in the 6 months strips are, and days left that are counted
+  from a fill's quantity say they're by the schedule and the doses logged.
+- Add a medication says that Started is filled in with today's date.
+- Forms: a choice to tick (It has stopped, As needed, Extension used) shows an empty box before it's ticked.
+- On a phone, a tap no longer leaves a tooltip over what it opened, and Search no longer shows the switch for the "/"
+  key.
+- A profile with no records no longer offers a period over its empty tabs.
+- Undoing an import says first that a records request linked to it stays marked received.
+- Read lab results from this…: on a server without text recognition, a scanned PDF says that's why it can't be read,
+  not that no words were found.
+- FHIR export: a record of no known allergies (or no known drug, food or environmental ones) goes out with the code
+  that says so, unless the records or the emergency card name an allergy. Each document's file is named by its date
+  and title with its extension, so it opens.
+- Visit summary: Add a question, Add a note and Add from since the last visit no longer touch each other, and the
+  preview heads the count of a lab's results "How many since".
+- Share link: a very long test name wraps in Lab results instead of running past the table, or over the result on a
+  phone.
+- A document filed without choosing a Kind can get one from a document rule. Those filed before this update keep
+  Other. Undo of a document rule works also when the rule's tag was deleted in the meantime.
+- Two visits merged: when the first names no clinician or clinic, the second's show under its title. A share link
+  shows them only when the second visit's own day is in the link's dates.
+- Cycle tracking: a day marked "none" in one app keeps the flow another recorded, of two apps' flows the heaviest is
+  the day's, and a period two apps logged with different dates is shown once, with each app's own dates.
+- Body and activity: a sleep stage the watch didn't send is no longer said as 0 minutes, average steps a day leave out
+  today, and a reading typed in says how to put it right.
+- Names in Arabic, Hebrew and other right-to-left scripts read in their own direction. The day and month in a date's
+  badge (Up next, Latest imports, Medications, shared visits) follow your date format.
+- A claim's details show its day without a time, and explain "Denied" and "Provider denied" each as itself. Workout
+  rules say "Match a pattern".
+- Search finds "what I owe", "undo upload", "caregiver", "family access", "how I feel", "next appointment", "upcoming"
+  and "download my records".
+- Type records in: after a home reading is saved, its form is ready for the next one.
+- Costs: importing again a file whose amounts were read wrong (1.250 as 1.25) corrects the claims and payments saved
+  from it, none added twice. The review lists each; nothing else about them changes.
+- Costs: the review of a claims or payments file says when amounts are in another currency, as Costs converts none.
+  "1.250" in a file with decimal commas is read as 1,250, and an amount an insurer's file writes as text ("$1,250.00")
+  is read; one that can't be is said.
+- OFX, QFX and QIF files: the review says when most of the chosen payments read as refunds, as some cards write
+  charges as plus amounts.
+- Loading an export leaves out a plan year that overlaps one the profile has, and says so.
+- Costs: a limit with cents to go is no longer said as reached, refunds above what you paid are said in the headline,
+  and one claim reads "1 claim". Add a bill's file has the same button as other forms.
+- Appeals and disputes: Undo of a removed appeal links the next level to it again; a date past your own days says so;
+  a letter draft for an external review, a hearing or a court says "the decision"; an approved dispute says its bill
+  still counts as typed in; disputes of removed bills show their amount and reference.
+- Getting started: Type records in, offered after a refused file, keeps the way back to the guide, and the Backups
+  step reminds you to copy the key if you haven't.
+- Sources → Waiting for you: where two payments came from reads as one sentence, "Both from a payments file you
+  uploaded" when it's the same for both.
+- The profile's page: the line over Emergency card, Export everything and Activity says who can see or use that page.
+  Deleting a profile says when the page now shows another of yours.
+- Household: a long profile name wraps instead of widening the page, and the arrow beside it keeps its shape with
+  large text.
+- Targets of your own: a measure with no target shows Add a target instead of its empty fields.
+- Settings → Install → About no longer says a new server's settings were taken in by 0.2.0, and says the sign-in
+  provider's secret and the notification token are set in Settings, or kept with the deployment.
+- The released image carries Leptonica's license beside Tesseract's and Sanguity's own, in `/app/licenses`.
+- Costs: a payment you link by hand to a claim for part of your share leaves the rest counted as not yet paid ($100 paid, $150 left), on the claim, in the year's figures and in the HSA and FSA totals; before, the whole share was taken as paid. Several linked payments add up, a claim whose bill asks less is paid once they reach the bill, and another payment that is exactly what's left settles it. A bill for only the balance doesn't hide what's still owed, and a refund you link is taken off what was paid.
+- Costs: a payment linked to a claim keeps its link when it turns out to be a copy of one already here.
+- A document you added on Documents no longer says "From the import", nor do results typed in from a document or a bill you typed.
+- Type records in: "Saved 1 result" is said once; the notice beside it names what was added.
+- The visit summary says a range of your own is set under Labs and ranges, not Settings; Medications' link to the time zone says Settings → You → Display.
+- A share link's empty section says there's nothing in this period, not "in this range".
+- "Colored" is spelled one way in the words about ranges.
+- A document's note, title, From or Kept at with spaces or line breaks at its start is saved like any other, not refused as someone else's change.
+- A document filed with no Kind chosen can still get one from a document rule.
+- Body temperature says °C is chosen under Settings → You → Display → Units, and Costs says "1 of 15 claims doesn't say".
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that

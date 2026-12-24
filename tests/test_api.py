@@ -1328,9 +1328,13 @@ class Api(unittest.TestCase):
             renew()
             self.assertEqual(ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564", "force": True}, headers=H).status_code, 200)
             self.assertIsNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["omar1564"],)).fetchone())
-            # disabling a non-sole-owner admin works stale; turning them back on needs the fresh check
+            # disabling an admin and turning them back on both need the fresh check
             stale()
-            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)
+            refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H))   # (owner OK 2026-12-24)
+            self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
+            renew()   # (owner OK 2026-12-24)
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)   # (owner OK 2026-12-24): once confirmed, where an old sign-in did before
+            stale()
             refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H))
             self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
             renew()
@@ -4315,11 +4319,20 @@ class Api(unittest.TestCase):
             self.fail("the receiver didn't write its summary")
 
         def all_sealed():
-            files = [p for p in glob.glob(os.path.join(top, "**", "*"), recursive=True) if os.path.isfile(p)]
-            self.assertTrue(files)
-            for p in files:
-                with open(p, "rb") as f:
-                    self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id(), p)
+            for _ in range(50):
+                files, gone = [p for p in glob.glob(os.path.join(top, "**", "*"), recursive=True) if os.path.isfile(p)], False
+                self.assertTrue(files)
+                for p in files:
+                    try:
+                        with open(p, "rb") as f:
+                            self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id(), p)
+                    except FileNotFoundError:   # a file the receiver was writing (x.tmp), renamed since it was listed: listed again
+                        self.assertTrue(p.endswith(".tmp"), p)
+                        gone = True
+                if not gone:
+                    return
+                time.sleep(0.1)
+            self.fail("a temporary file came and went in every listing")
 
         for ext in ("", "-wal"):   # copied while open, as after an unclean stop: the row is only in the -wal
             shutil.copyfile(os.path.join(TMP, "old-watch.db" + ext), os.path.join(top, "watch.db" + ext))

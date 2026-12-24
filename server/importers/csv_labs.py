@@ -954,14 +954,36 @@ _PATIENT = {"patient", "patient name", "patient full name", "patient first name"
 _NOT_A_RESULT = re.compile(r"(?<!not )\b(?:cancell?ed|withdrawn|entered[ -]in[ -]error)\b", re.I)
 
 
+def _unread_columns(header, cols, chosen, read):
+    """[(column, its name as compared)] of the columns that hold a result's status or whose it is (_STATUS, _PATIENT), with
+    anything in them on the rows read (read, as _unread_said's), which aren't read."""
+    patient = _PATIENT | ({"name"} if "test" in chosen else set())
+    found = [(k, n) for k, h in enumerate(header) if k not in cols.values() for n in (_norm(h), bare_header(h)) if n in _STATUS or n in patient]
+    return [(k, n) for k, n in dict(found).items() if any(k < len(c) and c[k].strip() for _, c in read)]
+
+
+def _others_said(rel, header, cols, chosen, read, name, said):
+    """One line naming the other columns with anything in them on the rows read that nothing read (said: those named in a
+    line of their own already; one without a name by its number), or None, in words that open the review's notes
+    (import-jobs.js SAYS_LEFT_OUT). Not of a file whose columns were matched by hand, nor one that could be a part whose
+    column was chosen: they were left out there."""
+    if chosen >= set(FIELDS):
+        return None
+    ks = [k for k in range(len(header)) if k not in cols.values() and k not in said
+          and _field(header[k]) not in chosen and any(k < len(c) and c[k].strip() for _, c in read)]
+    if not ks:
+        return None
+    more, many = len(ks) - SAID_COLUMNS, len(ks) > 1
+    names = ", ".join(name(k) if _shown(header[k]) else f"{'one ' if many else ''}with no name (column {k + 1})" for k in ks[:SAID_COLUMNS])
+    return f"{rel}: the column{'s' if many else ''} {names}{f', and {more} more,' if more > 0 else ''} {'weren' if many else 'wasn'}'t read."
+
+
 def _unread_said(rel, header, cols, chosen, read, name):
     """What the review says of the columns that hold a result's status or a patient's name, id or birth date (_STATUS, _PATIENT), which
     aren't read, or None: how many of the rows read as results one marks as cancelled, and whether a patient's column has more
     than one value (two people, or one person's two numbers), never which. read: [(line, cells)] of those rows; name: a column as it's said. "Name" is one only where the
     test's column was chosen by hand, as it may be the test's."""
-    patient = _PATIENT | ({"name"} if "test" in chosen else set())
-    found = [(k, n) for k, h in enumerate(header) if k not in cols.values() for n in (_norm(h), bare_header(h)) if n in _STATUS or n in patient]
-    found = [(k, n) for k, n in dict(found).items() if any(k < len(c) and c[k].strip() for _, c in read)]
+    found = _unread_columns(header, cols, chosen, read)
     if not found:
         return None
     ks = [k for k, _ in found][:SAID_COLUMNS]
@@ -973,7 +995,7 @@ def _unread_said(rel, header, cols, chosen, read, name):
                 f"{'were read as results' if n > 1 else 'was read as a result'} all the same (line{'s' if n > 1 else ''} "
                 f"{', '.join(map(str, marked[:_Warnings.SHOW]))}{f' and {more} more' if more > 0 else ''}).")
     for k, n in found:
-        if n in patient and len({" ".join(sorted(even_header(c[k][:200]).split())) for _, c in read if k < len(c) and c[k].strip()}) > 1:
+        if n not in _STATUS and len({" ".join(sorted(even_header(c[k][:200]).split())) for _, c in read if k < len(c) and c[k].strip()}) > 1:
             return out + (f" {name(k) if len(ks) > 1 else 'It'} has more than one value, so check that all of these results are one person's.")
     return out
 
@@ -1105,7 +1127,8 @@ def parse(files, mapping=None, header_rows=None):
         for line in inside:
             warn.row('inside a quote mark (") left open on an earlier line', f"{rel} line {line}")
         name = lambda i: f"“{_named([header.cells[i]])}” (column {i + 1})"   # noqa: E731
-        for f, k, others in _left_columns(header.cells, cols, chosen, [c for (_, c), named in zip(rows, again) if not named]):
+        twice = _left_columns(header.cells, cols, chosen, [c for (_, c), named in zip(rows, again) if not named])
+        for f, k, others in twice:
             more = len(others) - SAID_COLUMNS
             warn.add(Check(f"{rel}: more than one column could be {PARTS[f]}: {name(k)} was read, and "
                            f"{', '.join(map(name, others[:SAID_COLUMNS]))}{f', and {more} more' if more > 0 else ''} "
@@ -1160,6 +1183,9 @@ def parse(files, mapping=None, header_rows=None):
             as_results.append((line, cells))
         if left := _unread_said(rel, header.cells, cols, chosen, as_results, name):
             warn.add(Check(left))
+        said = {k for k, _ in _unread_columns(header.cells, cols, chosen, as_results)} | {k for _, _, ks in twice for k in ks}
+        if left := _others_said(rel, header.cells, cols, chosen, as_results, name, said):
+            warn.add(left)
         if unsure:
             warn.add(Check(f"{rel}: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups "
                            f"thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."))

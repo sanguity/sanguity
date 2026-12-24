@@ -54,7 +54,9 @@ summary (cycle_tracking.save_imported); its upload is kept as it came.
 What the page gets (view()): spans, each a period as logged in Health Connect, or a run of consecutive days with flow
 recorded outside any logged period, with each day's flow; and marks: ovulation tests, cervical mucus and spotting,
 each on its day. On a day both apps sent flow, Health Connect's is the day's, as for the other metrics; the same mark
-from both apps is shown once.
+from both apps is shown once. One source's "none" never takes away flow another's record of that day has, and of
+two sources' flows in one app the heaviest is the day's. A period two apps logged with different dates is one entry that
+says each app's own dates (_together).
 
 Which app (#1966): the table's app is "hae" for Health Auto Export's, else which Life Dashboard Protocol sender's
 (watch/receiver.py ld_app): "hc" for the Android app's (and one from before #1966 whose sender isn't known), IPHONE for
@@ -347,8 +349,59 @@ def _d(s):
         return None
 
 
+HEAVY = {"unspecified": 1, "light": 2, "medium": 3, "heavy": 4}   # a day's flows, the heaviest last
+
+
+def _names(names):
+    """Apps' names once each, Health Connect's and Apple Health's first: "Health Connect and Apple Health"."""
+    names = sorted(dict.fromkeys(n for n in names if n and isinstance(n, str)), key=lambda n: (n != APP["hc"], n != APP["hae"]))
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else "".join(names)
+
+
+def _together(periods):
+    """Logged periods (view()'s spans), those that are one period logged in two apps or more with different dates made one
+    entry: its "from" and "to" the first of them's, its "periods" each app's own [{from, to, app, source}], no dates or
+    length made from both. Only where each app has one of them and each shares more than an end day with every other:
+    any others stay as logged."""
+    def one(p, q):   # q starts on p's first day or later
+        apps = p["app"] != q["app"] or (p["source"] and q["source"] and p["source"] != q["source"])
+        return bool(apps) and q["from"] < p["to"]
+    periods = sorted(periods, key=lambda p: (p["from"], p["to"]))
+    groups = []   # those that overlap, one another's or through others, together
+    for p in periods:
+        near = [g for g in groups if any(q["from"] <= p["from"] < q["to"] for q in g)]
+        groups = [g for g in groups if not any(g is n for n in near)] + [[q for g in near for q in g] + [p]]
+    out = []
+    for g in groups:
+        g.sort(key=lambda p: (p["from"], p["to"]))
+        if len(g) == 1 or not all(one(p, q) for i, p in enumerate(g) for q in g[i + 1:]):
+            out += g
+            continue
+        out.append({**g[0], "app": _names(p["app"] for p in g) or None, "source": _names(p["source"] for p in g) or None,
+                    "periods": [{k: p[k] for k in ("from", "to", "app", "source") if p[k]} for p in g]})
+    return out
+
+
+def _day_flow(rs, ldp):
+    """A day's flow record of rs, all that day's, a Life Dashboard Protocol sender's first: each app's source's own (its
+    first, or the one marked as a cycle's start), then between sources Health Connect's (#1966: an iPhone's or another
+    sender's, as it), any over a "none", and of one app's sources the heaviest. A start marked by any is the day's."""
+    own = {}
+    for r in rs:
+        k = (r.get("app"), r.get("source") or "")
+        if k not in own or r.get("detail") == "start":
+            own[k] = r
+    best = None
+    for r in own.values():
+        if best is None or best.get("value") == "none":
+            best = r
+        elif r.get("app") == best.get("app") and ldp(r) == ldp(best) and HEAVY.get(r.get("value"), 0) > HEAVY.get(best.get("value"), 0):
+            best = r
+    return {**best, "detail": "start"} if any(r.get("detail") == "start" for r in own.values()) else best
+
+
 def view(recs):
-    """{"spans": [{from, to, logged, flow: [[day, value]], app, source}], "marks": [{kind, day, value?, detail?, app,
+    """{"spans": [{from, to, logged, flow: [[day, value]], app, source, periods?}], "marks": [{kind, day, value?, detail?, app,
     source?}]} from cycle.json's records (see the docstring). Only what was recorded: no day is added or guessed."""
     recs = [r for r in recs or [] if isinstance(r, dict) and r.get("kind") in LABEL and _d(r.get("day"))]
     ldp = lambda r: r.get("app") == APP["hc"] or r.get("via") == LDP   # (#1966) any Life Dashboard Protocol sender's
@@ -359,18 +412,17 @@ def view(recs):
         if (a, b) not in seen:
             seen.add((a, b))
             periods.append({"from": a, "to": b, "logged": True, "flow": [], "app": r.get("app"), "source": r.get("source")})
-    flows = {}
+    periods = _together(periods)
+    days = {}
     for r in sorted((r for r in recs if r["kind"] == "flow"), key=hc_first):
-        if not ldp(r) and r["day"] in flows and ldp(flows[r["day"]]):
-            continue   # Health Connect's flow is the day's (#1966: an iPhone's or another sender's, as it)
-        if r["day"] not in flows or r.get("detail") == "start":
-            flows[r["day"]] = r
+        days.setdefault(r["day"], []).append(r)
+    flows = {day: _day_flow(rs, ldp) for day, rs in days.items()}
     runs, apps, last = [], [], None   # apps: each run's apps' names (#1966)
     for day in sorted(flows):
         r = flows[day]
         if r.get("value") == "none":
             continue
-        inside = next((p for p in periods if p["from"] <= day <= p["to"]), None)
+        inside = next((p for p in periods if any(x["from"] <= day <= x["to"] for x in p.get("periods") or [p])), None)
         if inside:
             inside["flow"].append([day, r["value"]])
             continue
@@ -384,8 +436,7 @@ def view(recs):
             apps.append([r.get("app")])
         last = d
     for run, names in zip(runs, apps):   # a run from two apps or more names each: Health Connect's, Apple Health's, others'
-        names = sorted(dict.fromkeys(n for n in names if n and isinstance(n, str)), key=lambda n: (n != APP["hc"], n != APP["hae"]))
-        run["app"] = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else run["app"]
+        run["app"] = _names(names) or run["app"]
     marks, seen = [], set()
     for r in sorted((r for r in recs if r["kind"] in ("ovulation", "mucus", "spotting")), key=hc_first):
         k = (r["kind"], r["day"], r.get("value"), r.get("detail"))
@@ -400,11 +451,17 @@ def view(recs):
     return {"spans": spans, "marks": sorted(marks, key=lambda m: (m["day"], m["kind"]))}
 
 
-def words(span):
-    """A span's title and line in plain words: what was recorded, never what it means."""
+def words(span, day=str):
+    """A span's title and line in plain words: what was recorded, never what it means. day: how a "YYYY-MM-DD" is written."""
     a, b = _d(span["from"]), _d(span["to"])
     days = (b - a).days + 1
-    if span.get("logged"):
+    if span.get("periods"):   # logged in each app with its own dates: no length is said, as they don't agree on one
+        when = lambda p: f"from {day(p['from'][:10])} to {day(p['to'][:10])}" if p["from"][:10] != p["to"][:10] else f"on {day(p['from'][:10])}"
+        said = [f"{when(p)} in {p.get('app') or 'a phone app'}" + (f" ({p['source']})" if p.get("source") else "")
+                for p in span["periods"]]
+        title = "Period, with different dates in each app"
+        line = "Logged as a period " + ", ".join(said[:-1]) + " and " + said[-1]
+    elif span.get("logged"):
         title = f"Period, {days} day{'s' if days != 1 else ''}"
         line = f"Logged as a period in {span.get('app') or 'the phone app'}"
     else:

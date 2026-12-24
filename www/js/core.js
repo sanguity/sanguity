@@ -344,7 +344,7 @@ barOrSheet();
 function phoneBar() {
   const pick = $(".period-pick"), filters = $(".filters"), v = $(`#view-${state.tab}`);
   const bar = PHONE.matches && v && !v.hidden && (v.querySelector(".chart-bar") || state.tab === "timeline" && $("#tabHd .tl-head")),   // (the Timeline's, in the page header: #696, #1292)
-    to = bar && !bar.closest("[hidden]") ? bar : filters;
+    to = bar && !periodless() && !bar.closest("[hidden]") ? bar : filters;
   if (pick && pick.parentNode !== to) to.prepend(pick);
   const reset = $("#periodReset"), after = PHONE.matches ? pick : $("#dates"), strip = $("#strip");
   if (reset && after && reset.previousElementSibling !== after) after.after(reset);
@@ -476,7 +476,7 @@ addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });   // a
 function showEvTip(e, ev, more = null) {   // more: one extra line under the sub (a void claim's "Claim denied", #1667)
   if (!e) return; const c = CAT_OF[e.k], abn = tlAbn(e);   // a lab draw's, under a search its tests' (timeline.js, #464)
   showTip([el("div", {class: "v", text: e.title}),
-    el("div", {class: "s"}, el("span", {class: "k", style: {background: c.color}}), `${KIND_LABEL[e.k]} · ${e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te) : fmtDT(e.ts)}`),
+    el("div", {class: "s"}, el("span", {class: "k", style: {background: c.color}}), `${KIND_LABEL[e.k]} · ${e.k === "cycle" ? cycleWhen(e) : e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te) : fmtDT(e.ts)}`),
     e.sub ? el("div", {class: "s", text: e.sub}) : null,
     more ? el("div", {class: "s", text: more}) : null,
     abn ? el("div", {class: "s", style: {color: "var(--crit)"}, text: `▲ ${abn} value${abn > 1 ? "s" : ""} ${flaggedWords(tlAbnFlags(e) || [], "short")}`}) : null], ev);   // (#819)

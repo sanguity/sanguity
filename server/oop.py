@@ -39,17 +39,23 @@ The same money can arrive two of those ways, so annotate() works out, for every 
             _rounds): the nearest in time, one payment per claim. Then, for a claim still with none, a payment of the
             amount of the bill lined up with it, or payments to that provider that add up to the share, or the bill,
             exactly (_pay_shares); a sum short of it is left unmatched. Premiums and refunds are never matched.
-  counted   a claim share is counted only while no payment is matched to it: once one is, the payments are what
-            was paid (a bill can be reduced, or paid in parts), so the share isn't added to them. A claim with a
-            negative share (a reversal, sent as a claim of its own) comes off what's counted of the same provider's
-            other claims of that day, the one of its amount first, never below 0 (_reversed).
+  counted   a claim share is counted only while no payment is matched to it: once Sanguity matches one, the payments
+            are what was paid (a bill can be reduced, or paid in parts), so the share isn't added to them. Payments a
+            person linked (match "marked" or "typed") are added up: what they leave of the share is still counted
+            (_left), until they reach it, or the amount of the bills lined up with the claim where those ask less (not a
+            bill for the balance: _dues); a refund linked is taken off; a
+            payment that isn't linked and is exactly what's left, or several that add up to it, is matched to it last
+            of all (_pay_rest). One not linked that may have paid part of a share is asked about in Waiting for you
+            (look.part_payments); said not to have, it's never matched to that claim here (lookmarks.py). A claim with a negative share (a reversal, sent as a claim of its own) comes off what's
+            counted of the same provider's other claims of that day, the one of its amount first, never below 0
+            (_reversed: each claim's "back").
   hsa       "HSA", "FSA" or None: a mark, else what was typed, else read from what it was paid with (its
             "account": "HSA", "Health savings", "FSA", "Flexible spending"), else the tag of the claim it paid (hsaFrom
             "claim"): a share tagged before its payment came keeps its place in the HSA's or FSA's total.
   premium   a payment for insurance (its "For" says premium): never matched to a claim, and never out of pocket
 
 Out of pocket is one figure, defined here and nowhere else (#1163): what care cost you, the claims' shares counted
-(no payment matched) and what's left of the bills with no claim (#1379), plus the payments for care, each counted
+(no payment matched, or what's left of one paid in part) and what's left of the bills with no claim (#1379), plus the payments for care, each counted
 once; premiums are never in it, and are shown on
 their own line. costplan.years sums it per plan or calendar year (Costs' Summary) from the flows annotate() works
 out; the page adds up the same rows for a period (costs.js oopFigures), and the tax-year report lists premiums apart.
@@ -67,7 +73,8 @@ before):
              (i of the payment counted instead), twin (i of one it may be, for a mark {"same": true}), receipt
              (event id), marked (any mark), noClaim (a person said it paid no claim, a mark {"claim": ""}; #1410: apart
              from its other marks, so a payment only tagged HSA isn't read as paying no claim)}]
-  claims    [{id (event id), key, owe, by ([i] matched), paid, counted, hsa, marked}]   claim shares over zero
+  claims    [{id (event id), key, owe, by ([i] matched), paid, counted, back (what a reversal took off it), hsa, marked}]
+            claim shares over zero; owe less counted and back is what's paid of a share still counted in part
   plans     the plan years typed in (costplan.plans, #1127)
   bills     the bills typed in, each lined up against a claim (costplan.lined_up, #1128); one with no claim is paid
             by the payments matched to it (_pay_bills, #1193, #1355): each payment's "bill" is its id, the bill's
@@ -79,7 +86,7 @@ Never stored from an import (records.SERVED): an export's data.json has it, work
 import bisect, functools, hashlib, heapq, json, math, re
 from datetime import date
 
-from . import costplan, crypto, db as dbm, edits, security as sec
+from . import costplan, crypto, db as dbm, edits, lookmarks, security as sec
 from .importers import common
 
 DUP_DAYS = 3
@@ -87,6 +94,7 @@ MATCH_BEFORE, MATCH_AFTER = 3, 180
 # how far the matching looks, far past what one person's records hold, so a crafted file can't make every read slow:
 MAX_PARTS = 1000   # the free payments to a payee alike looked at for a bill paid in parts (_pay_bills)
 MAX_LOOKS = 200_000   # and in all, for the claims' shares paid in parts (_pay_shares)
+MAX_BACK = 12      # the latest links gone back over for a claim settled before them (_pay_rest), and then none of them
 MAX_WORDS = 32     # the words of a payee or provider compared (words)
 MAX_NAME = 4096    # the characters of a payee or provider those are looked for in (words)
 MAX_MONEY = common.MAX_MONEY   # an amount past it is none (_money)
@@ -167,25 +175,29 @@ class MarkError(ValueError):
 
 
 def marks(db, pid):
-    """{key: value} of the profile's marks."""
+    """{key: value} of the profile's marks, in the order their payments were linked (set_mark)."""
     return {crypto.dec(r["target_key"]): json.loads(crypto.dec(r["value"]))
-            for r in db.execute("SELECT target_key, value FROM cost_marks WHERE profile_id=?", (pid,))}
+            for r in db.execute("SELECT target_key, value FROM cost_marks WHERE profile_id=? ORDER BY id", (pid,))}
 
 
 def set_mark(db, pid, uid, key, **said):
     """Change the mark on key: each field given is set ("" for none), or with None taken away (worked out again).
-    A mark left with nothing is removed. Call inside a transaction. Returns the mark as it is now ({} when none)."""
+    A mark left with nothing is removed. One given another claim goes last (annotate's order of links), else it keeps its
+    place. Call inside a transaction. Returns the mark as it is now ({} when none)."""
     th = target_hash(key)
     r = db.execute("SELECT id, value FROM cost_marks WHERE profile_id=? AND target=?", (pid, th)).fetchone()
     value = json.loads(crypto.dec(r["value"])) if r else {}
+    was = value.get("claim")
     for f, v in said.items():
         if v is None:
             value.pop(f, None)
         else:
             value[f] = v
-    if r:
+    if r and value and value.get("claim") == was:
+        db.execute("UPDATE cost_marks SET value=?, created_by=?, at=? WHERE id=?", (crypto.enc(json.dumps(value, separators=(",", ":"))), uid, dbm.now(), r["id"]))
+    elif r:
         db.execute("DELETE FROM cost_marks WHERE id=?", (r["id"],))
-    if value:
+    if value and not (r and value.get("claim") == was):
         db.execute("INSERT INTO cost_marks(profile_id, target, target_key, value, created_by, at) VALUES(?, ?, ?, ?, ?, ?)",
                    (pid, th, crypto.enc(key), crypto.enc(json.dumps(value, separators=(",", ":"))), uid, dbm.now()))
     from . import records
@@ -473,6 +485,12 @@ def annotate(db, pid, data, imps=()):
 
     _same_payments(out_p)
     counted = [p for p in out_p if p["dup"] is None]
+    order, by_i = {k: n for n, k in enumerate(said)}, {p["i"]: p for p in counted}
+    for p in out_p:   # what a person said the one counted paid, said of a copy of it: taken as its tag and receipt are
+        k, one = p["_m"].get("claim", p["_p"].get("claim")), by_i.get(p["dup"])
+        if k is not None and one and one["_m"].get("claim") is None and not one["_p"].get("claim"):
+            one["_m"], one["noClaim"] = {**one["_m"], "claim": k}, k == ""
+            order[one["key"]] = order.get(p["key"], -1)
 
     # claim shares
     claims, ckeys = [], {}
@@ -481,8 +499,9 @@ def annotate(db, pid, data, imps=()):
             continue
         key, keys = edits.key_of(events[c["id"]]), edits.marked_keys(events[c["id"]])   # (#1190) as imported, any edit made
         m = next((said[k] for k in keys if k in said), {})
-        x = {"id": c["id"], "key": key, "owe": _money(c.get("owe")), "by": [], "paid": 0.0, "counted": 0.0,
-             "hsa": (m.get("hsa") or None), "marked": bool(m), "_d": _day(c.get("d")), "_prov": c.get("prov") or c.get("title")}
+        x = {"id": c["id"], "key": key, "owe": _money(c.get("owe")), "by": [], "paid": 0.0, "counted": 0.0, "back": 0.0,
+             "hsa": (m.get("hsa") or None), "marked": bool(m), "_d": _day(c.get("d")), "_prov": c.get("prov") or c.get("title"),
+             "_auto": False, "_links": []}   # settled by a payment matched here; a person's links: (when said, day, a refund, i, amount)
         claims.append(x)
         for k in keys:
             ckeys.setdefault(k, x)
@@ -491,31 +510,82 @@ def annotate(db, pid, data, imps=()):
         p["claim"], p["match"] = cl["id"], how
         cl["by"].append(p["i"])
         cl["paid"] = round(cl["paid"] + p["_amt"], 2)
+        if how == "auto":
+            cl["_auto"] = True
+        else:
+            cl["_links"].append((order.get(p["key"], -1) if how == "marked" else -1, p["_day"] or 0, p["_amt"] < 0, p["i"], p["_amt"]))
         if p["hsa"] is None and p["hsaFrom"] != "marked" and cl["hsa"]:
             p["hsa"], p["hsaFrom"] = cl["hsa"], "claim"
+
+    no = lookmarks.said(db, pid).get("not_same_visit") if db is not None else None   # (none given: tests, with no answers)
+
+    def refused(p, cl):   # a person said in Waiting for you that this payment didn't pay this claim
+        return bool(no) and lookmarks.target("payment", p["key"], cl["key"]) in no
+
+    def auto(p, cl):
+        if not refused(p, cl):
+            link(p, cl, "auto")
 
     # linked by a person first, then worked out
     for p in counted:
         k = p["_m"].get("claim") or p["_p"].get("claim")
         if k and k in ckeys:
             link(p, ckeys[k], "marked" if p["_m"].get("claim") else "typed")
+    for cl in claims:
+        cl["_links"].sort()
     # then each payment of a claim's amount, MATCH_BEFORE days before to MATCH_AFTER after it, to a payee alike: the
     # nearest in time first (_nearest)
     _nearest_named([(p["i"], p["_day"], _cents(p["_amt"]), p["_p"].get("payee"), p) for p in counted
               if p["claim"] is None and p["_m"].get("claim") != "" and named(p["_p"].get("payee")) and p["_day"] is not None and p["_amt"] > 0
               and not p["premium"]],
              [(cl["id"], cl["_d"], (_cents(cl["owe"]),), cl["_prov"], cl) for cl in claims if not cl["by"] and named(cl["_prov"])],
-             -MATCH_BEFORE, MATCH_AFTER, lambda p: p["claim"] is None, lambda cl: not cl["by"], lambda p, cl: link(p, cl, "auto"))
+             -MATCH_BEFORE, MATCH_AFTER, lambda p: p["claim"] is None, lambda cl: not cl["by"], auto)
     bills = costplan.lined_up(data, kept, {c["id"]: (c["paid"], c["by"]) for c in claims}, edits.marked_keys)
     _pay_bills(counted, bills)
-    _pay_shares(counted, claims, bills, lambda p, cl: link(p, cl, "auto"))
+    _pay_shares(counted, claims, bills, auto, refused)
+    asked = {}   # a claim's id: what the bills lined up with it ask together
+    for b in bills:
+        if b.get("claim") is not None:
+            asked[b["claim"]] = round(asked.get(b["claim"], 0.0) + _money(b.get("amount")), 2)
+    _pay_rest(counted, claims, bills, asked, auto, refused)
+    shares = {cl["id"]: cl for cl in claims}
+    for b in bills:   # their claims' payments, those matched since they were lined up too
+        if b.get("claim") in shares:
+            b["paid"], b["payments"] = shares[b["claim"]]["paid"], shares[b["claim"]]["by"]
     for cl in claims:
-        cl["counted"] = 0.0 if cl["by"] else cl["owe"]
+        cl["counted"] = _left(cl, asked)
     _reversed([c for c in data.get("costs") or [] if isinstance(c, dict) and c.get("id") in events], claims)
     data["oop"] = {"payments": [{k: v for k, v in p.items() if not k.startswith("_")} for p in out_p],
                    "claims": [{k: v for k, v in c.items() if not k.startswith("_")} for c in claims],
                    "plans": typed, "years": costplan.years(data, typed, flows(data, counted, claims, bills)), "bills": bills}
     return data
+
+
+def _dues(cl, asked, links):
+    """What links (some of cl["_links"], a person's) leave to pay of a claim's share, and of what its bills ask (asked: {claim
+    id: amount}; None for no bill to go by). Added up in date order, a refund taken off (one before any payment takes nothing
+    off): once they reach either, nothing is left, unless refunds took it all back. A bill that is just what was left of the
+    share after one of them is for the balance: only the share settles it then. One for exactly half of the share, half paid,
+    is paid, as it is with the payment matched and not linked: the records don't say whether it was for the balance."""
+    owe, ask, runs = cl["owe"], asked.get(cl["id"]), []
+    for *_, amount in sorted(x[1:] for x in links):
+        runs.append(round(max(0.0, runs[-1] if runs else 0.0) + amount, 2))
+    net = max(0.0, runs[-1]) if runs else 0.0
+    if ask is not None and any(r > 0 and _cents(r) != _cents(ask) and _cents(r + ask) == _cents(owe) for r in runs):
+        ask = None
+    if net and max(runs) >= (owe if ask is None else min(owe, ask)):
+        return 0.0, None
+    return round(owe - net, 2), None if ask is None else round(ask - net, 2)
+
+
+def _left(cl, asked):
+    """What's left to pay of a claim's share: all of it with nothing paid (or all of that refunded), none of it once Sanguity
+    matched a payment, else what a person's links leave (_dues)."""
+    if cl["by"] and cl["paid"] <= 0:
+        return cl["owe"]
+    if "_due" not in cl:   # (once: asked for at each payment looked at, and a claim may have thousands of links)
+        cl["_due"] = _dues(cl, asked, cl["_links"])[0]
+    return 0.0 if cl["_auto"] else cl["_due"]
 
 
 def _reversed(costs, claims):
@@ -530,18 +600,23 @@ def _reversed(costs, claims):
         if cl["counted"]:
             k = (cl["_d"], " ".join(str(cl["_prov"] or "").lower().split()))
             of.setdefault(k, []).append(cl)
-            same.setdefault((k, _cents(cl["counted"])), []).append(cl)
+            same.setdefault((k, _cents(cl["owe"])), []).append(cl)
     rest = []
+
+    def take(cl, left):   # -> what of it is still to take off another
+        took = min(left, cl["counted"])
+        cl["counted"], cl["back"] = round(cl["counted"] - took, 2), round(cl["back"] + took, 2)
+        return round(left - took, 2)
+
     for k, left in back:
         if (whole := same.get((k, _cents(left)))):
-            whole.pop()["counted"] = 0.0
-        else:
+            left = take(whole.pop(), left)
+        if left >= 0.01:   # (one paid in part: what's paid of it comes off the others)
             rest.append((k, left))
     for k, left in rest:
         open_ = of.get(k) or []
         while open_ and left >= 0.01:   # one with nothing left is passed for good
-            took = min(left, open_[-1]["counted"])
-            open_[-1]["counted"], left = round(open_[-1]["counted"] - took, 2), round(left - took, 2)
+            left = take(open_[-1], left)
             if open_[-1]["counted"] < 0.01:
                 open_.pop()
 
@@ -605,19 +680,19 @@ def _pay_bills(counted, bills):
            lambda b: bool(b["payments"]), lambda p, b: link(p, b, "auto"))
 
 
-def _parts(pays, items, done, link, looks=math.inf):
+def _parts(pays, items, done, link, looks=math.inf, refused=lambda p, it: False):
     """Pair with each item (amount, day, name, item) in turn, unless done(item), the payments of pays (in date order) that
     add up to it exactly: dated in its days (as _pay_bills says), to a payee sharing a name's word, each less than it,
     taken while their sum stays within it. link(payment, item) pairs them. looks: the payments looked at in all, at most, in
-    each of _rounds."""
+    each of _rounds. refused(payment, item): said not to be the item's."""
     for of, to in _rounds():
         a = [p for p in pays if p["claim"] is None and p["bill"] is None and of(p["_p"].get("payee"))]
         b = [(amt, d, w, it) for amt, d, n, it in items if not done(it) and (w := to(n))] if a else []
         if b:
-            _parts_round(a, b, of, done, link, looks)
+            _parts_round(a, b, of, done, link, looks, refused)
 
 
-def _parts_round(pays, items, of, done, link, looks):
+def _parts_round(pays, items, of, done, link, looks, refused):
     """_parts, the names compared one way: of(payee) its words, each item's worked out."""
     # only a payment still free whose payee shares a word can be one, so each item looks through those of its words, in
     # date order, those taken since passed for good (_Free)
@@ -654,7 +729,7 @@ def _parts_round(pays, items, of, done, link, looks):
                 break
             seen += 1
             p = pays[k]
-            if p["_amt"] < amount - 0.005 and total + p["_amt"] <= amount + 0.005:
+            if p["_amt"] < amount - 0.005 and total + p["_amt"] <= amount + 0.005 and not refused(p, it):
                 took.append(k)
                 total = round(total + p["_amt"], 2)
         looks -= seen
@@ -665,11 +740,11 @@ def _parts_round(pays, items, of, done, link, looks):
                     left[w].take(at[w][k])
 
 
-def _pay_shares(counted, claims, bills, link):
+def _pay_shares(counted, claims, bills, link, refused):
     """The claims still with no payment, after _pay_bills, by the payments still free (none said to pay no claim): one of the
     amount of the bill lined up with the claim (which may ask more or less than its share); else, oldest claim first, those
     that add up to its share, then to its bill, as a bill's parts do. A bill whose claim lists no share (a denied one) takes
-    its payments itself. link(payment, claim) pairs a claim's. Then the bills' paid and payments again, as their claims'."""
+    its payments itself. link(payment, claim) pairs a claim's."""
     shares = {cl["id"]: cl for cl in claims}
 
     def pay(p, x):
@@ -683,12 +758,15 @@ def _pay_shares(counted, claims, bills, link):
         cl = x if "_prov" in x else shares.get(x["claim"])
         return bool(cl["by"] if cl is not None else x["payments"])
 
+    def no(p, x):
+        cl = x if "_prov" in x else shares.get(x["claim"])
+        return cl is not None and refused(p, cl)
+
     def free(p):
         return p["claim"] is None and p["bill"] is None
 
     billed = [b for b in bills if b.get("claim") is not None and not paid(b)]
-    pays = sorted((p for p in counted if free(p) and not p["premium"] and p["_m"].get("claim") != "" and p["_day"] is not None and p["_amt"] > 0
-                   and named(p["_p"].get("payee"))), key=lambda p: (p["_day"], p["i"]))
+    pays = _free_pays(counted)
     if not pays:
         return
     _nearest_named([(p["i"], p["_day"], _cents(p["_amt"]), p["_p"].get("payee"), p) for p in pays],
@@ -696,10 +774,44 @@ def _pay_shares(counted, claims, bills, link):
              -MATCH_BEFORE, MATCH_AFTER, free, lambda b: not paid(b), pay)
     items = [(cl["_d"] or 0, 0, cl["id"], (cl["owe"], cl["_d"], cl["_prov"], cl)) for cl in claims if not cl["by"]] + \
             [(_day(b.get("service")) or 0, 1, b["id"], (_money(b.get("amount")), _day(b.get("service")), b.get("provider"), b)) for b in billed]
-    _parts([p for p in pays if free(p)], [x[3] for x in sorted(items, key=lambda x: x[:3])], paid, pay, MAX_LOOKS)
+    _parts([p for p in pays if free(p)], [x[3] for x in sorted(items, key=lambda x: x[:3])], paid, pay, MAX_LOOKS, no)
+
+
+def _free_pays(counted):
+    """The payments a claim's share may still be matched to, in date order: for care, of no claim or bill, and not said to
+    pay no claim."""
+    return sorted((p for p in counted if p["claim"] is None and p["bill"] is None and not p["premium"] and p["_m"].get("claim") != ""
+                   and p["_day"] is not None and p["_amt"] > 0 and named(p["_p"].get("payee"))), key=lambda p: (p["_day"], p["i"]))
+
+
+def _pay_rest(counted, claims, bills, asked, link, refused):
+    """The claims a person linked payments to that leave some of the share (_left), last of all, so a link never moves another
+    claim's match: a payment still free that is exactly what's left of the share, or of what its bills ask; else, oldest
+    first, those that add up to either; then the same for what was left before the latest links, back to none of them, so one
+    more payment linked to a claim already settled never opens it again. link(payment, claim) pairs them, and settles the
+    claim."""
+    still = lambda cl: _left(cl, asked) >= 0.01   # noqa: E731
+    open_ = {cl["id"]: cl for cl in claims if cl["by"] and still(cl)}
+    pays = _free_pays(counted) if open_ else []
+    if not pays:
+        return
+    billed = {}
     for b in bills:
-        if b.get("claim") in shares:
-            b["paid"], b["payments"] = shares[b["claim"]]["paid"], shares[b["claim"]]["by"]
+        if b.get("claim") in open_:
+            billed.setdefault(b["claim"], []).append((_day(b.get("service")), b.get("provider")))
+    for earlier in (False, True):
+        items = []
+        for cl in open_.values():
+            links = cl["_links"]
+            for n in [*range(1, min(len(links), MAX_BACK) + 1), len(links)] if earlier else [0]:   # without the last n linked
+                share, bill = _dues(cl, asked, links[:len(links) - n])
+                items += [(d or 0, k, cl["id"], n, (due, d, name, cl)) for k, due, on in ((0, share, [(cl["_d"], cl["_prov"])]), (1, bill, billed.get(cl["id"], ())))
+                          if due and due >= 0.01 for d, name in on]
+        items = [x[4] for x in sorted(items, key=lambda x: x[:4])]
+        _nearest_named([(p["i"], p["_day"], _cents(p["_amt"]), p["_p"].get("payee"), p) for p in pays],
+                 [(n, d, (_cents(due),), name, cl) for n, (due, d, name, cl) in enumerate(items)],
+                 -MATCH_BEFORE, MATCH_AFTER, lambda p: p["claim"] is None, still, link)
+        _parts(pays, items, lambda cl: not still(cl), link, MAX_LOOKS, refused)
 
 
 def flows(data, counted, claims, bills):

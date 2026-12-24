@@ -550,7 +550,7 @@ class File(unittest.TestCase):
         self.assertIn('text: "In range"', ranges_src)
         self.assertEqual(by_id["range-from-settings"]["term"], r_from)
         self.assertIn(r_from, r_note)
-        for key in ("Profile", "Labs and ranges", "coloured", "no range"):
+        for key in ("Profile", "Labs and ranges", "colored", "no range"):   # (owner OK 2026-12-24)
             self.assertIn(key, r_note)
             self.assertIn(key, by_id["range-from-settings"]["text"])
         self.assertIn("(settings range)", drawer_src)
@@ -582,7 +582,7 @@ class File(unittest.TestCase):
 
     def test_ranges_from_settings_say_in_numbers(self):   # (#1520 slice 9 review) a report may print its range in words
         by_id = {e["id"]: e["text"] for e in explanations.load()["terms"]}
-        for tid, then in (("range-from-settings", "the result is coloured against"), ("settings-range", "this row uses")):
+        for tid, then in (("range-from-settings", "the result is colored against"), ("settings-range", "this row uses")):   # (owner OK 2026-12-24)
             self.assertEqual(by_id[tid], f"The report printed no range in numbers, so {then} a range set in Profile, Labs and ranges.")
 
     def test_costs_and_records_terms_agree_with_page(self):   # (#1520 slice 10)
@@ -599,8 +599,7 @@ class File(unittest.TestCase):
         costs = {e["id"]: e for e in terms if e["group"] == "costs"}
         want_costs = {
             "billed": (["claim", "costs-claims"], "Billed"),
-            "plan-paid": (["claim"], "Plan paid"),
-            "insurance-paid": (["costs-claims"], "Insurance paid"),
+            "plan-paid": (["claim", "costs-claims"], "Paid by insurance"),   # (owner OK 2026-12-24): the one entry, "insurance-paid" gone
             "your-share": (["claim", "costs-claims", "costs-plan"], "Your share"),
             "network": (["claim"], "Network"),
             "denied": (["claim", "costs-claims"], "Denied"),
@@ -633,7 +632,9 @@ class File(unittest.TestCase):
         self.assertIn("covered, in-network services", costs["oop-max"]["text"])
         self.assertIn("It is not a bill.", costs["eob"]["text"])
         self.assertIn("provider or pharmacy", costs["plan-paid"]["text"])
-        self.assertIn("providers or pharmacies", costs["insurance-paid"]["text"])
+        self.assertIn("all the claims shown", costs["plan-paid"]["text"])   # (owner OK 2026-12-24)
+        named = [(e["group"], e["term"]) for e in terms]
+        self.assertEqual([n for n in set(named) if named.count(n) > 1], [], "a word is listed once in its group")
         self.assertIn("start or renewal date", costs["plan-year"]["text"])
 
         # (slice 10 review) the meter adds every claim's share (costplan.years), so it isn't the plan's own total
@@ -711,6 +712,12 @@ class File(unittest.TestCase):
     def test_the_cmv_load_and_its_log_share_an_entry(self):   # (#1520 slice 4) the same test, its result written as a log
         self.assertIsNotNone(explained("CMV PCR"))
         self.assertEqual(explained("CMV PCR (log)"), explained("CMV PCR"))
+
+    def test_a_tests_main_use_is_said(self):
+        """Each was told by a lesser use alone; and a fast lets water through."""
+        for code, field, words in (("4086-5", "measures", "anti-seizure"), ("21198-7", "why", "pregnancy"), ("30522-7", "why", "heart"), ("11253-2", "measures", "transplanted organ"),
+                                   ("3520-4", "measures", "transplanted organ"), ("1558-6", "measures", "drinking only water")):
+            self.assertIn(words, next(e for e in explanations.load()["labs"] if code in e["labs"])[field], code)
 
     def test_each_unit_is_checked_against_a_public_page(self):   # (#1520 slice 7) written for Sanguity, each reading cited
         for e in explanations.load()["units"]:

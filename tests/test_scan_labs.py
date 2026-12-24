@@ -652,6 +652,14 @@ class Importer(unittest.TestCase):
                 scan_labs.parse(files, scan=scan)
             self.assertEqual(str(e.exception), said)
 
+    def test_pages_no_text_recognition_could_read_say_that(self):
+        """A scanned PDF on a server without text recognition: that's why it has no words, not that none were found."""
+        scan = scan_of([None, []])
+        scan["pages"][0]["none"] = "off"
+        with self.assertRaises(ValueError) as e:
+            scan_labs.parse(self.pdf, scan=scan)
+        self.assertEqual(str(e.exception), "This server has no text recognition, so a scanned picture can't be read.")
+
     def test_a_scan_out_of_shape_in_any_part_is_refused(self):   # Review Focus: wrong shape, huge lists, non-strings
         good = scan_labs.parse(self.png, scan=scan_of([[t.replace("4.3 ", "43  ", 1) for t in SCANNED[0]]]))["scan"]
         row, line = good["rows"][0], {"ref": "u1", "page": 1, "line": 1, "text": "x", "why": {"code": "not_result", "words": ""}}

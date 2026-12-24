@@ -567,7 +567,7 @@ Not opened as issues; written up here for the owner to file or drop:
 | 4.2.2 | CSRF protection | Met | `X-Sanguity` header plus Origin check on every state-changing `/api/` call (`main.guard`), and SameSite=Strict (`test_csrf`). |
 | 4.3.1 | Admin interfaces use multi-factor | Met (#75) | The `admin` dependency refuses every admin route, Settings → Install's backups, vendor setup, lab-name matches and install settings included, until the admin has an authenticator app or a passkey, once the server has more than one account. |
 | 4.3.2 | No directory browsing or metadata files | Met | nginx serves an allow-list of paths, with no autoindex. |
-| 4.3.3 | Step-up for lower-value systems | Met (#75); **Fixed (#590, #1564)** | Resetting a password, turning off someone's two-factor sign-in, making or removing an admin, enabling a disabled account, removing any account (#1564), turning scheduled backups off or keeping fewer (#200), deleting what a restore replaced (#595), every change to a server setting (#1006: the install's settings, Sync defaults among them, and requiring two-factor sign-in for everyone, each logged with its old and new value), and every way an admin could reach a profile's records (#590: disabling its only owner, giving a profile without an owner a new one, removing an account while handing its profiles over), and deleting a profile, the demo profile among them (#1208), and setting up or changing off-site copies, a recovery phrase, bringing a copy back, deleting copies and turning off-site copies off (#156) (`main.fresh`) need the password, a code or a passkey within `REAUTH_MINUTES` (5); a sign-in with the provider counts only by its ID token's `auth_time` (#1187). A passkey must verify the person for it (#930: a PIN or a biometric, asked for and checked, with a challenge issued for the fresh check only), as it does when it signs in without the password. |
+| 4.3.3 | Step-up for lower-value systems | Met (#75); **Fixed (#590, #1564)** | Resetting a password, turning off someone's two-factor sign-in, making or removing an admin, disabling an admin, enabling a disabled account, removing any account (#1564), turning scheduled backups off or keeping fewer (#200), deleting what a restore replaced (#595), every change to a server setting (#1006: the install's settings, Sync defaults among them, and requiring two-factor sign-in for everyone, each logged with its old and new value), and every way an admin could reach a profile's records (#590: disabling its only owner, giving a profile without an owner a new one, removing an account while handing its profiles over), and deleting a profile, the demo profile among them (#1208), and setting up or changing off-site copies, a recovery phrase, bringing a copy back, deleting copies and turning off-site copies off (#156) (`main.fresh`) need the password, a code or a passkey within `REAUTH_MINUTES` (5); a sign-in with the provider counts only by its ID token's `auth_time` (#1187). A passkey must verify the person for it (#930: a PIN or a biometric, asked for and checked, with a challenge issued for the fresh check only), as it does when it signs in without the password. |
 
 ## V5 Validation, sanitization and encoding
 
@@ -1489,6 +1489,8 @@ plain on purpose (`AtRest`).
   a Title or Date set in Details is also the `edit` line any correction writes.
 - **Several at once** (`POST …/documents/bulk`): the reply's `missing` lists the ids sent that aren't (or are no longer)
   a listed document of this profile, another profile's the same as a made-up one, so it tells nothing of other profiles.
+  Its reply's `undo` (a Mark filed's too) is signed for the profile (`doccat.change_undo`), checked before it's unpacked,
+  and puts back only what is still as that change left it.
 - **Export and restore** (`export.py`, `doccat.for_export`, `from_export`, `restore`): Export everything carries the
   rows (`data.json` `docCatalog`, each by its record's key, its tags by name) and the tags (`docTags`), as every editor's
   export carries the records. Loading one (`server.manage import`, or an editor's upload on the import page) is
@@ -2000,7 +2002,7 @@ plain on purpose (`AtRest`).
     whole: nothing is marked, written or deleted, and the card says so while it lasts (`:813-865`).
   - **Accepted:** WebDAV has no object lock, and an account that can rename files can usually delete them, so "My storage does"
     doesn't keep copies from someone who controls this server; a server's trash bin can still hold a deleted key envelope
-    under an old phrase. README → Off-site copies → A WebDAV folder says both. The answer to an upload or a rename is
+    under an old phrase. `docs/off-site-copies.md`, A WebDAV folder, says both. The answer to an upload or a rename is
     waited for up to 10 minutes, a second at a time, so a stop isn't held up (`:511-523`).
   Tests: `tests/test_offsite_webdav.py`.
 - **Disaster recovery** (`server/offsite_recover.py`, `docker/setup.py:252`, off-site 5):
@@ -2333,9 +2335,9 @@ plain on purpose (`AtRest`).
   setting the address right clears it):
   with `*` any client could send a made-up `X-Forwarded-For` with each request and never reach a limit.
   `SANGUITY_DEPLOYMENT=release` (and every other template's kind) makes `*` the default, so a demo copying it must set
-  `FORWARDED_ALLOW_IPS` to the proxy's own address. The README's sketch publishes the plain port on `127.0.0.1` only, so
+  `FORWARDED_ALLOW_IPS` to the proxy's own address. The sketch in `docs/demo-mode.md` publishes the plain port on `127.0.0.1` only, so
   outside clients can't arrive from the trusted gateway address. uvicorn's own `--forwarded-allow-ips` flag isn't seen
-  by the app; the README runs `python -m server`.
+  by the app; the sketch runs `python -m server`.
 - **What's kept:** nothing about visitors: no session row, no activity, no address in the security log
   (`main._audit`); the limiter's hashes live in memory only.
 - **Start refusals:** real records, a setup build on disk, pages not served by the app, `FORWARDED_ALLOW_IPS`

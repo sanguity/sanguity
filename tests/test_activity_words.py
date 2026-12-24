@@ -124,6 +124,8 @@ class Words(unittest.TestCase):
         d = lambda **x: {"action": "documents", "detail": x}
         self.assertEqual(words([d(change="details", count=1), d(change="bulk", count=12), d(change="tag", count=1)]),
                          ["changed a document's details", "changed 12 documents", "changed the document tags"])
+        self.assertEqual(words([d(change="bulk", count=1, undo=True), d(change="bulk", count=12, undo=True)]),
+                         ["undid a change to 1 document", "undid a change to 12 documents"])
 
     def test_documents_linked(self):   # documents 3b (#1766): counts only, never a title, key or reference
         d = lambda **x: {"action": "documents", "detail": x}
@@ -237,6 +239,11 @@ class Words(unittest.TestCase):
                          ["said two records titled “Oncology follow-up (fictional)” from different sources aren't the same",
                           "undid saying two records titled “Oncology follow-up (fictional)” from different sources aren't the same",
                           "said two records titled “a visit” from different sources aren't the same"])
+
+    def test_a_payment_that_paid_no_part_of_a_claim(self):
+        e = {"action": "edit", "detail": {"action": "not_same_visit", "of": "payment", "title": "MRI (fictional)"}}
+        self.assertEqual(words([e, {**e, "detail": {**e["detail"], "undone": True}}]),
+                         ["said a payment didn't pay part of “MRI (fictional)”", "undid saying a payment didn't pay part of “MRI (fictional)”"])
 
     def test_unit_choices(self):   # needs-a-look 4 (#1648): the test and the unit, as an edit's title
         e = lambda **x: {"action": "edit", "detail": {"action": "unit", **x}}   # noqa: E731

@@ -183,14 +183,12 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 .panel-h>.lab-panel{max-width:100%}
 #labsLatest{container-type:inline-size}
 @media (max-width:640px){
-  .lab-cols.lt-cols{display:none}
   .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 /* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
    lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
    5em and 9em), so 200% text stacks the rows sooner */
 @container (width < calc(394px + 18em)){
-  .lab-cols.lt-cols{display:none}
   .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 @container (width < 13em){     /* (these rules' comment is in app.css, with the first of them) */
@@ -569,7 +567,7 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
 #view-costs .ov-card-h>.set-hd{min-width:0}
 .cost-hd-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-left:auto}
 #view-costs h4.sub{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:0 0 var(--sp-1);color:var(--ink2)}
-.cost-year{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
+.cost-year{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
 .cost-from{display:inline-flex;align-items:center;gap:var(--sp-1);max-width:100%}   /* where the claims came from, its ⓘ beside it (#1301) */
 /* (#1304) a Costs view in two columns where there's room, as the Overview's (.ov-grid): its figures, chart and list on
    the left (.cost-main), the cards beside them on the right (.cost-side), the list under the left's top (.cost-foot) so
@@ -993,6 +991,7 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 #docFacets:empty{display:none}
 .doc-facet{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
 .doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
+.doc-counts{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3)}
 .doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-reading{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-reading:empty{margin:0}

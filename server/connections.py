@@ -75,7 +75,7 @@ KINDS = {
     # #228: appointments, allergies, pharmacy fills and immunizations, each a kind of its own, so a connection made
     # before asks to sign in again only when one is turned on (their scopes are new)
     "appointments": ("Appointments", "Upcoming appointments booked with the practice.", ("Appointment",)),
-    "problems": ("Problems", "The problem list: diagnoses and health concerns.", ("Condition",)),
+    "problems": ("Conditions", "The problem list: diagnoses and health concerns.", ("Condition",)),
     "allergies": ("Allergies", "Allergies and intolerances, with the reactions and severity recorded.",
                   ("AllergyIntolerance",)),
     "medications": ("Medications", "Prescriptions, with their instructions and status.", ("MedicationRequest",)),
@@ -308,7 +308,7 @@ GUIDES = {
                      "URL), copy the client ID and secret, and use this sandbox FHIR base with Blue Button's synthetic "
                      "beneficiaries.", "paste": ["sandbox"]},
             {"title": "Wait for the plan's review, if it has one",
-             "text": "Many plans approve an app before it works with real members, and some take only organisations. "
+             "text": "Many plans approve an app before it works with real members, and some take only organizations. "
                      "Meanwhile, add the plan below with Waiting for the vendor's review ticked, so people know it's "
                      "coming and upload their plan's export instead."},
         ],

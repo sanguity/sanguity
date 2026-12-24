@@ -442,7 +442,10 @@ function openDialog(d, {as = "center", modal = true} = {}) {
    toast's Undo, it would show that toast under its own buttons, and Tab from them would land on it. */
 function liveFollow() {
   const modal = [...document.querySelectorAll("dialog:modal")].at(-1), home = modal || document.body;
-  for (const r of document.querySelectorAll(".sg-follow:not(#sgToasts)")) if (r.parentElement !== home) home.append(r);
+  for (const r of document.querySelectorAll(".sg-follow:not(#sgToasts)")) if (r.parentElement !== home) {
+    if (modal && r.id === "sgAlert") r.textContent = "";   // an error said before the dialog opened isn't part of it
+    home.append(r);
+  }
   const t = document.getElementById("sgToasts"), to = modal || document.querySelector("dialog:is(.sg-dlg-side,.sg-dlg-sheet)[open]") || document.body;
   if (!t || t.parentElement === to || modal?.matches(".sg-ask")) return;
   const had = t.contains(document.activeElement) ? document.activeElement : null;
@@ -497,6 +500,7 @@ function wireDialog(d) {
    pointer moves onto it, never covers its element (above it, or below where there's no room: CSS anchor positioning,
    or placed from here where the browser has none), and Escape puts it away without moving the pointer or focus
    (WCAG 1.4.13); a press on its element puts it away too (on one that's off, shows it: #986), and it has no timer.
+   Focus a tap moved shows none: it would lie over what the tap opened.
    While shown it is the element's description (aria-describedby), unless the element's name or description already
    says each line of it (#358: a screen reader would hear it twice). It's for what can take focus, or for hovering
    what's said elsewhere too: a tip on a span or a cell, which the keyboard, a tap and a screen reader don't reach, has
@@ -508,7 +512,7 @@ function wireDialog(d) {
    nav.js), measured by the script, as custom properties app.css's @supports not (anchor-name: --a) rules read */
 const placeAt = (node, at) => { for (const [k, v] of Object.entries(at)) node.style.setProperty(k, v + "px"); };
 (() => {
-  let box = null, on = null, by = null, wait = 0, gone = 0;
+  let box = null, on = null, by = null, wait = 0, gone = 0, tapped = false;   // tapped: the last press was a finger's, no key since
   const norm = s => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
   const textOf = ids => (ids || "").split(" ").filter(x => x && x !== "sgTip").map(x => document.getElementById(x)?.textContent || "").join(" ");
   // what the element says already: its name (aria-labelledby, aria-label, its label's words or its own) and description
@@ -573,11 +577,11 @@ const placeAt = (node, at) => { for (const [k, v] of Object.entries(at)) node.st
   document.addEventListener("focusin", ev => {
     const t = ev.target;
     // brought wholly into view first, in a strip or table that scrolls sideways: focus leaves one half out (#372)
-    if (t.matches && t.matches("[data-tip]:focus-visible")) { t.scrollIntoView({block: "nearest", inline: "nearest"}); show(t, "focus"); }
+    if (t.matches && t.matches("[data-tip]:focus-visible")) { t.scrollIntoView({block: "nearest", inline: "nearest"}); if (!tapped) show(t, "focus"); }
     else if (on && by === "focus") hide();
   });
   document.addEventListener("focusout", ev => { if (ev.target === on && by !== "hover") hide(); });
-  document.addEventListener("pointerdown", ev => { if (on && !box.contains(ev.target)) hide(); }, true);
+  document.addEventListener("pointerdown", ev => { tapped = ev.pointerType === "touch"; if (on && !box.contains(ev.target)) hide(); }, true);
   // a press on a control that's off (aria-disabled) shows why, its tip, beside it (a tap's until the next one): a tap has
   // no hover (#986: a reminder's only time's Remove said why in the form's status line, out of sight). Before offline.js
   // stops a press on what needs the server
@@ -585,6 +589,7 @@ const placeAt = (node, at) => { for (const [k, v] of Object.entries(at)) node.st
     if (t && t !== on) show(t, ev.pointerType === "mouse" ? "hover" : "press"); }, true);
   // Escape: away it goes; one shown by hovering or a press takes the key, so the panel or menu behind stays open
   document.addEventListener("keydown", ev => {
+    tapped = false;
     if (ev.key !== "Escape" || !on) return;
     const hovered = by !== "focus";
     hide();

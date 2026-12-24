@@ -96,6 +96,27 @@ def _none_kind(words):
     return "all" if re.match(r"(?:no known allerg\w*|no allerg\w*|nka)[^a-z]*$", words, re.I) else words.casefold()
 
 
+_NONE_ALONE = re.compile(r"nka|nkda|nkfa|no(?: known)? (?:(?:drug|medication|medicine|food|environmental) )?allerg(?:y|ies)", re.I)
+
+
+def none_code(p):
+    """The SNOMED CT code (NKA_CODES) for an allergy record whose whole words say none is known, of all kinds or of one;
+    None where they say anything else or more ("No known drug allergies except penicillin"), or the record was taken back.
+    Of the record alone: has_allergy says whether others disagree."""
+    words = _allergy_name(p)
+    if not _NONE_ALONE.fullmatch(words) or _WRONG.match(_text(p.get("status"))):
+        return None
+    return {"all": "716186003", "drug": "409137002", "food": "429625007", "environment": "428607008"}.get(_none_kind(words))
+
+
+def has_allergy(data):
+    """Whether any record that isn't ended or taken back may be of an allergy: an allergy record that doesn't only say none
+    is known, or a condition named as one ("Allergy to penicillin")."""
+    return any(isinstance(p, dict) and not _WRONG.match(_text(p.get("status"))) and not _ENDED.match(_text(p.get("status")))
+               and (p.get("type") == "Allergy" or "allerg" in _text(p.get("name")).lower())
+               and not none_code(p) and str(p.get("code") or "") not in NKA_CODES for p in (data or {}).get("problems") or [])
+
+
 def none_known(data):
     """What the records say there are no known allergies of, [(words, [sources])]: one for each kind (_none_kind)."""
     out = {}

@@ -933,6 +933,30 @@ class Docs(RouteCase):
         self.assertEqual(self.one(new)["note"], NOTE, "the Undo's body is what was removed")
 
 
+    def test_undo_keeps_the_level_after_it_linked(self):
+        """A first level removed and put back: the second level names it as the one before again, though its id is new, and
+        its decided date stays out of the calendar feed; another claim's appeal, or one not removed, is never named."""
+        decided = {"status": "decided", "filed": "2026-04-02", "decided": "2026-06-20", "outcome": "upheld"}
+        a = self.made(**decided)
+        b = self.made(level="external", denied="2026-06-20", prev=a)
+        was, before = self.one(b), DB.execute("SELECT changed_name, changed FROM claim_appeals WHERE id=?", (b,)).fetchone()
+        self.assertEqual(was["prev"], a)
+        removed = self.at("kim", "DELETE", f"/{a}").json()["removed"]
+        self.assertIsNone(self.one(b)["prev"])
+        post = lambda again, claim="CL-1": self.at("kim", "POST", json={**removed, "claim": self.ev[claim], "links": [], "again": again})   # noqa: E731
+        self.assertEqual(post(a, "CL-2").status_code, 201)
+        self.assertIsNone(self.one(b)["prev"], "of another claim: not the one before")
+        r = post(a)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.one(b)["prev"], r.json()["id"])
+        self.assertEqual(tuple(DB.execute("SELECT changed_name, changed FROM claim_appeals WHERE id=?", (b,)).fetchone()), tuple(before))
+        for odd in (r.json()["id"], 2 ** 70, 0, -1, 999999):   # one still here, or never one: nothing moves
+            self.assertEqual(post(odd).status_code, 201, odd)
+            self.assertEqual(self.one(b)["prev"], r.json()["id"])
+        self.assertEqual(post("1").status_code, 422)
+        self.assertEqual(self.at("lee", "POST", json={**removed, "claim": self.ev["CL-1"], "again": a}).status_code, 403)
+
+
 # ---------------------------------------------------------------- the insurance card's Appeal rules
 
 class Cards(RouteCase):
@@ -1527,6 +1551,12 @@ class PageReads(unittest.TestCase):   # (claim appeals 1b) appeals.js' words, th
         self.assertEqual(got[4:6], [None, None])
         self.assertEqual(got[6], "Past the date the rule you picked gives")
 
+    def test_past_your_own_days_names_no_rule(self):
+        a = {"rule": "other", "due": {"what": "decide", "day": "2026-05-17", "lead": "Decision due by", "why": ""}}
+        got = apl_js(f"(a => [aplDueLine(a, '2026-05-18').past, aplDueLine({{...a, of: 'bill'}}, '2026-05-18').past, aplDueLine(a, '2026-05-17').past,"
+                     f" aplDueLine({{...a, rule: 'aca'}}, '2026-05-18').past])({json.dumps(a)})")
+        self.assertEqual(got, ["Past the date your own days give"] * 2 + ["", "Past the date the rule you picked gives"])
+
     def test_status_and_money_lines(self):
         rows = [b(status="sent", filed="2026-04-02", care="after"),
                 b(rule="medicare", level="alj", status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld"),
@@ -1640,6 +1670,12 @@ class PageReads(unittest.TestCase):   # (claim appeals 1b) appeals.js' words, th
                                  "Enclosed: Appeal letter (fictional); Scan 0 (fictional)\n")
         self.assertEqual(got[1], "Ana Example (fictional)\nApr 3, 2026\nTo: ________\nRe: Appeal of claim ________ for services on ________ by ________\n\n"
                                  "I am asking for a review of your decision on the claim above, dated ________.\n[Your reasons]\n")
+        after = apl_js('Object.entries(APL_LEVELS).map(([r, ls]) => [r, Object.keys(ls).filter(level => /your decision/.test(aplLetter({name: "x", insurer: "Plan", level})))])')
+        self.assertEqual(dict(after), {"aca": ["internal", "internal2"], "medicare": ["redetermination"], "ma": ["plan"], "partd": ["redetermination"],
+                                       "other": ["internal", "internal2"]}, "past the plan's own review, the letter isn't to who decided")
+        out = apl_js('aplLetter({name: "x", insurer: "Plan", level: "external", denied: "2026-03-03"})')
+        self.assertIn("\nTo: ________\n", out)
+        self.assertIn("\nI am asking for a review of the decision on the claim above, dated Mar 3, 2026.\n", out)
         senior = {"name": "Fictional Senior Plan", "kind": "medical", "payers": ["Fictional Senior Health"], "appeals": "medicare"}
         other = {"name": "Fictional Other Plan", "kind": "medical", "payers": ["Someone Else"], "appeals": ""}
         ma = {"name": "Fictional Advantage Plan", "kind": "medical", "payers": [], "appeals": "ma"}
@@ -1674,6 +1710,18 @@ class PageReads(unittest.TestCase):   # (claim appeals 1b) appeals.js' words, th
         self.assertTrue({"APL_BILL_RULES", "APL_BILL_LEVELS", "APL_BILL_OUTCOME", "APL_BILL_CHIP", "APL_BILL_NOTE", "APL_FEED_SAID_BILL",
                          "APL_BILL_GONE", "APL_BILL_CARD_HINT"} <= set(names), names)
         self.assertNotRegex(apl_js(f"JSON.stringify([{', '.join(names)}])"), JUDGING, "no word judges")
+
+    def test_an_approved_dispute_says_its_bill_counts_as_typed(self):
+        d = {"of": "bill", "bill": 7, "status": "decided", "outcome": "approved"}
+        got = apl_js(f"(d => [aplBillStill(d, {{amount: 400}}), aplBillStill({{...d, outcome: 'partly'}}, {{amount: 400}}), aplBillStill(d, null),"
+                     f" aplBillStill({{...d, outcome: 'upheld'}}, {{amount: 400}}), aplBillStill({{...d, status: 'sent', outcome: null}}, {{amount: 400}}),"
+                     f" aplBillStill({{status: 'decided', outcome: 'approved'}}, null)])({json.dumps(d)})")
+        said = "Costs still has its bill as you typed it in, $400.00. If the provider changed it, change its amount under Bills."
+        self.assertEqual(got, [said, said, "", "", "", ""])
+
+    def test_a_removed_bills_disputes_are_told_apart(self):
+        got = apl_js("[{of: 'bill', amount: 85, ref: 'PR-1'}, {of: 'bill', amount: 0, ref: null}, {of: 'bill'}, {amount: 260, ref: 'AP-1'}].map(aplMoneyLine)")
+        self.assertEqual(got, ["In question: $85.00 · Provider's reference: PR-1", "In question: $0.00", "", "In question: $260.00 · Plan's reference: AP-1"])
 
     def test_a_disputes_next_level_body(self):
         nxt = apl_js('aplNextBody({id: 5, of: "bill", bill: 3, rule: "other", level: "provider", next_level: "independent", care: null,'

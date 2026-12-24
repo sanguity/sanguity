@@ -213,8 +213,10 @@ class RowsAddUp(unittest.TestCase):
             for row in bad:
                 got, said = self.values(f"{head}\n2025-03-14,{row}\n{good}{whole}\n")
                 self.assertEqual([r[:2] for r in got], [("Natrium", "140")], (head, row))
-                self.assertEqual(len(said), 1, said)
-                self.assertTrue(said[0].startswith(self.SPLIT.format("1 row") + "l.csv line 2 ('"), said)
+                left = {"Date,Test,Value,Einheit,Notiz": ["l.csv: the column “Einheit” (column 4) wasn't read."],   # (owner OK 2026-12-24)
+                        "Date,Test,Value,Note": ["l.csv: the column “Note” (column 4) wasn't read."]}.get(head, [])
+                self.assertEqual((said[:-1], len(said)), (left, len(left) + 1), said)   # (owner OK 2026-12-24)
+                self.assertTrue(said[-1].startswith(self.SPLIT.format("1 row") + "l.csv line 2 ('"), said)
         got, said = self.values("Datum,Analyse,Ergebnis\n2025-03-14,Kalium,4,1\n2025-03-15,Kalium,5\n", self.DATE_TEST_VALUE)   # matched by hand
         self.assertEqual((got, said), ([("Kalium", "5", "")], [self.SPLIT.format("1 row") + "l.csv line 2 ('4,1')."]))
         # digits of three in a file that writes decimal points: thousands
@@ -222,7 +224,7 @@ class RowsAddUp(unittest.TestCase):
         self.assertEqual((got, said), ([("Kalium", "4.1", "")], [self.SPLIT.format("1 row") + "l.csv line 2 ('1,250')."]))
 
     def test_whole_numbers_are_kept_whatever_follows_them(self):
-        """Every row a good one: none skipped for a comma, and nothing said."""
+        """Every row a good one: none skipped for a comma, and nothing said but a column that wasn't read."""
         for head, rows in (
                 ("Date,Test,Value,Unit", ["4,mmol/L", "140,", "12,%", "250,10^3/uL", "60,1/min", "12,10/uL"]),
                 ("Date,Test,Value,Note", ["140,12", "5,1", "7,"]),                       # a note column of digits
@@ -235,7 +237,9 @@ class RowsAddUp(unittest.TestCase):
                 ("Date,Test,Value,Unit,Flag", ["2.4,1,", "3,1,H"])):                     # a ratio's unit, "1"
             body = head + "\n" + "".join(f"2025-03-{i + 1:02d},Probe,{r}\n" for i, r in enumerate(rows))
             got, said = self.values(body)
-            self.assertEqual((len(got), said), (len(rows), []), (head, rows))
+            left = ["l.csv: the column “Note” (column 4) wasn't read."] if head.endswith(",Note") else \
+                ["l.csv: the column with no name (column 4) wasn't read."] if head.endswith(",") else []   # (owner OK 2026-12-24)
+            self.assertEqual((len(got), said), (len(rows), left), (head, rows))   # (owner OK 2026-12-24)
 
     def test_where_it_cant_be_told_the_row_is_kept_and_said(self):
         for body, where in (
@@ -247,7 +251,8 @@ class RowsAddUp(unittest.TestCase):
                 ("Date,Test,Value,Low,High\n2025-03-14,Kalium,4,3,5,\n2025-03-15,Kalium,5,3,5\n", "line 2 ('4,3')")):
             got, said = self.values(body)
             self.assertEqual(len(got), 2, body)
-            self.assertEqual(said, [f"1 value may go on after the comma, but was read as a whole number: check it: l.csv {where}." if where else
+            left = [f"l.csv: the column {c} wasn't read." for h, c in (("Sample\n", "“Sample” (column 4)"), ("Note\n", "“Note” (column 6)")) if h in body]   # (owner OK 2026-12-24)
+            self.assertEqual(said, left + [f"1 value may go on after the comma, but was read as a whole number: check it: l.csv {where}." if where else
                                     "2 values may go on after the comma, but were read as whole numbers: check them: "
                                     "l.csv line 2 ('4,1'), l.csv line 3 ('5,2')."])
 

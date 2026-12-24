@@ -492,6 +492,8 @@ def _build(db, link, today, section):
         for e in events:
             if e.get("k") in kinds and _in(day(e.get("t")), scope):
                 end, sub = _stay_then(e, day(e.get("end")), scope["to"])
+                if "sub_t" in e and not _in(day(e["sub_t"]), scope):   # (from a visit merged in, edits._merge: said only when that one is in the link's dates)
+                    sub = ""
                 got.append({**(when(e.get("t")) if more and not e.get("end") else {"t": at(e.get("t"))[:10 if e.get("end") and not end else None]}), "kind": e.get("k"), "title": _text(e.get("title"), 300),
                             **({"end": at(end) or None, "sub": _text(sub, 300)} if more else {})})
         return sorted(got, key=lambda r: r["t"], reverse=True)

@@ -19,7 +19,9 @@ if "SANGUITY_DATA" not in os.environ:   # job_fakes' gate file lives in it; remo
 
 from server import importers as reg, sandbox   # noqa: E402
 from server.importers import _ofx, _payments as pay   # noqa: E402
+from server.importers import _claims   # noqa: E402
 from server.importers._claims import hkey   # noqa: E402
+from server.importers.common import Check   # noqa: E402
 import job_fakes   # noqa: E402
 
 OFFERED = pay.choices(9, ["2026-03-01", "2026-03-22", "not a day"],
@@ -456,6 +458,8 @@ class Firefly(unittest.TestCase):
         out = self.ff.parse({"ff.csv": p}, choose=MINE)
         self.assertEqual((len(out["data"]["outOfPocket"]["payments"]), out["choice"]["left_out"]), (2, [{"n": 1, "what": "in another currency"}]),
                          "a tie goes to EUR (first by code); blank counts as the file's")
+        self.assertIn(_claims.currency_said({"EUR"}), out["warnings"], "and what's kept is said to be in it")
+        self.assertEqual([w for w in self.chosen(MINE)["warnings"] if "currency" in w], [], "dollars: nothing said")
 
     def test_names_cleaned_before_they_are_matched(self):
         p = ff_csv(self.tmp, [ff_row(1, category="Medical\u202e"), ff_row(2, category=" Medical\u200b "), ff_row(3, tags="HSA\x00,", category="")])
@@ -817,6 +821,16 @@ class Ofx(unittest.TestCase):
         there = reg.in_child("server.importers:read", None, {"statement.ofx": SGML102}, False, None, None, {"ofx": self.MINE}, [], None, KEY)
         self.assertEqual((there["data"], there["choice"]), (out["data"], out["choice"]))
 
+    def test_charges_written_as_plus_amounts_are_asked_about(self):
+        """A card's file with its charges as plus amounts reads as refunds: the review says to look. One refund says nothing."""
+        def said(*amounts):
+            rows = [ROW.format(d="20261002", a=a, f=f"P{i}", n="LAKESIDE CLINIC", m="") for i, a in enumerate(amounts)]
+            out = self.po.parse({"s.ofx": self.ofx_file(rows)}, choose={"words": ["clinic"]})
+            return [(type(w), str(w)) for w in out["warnings"]]
+        self.assertEqual((said("40.00"), said("-40.00", "-25.00", "40.00"), said("-40.00", "40.00")), ([], [], []))
+        self.assertEqual(said("40.00", "25.00"), [(Check, "2 of the 2 payments chosen are money in by this file's signs, so they're counted as refunds. Some cards "
+                         "write what you paid that way: if these are payments, cancel this file and use the card's CSV download, whose review can turn the signs.")])
+
     def test_whole_accounts_codes_and_refunds(self):
         def amounts(choose, path=QFX):
             return [(p["d"], p["amount"]) for p in self.po.parse({os.path.basename(path): path}, choose=choose, account_key=KEY)["data"]["outOfPocket"]["payments"]]
@@ -861,6 +875,9 @@ class Ofx(unittest.TestCase):
         out = self.po.parse({"s.ofx": self.ofx_file([], body="<OFX><BANKMSGSRSV1>" + usd + cad + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
         self.assertEqual(([p["amount"] for p in out["data"]["outOfPocket"]["payments"]], out["choice"]["left_out"]),
                          ([41.0, 42.0], [{"n": 2, "what": "in another currency"}]))
+        self.assertEqual([w for w in out["warnings"] if "currency" in w], [], "dollars: nothing said")
+        out = self.po.parse({"s.ofx": self.ofx_file([], body="<OFX><BANKMSGSRSV1>" + cad + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
+        self.assertIn(_claims.currency_said({"CAD"}), out["warnings"])
         tie = (STMT.format(cur="USD", bank="1", acct="A", rows=ROW.format(d="20261002", a="-1.00", f="T1", n="LAKESIDE CLINIC", m=""))
                + STMT.format(cur="CAD", bank="1", acct="B", rows=ROW.format(d="20261002", a="-2.00", f="T2", n="LAKESIDE CLINIC", m="")))
         out = self.po.parse({"t.ofx": self.ofx_file([], "t.ofx", body="<OFX><BANKMSGSRSV1>" + tie + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
@@ -1187,6 +1204,12 @@ class Qif(unittest.TestCase):
             ("Housing", 1, "Housing and its subcategories"), ("Housing:Rent", 1, None),
             ("Income", 1, "Income and its subcategories"), ("Income:Salary", 1, None)])
 
+    def test_charges_written_as_plus_amounts_are_asked_about(self):
+        said = lambda *amounts: self.q.parse({"s.qif": qif_file(self.tmp, "!Type:CCard\n" + "".join(   # noqa: E731
+            qrec("3/20'26", a, f"Lakeside Clinic {i}") for i, a in enumerate(amounts)))}, choose={"words": ["clinic"]})["warnings"]
+        self.assertEqual((said("40.00"), said("-40.00", "-25.00", "5.00")), ([], []))
+        self.assertEqual(said("40.00", "25.00"), [pay.mostly_refunds([{"amount": -40}, {"amount": -25}])])
+
     def test_row_warnings(self):
         body = "!Type:Bank\n" + "".join((
             qrec("2/30'26", "-1.00", "A"), qrec("someday", "-1.00", "B"), qrec("3/20'26", "1e5", "C"), qrec("3/20'26", "-12,50", "D"),
@@ -1486,6 +1509,21 @@ class Plain(unittest.TestCase):
         said = " ".join(self.pc.parse(files)["warnings"])
         for bit in ("with a date that couldn't be read", "with no amount that could be read", "p.csv line 3", "p.csv line 4"):
             self.assertIn(bit, said)
+
+    def test_another_currency_is_said(self):
+        """Two currencies in one spreadsheet are added up as written, in dollars: the review says so, of the rows kept."""
+        out = self.pc.parse(self.write("Date,Payee,Amount\n2026-03-01,Lakeside Clinic,€12.50\n2026-03-02,Lakeside Clinic,$10.00\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [12.5, 10.0])
+        self.assertEqual([w for w in out["warnings"] if "currency" in w], [_claims.currency_said({"EUR"})])
+        self.assertIsInstance(next(w for w in out["warnings"] if "currency" in w), Check)
+        rows = "Date,Payee,Amount,Currency\n2026-03-01,Lakeside Clinic,5000,JPY\n2026-03-02,Book shop,10.00,EUR\n2026-03-03,Pine Clinic,10.00,USD\n"
+        w = self.pc.parse(self.write(rows))["warnings"]
+        self.assertEqual(w, [_claims.currency_said({"JPY", "EUR"})], "and Currency isn't named as not read")
+        self.assertIn("in EUR and JPY", w[0])
+        w = self.pc.parse(self.write(rows.replace("JPY", "Japanese yen").replace("USD", "Not set")))["warnings"]
+        self.assertEqual((w[0].endswith("column not read: Currency."), w[1:]), (True, [_claims.currency_said({"EUR"})]), "in words, it's named")
+        chosen = lambda word: self.pc.parse(self.write(rows), choose={"all": False, "words": [word]})["warnings"]   # noqa: E731
+        self.assertEqual((chosen("lakeside"), chosen("pine")), ([_claims.currency_said({"JPY"})], []))
 
     def test_signs_decided_by_every_row_said_of_those_kept(self):
         out = self.pc.parse(self.write(self.BANK, "bank.csv"), choose={"all": False, "words": ["clinic", "dental", "pharmacy"]})

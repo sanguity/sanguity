@@ -127,6 +127,7 @@ function sideNav(o) {
         }
         if (!hit) continue;
         on.add(p);
+        for (const d of p.querySelectorAll(".gs-more")) if (!d.open && d.textContent.toLowerCase().includes(q)) d.open = true;   // what's found is in sight
         const label = o.label ? o.label(g) : g.title;   // the group's name, unless the part's own title says it
         if (p.querySelector(":scope > h2, :scope > .set-hd > h2")?.textContent !== label) p.prepend(el("p", {class: "set-in", text: label}));
       }
@@ -210,6 +211,8 @@ function sideNav(o) {
     // on a phone the sidebar is a row that scrolls sideways: the group shown stays in sight
     const a = list.querySelector(`a[data-group="${g.id}"]`), at = a && a.getBoundingClientRect(), box = list.getBoundingClientRect();
     if (at && (at.left < box.left || at.right > box.right)) list.scrollLeft += at.left - box.left - 8;
+    const fold = scrollTo?.closest(".gs-more");
+    if (fold) fold.open = true;
     if (scrollTo && !scrollTo.hidden) scrollTo.scrollIntoView({block: "start"});
     else if (push) window.scrollTo({top: 0});
     if (g !== was && o.shown) o.shown(g, was);

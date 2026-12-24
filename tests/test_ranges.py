@@ -493,7 +493,7 @@ class Api(unittest.TestCase):
                          "each with its flag and its own range, from settings where its report gives none, and said so (#299, #649)")
         self.assertEqual(tr["Ferritin"]["now"]["range"], "20–200 (settings)")
         self.assertIn("range from settings", s["settings_note"])
-        self.assertIn("a range set in Settings", s["notice"])
+        self.assertIn("a range set under Labs and ranges", s["notice"])   # (owner OK 2026-12-24)
         r = self.c["kim"].post(f"/api/profiles/{self.pid}/summary/pdf", headers=H, json={
             "appointment": None, "since": day(-45)[:10], "sections": ["out_of_range", "trends"], "labs": ["Ferritin"]})
         self.assertEqual(r.status_code, 200, r.text[:200])
@@ -2005,6 +2005,85 @@ class OverviewSaysTrue(unittest.TestCase):
                       % (";\n".join(fns), json.dumps(d)), ["dates.js", "ranges.js", "units.js", "util-app.js"], SAY_PAGE)
         self.assertEqual(got[0], "2 tests, the latest drawn Dec 14, 2026; 1 is outside its reference range or flagged on its report at its latest result. " + self.ONLY)
         self.assertIn("C. difficile toxin ▲ High", got[1])
+
+    def drawn(self, file, *fns):
+        """Functions of a page script, for one that can't be loaded whole here."""
+        with open(os.path.join(ROOT, "www", "js", file), encoding="utf-8") as f:
+            src = f.read()
+        return "\n".join(re.search(rf"^function {n}\(.*?^}}", src, re.S | re.M).group() for n in fns)
+
+    def test_a_problem_entered_in_error_is_left_out_however_its_spelled(self):
+        got = page_js("""(() => { useDates("UTC", "mdy"); DATA.problems = [["Asthma", "Active"], ["Gout", "entered-in-error"], ["Anemia", "Entered in error"]].map(([name, status]) => ({name, status}))
+            .concat([["Latex", "Active"], ["Peanut", "entered-in-error"]].map(([substance, status]) => ({type: "Allergy", name: "Allergy: " + substance, substance, status})));
+          return ovRecord().map(said).join("\\n"); })()""", SAY_FILES, "var ovFamily = () => null, famGroups = () => [];" + SAY_PAGE)
+        for name, there in (("Asthma", True), ("Latex", True), ("Gout", False), ("Anemia", False), ("Peanut", False)):
+            (self.assertIn if there else self.assertNotIn)(name, got)
+        with open(os.path.join(ROOT, "www", "js", "palette.js"), encoding="utf-8") as f:
+            self.assertIn("/^entered[ -]in[ -]error$/i", f.read(), "and in Search records")
+
+    def test_two_results_draw_no_lone_dot_as_a_trend(self):
+        got = page_js("""[2, 3].map(n => { const pts = Array.from({length: n}, (_, i) => Object.assign([null, 2 + i / 10, 1.6, 2.6, "", String(2 + i / 10)], {ts: Date.parse("2026-11-0" + (i + 1))}));
+          let drawn; ckSpark = p => { drawn = p.length; return {querySelector: () => null}; }; labPosStrip = () => null; labLedgerCells({unit: "mg/dL", pts}, pts.at(-1), pts.at(-2)); return drawn; })""", SAY_FILES, "var ckSpark;" + SAY_PAGE)
+        self.assertEqual(got, [0, 3])
+
+    def test_the_overviews_periods_run_as_the_other_pages_do(self):
+        order = page_js("OV_SPANS.map(s => s[0])", SAY_FILES, SAY_PAGE)
+        with open(os.path.join(ROOT, "www", "js", "core.js"), encoding="utf-8") as f:
+            bar = json.loads(re.search(r"^const PRESETS = (\[.*\]);$", f.read(), re.M).group(1))
+        self.assertEqual(order, [k for k, _ in bar if k in order])
+
+    def test_the_steps_key_says_each_colours_steps_beside_it(self):
+        got = page_js("""(() => { useDates("UTC", "mdy"); ckCalendar = () => null; const end = Date.parse("2026-12-16T12:00:00Z");
+          SERIES.splice(0, 9, {key: "steps", watch: true, pts: Array.from({length: 20}, (_, i) => Object.assign([null, 5000], {ts: end - (19 - i) * DAY}))});
+          const key = ovSteps().find(x => x?.a.class === "ov-cal-key"), out = []; (function walk(x) { if (typeof x !== "object") return out.push(x); if (x.tag === "i") out.push(x.a.class); if (x.a.text) out.push(x.a.text); x.k.forEach(walk); })(key);
+          return out.map(s => s.trim()); })()""", SAY_FILES, "var ckCalendar;" + SAY_PAGE)
+        self.assertEqual(got, ["l0", "No data", "l1", "under 4,000", "l2", "4,000–8,000", "l3", "8,000 or more"])
+
+    def test_a_range_off_a_charts_scale_is_still_said(self):
+        """Cholesterol 231 to 260, range up to 200, on an axis from 228: the range's words stand at the plot's foot; at its top where it's above."""
+        got = page_js("""(() => { var ckK = () => 1, said = []; %s
+          const at = (st, lo, hi) => { const g = [], y = v => 100 - (v - lo) / (hi - lo) * 100; ckRefAt(g, "words", st, y, 100, 200, 0, 100, []); return g.map(t => t.a.y); };
+          return [at({hi: 200}, 228, 262), at({lo: 60}, 30, 50), at({hi: 200}, 150, 262)]; })()""" % self.drawn("chartkit.js", "ckRefAt"), SAY_FILES, SAY_PAGE)
+        self.assertEqual(got[:2], [[96], [12]])
+        self.assertEqual(len(got[2]), 1, "on its scale, as before")
+
+    CMP = ("var ckEach = (at, say) => at.length > 1 ? `${at.length} results: ${at.map(say).join('; ')}` : at.length ? say(at[0]) : '', ckPos = p => p[2] != null && p[3] != null ? (p[1] - p[2]) / (p[3] - p[2]) * 100 : null,"
+           " $ = () => null, panZoom = () => {}, mainWindow = {}, svgSpan;")
+
+    def test_compare_says_where_in_its_range_a_result_is(self):
+        """Words beside the percent, of place alone: hemoglobin "20%" read as a poor score."""
+        got = page_js("""[[12.8], [14], [15.5], [17], [11], [12], [16], [13, "<13"], [14, "14", 13]].map(([v, as, v0]) => { const at = v => Object.assign([null, v, 12, 16, "", as || String(v)], {ts: 5});
+          return cmpFind([{s: {name: "Hemoglobin"}, pts: v0 ? [at(v0), at(v)] : [at(v)]}]); })""", [*SAY_FILES, "compare.js"], SAY_PAGE + self.CMP)
+        self.assertEqual(got, [f"Latest place in its range: Hemoglobin {w}." for w in (
+            "in the lower third (20%)", "in the middle third (50%)", "in the upper third (88%)", "above it (125%)", "below it (\u221225%)", "at its low limit (0%)", "at its high limit (100%)",
+            "<25%", "2 results: in the lower third (25%); in the middle third (50%)")])
+        # beside a limit: which side of it the result itself is, never what its rounded percent says
+        got = page_js("""[[401], [149], [400], [150], [151], [399], [149, "<149"], [150, "<150"], [400, ">400"], [400, ">=400"]].map(([v, as]) =>
+          cmpWhere([null, v, 150, 400, "", as || String(v)]))""", [*SAY_FILES, "compare.js"], SAY_PAGE + self.CMP)
+        self.assertEqual(got, ["above it (over 100%)", "below it (under 0%)", "at its high limit (100%)", "at its low limit (0%)", "in the lower third (over 0%)", "in the upper third (under 100%)",
+                               "below it (<0%)", "below it (<0%)", "above it (>100%)", "\u2265100%"])
+
+    def test_compares_band_is_named_whole_in_larger_text(self):
+        got = page_js("""(() => { var ckK = () => 1, labelW = t => t.length * 10; %s
+          return [600, 200].map(R => { const g = []; ckBandLabel(g, "0–100%%: each result's own range", {lo: 0, hi: 100}, v => 100 - v, R, -20, 120, [], 0, [], "0–100%%: own range"); return g[0].a.text; }); })()"""
+                      % self.drawn("chartkit.js", "ckBandLabel", "ckRefAt"), SAY_FILES, SAY_PAGE)
+        self.assertEqual(got, ["0–100%: each result's own range", "0–100%: own range"])
+        with open(os.path.join(ROOT, "www", "js", "compare.js"), encoding="utf-8") as f:
+            self.assertIn('"0–100%: own range"', f.read())
+
+    def test_a_charts_heading_is_its_labs_name_alone(self):
+        got = page_js("""(() => { %s
+          const s = {name: "Hemoglobin", unit: "g/dL", pts: []}, heads = []; state.from = state.to = 0;
+          (function walk(x) { if (!x || typeof x !== "object") return; if (x.tag === "h4") heads.push(said(x)); (x.k || []).forEach(walk); })(chartCard(s, "h4"));
+          return heads; })()""" % self.drawn("trends.js", "chartCard"), SAY_FILES, SAY_PAGE + """var state = {}, tableShown = () => false, viewSeg = () => null, rangeNote = () => null, vitalLink = () => null, chartSvg = () => el("svg"), labSays = () => "",
+          renamedOf = () => null, labOpener = (s, c) => el("button", {class: c, text: s.name}), renameButton = (k, n) => el("button", {text: "Rename " + n}), requestAnimationFrame = () => {}, renderCharts, drawChart;""")
+        self.assertEqual(got, ["Hemoglobin"])
+
+    def test_latests_column_names_stand_over_their_columns(self):
+        """The names' row and each lab's are grids of their own: a column sized by its own words or by its row's type put a name beside its column."""
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            cols = re.search(r"\.lt-row,\.lab-cols\.lt-cols\{grid-template-columns:([^;]+);", f.read()).group(1)
+        self.assertNotRegex(cols, r"auto|content|[\d.]em\b")
 
 
 class Words(unittest.TestCase):

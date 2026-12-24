@@ -126,10 +126,9 @@ function medRows(label, heads, list, row) {
   const cls = heads.length === 3 ? " past" : "";
   return [el("div", {class: "med-cols" + cls, "aria-hidden": "true"}, ...heads.map(t => el("span", {text: t}))),
     el("ul", {class: "med-rows" + cls, "aria-label": label}, list.map(m => {
-      const f = medLastFill(m), d = f && zdate(f.ts), o = row(m, f);
+      const f = medLastFill(m), o = row(m, f);
       return el("li", {class: "ov-row med-row", "data-med-key": m.key, onclick: () => openMedication(m)},
-        el("span", {class: "up-date" + (f ? "" : " none"), "aria-hidden": "true"}, ...(f ? [el("b", {text: d.getDate()}),
-          el("small", {text: medBadgeMonth(f.ts)})]   // ("Nov ’25" in another year, meds.js)
+        el("span", {class: "up-date" + (f ? "" : " none"), "aria-hidden": "true"}, ...(f ? dayBadge(f.ts, medBadgeMonth(f.ts))   // ("Nov ’25" in another year, meds.js)
           : [el("small", {text: "No fill"})])),
         el("button", {class: "cell-btn n", type: "button", text: m.name, "aria-label": `${m.name}: its history`}),
         el("span", {class: "s"}, ...o.s), el("span", {class: "r"}, ...o.r), medStrip(m, o.to),
@@ -210,7 +209,9 @@ function renderMedications() {
   const today = todayDoses({id: "medToday", head: medCardHd("Today")});   // (none without a current medication)
   today?.classList.add("ov-card");
   // its Add a medication always there, for owners and editors (medmine.js, #1092), on its heading's right
-  const now = el("div", {class: "card ov-card", id: "medCurrent"}, medCardHd(`Current (${cur.length})`, medAddBtn()),
+  const now = el("div", {class: "card ov-card", id: "medCurrent"}, medCardHd(`Current (${cur.length})`,
+      aboutWords({title: "the strips of 6 months"}, "A bar for each listing, a new shade at each; a small triangle under it for each pharmacy fill; a short line over it for each dose logged, shorter for one skipped.",
+        "Under Current the 6 months run to today, under Past to the medication's last day."), medAddBtn()),
     el("p", {class: "hint", text: cur.length ? "Listed with no end, or with one to come, each with its last 6 months. A row opens its history." : "No medication without an end, in the records or your own."}),
     cur.some(m => medBeside(m).length) ? el("p", {class: "hint", text: MED_SEVERAL}) : null,
     cur.length ? medRows("Current medications", ["Last fill", "Medication", "6 months", "Schedule"], cur, (m, f) => {
