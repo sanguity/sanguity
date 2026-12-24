@@ -312,11 +312,14 @@ def _failed_aside(db, pid, jid, upload_id, aside):
     try:
         _set_aside(db, pid, jid, upload_id, aside, [])
     except Exception as e:   # weakened: only the aside undone; the failure is still saved with its upload taken out
+        if not db.in_transaction:   # (a full disk: SQLite has rolled all of it back, and its error stays)
+            raise
         db.execute("ROLLBACK TO failed_aside")
         log.error("import job %s: the files set aside in upload %s couldn't be recorded (%s)", jid, aside, type(e).__name__)
         _drop_made(db, pid, aside)
     finally:
-        db.execute("RELEASE failed_aside")
+        if db.in_transaction:
+            db.execute("RELEASE failed_aside")
 
 
 def _after_anyway(fn):
@@ -2096,11 +2099,14 @@ def _take_upload(db, pid, upload_id, jid):
     except uploads.UploadError:   # no such upload
         db.execute("ROLLBACK TO take_upload")
     except Exception:   # weakened: undone to the savepoint and discarded after the commit, so the job still ends
+        if not db.in_transaction:   # (a full disk: SQLite has rolled all of it back, the job's end too, and its error stays)
+            raise
         db.execute("ROLLBACK TO take_upload")
         log.exception("import job %s: its upload %s couldn't be taken out with it; discarded after", jid, upload_id)
         dbm.after_commit(db, lambda: _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid)))
     finally:
-        db.execute("RELEASE take_upload")
+        if db.in_transaction:
+            db.execute("RELEASE take_upload")
 
 
 def _sets_aside(db, j, options):
@@ -2163,11 +2169,14 @@ def _set_aside(db, pid, jid, upload_id, made, names, take=False):
         try:
             uploads.take_out(db, pid, upload_id, names)
         except Exception as e:   # weakened: undone to the savepoint; the aside stays recorded, its files in both uploads
+            if not db.in_transaction:   # (a full disk: SQLite has rolled all of it back, and its error stays)
+                raise
             db.execute("ROLLBACK TO aside_take")
             log.error("import job %s: the files set aside in upload %s couldn't be taken out of upload %s (%s)",
                       jid, made, upload_id, type(e).__name__)
         finally:
-            db.execute("RELEASE aside_take")
+            if db.in_transaction:
+                db.execute("RELEASE aside_take")
     return True
 
 

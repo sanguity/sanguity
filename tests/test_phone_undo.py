@@ -7,6 +7,7 @@ while it's still as the import left it. What the person changed since is theirs:
   as before.
 - An import never keeps its own undo from working: a merge it brought, a note or records that can't be read.
 - What can't be read any more closes neither the list nor the Undo: it goes with it, or stays and is said, one value at a time.
+- A phone that's full in the middle of an undo, or of any other change, says so, and nothing has changed.
 - What hangs on a medication goes where the medication goes; a schedule or a dose left without one is said by name.
 
 The corrections and choices of several imports undone in any order are tests/test_phone_add.py's.
@@ -25,8 +26,8 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phone_add as adding   # noqa: E402  (first: it points the app at a data folder of its own, in phone mode)
 from test_phone_add import CSV, PDF, TMP, inside, job, mode, new_profile, sealed_files, undone, zipped   # noqa: E402,F401
 
-from server import atrest, crossmatch, crypto, db as dbm, doccat, edits, export, family, history, jobs, journal_photos, med_reminders, medications   # noqa: E402
-from server import phone_damage, phone_undo, records, sandbox, settings, visitprep   # noqa: E402
+from server import activity, atrest, crossmatch, crypto, db as dbm, doccat, edits, export, family, history, jobs, journal_photos, med_reminders, medications   # noqa: E402
+from server import phone_add, phone_backup, phone_damage, phone_undo, records, sandbox, settings, uploads, visitprep   # noqa: E402
 
 atexit.register(shutil.rmtree, TMP, True)
 OLD, NEW, SOON = ((date.today() + timedelta(days=n)).isoformat() for n in (-60, -5, 30))
@@ -1447,6 +1448,114 @@ class NeverStuck(Undo):
                         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/{page}").status_code, 200, page)
                     self.undo(pid, iid)
                     self.assertEqual(everything(pid), before)
+
+
+class FullPhone(Undo):
+    """The database really has no more room, in the middle of a transaction: SQLite then takes all of it back by itself."""
+
+    def setUp(self):
+        super().setUp()
+        self.found = []   # what SQLite said, each time
+
+    def no_room(self, module, name, when=lambda *a: True):
+        """module's function called name, with the database full from its first call on for which when is true, until it has said so."""
+        real = getattr(module, name)
+
+        def full(db, *a, **k):
+            if not self.found and when(*a):
+                self.assertTrue(db.in_transaction)
+                most = db.execute("PRAGMA max_page_count").fetchone()[0]
+                db.execute("PRAGMA max_page_count=1")   # (as many as it has)
+                try:
+                    db.execute("INSERT INTO meta(k, v) VALUES('fill', zeroblob(50000000))")
+                except sqlite3.OperationalError as e:
+                    self.found.append((e.sqlite_errorname, db.in_transaction))
+                    raise
+                finally:
+                    db.execute(f"PRAGMA max_page_count={most}")
+            return real(db, *a, **k)
+        return mock.patch.object(module, name, full)   # weakened: the real one, once the database has said that it's full
+
+    def answered(self, r, words):
+        self.assertEqual(self.found, [("SQLITE_FULL", False)])
+        self.assertEqual((r.status_code, r.json()), (507, {"detail": words}))
+
+    def test_a_save(self):
+        pid = new_profile()
+        self.full(pid, 1)
+        with mode.database() as db:
+            i = next(i for m in medications.of_records(db, pid) if isinstance(i := medications._newest(m), int))
+        before, body = everything(pid), {"action": "rename", "event": i, "title": "Quixotol"}
+        with self.no_room(activity, "log", lambda action, *_: action == "edit"):
+            r = inside("POST", f"/api/profiles/{pid}/edits", body)
+        self.answered(r, phone_backup.FULL_SAID)
+        self.assertEqual(everything(pid), before)
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", body).status_code, 201)
+
+    def test_an_undo(self):
+        for module, name in ((phone_undo, "take_back"), (records, "drop"), (activity, "log")):
+            with self.subTest(name):
+                self.found.clear()
+                pid = new_profile()
+                self.full(pid, 1)
+                last = self.full(pid, 2, self.held(pid))
+                before = everything(pid)
+                with self.no_room(module, name):
+                    r = undone(pid, last)
+                self.answered(r, phone_backup.FULL_SAID)
+                self.assertEqual(everything(pid), before)
+                self.undo(pid, last)
+
+    def test_as_a_row_is_put_back(self):
+        pid = new_profile()
+        self.full(pid, 1)
+        before = everything(pid)
+        i = next(iter(rows_of(pid, "journal")))
+        with mode.database() as db, self.no_room(phone_undo, "_refs"), self.assertRaises(sqlite3.OperationalError) as e, dbm.transaction(db):
+            phone_undo._put(db, pid, "journal", rows_of(pid, "journal")[i], i)
+        self.assertEqual((e.exception.sqlite_errorname, self.found), ("SQLITE_FULL", [("SQLITE_FULL", False)]))
+        self.assertEqual(everything(pid), before)
+
+    def test_a_scan(self):
+        pid, pages = new_profile(), os.path.join(adding.PLAIN, "scan")
+        os.makedirs(pages)
+        shutil.copy(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.jpg"), os.path.join(pages, "0"))
+        before, body = everything(pid), {"pages": 1, "title": "A letter", "day": None}
+        with self.no_room(activity, "log", lambda action, *_: action == "documents"):
+            r = inside("POST", f"/api/profiles/{pid}/phone/scan", body)
+        self.answered(r, phone_add.SCAN_FULL_SAID)
+        self.assertEqual((everything(pid), adding.held(pid)), (before, []))
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/phone/scan", body).status_code, 201)
+
+    def test_a_review_given_up(self):
+        """Its upload is taken out with it, in a part of the transaction that can fail alone: not when all of it has gone."""
+        pid = new_profile()
+        j = self.reviewed(pid, {"a.csv": CSV})
+        before, at = (everything(pid), adding.held(pid)), f"/api/profiles/{pid}/jobs/{j['id']}/discard"
+        with self.no_room(uploads, "take_out"):
+            r = inside("POST", at)
+        self.answered(r, phone_backup.FULL_SAID)
+        self.assertEqual((everything(pid), adding.held(pid), job(pid, j["id"])["state"]), (*before, "preview"))
+        self.assertEqual(inside("POST", at).status_code, 200)
+        self.assertEqual(adding.held(pid), [])
+
+    def test_an_import(self):
+        """Full as it's added: it failed, in the phone's words, and nothing of it is kept; nor when its end finds no room at first."""
+        for module, name, when in ((activity, "log", lambda action, *_: action == "import"),
+                                   (uploads, "take_out", lambda *_: True)):
+            with self.subTest(name):
+                self.found.clear()
+                pid = new_profile()
+                j = self.reviewed(pid, {"a.csv": CSV})
+                before = everything(pid)
+                fails = contextlib.nullcontext() if name == "log" else mock.patch.object(records, "store", side_effect=OSError(28, "full"))   # weakened: the import fails, and then its end does
+                with fails, self.no_room(module, name, when):
+                    j = adding.saved(pid, j["id"])
+                self.assertEqual(self.found, [("SQLITE_FULL", False)])
+                self.assertEqual((j["state"], j["message"]), ("failed", phone_add.FULL_SAID))
+                after = everything(pid)
+                self.assertEqual({k: v for k, v in after.items() if k != "files"}, {k: v for k, v in before.items() if k != "files"})
+                self.assertEqual(inside("GET", f"/api/profiles/{pid}/imports").json()["imports"], [])
 
 
 class Damaged(Undo):
