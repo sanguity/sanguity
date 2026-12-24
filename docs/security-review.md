@@ -765,7 +765,17 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   is read only when its header row is the one matched. Layouts remembered are read by profile, sealed, and an id the
   child names is taken only for one of that profile's. Tests: `tests/test_csv_mapper.py`, `tests/browser_check.py`
   `csv_mapper_1383_check`.
-- Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups, but
+- Undoing an import takes back the corrections, same-result decisions, Costs marks, changes to medications and the like that an uploaded
+  Sanguity export brought, on records there before it too, but for one changed or decided again since (`server/brought.py`;
+  how many is logged with the undo, no names;
+  `tests/test_import_history.py`). The rest of what an export puts back (journal, doses, reminders, bills) stays, and so do the corrections of one loaded
+  with `server.manage import`.
+- An uploaded export's review names the corrections and changes to medications that change records the profile has, before Save
+  (`server/corrected_here.py`): worked out on the server from the profile's own records, the file's titles without
+  direction controls and cut, shown as text, and dropped from the job once it's saved or cancelled. No visit prep is read
+  for it. Tests: `tests/test_import_history.py` `test_the_review_names_the_records_an_exports_corrections_change`,
+  `test_every_medication_the_save_changes_is_named_however_the_change_finds_it`.
+- Undoing an import puts the records back exactly; its raw files stay with the profile, in exports and backups, but
   those of an export loaded with `server.manage import`: undoing it removes the uploads it put back (#1533), all but one
   an import job reads, another import was saved from, or a document is stored in, and never those an earlier load put
   back (#1729).

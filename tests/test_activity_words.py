@@ -73,6 +73,16 @@ class Groups(unittest.TestCase):
         self.assertEqual([e["action"] for e in r.json()], ["view"])
 
     @NEEDS_NODE
+    def test_an_undo_says_the_corrections_it_took_back(self):
+        e = lambda **d: {"action": "undo", "detail": {"label": "Sanguity export", **d}}   # noqa: E731
+        self.assertEqual(words([e(), e(corrections=1), e(corrections=3), e(med_changes=1), e(corrections=1, med_changes=2)]), [
+            "undid an import (Sanguity export), removing what it brought",
+            "undid an import (Sanguity export), removing what it brought and taking back 1 correction it put in the profile",
+            "undid an import (Sanguity export), removing what it brought and taking back 3 corrections it put in the profile",
+            "undid an import (Sanguity export), removing what it brought and taking back 1 change to a medication it put in the profile",
+            "undid an import (Sanguity export), removing what it brought and taking back 1 correction and 2 changes to medications it put in the profile"])
+
+    @NEEDS_NODE
     def test_the_pages_groups_are_the_servers(self):
         got = page_js("ACT_GROUPS.map(([g, label, kinds]) => [g, kinds])", ["activity.js"])
         self.assertEqual({g: sorted(k) for g, k in got}, {g: sorted(a) for g, a in activity.FILTER_GROUPS.items()})

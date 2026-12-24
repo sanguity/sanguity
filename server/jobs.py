@@ -59,7 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments, _people
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, person, preview, profiles as prof, records, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, person, preview, profiles as prof, records, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -531,6 +531,10 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None):
         report["new"] = report["new"] or any(fresh.values())
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
+        if (reach := corrected_here.found(db, pid, data, dups)):   # those that change records the profile has
+            report["corrects"] = reach
+        if (n := export.med_changes(db, pid, data)):   # how many of them go with the import's Undo
+            report["med_changes"] = n
         report["new"] = True
     if people:
         called = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
@@ -595,10 +599,11 @@ def _stamp(db, pid):
     many were never checked (#575) and how many times they've changed (labmap.rev, #583), so any choice remembered,
     kept, changed or forgotten plans its lab names again too, as does the upgrade to schema version 38 (a stamp
     without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
-    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again. PLANNED
+    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again, as does a
+    correction or a change to a medication, which the review names an export's beside (corrected_here.py). PLANNED
     last: a review planned by an older rule is planned again."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
-                                          for t in ("imports", "events", "series"))]
+                                          for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
     return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
@@ -725,7 +730,7 @@ def _save(db, j):
     stays = {e["ref"] for e in (held.get("labs") or {}).get("listed") or [] if e.get("asked")} & (set(picks["keep"]) - set(picks["rename"]))
     sent = {ref: t for ref, t in sent.items() if ref not in stays}
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
-    from . import cycle_tracking
+    from . import brought, cycle_tracking
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
     with export.photo_files(pid) as written, dbm.transaction(db):
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
@@ -782,6 +787,7 @@ def _save(db, j):
             # (visit-prep 8) its uploader's own Only me visit prep items, for them alone: their account asked here, under the
             # write lock (_prep_owner: still a member)
             owner = _prep_owner(db, pid, upload_id) if own_rels else None
+            was = brought.before(db, pid)
             back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner) \
                 if export.brings(data) or (owner and own) else None
             restored = {k: v for k, v in (back or {}).items()
@@ -792,13 +798,14 @@ def _save(db, j):
                 summary["prepOwn"] = told                                       # to them alone (describe)
             if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
                 summary["links_dropped"] = back["docLinks_dropped"]
+            corrected = bool(brought.added(db, pid, was)) if back is not None else False
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
             # remove the upload by, so it's cancelled with it, saying so; a first pull is saved, its upload removed below
             # results here their source sends again, updated in place (#869), and records of any kind (#920)
             amended = preview.updates(dups) + preview.changes(dups)
             # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
             # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
-            if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
+            if not (preview.adds_anything(new) or watch or restored or amended or corrected) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
                                        _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
@@ -824,14 +831,22 @@ def _save(db, j):
                 if held.get("choice"):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place
-            # (#869) need an import to be undone by
-            if preview.adds_anything(new) or watch or amended:
+            # (#869), and an export's corrections, need an import to be undone by
+            if preview.adds_anything(new) or watch or amended or corrected:
                 keepdocs, n = prof.index_documents(db, pid, new["details"], stored)
                 summary["counts"]["documents"] = n
                 iid = records.store(db, pid, new, "upload", fmt=name)
                 prof.link_documents(db, iid, keepdocs)
                 if back is not None:   # (#1097) an export's labs charted under another test, among the records just saved
                     labmap.from_export(db, pid, data)
+                    # its corrections and changes to medications, so its Undo takes them back; how many, for its result,
+                    # Import history and the Undo's question to say so
+                    fixes, med_changes = brought.keep(db, pid, iid, was, data)
+                    if fixes:
+                        summary["takes_back"] = restored["corrections"] = fixes   # (the labs re-filed among them)
+                        summary["restored"] = restored
+                    if med_changes:
+                        summary["takes_back_meds"] = med_changes
                 # (#920) a medication stopped, a problem resolved, a claim processed: first, so a record's results
                 # updated after it add to what it was (one "before" an event, as update() keeps them)
                 if preview.changes(dups):
@@ -2208,7 +2223,10 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("unread", "unchecked"):   # (#1671) what was chosen and not read
         if summary.get(k):
             out[k] = summary[k]
-    for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
+    for k in ("restores", "restored", "links_dropped", "takes_back", "takes_back_meds"):   # (takes_back, takes_back_meds: the corrections and changes to medications its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
+        if summary.get(k):
+            out[k] = summary[k]
+    for k in ("corrects", "med_changes") if r["state"] == "preview" else ():   # which of them change records the profile has
         if summary.get(k):
             out[k] = summary[k]
     if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it

@@ -17,8 +17,11 @@ Undo removes everything the import added, and only that, in one transaction:
     ("lab_matches"), for the question asked first
   - the spreadsheet columns its review matched by hand and the unit choices it made (look.forget: csvmap.py,
     unitchoices.py, #1671, #1648), unless another import has been read with them since
-It never touches anything else stored apart from the import's rows: settings, other imports, corrections (#33); but what a
-medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes back with it.
+  - the corrections, same-result decisions, Costs marks and the like an uploaded Sanguity export brought, each while it's
+    still as the import left it (brought.py)
+It never touches anything else stored apart from the import's rows: settings, other imports, the person's own corrections
+(#33); but what a medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes
+back with it.
 
 By origin:
   upload    undone as above: the profile is as it was before the import; the results it updated in place, sent again
@@ -42,7 +45,7 @@ another import linking it. Asked before anything is read for the undo, and again
 """
 import collections, json, os
 
-from . import activity, crypto, db as dbm, importers as registry, labmap, records, uploads, watch_store
+from . import activity, brought, crypto, db as dbm, importers as registry, labmap, records, uploads, watch_store
 from .importers import _payments
 
 FILES_SHOWN = 20   # file names listed per import; the rest are counted
@@ -160,6 +163,7 @@ def _entry(db, pid, imp):
             "watch": watch_store.has_import(pid, iid), "lab_matches": labmap.forgettable(db, iid),   # (#500)
             "connection": _source(db, imp["connection_id"]), "connection_id": imp["connection_id"],   # (#1309: its row on Portals)
             "changed": summary.get("changed"),
+            **{k: summary[k] for k in ("takes_back", "takes_back_meds") if summary.get(k)},   # the corrections and changes to medications it brought (brought.py)
             "state": "active", "can_undo": origin != "build", "note": NOTES.get(origin)}
 
 
@@ -228,6 +232,8 @@ UNDO_RECEIPT = ("{} is the receipt of a payment on Costs that came another way, 
                 "import that brought that payment first.")
 UNDO_LINKED = ("{} is also attached to a record that came another way, so this import can't be undone. Undo the import "
                "that brought that record first.")
+UNDO_MERGED = ("{} is also shown on a record that came another way, which one of this import was merged into, so this import "
+               "can't be undone. Undo that merge under All edits first.")
 
 
 def in_use(db, pid, iid):
@@ -263,9 +269,20 @@ def in_use(db, pid, iid):
             return UNDO_BILL.format(name)
         if any(e in receipts for e in linked):
             return UNDO_RECEIPT.format(name)
-        if any(event_imp.get(e) != iid for e in linked):
-            return UNDO_LINKED.format(name)
+        others = [e for e in linked if event_imp.get(e) != iid]
+        if others:
+            return (UNDO_MERGED if all(_merged_file(db, pid, e) for e in others) else UNDO_LINKED).format(name)
     return None
+
+
+def _merged_file(db, pid, eid):
+    """Whether record eid shows its file only because another was merged into it: it has none of its own as stored."""
+    r = db.execute("SELECT detail FROM events WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
+    detail = records._dec(r["detail"]) if r and r["detail"] is not None else None
+    if r is None or isinstance(detail, dict) and detail.get("url"):
+        return False
+    listed = json.loads(records.served(db, pid)).get("edits") or []
+    return any(x["action"] == "merge" and x["found"] and eid in x["ids"] for x in listed)
 
 
 def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
@@ -276,14 +293,16 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
     write lock before anything is removed, to raise if the undo mustn't go ahead after all (what it raises rolls the
     transaction back and is raised here). Returns the history entry, now undone. Raises Refused when there's no such import, it isn't the one asked, or it can't be undone: a setup build's, or one
     whose document something it leaves still names (in_use, #1861: asked first unless a check is given, the caller
-    having asked its own, and under the lock after check, so a caller's words come first)."""
+    having asked its own, and under the lock after check, so a caller's words come first). One that brought corrections
+    (brought.py) is asked under the lock alone, once they're taken back: a merge of its own never holds its undo."""
     imp = db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone()
     if not imp or (at is not None and imp["at"] != at):
         gone = db.execute("SELECT 1 FROM import_undos WHERE profile_id=? AND import_id=?", (pid, iid)).fetchone()
         raise Refused("This import was undone already." if gone else "No such import. It may have been undone already.", 404)
     if imp["origin"] == "build":
         raise Refused("This import is the setup build's and can't be undone here: " + NOTES["build"])
-    why = None if check is not None else in_use(db, pid, iid)   # a caller with a check asked its own first (doc_add.delete)
+    # a caller with a check asked its own first (doc_add.delete)
+    why = None if check is not None or brought.noted(db, iid)[0] else in_use(db, pid, iid)
     if why:
         raise Refused(why)
     entry = _entry(db, pid, imp)
@@ -295,6 +314,11 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
                 raise Refused("No such import. It may have been undone already.", 404)
             if check is not None:
                 check(db)
+            from . import medications, sync
+            mine, hung, counted = brought.noted(db, iid)
+            # (#960) a medication it renamed, by a correction it brought too
+            meds = medications.of_records(db, pid) if hung is not None or sync.renamed(db, iid) else None
+            fixes, med_changes = brought.take_back(db, pid, iid, mine, counted)   # before what's asked next; a refusal rolls it back
             why = in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
             if why:
                 raise Refused(why)
@@ -308,15 +332,16 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             ups = [r[0] for r in db.execute("SELECT DISTINCT upload_id FROM jobs WHERE import_id=?", (iid,))]
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
-            from . import medications, sync
-            meds = medications.of_records(db, pid) if sync.renamed(db, iid) else None   # (#960) a medication it renamed
             sync.unapply(db, iid)
+            if hung is not None:   # found by its newest listing, which may be one of the import's: while that's still here
+                medications.follow(db, pid, meds, gone_only=True, leave=hung)
+                meds = medications.of_records(db, pid)
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
             look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
             records.drop(db, pid, [iid])   # events, series, results, documents: by cascade
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
-                medications.follow(db, pid, meds, gone_only=True)
+                medications.follow(db, pid, meds, gone_only=True, leave=hung)
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)
@@ -338,7 +363,9 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             else:
                 activity.log(db, "undo", who, pid, {"import": iid, "origin": imp["origin"], "importer": imp["format"],
                                                     "label": entry["label"], "counts": entry["counts"], "uploads": discard,
-                                                    **({"lab_matches": forgot} if forgot else {})}, ip=ip)
+                                                    **({"lab_matches": forgot} if forgot else {}),
+                                                    **({"corrections": fixes} if fixes else {}),
+                                                    **({"med_changes": med_changes} if med_changes else {})}, ip=ip)
             finish_watch = watch_store.forget_import(db, pid, iid)   # last: files can't roll back with the rest
     except BaseException:
         if finish_watch:
