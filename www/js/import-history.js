@@ -24,7 +24,7 @@
 
   const section = el("section", {class: "card", id: "history", hidden: true, "aria-labelledby": "historyTitle"},
     el("h2", {id: "historyTitle", text: "Import history"}),
-    el("p", {class: "hint", text: "Everything imported into this profile, newest first. Undoing an import removes the records, " +
+    el("p", {class: "hint", text: "Imports into this profile, newest first. Undoing an import removes the records, " +
       "files and watch data it brought. Undo says what else goes."}),
     el("div", {class: "form inline", id: "historyPick", hidden: true}, el("label", {}, "Profile ", el("select", {id: "historyProfile"}))),
     el("div", {class: "row"}, el("span", {class: "msg", id: "historyMsg", role: "status"})),
