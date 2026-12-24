@@ -4315,11 +4315,20 @@ class Api(unittest.TestCase):
             self.fail("the receiver didn't write its summary")
 
         def all_sealed():
-            files = [p for p in glob.glob(os.path.join(top, "**", "*"), recursive=True) if os.path.isfile(p)]
-            self.assertTrue(files)
-            for p in files:
-                with open(p, "rb") as f:
-                    self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id(), p)
+            for _ in range(50):
+                files, gone = [p for p in glob.glob(os.path.join(top, "**", "*"), recursive=True) if os.path.isfile(p)], False
+                self.assertTrue(files)
+                for p in files:
+                    try:
+                        with open(p, "rb") as f:
+                            self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id(), p)
+                    except FileNotFoundError:   # a file the receiver was writing (x.tmp), renamed since it was listed: listed again
+                        self.assertTrue(p.endswith(".tmp"), p)
+                        gone = True
+                if not gone:
+                    return
+                time.sleep(0.1)
+            self.fail("a temporary file came and went in every listing")
 
         for ext in ("", "-wal"):   # copied while open, as after an unclean stop: the row is only in the -wal
             shutil.copyfile(os.path.join(TMP, "old-watch.db" + ext), os.path.join(top, "watch.db" + ext))
