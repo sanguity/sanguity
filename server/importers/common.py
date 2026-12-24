@@ -575,12 +575,12 @@ class LeftOut:
         self.warnings, self.kinds = warnings, {} if kinds is None else kinds
 
     def add(self, said, n, one, many="", names=(), so=("it can't be added", "they can't be added")):
-        """said: a server's note. n things, of which the phone says `one` ("letter has no date") or `many`; with n None
+        """said: a server's note, None where it says nothing. n things, of which the phone says `one` ("letter has no date") or `many`; with n None
         `one` is its whole note."""
         import sys
         config = sys.modules.get("server.config")   # (as zip_ratio has it)
         if not (config and config.PHONE):
-            self.warnings.append(said)
+            self.warnings += [said] if said else []
             return
         kind = self.kinds.setdefault((one, many, so), [0, []])
         kind[0] += n or 0

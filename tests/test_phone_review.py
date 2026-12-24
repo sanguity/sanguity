@@ -1840,6 +1840,31 @@ class LeftOut(unittest.TestCase):
         self.assertEqual(r["left"], "1,205 things" + self.LEFT)
         self.assertFalse([x for x in got if "/" in x], got)
 
+    def test_messages_without_a_date(self):
+        """Counted over all conversations, one that keeps none among them; one whose date isn't on the calendar has its own note."""
+        says = lambda *days: {"messages": [{"deliveryInstantISO": d, "body": "Hello"} for d in days]}   # noqa: E731
+        for details, want in (({"a": says("2026-02-14T10:00:00Z", None), "b": says("")}, ["2 messages have no date, so they can't be added."]),
+                              ({"a": says("2026-02-14T10:00:00Z"), "b": says(None)}, ["1 message has no date, so it can't be added."]),
+                              ({"a": says("2026-02-14T10:00:00Z", "2026-02-30T10:00:00Z")}, [])):
+            r = review(pid := new_profile(), added(pid, {"x/messages/x_messages.json": json.dumps({"details": details, "users": {}, "list": {}}),
+                                                         "x/letters/letters.json": json.dumps({"letters": [{"dateISO": "2026-02-14T10:00:00Z", "detail": {"bodyHTML": "Hello"}}]})}))
+            self.assertEqual([n["said"] for n in r["notes"] if "message" in n["said"] and n["open"]], want)
+            self.assertEqual(r["left"], f"{want[0][0]} thing{'s' if want[0][0] == '2' else ''}" + self.LEFT if want else "Some things" + self.LEFT)
+
+    def test_health_records_that_cant_be_read(self):
+        """Lost, and said so in the app's words; added again, not everything is here."""
+        files = {"apple_health_export/export.xml": '<?xml version="1.0"?><!DOCTYPE HealthData><HealthData locale="en_US"><Record type="HKQuantityTypeIdentifierStepCount" unit="count" value="900" '
+                                                       'sourceName="Test Phone" startDate="2026-05-01 08:00:00 -0500" endDate="2026-05-01 08:10:00 -0500"/></HealthData>', "apple_health_export/clinical-records/AllergyIntolerance-1.json": '{"resourceType": "Allergy'}
+        pid = new_profile()
+        said_ = "The Health Records in this export can't be read, so they can't be added."
+        for state in ("review", "nothing"):
+            r = review(pid, jid := added(pid, files))
+            self.assertEqual((r["state"], r["left"]), (state, "Some things" + self.LEFT))
+            self.assertIn((said_, True), [(n["said"], n["open"]) for n in r["notes"]])
+            if state == "review":
+                add(pid, jid)
+        self.assertEqual(r["said"], phone_review.ALL_BUT_LEFT)
+
     def test_dated_after_today(self):
         said_ = phone_review.plain("2 lab results are dated after today (2027-12-02, 2028-01-09, …). If a year is wrong, cancel and correct the file: saved, they would be shown as dated ahead of today.")
         self.assertEqual(said_, "2 lab results are dated after today (Dec 2, 2027; Jan 9, 2028; …). If a year is wrong, cancel and correct the file: saved, they would be shown as dated after today.")

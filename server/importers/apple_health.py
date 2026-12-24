@@ -60,7 +60,7 @@ import sqlite3
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
-from . import fhir
+from . import common, fhir
 from .common import not_finite_left_out, opened, under, whose
 from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
@@ -417,8 +417,10 @@ def parse(files, cycle=False):
         try:
             clinical = fhir.parse(records)
         except ValueError as e:
-            warnings.append(f"The Health Records in this export couldn't be read, so only the Health app's own data "
-                            f"came in: {e}")
+            left = common.LeftOut(warnings)
+            left.add(f"The Health Records in this export couldn't be read, so only the Health app's own data "
+                     f"came in: {e}", None, "The Health Records in this export can't be read, so they can't be added.")
+            left.say()
         else:
             data = clinical["data"]
             warnings += ["Health Records: " + w for w in clinical["warnings"]]

@@ -332,12 +332,15 @@ def _messages(out, msg, long_full, org):
                 return u.get("name") or ""
         return a.get("displayName") or ""
 
+    undated = 0
     for hid, c in (msg.get("details") or {}).items():
         full = long_full.get(hid)
         msgs = (full or c).get("messages") or []
         xu = (full or {}).get("users") or c.get("users") or {}
         msgs = sorted(msgs, key=lambda x: x.get("deliveryInstantISO") or "")
-        msgs = [x for x in msgs if iso(x.get("deliveryInstantISO"))]   # one with no date or not on the calendar (#1360) is left out, the rest kept
+        dated = [(iso(x.get("deliveryInstantISO")), x) for x in msgs]
+        undated += sum(not t and not common.says_a_date(x.get("deliveryInstantISO")) for t, x in dated)   # (one not on the calendar is said apart)
+        msgs = [x for t, x in dated if t]   # one with no date or not on the calendar (#1360) is left out, the rest kept
         if not msgs:
             continue
         folders = (listing.get(hid) or {}).get("folders") or []
@@ -352,6 +355,8 @@ def _messages(out, msg, long_full, org):
                 f"{len(msgs)} message{'s' if len(msgs) != 1 else ''}" + (f" · {', '.join(people[:3])}" if people else "") + (f" · {org}" if org else ""),
                 det, end=iso(msgs[-1].get("deliveryInstantISO")) if len(msgs) > 1 else None,
                 key=_hkey(t, "conversation", subject, org))
+    if undated:
+        out.left.add(None, undated, "message has no date", "messages have no date")   # (a server says nothing of them)
 
 
 def _letters(out, let):
