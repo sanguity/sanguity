@@ -284,12 +284,17 @@ class Set(Case):
 
     ONE_NEW = "You logged the 8:00 AM dose today, and Today now also has one at 9:00 PM. If that's the same dose at a new time, mark 9:00 PM Skipped. If it's another dose, leave it."
     SOME_NEW = "You logged the 8:00 AM dose today, and Today now also has some at 1:00 PM and 9:00 PM. If one of these is the same dose at a new time, mark that one Skipped. Leave the others."
+    BOTH_ONE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. If that's one of the same doses at a new time, mark 9:00 PM Skipped. If it's another dose, leave it."
+    BOTH_SOME = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has some at 9:30 AM and 12:30 PM. Mark each one that's the same dose at a new time Skipped. Leave the others."
 
     def says(self, had, *at_):
         """The whole sentence for what was logged and the new times, two of one time given twice."""
+        many = "doses" in had or " and " in had
         if len(at_) == 1:
-            return self.ONE_NEW.replace("the 8:00 AM dose", had).replace("9:00 PM", at_[0])
-        return self.SOME_NEW.replace("the 8:00 AM dose", had).replace("1:00 PM and 9:00 PM", phone_meds._and(list(dict.fromkeys(at_))))
+            return (self.BOTH_ONE if many else self.ONE_NEW).replace("the 8:00 AM and 11:00 AM doses" if many else "the 8:00 AM dose", had).replace("9:00 PM", at_[0])
+        times = phone_meds._and(list(dict.fromkeys(at_)))
+        return self.BOTH_SOME.replace("the 8:00 AM and 11:00 AM doses", had).replace("9:30 AM and 12:30 PM", times) if many \
+            else self.SOME_NEW.replace("the 8:00 AM dose", had).replace("1:00 PM and 9:00 PM", times)
 
     def after(self, r, done="Schedule saved."):
         """What an answer says after what was done, "" for nothing more."""
@@ -321,6 +326,11 @@ class Set(Case):
         made.dose(pid, KEY, "2026-12-11T08:00")
         self.assertEqual(self.added(pid, "21:00"), "You logged a dose at 8:00 AM today, and Today now also has one at 9:00 PM. "
                          "If that's the same dose at a new time, mark 9:00 PM Skipped. If it's another dose, leave it.")
+
+    def test_several_logged(self):
+        """Two logged and both moved: each is to be marked, as one left open would be taken twice."""
+        for to, said in ((["09:30", "12:30"], self.BOTH_SOME), (["21:00"], self.BOTH_ONE)):
+            self.assertEqual(self.moved(["08:00", "11:00"], ["08:00", "11:00"], to)[0], said)
 
     def test_a_dose_logged_and_then_another_time(self):
         """8:00 logged, then the line moved to 9:30: Today asks again, and the answer says so."""

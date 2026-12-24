@@ -195,10 +195,12 @@ def _asks_again(before, after, new=False):
         return ""
     said = [f"the {_times(had.values())} {'dose' if len(had) == 1 else 'doses'}"] if had else []
     said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {_times(extra)}"] if extra else []
-    one = len(more) == 1
-    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {_times(more)}. " + (
-        f"If that's the same dose at a new time, mark {_times(more)} Skipped. If it's another dose, leave it." if one else
-        "If one of these is the same dose at a new time, mark that one Skipped. Leave the others.")
+    one, many = len(more) == 1, len(had) + len(extra) > 1
+    if one:
+        do = f"If that's {'one of the same doses' if many else 'the same dose'} at a new time, mark {_times(more)} Skipped. If it's another dose, leave it."
+    else:   # (several logged can all have moved, and one of them left open would be taken twice)
+        do = ("Mark each one that's the same dose at a new time Skipped." if many else "If one of these is the same dose at a new time, mark that one Skipped.") + " Leave the others."
+    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {_times(more)}. {do}"
 
 
 def _saved(db, pid, s, name, before, new=False):
