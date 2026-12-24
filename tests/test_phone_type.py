@@ -15,6 +15,7 @@ Fictional data only.
   python3 tests/test_phone_type.py
 """
 import datetime, json, logging, os, shutil, sys, time, unittest, uuid
+from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
@@ -133,12 +134,12 @@ class Said(unittest.TestCase):
         self.assertEqual(got["import"], made.DB.execute("SELECT id FROM imports WHERE profile_id=?", (a,)).fetchone()[0])
 
     def test_what_is_said_is_what_is_kept(self):
-        for time_, at in (("", ""), ("08:30", " at 08:30"), ("8:05", " at 08:05"), ("12:00", "")):   # (noon is kept as no time)
+        for time_, at in (("", "Nov 18, 2026"), ("08:30", "Wed, Nov 18, 2026, 8:30\u00a0AM"), ("8:05 am", "Wed, Nov 18, 2026, 8:05\u00a0AM"), ("12:00", "Nov 18, 2026")):   # (noon is kept as no time)
             pid = profile("Kept")
             first = ask(pid, self.ROWS, time=time_, lab="Quest")
             self.assertEqual([first["problems"], first["asks"], first["already"], first["button"], first["can_save"], first["import"]],
                              [[], [], None, "Save 7 results", True, None])
-            self.assertEqual(first["said"][0], f"Wed 18 Nov 2026{at}, 2 days ago, from Quest")
+            self.assertEqual(first["said"][0], f"{at}, 2 days ago, from Quest")
             self.assertEqual(count(pid), [0, 0, 0])
             done = save(pid, self.ROWS, time=time_, lab="Quest", mark=first["mark"])
             self.assertEqual(done["said"], first["said"])
@@ -394,8 +395,12 @@ class Slips(unittest.TestCase):
             for sent in ({"rows": [HB]}, {"kind": "visit", "title": "Checkup"}):
                 self.assertEqual(self.problems(day=day, time=time_, **sent), [(None, field, said)], (day, time_))
                 self.problems(400, day=day, time=time_, save=True, **sent)
-        self.assertEqual(ask(self.pid, [HB], day=TODAY, time="11:59")["said"][0], "Fri 20 Nov 2026 at 11:59, today")
+        self.assertEqual(ask(self.pid, [HB], day=TODAY, time="11:59")["said"][0], "Fri, Nov 20, 2026, 11:59\u00a0AM, today")
         self.assertEqual(ask(self.pid, [HB], day=TODAY, time="12:00")["problems"], [])   # (this very minute has come)
+        for time_, at in (("8:30 AM", "8:30\u00a0AM"), ("08:30", "8:30\u00a0AM"), ("8:30\u00a0am", "8:30\u00a0AM"), ("8:30 p.m.", "8:30\u00a0PM"), ("12:05AM", "12:05\u00a0AM"), ("12:30 PM", "12:30\u00a0PM")):
+            self.assertEqual(ask(self.pid, [HB], day=DAY, time=time_)["said"][0], f"Wed, Nov 18, 2026, {at}, 2 days ago", time_)
+        for time_ in ("13:05 PM", "0:30 AM", "8:30 XM", "8 AM", "8:3 AM", "8:300 AM"):
+            self.assertEqual(self.problems(rows=[HB], day=DAY, time=time_), [(None, "time", "Write the time like 8:30 AM.")], time_)
         self.addCleanup(made.seen_as)
         made.seen_as(zone="Asia/Tokyo")
         self.assertEqual(form(self.pid)["today"], "2026-11-21")
@@ -404,7 +409,15 @@ class Slips(unittest.TestCase):
 
     def test_day_and_month_swapped_can_be_read(self):
         self.assertEqual([ask(self.pid, [HB], day=d)["said"][0] for d in ("2026-04-03", "2026-03-04", "2024-03-04")],
-                         ["Fri 3 Apr 2026, 7 months ago", "Wed 4 Mar 2026, 8 months ago", "Mon 4 Mar 2024, 2 years ago"])
+                         ["Apr 3, 2026, 7 months ago", "Mar 4, 2026, 8 months ago", "Mar 4, 2024, 2 years ago"])
+
+    def test_a_flag_beside_each_line(self):
+        """"flags": one for each line said, the day's none."""
+        got = ask(self.pid, [HB, {"test": "Platelets", "value": "250", "unit": "K/uL", "low": "150", "high": "400"}, {"test": "Culture", "value": "Positive"}])
+        self.assertEqual(len(got["flags"]), len(got["said"]))
+        self.assertEqual(got["flags"], [None, {"flag": "low", "flag_said": phone_labs.FLAG_SAID["low"]}, None, None])
+        visit = ask(self.pid, kind="visit", day=DAY, title="Checkup", who="Dr. Lee")
+        self.assertEqual(visit["flags"], [None] * len(visit["said"]))
 
     def test_far_from_the_last_one(self):
         line = lambda **r: ask(self.pid, [HB | r])["said"][1]   # noqa: E731
@@ -433,7 +446,7 @@ class Slips(unittest.TestCase):
     def test_a_day_before_they_were_born(self):
         pid = profile("Born")
         put(pid, person__birthDate="1980-04-03")
-        born = "This is before the birth date, 3 Apr 1980."
+        born = "This is before the birth date, Apr 3, 1980."
         for sent in ({"rows": [HB]}, {"kind": "visit", "title": "Checkup"}):
             self.assertTrue(ask(pid, day="1926-04-03", **sent)["said"][0].endswith(f"100 years ago. {born}"))
             self.assertEqual([ask(pid, day="1926-04-03", **sent)["can_save"], ask(pid, day="1980-04-03", **sent)["said"][0].count(born)], [True, 0])
@@ -567,7 +580,7 @@ class Yours(unittest.TestCase):
         got = ask(pid, rows)
         a, = got["asks"]
         self.assertEqual([a["said"], a["must"], a["picked"], sorted(o["said"] for o in a["options"])],
-                         ["You have more than one lab called “metal”. Which one is it?", True, None, ["Ferritin: 3 ng/mL, 1 Feb 2026", "Zinc: 90 µg/dL, 2 Feb 2026"]])
+                         ["You have more than one lab called “metal”. Which one is it?", True, None, ["Ferritin: 3 ng/mL, Feb 1, 2026", "Zinc: 90 µg/dL, Feb 2, 2026"]])
         self.assertEqual(save(pid, rows, 409)["detail"], "Answer the questions first.")
         zinc = next(o["value"] for o in a["options"] if o["said"].startswith("Zinc"))
         self.assertEqual(save(pid, rows, answers={a["id"]: zinc})["said"][1], "Metal 91 µg/dL, no reference range")
@@ -638,7 +651,7 @@ class Asked(unittest.TestCase):
         was = count(pid)
         for time_ in ("08:30", ""):   # (with its day alone it may be the same)
             got = ask(pid, [HB], time=time_)
-            self.assertEqual([got["already"], got["said"], got["button"], got["can_save"]], ["Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, so it won't be saved again. Saved again, it's kept beside the first, which stays as it is.", [], None, False])
+            self.assertEqual([got["already"], got["said"], got["button"], got["can_save"]], ["Hemoglobin 11.4 g/dL on Nov 18, 2026 is already here.", [], None, False])
             self.assertEqual(save(pid, [HB], 409, time=time_)["detail"], "All of this is here already.")
         self.assertEqual(count(pid), was)
         two = [HB, {"test": "Ferritin", "value": "40", "unit": "ng/mL"}]
@@ -646,7 +659,7 @@ class Asked(unittest.TestCase):
         a, = got["asks"]
         self.assertEqual([got["button"], len(got["said"]), a["must"], a["picked"], [o["value"] for o in a["options"]]], ["Save 1 result", 2, False, "leave", ["leave", "again"]])
         got = ask(pid, two, time="08:30", answers={a["id"]: "again"})
-        self.assertEqual([got["already"], got["button"], len(got["said"])], ["Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, and it will be saved again, beside the first, which stays as it is.", "Save 2 results", 3])
+        self.assertEqual([got["already"], got["button"], len(got["said"])], ["Hemoglobin 11.4 g/dL on Nov 18, 2026 is already here. Both will be kept.", "Save 2 results", 3])
         save(pid, two, time="08:30", answers={a["id"]: "again"})
         self.assertEqual(count(pid)[2], was[2] + 2)
         # the word given for one isn't one for another
@@ -654,7 +667,7 @@ class Asked(unittest.TestCase):
 
     def test_a_result_here_from_a_file(self):
         pid = profile("From a file", [hb(11.4, days=(DAY,))])
-        self.assertTrue(ask(pid, [HB])["already"].startswith("Hemoglobin 11.4 g/dL on 18 Nov 2026 is here already, so it won't be saved again."))
+        self.assertTrue(ask(pid, [HB])["already"].startswith("Hemoglobin 11.4 g/dL on Nov 18, 2026 is already here."))
         self.assertIsNotNone(ask(pid, [HB | {"value": "114", "unit": "g/L", "low": "", "high": ""}])["already"])
         self.assertIsNone(ask(pid, [HB], day="2026-11-17")["already"])
         self.assertIsNone(ask(pid, [HB], time="19:00")["already"])   # (another draw that day)
@@ -800,7 +813,7 @@ class Visit(unittest.TestCase):
     def test_a_visit(self):
         pid = profile("Visit")
         got = ask(pid, **self.SENT)
-        self.assertEqual(got["said"], ["Wed 18 Nov 2026 at 09:15, 2 days ago", "Checkup", "With: Dr. Lee", "At: Willow Creek", "Diagnosis: Anemia", "Note: Sleeps well. Back in May."])
+        self.assertEqual(got["said"], ["Wed, Nov 18, 2026, 9:15\u00a0AM, 2 days ago", "Checkup", "With: Dr. Lee", "At: Willow Creek", "Diagnosis: Anemia", "Note: Sleeps well. Back in May."])
         self.assertEqual([got["button"], count(pid)], ["Save this visit", [0, 0, 0]])
         done = ask(pid, status=201, save=True, mark=got["mark"], **self.SENT)
         self.assertEqual(done["said"], got["said"])
@@ -809,7 +822,7 @@ class Visit(unittest.TestCase):
         x = d["details"][str(e["id"])]
         self.assertEqual([e["t"], e["k"], e["title"], x["who"], x["where"], x["dx"], x["note"]], [f"{DAY}T09:15:00", "visit", "Checkup", "Dr. Lee", "Willow Creek", "Anemia", self.SENT["note"]])
         again = ask(pid, **self.SENT)
-        self.assertEqual([again["already"], again["button"]], ["Checkup on 18 Nov 2026 is here already, so it won't be saved again. Saved again, it's kept beside the first, which stays as it is.", None])
+        self.assertEqual([again["already"], again["button"]], ["Checkup on Nov 18, 2026 is already here.", None])
         ask(pid, status=409, save=True, **self.SENT)
         save(pid, answers={again["asks"][0]["id"]: "again"}, **self.SENT)
         self.assertEqual(len(records.assemble(made.DB, pid)["events"]), 2)
@@ -855,10 +868,10 @@ class OwnMedication(unittest.TestCase):
         page = r.json()["page"]
         self.assertEqual(r.json(), {"id": eid, "page": page}, "none of the records")
         now = lambda: [x["name"] for x in inside("GET", f"/api/profiles/{pid}/phone/medications").json()["now"]]   # noqa: E731
-        self.assertEqual(now(), ["Vitamin D"])
+        self.assertEqual(now(), ["Vitamin D 1000 IU"])
         entry = next(x for x in json.loads(records.page(made.DB, pid)[0])["medications"] if x["name"] == "Vitamin D")["own"]
         r = inside("PUT", f"{at}/{eid}", {"name": "Vitamin D3", "strength": "1000 IU", "start": "2026-11-01", "was": entry.get("rev")})
-        self.assertEqual((r.status_code, now()), (200, ["Vitamin D3"]), r.body)
+        self.assertEqual((r.status_code, now()), (200, ["Vitamin D3 1000 IU"]), r.body)
         self.assertEqual(r.json(), {"id": eid, "page": page})
         r = inside("DELETE", f"{at}/{eid}")
         self.assertEqual((r.status_code, now(), r.json()), (200, [], {}))
@@ -1108,6 +1121,9 @@ class OwnMedication(unittest.TestCase):
             for method, sent in (("PUT", {**own["fields"], "name": "Fictizole", "was": own["was"]}), ("DELETE", None)):
                 r = inside(method, at, sent)
                 self.assertEqual((r.status_code, r.json()), (409, {"detail": said, "damaged": True}), method)
+            with mock.patch.object(phone_own, "add", side_effect=ValueError("made up")):   # weakened: a save that meets the damage once it's written
+                r = inside("POST", f"/api/profiles/{pid}/medications/own", {"name": "Fictiline", "start": "2026-11-01"})
+            self.assertEqual((r.status_code, r.json()), (409, {"detail": said.replace("nothing was changed", "this medication may not be saved"), "damaged": True}))
         self.assertEqual([tuple(r) for r in made.DB.execute("SELECT * FROM med_entries WHERE profile_id=? ORDER BY id", (pid,))], [tuple(r) for r in was])
 
     def test_only_ones_own(self):

@@ -1819,8 +1819,8 @@ class Damaged(Undo):
         sound, own = self.entries(), self.second
         self.assertEqual(sound[own]["name"], "Mine")
         gone = {"id": third, "at": row["at"], "label": history.NOT_KEPT, "state": "undone", "can_undo": False, "undone_at": row["at"], "undone_by": sound[third]["undone_by"],
-                "files": [], "file_count": 0, "counts": {}, "removal": False, "watch": False, "lab_matches": 0}
-        for t, column, one, what in (("imports", "name", own, {"name": None}), ("jobs", "summary", own, {"range": None}), ("uploads", "manifest", own, {"files": [], "file_count": 0}),
+                "files": [], "file_count": 0, "counts": {}, "removal": False, "watch": False, "lab_matches": 0, "file": None}
+        for t, column, one, what in (("imports", "name", own, {"name": None}), ("jobs", "summary", own, {"range": None, "file": None}), ("uploads", "manifest", own, {"files": [], "file_count": 0}),
                                      ("imports", "note", typed, {}), ("import_undos", "entry", third, {**dict.fromkeys(sound[third]), **gone})):
             for value in (SCRAP, self.PLAIN, crypto.enc("[1]")) if column != "name" else (SCRAP,):
                 with self.subTest(t, column=column, value=value[:12]):

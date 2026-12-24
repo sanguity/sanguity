@@ -9,13 +9,14 @@ work: this puts its job in words, keeps the answers and hands them over.
                                        the review the person saw, refused with the review as it is now where that's another
 
   {"state": "reading" | "review" | "nothing" | "saving" | "saved" | "failed", "title", "from", "to" (days), "headline",
-   "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "notes": [{"open",
+   "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "left", "notes": [{"open",
    "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said", "own"}], "picked"}], "button", "can_add",
    "said", "stays", "import", "mark"}
 
 "mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
 by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_agreed).
 "headline": once it's saved, how many records were, also those an earlier choice then hides or joins with another.
+"left": before it's saved, that some of it can't be, which the open notes tell ("3 things can't be added. See below."), else null.
 "stays": once it's saved, what undoing it leaves, as the person has changed it since (phone_undo.left), else null.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. An option with "own" is the app's words; the others are the file's or the records',
@@ -33,7 +34,8 @@ What an export changes is told by the rows export.restore writes, in a transacti
 second reading of its rules, which could say something else than what's then saved. The file's records are stored in it as
 well, and all the app's pages built of them once: a file they can't be built of is refused there (phone_try.py).
 
-Whose records the files say they hold, where they do, is the first of the notes, open unless it's the profile's own person (_whose).
+Whose records the files say they hold, where they do, is the first of the notes, open unless it's the profile's own person (_whose)
+or the question of two birth dates was answered with the same person.
 
 What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
 schedule lines, and what the file's records make of it. Doses later than now are left out, and said to be.
@@ -45,7 +47,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, med_reminders, medications, phone, phone_meds, phone_move, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
+               jobs, keydocs, labmap, med_reminders, medications, phone, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, records, settings, unitreview, units, uploads)
 from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
@@ -62,6 +64,7 @@ NOT_ASKED = "That isn't an answer to what's asked here. Look at the review again
 NOT_KNOWN = ("Sanguity couldn't tell what these files are, so it didn't read them. It reads exports from patient portals and from "
              "Apple Health, health summaries, claims, and lab results in a PDF or a spreadsheet. Nothing was saved.")
 ALL_HERE = "All of this is here already."
+ALL_BUT_LEFT = "Everything that can be added is here already."   # (and what can't be is in "left", or no longer known)
 NONE_TO_CHOOSE = ("Nothing to choose from", "Sanguity found no payments in this file to choose from, so there's nothing to add.")
 OWN_ALL = "Your own visit prep notes in this export couldn't be read, so they won't be put back."
 OWN_SOME = "Some of your own visit prep notes in this export couldn't be read, so they won't be put back."
@@ -101,12 +104,11 @@ BRINGS = {"doses": ("logged dose", "logged doses", True), "reminders": ("medicat
           "appeals": ("appeal", "appeals", False), "prep": ("visit prep item", "visit prep items", False),
           "prepOwn": ("visit prep note of your own", "visit prep notes of your own", False),
           "prepBare": ("appointment's visit prep with no items", "appointments' visit preps with no items", False)}   # (bare_preps)
-TITLES = {"epic-mychart": "MyChart export", "sanguity": "Sanguity export", "ccda": "Health summary", "fhir": "Health records",
+TITLES = {"epic-mychart": "MyChart export", "sanguity": "Sanguity export", "ccda": "Health summary", "fhir": "Health records file",
           "apple-health": "Apple Health export", "carespace": "CareSpace export", "csv": "Lab results spreadsheet", "pdf-labs": "Lab report",
           "scan-labs": "Scanned lab report", "bcbs": "Blue Cross Blue Shield claims", "uhc": "UnitedHealthcare claims",
           "claims-csv": "Insurance claims spreadsheet", "payments-csv": "Payments spreadsheet", "payments-firefly": "Firefly III payments",
           "payments-ofx": "Bank or card statement", "payments-qif": "Bank or card statement"}
-_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 # ---------------------------------------------------------------- words
@@ -138,19 +140,18 @@ def _and(items):
 
 
 def _date(day):
-    """A day (ISO) within a sentence: 14 Feb 2026."""
+    """A day (ISO) within a sentence: Feb 14, 2026."""
     try:
-        d = datetime.fromisoformat(day)
-    except (TypeError, ValueError):
+        return plainwords.day_said(day)
+    except (AttributeError, TypeError, ValueError):
         return "undated"
-    return f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
 
 
 # the importers' and jobs' own sentences, in words for someone with a phone and no server: whole ones first, then parts
 _WHOLE = [(re.compile(p, re.S), w) for p, w in (
     (r"^Sanguity didn't recognise these files\..*", NOT_KNOWN),
     (r"^" + re.escape(jobs.INTERRUPTED), "This was stopped before it finished, and nothing was saved. Add the files again."),
-    (r"^" + re.escape(jobs.NOTHING), EMPTY), (r"^" + re.escape(jobs.NOTHING_NEW), ALL_HERE), (r"^" + re.escape(jobs.ALL_HERE), ALL_HERE),
+    (r"^" + re.escape(jobs.NOTHING), EMPTY), (r"^" + re.escape(jobs.NOTHING_NEW), ALL_BUT_LEFT), (r"^" + re.escape(jobs.ALL_HERE), ALL_BUT_LEFT),
     (r"^The .*?importer returned records Sanguity can't load: ?.*$", phone_try.CANT),
     (r"^Without the duplicates, the .* records couldn't be loaded: .*?(?= Nothing was saved\.|$)", "What's new in these files couldn't be put together on its own."),
     (r"^There's no importer called .*?(?= Nothing was saved\.|$)", "Sanguity can't read this kind of file."),
@@ -161,6 +162,8 @@ _WHOLE = [(re.compile(p, re.S), w) for p, w in (
     (r"^Its results are being read already: .*", "Its results are being read already."),
     (r"^What this import asks has changed since the page was opened\..*", "What's asked has changed. Look at the review again."))]
 _PARTS = [(re.compile(p), w) for p, w in (
+    (r"(?<=dated after today \()\d{4}-\d\d-\d\d(?:, (?:\d{4}-\d\d-\d\d|…))*(?=\))", lambda m: "; ".join(x if x == "…" else _date(x) for x in m[0].split(", "))),
+    (r"shown as dated ahead of today\b", "shown as dated after today"),
     (r" The details are in the app's log\.", ""),
     (r"so the Costs tab counts only the adjusted one", "so only the adjusted one counts"),
     (r"a mark the Costs tab makes", "a mark Sanguity makes"),
@@ -1293,7 +1296,7 @@ def _worded(db, pid, r, summary, job):
     """(the answer, its questions, whether adding has the file read again)."""
     mod = jobs.registry.get(r["importer"]) if r["importer"] else None
     out = {"state": "reading", "title": TITLES.get(r["importer"], "Your files"), "from": None, "to": None, "headline": None, "already": None,
-           "groups": [], "later": None, "notes": [], "asks": [], "button": None, "can_add": False, "said": None, "stays": None, "import": None}
+           "groups": [], "later": None, "left": None, "notes": [], "asks": [], "button": None, "can_add": False, "said": None, "stays": None, "import": None}
     names, phone_ = _file_names(db, pid, r["upload_id"]), summary.get("phone") or {}
     message = plain(line(job["message"], 2000), names) if job["message"] else None
     if r["state"] == "failed":
@@ -1337,6 +1340,8 @@ def _worded(db, pid, r, summary, job):
     changes, about = bool(fix.get("said") or meds), phone_.get("about") or {}
     born = next((q["ask"]["picked"] for q in asks if q["kind"] == "born"), None)
     more, about = phone_move.adds(about), phone_move.answered(about, born)
+    if born in ("keep", "export"):   # (the same person, they said)
+        whose = [(False, x) for _, x in whose]
     out.update({"from": phone_.get("from"), "to": phone_.get("to")}, later=_later(counts, adds),
                groups=([phone_move.group(db, pid, about)] if about.get("rows") else []) + _groups(db, pid, counts, phone_, _names_as_saved(asks, summary.get("units"))),
                already=f"{s['skipped']:,} {'is' if s['skipped'] == 1 else 'are'} here already and won't be added again" if s["skipped"] else None)
@@ -1352,13 +1357,15 @@ def _worded(db, pid, r, summary, job):
     if fix.get("more"):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
-    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + (phone_move.notes(about) if about else []) + _said_of_today(phone_, about, settings_today(db, pid)) + _set_aside(job), _said_by_import(job, names))
+    of_move = phone_move.notes(about) if about else []
+    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + of_move + _said_of_today(phone_, about, settings_today(db, pid)) + _set_aside(job), _said_by_import(job, names))
+    out["left"] = _left(job, back, [w for _, w in of_move]) if state == "review" else None
     if phone_.get("cant"):
         return {**out, "said": line(plain(phone_["cant"]), 1000)}, asks, False
     if state == "review" and not job["new"]:
         if summary.get("choices"):
             return {**out, "headline": "Nothing new", "said": "None of the payments you chose are new."}, asks, False
-        return {**out, "state": "nothing", "headline": "Nothing new", "said": ALL_HERE if s["here"] or back.get("here") else EMPTY, "groups": [], "asks": []}, [], False
+        return {**out, "state": "nothing", "headline": "Nothing new", "said": (ALL_BUT_LEFT if out["left"] else ALL_HERE) if s["here"] or back.get("here") else EMPTY, "groups": [], "asks": []}, [], False
     if born == "keep" and more and out["headline"] == "Nothing new" and not (out["groups"] or out["later"]):   # (all it had was another birth date, or what goes with that)
         return {**out, "said": phone_move.NOTHING}, asks, False
     checked = not (getattr(mod, "READS_SCAN", False) and jobs._undecided(summary.get("scan")))
@@ -1493,7 +1500,20 @@ def _said_after(job, about=()):
     return out
 
 
-_LEFT_OUT = re.compile(r"\b(?:left out|skipped|(?:weren't|wasn't) read|dated after today)\b", re.I)   # import-jobs.js SAYS_LEFT_OUT, and a date to look at
+_LEFT_OUT = re.compile(r"\b(?:left out|skipped|(?:weren't|wasn't) read|can't be added|dated after today)\b", re.I)   # import-jobs.js SAYS_LEFT_OUT, and a date to look at
+_LOST = re.compile(r"^(?!.*\b(?:repeat|appeared twice)).*\b(?:left out|skipped|(?:weren't|wasn't) read|can't be added)\b", re.I | re.S)
+
+
+def _left(job, back, told):
+    """What of the files can't be added, counted where each note of it has a number: "3 things can't be added. See below.", or None.
+    A repeat that's left out, or a date to look at, is nothing lost. told: what the app itself says of the export's settings."""
+    n = len((job.get("aside") or {}).get("files") or []) + sum(v for v in (back.get("left") or {}).values() if isinstance(v, int))
+    some = bool((back.get("left") or {}).get("own"))
+    for w in [*(job.get("warnings") or []), *told]:
+        if isinstance(w, str):
+            k = common.cant_add(w)
+            n, some = n + (k or 0), some or k is None and bool(_LOST.search(re.sub(_IN_QUOTES, "", w)))
+    return "Some things can't be added. See below." if some else f"{_n(n, 'thing', 'things')} can't be added. See below." if n else None
 
 
 def in_quotes(people, called):
@@ -1622,7 +1642,7 @@ def add(db, pid, jid, who, mark, ip=None):
     if _open(asks):
         raise Look(OPEN, out)
     if not out["can_add"]:
-        raise Look(out["said"] or ALL_HERE, out)
+        raise Look(out["said"] or (ALL_BUT_LEFT if out["left"] else ALL_HERE), out)
     if again:
         _read_again(db, pid, jid, summary, asks, who, ip)
     else:

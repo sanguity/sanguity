@@ -370,8 +370,8 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
         raise UploadError(f"{zname} can't be unpacked{'' if config.PHONE else f' ({e})'}.") from None
 
 
-PHONE_FULL_SAID = ("There isn't enough room on this phone to unpack this: it needs more than {} free. Nothing was saved. "
-                   "Make some room, then add it again.")
+PHONE_FULL_SAID = ("There isn't enough space on this phone to unpack this: it needs more than {} free. Nothing was saved. "
+                   "Free some space, then add it again.")
 
 
 class _Arriving:
@@ -688,8 +688,8 @@ def _size_of(path):
 def no_room(need, free):
     """Why an upload couldn't be read (#592): no room for its decrypted copy in the app's temporary folder."""
     if config.PHONE:
-        return (f"There isn't enough room on this phone to read this: it needs about {_size(need)} free, and there's "
-                f"{_size(free)}. Nothing was saved. Make some room, then add it again.")
+        return (f"There isn't enough space on this phone to read this: it needs about {_size(need)} free, and there's "
+                f"{_size(free)}. Nothing was saved. Free some space, then add it again.")
     return (f"There isn't room to read this upload: it needs about {_size(need)} of temporary space, and the app's "
             f"temporary folder ({tempfile.gettempdir()}) has {_size(free)} free. Nothing was saved. In the TrueNAS app, "
             "raise Sanguity's memory limit (its temporary folder is half of it); elsewhere, give the app's /tmp more room "

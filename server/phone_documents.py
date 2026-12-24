@@ -230,16 +230,15 @@ class _Doc:
 
 
 def _catalogue(d):
-    """Its lines, as doc-details.js docDetailsPart has them, but of Filed only that it isn't yet."""
+    """Its lines, as doc-details.js docDetailsPart has them, but not of Filed, nor a kind that says nothing."""
     cat, got, kind = _dict(d.listed["cat"]), d.got, d.shown["kind"]
     ruled = _dict(cat.get("ruled"))
     by = [f"{said}, by the rule “{got.rules[ruled[k]]}”" for k, said in (("kind", "Kind"), ("from", "From")) if ruled.get(k) in got.rules]
     by += [f"Tag {got.tags[int(t)]}, by the rule “{got.rules[r]}”" for t, r in _dict(ruled.get("tags")).items()
            if str(t).isdigit() and int(t) in got.tags and r in got.rules]
-    lines = [("Kind", documents.KINDS[kind]), ("Legal kind", keydocs.KINDS.get(cat.get("keyKind")) if kind == "key" else None),
+    lines = [("Kind", documents.KINDS[kind] if kind != "other" else None), ("Legal kind", keydocs.KINDS.get(cat.get("keyKind")) if kind == "key" else None),
              ("From", line(cat.get("from"))), ("Tags", ", ".join(got.tags[t] for t in _list(cat.get("tags")) if t in got.tags)),
-             ("Note", plain(cat.get("note"))), ("Kept at", line(cat.get("kept"))), ("Set by a rule", "\n".join(by)),
-             ("Filed", "Not yet" if cat.get("filed") is False else None)]
+             ("Note", plain(cat.get("note"))), ("Kept at", line(cat.get("kept"))), ("Set by a rule", "\n".join(by))]
     return [{"label": label, "said": cut(said, LINE_MOST)} for label, said in lines if said]
 
 

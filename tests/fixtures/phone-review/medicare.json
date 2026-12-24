@@ -1,6 +1,6 @@
 {
  "state": "review",
- "title": "Health records",
+ "title": "Health records file",
  "from": "2026-01-06",
  "to": "2026-01-28",
  "headline": "1 new record",
@@ -21,6 +21,7 @@
   }
  ],
  "later": "Saved, but not shown in this version: 4 claims",
+ "left": "Some things can't be added. See below.",
  "notes": [
   {
    "open": true,
