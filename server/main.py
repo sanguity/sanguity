@@ -189,7 +189,7 @@ async def lifespan(app):
                       "kept: what no import is loaded from any more, and their activity logs and cycle records.", flush=True)
             # (#812) once: a one-sided range's edge for results imported before #780; after migrate_files, which loads a
             # data.json from before schema version 10 into the tables, so its results get theirs too (#1736)
-            step(records.backfill_edges, db)
+            step(lambda: records.backfill_edges(db))
             if may() and (moved := step(settings.migrate_files, db, prof.profile_dir)):
                 print(f"Moved the settings.json of {moved} profile(s) into the database; settings are changed in the app now "
                       "(Settings, and each profile's page), and each file was deleted.", flush=True)
