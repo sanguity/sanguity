@@ -107,7 +107,7 @@ class When(Case):
             got = answer("2026-12-12")
         self.assertEqual([(r["at"], r["said"]) for r in got],
                          [("2026-12-12T01:00:00Z", BEN), ("2026-12-12T13:00:00Z", BEN), ("2026-12-12T15:00:00Z", BACKUP), ("2026-12-13T01:00:00Z", BEN)])
-        self.assertEqual({tuple(r) for r in got}, {("id", "at", "said")})
+        self.assertEqual({tuple(r) for r in got}, {("id", "at", "said", "profile")})
 
     def test_a_moment_that_has_come_isnt_there(self):
         line(someone(), KEY, ["08:00"])
@@ -344,6 +344,7 @@ class Logged(Case):
             got = answer("2026-12-11")
             self.assertEqual(({r["at"] for r in got}, {r["said"] for r in got}), ({"2026-12-12T01:00:00Z"}, {BEN, MAYA}))
             self.assertEqual([r["id"] for r in got], sorted({r["id"] for r in got}))
+            self.assertEqual({r["said"]: r["profile"] for r in got}, {BEN: ben, MAYA: maya})   # whose Today a tap opens
             dose(ben, KEY, "2026-12-11T19:00", slot="20:00")
             self.assertEqual([r["said"] for r in answer("2026-12-11")], [MAYA])
 
@@ -423,7 +424,7 @@ class Backup(Case):
         """In the last place with doses due after it: its own words, then the same."""
         line(someone(), KEY, ["08:00"], start="2028-05-01")
         with now("2026-12-11T12:00"):
-            self.assertEqual([r["said"] for r in answer()], [BACKUP + OPEN])
+            self.assertEqual([(r["said"], r["profile"]) for r in answer()], [(BACKUP + OPEN, None)])
 
     def test_it_counts_among_the_64(self):
         line(someone(), KEY, ["08:00", "20:00"], until="2027-01-11")   # 63 doses and the backup's

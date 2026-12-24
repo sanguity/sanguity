@@ -168,17 +168,18 @@ def _backup(db, now):
 
 
 def coming(db, uid):
-    """{"reminders": [{"id", "at", "said"}] in order of time, then id, at most MOST; "notices": what couldn't be worked out, in
-    words}. id: a keyed hash of what it's for and its moment, the same each time and nothing to read."""
+    """{"reminders": [{"id", "at", "said", "profile"}] in order of time, then id, at most MOST; "notices": what couldn't be
+    worked out, in words}. id: a keyed hash of what it's for and its moment, the same each time and nothing to read. profile: the
+    number of the profile whose dose it is, so that a tap opens that one's Today; None for a backup's."""
     now, secret, failed = clock.time(), calendar._uid_secret(db), _Failed()
     names = {p["id"]: p["name"] for p in db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
                                                        WHERE m.user_id=? ORDER BY p.id""", (uid,))}
 
-    def one(what, at, said):
+    def one(what, at, said, pid=None):
         tag = hmac.new(secret, f"phone reminder:{what}:{at}".encode(), hashlib.sha256).hexdigest()[:16]
-        return {"id": tag, "at": f"{datetime.fromtimestamp(at, timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "said": said}
+        return {"id": tag, "at": f"{datetime.fromtimestamp(at, timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "said": said, "profile": pid}
     due, more = _doses(db, uid, names, now, failed)
-    out = [one(pid, at, notify.message("doses", names[pid])) for pid, at in due]
+    out = [one(pid, at, notify.message("doses", names[pid]), pid) for pid, at in due]
     if (at := _backup(db, now)) is not None:
         out.append(one("backup", at, BACKUP_SAID))
     out.sort(key=lambda r: (r["at"], r["id"]))

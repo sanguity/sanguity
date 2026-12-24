@@ -1,8 +1,9 @@
 """The phone app's reminders, added to the app in phone mode only (main.py). What they are is phone_reminders.py's. Asked as
 the built-in person (phone.session), let through by route_policy.PHONE, for every profile they're on, so no profile is named.
 
-  GET /api/phone/reminders   {"reminders": [{"id", "at": the moment in UTC, "said"}], in order, at most 64, "notices": [what
-                             couldn't be worked out, in words, one for each such profile]}
+  GET /api/phone/reminders   {"reminders": [{"id", "at": the moment in UTC, "said", "profile": whose dose it is, null for a
+                             backup}], in order, at most 64, "notices": [what couldn't be worked out, in words, one for each
+                             such profile]}
 
 A 500 says nothing of the reminders: the phone keeps those it has set.
 """
