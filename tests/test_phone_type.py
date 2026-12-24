@@ -139,7 +139,7 @@ class Said(unittest.TestCase):
             first = ask(pid, self.ROWS, time=time_, lab="Quest")
             self.assertEqual([first["problems"], first["asks"], first["already"], first["button"], first["can_save"], first["import"]],
                              [[], [], None, "Save 7 results", True, None])
-            self.assertEqual(first["said"][0], f"{at}, 2 days ago, from Quest")
+            self.assertEqual(first["said"][0], f"{at}, 2 days ago, from Quest" + (". A result at noon is kept as the day alone." if time_ == "12:00" else ""))
             self.assertEqual(count(pid), [0, 0, 0])
             done = save(pid, self.ROWS, time=time_, lab="Quest", mark=first["mark"])
             self.assertEqual(done["said"], first["said"])
@@ -397,9 +397,10 @@ class Slips(unittest.TestCase):
                 self.problems(400, day=day, time=time_, save=True, **sent)
         self.assertEqual(ask(self.pid, [HB], day=TODAY, time="11:59")["said"][0], "Fri, Nov 20, 2026, 11:59\u00a0AM, today")
         self.assertEqual(ask(self.pid, [HB], day=TODAY, time="12:00")["problems"], [])   # (this very minute has come)
-        for time_, at in (("8:30 AM", "8:30\u00a0AM"), ("08:30", "8:30\u00a0AM"), ("8:30\u00a0am", "8:30\u00a0AM"), ("8:30 p.m.", "8:30\u00a0PM"), ("12:05AM", "12:05\u00a0AM"), ("12:30 PM", "12:30\u00a0PM")):
+        for time_, at in (("8:30 AM", "8:30\u00a0AM"), ("08:30", "8:30\u00a0AM"), ("8:30\u00a0am", "8:30\u00a0AM"), ("8:30 p.m.", "8:30\u00a0PM"), ("12:05AM", "12:05\u00a0AM"), ("12:30 PM", "12:30\u00a0PM"),
+                          ("8 AM", "8:00\u00a0AM"), ("8.30 pm", "8:30\u00a0PM"), ("8 p.m.", "8:00\u00a0PM"), ("12am", "12:00\u00a0AM")):
             self.assertEqual(ask(self.pid, [HB], day=DAY, time=time_)["said"][0], f"Wed, Nov 18, 2026, {at}, 2 days ago", time_)
-        for time_ in ("13:05 PM", "0:30 AM", "8:30 XM", "8 AM", "8:3 AM", "8:300 AM"):
+        for time_ in ("13:05 PM", "0:30 AM", "8:30 XM", "8:3 AM", "8:300 AM", "24:00", "13 PM", "0 AM", "8.3 pm", "8", "8.30", "٨ AM"):
             self.assertEqual(self.problems(rows=[HB], day=DAY, time=time_), [(None, "time", "Write the time like 8:30 AM.")], time_)
         self.addCleanup(made.seen_as)
         made.seen_as(zone="Asia/Tokyo")
@@ -645,6 +646,14 @@ class Asked(unittest.TestCase):
                 labs = {(x["name"], p[5], units.said(x["unit"])) for x in records.assemble(made.DB, pid)["labs"] for p in x["pts"] if p[0][:10] == DAY}
                 self.assertEqual({f"{n} {v} {u}" for n, v, u in labs}, {x.split(", ")[0] for x in got["said"][1:]}, (rows, option))
 
+    def test_noon_is_said_to_be_kept_as_the_day(self):
+        """The records have a day alone as its noon, so a time of noon can't be told from none: it's never dropped in silence."""
+        pid = profile("Noon")
+        for time_ in ("12:00 PM", "12:00", "12 pm"):
+            for sent, what in (({"rows": [HB]}, "A result"), ({"kind": "visit", "title": "Checkup"}, "A visit")):
+                got = ask(pid, day=DAY, time=time_, **sent)
+                self.assertEqual((got["problems"], got["said"][0]), ([], f"Nov 18, 2026, 2 days ago. {what} at noon is kept as the day alone."), (time_, what))
+
     def test_the_same_result_twice(self):
         pid = profile("Twice")
         save(pid, [HB], time="08:30")
@@ -662,6 +671,8 @@ class Asked(unittest.TestCase):
         self.assertEqual([got["already"], got["button"], len(got["said"])], ["Hemoglobin 11.4 g/dL on Nov 18, 2026 is already here. Both will be kept.", "Save 2 results", 3])
         save(pid, two, time="08:30", answers={a["id"]: "again"})
         self.assertEqual(count(pid)[2], was[2] + 2)
+        self.assertEqual([x["said"] for q in ask(pid, [HB, two[1]], time="08:30")["asks"] for x in q["options"]], ["No, leave them out", "Yes, save them again"])
+        self.assertEqual([x["said"] for x in a["options"]], ["No, leave it out", "Yes, keep both"])
         # the word given for one isn't one for another
         self.assertEqual(ask(pid, two, time="08:30", answers={a["id"]: "again"})["button"], None)
 

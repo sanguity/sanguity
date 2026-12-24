@@ -19,7 +19,8 @@ it offers now, is passed over, and the question's asked again.
 "already": which of them are here already. They're left out unless their ask, "already:...", is answered "again".
 "mark": what this answer is, sent back to save it.
 
-A time of exactly 12:00 is kept, and so said, as no time: that's how every result with its day alone is kept.
+A time of exactly 12:00 is kept, and so said, as no time: that's how every result with its day alone is kept. Where noon was
+typed, the day's line says so.
 """
 import collections, datetime, hashlib, json, re, unicodedata
 
@@ -144,15 +145,15 @@ def _too_long(values):
 
 _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _CLOCK = re.compile(r"([01]?\d|2[0-3]):([0-5]\d)", re.ASCII)
-_CLOCK_12 = re.compile(r"(0?[1-9]|1[0-2]):([0-5]\d)\s*([ap])\.?\s?m\.?", re.I)   # "8:30 AM", "8:30 p.m."
+_CLOCK_12 = re.compile(r"(0?[1-9]|1[0-2])(?:[:.]([0-5]\d))?\s*([ap])\.?\s?m\.?", re.I | re.ASCII)   # "8:30 AM", "8.30 p.m.", "8 AM"
 
 
 def _clock(time):
-    """A time as typed, "08:30" or "8:30 AM", as "08:30"; None for any other."""
+    """A time as typed, "08:30", "8:30 AM" or "8 AM", as "08:30"; None for any other."""
     if m := _CLOCK.fullmatch(time):
         return f"{int(m[1]):02d}:{m[2]}"
     m = _CLOCK_12.fullmatch(time)
-    return m and f"{int(m[1]) % 12 + (12 if m[3] in 'pP' else 0):02d}:{m[2]}"
+    return m and f"{int(m[1]) % 12 + (12 if m[3] in 'pP' else 0):02d}:{m[2] or '00'}"
 
 
 def _when(day, time, now):
@@ -528,7 +529,7 @@ def _unit_asks(c):
 
 def _already_ask(those, one):
     return phone_review._ask("already:" + _hash(sorted(those)), f"Save {'it' if one else 'them'} again?",
-                             [("leave", f"No, leave {'it' if one else 'them'} out"), ("again", "Yes, keep both")], False, "leave", kind="already")
+                             [("leave", f"No, leave {'it' if one else 'them'} out"), ("again", "Yes, keep both" if one else "Yes, save them again")], False, "leave", kind="already")
 
 
 def _already_said(those, again):
@@ -583,9 +584,10 @@ class _Typed:
         self.problems += [{"row": row, "field": f, "said": w} for f, w in found]
         return bool(found)
 
-    def _birth(self, t):
-        why = _birth_said(t[:10], settings.merged(self.db, self.pid, self.uid))
-        return f". {why}" if why else ""
+    def _beside(self, t, time, what):
+        """What's said after the day: that it's before the birth date, and that a time typed as noon isn't kept."""
+        why = [f"{what} at noon is kept as the day alone." if time and _clock(time) == "12:00" else None, _birth_said(t[:10], settings.merged(self.db, self.pid, self.uid))]
+        return "".join(f"{' ' if n else '. '}{w}" for n, w in enumerate(filter(None, why)))
 
     def left_out(self, those, what):
         """Whether what's here already is left out. those: each in words; what: what tells it from another."""
@@ -610,6 +612,7 @@ class _Results(_Typed):
         if len(rows) > ROWS:
             raise Refused(400, TOO_MANY)
         head = _fields(sent, ("day", "time", "lab"))
+        self.time = head["time"]
         at, found = _when(head["day"], head["time"], self.now)
         stop = self.bad(None, found + list(_too_long({"lab": head["lab"]}).items()))
         typed_ = [(n, _unit_apart(_fields(r, ROW))) for n, r in enumerate(rows)]
@@ -689,7 +692,7 @@ class _Results(_Typed):
         self.asks += [q] if q else []
         first, had = self.c.got[0][1], {}
         self.flags = [None]   # (the day's)
-        self.said = [_day_said(first["t"], self.labs.today, first["lab"] and f"from {first['lab']}") + self._birth(first["t"])]
+        self.said = [_day_said(first["t"], self.labs.today, first["lab"] and f"from {first['lab']}") + self._beside(first["t"], self.time, "A result")]
         for k, r, *_ in self.c.got:
             head, tail, more, flag = self._words(k)
             i, p, name = self._at(k), _point(r), self.names[self._at(k)]
@@ -762,7 +765,7 @@ class _Visit(_Typed):
             if out:
                 return
         self.c = c
-        self.said = [_day_said(e["t"], self.now.date()) + self._birth(e["t"]), e["title"], *(f"{label}: {phone_review.line(d[f], phone_review.NOTE)}" for f, label in
+        self.said = [_day_said(e["t"], self.now.date()) + self._beside(e["t"], v["time"], "A visit"), e["title"], *(f"{label}: {phone_review.line(d[f], phone_review.NOTE)}" for f, label in
                      (("who", "With"), ("where", "At"), ("dx", "Diagnosis"), ("note", "Note")) if d[f])]
         self.flags = [None] * len(self.said)
         self.button = "Save this visit"
