@@ -2520,6 +2520,8 @@ def _edit_check(request, db, s, uid, body):
             f"{'it' if len(sole) == 1 else 'them'} a new owner under Accounts. Disable it anyway?"})
     if sole:   # leaves them for an admin to give a new owner: the first step of a way into their records (#590)
         fresh(request, s, "disable a profile's only owner")
+    elif body.disabled and not target["disabled"] and target["is_admin"]:   # takes power away, as Remove admin does
+        fresh(request, s, "disable an admin")
     return target
 
 

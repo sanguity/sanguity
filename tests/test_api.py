@@ -1328,9 +1328,13 @@ class Api(unittest.TestCase):
             renew()
             self.assertEqual(ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564", "force": True}, headers=H).status_code, 200)
             self.assertIsNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["omar1564"],)).fetchone())
-            # disabling a non-sole-owner admin works stale; turning them back on needs the fresh check
+            # disabling an admin and turning them back on both need the fresh check
             stale()
+            refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H))   # (owner OK pending)
+            self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
+            renew()
             self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)
+            stale()
             refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H))
             self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
             renew()
