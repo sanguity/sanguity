@@ -211,7 +211,7 @@ function labTile(s, since, lastDraw, said = null) {   // said: its latest where 
       ref ? el("span", {class: "lab-ref", "aria-hidden": "true", text: ref}) : null),   // one-sided too ("≤ 5"), and a range from settings said so (#752)
     c.pos, c.val, c.orig,
     // the change as every other page says it ("↑ 0.4", "no change", labChgWords); a date of its own ("since Sep 10": not the header's) on the next line
-    el("span", {class: "delta"}, ...(!prev ? [] : !c.sure ? [c.chg] : [c.chg, ...(own ? ["\u00a0since", " ", el("br"), ...keepDates(day(prev.ts))] : [])])),
+    el("span", {class: "delta"}, ...(!prev ? [] : !c.sure ? [c.chg] : [el("span", {class: "sgn", text: c.chg}), ...(own ? ["\u00a0since", " ", el("br"), ...keepDates(day(prev.ts))] : [])])),
     c.spark,
     // (#1532) the strip and the sparkline are drawn, not read: their words end the button's name, after the value and the
     // change, "Platelets 263 K/µL ↓ 15 within its range, 150 to 400, trend in the period: …" (an aria-label on the button

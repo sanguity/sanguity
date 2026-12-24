@@ -918,7 +918,7 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 .tiles.lab-list .lab-row>.val.in-words{white-space:normal;overflow-wrap:anywhere;text-align:right}   /* its latest given in words: wrapped, never past the column */
 .tiles.lab-list .lab-row:has(.st.hi,.st.lo,.st.flag)>.val{color:var(--crit)}
 .tiles.lab-list .lab-row>svg.ck-pos{grid-area:pos;margin:0}
-.tiles.lab-list .lab-row>.delta>.sgn{font-size:var(--fs-2);white-space:nowrap}   /* the change, "+0.4": the column's figure, its date under it smaller */
+.tiles.lab-list .lab-row>.delta>.sgn{font-size:var(--fs-2);white-space:nowrap}   /* the change, "↑ 0.4": the column's figure, its date under it smaller */
 .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){grid-area:spark;width:128px;height:30px;margin:0}
 @media (max-width:640px){
   .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){width:110px;justify-self:end}

@@ -152,7 +152,7 @@ class PageFigures(unittest.TestCase):
         cells = re.search(r"^function labLedgerCells\(.*?^}", js["lab-ledger.js"], re.S | re.M).group()
         self.assertIn("labLedgerCells(s, last, prev", tile)
         self.assertIn("labChgWords(prev, last)", cells)
-        self.assertIn("[c.chg, ...(own", tile, "the tile's figure is that change, said as Latest says it")   # (owner OK pending)
+        self.assertIn('el("span", {class: "sgn", text: c.chg})', tile, "the tile's figure is that change, said as Latest says it")   # (owner OK pending)
         self.assertNotIn("fmtNum(Math.abs(d)", tile + cells)
         self.assertIn("labChgWords(prev, q)", re.search(r"^function ltChange\(.*?^}", js["latest.js"], re.S | re.M).group())
         self.assertEqual(sum(t.count("toFixed(Math.max(labDec") for t in js.values()), 1, "lab-ledger.js labChgAmt only")
