@@ -625,7 +625,8 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None,
     """What the preview shows: whose records the upload says they are, beside the profile's own (people: _people.py), what's new, the duplicates of what the profile has now, and possible matches from other
     sources (#96), with the profile's records stamp (_stamp) it was found against. own (_own_shown's), names (the
     files read) and about (phone_move.cleaned's): the phone app's review's."""
-    stamp = _stamp(db, pid)
+    rev = records.rev(db, pid) if config.PHONE and not (watch or about or export.brings(data)) else None
+    stamp = _stamp(db, pid, rev)
     named = labmap.apply(data, labs["auto"])
     dups = preview.find(db, pid, name, named)
     report = preview.report(named, dups, summarise)
@@ -670,6 +671,8 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None,
             report["phone"]["whose"] = {"text": _people.said(*phone_review.in_quotes(people, called), born)["text"],
                                         "sure": not report["people"]["differs"] and _people.is_of(people[0], called, born)}
     report["stamp"] = stamp
+    if rev is not None:   # it brings neither doses nor what an export has of its own
+        report["stamp_rev"] = rev
     return report
 
 
@@ -731,7 +734,7 @@ def _stamp(db, pid, rev=None):
     without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
     (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again, as does a
     correction or a change to a medication, which the review names an export's beside (corrected_here.py). PLANNED
-    last: a review planned by an older rule is planned again. rev: the records_rev to say in place of the one it has (_as_looked_at)."""
+    last: a review planned by an older rule is planned again. rev: the records_rev to say in place of the one it has (_stands)."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                           for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
@@ -743,6 +746,12 @@ def _stamp(db, pid, rev=None):
                                                for t in ("visit_prep_items", "doc_tags", "csv_maps"))]
     un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
     return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
+
+
+def _stands(db, pid, stamp, rev):
+    """Whether the profile's records still are as a review was read against (its summary's stamp). rev, its stamp_rev: (phone mode) the
+    records_rev they were at, for a file that no dose logged since changes anything of."""
+    return stamp == _stamp(db, pid, rev if rev is not None and records.only_dosed(db, pid, rev) else None)
 
 
 _FRESHENING = [threading.Lock() for _ in range(16)]   # freshen, one at a time per job (#521), by its id
@@ -794,7 +803,7 @@ def _freshen(db, pid, jid, state="preview"):
     old = json.loads(crypto.dec(r["summary"]))
     if old.get("columns"):   # (#1383) waiting for column matching: no preview file to refresh
         return
-    if old.get("stamp") == _stamp(db, pid):
+    if _stands(db, pid, old.get("stamp"), old.get("stamp_rev")):
         return
     path = preview_path(pid, jid)
     try:
@@ -858,8 +867,9 @@ def _save_agreed(db, j):
         return _save(db, j)
     for _ in range(5):   # (once more only when something was saved in that moment)
         j = db.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
-        stamp, rev = json.loads(crypto.dec(j["summary"])).get("stamp"), records.rev(db, pid)
-        if stamp == _stamp(db, pid):
+        looked = json.loads(crypto.dec(j["summary"]))
+        stamp, rev = looked.get("stamp"), looked.get("stamp_rev")
+        if _stands(db, pid, stamp, rev):
             try:
                 return _save(db, j, stamp, rev, _tried(db, j, stamp, rev))
             except _Moved:
@@ -886,19 +896,11 @@ def _tried(db, j, stamp, rev):
     return False
 
 
-def _as_looked_at(db, pid, stamp, rev, held):
-    """(phone mode) Whether the profile's records still are as its review was looked at (stamp, at records_rev rev). A dose logged
-    since changes nothing of a file that brings neither doses nor what an export has of its own."""
-    if held.get("watch") or held.get("about") or export.brings(held["data"]) or not records.only_dosed(db, pid, rev):
-        rev = None
-    return _stamp(db, pid, rev) == stamp
-
-
 def _save(db, j, stamp=None, rev=None, tried=False):
     """Save a confirmed preview: what it found, less what the profile has by now (unless chosen to keep anyway),
     checked again, in one transaction with the job's "done". stamp: how the records stood (_stamp) as its review was
     looked at, else _Moved (_save_agreed); what the profile has already is then found before the write lock, as it's held to be
-    the same under it (rev: _as_looked_at). tried: whether the app's pages were built of it in a copy (_tried); None: this is
+    the same under it (rev: _stands). tried: whether the app's pages were built of it in a copy (_tried); None: this is
     that copy, and it ends in _Tried. A scanned read's (READS_SCAN) records are built again
     from its held scan's decisions (_rebuilt), and it fails (SCAN_UNDECIDED) while any is still to make."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
@@ -944,7 +946,7 @@ def _save(db, j, stamp=None, rev=None, tried=False):
         return dups, new, problems, None if problems else preview.report(data, dups, summarise)["duplicates"]
     before = found() if stamp is not None else None
     with _photos(db, pid, upload_id, names, data) as taken, export.photo_files(pid) as written, dbm.transaction(db):
-        if stamp is not None and not _as_looked_at(db, pid, stamp, rev, held):
+        if stamp is not None and not _stands(db, pid, stamp, rev):
             raise _Moved
         since = phone_try.last_event(db) if config.PHONE else None
         marks = phone_undo.before(db, pid) if config.PHONE else None

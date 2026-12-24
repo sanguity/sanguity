@@ -1515,15 +1515,14 @@ def details(db, pid, ids):
 
 
 def forget(pid=None):
-    """Drop what served() kept for a profile (one being deleted), or for all; and what's known of its doses' revisions, which a
-    restored one can have for other changes."""
+    """Drop what served() kept for a profile (one being deleted), or for all, and then what's known of doses' revisions too: restored
+    records can have the same ones for other changes."""
     with _cache_lock:
         if pid is None:
             _cache.clear()
-        else:
+            _dosed.clear()
+        else:   # (as something in it wasn't saved, too: that takes no dose back)
             _cache.pop(pid, None)
-        for k in [k for k in _dosed if pid in (None, k[0])]:
-            del _dosed[k]
     from . import household, look, whats_new
     look.forget_total(pid)   # (#1671) and how many are waiting there
     household.forget(pid)   # (#1669) and what Household kept of it

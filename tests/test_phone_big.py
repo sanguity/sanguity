@@ -98,8 +98,8 @@ class Doses(unittest.TestCase):
     def test_on_a_server_no_note_is_kept_of_them(self):
         entry, dosed = self.kept()
         self.assertEqual(dosed, [entry["key"][0]])
-        records.forget(self.pid)
-        self.assertFalse([k for k in records._dosed if k[0] == self.pid], "nor of a profile that's forgotten")
+        records.forget()
+        self.assertEqual(records._dosed, {})
         self.assertEqual(self.kept(phone=False)[1], [])
 
 

@@ -1938,6 +1938,32 @@ class Busy(unittest.TestCase):
         self.assertEqual((r["state"], logged), ("saved", [201]))
         self.assertGreater(len(at), 1)
 
+    def test_doses_logged_as_a_file_waits_to_be_added(self):
+        """Its review isn't worked out again for them, however many there are, and it's saved as it was looked at; one that brings doses is."""
+        report, worked = jobs._report, []
+
+        def counted(*args):
+            worked.append(1)
+            return report(*args)
+        doses = an_export([visit(2, "Eye exam")], doses=[{"med": "fictipril", "t": "2026-12-23T08:00", "status": "taken", "by": "x", "at": 1}])
+        for what, files, again in (("a spreadsheet", SAMPLES["spreadsheet"](), False), ("one with doses", doses, True)):
+            with self.subTest(what):
+                pid, logged = new_profile(), []
+                saved(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")]))
+                jid = added(pid, files)
+                mark = review(pid, jid)["mark"]
+                worked.clear()
+                with mock.patch.object(jobs, "_report", counted):   # weakened: only to count how often it's worked out
+                    for _ in range(6):
+                        with database() as db, dbm.transaction(db):
+                            records.keep_doses(db, pid)   # (as a dose logged, changed or taken back does)
+                        self.assertEqual(review(pid, jid)["mark"], mark)
+                    self.assertEqual(len(worked), 6 if again else 0)
+                    with self.while_its_tried(lambda: self.a_dose(pid, logged)) as at:
+                        self.assertEqual(pressed(pid, jid, mark).status_code, 200)
+                        self.assertEqual(review(pid, settled(pid, jid))["state"], "saved")
+                    self.assertEqual((logged[0], again or (at, worked)), (201, again or ([False], [])))
+
     def test_no_room_to_try_a_save(self):
         """It's then tried in the database itself, as it's saved."""
         pid = new_profile()
