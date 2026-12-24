@@ -92,16 +92,20 @@ function shown(run) {
   const leads = (s, show) => {
     const own = x => (show !== "new" || ltIsNew(x)), last = ckLast(s.pts.filter(p => p.ts <= state.to && own(p))), red = last.some(p => FLAG_OF(p[4]));
     const said = (s.txt || []).filter(x => own(x) && String(x[1] ?? "").trim() && zParse(x[0]) <= state.to).sort((a, b) => zParse(a[0]) - zParse(b[0]));
-    if (!last.length) return {last, words: said.at(-1)};
+    // (of one day's words, unflagged ones never lead over flagged; else the later)
+    const first = xs => xs.reduce((a, w) => { const f = +!!FLAG_OF(w.flag) - +!!FLAG_OF(a.flag); return f > 0 || !f && zParse(w[0]) > zParse(a[0]) ? w : a; });
+    const ofDay = said.length ? first(said.filter(x => isoDay(zParse(x[0])) === isoDay(zParse(said.at(-1)[0])))) : undefined;
+    if (!last.length) return {last, words: ofDay};
     const day = isoDay(last[0].ts), timed = x => String(x[0]).length > 10 && !/T12:00(:00)?$/.test(x[0]), over = x => { const d = isoDay(zParse(x[0]));
       return d !== day ? d > day : red && !FLAG_OF(x.flag) ? false : timed(x) && timed(last[0]) ? zParse(x[0]) > last[0].ts || zParse(x[0]) === last[0].ts && !red && !!FLAG_OF(x.flag) : !red && !!FLAG_OF(x.flag); };
     const latest = said.at(-1), sameDay = latest && isoDay(zParse(latest[0])) === day ? said.filter(x => isoDay(zParse(x[0])) === day && FLAG_OF(x.flag) && over(x)) : [];
-    const words = sameDay.at(-1) ?? latest;
+    const words = sameDay.at(-1) ?? (latest && isoDay(zParse(latest[0])) === day ? latest : ofDay);
     return {last, words: words && over(words) ? words : null};
   };
   for (const [k, show, flagged] of [["all", "all", false], ["outside", "all", true], ["since", "new", false]]) {
     const of = new Map(every.filter(s => !s.watch).map(s => [s, leads(s, show)])), kept = every.map(s => s.txt);
     for (const [s, {last, words}] of of) if (last.length) s.txt = words ? [Object.assign([...words], words, zParse(words[0]) < last[0].ts ? {0: last[0][0]} : {})] : [];
+      else if (words) s.txt = [words];
     out[k] = listed(show, flagged);
     out[k].extra = [...of].filter(([s, {last, words}]) => last.length && words && !FLAG_OF(words.flag) && (!flagged || last.some(p => FLAG_OF(p[4])))).map(([s]) => nice(s.name)).sort();
     // the page's sentence over the labs with something to judge by: not those whose latest has no range and no flag, or is words their report didn't flag
@@ -169,7 +173,7 @@ def today():
 
 
 def reported(name, labs_, flagged=(), judged=()):
-    """A profile whose reports printed the words of its labs: flagged for those named so, with no report's row for those in
+    """A profile whose reports printed the first words of each of its labs: flagged for those named so, with no report's row for those in
     judged, so it can't be told, and with no flag for the rest."""
     events, details = [], {}
     for x in labs_:
@@ -486,6 +490,29 @@ class Labs(Same):
         x = lab(name, "mg/L", [["2026-05-10", 5, 0, 10, "", "5"]], txt=[["2026-05-10T08:00:00", "Detected"], ["2026-05-10T08:05:00", "Hemolyzed"]])
         pid = reported("One day", [x], (name,))
         self.assertEqual((labs(pid)["counts"]["outside"], one(pid, ready(pid)[0].key)["value"]["said"]), (1, "Detected"))
+
+    def test_which_of_a_days_words_leads(self):
+        """The same between words as between a number and words: flagged ones, else the later, the other beside."""
+        name, pids = "Virus (fictional)", {}
+        seen_as()
+        for number, first, flagged, second, lead, beside in (   # (the first words flagged by their report or not, the second not judged)
+                (None, "2026-05-10T08:00:00", True, "2026-05-10T08:05:00", "Detected", "Hemolyzed"),
+                (None, "2026-05-10", True, "2026-05-10T18:00:00", "Detected", "Hemolyzed"),
+                (None, "2026-05-10T08:00:00", True, "2026-05-10", "Detected", "Hemolyzed"),
+                (None, "2026-05-10T08:05:00", True, "2026-05-10T08:00:00", "Detected", "Hemolyzed"),
+                (None, "2026-05-10T08:00:00", False, "2026-05-10T08:05:00", "Hemolyzed", "Detected"),
+                (None, "2026-05-10T08:05:00", False, "2026-05-10T08:00:00", "Detected", "Hemolyzed"),
+                (None, "2026-05-10T08:00:00", True, "2026-05-11T08:00:00", "Hemolyzed", None),
+                # after an earlier day's number, which is what's beside
+                ("2026-05-09T08:00:00", "2026-05-10T08:00:00", True, "2026-05-10T08:05:00", "Detected", "5")):
+            case = (number, first, flagged, second)
+            x = lab(name, "mg/L", [[number, 5, 0, 10, "", "5"]] if number else [], txt=[[first, "Detected"], [second, "Hemolyzed"]])
+            pid = pids[str(case)] = reported("Words of a day", [x], (name,) if flagged else ())
+            got, page = labs(pid), one(pid, ready(pid)[0].key)
+            self.assertEqual((page["value"]["said"], page["beside"] and page["beside"]["value"]["said"]), (lead, beside), case)
+            self.assertEqual(rows(got)[-1]["value"], page["value"], case)
+            self.assertEqual(got["counts"]["outside"], int(flagged and lead == "Detected"), case)
+        self.agrees(pids)
 
     def test_dated_ahead(self):
         """After today in the person's zone: never the latest nor what a change is from, but kept, and marked."""

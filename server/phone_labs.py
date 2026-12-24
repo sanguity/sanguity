@@ -18,8 +18,10 @@ but it's never the latest, flagged in a count or what a change is from. A lab wi
 
 Where a lab has both numbers and words, the later leads. Of one day (_words_lead): the later where both have a time, but
 words not flagged never lead over a flagged number; where one has only its day their order isn't known, so a flagged one
-leads, else the number. That's on purpose unlike the web page, which reads a day alone as its noon: hiding a flagged result
-is worse than an order. Words that lead have a row of their own in Labs, after the number's, flagged or not.
+leads, else the number (a result at exactly 12:00 is read as having only its day). Of one day's words, those not flagged
+never lead over flagged ones, else the later leads. That's on purpose unlike the web page, which reads a day alone as
+its noon: hiding a flagged result is worse than an order. Words that lead have a row of their own in Labs, after the
+number's, flagged or not.
 
 Times on the chart are ms since 1970, as on the page's axis.
 """
@@ -183,7 +185,7 @@ def _out_said(n, out, odd, unsure, new=False, bare=0, ahead=0, rated=True, plain
 # ---------------------------------------------------------------- Labs
 
 # last: its latest results in numbers ([] with none); words: its latest in words, where that's all it has or where they lead;
-# ahead: whether nothing it could be judged by is dated up to today; beside: words of the number's day that don't lead
+# ahead: whether nothing it could be judged by is dated up to today; beside: words of that day that don't lead
 Row = collections.namedtuple("Row", "s last words ahead beside", defaults=(False, None))
 
 
@@ -215,16 +217,15 @@ def _rows(ss, clock, today, since=False):
         upto = lambda both: [[p for p in ps if not _ahead(p, today)] for ps in both]   # noqa: E731
         now = upto(fresh)
         points, texts = now if any(now) else next((x for x in (upto((s.points, s.texts)), fresh) if any(x)))
-        last, words = _latest(points), None
-        for x in texts:   # (of two at one time, the flagged one)
-            if words is None or x.t > words.t or x.t == words.t and x.flag and not (words.flag and not last):
-                words = x
-        beside = None
-        if last and words:
-            if words.day == last[0].day:   # (flagged ones that lead aren't lost behind others later that day)
-                words = next((x for x in reversed(texts) if x.flag and x.day == words.day and _words_lead(x, last, clock)), words)
-            if not _words_lead(words, last, clock):
-                words, beside = None, words if words.day == last[0].day else None
+        last, words, beside = _latest(points), None, None
+        said = [x for x in texts if x.day == texts[-1].day]   # (the latest day's; of one day, a flagged one, else the later)
+        if last and said and said[0].day == last[0].day:
+            words = next((x for x in reversed(said) if x.flag and _words_lead(x, last, clock)), None) or max(said, key=lambda x: (x.t, bool(x.flag)))
+        elif said:
+            words = max(said, key=lambda x: (bool(x.flag), x.t))
+            beside = max((x for x in said if x is not words), key=lambda x: (bool(x.flag), x.t), default=None)
+        if last and words and not _words_lead(words, last, clock):
+            words, beside = None, words if words.day == last[0].day else None
         out.append(Row(s, last, words, not any(now), beside))
     return out
 
