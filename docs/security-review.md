@@ -2383,7 +2383,7 @@ plain on purpose (`AtRest`).
   `POST` and `DELETE` of `/edits` and of `/same`. Each asks for the role on the profile as on a server, finds a record or an
   edit only in that profile, and has its undo. `/edits` takes a rename, a date and a hide of one record there
   (`routes_edits.PHONE_EDITS`); any other correction is a 404. An answer holds plain words: a letter's or message's HTML
-  is read for its text (`phone_timeline._read_html`), with no address, picture or script left. A search is logged nowhere.
+  is read for its text (`plainwords.py`), with no address, picture or script left. A search is logged nowhere.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as

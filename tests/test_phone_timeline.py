@@ -4,7 +4,7 @@
 - Agrees: the rows, their order, titles, lines and days, with and without a search, against the records page's own code
   (www/js core.js visible, timeline.js tlListed and tlAbn, store.js storeRecords), run in node: every importer sample, ten
   years of records and made-up ones, in three time zones and choices of units, with ranges of the person's own; and a
-  draw's results against the drawer's (rowPoint, rowFlag).
+  draw's results and each of its reports' facts against the drawer's (rowPoint, rowFlag, resultBody).
 - Pages: 100 rows, none twice or lost when records come, go or move between two pages; months; counts.
 - Search: records' and documents' words in one list, accents or not, two words; logged nowhere.
 - Records in words: no HTML, no way out, whatever a file brings.
@@ -14,7 +14,7 @@ Phone mode, asked as the app does. Fictional data only.
 
   python3 tests/test_phone_timeline.py
 """
-import json, logging, os, random, re, subprocess, sys, unittest, urllib.parse, zoneinfo
+import json, logging, os, random, re, subprocess, sys, time, unittest, unittest.mock, urllib.parse, zoneinfo
 
 import test_phone_mode as pm   # (first: it points the app at a folder of its own, in phone mode)
 from test_phone_mode import ROOT, TMP, database, inside, person_id
@@ -22,7 +22,7 @@ from test_phone_mode import ROOT, TMP, database, inside, person_id
 sys.path[:0] = [os.path.join(ROOT, "tools")]
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import crypto, db as dbm, edits, importers, journal, ocr, phone_timeline as pt, profiles as prof, records, route_policy as rp, settings   # noqa: E402
+from server import crypto, db as dbm, edits, importers, journal, ocr, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, settings   # noqa: E402
 
 END = "2026-11-15"   # the ten-year fixture's last day, as tests/test_performance.py has it
 WAYS = [("reported", "America/New_York"), ("conventional", "Europe/London"), ("si", "Asia/Tokyo")]
@@ -135,12 +135,18 @@ AROUND = """var DAY = 864e5, CFG = {}, EV, STAYS, SERIES = [], byId, DATA, WATCH
 document.querySelector = () => null; document.body = document.documentElement = {};
 """
 READ = """applyUnitsToRows = () => {};   // the drawer's rows are read here as they came
+var FACTS, drawerSect = () => null, resultTable = () => null, sameNotes = () => null;
+function drawerFacts(rows) { FACTS.push(...rows.filter(r => r[1] != null && r[1] !== "")); }
+/* what a draw's panel says of each of its reports: [the report, a fact, its words] (openEvent, resultBody) */
+const reportFacts = e => DATA.details[e.id].ids.flatMap(id => { const r = DATA.details[id], ev = byId.get(id); if (!r) return [];
+  FACTS = []; resultBody({...r, order: null, report: [], comments: []}, id);
+  return FACTS.map(([k, v]) => [panelName(r.order || ev.title), k, String(v).trim()]); });
 function shown(run) {
   useDates(run.zone, "mdy"); CFG = run.cfg; DOCS = run.docs; state.cats = new Set(run.kinds);
   storeRecords(JSON.parse(PAGES[run.page]));
   const lists = run.qs.map(q => {
     state.q = q.trim().toLowerCase(); tlAbnDays();
-    return tlListed(EV.filter(visible), true).map(e => ({id: e.id, ts: e.ts, kind: CAT_OF[e.k].k, title: e.title, day: isoDay(e.ts),
+    return tlListed(EV.filter(visible), true).map(e => ({id: e.id, ts: e.ts, t: e.t, kind: CAT_OF[e.k].k, title: e.title, day: isoDay(e.ts),
       under: [tlAbn(e) ? tlAbnSaid(e) : "", e.sub].filter(Boolean).join(" · ") || (e.title === KIND_LABEL[e.k] ? "" : KIND_LABEL[e.k])}));
   });
   const draws = !run.results ? [] : EV.filter(e => e.k === "lab").map(e => [e.id, DATA.details[e.id].ids.flatMap(i => { const d = DATA.details[i], ev = byId.get(i);
@@ -148,7 +154,9 @@ function shown(run) {
       return [labRowShown(sn, row[0], CFG.labNicknames, DATA.labNames, x => SERIES.some(y => y.name === x)),
         at ? readText(at.s, at.p)[0].trim() : `${row[1] ?? ""} ${unitSaid(row[2]) || ""}`.trim(), FLAG_OF(rowFlag(d, n, ev))?.word ?? null,
         (at && refWords(at.p)) || rangeDash(row[3]) || null]; }); })]);
-  return {lists, draws};
+  const facts = !run.results ? [] : EV.filter(e => e.k === "lab" && run.facts[e.id]).map(e => [e.id, reportFacts(e),
+    run.facts[e.id].map(([group, k, v, day]) => [group, k, day ? recordDate(v) : v])]);
+  return {lists, draws, facts};
 }
 """
 
@@ -161,7 +169,7 @@ def on_the_page(pages, runs):
                 + taken("timeline.js", "const isWork =", "const tlListed =", "const tlTestsHit =", "let tlAbnDay =", "function tlAbnDays()", "const tlAbnFlags =",
                         "const tlAbn =", "const tlAbnSaid =").replace("listed = tlWorkListed()", "listed")
                 + taken("trends.js", "function readText(s, p)")
-                + taken("drawer.js", "const rowSaid =", "function rowPoint(d, i, ev)", "const rowFlag =", "function rangePrinted(t)", "const rangeDash =") + READ)
+                + taken("drawer.js", "const rowSaid =", "function rowPoint(d, i, ev)", "const rowFlag =", "function rangePrinted(t)", "const rangeDash =", "function resultBody(d, eid, top)") + READ)
     with open(given, "w", encoding="utf-8") as f:
         f.write(f"var PAGES = {json.dumps(pages)}, RUNS = {json.dumps(runs)};")
     return page_js("RUNS.map(shown)", ["dates.js", "util-app.js", "person.js", "ranges.js", "sources.js", "same.js", "units.js", code, given], AROUND)
@@ -169,8 +177,8 @@ def on_the_page(pages, runs):
 
 # ---------------------------------------------------------------- made-up records
 
-def report(i, t, title, rows, **kw):
-    return ev(i, "labitem", t, title, "Dr. Avery Lin · Final", {"type": "result", "order": title, "provider": "Dr. Avery Lin", "status": "Final", "rows": rows}, hidden=1, **kw)
+def report(i, t, title, rows, facts=None, **kw):
+    return ev(i, "labitem", t, title, "Dr. Avery Lin · Final", {"type": "result", "order": title, "provider": "Dr. Avery Lin", "status": "Final", "rows": rows, **(facts or {})}, hidden=1, **kw)
 
 
 def lab(name, unit, pts, panel="", txt=(), **kw):
@@ -179,7 +187,8 @@ def lab(name, unit, pts, panel="", txt=(), **kw):
 
 CLINIC = of(
     report(1, "2026-03-02T08:30:00", "CBC W/O DIFF", [["Hemoglobin", "11.4", "g/dL", "12.0 - 15.5", "L"], ["Platelet Count", "250", "10*3/uL", "150-400", ""]]),
-    report(2, "2026-03-02T08:30:00", "VITAMIN D, 25-HYDROXY", [["Vitamin D", "20", "ng/mL", "30 - 100", "A"], ["Color of Urine", "Yellow", "", "Yellow", ""]]),
+    report(2, "2026-03-02T08:30:00", "VITAMIN D, 25-HYDROXY", [["Vitamin D", "20", "ng/mL", "30 - 100", "A"], ["Color of Urine", "Yellow", "", "Yellow", ""]],
+           {"status": "Preliminary", "specimen": "Blood", "lab": "Riverbend Lab", "collected": "2026-03-02", "resulted": "2026-03-03 07:15", "dx": ["Anemia", "Fatigue"]}),
     ev(3, "lab", "2026-03-02T08:30:00", "4 lab results", "CBC W/O DIFF, VITAMIN D, 25-HYDROXY", {"type": "labday", "ids": [1, 2]}, abn=2),
     report(4, "2026-05-01T23:30:00-05:00", "GLUCOSE", [["Glucose", "112", "mg/dL", "70-99", "H"]]),
     ev(5, "lab", "2026-05-01T23:30:00-05:00", "1 lab result", "GLUCOSE", {"type": "labday", "ids": [4]}),
@@ -234,6 +243,22 @@ def ten_years():
     return MADE[0]
 
 
+FACTS = ("Collected", "Resulted", "Ordered by", "Status", "Lab", "Specimen", "Diagnosis")   # of a report in a draw
+
+
+def in_order(page):
+    """The page's rows in the order it gives them. Records of one instant are there as the records are served, by id too,
+    but where several imports write that instant in different ways ("2026-03-02" and "2026-03-02T12:00:00"): those are
+    served by how it's written, which says nothing of which was first, and only there they're put by id here."""
+    out = []
+    for r in page:
+        if not out or out[-1][0]["ts"] != r["ts"]:
+            out.append([])
+        out[-1].append(r)
+    return [{k: v for k, v in r.items() if k not in ("ts", "t")} for run in out
+            for r in (sorted(run, key=lambda r: r["id"]) if len({r["t"] for r in run}) > 1 else run)]
+
+
 class Agrees(unittest.TestCase):
     maxDiff = 3000
 
@@ -247,16 +272,21 @@ class Agrees(unittest.TestCase):
                 runs.append({"page": len(pages) - 1, "zone": zone, "cfg": settings.merged(DB, pid, UID), "qs": queries, "kinds": KINDS, "results": results,
                              "docs": {q.strip().lower(): ocr.search(DB, pid, q) for q in queries}})
                 lists = [[dict(r) for r in self.all(pid, q)] for q in queries]
-                draws = {r["id"]: [x for x in pt.record(DB, pid, UID, r["id"])["lines"] if "flag" in x] for r in lists[0] if r["kind"] == "lab"} if results else {}
+                panels = {r["id"]: pt.record(DB, pid, UID, r["id"])["lines"] for r in lists[0] if r["kind"] == "lab"} if results else {}
+                draws = {i: [x for x in lines if "flag" in x] for i, lines in panels.items()}
+                runs[-1]["facts"] = {i: [[x["group"], x["label"], x["said"], x.get("date", False)] for x in lines if x.get("group") and x["label"] in FACTS]
+                                     for i, lines in panels.items()}
                 mine.append(((name, units, zone), lists, draws))
         for (at, lists, draws), page in zip(mine, on_the_page(pages, runs), strict=True):
             for q, a, b in zip(queries, lists, page["lists"], strict=True):
-                b.sort(key=lambda r: (-r.pop("ts"), r["id"]))   # (two of one instant: by id here, in the import's order there)
+                b = in_order(b)
                 self.assertEqual([{k: v for k, v in r.items() if k != "docs"} for r in a], b, (at, q))
                 n += len(a)
             for i, want in page["draws"]:
                 self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and x["range_said"][6:]] for x in draws[i]], want, (at, i))
                 m += len(want)
+            for i, want, got in page["facts"]:
+                self.assertEqual(got, want, (at, i))
         return n, m
 
     def all(self, pid, q):
@@ -406,6 +436,27 @@ class Pages(unittest.TestCase):
         self.assertLess(len(r.body), 200_000)
         self.assertEqual(r.json()["lines"][-1]["said"], pt.CUT_SAID)
 
+    def test_one_record_is_never_too_big(self):
+        """A long text in each place a record's answer has one, and more of everything beside it than fits."""
+        long, n = "\u0001Ω" * 150_000, 400
+        rows_ = [[f"Test {i} {long[:900]}", str(i), long[:900], "", ""] for i in range(n)]
+        pid = profile("Long", of(ev(1, "letter", "2026-03-03", long, long, {"type": "letter", "html": "<p>x</p>"}),
+                                 ev(2, "message", "2026-03-04", "Talk", "", {"type": "conversation", "messages": [{"from": long, "body": long, "att": [long] * 3}] * 5}),
+                                 report(3, "2026-03-05T08:00:00", long, rows_, {"status": long, "dx": [long]}),
+                                 ev(4, "lab", "2026-03-05T08:00:00", "Draw", long, {"type": "labday", "ids": [3]})))
+        got = every(pid)
+        self.assertEqual(len(got), 3)
+        beside = {"edits": [{"id": i, "ids": [r["id"] for r in got], "action": "result_day", "was": {"name": long}, "value": {"day": long}} for i in range(n)],
+                  "possible": [{"ref": f"r{i}", "a": {"row": [got[0]["id"], 0], "name": long, "value": long, "unit": long}, "b": {"name": long, "value": "2"}} for i in range(n)]}
+        with unittest.mock.patch.object(pt, "_doc_list", lambda db, pid: {f"{i:032x}": {"events": [r["id"] for r in got], "title": long} for i in range(n)}):
+            ready = pt._ready(DB, pid, UID)
+            ready.edits, ready.possible = beside["edits"], beside["possible"]
+            for r in got:
+                x = pt.record(DB, pid, UID, r["id"])
+                self.assertLess(len(records._dumps(x)), 200_000, r["kind"])
+                self.assertEqual(x["lines"][-1]["said"], pt.CUT_SAID)
+                self.assertEqual((x["edits"][-1]["id"], bool(x["docs"])), (n - 1, True), "the last correction made is there")
+
 
 class Search(unittest.TestCase):
     def with_text(self, text):
@@ -438,6 +489,23 @@ class Search(unittest.TestCase):
         self.assertEqual(len({r["id"] for r in every(pid, q="riverbend", kind="visit")}), 125)
         self.assertEqual(ask(pid, q="riverbend", kind="visit")["counts"]["all"], 250)
 
+    def test_documents_are_read_once_a_search(self):
+        """The next page of a search opens no document's text again, until the records or a text change."""
+        pid, doc = self.with_text("zebrafish")
+        titles = lambda q="zebrafish": sorted(r["title"] for r in every(pid, q=q))   # noqa: E731
+        both = ["Office visit summary", "Scan 12"]
+        with unittest.mock.patch.object(ocr, "found_texts", wraps=ocr.found_texts) as read:
+            self.assertEqual((titles(), titles(), read.call_count), (both, both, 1))
+            self.assertEqual((titles("walrus"), read.call_count), ([], 2))
+            DB.execute("UPDATE document_text SET body=?, tries=tries+1 WHERE doc_id=?", (crypto.enc("walrus"), doc))
+            self.assertEqual((titles("walrus"), titles(), read.call_count), (both, [], 4), "a text read again")
+            i = one(pid, "Scan 12")["id"]
+            self.assertEqual(titles("walrus"), both)
+            self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"event": i, "action": "hide"}).status_code, 201)
+            self.assertEqual(titles("walrus"), both[:1], "the records changed")
+            DB.execute("DELETE FROM documents WHERE id=?", (doc,))
+            self.assertEqual(titles("walrus"), [], "its document gone")
+
     def test_a_search_is_logged_nowhere(self):
         pid, _ = self.with_text("zebrafish")
         n = DB.execute("SELECT COUNT(*) FROM activity").fetchone()[0]
@@ -461,7 +529,11 @@ class Record(unittest.TestCase):
         self.assertEqual(got, [("CBC w/o diff", "Hb", "11.4 g/dL", "low", "Low", "Range 12–15.5"), ("CBC w/o diff", "Platelets", "250 10³/µL", None, None, "Range 150–400"),
                                ("Vitamin D, 25-hydroxy", "Vitamin D", "20 ng/mL", "flagged", "Flagged", "Range 30–100"),
                                ("Vitamin D, 25-hydroxy", "Color of Urine", "Yellow", None, None, "Range Yellow")])
-        self.assertEqual((said(r, "Results"), said(r, "Ordered by"), r["at"], r["kind_said"]), (["4"], ["Dr. Avery Lin"], "2026-03-02T08:30", "Lab draw"))
+        self.assertEqual((said(r, "Results"), said(r, "Ordered by"), r["at"], r["kind_said"]), (["4"], ["Dr. Avery Lin"] * 3, "2026-03-02T08:30", "Lab draw"), "the draw's, and each report's")
+        facts = [(x["group"], x["label"], x["said"], x.get("date")) for x in r["lines"] if x.get("group") and "flag" not in x]
+        self.assertEqual(facts, [("CBC w/o diff", "Ordered by", "Dr. Avery Lin", None), ("CBC w/o diff", "Status", "Final", None)] + [
+            ("Vitamin D, 25-hydroxy", *x) for x in (("Collected", "2026-03-02", True), ("Resulted", "2026-03-03T07:15", True), ("Ordered by", "Dr. Avery Lin", None),
+                                                    ("Status", "Preliminary", None), ("Lab", "Riverbend Lab", None), ("Specimen", "Blood", None), ("Diagnosis", "Anemia; Fatigue", None))])
         mag = next(x for x in opened(self.pid, "2 lab results")["lines"] if x["label"] == "Magnesium")
         self.assertEqual((mag["said"], mag["flag"], mag["range_said"]), ("2.6 mg/dL", "high", "Range 1.6–2.4 (range from settings)"))
 
@@ -477,6 +549,35 @@ class Record(unittest.TestCase):
                          [("You", "With food?", "2026-04-23T15:05"), ("Dr. Ana Pérez", "Yes.\nA small meal", "2026-04-23T22:05"), ("Attachments", "Leaflet.pdf", None)])
         for t in ("After-visit letter", "Office visit", "Iron"):
             self.assertNotIn("example.org", json.dumps(opened(self.pid, t)))
+
+    def test_no_words_of_a_letter_lost_unsaid(self):
+        read = lambda html: said(opened(profile("Letters", of(ev(1, "letter", "2026-04-22", "Letter", "", {"type": "letter", "html": html}))), "Letter"), "Letter")   # noqa: E731
+        self.assertEqual(read("<html><head><meta charset='utf-8'><title>x</title><body><p>Take iron daily</p>"), ["Take iron daily"], "a head left open")
+        self.assertEqual(read("<p>One</p><svg><path d='M0'><p>Two</p><object data='x'>Three<noscript>Four"), ["One\nTwo\nThreeFour"])
+        big = "<p>Hello</p><img src='data:image/png;base64," + "A" * 1_200_000 + "'><p>Take iron daily</p>"
+        self.assertEqual(read(big), ["Hello\nTake iron daily"], "after a picture kept in it")
+        text, = read("<p>Hello</p>" + "<b></b>" * 200_000 + "<p>Take iron daily</p>")
+        self.assertTrue(text.startswith("Hello\n") and text.endswith(plainwords.CUT_SAID), text)
+
+    def test_attachments_of_one_name(self):
+        pid = profile("Talk", of(ev(1, "message", "2026-04-23", "Forms", "", {"type": "conversation", "messages": [
+            {"from": "You", "t": "2026-04-23", "body": "One", "att": ["Form.pdf", "Form.pdf"]}, {"from": "You", "t": "2026-04-24", "body": "Two", "att": ["Form.pdf"]}]})))
+        self.assertEqual([(x["label"], x["said"]) for x in opened(pid, "Forms")["lines"]][:4],
+                         [("You", "One"), ("Attachments", "Form.pdf, Form.pdf"), ("You", "Two"), ("Attachments", "Form.pdf")])
+
+    def test_a_crafted_text_is_read_in_no_time(self):
+        """200,000 characters of whatever a pattern could go over again and again."""
+        for start, part in (("<a href=", " "), ("<a", " "), ("<a ", "b"), ("<a b", " "), ("", "<a href= "), ("", "<a "), ("", "<!--"), ("", "<"), ("<a href='", "x "), ("", "\"data:a/"),
+                            ("\"data:a/b;", "x"), ("", "1-"), ("", ", "), ("", "a, ")):
+            text = start + part * (200_000 // len(part))
+            began = time.monotonic()
+            for html in (False, True):
+                plainwords.plain(text, html)
+            pt._panels(text, ["CBC"])
+            pt._dash(text)
+            pt._Times(None).at(text)
+            self.assertLess(time.monotonic() - began, 3, (start, part))
+        self.assertEqual(plainwords.plain('<a href="x" >TSH</a > <b>2</b> <br /><p  >3 <a lot'), "TSH 2\n3 <a lot")
 
     def test_the_other_kinds(self):
         stay = opened(self.pid, "Hospital stay · Northfield General")
@@ -549,18 +650,48 @@ class Corrections(unittest.TestCase):
         was = every(self.pid)
         a = self.edit("Office visit", action="rename", title="Yearly check-up")
         r = opened(self.pid, "Yearly check-up")
-        self.assertEqual((r["edits"], r["can"]), ([{"id": a, "said": "Renamed “Office visit” to “Yearly check-up”"}], ["rename", "date", "hide"]))
+        self.assertEqual((r["edits"], r["can"]), ([{"id": a, "said": "Renamed “Office visit” to “Yearly check-up”", "n": 1}], ["rename", "date", "hide"]))
         self.assertEqual([x["title"] for x in every(self.pid, q="yearly")], ["Yearly check-up"])
         self.undo(a)
         b = self.edit("Office visit", action="date", t="2026-06-05")
         r = opened(self.pid, "Office visit")
-        self.assertEqual((r["day"], r["edits"]), ("2026-06-05", [{"id": b, "said": "Date of “Office visit” changed", "from": "2026-03-02T09:00", "to": "2026-06-05T00:00"}]))
+        self.assertEqual((r["day"], r["edits"]), ("2026-06-05", [{"id": b, "said": "Date of “Office visit” changed", "n": 1, "from": "2026-03-02T09:00", "to": "2026-06-05T09:00"}]),
+                         "a day alone keeps the record's time")
         self.assertEqual(every(self.pid)[0]["title"], "Office visit")
         self.undo(b)
         c = self.edit("4 lab results", action="hide")
         self.assertNotIn("4 lab results", [x["title"] for x in every(self.pid)])
         self.undo(c)
         self.assertEqual(every(self.pid), was)
+
+    def test_a_day_alone_keeps_the_records_own_time(self):
+        for title, t, at, day in (("1 lab result", "2026-05-20", "2026-05-20T00:30", "2026-05-20"),   # 23:30 five hours behind UTC: 00:30 on their clock
+                                  ("1 lab result", "2026-05-21", "2026-05-21T00:30", "2026-05-21"),
+                                  ("Office visit", "2026-05-20T07:05", "2026-05-20T07:05", "2026-05-20"), ("Office visit", " 2026-05-21 ", "2026-05-21T07:05", "2026-05-21"),
+                                  ("After-visit letter", "2026-05-20", None, "2026-05-20"), ("After-visit letter", "2026-05-21", None, "2026-05-21")):
+            self.edit(title, action="date", t=t)
+            r = opened(self.pid, title)
+            self.assertEqual((r["at"], r["day"], r["edits"][-1]["to"]), (at, day, at or day), (title, t))
+        fill = next(r for r in every(self.pid, kind="med") if r["day"] == "2026-03-06")
+        self.assertEqual(inside("POST", f"{self.path}/edits", {"event": fill["id"], "action": "date", "t": "2026-03-09"}).status_code, 201)
+        self.assertEqual(said(inside("GET", f"{self.path}/phone/records/{fill['id']}").json(), "Filled"), ["2026-03-09"], "no time made up")
+        for t in ("2026-02-30", "2026-13-01", "soon", ""):
+            r = inside("POST", f"{self.path}/edits", {"event": one(self.pid, "Visit")["id"], "action": "date", "t": t})
+            self.assertEqual(r.status_code, 400, t)
+
+    def test_an_undo_says_how_many_it_takes_back(self):
+        """Corrections made at once on a server, as a file from there brings them: undone together."""
+        pid = profile("Batch", of(*(ev(i, "visit", f"2026-03-0{i}", "Office visit") for i in range(1, 4)), ev(4, "visit", "2026-03-09", "Other")))
+        ids = [r["id"] for r in every(pid) if r["title"] == "Office visit"]
+        with dbm.transaction(DB):
+            edits.add_batch(DB, pid, UID, "rename", ids[0], also=ids[1:], title="Check-up")
+            edits.add_batch(DB, pid, UID, "kind", one(pid, "Other")["id"], k="contact", rule=True)
+        for title, n in (("Check-up", 3), ("Other", 2)):
+            x = opened(pid, title)["edits"][0]
+            self.assertEqual(x["n"], n, title)
+            r = inside("DELETE", f"/api/profiles/{pid}/edits/{x['id']}")
+            self.assertEqual((r.status_code, r.json()), (200, {"ok": True, "n": n}))
+        self.assertEqual([r["title"] for r in every(pid)], ["Other", *["Office visit"] * 3])
 
     def test_the_same_result_or_not_each_undone(self):
         r = opened(self.pid, "4 lab results")

@@ -12,13 +12,13 @@ or a message's HTML is read for its words alone, so nothing in it is a picture o
 """
 import base64
 import datetime
-import html.parser
 import json
 import re
 import time
 
-from . import bidi, edits, keydocs, labday, ocr, ranges, records, settings, summary, units
+from . import edits, keydocs, labday, ocr, ranges, records, settings, summary, units
 from .importers import common
+from .plainwords import cut, line, plain
 
 # The kinds of record this version of the app shows: (kind, its name, the events' kinds in it), util-app.js CATS. The
 # others have no screen there yet: LATER's are kept and only counted.
@@ -39,9 +39,10 @@ FLAGS = {"H": ("high", "High"), "L": ("low", "Low")}
 
 PAGE = 100                    # rows in one answer
 PAGE_BYTES = 180_000          # and what they may come to
-RECORD_BYTES = 160_000        # a record's lines
-TITLE_MOST, UNDER_MOST = 300, 300   # characters of a row
-HTML_MOST = 1_000_000         # characters of HTML read for its words
+RECORD_BYTES = 150_000        # a record's lines
+BESIDE_BYTES = 10_000         # and each of its lists beside them
+TITLE_MOST, UNDER_MOST = 300, 300   # characters of a row, and of a line's label
+NAME_MOST = 100               # and of a name in a sentence
 QUERY_MOST = 200
 CUT_SAID = "This record is longer than what's shown here."
 
@@ -104,77 +105,6 @@ class _Times:
             return self.day(ms)
         s = int(ms / 1000 + self._offset(ms / 1000)) % 86400
         return f"{self.day(ms)}T{s // 3600:02d}:{s // 60 % 60:02d}"
-
-
-# ---------------------------------------------------------------- words
-
-_BLOCKS = frozenset("address article aside blockquote br dd div dl dt fieldset footer form h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre "
-                    "section table tr ul".split())
-_UNSAID = frozenset("head script style template title noscript object svg".split())
-_TAGS = "a abbr b big body center code em font head html i img input label meta q s small span strike strong style script sub sup tbody td " \
-        "tfoot th thead title tt u".split()
-# HTML in a text not said to be any: a tag HTML has, with nothing in it but attributes, so "TSH <a lot" stays as written
-_TAG = re.compile(r"</?(?:" + "|".join(sorted({*_TAGS, *_BLOCKS}, key=len, reverse=True)) + r")(?:\s+[a-z:-]+\s*=[^<>]*)?\s*/?>", re.I)
-
-
-class _Reader(html.parser.HTMLParser):
-    """The words of some HTML: a line for each block, no tag, no address."""
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.out, self.off = [], 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in _UNSAID:
-            self.off += 1
-        elif tag in _BLOCKS:
-            self.out.append("\n")
-        elif tag in ("td", "th"):
-            self.out.append(" ")
-
-    def handle_startendtag(self, tag, attrs):
-        if tag in _BLOCKS:
-            self.out.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in _UNSAID:
-            self.off = max(0, self.off - 1)
-        elif tag in _BLOCKS:
-            self.out.append("\n")
-
-    def handle_data(self, data):
-        if not self.off:
-            self.out.append(re.sub(r"\s+", " ", data))
-
-
-def _read_html(text):
-    r = _Reader()
-    r.feed(text[:HTML_MOST])
-    r.close()
-    lines = [" ".join(x.split()) for x in "".join(r.out).split("\n")]
-    return "\n".join(x for x in lines if x)
-
-
-def _plain(v, is_html=False):
-    """A text of the records as plain words; "" for anything that's neither text nor a number."""
-    if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return summary.fmt_num(v) if common.finite(v) else ""
-    if not isinstance(v, str):
-        return ""
-    if is_html:
-        v = _read_html(v)
-    elif _TAG.search(v):   # only its tags are any: another "<" is a word's
-        at = [0, *(i for m in _TAG.finditer(v) for i in m.span()), len(v)]
-        v = _read_html("".join(v[a:b] if n % 2 else v[a:b].replace("<", "&lt;") for n, (a, b) in enumerate(zip(at, at[1:]))))
-    return bidi.strip(v).replace("\r\n", "\n").strip()
-
-
-def _line(v):
-    """A title or a line under one: as it is but for characters that turn it round."""
-    return bidi.strip(v).strip() if isinstance(v, str) else ""
-
-
-def _cut(s, most):
-    return s if len(s) <= most else s[:most - 1].rstrip() + "…"
 
 
 def _list(v):
@@ -279,11 +209,11 @@ def _drawn(draws, listed, series, times):
 
 def _panels(sub, titles):
     """util-app.js labDaySub: the panels a lab draw's line names, as Labs names them; one with a comma in it whole."""
-    known, out, s = sorted(filter(None, titles), key=len, reverse=True), [], sub
-    while s:
-        k = next((x for x in known if s == x or s.startswith(x + ", ")), None) or s.split(", ")[0]
+    known, out, s, room = sorted(filter(None, titles), key=len, reverse=True), [], sub, UNDER_MOST
+    while s and room >= 0:   # (no more than a row shows)
+        k = next((x for x in known if s == x or s.startswith(x + ", ")), None) or s.partition(", ")[0]
         out.append("…" if k == s and len(sub) == 160 and k not in known and not k.endswith("…") else common.panel_name(k))
-        s = s[len(k) + 2:]
+        s, room = s[len(k) + 2:], room - len(out[-1]) - 2
     return ", ".join(out)
 
 
@@ -318,6 +248,11 @@ class _Ready:
             elif k in LATER:
                 self.later += 1
         self.rows.sort(key=_place)
+        for x in self.edits:   # a record of a day alone moved to another: a day still, though it's kept as that day's midnight
+            if x.get("action") == "date" and _day_alone(x):
+                for i in _list(x.get("ids")):
+                    if i in self.events and self.events[i].get("t") == x["value"]["t"]:
+                        self.events[i]["t"] = x["value"]["t"][:10]
         self.by_id = {r["id"]: r for r in self.rows}
 
     def nice(self, name):
@@ -326,16 +261,16 @@ class _Ready:
     def named(self, imp):
         """Where a record came from: the name the person gave it, or its importer's."""
         x = _dict(self.imports.get(str(imp)))
-        return _line(x.get("name")) or _line(x.get("label"))
+        return line(x.get("name")) or line(x.get("label"))
 
     def _row(self, e, k, at, res):
-        title, sub = _line(e.get("title")), _line(e.get("sub"))
+        title, sub = line(e.get("title")), line(e.get("sub"))
         words = [title, sub, LABEL[k], KIND_WORDS.get(k, "")]
         if key := _dict(e.get("keyDoc")).get("kind"):
             words += ["key document", keydocs.KINDS.get(key, ""), KEY_WORDS.get(key, "")]
         if k == "lab":
             items = self.listed[e["id"]]
-            titles, names, times = [_line(x.get("title")) for x, _ in items], dict.fromkeys(n for _, n, _ in res), {a for _, a in items}
+            titles, names, times = [line(x.get("title")) for x, _ in items], dict.fromkeys(n for _, n, _ in res), {a for _, a in items}
             words += [*titles, *names, *map(self.nice, names), *(s["name"] for s in self.labs if s["txt"] & times)]
             sub = _panels(sub, titles)
         return {"id": e["id"], "k": k, "kind": KIND_OF[k], "title": title or LABEL[k], "sub": sub, "at": at, "day": self.times.day(at),
@@ -353,6 +288,12 @@ class _Ready:
         return out or (LABEL[r["k"]] if r["title"] != LABEL[r["k"]] else "")
 
 
+def _day_alone(x):
+    """Whether this edit of a date moved a record that has no time to another day."""
+    was, t = _dict(x.get("was")).get("t"), _dict(x.get("value")).get("t")
+    return isinstance(was, str) and isinstance(t, str) and len(was) <= 10 and len(t) > 10 and t[10:] == "T00:00:00"
+
+
 def _place(r):
     """Newest first. A record's own time and id alone, so another that comes, goes or moves changes no place."""
     return -r["at"], r["id"]
@@ -362,6 +303,23 @@ def _ready(db, pid, uid):
     cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
     stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz or time.tzname)], sort_keys=True)
     return records.made(db, pid, ("timeline", uid), stamp, lambda page: _Ready(json.loads(page), cfg, _Times(tz)))
+
+
+def day_moved(db, pid, uid, eid, t):
+    """The time a record is moved to: t as it was given, but a day alone with the time the record has on their clock ("it was
+    on the 3rd" says nothing of its hour)."""
+    t = (t or "").strip()
+    got = _ready(db, pid, uid) if re.fullmatch(r"\d{4}-\d\d-\d\d", t, re.ASCII) else None
+    now = got and got.times.said(got.events.get(eid, {}).get("t"))
+    return t + now[10:] if now else t
+
+
+def _found(db, pid, q):
+    """The ids of the records whose document has q in its text. The last search's are kept with the records, for its next
+    pages: made again when a text was read since or its document went. No text is kept."""
+    texts = [tuple(r) for r in db.execute("""SELECT t.doc_id, t.at, t.tries FROM document_text t JOIN documents d ON d.id = t.doc_id
+                                             WHERE d.profile_id=? AND t.state='found' ORDER BY t.doc_id""", (pid,))]
+    return records.made(db, pid, "timeline search", (q, texts), lambda page: frozenset(ocr.search(db, pid, q))) or frozenset()
 
 
 # ---------------------------------------------------------------- a page of the list
@@ -385,7 +343,7 @@ def _doc_list(db, pid):
 
 
 def _doc(doc, x):
-    return {"id": doc, "title": _cut(_line(x.get("title")), TITLE_MOST) or LABEL["document"]}
+    return {"id": doc, "title": cut(line(x.get("title")), TITLE_MOST) or LABEL["document"]}
 
 
 def timeline(db, pid, uid, kind="", q="", after=""):
@@ -402,7 +360,7 @@ def timeline(db, pid, uid, kind="", q="", after=""):
         return {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}}
     q = ocr._flat(q[:QUERY_MOST])
     tests = {n for n, words in enumerate(got.tests) if any(q in w for w in words)} if q else set()
-    found = set(ocr.search(db, pid, q)) if q else set()
+    found = _found(db, pid, q) if len(q) >= ocr.MIN_QUERY else frozenset()
     rows, n = [r for r in got.rows if not q or q in r["words"] or r["id"] in found], {}
     for r in rows:
         n[r["kind"]] = n.get(r["kind"], 0) + 1
@@ -415,7 +373,7 @@ def timeline(db, pid, uid, kind="", q="", after=""):
     rows = [r for r in rows if (not kind or r["kind"] == kind) and (after is None or _place(r) > after)]
     groups, size, last = [], 0, None
     for r in rows[:PAGE]:
-        row = {"id": r["id"], "kind": r["kind"], "title": _cut(r["title"], TITLE_MOST), "under": _cut(got.under(r, tests), UNDER_MOST),
+        row = {"id": r["id"], "kind": r["kind"], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r, tests), UNDER_MOST),
                "day": r["day"], "docs": docs.get(r["id"], [])}
         size += len(records._dumps(row))
         if last and size > PAGE_BYTES:
@@ -434,21 +392,21 @@ class _Lines:
     def __init__(self, times):
         self.times, self.out, self.said = times, [], set()
 
-    def fact(self, label, *values):
-        said = "; ".join(dict.fromkeys(x for v in values if (x := _plain(v))))
+    def fact(self, label, *values, **more):
+        said = "; ".join(dict.fromkeys(x for v in values if (x := plain(v))))
         if said and (label, said) not in self.said:
             self.said.add((label, said))
-            self.out.append({"label": label, "said": said})
+            self.out.append({"label": label, "said": said, **more})
 
-    def date(self, label, t):
+    def date(self, label, t, **more):
         at = self.times.said(t) if isinstance(t, str) else None
         if at:
-            self.out.append({"label": label, "said": at, "date": True})
+            self.out.append({"label": label, "said": at, "date": True, **more})
         else:
-            self.fact(label, t)   # as the record words it
+            self.fact(label, t, **more)   # as the record words it
 
     def text(self, label, v, is_html=False, **more):
-        if said := _plain(v, is_html):
+        if said := plain(v, is_html):
             self.out.append({"label": label, "said": said, **more})
 
 
@@ -489,17 +447,17 @@ def _results(got, e, d, **more):
         sn = hit[0]["name"] if hit else series[i] if i < len(series) and isinstance(series[i], str) else name
         own = common._nickname(got.nick, name) if sn != name and common._nickname(got.nick, sn) is None \
             and not any(s["name"] == name for s in got.labs) else None   # (labRowShown)
-        printed = _plain(printed)
+        printed = plain(printed)
         if hit:
             s, p = hit
             said, flag = f"{summary.value_text(p)} {s['unit']}", p["flag"]
             words = summary.range_words(p["lo"], p["hi"], p["edge"], labday.stored)
             words = words + (" (range from settings)" if words and p["rs"] == ranges.SOURCE else "") or _dash(printed)
         else:
-            said = f"{_plain(value)} {units.said(unit) if isinstance(unit, str) else ''}"
+            said = f"{plain(value)} {units.said(unit) if isinstance(unit, str) else ''}"
             flag, words = ranges.read_flag(flag, None, None, None), _dash(printed)
         f = FLAGS.get(flag[:1].upper(), ("flagged", "Flagged")) if flag else (None, None)
-        out.append({"label": _line(own or got.nice(sn)), "said": _plain(said), "flag": f[0], "flag_said": f[1],
+        out.append({"label": line(own or got.nice(sn)), "said": plain(said), "flag": f[0], "flag_said": f[1],
                     "range_said": f"Range {words}" if words else None, **more})
     return out
 
@@ -533,14 +491,21 @@ def _said(got, e, d, all_details):
         fact("Results", sum(len(_list(r.get("rows"))) for _, r in of))
         fact("Ordered by", *(r.get("provider") for _, r in of))
         fact("Lab", *(r.get("lab") for _, r in of))
-        for x, r in of:
-            _report(got, lines, x, r, group=common.panel_name(_line(r.get("order")) or _line(x.get("title"))))
+        for x, r in of:   # each report's own facts: a preliminary one's results aren't a final one's
+            sub, more = _Lines(got.times), {"group": cut(common.panel_name(line(r.get("order")) or line(x.get("title"))), TITLE_MOST)}
+            sub.date("Collected", r.get("collected"), **more)
+            sub.date("Resulted", r.get("resulted"), **more)
+            for label, k in (("Ordered by", "provider"), ("Status", "status"), ("Lab", "lab"), ("Specimen", "specimen")):
+                sub.fact(label, r.get(k), **more)
+            sub.fact("Diagnosis", *_list(r.get("dx")), **more)
+            _report(got, sub, x, r, **more)
+            lines.out += sub.out
     elif kind == "conversation":
         for m in _list(d.get("messages")):
             if isinstance(m, dict):
                 at = got.times.said(m.get("t"))
-                lines.text(_plain(m.get("from")) or "Message", m.get("body"), **({"at": at} if at else {}))
-                fact("Attachments", *_list(m.get("att")))
+                lines.text(plain(m.get("from")) or "Message", m.get("body"), **({"at": at} if at else {}))
+                lines.text("Attachments", ", ".join(filter(None, map(plain, _list(m.get("att"))))))
     elif kind == "letter":
         lines.text("Letter", d.get("html"), True)
     elif kind == "file":
@@ -564,9 +529,9 @@ def _said(got, e, d, all_details):
         for x in _list(d.get("procs")):
             fact("Recorded that day", x)
     elif kind == "immunization":
-        code = _plain(d.get("code"))
+        code = plain(d.get("code"))
         for label, v in (("Dose", d.get("dose")), ("Given by", d.get("performer")), ("Where", d.get("where")), ("Status", d.get("status")),
-                         ("Vaccine", d.get("vaccine")), ("Code", f"{_plain(d.get('system'))} {code}" if code else None), ("Amount", d.get("amount")),
+                         ("Vaccine", d.get("vaccine")), ("Code", f"{plain(d.get('system'))} {code}" if code else None), ("Amount", d.get("amount")),
                          ("Route", d.get("route")), ("Site", d.get("site")), ("Lot", d.get("lot")), ("Made by", d.get("manufacturer")),
                          ("Reason", d.get("reason"))):
             fact(label, v)
@@ -591,31 +556,50 @@ def _said(got, e, d, all_details):
     return lines.out
 
 
-def _fitted(lines):
-    """The lines as far as RECORD_BYTES goes, the last of them cut, and a line that says so."""
+def _fitted(lines, more=False):
+    """The lines as far as RECORD_BYTES goes, the last of them cut, and a line that says so (more: something beside them was
+    left out)."""
     out, room = [], RECORD_BYTES
     for x in lines:
+        x = {**x, **{k: cut(x[k], TITLE_MOST) for k in ("label", "group", "range_said") if x.get(k)}}
         size = len(records._dumps(x))
         if size > room:
-            if room > 400:
-                out.append({**x, "said": x["said"].encode("utf-8", "replace")[:(room - 400) // 2].decode("utf-8", "ignore") + "…"})
-            return [*out, {"label": "", "said": CUT_SAID}]
+            said = x["said"][:room]
+            while said and len(records._dumps({**x, "said": said + "…"})) > room:
+                said = said[:len(said) // 2]
+            if said:
+                out.append({**x, "said": said + "…"})
+            more = True
+            break
         out.append(x)
         room -= size
-    return out
+    return [*out, {"label": "", "said": CUT_SAID}] if more else out
+
+
+def _some(xs):
+    """The last of xs that BESIDE_BYTES has room for, in their order; the others come as those are dealt with."""
+    room, n = BESIDE_BYTES, 0
+    for x in reversed(xs):
+        room -= len(records._dumps(x)) + 1
+        if room < 0:
+            break
+        n += 1
+    return xs[len(xs) - n:]
 
 
 def _edit(got, x):
-    """drawer.js describeEdit: {"id", "said"}, with a date changed as "from" and "to", for the app to write."""
+    """drawer.js describeEdit: {"id", "said", "n"}, with a date changed as "from" and "to", for the app to write. n: how many
+    corrections its undo takes back, those made at once with it too (batchOf)."""
     was, v, act = _dict(x.get("was")), _dict(x.get("value")), x.get("action")
-    quoted = lambda t: f"“{_cut(_line(t), TITLE_MOST) or 'an event'}”"   # noqa: E731
-    out = {"id": x.get("id"), "said": "Edited"}
+    quoted = lambda t: f"“{cut(line(t), TITLE_MOST) or 'an event'}”"   # noqa: E731
+    batch = v.get("batch")
+    out = {"id": x.get("id"), "said": "Edited", "n": sum(1 for y in got.edits if _dict(y.get("value")).get("batch") == batch) if batch else 1}
     if act == "rename":
         out["said"] = f"Renamed {quoted(was.get('title'))} to {quoted(v.get('title'))}"
     elif act == "date":
-        out.update(said=f"Date of {quoted(was.get('title'))} changed", **{"from": got.times.said(was.get("t")), "to": got.times.said(v.get("t"))})
+        out.update(said=f"Date of {quoted(was.get('title'))} changed", **{"from": got.times.said(was.get("t")), "to": got.times.said(v["t"][:10] if _day_alone(x) else v.get("t"))})
     elif act == "result_day":
-        out.update(said=f"Date of {_line(was.get('name')) or 'a lab result'} changed", **{"from": (got.times.said(was.get("t")) or "")[:10] or None, "to": v.get("day")})
+        out.update(said=f"Date of {cut(line(was.get('name')), NAME_MOST) or 'a lab result'} changed", **{"from": (got.times.said(was.get("t")) or "")[:10] or None, "to": (got.times.said(v.get("day")) or "")[:10] or None})
     elif act == "not_stay":
         out["said"] = f"{quoted(was.get('title'))} marked as not a hospital stay"
     elif act == "merge":
@@ -630,7 +614,7 @@ def _edit(got, x):
 
 
 def _side(x):
-    return " ".join(y for y in (_line(x.get("name")), _plain(x.get("value")), units.said(_plain(x.get("unit")))) if y)
+    return " ".join(cut(y, NAME_MOST) for y in (line(x.get("name")), plain(x.get("value")), units.said(plain(x.get("unit")))) if y)
 
 
 def record(db, pid, uid, eid):
@@ -640,8 +624,9 @@ def record(db, pid, uid, eid):
     lines: as _said gives them; one of a result with its "flag", "flag_said" and "range_said", and in a lab draw its report's
     name as its "group". at: its time ("2026-03-02T08:30"), null for a day alone; end: the last day of one of several.
     docs: its own file and the documents linked to it. can: the corrections it takes ("same": possible has some).
-    edits: those made to it, each with the id that undoes it ({"id", "said"}); same: results of it that also came from
-    elsewhere, with the id that shows them apart again; possible: results that may be another's, [{"ref", "said", "day"}]."""
+    edits: those made to it, each with the id that undoes it and how many that takes back ({"id", "said", "n"}); same: results of it that also came from
+    elsewhere, with the id that shows them apart again; possible: results that may be another's, [{"ref", "said", "day"}].
+    Each of these lists as far as BESIDE_BYTES goes."""
     got = _ready(db, pid, uid)
     r = got and got.by_id.get(eid)
     if not r:
@@ -658,17 +643,18 @@ def record(db, pid, uid, eid):
         d = _dict(made.get(str(i)))
         for x in _list(d.get("same")):
             row = _list(d.get("rows"))[x["row"]:x["row"] + 1]
-            name = _line(row[0][0] if row else x.get("name")) or "Result"
-            same.append({"id": x["link"], "said": f"{name}: the same result also came from {got.named(x.get('imp')) or 'another source'}"})
+            name = cut(line(row[0][0] if row else x.get("name")), NAME_MOST) or "Result"
+            same.append({"id": x["link"], "said": f"{name}: the same result also came from {cut(got.named(x.get('imp')), NAME_MOST) or 'another source'}"})
     for x in got.possible:
         for me, other in ((x["a"], x["b"]), (x["b"], x["a"])):
             if me.get("row") and me["row"][0] in ids:
                 possible.append({"ref": x["ref"], "said": f"{_side(me)}: possibly the same result as {_side(other)}, from "
-                                 f"{got.named(other.get('imp')) or 'another source'}", "day": (got.times.said(other.get("t")) or "")[:10] or None})
+                                 f"{cut(got.named(other.get('imp')), NAME_MOST) or 'another source'}", "day": (got.times.said(other.get("t")) or "")[:10] or None})
                 break
     can = [] if e.get("synthetic") or not 0 < eid < edits.SYNTH_BASE else ["rename", "date", "hide"]
     at = got.times.said(e["t"])
-    return {"id": eid, "kind": r["kind"], "kind_said": LABEL[r["k"]], "title": r["title"], "under": got.under(r), "day": r["day"],
+    beside = {"docs": docs, "edits": [_edit(got, x) for x in got.edits if eid in _list(x.get("ids"))], "same": same, "possible": possible}
+    few = {k: _some(xs) for k, xs in beside.items()}
+    return {"id": eid, "kind": r["kind"], "kind_said": LABEL[r["k"]], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), "day": r["day"],
             "at": at if "T" in at else None, "end": got.times.day(end) if end is not None and end - r["at"] > 86400000 else None,
-            "lines": _fitted(_said(got, e, _dict(made.get(str(eid))), made)), "docs": docs, "can": can + (["same"] if possible else []),
-            "edits": [_edit(got, x) for x in got.edits if eid in _list(x.get("ids"))], "same": same, "possible": possible}
+            "lines": _fitted(_said(got, e, _dict(made.get(str(eid))), made), few != beside), "can": can + (["same"] if possible else []), **few}

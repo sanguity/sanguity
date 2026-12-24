@@ -8,7 +8,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, config, crossmatch, db as dbm, edits, look, medications, records, units
+from . import activity, config, crossmatch, db as dbm, edits, look, medications, phone_timeline, records, units
 from .importers import common
 from .main import _client_ip, get_db, need, user
 from .route_policy import NOT_FOUND_SAID
@@ -71,6 +71,8 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
     need(db, s, pid, "editor")
     if config.PHONE and (body.action not in PHONE_EDITS or body.also or body.rule):
         raise HTTPException(404, NOT_FOUND_SAID)
+    if config.PHONE and body.action == "date":   # a day alone keeps the record's own time there
+        body.t = phone_timeline.day_moved(db, pid, s["id"], body.event, body.t)
     try:
         with dbm.transaction(db):
             # (#954) a medication renamed: what hangs on it by its key follows it (medications.follow)
