@@ -8,6 +8,7 @@ routes_phone_meds.py). It's checked and kept as a server's is (medications.check
   to documents, which stay. It's refused where doses of it are logged or a journal entry is linked to it, which would be left on
   nothing. One a file brought is removed as any other: its import's undo passes over what's gone, and the file added again
   brings it again.
+- A change that ends its schedule, or starts it again, says so in the answer: "notes", as a correction's (phone_lines.told).
 - The journal's entries, linked by name, go along to a new name, but not where another medication has the old one.
 
 What hangs on it but can't be read is passed over: whose it is isn't known.
@@ -16,7 +17,7 @@ import json
 
 from fastapi import HTTPException
 
-from . import activity, crypto, db as dbm, doccat, med_log, med_reminders, medications, phone_meds, phone_type, records, routes_meds, settings, stale
+from . import activity, crypto, db as dbm, doccat, med_log, med_reminders, medications, phone_lines, phone_meds, phone_type, phone_undo, records, routes_meds, settings, stale
 
 FIELDS = tuple(k for k in medications.FIELDS if k != "status")   # its form's (a status comes only from a server's page or a file)
 GONE = "No such medication of your own."   # routes_meds'
@@ -166,13 +167,14 @@ def change(db, pid, s, ip, eid, sent):
             if any((b.get(k) or "") != fields.get(k, "") for k in FIELDS):
                 raise Refused(409, CHANGED)
             return _answer(b, eid)
-        follow = fields["name"] != b.get("name") and _in_journal(db, pid, b)
+        follow, was = fields["name"] != b.get("name") and _in_journal(db, pid, b), phone_undo.hanging(db, pid)
         try:
             medications.change_own(db, pid, s, eid, fields, follow)
         except medications.EntryError as e:   # (each field is right by itself: a stop after it was started again)
             raise Refused(400, str(e) + PAUSE, "stop") from None
         activity.log(db, "medication", s, pid, medications.log_detail("own.change"), ip)
-    return _answer(b, eid)
+        notes = phone_lines.told(db, pid, was, "own", own=(b["key"],))[0]
+    return {**_answer(b, eid), **({"notes": phone_lines.listed(notes)} if notes else {})}
 
 
 def remove(db, pid, s, ip, eid):

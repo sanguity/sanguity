@@ -11,12 +11,13 @@ work: this puts its job in words, keeps the answers and hands them over.
   {"state": "reading" | "review" | "nothing" | "saving" | "saved" | "failed", "title", "from", "to" (days), "headline",
    "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "notes": [{"open",
    "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said", "own"}], "picked"}], "button", "can_add",
-   "said", "stays", "import", "mark"}
+   "said", "stays", "stays_notes", "import", "mark"}
 
 "mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
 by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_agreed).
 "headline": once it's saved, how many records were, also those an earlier choice then hides or joins with another.
-"stays": once it's saved, what undoing it leaves, as the person has changed it since (phone_undo.left), else null.
+"stays": once it's saved, what undoing it leaves, as the person has changed it since, and what becomes of what's set on
+a medication (phone_undo.left), else null; "stays_notes": each sentence of that in the form of "notes", where there's any.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. An option with "own" is the app's words; the others are the file's or the records',
 their names in quotes, whatever they say. "why" says of a pick nobody made for this file where it's from, until it's theirs. Nothing is saved while one with "must" has nothing picked. An answer is kept
@@ -43,7 +44,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, med_reminders, medications, phone, phone_meds, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
 from .importers import _payments, common, csv_labs
 
 ROWS = 3            # of each group
@@ -561,12 +562,11 @@ def _put_back(db, pid, name, data, dups, own, names):
             shown = json.loads(records.served(db, pid) or b"{}")   # (kept with the records)
             if whole:
                 return _found(db, pid, uid, name, data, dups, groups, names, out, shown)
-            rang = _reminding(db, pid, shown, out["until"][:10])
+            was = phone_undo.hanging(db, pid, note=False)
             with export.undone(db):
                 after = phone_try.tried(db, pid, uid, name, data, dups)
-                left = _reminding(db, pid, shown, out["until"][:10])
-                again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10]))
-            return _with_meds(out, _Meds(), shown, after, left, again)
+                told = phone_lines.told(db, pid, was, "import", will=True)[0]
+            return _with_meds(out, _Meds(), shown, after, told)
     except _REFUSALS as e:
         return {**out, "cant": line(str(e), 1000)}
     except phone_try.Unshown:
@@ -575,25 +575,10 @@ def _put_back(db, pid, name, data, dups, own, names):
         raise RuntimeError(f"what an export puts back can't be found: {type(e).__name__}") from None
 
 
-def _reminding(db, pid, shown, today, last=None):
-    """{the key of a medication: whether it reminds} of the schedule lines (none after id last) that run and are kept for it, asked
-    while a file is tried. shown: the records before it."""
-    meds, out = {m["key"]: m for m in shown.get("medications") or []}, {}
-    for i, body, remind in db.execute("SELECT id, body, remind FROM med_reminders WHERE profile_id=? AND NOT paused", (pid,)):
-        r = phone_undo.readable(lambda body=body: _open_row(body))   # (a damaged one never reminds)
-        if r is not None and (last is None or i <= last) and not (med_reminders.ends(r, meds.get(r.get("med")))[0] or today) < today:
-            out[r.get("med")] = out.get(r.get("med"), False) or bool(remind and not r.get("asneeded"))
-    return out
-
-
-def _again(was, now):
-    """The keys whose own schedule reminds as the file is in, where one shown has the key by then: _reminding's before it and with it."""
-    return {k for k, on in now.items() if on and was.get(k)}
-
-
-def _with_meds(out, meds, shown, after, left, again):
-    meds.compare(_medications(shown), _medications(after or shown), left, again)
-    said = meds.told()
+def _with_meds(out, meds, shown, after, told):
+    """told: what it makes of the schedules, the doses and the entries set on the medications here (phone_lines.told), those it pauses first."""
+    meds.compare(_medications(shown), _medications(after or shown))
+    said = [words for _, words in told] + meds.told()
     return {**out, "cant": TOO_MANY_MEDS} if len(said) + sum(map(len, ((out["back"] or {}).get("of") or {}).values())) > MEDS else {**out, "meds": said}
 
 
@@ -607,18 +592,15 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     def photo(name):   # whether it came along; nothing of it is read
         had.extend([name] if name in names else [])
 
-    told, rang = [], _reminding(db, pid, shown, out["until"][:10])
-    with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid), until=out["until"], told=told) as n:
+    was = phone_undo.hanging(db, pid, note=False)
+    with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid), until=out["until"]) as n:
         rows = {t: db.execute(f"SELECT * FROM {t} WHERE profile_id=? AND id>? ORDER BY id", (pid, last[t])).fetchall() for t in last}
         every = edits._rows(db, pid) if rows["edits"] else []
         shown_as = labmap.refiled_as(db, pid)
         bare = bare_preps(db, pid, preps)
         after = phone_try.tried(db, pid, uid, name, data, dups)
-        kept_for = _reminding(db, pid, shown, out["until"][:10], last["med_reminders"])
-        again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10], last["med_reminders"]))
+        told = phone_lines.told(db, pid, was, "import", will=True)[0]
     lines = _Lines()
-    for words in told:
-        lines.meds.add(words)
     rec.meet(shown, after or {})
     kept, of = lines.meds.kept(rec, rows, out["until"])
     _changes(lines, rec, data, rows, *([_hits(_corrected(every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
@@ -629,7 +611,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["back"]["left"])}}
-    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for, again)
+    return _with_meds({**out, "back": back}, lines.meds, shown, after, told)
 
 
 def last_prep(db):
@@ -723,21 +705,16 @@ class _Meds:
                 self.adds.append(f"Adds to your {name}: {_doses([d for d in ds if _took(d) in some], now[:10])}")
         return n, {t: list(names) for t, names in of.items() if names}
 
-    def compare(self, was, now, left=(), again=()):
-        """What the file's own records make of the medications: was, now: _medications'; left: _reminding's; again: _again's."""
-        for key, x in now.items():
-            if key in again and not x["hidden"] and was.get(key, {"hidden": True})["hidden"]:
-                self.add(f"{quoted(x['name'])} is shown again with this, and its schedule reminds again")
+    def compare(self, was, now):
+        """What the file's own records make of the medications: was, now: _medications'."""
         for key, m in was.items():
             x, name = now.get(key), quoted(m["name"])
             told = self.told_of.get(key, {})
             if x is None or x["hidden"] and not m["hidden"]:
                 if not told.get("hidden"):   # (that it's hidden says so)
                     self.add(f"{name} won't be listed in your medications any more")
-                if key in left and not m["hidden"]:   # (what goes with it to another name isn't left)
-                    self.add(f"The schedule of {name} " + ("and its reminders stop" if left[key] else "stops"))
                 continue
-            if m["hidden"] != x["hidden"] and key not in again:
+            if m["hidden"] != x["hidden"]:
                 self.add(f"{name}, which you hid, will be listed in your medications again")
             be = "will be" if x["now"] else "won't be"
             for field, words in (("now", f"{name} {be} among the medications you take now"),
@@ -905,9 +882,6 @@ def _changes(lines, rec, data, rows, hits, new):
                     "not_stay": "Says it wasn't a hospital stay" + (f" and renames it to {quoted(v['title'])}" if v.get("title") else ""),
                     "kind": f"Moves to {KIND.get(v.get('k'), 'another kind')}"}[action]
             put(verb, rec.record(key, held, v.get("was")), med=of(verb, rec.find(key, held)))
-            if along := [w for k, w in (("reminders", "schedule"), ("doses", "logged doses")) if (v.get("moved") or {}).get(k)]:   # (export._follow)
-                here = next(iter(rec.find(key, held)[0]), None) or v.get("was") or {}
-                lines.meds.add(f"The {_and(along)} of {quoted(here.get('title'))} {'goes' if along == ['schedule'] else 'go'} with it to {quoted(v['title'])}")
     for r in rows["same_results"]:
         put("Shows as one result" if r["same"] else "Keeps as two results", rec.result(crypto.dec(r["a_key"])), rec.result(crypto.dec(r["b_key"])))
     for r in rows["look_marks"]:
@@ -1300,7 +1274,8 @@ def _worded(db, pid, r, summary, job):
     if state == "saved":
         n = shown or s["later"]
         out["headline"] = _n(n, "record", "records") + " added" if n else "Your records are updated"
-        return {**out, "import": r["import_id"], "stays": phone_undo.left(db, pid, r["import_id"]), "later": _later(counts, job.get("restored") or {}),
+        left, stays = phone_undo.left(db, pid, r["import_id"])
+        return {**out, "import": r["import_id"], "stays": stays, **({"stays_notes": left} if left else {}), "later": _later(counts, job.get("restored") or {}),
                 "notes": _capped(_said_after(job), _said_by_import(job, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))

@@ -771,7 +771,7 @@ def brings(data):
     return {k: n for k, n in out.items() if n}
 
 
-def restore(db, pid, data, photo, written, own=None, owner=None, until=None, told=None):
+def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone
     like any made here), the journal with its photos, the medication log and reminders. Call inside the transaction
@@ -793,8 +793,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
     the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none.
 
     until (phone mode): the person's wall-clock time, YYYY-MM-DDTHH:MM: a dose later than that is left out, as none can be
-    logged there before it's taken (med_log.ahead), and counted ("dosesAhead"). told (phone mode): a list for what a rename makes
-    of the schedule and the doses here, in words (_follow)."""
+    logged there before it's taken (med_log.ahead), and counted ("dosesAhead")."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
@@ -850,7 +849,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
                                               **({"by": value["by"]} if value.get("by") else {})}, _stamp(x.get("at"))):
                     n["corrections"] -= 1   # counted with its rule
     if meds:
-        _follow(db, pid, meds, last, told)
+        _follow(db, pid, meds, last)
     pairs = {r[0] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=?", (pid,))}
     for x, (a, b, same, value) in got["same"]:
         pair = crossmatch.pair_hash(a, b)
@@ -1096,7 +1095,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
     return n
 
 
-def _follow(db, pid, meds, last, told=None):
+def _follow(db, pid, meds, last):
     """What hung on the medications that corrections put back since (ids after last) rename (meds: medications.whole's before
     them, the hidden ones too) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
     takes back what it took along. In phone mode each goes by what it was set on, where the notes of the imports here say
@@ -1105,7 +1104,7 @@ def _follow(db, pid, meds, last, told=None):
     moved, took = medications.follow(db, pid, meds, after=after), {}
     if config.PHONE:
         from . import phone_undo
-        moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, moved, told)
+        moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, moved)
     if not moved:
         return
     by = {i: x["id"] for x in fixes if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
@@ -1137,13 +1136,13 @@ def undone(db):
 
 
 @contextlib.contextmanager
-def tried(db, pid, data, photo, own=None, owner=None, until=None, told=None):
+def tried(db, pid, data, photo, own=None, owner=None, until=None):
     """(phone mode) What restore() would write now, there for what's inside to read and undone after it, whatever happens,
     so a review says what an export changes by its rows and never by a second reading of its rules. Yields restore()'s
     counts. photo(file) gives None for each, so no picture is written. No one else can write meanwhile: only fetch inside, and try
     what the save itself would write next (phone_try.py)."""
     with undone(db):
-        yield restore(db, pid, data, photo, [], own=own, owner=owner, until=until, told=told)
+        yield restore(db, pid, data, photo, [], own=own, owner=owner, until=until)
 
 
 def _enc(obj):

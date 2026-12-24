@@ -19,7 +19,7 @@ Undo removes everything the import added, and only that, in one transaction:
     unitchoices.py, #1671, #1648), unless another import has been read with them since
 In phone mode, also everything else it wrote for the profile, in every table, while it's still as the import left it
 (phone_undo.py): that goes back first, then what's asked is asked. Its entry says what stays, as the person has changed it
-since (phone_undo.left), and names a medication that goes while a schedule or a dose of it is left, as undo's answer does. Undo
+since, and what becomes of what's set on a medication (phone_undo.left, phone_lines.py), as undo's answer does. Undo
 is the way out of an import whose records can't be put together: there it goes on without what it would have asked them.
 It never touches anything else stored apart from the import's rows: settings, other imports, corrections (#33); but what a
 medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes back with it.
@@ -46,7 +46,7 @@ another import linking it. Asked before anything is read for the undo, and again
 """
 import collections, json, os
 
-from . import activity, config, crypto, db as dbm, importers as registry, labmap, phone, phone_damage, phone_undo, records, uploads, watch_store
+from . import activity, config, crypto, db as dbm, importers as registry, labmap, phone, phone_damage, phone_lines, phone_undo, records, uploads, watch_store
 from .importers import _payments
 
 UNSURE = ("Some of the records on this phone may be damaged, so nothing is deleted now: undoing this import could take more "
@@ -180,7 +180,13 @@ def _entry(db, pid, imp):
             "connection": _source(db, imp["connection_id"]), "connection_id": imp["connection_id"],   # (#1309: its row on Portals)
             "changed": summary.get("changed"),
             "state": "active", "can_undo": origin != "build",
-            "note": phone_undo.left(db, pid, iid) if config.PHONE and origin == "upload" else NOTES.get(origin)}
+            **(_left(db, pid, iid) if config.PHONE and origin == "upload" else {"note": NOTES.get(origin)})}
+
+
+def _left(db, pid, iid):
+    """What undoing the import leaves and changes: as one text ("note"), and each sentence of it where there's any ("notes")."""
+    notes, note = phone_undo.left(db, pid, iid)
+    return {"note": note, **({"notes": notes} if notes else {})}
 
 
 def _source(db, cid):
@@ -321,17 +327,14 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             from . import medications, sync
             meds = had = None
             if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
-                phone_undo.note_set(db, pid)
-                had = phone_undo.readable(lambda: phone_undo.medicines(db, pid))   # None: not even what can be read of its records can be put together
+                hung = phone_undo.hanging(db, pid)   # (.ok: whether what can be read of its records can be put together)
                 try:
                     noted = phone_undo.noted(db, iid)
                 except phone_undo.Unreadable:
-                    if had is not None:
+                    if hung.ok:
                         raise Refused(phone_undo.UNREADABLE) from None
                     noted = {**phone_undo.NONE}   # (undo is the way out)
-                stays = phone_undo.take_back(db, pid, iid, noted)
-                if imp["origin"] == "upload":
-                    entry["note"] = stays
+                stays, bared = phone_undo.take_back(db, pid, iid, noted)
             elif sync.renamed(db, iid):   # (#960) a medication it renamed
                 meds = medications.of_records(db, pid)
             why = phone_undo.readable(lambda: in_use(db, pid, iid)) if config.PHONE else in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
@@ -348,7 +351,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
             sync.unapply(db, iid)
-            mid = phone_undo.named_since(db, pid, had) if had else {}   # while the import's own listings are still here
+            mid = phone_undo.named_since(db, pid, hung) if config.PHONE else None   # while the import's own listings are still here
             if config.PHONE and imp["origin"] == "manual":
                 from . import doc_add
                 if imp["format"] == doc_add.FORMAT:   # a scan: there's no Delete on the phone, so this takes what that takes
@@ -359,8 +362,10 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             records.drop(db, pid, [iid])   # events, series, results, documents: by cascade
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
                 medications.follow(db, pid, meds, gone_only=True)
-            if config.PHONE:   # the same, each the way it came; a schedule or a dose left without its medication, by name
-                entry["note"] = " ".join(x for x in (entry["note"], phone_undo.settle(db, pid, iid, noted, had or (), mid)) if x) or None
+            if config.PHONE:   # the same, each the way it came; what's said of it, and what stays
+                notes = phone_lines.listed(phone_undo.settle(db, pid, iid, noted, hung, mid, bared), stays)
+                entry.pop("notes", None)
+                entry.update(note=phone_lines.joined(notes) or (None if imp["origin"] == "upload" else entry["note"]), **({"notes": notes} if notes else {}))
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)
