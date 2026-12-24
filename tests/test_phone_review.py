@@ -20,11 +20,13 @@ from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, jobs, med_reminders, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_reminders, phone_move, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 ROOT, inside, database = mode.ROOT, mode.inside, mode.database
+sys.path[:0] = [os.path.join(ROOT, "tools")]
+import make_samples   # noqa: E402
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 SAID = os.path.join(FIXTURES, "phone-review")
 NOW = "2026-12-24T18:00:00+00:00"
@@ -1799,25 +1801,116 @@ class True_(unittest.TestCase):
         self.assertTrue(all(set(g) == {"name", "n", "rows", "more"} and all(set(x) == {"what", "value", "day", "ahead"} for x in g["rows"]) for g in r["groups"]))
 
 
+with open(os.path.join(FIXTURES, "phone-review-notes.json"), encoding="utf-8") as made_:
+    NOTES = json.load(made_)   # {"repeat", "neither": [a note as said], "lost", "none" (of a loss; no note at all): [as notes_in has them]}
+# (_people.py's are told apart, whose the records are; scan_read.py's are of one line each, beside it)
+NOTES_FROM = [*(f for f in sorted(glob.glob(os.path.join(ROOT, "server", "importers", "*.py"))) if os.path.basename(f) not in ("_people.py", "scan_read.py")),
+              "server/ecg.py", "server/phone_move.py", "server/preview.py"]
+ABOUT = {"rows": [], "left": [], "unknown": 0, "stays": [], "unfit": [], "becomes": None, "stay": False, "judged": False, "ranges_stay": False, "everyone": False, "doses": 0, "doses_stay": 0}
+
+
+def notes_in(source):
+    """(the sentences of a source file, those it raises), each {…} of one as {}: one put together of several as it's written there."""
+    def template(n):
+        if isinstance(n, ast.Constant):
+            return re.sub(r"\{[^{}]*\}", "{}", n.value) if isinstance(n.value, str) else "{}"
+        if isinstance(n, ast.JoinedStr):
+            return "".join(v.value if isinstance(v, ast.Constant) else "{}" for v in n.values)
+        return template(n.left) + template(n.right) if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add) else "{}"
+    out = set(), set()
+
+    def walk(n, raised=False, short=False):
+        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant):   # a docstring
+            return
+        if isinstance(n, ast.Call):
+            if (n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")) in ("compile", "info", "warning", "error", "exception"):
+                return
+            for so in [k.value for k in n.keywords if k.arg == "so"]:   # common.LeftOut's, said its own way
+                out[0].update(f"{{}} {template(one)}, so {template(x)}." for one, x in zip(n.args[2:], so.elts))
+        if isinstance(n, (ast.Constant, ast.JoinedStr, ast.BinOp)) and (text := template(n)).strip("{}"):
+            if re.match(r"(?:with|repeating|inside|marked) ", text):   # why rows are skipped (csv_labs._Warnings.row)
+                out[raised].add(f"Skipped {{}} row{{}} {text}: {{}}.")
+            elif len(re.findall(r"[a-z']{2,}", text)) > 2 and " " in text.strip() and "(?" not in text and (short or raised or re.search(r"(?:[.:]|\{\})$", text)):
+                out[raised].add(text.strip())
+            return
+        for c in ast.iter_child_nodes(n):
+            walk(c, raised or isinstance(n, ast.Raise) or isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("ValueError", "TooLarge"), short or isinstance(n, ast.Lambda))
+    with open(os.path.join(ROOT, source), encoding="utf-8") as f:
+        walk(ast.parse(f.read()))
+    return out
+
+
 class LeftOut(unittest.TestCase):
     LEFT = " can't be added. See below."
 
-    def of(self, warnings, back=None, told=(), aside=()):
-        return phone_review._left({"warnings": warnings, "aside": {"files": list(aside)}}, back or {}, told)
+    def of(self, warnings, back=None, told=0, aside=(), names=()):
+        notes = [phone_review._said_of(w, names) for w in warnings]
+        return phone_review._left(notes, {"aside": {"files": list(aside)}}, back or {}, told)
 
     def test_counted_where_each_note_has_a_number(self):
         self.assertEqual(self.of(["1 letter has no date, so it can't be added."]), "1 thing" + self.LEFT)
-        self.assertEqual(self.of(["1,200 letters have no date, so they can't be added.", "Read well."], {"left": {"photos": 2}}, aside=["a", "b"]), "1,204 things" + self.LEFT)
+        self.assertEqual(self.of(["1,200 letters have no date, so they can't be added.", "1 claim the insurer marked voided or cancelled is counted as $0."], {"left": {"photos": 2}}, aside=["a", "b"]), "1,204 things" + self.LEFT)
         self.assertEqual(self.of(["1 letter has no date, so it can't be added.", "Page 2 couldn't be read, so it was left out."]), "Some things" + self.LEFT)
         self.assertEqual(self.of([], {"left": {"own": "some"}}), "Some things" + self.LEFT)
-        self.assertEqual(self.of([], told=["This export's settings couldn't be read, so they're left out."]), "Some things" + self.LEFT)
+        self.assertEqual(self.of(["This export's settings couldn't be read, so they're left out."]), "Some things" + self.LEFT)
+        self.assertEqual(self.of(["1 letter has no date, so it can't be added."], told=3), "4 things" + self.LEFT)
 
     def test_nothing_lost(self):
         """A repeat, a day to come, and what a file calls something."""
-        for w in ("1 entry repeats another exactly, so it's added once.", "2 entries repeated another exactly and were left out.",
-                  "2 claims appeared twice (same claim number and date) and were left out.", "1 result is dated after today (2027-12-02): check it.",
-                  "This file is of “9 things, so they can't be added”.", "", None, 5):
+        for w in (*NOTES["repeat"], *NOTES["neither"], "Some amounts are in “9 things, so they can't be added”. Costs converts no currency: it keeps each number as written and shows it in dollars."):
             self.assertIsNone(self.of([w]), w)
+        self.assertEqual(phone_review._said_by_import({"warnings": ["", None, 5]}), [])
+
+    def test_no_name_makes_a_loss_less(self):
+        """What a file is called, or says in quotes, never counts: not as a repeat, nor as a number."""
+        whole = "Listed with other directions on the newest visit's list (x): y"
+        for name in ("repeat labs.csv", "appeared twice.csv", "2 letters, so they can't be added.csv", f"{whole}.csv", "q.pdf is the same file as copy.csv", "“repeat.csv"):
+            for w in (f"Skipped 2 rows with no value: {name} line 3, {name} line 4.", f"{name}: the column “Repeats another exactly” (column 6) wasn't read.", f"{name} couldn't be read as text, so it was not read."):
+                self.assertEqual(self.of([w], names={name}), "Some things" + self.LEFT, w)
+            w = f"{name}: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+            self.assertIsNone(self.of([w], names={name}), w)
+        for w in ("3 logged doses aren't added: this profile has records of its own.", "2 documents named a file that isn't in the upload, so only the entry was imported.",
+                  "r.pdf: pages 2 and 4: no results table was read on them, so any results there were left out. Check them in the PDF.", "Something no list has."):
+            self.assertEqual(self.of([w]), "Some things" + self.LEFT, w)
+
+    def test_a_long_note_takes_no_longer(self):
+        t = time.monotonic()
+        for w in NOTES["neither"]:
+            phone_review._said_of(w.split(" ")[0] + " " + " ".join(w.split(" ")[1:4]) * 50_000)
+        self.assertLess(time.monotonic() - t, 5)
+
+    def test_every_note_there_is_has_its_place(self):
+        """Each sentence of the source of who reads the files is listed as one that says of a loss, of a repeat, of neither, or as no note; those that
+        say of no loss with what they are when said. So a new one fails here until it's put in its place, and until then it counts as a loss."""
+        fits, of = phone_review._reads_as, lambda w: phone_review._said_of(w)[0]
+        written, raised = set(), set()
+        for f in NOTES_FROM:
+            some = notes_in(f)
+            written |= some[0]
+            raised |= some[1]
+        self.assertGreater(len(written), 200, "the source isn't read as it was")
+        said_ = [*NOTES["repeat"], *NOTES["neither"]]
+        listed = {*NOTES["lost"], *NOTES["none"]}
+        self.assertEqual({t for t in written - listed if not any(fits(t, w) or fits(t + "{}", w) for w in said_)}, set(), "a new note: put it in tests/fixtures/phone-review-notes.json")
+        self.assertEqual(listed - written, set(), "no longer said")
+        self.assertEqual([w for w in said_ if not any(fits(t, w) or fits(t + "{}", w) for t in written)], [], "no longer said so")
+        for kind in ("repeat", "neither"):
+            self.assertEqual([w for w in NOTES[kind] if of(w) != kind], [])
+        self.assertEqual([t for t in phone_review.REPEATS + phone_review.NEITHER if not any(fits(t, w) for w in said_)], [], "of no note")
+        # (what a reader refuses a file with is a note where others are read)
+        self.assertEqual([t for t in {*NOTES["lost"], *raised} if of(t.replace("{}", "2")) != "lost"], [])
+        self.assertEqual(len([w for _, w in phone_move.notes({**ABOUT, "unfit": ["height"], "doses_stay": 3, "left": ["tabs"], "unknown": 2}) if re.search(r"left out|n't added", w)]), 4)
+        self.assertEqual(phone_move.lost({**ABOUT, "unfit": ["height"], "doses_stay": 3, "left": ["tabs"], "unknown": 2}), 7)
+
+    def test_the_samples_notes_are_among_them(self):
+        """What every importer's samples are said of, in the app: each a sentence the lists were made from."""
+        written = set().union(*(x for f in NOTES_FROM for x in notes_in(f)))
+        n = 0
+        for imp, case, _ in make_samples.CASES:
+            for w in importers.run(importers.files_in(os.path.join(make_samples.FIXTURES, imp, case)), name=imp)["warnings"]:
+                n += 1
+                self.assertTrue(phone_review.common.cant_add(w) or any(phone_review._reads_as(t, w) or phone_review._reads_as(t + "{}", w) for t in written), w)
+        self.assertGreater(n, 20)
 
     def test_all_here_but_what_cant_be_added(self):
         pid = new_profile()
@@ -1825,6 +1918,12 @@ class LeftOut(unittest.TestCase):
         saved(pid, files)
         r = review(pid, added(pid, files))
         self.assertEqual((r["state"], r["said"], r["left"]), ("nothing", "All of this is here already.", None))
+        line_ = "03/14/2025,Ferritin,40,ng/mL,20 - 200\n"
+        for more, name, want, left in ((line_, "a.csv", phone_review.ALL_HERE, None),   # (a repeat)
+                                       ("03/14/2025,Zinc,,ng/mL,20 - 200\n" * 2, "repeat labs.csv", phone_review.ALL_BUT_LEFT, "Some things" + self.LEFT),
+                                       ("Date,Test,Result,Unit,Range\n", "a.csv", phone_review.ALL_BUT_LEFT, None)):   # (a note of neither)
+            r = review(pid, added(pid, {name: HEAD + line_ + more}))
+            self.assertEqual((r["state"], r["said"], r["left"]), ("nothing", want, left), more)
 
     def test_a_mycharts_notes(self):
         """One for each kind, over all its files; no folder, and a file's name can't pass for the app's words."""
@@ -2005,10 +2104,10 @@ class Busy(unittest.TestCase):
 class Words(unittest.TestCase):
     def test_many_notes(self):
         """Those to look at come first, each said once and in the app's words, however many there are."""
-        notes = [f"Note {i}." for i in range(60)] + [f"This upload has a page {i} that was left out." for i in range(3)]
+        notes = [f"These files also look like {i}; read them as {i}." for i in range(60)] + [f"This upload has a page {i} that was left out." for i in range(3)]
         got = phone_review._capped([], phone_review._said_by_import({"warnings": notes}))
         self.assertEqual(got[:3], [{"open": True, "read": True, "said": f"These files have a page {i} that was left out."} for i in range(3)])
-        self.assertEqual((len([n for n in got if n["open"]]), got[3]["said"], got[-1]["said"]), (3, "Note 0.", "And 23 more notes"))
+        self.assertEqual((len([n for n in got if n["open"]]), got[3]["said"], got[-1]["said"]), (3, "These files also look like 0; read them as 0.", "And 23 more notes"))
 
     def test_no_message_speaks_of_a_server(self):
         found = {t for f in FROM for t in told_in(f)} | {jobs.no_match_message(), jobs.no_match_message() + " Nothing was saved."}

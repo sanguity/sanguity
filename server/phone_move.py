@@ -656,6 +656,11 @@ def notes(about):
     return [(True, x) for x in out]
 
 
+def lost(about):
+    """How many things of told's notes() says are left out."""
+    return len(about["unfit"]) + about["doses_stay"] + len(about["left"]) + about["unknown"]
+
+
 def born_ask(about):
     """The question whose export it is (phone_review._ask's), or None."""
     if not about.get("born"):
