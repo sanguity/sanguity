@@ -1310,7 +1310,7 @@ def _worded(db, pid, r, summary, job):
     asks = _kept(asks, summary.get("answers"))
     todo, again = _open(asks), first or any(_changed(asks, k) for k in ("pay", "sign", "columns"))
     out["asks"], unseen = _shown_asks(asks)
-    whose = _whose(job)
+    whose = _whose(phone_)
     if first:
         n = len([q for q in asks if q["ask"]["must"]])
         twice = _twice(asks)
@@ -1472,11 +1472,11 @@ def in_quotes(people, called):
     return [{**p, "name": name(p["name"])} for p in people], name(called)
 
 
-def _whose(job):
+def _whose(phone_):
     """[(open, words)]: whose records the files say they hold, where they say (_people.said), as the page has it over what's new;
     always open, to be seen before adding. Several notes where it's long, so nothing of it is cut off."""
     out = []
-    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in (job.get("people") or {}).get("text") or [])):
+    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in phone_.get("whose") or [])):
         if out and len(out[-1]) + 1 + len(part) <= NOTE:
             out[-1] += " " + part
         elif part:

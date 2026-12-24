@@ -650,10 +650,10 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None,
     if people:
         called = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
         called = "" if called == prof.DEFAULT_NAME else called
-        if config.PHONE:   # (its review puts each name in quotes)
-            people, called = phone_review.in_quotes(people, called)
-        report["people"] = _people.said(people, called,
-                                        person.of(settings.merged(db, pid, None))["birthDate"])
+        born = person.of(settings.merged(db, pid, None))["birthDate"]
+        report["people"] = _people.said(people, called, born)
+        if config.PHONE:   # the same for its review, each name in quotes
+            report["phone"]["whose"] = _people.said(*phone_review.in_quotes(people, called), born)["text"]
     report["stamp"] = stamp
     return report
 
