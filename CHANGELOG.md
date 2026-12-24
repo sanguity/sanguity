@@ -300,6 +300,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - Household is in the sidebar's Manage and under More on a phone, for an account on two or more profiles.
 - Help answers "How do I share this with my doctor?" and "How do I add someone in my family?".
 - Waiting for you asks about a payment that may have paid part of a claim ($100 to the provider of a $250 share): "Yes, part of it" links it, so only what's left stays not yet paid; "Not this claim" is kept, isn't asked again, and can be taken back under Your answers; "It paid no claim" settles it for every claim at once. Costs counts both until you say.
+- Upload files: the review of a Sanguity export says which of its corrections change records you have, before you
+  save: "hides “Office visit”, Mar 4, 2025", changes to medications first, then unit choices, the first five by name
+  and how many more (#589).
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -1127,6 +1130,13 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   known; one that names a deleted record in an odd way is answered, and the rest of it kept.
 - Body temperature: an impossibly large reading is left out, and no longer stops the updates of Body and activity or
   an Apple Health import.
+- Import history: undoing the import of a Sanguity export also takes back the corrections it put in the profile (records
+  hidden, renamed, dated, merged or moved to another category, same-result decisions, Costs marks, lab name matches and
+  answers) and its changes to medications (hidden, stopped, edited, supply settings), on records that were there before
+  it too. One you changed since stays, and so do the journal, doses, reminders and bills it brought. An export that brings only corrections is now listed there, to undo, and the
+  review, the result and the Undo's question say what goes and what stays. Imports saved before this keep theirs
+  when they're undone. When a merge you made shows one of an import's documents on another record, the refused Undo says
+  to undo that merge first (#589).
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
