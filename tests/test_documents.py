@@ -317,6 +317,20 @@ class AskedAgain(unittest.TestCase):
           return {first, second, back, kept: ASKED};""")
         self.assertEqual(got, {"first": [1, 1, True], "second": [2, 2, True], "back": [3, 3, True], "kept": 3})
 
+    def test_from_the_import_is_said_of_an_imports_records_alone(self):
+        from pagejs import page_js
+        got = page_js("""(async () => {""" + AGAIN + """
+          DATA.imports = {1: {origin: "upload", format: "fhir"}, 2: {origin: "manual", format: "documents"}, 3: {origin: "manual", format: "manual"}};
+          [1, 2, 3].forEach(n => byId.set(n, {id: n, imp: n, title: "R" + n, ts: 0, k: "document"}));
+          DATA.oop = {bills: [{id: 4, provider: "Clinic", service: "2026-05-01"}]};
+          const marked = links => { docList = {pid: 1, docs: [{doc: "AAA", events: [1], links}]};
+            return [docLinksPart({id: 9}, {type: "file", url: "documents/AAA"}), recDocsPart(links[0])].map(p => shown(p.part[0]).includes("From the import")); };
+          return [[{type: "event", id: 1, from: "import"}], [{type: "event", id: 2, from: "import"}], [{type: "event", id: 3, from: "import"}], [{type: "event", id: 1}],
+            [{type: "bill", id: 4, from: "import"}]].map((ls, i) => marked(ls.map(x => ({h: "h" + i, ...x}))));
+        })()""", ["dates.js", "sources.js", "documents.js", "doc-links.js"], AGAIN_PAGE + " var kindIcon = () => null, KIND_LABEL = {};")
+        self.assertEqual(got, [[True, True], [False, False], [False, False], [False, False], [False, False]],
+                         "an import's record; one added on Documents; results typed in from it; a person's own link; a typed bill")
+
     def test_a_drawer_asks_again_once_and_says_what_came(self):
         for part, failed, there in (
                 ("docLinksPart({id: 1}, {type: 'file', url: 'api/profiles/1/documents/AAA'})", "The linked records couldn't be read just now.", "Not linked to any record"),
