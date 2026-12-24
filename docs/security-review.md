@@ -2375,6 +2375,12 @@ plain on purpose (`AtRest`).
   fails is passed over and the next start tries it again (`phone.clean_up`), so nothing it finds keeps the app from opening;
   only its error's kind is logged. While a document's path can't be read, no upload or imported file is cleared as unused, as
   whose they are can't be told. On a server one that fails stops the start.
+- **A damaged database:** a start checks the whole of it and makes a wrong index again. With any other fault it writes nothing
+  to mend it, and until the next start (`phone.sound`) no clean-up deletes anything, no import is undone, no unsaved photo is
+  swept, and the copy before an update is neither replaced nor deleted: an index that lacks a row would call what's still used
+  unused. Whose the data is, the person, the profiles and the notes in `meta` are read from their tables, so a wrong index never
+  makes a second person; if the person can't be found the start stops, as it does when a restored database is damaged and what
+  it replaced is still there. `GET /api/me` says it (`damaged`), in words that name nothing.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
@@ -2556,7 +2562,8 @@ plain on purpose (`AtRest`).
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
-  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`.
+  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
+  `tests/test_phone_steady.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

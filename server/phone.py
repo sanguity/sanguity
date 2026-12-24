@@ -28,9 +28,14 @@ NOT_OWN_SAID = "Phone mode runs only on the phone app's own data. This folder ha
 BOTH_SAID = "Phone mode and demo mode can't both be on."
 SERVER_SAID = "Phone mode runs only inside the phone app, never as a server. Take SANGUITY_PHONE out of the environment."
 LOST_SAID = "The database is empty or missing, but records are beside it."
+DAMAGED_SAID = "The database is damaged."   # a start that stops for it, as SQLite's own error for one
+# what the person is told while the app is open on a database that isn't sound (main.me's "damaged")
+TOLD_SAID = ("Some of the records on this phone may be damaged, so some may not show. Sanguity deleted nothing. Keep the "
+             "backups you have saved.")
 FOLDER_META = "phone_folder"   # the meta row holding the data folder's paths as of the last start (follow_folder), plain
 COPY_DAYS = 30   # how long the copy made before an update stays
 log = logging.getLogger("sanguity")
+_sound = True   # mend_indexes's answer at this start (sound)
 
 
 class PhoneBroken(RuntimeError):
@@ -50,11 +55,12 @@ def person_id(db):
 
 def _not_own(db):
     """Whether the data is anyone else's: an account that isn't the built-in person; or, while no person is recorded, a
-    setup code waiting or any profile (a server's install whose first account isn't made yet)."""
+    setup code waiting or any profile (a server's install whose first account isn't made yet). Read from the tables, as an
+    index may be a wrong one (mend_indexes)."""
     uid = person_id(db)
-    if db.execute("SELECT 1 FROM users WHERE id IS NOT ? LIMIT 1", (uid,)).fetchone():
+    if db.execute("SELECT 1 FROM users NOT INDEXED WHERE id IS NOT ? LIMIT 1", (uid,)).fetchone():
         return True
-    return uid is None and bool(dbm.meta_get(db, "setup_code") or db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
+    return uid is None and bool(dbm.meta_get(db, "setup_code") or db.execute("SELECT 1 FROM profiles NOT INDEXED LIMIT 1").fetchone())
 
 
 def _opened(mode, path=None):
@@ -186,11 +192,12 @@ def folder_holds():
 
 
 def _profile_in(path):
-    """Whether the database at path has a profile, or may: one that can't be read counts as having one."""
+    """Whether the database at path has a profile, or may: one that can't be read counts as having one. Asked of the table, not
+    of the index SQLite would answer from, which may lack one."""
     try:
         with _looked_at(path) as db:
             return bool(db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # none: stopped before its first step
-                        and db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
+                        and db.execute("SELECT 1 FROM profiles NOT INDEXED LIMIT 1").fetchone())
     except (OSError, sqlite3.Error):
         return True
 
@@ -223,15 +230,18 @@ def _unfinished(copy, live):
 
 @_no_path
 def copy_before_update():
-    """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
+    """After check_install and mend_indexes: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
     in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
     age, until one has, by this version or a later one: the database is part-updated by then. Any other is deleted once
     older than COPY_DAYS, but not with no database there: it may be all that's left. One that can't be read stops only a
-    start with an update due. Raises OSError (ENOSPC) with no room for it, the database and the last copy as they were."""
+    start with an update due. While the database isn't sound a copy that's there stays, whatever its age, and none of the
+    damaged one takes its place. Raises OSError (ENOSPC) with no room for it, the database and the last copy as they were."""
     copy, newest = _copy_path(), len(dbm.SCHEMA)
     part = copy + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
     _remove(*parts)   # a stop part-way left them; SQLite would play an old journal into the new copy
+    if not sound() and _size(copy):
+        return
     live = 0   # none, or nothing in it yet
     if _size(config.DB_PATH):
         with _opened("ro") as db:
@@ -352,6 +362,11 @@ _INDEX_FAULT = re.compile(r"(?:row \d+ (?:missing|values differ) from|wrong # of
 _EVERY_FAULT = 2**31 - 1   # SQLite's own limit to what integrity_check says is 100
 
 
+def sound():
+    """Whether what the database says may be gone by to delete anything, for as long as the app is open: always on a server."""
+    return _sound or not config.PHONE
+
+
 def _wrong_indexes(db, check="integrity_check"):
     """The names of the indexes that don't match their tables; None where SQLite finds any other fault. Every line is read:
     which comes first differs between its versions, as does whether quick_check counts an index's entries."""
@@ -379,6 +394,13 @@ def _right_key(db):
 
 
 def mend_indexes():
+    """_mended's answer, kept for as long as the app is open (sound)."""
+    global _sound
+    _sound = _mended()
+    return _sound
+
+
+def _mended():
     """In phone mode, before the start changes the records or deletes anything: whether the database is sound, once the indexes
     that don't match their tables are made again. A wrong one hides rows, so what goes by it would take a file that's someone's
     for nobody's: with False, no clean-up that deletes by what the database says may run (clean_up). A phone has nobody to do
@@ -412,7 +434,8 @@ def follow_folder(db):
     the folder's set path). Called once the key opens, before anything looks for those files: one not found would be taken
     for nobody's, and the start's clean-ups would delete it. A path outside the folder stays; without a note of where the
     folder was (FOLDER_META), all do. So does one its key doesn't open: it's found by nobody, wherever it is. The paths and
-    the note change in one transaction."""
+    the note change in one transaction. While the database isn't sound, what can be read of it follows and the note stays as it
+    is, so that the next sound start moves what this one didn't see."""
     if not config.PHONE:
         return
     here, was = _folder_paths(), _folders_noted(db)
@@ -425,22 +448,28 @@ def follow_folder(db):
                     path = crypto.dec(r[1])
                 except (crypto.KeyError_, ValueError):
                     continue
+                if _place_in(path, here) is not None and os.path.lexists(path):   # moved already, by a start that kept the note
+                    continue
                 if (rel := _place_in(path, was)) is not None:
                     db.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (seal(os.path.join(folder, rel)), r[0]))
-        dbm.meta_set(db, FOLDER_META, json.dumps(here))
+        if sound():
+            dbm.meta_set(db, FOLDER_META, json.dumps(here))
 
 
 def on_start(db):
     """The lifespan's call: in phone mode, the built-in person made if they aren't there yet, their password random and
     never kept or shown. Checked again in the same transaction that the data is nobody else's. Last of all, with the
     data open, what the start itself changed is told from what's new since the last backup (phone_backup.start_ends), and
-    what a restore replaced is deleted (phone_backup.opened)."""
+    what a restore replaced is deleted (phone_backup.opened). A database that isn't sound and shows no account stops the start
+    (DAMAGED_SAID): no second person is ever made over records."""
     if not config.PHONE:
         return
     with dbm.transaction(db):
         if _not_own(db):
             raise SystemExit(NOT_OWN_SAID)
-        if not db.execute("SELECT 1 FROM users").fetchone():
+        if not db.execute("SELECT 1 FROM users NOT INDEXED").fetchone():
+            if not sound():
+                raise sqlite3.DatabaseError(DAMAGED_SAID)
             dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32))[0]))
     from . import phone_backup
     clean_up(lambda: phone_backup.start_ends(db))

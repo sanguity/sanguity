@@ -1925,12 +1925,14 @@ def now():
 
 
 def meta_get(db, k):
-    r = db.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+    """A phone's is read from the table: an index that lacks a row would say there's no key, person or folder noted
+    (phone.mend_indexes)."""
+    r = db.execute(f"SELECT v FROM meta {'NOT INDEXED ' if config.PHONE else ''}WHERE k=?", (k,)).fetchone()
     return r[0] if r else None
 
 
 def meta_set(db, k, v):
     if v is None:
-        db.execute("DELETE FROM meta WHERE k=?", (k,))
-    else:
+        db.execute(f"DELETE FROM meta {'NOT INDEXED ' if config.PHONE else ''}WHERE k=?", (k,))
+    elif not (config.PHONE and db.execute("UPDATE meta NOT INDEXED SET v=? WHERE k=?", (v, k)).rowcount):   # never a second row
         db.execute("INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))

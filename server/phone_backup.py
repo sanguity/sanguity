@@ -850,7 +850,7 @@ def _keys_open(folder):
         return False
     try:
         with phone._looked_at(path) as db:
-            if not db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone():
+            if not db.execute("SELECT 1 FROM profiles NOT INDEXED LIMIT 1").fetchone():   # (an index can lack one)
                 return False
             return atrest.key_opens(db) is not False
     except sqlite3.Error as e:
@@ -1032,8 +1032,11 @@ def before_start(keys):
 def opened():
     """phone.on_start's last step: the restored data has opened, so what it replaced goes, then the mark that it hasn't. Never
     without that mark: REPLACED may then be all there is of someone's records. Raises OSError, which stops the start, if
-    either stays: records added from now on must never be taken for a restore that hasn't opened."""
+    either stays: records added from now on must never be taken for a restore that hasn't opened. And SQLite's DatabaseError
+    (phone.DAMAGED_SAID), with both as they were, if the restored database isn't sound: what it replaced may be better."""
     if _unopened():
+        if not phone.sound() and os.path.lexists(REPLACED):
+            raise sqlite3.DatabaseError(phone.DAMAGED_SAID)
         _discard(REPLACED)
         mark = os.path.join(config.DATA_DIR, READY)
         os.remove(mark)

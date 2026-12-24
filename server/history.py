@@ -44,9 +44,11 @@ another import linking it. Asked before anything is read for the undo, and again
 """
 import collections, json, os
 
-from . import activity, config, crypto, db as dbm, importers as registry, labmap, phone_undo, records, uploads, watch_store
+from . import activity, config, crypto, db as dbm, importers as registry, labmap, phone, phone_undo, records, uploads, watch_store
 from .importers import _payments
 
+UNSURE = ("Some of the records on this phone may be damaged, so nothing is deleted now: undoing this import could take more "
+          "than it brought.")   # (phone mode) while the database isn't sound
 FILES_SHOWN = 20   # file names listed per import; the rest are counted
 NOTES = {
     "dataset": "This import replaced the profile's records when it was loaded (server.manage import). Undoing it "
@@ -264,6 +266,8 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
     transaction back and is raised here). Returns the history entry, now undone. Raises Refused when there's no such import, it isn't the one asked, or it can't be undone: a setup build's, or one
     whose document something it leaves still names (in_use, #1861: asked first unless a check is given, the caller
     having asked its own, and under the lock after check, so a caller's words come first)."""
+    if not phone.sound():
+        raise Refused(UNSURE)
     imp = db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone()
     if not imp or (at is not None and imp["at"] != at):
         gone = db.execute("SELECT 1 FROM import_undos WHERE profile_id=? AND import_id=?", (pid, iid)).fetchone()

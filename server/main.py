@@ -125,8 +125,8 @@ async def lifespan(app):
     if config.PHONE:
         phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
+        sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything (phone.sound)
         phone.copy_before_update()   # an older database, before its schema steps
-        sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything
         from . import phone_backup   # whether anything's newer than the last backup, asked before the start's own changes
         phone.clean_up(phone_backup.start_begins)
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
@@ -241,10 +241,11 @@ async def lifespan(app):
                     accounts.end_lost_access(db)
             demo.on_start(db)   # (#1176) in demo mode, the built-ins and the demo profile (no setup code is made: accounts exist)
             phone.on_start(db)   # in phone mode, the built-in person (so no setup code there either)
-            _setup_code(db)
-            if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
-                from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
-                updates.seen(db)
+            if not config.PHONE:   # (whose person is there by now, whatever an index says)
+                _setup_code(db)
+                if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
+                    from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
+                    updates.seen(db)
             restart_settings.log_start(db)   # (#1121) a start that fell back to the settings before, in the install log
         finally:
             db.close()
@@ -1440,6 +1441,8 @@ def me(s=Depends(any_user), db=Depends(get_db)):
            "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa)
                            and (backup_jobs.late(db) or offsite_jobs.late(db)),
            "offsite_kept": _offsite_kept(db, s) if mine else None}   # (#156) deleting a profile says how long copies keep it
+    if config.PHONE:
+        out["damaged"] = None if phone.sound() else phone.TOLD_SAID   # for the app to say once each time it's opened
     if config.DEMO:
         out["demo"] = True   # (#1176) the pages' banner and the You page read it (slice 6)
     return out

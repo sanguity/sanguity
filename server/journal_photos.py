@@ -41,7 +41,7 @@ Checked and cleaned before anything is stored:
 """
 import collections, contextlib, os, re, secrets, struct
 
-from . import bidi, config, crypto, db as dbm
+from . import bidi, config, crypto, db as dbm, phone
 
 TYPES = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 MAX_PER_ENTRY, MAX_PENDING, ALT_MAX, SPOT_MAX = 6, 30, 300, 80
@@ -436,7 +436,10 @@ def _path(pid, file):
 
 
 def _sweep(db, pid):
-    """Remove the profile's pending photos older than PENDING_SECONDS: their form was closed without saving."""
+    """Remove the profile's pending photos older than PENDING_SECONDS: their form was closed without saving. Not on a phone
+    whose database isn't sound: it may say so of one that's saved."""
+    if not phone.sound():
+        return
     for r in db.execute("SELECT id, file FROM journal_photos WHERE profile_id=? AND entry_id IS NULL AND created < ?",
                         (pid, dbm.now() - PENDING_SECONDS)).fetchall():
         _delete(db, pid, r["id"], r["file"])
