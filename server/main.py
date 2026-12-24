@@ -243,8 +243,8 @@ async def lifespan(app):
             phone.clean_up(lambda: journal_photos.sweep_all(db), may())
             from . import insurance   # a card's photo no plan names (#1137): a stop between writing it and saving its row
             phone.clean_up(lambda: insurance.sweep_all(db), may())
-            step(backup_jobs.recover, db)   # backups and checks a stop interrupted (#200)
-            step(updater.at_start, db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
+            step(lambda: backup_jobs.recover(db))   # backups and checks a stop interrupted (#200)
+            step(lambda: updater.at_start(db))   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
             step(offsite_jobs.recover, db)   # off-site runs a stop interrupted, and the older keys copies need (#156)
             step(ocr.recover, db)   # a document whose reading a stop interrupted twice: not read again (#1129)
             def end_lost_access(db):   # share links and feeds an older version left to come back with their person (#590)
