@@ -115,8 +115,6 @@ def tidy(data):
     lists = preview._meta_lists(data)
     if not all(isinstance(x, dict) for path, xs in lists.items() if path != "clinicWeights" for x in xs):
         raise Unshown
-    if isinstance(data.get("watch"), dict):
-        data["watch"].pop("med_doses", None)   # (only the watch receiver writes them, never a file)
     return data
 
 
@@ -182,8 +180,9 @@ def saved(db, pid, uid, since):
         return json.loads(records.served(db, pid) or b"{}")
 
 
-def tried(db, pid, uid, name, data, dups):
-    """In a transaction that's undone after: a file's records stored as jobs._save stores them, and shown()'s of that."""
+def tried(db, pid, uid, name, data, dups, fill=None):
+    """In a transaction that's undone after: a file's records stored as jobs._save stores them, what else it sets with them (fill,
+    phone_move.Move's), and shown()'s of that."""
     since = last_event(db)
     with _files_fault():
         iid = records.store(db, pid, preview.trim(data, dups), "upload", fmt=name)
@@ -193,6 +192,8 @@ def tried(db, pid, uid, name, data, dups):
             preview.change(db, pid, iid, data, dups, lambda url: None)
         if preview.updates(dups):
             preview.update(db, pid, iid, data, dups)
+        if fill:
+            fill(db, pid)
     return saved(db, pid, uid, since)
 
 

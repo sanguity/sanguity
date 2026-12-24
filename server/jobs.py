@@ -367,6 +367,7 @@ def _sealed(name, data, watch, names, labs, units, extra):
     return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
                        "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
                        **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
+                       **({"about": extra["about"]} if extra.get("about") else {}),   # (phone mode: phone_move.cleaned)
                        **({"reported": extra["reported"]} if extra.get("reported") else {}),
                        **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
                        **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
@@ -447,6 +448,10 @@ def _import(db, j, options=None):
         mine = _own_shown(db, pid, upload_id, mod.NAME) if own_file and config.PHONE else None
         if mine:
             extra["own"] = mine
+        if config.PHONE:
+            from . import phone_move
+            extra["about"] = phone_move.cleaned(data)
+            data.pop("settings", None)
         labs, units = _plans(db, pid, mod.NAME, data)   # lab names to match and unit questions; remembered ones go first
         path = preview_path(pid, jid)
         # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
@@ -456,7 +461,7 @@ def _import(db, j, options=None):
             from . import cycle_tracking
             dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
             listed = extra.get("scan") or {}   # (#1672) lines not read listed alone are something to decide, not nothing
-            if _holds_nothing({"data": data, "watch": watch, "own": mine}) and not extra.get("choices") and not _first_pull(db, jid) \
+            if _holds_nothing({"data": data, "watch": watch, "own": mine, "about": extra.get("about")}) and not extra.get("choices") and not _first_pull(db, jid) \
                     and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
                 who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
                 made, more = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)   # (#1863) all of them
@@ -483,7 +488,7 @@ def _import(db, j, options=None):
             except UnicodeEncodeError:   # (#1892) a lone surrogate read from a file (a message cut mid-emoji): U+FFFD in
                 data, watch, labs, units, extra, warnings = crypto.mended((data, watch, labs, units, extra, warnings))   # all that's shown
                 sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra).encode("utf-8")
-            report = {**_report(db, pid, mod.NAME, data, watch, labs, units, extra.get("own"), names), **_titled(j)}
+            report = {**_report(db, pid, mod.NAME, data, watch, labs, units, extra.get("own"), names, extra.get("about")), **_titled(j)}
             if own_file and not config.PHONE:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
             for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
@@ -557,6 +562,10 @@ def _account(db, uid):
 def _holds_nothing(held):
     """Whether a preview's file (or its parts) holds no records at all, new or already here (#539: an upload of cycle
     records only, once they're left out), as the page's sgNothing says of its summary."""
+    if config.PHONE:   # an export's settings, and the doses a watch logged
+        from . import phone_move
+        if phone_move.holds(held.get("about")) or (held.get("watch") or {}).get("med_doses"):
+            return False
     return not preview.adds_anything(held["data"]) and not any(_watch_counts(held.get("watch") or {}).values()) \
         and not export.brings(held["data"]) \
         and not (held.get("own") and visitprep.own_groups(held["own"][0])[0])   # an export's journal, corrections... (#589); on a phone, one's own notes
@@ -603,10 +612,10 @@ def linked(data):
     return out
 
 
-def _report(db, pid, name, data, watch, labs, units=None, own=None, names=()):
+def _report(db, pid, name, data, watch, labs, units=None, own=None, names=(), about=None):
     """What the preview shows: what's new, the duplicates of what the profile has now, and possible matches from other
-    sources (#96), with the profile's records stamp (_stamp) it was found against. own (_own_shown's) and names (the
-    files read): the phone app's review's."""
+    sources (#96), with the profile's records stamp (_stamp) it was found against. own (_own_shown's), names (the
+    files read) and about (phone_move.cleaned's): the phone app's review's."""
     stamp = _stamp(db, pid)
     named = labmap.apply(data, labs["auto"])
     dups = preview.find(db, pid, name, named)
@@ -629,9 +638,11 @@ def _report(db, pid, name, data, watch, labs, units=None, own=None, names=()):
             report["duplicates"]["watch"] = here
         report["new"] = report["new"] or any(fresh.values())
     if config.PHONE:   # what the phone app's review shows besides, an export's parts as they'd be put back
-        from . import phone_review
+        from . import phone_move, phone_review
+        move = phone_move.Move(db, pid, about, watch)
         report["phone"] = phone_review.prepared(db, pid, name, named, dups, _watch_split(db, pid, watch)[2] if watch else None,
-                                                len(possible), own, names)
+                                                len(possible), own, names, move.fill if move else None)
+        report["phone"]["about"] = move.told()
         report["new"] = report["new"] or phone_review.brings(report["phone"])
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
@@ -702,6 +713,8 @@ def _stamp(db, pid):
                                           for t in ("imports", "events", "series"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     if config.PHONE:   # what its review says of an export's own parts (phone_review.prepared) stands on these too
+        from . import phone_move
+        parts.append(phone_move.stamp(db, pid))
         parts += [f"{db.execute('SELECT records_rev FROM profiles WHERE id=?', (pid,)).fetchone()[0]}"]
         parts += [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                                for t in ("visit_prep_items", "doc_tags", "csv_maps"))]
@@ -767,7 +780,7 @@ def _freshen(db, pid, jid, state="preview"):
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked",
                                           "answers", "by_hand") if old.get(k)},   # (#1672, #1383; the last two the phone app's, phone_review.py)
-                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("own"), held.get("paths") or ())}
+                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("own"), held.get("paths") or (), held.get("about"))}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
         if (labs, units) != (held.get("labs"), held.get("units")) and not rewrite_preview(db, jid, path, {**held, "labs": labs, "units": units}):   # what confirm (_save) reads the choices against
@@ -862,9 +875,9 @@ def _save(db, j, stamp=None):
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
     from . import cycle_tracking, phone_undo
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
-    person = until = None
+    person = until = move = None
     if config.PHONE:
-        from . import phone_review, phone_try, settings
+        from . import phone_move, phone_review, phone_try, settings
         person = (phone_review._owner(db, pid) or {"id": phone.person_id(db)})["id"]
         until = ((json.loads(crypto.dec(j["summary"])) if j["summary"] else {}).get("phone") or {}).get("until") or f"{settings.local_now(db, person):%Y-%m-%dT%H:%M}"   # what its review said
     if config.PHONE and own_rels and crypto.mended([own, own_unread]) != held.get("own"):   # only what the review said
@@ -874,6 +887,9 @@ def _save(db, j, stamp=None):
             raise _Moved
         since = phone_try.last_event(db) if config.PHONE else None
         marks = phone_undo.before(db, pid) if config.PHONE else None
+        if config.PHONE:   # what of an export's settings comes, as the profile is now and as was answered
+            move = phone_move.Move(db, pid, held.get("about"), watch, phone_move.picked(json.loads(crypto.dec(j["summary"])) if j["summary"] else {}))
+            watch = move.watch
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
         dups = preview.keep(data, preview.find(db, pid, name, data), keep)
@@ -917,7 +933,7 @@ def _save(db, j, stamp=None):
         cancelled = None
         if isinstance(watch, dict) and watch.get("cycle") and not cycle_tracking.is_on(db, pid):
             watch = {k: v for k, v in watch.items() if k != "cycle"}
-            if _holds_nothing({"data": data, "watch": watch, "own": held.get("own")}) and not _first_pull(db, jid):
+            if _holds_nothing({"data": data, "watch": watch, "own": held.get("own"), "about": held.get("about")}) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running",
                                        _with_unread(NOTHING, held))
         if not cancelled:
@@ -926,7 +942,7 @@ def _save(db, j, stamp=None):
             if here:
                 summary["skipped"]["watch"] = here
             summary["range"] = _with_days(summary["range"], new_watch, phone.zone(db))   # what it brought, the wearable's new days too (#500)
-            watch = watch if any(fresh.values()) else None
+            watch = watch if any(fresh.values()) or move and move.doses else None
             # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already;
             # (visit-prep 8) its uploader's own Only me visit prep items, for them alone: their account asked here, under the
             # write lock (_prep_owner: still a member)
@@ -952,7 +968,7 @@ def _save(db, j, stamp=None):
             # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
             # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
             # (phone mode) whatever it wrote besides records needs an import too: its Undo takes it back, or says it stays
-            wrote = config.PHONE and (any(k not in ("prepLeft", "dosesAhead") for k in restored) or bool((summary.get("prepOwn") or {}).get("n")))
+            wrote = config.PHONE and (any(k not in ("prepLeft", "dosesAhead") for k in restored) or bool((summary.get("prepOwn") or {}).get("n")) or bool(move))
             if not (preview.adds_anything(new) or watch or restored or amended or wrote) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
                                        _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
@@ -1003,6 +1019,9 @@ def _save(db, j, stamp=None):
                 # kept (#539: not once tracking is turned off)
                 if fresh.get("cycle") and kept.get("cycle"):
                     summary["cycle"] = fresh["cycle"]
+            if move is not None and iid is not None:   # (also those that say what every profile has)
+                move.fill(db, pid)
+                summary["about"] = move.said()
             if watch and not config.PHONE:   # last, so a failure before it leaves no file behind
                 keep_watch()
             for x in same if iid else ():
@@ -2330,6 +2349,13 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
         phone_try.tidy(out["data"])
     except phone_try.Unshown:
         raise Failed(phone_try.CANT) from None
+    if mod.NAME == "sanguity":
+        from . import phone_move
+        sure(out["data"].get("watch") is None or phone_move.watch_ok(out["data"]["watch"]))
+    else:   # (only an export has these)
+        out["data"].pop("settings", None)
+        if isinstance(out["data"].get("watch"), dict):
+            out["data"]["watch"].pop("med_doses", None)
     if not out["cycle"] and isinstance(out["data"].get("watch"), dict):
         out["data"]["watch"].pop("cycle", None)
     chooses, signs = getattr(mod, "CHOOSES", None), out.get("signs")

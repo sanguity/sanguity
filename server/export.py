@@ -24,7 +24,8 @@ The zip:
                       back (restore())
   journal/photos/<id>.<jpg|png|webp>  the journal's photos (#161), as kept: their metadata was taken out when sent
   insurance/<id>-<front|back>.<jpg|png|webp>  the photos of the insurance cards (#1137), as kept
-  settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults)
+  settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults),
+                     with the units the person who made the export sees, where they chose any ("_display")
   documents/<id>/...  every document, named by its date and title ("2026-10-26 Letter from Dr. Lin.pdf", #1401), and
                       an HTML record by its own name, with the pictures and stylesheets it shows
   watch/daily.json    the watch and scale summary shown with the profile (if any): its daily measures, home blood
@@ -120,7 +121,7 @@ watch: False leaves the watch summary out, where it can't be read (phone_export.
             waves[name[:-8]] = path
     return {"pid": pid, "name": p["name"], "docs": docs, "names": _doc_names(db, pid, data, docs), "activity": log,
             "data": data, "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held],
-            "settings": settings.to_file(db, pid), "watch": watch, "waves": waves,
+            "settings": settings.to_file(db, pid, reader), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161
             "cards": [] if shown else insurance.stored(db, pid),   # #1137
@@ -393,7 +394,7 @@ no longer need.
                      and the visit preps with their shared questions and notes ("prep": {len(got.get('prep') or [])})
   {ONLY_ME}  your own Only me questions and notes for visits, when you have any (no count here: this file stays
                      in an upload of it, which other editors' Export everything holds)
-  settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
+  settings.json     the profile's settings{'' if p['settings'].keys() - {'_format', '_display'} else ' (none set: all at their defaults)'}
   documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
 {f"  watch/ecg/         each ECG recording's samples, by the key in daily.json: {len(p['waves'])}" + chr(10) if p.get('waves') else ''}{"  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export" + chr(10) if p.get('cycle') else ''}{f"  journal/photos/    the photos attached to journal entries: {len(p['photos'])}" + chr(10) if p.get('photos') else ''}{f"  insurance/         the photos of the insurance cards: {len(p['cards'])}" + chr(10) if p.get('cards') else ''}  uploads/           the files uploaded to import, as they were sent (zips unpacked): {len({u for u, _, _ in p['uploads']})} upload(s){'' if p.get('cycle') else chr(10) + "                     (an Apple Health export among them without its cycle records: they weren't ticked in" + (", nor an uploaded Sanguity export's cycle/cycle.json" if unticked else "") + ")"}

@@ -785,7 +785,7 @@ _WAVE = "ecg_wave"
 
 def _waves_apart(send, data):
     """In the child: data's watch summary's "ecg_waves" ({key: waveform}) sent a recording at a time, send((_WAVE, key,
-    ecg.pack(waveform))), and left as {} for in_child to fill again."""
+    ecg.packed(waveform))), and left as {} for in_child to fill again."""
     from .. import ecg
     watch = data.get("watch") if isinstance(data, dict) else None
     waves = watch.get("ecg_waves") if isinstance(watch, dict) else None
@@ -794,7 +794,7 @@ def _waves_apart(send, data):
     watch["ecg_waves"] = {}
     while waves:
         k, w = waves.popitem()   # (each let go of as it's sent)
-        send((_WAVE, k, ecg.pack(w)))
+        send((_WAVE, k, ecg.packed(w)))
 
 
 def as_text(send, target, args):

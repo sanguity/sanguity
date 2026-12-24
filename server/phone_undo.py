@@ -116,9 +116,18 @@ def _refs(db, table):
     return [(r[3], r[2], r[6]) for r in db.execute(f"PRAGMA foreign_key_list({table})").fetchall()]
 
 
+def _all(db, pid, table):
+    """(the query of the profile's rows of table, its values). Among its settings are the units the person looks at, which an
+    export can bring to a profile and which are the person's own (phone_move.py)."""
+    if table != "settings":
+        return f"SELECT * FROM {table} WHERE profile_id=?", (pid,)
+    from . import phone
+    return "SELECT * FROM settings WHERE (profile_id=? OR profile_id IS NULL AND user_id=? AND key='units')", (pid, phone.person_id(db))
+
+
 def rows(db, pid):
     """The rows as they are: {table: {id: row}}."""
-    return {t: {r["id"]: dict(r) for r in db.execute(f"SELECT * FROM {t} WHERE profile_id=?", (pid,))} for t in tables(db)}
+    return {t: {r["id"]: dict(r) for r in db.execute(*_all(db, pid, t))} for t in tables(db)}
 
 
 def _print(table, opened):
@@ -521,13 +530,14 @@ class _Plan:
     def _row(self, t, i, left):
         """The row import iid left as (i, left), while it's still so, each told once; else None, and what's there instead is the
         person's unless a later import accounts for it."""
-        r = self.db.execute(f"SELECT * FROM {t} WHERE id=? AND profile_id=?", (i, self.pid)).fetchone() if abs(i) < 2 ** 63 else None
+        query, args = _all(self.db, self.pid, t)
+        r = self.db.execute(f"{query} AND id=?", (*args, i)).fetchone() if abs(i) < 2 ** 63 else None
         now = readable(lambda: _of(t, r)) if r is not None else None
         if now == left:
             return dict(r)
         if self.one(t):   # (one put back where its id was another's by then)
             if t not in self._now:
-                self._now[t] = {readable(lambda x=x: _of(t, x)): dict(x) for x in self.db.execute(f"SELECT * FROM {t} WHERE profile_id=?", (self.pid,))}
+                self._now[t] = {readable(lambda x=x: _of(t, x)): dict(x) for x in self.db.execute(query, args)}
             if left in self._now[t]:
                 return self._now[t][left]
         if r is not None and (now is None or _damaged(t, r)):
@@ -769,6 +779,9 @@ def _put(db, pid, table, row, instead):
         db.execute(f"DELETE FROM {table} WHERE id=?", (instead,))
         row = {k: crypto.enc(v) if k in sealed and isinstance(v, str) else v for k, v in row.items() if k in columns}
         row["profile_id"] = pid
+        if table == "settings":
+            from . import phone
+            row["profile_id"], row["user_id"] = (None, phone.person_id(db)) if row.get("key") == "units" else (pid, None)
         if db.execute(f"SELECT 1 FROM {table} WHERE id=?", (row.get("id"),)).fetchone():
             del row["id"]
         for column, of, gone in _refs(db, table):

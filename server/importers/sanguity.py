@@ -10,9 +10,12 @@ saved (jobs._save, export.restore), each journal photo pointing at its file in t
 An export holds the records of every import of its profile, which load as one (#2041): two imports' lab days of a date
 become one (one_import.join), and where the records came from more than one, each keeps which ("imp", numbered here), as
 their keys are unique only within it (IMPORTS, importers.check).
+
+In phone mode an export's settings, watch data and home readings come with its records (phone_move.read).
 """
 import json, posixpath
 
+from .. import config
 from .common import Check, finite_json, load_json, NOT_FINITE, opened, under
 
 NAME = "sanguity"
@@ -124,7 +127,7 @@ def _left_out(files, base):
             own = load_json(files[rel], rel, **finite_json([0]))
         except (ValueError, RecursionError):   # (not read: there, so said; never what stops the records)
             own = {"?": None}
-    if isinstance(own, dict) and set(own) - {"_format"}:
+    if isinstance(own, dict) and set(own) - {"_format", "_display"}:
         person = own.get("person") if isinstance(own.get("person"), dict) else {}
         card = own.get("emergency") or person.get("bloodType") or person.get("contacts")
         out.append("settings (milestones and the like" + (", and its emergency card)" if card else ")"))
@@ -135,9 +138,9 @@ def parse(files):
     rel = _data_file(files)
     if not rel:
         raise ValueError("There's no data.json in this upload.")
-    left = [0]
+    left, spent = [0], [0]
     try:   # refused if it would take too much memory (#1186)
-        data = load_json(files[rel], rel, **finite_json(left))
+        data = load_json(files[rel], rel, spent, **finite_json(left))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"{rel} isn't readable JSON ({e.__class__.__name__}).") from None
     if left[0]:   # (#1217) NaN, Infinity or 1e999 (a payment's amount, say), which no browser's JSON.parse reads
@@ -195,7 +198,10 @@ def parse(files):
     if gone:
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
-    if _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
+    if config.PHONE:   # what an export holds besides comes too
+        from .. import phone_move
+        warnings += phone_move.read(files, base, data, spent, _exported(files, rel))
+    elif _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
         warnings.append(Check(f"This export's {out} aren't added by an upload. The command in the export's README.txt "
                               "brings them back; keep the zip until then."))
     if missing:

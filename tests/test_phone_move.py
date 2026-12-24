@@ -1,0 +1,658 @@
+#!/usr/bin/env python3
+"""A whole profile brought to the phone (server/phone_move.py): the Export everything zip of a self-hosted Sanguity, or of
+another phone, added in the app.
+
+- There and back: the records, settings, watch data, home readings, medications with their schedules and doses and the journal
+  are the same in the export made of it again, and in one loaded on a server.
+- The settings come only into a profile with nothing in it; any other keeps its own, and that's said.
+- An export for someone born on another day is asked about before anything else.
+- Whatever the settings and the watch data of a file hold, what can't be used costs itself alone and is said.
+- Undo takes the settings back too, but for what the person has changed since.
+- A server's export, and what its import page says of one, stay as they are, but for the units in settings.json.
+
+Fictional data only.
+
+  python3 tests/test_phone_move.py
+"""
+import contextlib, io, json, logging, os, shutil, sys, unittest, zipfile
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+
+import test_phone_mode as mode   # noqa: E402  (first: it points the app at a data folder of its own, in phone mode)
+
+ENV = dict(os.environ)
+import test_series as made   # noqa: E402  (its ten years; the app is phone mode's)
+os.environ.clear()
+os.environ.update(ENV)
+
+import test_phone_review as rev   # noqa: E402
+from test_phone_review import add, added, answer, new_profile, pressed, review, said, visit   # noqa: E402
+from test_phone_undo import SCRAP, everything   # noqa: E402
+
+from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, medications, phone,   # noqa: E402
+                    profiles as prof, records, settings, watch_store)
+
+inside = mode.inside
+README = {"README.txt": "Sanguity export: a fictional one\n"}
+UNITS = {"lab": "si", "weight": "kg", "temperature": "C", "height": "cm"}
+RANGE = {"lab": "Ferritin", "unit": "ng/mL", "sex": "any", "ageFrom": None, "ageTo": None, "low": 20, "high": 200}
+BORN = "1986-03-14"
+ABOUT = {"_format": settings.FORMAT, "_display": {"units": UNITS},
+         "person": {"birthDate": BORN, "sex": "male", "heights": [{"date": "2010-05-01", "cm": 181, "unit": "cm"}]},
+         "ranges": {"overrides": [RANGE, {**RANGE, "lab": "Zinc", "unit": "ug/dL"}, {**RANGE, "lab": "Glucose", "unit": "mg/dL"}]},
+         "labNicknames": {**settings.SETTINGS["labNicknames"].default, **{f"Quix{x}": f"Mine {x}" for x in "abcde"}},
+         "milestones": [{"date": "2024-01-02", "label": "Began (fictional)", "primary": True}]}
+WATCH = {"updated": "2026-11-20T07:00:00", "tz": "America/New_York", "last_payload": None,
+         "metrics": [{"key": "steps", "name": "Steps", "unit": "steps", "group": "Activity", "pts": [["2026-03-01", 4000], ["2026-03-02", 5000.5]]},
+                     {"key": "glucose_dist", "name": "CGM readings", "unit": "readings", "group": "Glucose", "pts": [["2026-03-01", [80, 1, 0, 2]]]}],
+         "exercise": [{"start": "2026-03-01T12:00:00+00:00", "end": "2026-03-01T12:30:00+00:00", "name": "walking", "kind": "walking", "minutes": 30,
+                       "hr": {"avg": 101.5, "max": 120, "hist": [[100, 60], [101, 1740]]}}],
+         "bp_readings": [["2026-03-01T12:53:00+00:00", 132, 78, None, "Fictional Cuff", "Health Connect"]],
+         "temp_readings": [["2026-03-01T13:36:00+00:00", 37.5, "Fictional Thermometer", "Health Connect"]],
+         "med_doses": [["2026-03-01T08:00:00-05:00", "Fictipril", "taken", 1, "tablet", "Health Auto Export"]]}
+OWN_STAY = "This profile's own settings stay as they are."
+
+
+def setUpModule():
+    rev.setUpModule()
+    logging.getLogger("sanguity").setLevel(logging.CRITICAL)   # failures are expected here
+    made.DB = dbm.connect()
+    made.UID = mode.person_id()
+
+
+def tearDownModule():
+    made.DB.close()
+    shutil.rmtree(made.TMP, True)
+    rev.tearDownModule()
+
+
+@contextlib.contextmanager
+def a_server():
+    """The app as it is self-hosted."""
+    with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch, read at call time
+        yield
+
+
+def exported(pid):
+    """Export everything of a profile: the zip."""
+    p = export.plan(made.DB, pid, reader=made.UID)
+    return b"".join(export.stream(p, "rosalind", uid=made.UID))
+
+
+def parts(blob):
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        return {n: z.read(n) for n in z.namelist()}
+
+
+def files_of(events=(), about=None, watch=None, files=None, **more):
+    """An export by hand, as its unpacked files."""
+    data = {"events": [visit(1, "Eye exam")] if events == () else list(events), "details": {}, "labs": [], "costs": [], **more}
+    text = lambda x: x if isinstance(x, (str, bytes)) else json.dumps(x)   # noqa: E731
+    return {**README, "data.json": json.dumps(data), **({} if about is None else {"settings.json": text(about)}),
+            **({} if watch is None else {"watch/daily.json": text(watch)}), **(files or {})}
+
+
+def own(pid):
+    """The profile's own settings, by key."""
+    return settings.stored(made.DB, "profile", pid)
+
+
+def units():
+    return settings.stored(made.DB, "user", uid=made.UID).get("units")
+
+
+def no_units():
+    with dbm.transaction(made.DB):
+        settings.clear(made.DB, ["units"], "user", uid=made.UID)
+
+
+def about_of(r):
+    """{what: value} of the review's group about the person, or None."""
+    (g,) = [g for g in r["groups"] if g["name"].startswith("About ")] or [None]
+    return g and {x["what"]: x["value"] for x in g["rows"]}
+
+
+def brought(pid, files):
+    """Added, with nothing to answer: (its review before, and once it's saved)."""
+    jid = added(pid, files)
+    r = review(pid, jid)
+    out = add(pid, jid)
+    assert out["state"] == "saved", out
+    return r, out
+
+
+def undone(pid, iid):
+    r = inside("POST", f"/api/profiles/{pid}/imports/{iid}/undo")
+    assert r.status_code == 200, r.body
+    return r.json()
+
+
+def scrubbed(x):
+    """x without what's another's on another install: ids, when something was kept, and by whom or from a file."""
+    if isinstance(x, dict):
+        return {k: scrubbed(v) for k, v in x.items() if k not in ("id", "imp", "via", "ver", "rev", "at", "by", "changed", "changed_by", "created", "built", "file", "filed", "src_fmt")}
+    return [scrubbed(v) for v in x] if isinstance(x, list) else x
+
+
+def compared(blob):
+    """What an export holds, as it must come back: {part: its entries as text, sorted}."""
+    files = parts(blob)
+    d, out = json.loads(files["data.json"]), {}
+    said_ = {e["id"]: f"{e['k']} {e['t']} {e['title']}" for e in d["events"]}
+    details = d.pop("details")
+    d.pop("imports", None)   # (each install's own list of what came in)
+
+    def detail(e):
+        x = details.get(str(e["id"]))
+        if not isinstance(x, dict):
+            return x
+        return {**x, **({"ids": sorted(said_[i] for i in x["ids"])} if "ids" in x else {}), **({"url": x["url"] and x["url"].rsplit("/", 1)[-1]} if "url" in x else {})}
+    d["events"] = [[e, detail(e)] for e in d["events"]]
+    d["labs"] = [[s.get("key"), s["name"], s["unit"], s.get("panel"), p]
+                 for s in d["labs"] for k in ("pts", "txt") for p in s.get(k) or []]
+    d["costs"] = [{**c, "of": said_.get(c["id"], c["id"])} for c in d["costs"]]
+    for k, v in d.items():
+        for part, x in (v.items() if isinstance(v, dict) else ((None, v),)):
+            out[f"{k} {part or ''}"] = sorted(json.dumps(scrubbed(y), sort_keys=True) for y in (x if isinstance(x, list) else [x]))
+    return {**out, "settings": json.loads(files["settings.json"]), "watch": json.loads(files.get("watch/daily.json") or "null")}
+
+
+def lived_in(pid):
+    """What a person has besides: settings of every kind, their own medication with its schedule and doses, a note."""
+    who = dict(phone.person(made.DB))
+    with dbm.transaction(made.DB):
+        for k, v in {"person.heights": [{"date": "2010-05-01", "cm": 166, "unit": "cm"}], "person.bloodType": "O+", "person.contacts": [{"name": "Lee Fictional", "relationship": "Friend", "phone": "555 0100"}],
+                     "labNicknames": {**settings.SETTINGS["labNicknames"].default, "Magnesium": "Mg (mine)"}, "milestones": ABOUT["milestones"], "overview.keyLabs": ["Ferritin"],
+                     "journal.groups": [{"name": "Migraine day", "symptoms": ["Headache", "Nausea"]}], "meds.refillLead": 10}.items():
+            settings.put(made.DB, k, v, "profile", pid)
+        key = medications.add_own(made.DB, pid, who, {"name": "Fictinol 5 mg", "start": "2026-01-05"})
+        key = key if isinstance(key, str) else next(m["key"] for m in medications.whole(made.DB, pid)[0] if m["name"] == "Fictinol 5 mg")
+        med_reminders.add(made.DB, pid, who, {"name": "Fictinol 5 mg", "med": key, "from": "2026-01-05", "times": ["08:00"]})
+        med_log.add(made.DB, pid, who, med_log.check(made.DB, pid, key, "2026-03-08T09:00", "taken", today=clock.today()))
+        journal.add(made.DB, pid, who, {"kind": "note", "t": "2026-03-03T10:00", "note": "Slept well (fictional)"})
+
+
+class ThereAndBack(unittest.TestCase):
+    maxDiff = 3000
+
+    def the_same(self, a, b, but=()):
+        a, b = compared(a), compared(b)
+        self.assertEqual(sorted(a), sorted(b))
+        for part in a:
+            if part not in but and a[part] != b[part]:
+                if isinstance(a[part], list):
+                    self.fail((part, len(a[part]), len(b[part]), [x[:700] for x in a[part] if x not in b[part]][:2], [x[:700] for x in b[part] if x not in a[part]][:2]))
+                self.assertEqual(a[part], b[part], part)
+        return a
+
+    def test_there_and_back(self):
+        """Ten years from a server, on the phone and back on a server."""
+        no_units()
+        with a_server():
+            src = made.ten_years()
+            with open(os.path.join(made.TMP, "ten-years", "watch", "daily.json"), encoding="utf-8") as f:
+                watch = json.load(f)
+            with dbm.transaction(made.DB):
+                watch_store.save_import(made.DB, src, {**watch, "med_doses": WATCH["med_doses"]})
+            lived_in(src)
+            made.put(units=UNITS)
+            blob = exported(src)
+        self.assertEqual(json.loads(parts(blob)["settings.json"])["_display"], {"units": UNITS})
+        no_units()   # (the phone's own person has chosen none)
+        pid = new_profile()
+        jid = added(pid, {"export.zip": blob})
+        r = review(pid, jid)
+        self.assertEqual([a for a in r["asks"] if a["must"]], [])
+        got = about_of(r)
+        self.assertEqual((got["Birth date"], got["Sex"], got["Blood type"], got["Height"]), ("15 June 1960", "Female", "O+", "1"), got)
+        self.assertEqual(int(got["Own ranges"]), len(own(src)["ranges.overrides"]))
+        self.assertFalse([x for x in said(r) if "aren't added" in x or "left out" in x and "watch" in x], said(r))
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        self.assertEqual(units(), UNITS)
+        back = exported(pid)
+        a = self.the_same(blob, back)
+        self.assertGreater(len(a["events "]), 1000)
+        self.assertGreater(len(a["watch"]["metrics"]), 30)
+        self.assertTrue(a["medEntries "] and a["doses "] and a["reminders "] and a["journal "])
+        with a_server():
+            to = prof.create_profile(made.DB, "Loaded (fictional)", owner_id=made.UID)
+            path = os.path.join(made.TMP, "back.zip")
+            with open(path, "wb") as f:
+                f.write(back)
+            export.import_archive(made.DB, to, path)
+            self.the_same(back, exported(to))
+
+    def test_an_export_from_before(self):
+        """0.3.7's settings.json says nothing of units; one from before version 30 has the birth date's old name; one older
+        still has its milestones among the records."""
+        no_units()
+        pid = new_profile()
+        r, _ = brought(pid, files_of(about={k: v for k, v in ABOUT.items() if k != "_display"}, watch=WATCH))
+        self.assertNotIn("Units", about_of(r))
+        self.assertIsNone(units())
+        self.assertEqual(own(pid)["person.birthDate"], BORN)
+        pid = new_profile()
+        brought(pid, files_of(about={"_format": "sanguity-settings/2", "ranges": {"birthDate": BORN, "sex": "female"}},
+                              milestones=[{"date": "2020-02-03", "label": "Old (fictional)"}]))
+        have = own(pid)
+        self.assertEqual((have["person.birthDate"], have["person.sex"], have["milestones"]), (BORN, "female", [{"date": "2020-02-03", "label": "Old (fictional)"}]))
+
+    def test_the_samples_of_its_recordings_come_too(self):
+        key = "ecg:0123456789abcdef"
+        wave = {"key": key, "rate": 512, "unit": "µV", "lead": "Lead I", "samples": [1, 2.5, -3] * 100}
+        heard = {"key": key, "type": "ecg", "start": "2026-03-01T14:00:00+00:00", "classification": "Sinus Rhythm", "rate": 512, "samples": 300, "unit": "µV", "wave": True}
+        pid = new_profile()
+        brought(pid, files_of(watch={**WATCH, "ecg": [heard]}, files={"watch/ecg/0123456789abcdef.json": json.dumps(wave), "watch/ecg/ffffffffffffffff.json": "{}"}))
+        self.assertEqual(watch_store.wave(made.DB, pid, "0123456789abcdef"), wave)
+        self.assertEqual(json.loads(parts(exported(pid))["watch/ecg/0123456789abcdef.json"]), wave)
+        for bad in ({**wave, "samples": ["1"] * 9}, {**wave, "key": "ecg:ffffffffffffffff"}, [], "[" * 100_000):
+            pid = new_profile()
+            r, _ = brought(pid, files_of(watch={**WATCH, "ecg": [heard]}, files={"watch/ecg/0123456789abcdef.json": bad if isinstance(bad, str) else json.dumps(bad)}))
+            self.assertIn("The recording of 1 ECG in this export couldn't be read, so it's left out.", said(r))
+            self.assertIsNone(watch_store.wave(made.DB, pid, "0123456789abcdef"))
+
+
+class Whose(unittest.TestCase):
+    maxDiff = 3000
+
+    def setUp(self):
+        no_units()
+
+    def test_what_the_review_says(self):
+        pid = new_profile()
+        with dbm.transaction(made.DB):
+            made.DB.execute("UPDATE profiles SET name='Ben' WHERE id=?", (pid,))
+        r, out = brought(pid, files_of(about=ABOUT, watch=WATCH))
+        self.assertEqual(r["groups"][0], {"name": "About Ben", "n": 7, "more": 0, "rows": [
+            {"what": what, "value": value, "day": None, "ahead": False} for what, value in (
+                ("Birth date", "14 March 1986"), ("Sex", "Male"), ("Height", "1"), ("Own ranges", "3"), ("Lab names", "5"), ("Milestones", "1"),
+                ("Units", "mmol/L, g/L (SI), kg, °C, cm"))]})
+        self.assertNotIn(OWN_STAY, said(r))
+        self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))
+        self.assertIn("Also from this export: birth date, sex, 1 height, 3 own ranges, 5 lab names, 1 milestone, units and 1 dose a phone or watch logged.", said(out))
+        want = settings.from_file(ABOUT)
+        self.assertEqual({k: own(pid).get(k) for k in want}, want)
+        self.assertEqual(units(), UNITS)
+        self.assertEqual(watch_store.load(made.DB, pid), WATCH)
+        self.assertEqual(r["button"], "Add 3 records", r)   # (its visit and home readings; the days of steps and the workout are said to have no screen yet)
+
+    def test_only_settings(self):
+        """An export with no records: there's something to add all the same."""
+        pid = new_profile()
+        r, out = brought(pid, files_of(events=[], about=ABOUT))
+        self.assertEqual((r["headline"], r["button"], r["can_add"]), ("More from your export", "Add these", True))
+        self.assertEqual(own(pid)["person.birthDate"], BORN)
+        undone(pid, out["import"])
+        self.assertEqual(own(pid), {})
+
+    def test_one_with_records_keeps_its_own(self):
+        pid = new_profile()
+        brought(pid, files_of(events=[visit(9, "Here already")]))
+        r, _ = brought(pid, files_of(about=ABOUT, watch=WATCH))
+        self.assertIsNone(about_of(r))
+        self.assertIn(OWN_STAY, said(r))
+        self.assertIn("1 dose a phone or watch logged isn't added: this profile has records of its own.", said(r))
+        self.assertEqual((own(pid), units()), ({}, None))
+        have = watch_store.load(made.DB, pid)
+        self.assertEqual((have["bp_readings"], have.get("med_doses")), (WATCH["bp_readings"], None))
+        r, _ = brought(pid, files_of(events=[visit(3, "Another")]))   # (an export with none says nothing of them)
+        self.assertNotIn(OWN_STAY, said(r))
+
+    def test_what_makes_it_the_persons(self):
+        """One result typed in, a line of a schedule, a scan, a note, a setting they chose: each is something of their own."""
+        who = phone.session(made.DB)
+
+        def do(fn):
+            def one(pid):
+                with dbm.transaction(made.DB):
+                    fn(pid)
+            return one
+
+        def typed(pid):
+            body = {"kind": "labs", "day": "2026-11-18", "rows": [{"test": "Hemoglobin", "value": "13.4", "unit": "g/dL"}]}
+            mark = inside("POST", f"/api/profiles/{pid}/phone/type", body).json()["mark"]
+            self.assertEqual(inside("POST", f"/api/profiles/{pid}/phone/type", {**body, "save": True, "mark": mark}).status_code, 201)
+
+        def field(key, value):
+            return lambda pid: self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": key, "value": value}).status_code, 200)
+        for name, does in {
+                "typed": typed, "schedule": do(lambda pid: med_reminders.add(made.DB, pid, who, {"text": "Made up", "from": "2026-01-01", "times": ["08:00"]})),
+                "note": do(lambda pid: journal.add(made.DB, pid, who, {"kind": "note", "t": "2026-03-03T10:00", "note": "Slept"})),
+                "own medication": do(lambda pid: medications.add_own(made.DB, pid, who, {"name": "Zinc", "start": "2026-01-05"})),
+                "document": do(lambda pid: made.DB.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?,?,?,'pdf')", (f"doc{pid}", pid, crypto.enc("/nowhere")))),
+                "sex": field("sex", "female"), "damaged": do(lambda pid: made.DB.execute(
+                    "INSERT INTO settings(key, profile_id, sealed, changed) VALUES('person.sex', ?, ?, 1)", (pid, SCRAP)))}.items():
+            with self.subTest(name):
+                pid = new_profile()
+                does(pid)
+                was = own(pid)
+                r, _ = brought(pid, files_of(about=ABOUT))
+                self.assertEqual((about_of(r), OWN_STAY in said(r)), (None, True), said(r))
+                self.assertEqual((own(pid), units()), (was, None))
+        pid = new_profile()   # one that's taken back to what every profile has is no choice of theirs
+        field("sex", "female")(pid)
+        field("sex", "")(pid)
+        brought(pid, files_of(about=ABOUT))
+        self.assertEqual(own(pid)["person.sex"], "male")
+
+    def test_the_review_is_of_the_profile_as_it_is(self):
+        """A birth date typed while the review waits: what it said isn't what's saved."""
+        pid = new_profile()
+        jid = added(pid, files_of(about=ABOUT))
+        r = review(pid, jid)
+        self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "birthDate", "value": BORN}).status_code, 200)
+        self.assertEqual(pressed(pid, jid, r["mark"]).status_code, 409)
+        self.assertIn(OWN_STAY, said(review(pid, jid)))
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        self.assertEqual(own(pid), {"person.birthDate": BORN})
+
+    def test_units_chosen_here_stay(self):
+        made.put(units={"weight": "lb"})
+        had = units()
+        pid = new_profile()
+        r, _ = brought(pid, files_of(about=ABOUT))
+        self.assertNotIn("Units", about_of(r))
+        self.assertIn("The units you chose on this phone stay.", said(r))
+        self.assertEqual(units(), had)
+
+    def test_someone_born_on_another_day(self):
+        """Asked first, and alone: which of the two is right, or that it's someone else."""
+        lab = {"name": "HGB x", "unit": "g/dL", "key": "x:l", "pts": [["2026-02-14T10:00:00", 13, 12, 16, "", "13"]]}
+        more = {"labs": [lab, {**lab, "name": "Hemoglobin", "key": "x:m", "unit": "g/L", "pts": [["2026-02-15T10:00:00", 130, 120, 160, "", "130"]]}]}
+
+        def asked(born="2015-05-02", about=ABOUT):
+            pid = new_profile()
+            made.bring(pid, [made.lab("Hemoglobin", "g/dL", [["2025-02-14T10:00:00", 13.1, 12, 16, "", "13.1"]])])
+            with dbm.transaction(made.DB):
+                settings.put(made.DB, "person.birthDate", born, "profile", pid)
+            jid = added(pid, files_of(about=about, **more))
+            return pid, jid, review(pid, jid)
+        pid, jid, r = asked()
+        (q,) = r["asks"]
+        self.assertEqual((q["said"], q["must"], q["picked"], r["can_add"]), ("This export is for someone born 14 March 1986. This profile says 2 May 2015.", True, None, False))
+        self.assertEqual([o["said"] for o in q["options"]], ["The same person, born 2 May 2015", "The same person, born 14 March 1986", "Someone else"])
+        self.assertTrue(all(o["own"] for o in q["options"]))
+        self.assertEqual(pressed(pid, jid).status_code, 409)
+        keep, use, other = (o["value"] for o in q["options"])
+        answer(pid, jid, {q["id"]: other})
+        r = review(pid, jid)
+        self.assertEqual((r["can_add"], len(r["asks"]), r["said"]), (False, 1, "Then this isn't added here. Open the profile it's for, or make one, and add it there."))
+        self.assertEqual(pressed(pid, jid).status_code, 409)
+        answer(pid, jid, {q["id"]: keep})
+        self.assertTrue(review(pid, jid)["can_add"])
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        self.assertEqual(own(pid), {"person.birthDate": "2015-05-02"})
+        pid, jid, r = asked()
+        answer(pid, jid, {"born": use})
+        out = add(pid, jid)
+        self.assertEqual(own(pid), {"person.birthDate": BORN})
+        undone(pid, out["import"])
+        self.assertEqual(own(pid), {"person.birthDate": "2015-05-02"})
+        self.assertEqual([a for a in asked(BORN)[2]["asks"] if a["id"] == "born"], [])
+        self.assertEqual([a for a in asked(about={**ABOUT, "person": {"birthDate": "14/3/1986"}})[2]["asks"] if a["id"] == "born"], [])
+        pid = new_profile()   # what's here can't be so with the export's day: it isn't offered
+        with dbm.transaction(made.DB):
+            settings.put(made.DB, "person.birthDate", "1950-01-01", "profile", pid)
+            settings.put(made.DB, "person.heights", [{"date": "1970-01-01", "cm": 170}], "profile", pid)
+        r = review(pid, added(pid, files_of(about=ABOUT)))
+        self.assertEqual([o["said"] for o in r["asks"][0]["options"]], ["The same person, born 1 January 1950", "Someone else"])
+
+    def test_nothing_else_is_asked_first(self):
+        """With another question open, it isn't there until this one is answered."""
+        pid = new_profile()
+        made.bring(pid, [made.lab("Quixotin", "ng/mL", [["2025-02-14T10:00:00", 13.1, 12, 16, "", "13.1"]])])
+        with dbm.transaction(made.DB):
+            settings.put(made.DB, "person.birthDate", "2015-05-02", "profile", pid)
+        labs = [{"name": "Quixotin", "unit": "furlong", "key": "x:l", "pts": [["2026-02-14T10:00:00", 13, 12, 16, "", "13"]]}]
+        jid = added(pid, files_of(about=ABOUT, labs=labs))
+        r = review(pid, jid)
+        self.assertEqual([a["id"] for a in r["asks"]], ["born"])
+        answer(pid, jid, {"born": r["asks"][0]["options"][0]["value"]})
+        self.assertEqual([a["id"] for a in review(pid, jid)["asks"]][:2], ["born", "unit:0"])
+
+
+class Hostile(unittest.TestCase):
+    """The file is anyone's: what isn't right costs itself, is said, and stops nothing else."""
+    maxDiff = 3000
+    UNREAD = "This export's settings couldn't be read, so they're left out."
+
+    def setUp(self):
+        no_units()
+
+    def test_settings_that_cant_be_read(self):
+        for name, text in {"100 MB": b'{"labNicknames": {"a": "' + b"x" * (100 << 20) + b'"}}', "nested": "[" * 200_000, "a deep one": '{"a":' * 60 + "1" + "}" * 60,
+                           "not JSON": "{", "not text": b"\xff\xfe\x00", "a list": "[1, 2]", "many": json.dumps({f"k{i}": 1 for i in range(70_000)}), "no object": '"x"'}.items():
+            with self.subTest(name):
+                pid = new_profile()
+                r, _ = brought(pid, files_of(about=text, watch=WATCH))
+                self.assertIn(self.UNREAD, said(r))
+                self.assertEqual((about_of(r), own(pid)), (None, {}))
+                self.assertEqual(watch_store.load(made.DB, pid), WATCH)
+                self.assertEqual(len(json.loads(records.page(made.DB, pid)[0])["events"]), 1)
+
+    def test_one_that_isnt_right_costs_itself(self):
+        bad = {**ABOUT, "person": {**ABOUT["person"], "sex": 7, "maxHr": "180", "bloodType": ["O+"], "nickname": "x"}, "meds": {"refillLead": "7"}, "theme": "dark", "__proto__": {"a": 1},
+               "milestones": [{"date": ["2024"], "label": {}}], "tabs": {"order": [[]], "hidden": 3}, "overview": {"keyLabs": [{"a": []}], "homeTiles": 1e999}, "made\nup": 1,
+               "_display": {"units": {"lab": "furlong"}, "dates.timeZone": "Asia/Tokyo"}}
+        pid = new_profile()
+        r, _ = brought(pid, files_of(about=json.dumps(bad)))
+        self.assertEqual(about_of(r), {"Birth date": "14 March 1986", "Height": "1", "Own ranges": "3", "Lab names": "5"})
+        told = " ".join(said(r))
+        self.assertIn("These of the export's settings aren't as Sanguity has them, so they're left out: ", told)
+        for x in ("sex", "maximum heart rate", "blood type", "milestones", "units", "“Tabs”", "“Key labs”"):
+            self.assertIn(x, told)
+        self.assertIn("5 more of its settings aren't ones this app takes, so they're left out.", told)
+        self.assertNotIn("furlong", told)
+        self.assertEqual(sorted(own(pid)), ["labNicknames", "person.birthDate", "person.heights", "ranges.overrides"])
+        self.assertIsNone(units())
+        self.assertEqual(settings.stored(made.DB, "user", uid=made.UID)["dates.timeZone"], "America/Chicago")
+
+    def test_every_setting_with_every_kind_of_thing(self):
+        from server import phone_move
+        odd = [None, True, 5, -1, 1e308, "x", "", "9" * 400, [], {}, [[]], [None], [{}], [[[[1]]]], {"a": {}}, {"": None}, [{"date": 5, "lab": [], "name": {}, "match": 3, "key": []}],
+               {"sections": [], "a": [1], "bp": "x"}, "\ud800", {"\ud800": "\ud800"}]
+        for k in [k for k, s in settings.SETTINGS.items() if s.scope == "profile"]:
+            for v in odd:
+                with self.subTest(key=k, v=v):
+                    got = phone_move.cleaned({"settings": {"_format": settings.FORMAT, **settings.nest({k: v})}})
+                    self.assertLessEqual(set(got["values"]), {k})
+                    self.assertTrue(got["values"] or got["left"], got)
+                    json.dumps(got, allow_nan=False)
+        for v in odd:
+            phone_move.cleaned({"settings": v})
+            phone_move.cleaned({"settings": {"_display": v}})
+            phone_move.cleaned({"settings": {"_display": {"units": v}}})
+
+    def test_two_that_cant_both_be_so(self):
+        """A height from before the birth date, a due date years after it: they go, the birth date stays."""
+        about = {**ABOUT, "person": {"birthDate": BORN, "sex": "male", "heights": [{"date": "1980-01-01", "cm": 100}], "dueDate": "1999-01-01"}}
+        pid = new_profile()
+        r, _ = brought(pid, files_of(about=about))
+        have = own(pid)
+        self.assertEqual((have["person.birthDate"], "person.heights" in have, "person.dueDate" in have), (BORN, False, False))
+        self.assertIn("These of the export's settings aren't as Sanguity has them, so they're left out: heights and due date.", said(r))
+
+    def test_watch_data_that_cant_be_read(self):
+        for name, text in {"nested": "[" * 200_000, "not JSON": "{", "a list": "[]", "too much": b'{"metrics": [' + b"[]," * (24 << 20) + b"[]]}"}.items():
+            with self.subTest(name):
+                pid = new_profile()
+                r, _ = brought(pid, files_of(about=ABOUT, watch=text))
+                self.assertIn("This export's watch data and home readings couldn't be read, so they're left out.", said(r))
+                self.assertIsNone(watch_store.load(made.DB, pid))
+                self.assertEqual(own(pid)["person.birthDate"], BORN)
+
+    def test_an_odd_entry_costs_itself(self):
+        odd = {**WATCH, "tz": ["x"], "made up": {"a": [1]}, "metrics": [*WATCH["metrics"], "x", {"key": 5, "pts": []}, {"key": "hr", "name": {}, "pts": []},
+                                                                       {"key": "weight", "name": "Weight", "unit": "lb", "group": "Body", "pts": [["2026-03-01", 150], ["soon", 1], ["2026-03-02", "x"], [], 7, ["2026-03-03", {"a": 1}]]}],
+               "exercise": [*WATCH["exercise"], {"start": 5}, {"start": "2026-03-01T12:00:00+00:00", "minutes": "x"}, None], "bp_readings": [*WATCH["bp_readings"], ["2026-03-01T12:53", "x", {}], {}],
+               "temp_readings": {"a": 1}, "ecg": [{"key": "x"}, 5], "heights": [["2026-03-01", 170, "Cuff", "cm"], [5, 5]],
+               "med_doses": [*WATCH["med_doses"], ["2099-01-01T08:00:00Z", "Later", "taken"], ["soon", "x", "taken"], ["2026-03-01T08:00:00Z", {}, "eaten"]],
+               "cycle": [{"a": 1}], "ecg_waves": {"x": 1}}
+        pid = new_profile()
+        r, _ = brought(pid, files_of(watch=odd))
+        self.assertIn("22 entries of this export's watch data and home readings aren't as Sanguity has them, so they're left out.", said(r))
+        have = watch_store.load(made.DB, pid)
+        self.assertEqual({k: have.get(k) for k in ("exercise", "bp_readings", "med_doses", "heights")}, {**{k: WATCH[k] for k in ("exercise", "bp_readings", "med_doses")}, "heights": [["2026-03-01", 170, "Cuff", "cm"]]})
+        self.assertEqual([(m["key"], m["pts"]) for m in have["metrics"]], [*((m["key"], m["pts"]) for m in WATCH["metrics"]), ("weight", [["2026-03-01", 150]])])
+        self.assertFalse({"cycle", "ecg_waves", "made up", "tz"} & set(have))
+
+    def test_what_data_json_names_itself(self):
+        """Settings and watch data are read from their own files, and settings of an export alone."""
+        pid = new_profile()
+        files = files_of(about={**ABOUT, "person": {"sex": "male"}}, settings={"person": {"sex": "female"}})
+        brought(pid, {**files, "data.json": json.dumps({**json.loads(files["data.json"]), "watch": WATCH})})
+        self.assertEqual((own(pid)["person.sex"], watch_store.load(made.DB, pid)), ("male", None))
+        no_units()
+        pid = new_profile()
+        files = files_of(settings=ABOUT, about=ABOUT)
+        del files["README.txt"]
+        r, _ = brought(pid, files)
+        self.assertEqual((about_of(r), own(pid), units()), (None, {}, None))
+
+    def test_the_pages_are_built_of_it(self):
+        """Values at the ends of what's taken, and none at all: every page answers."""
+        ends = {**WATCH, "metrics": [{"key": k, "name": "", "unit": None, "group": "", "pts": [["1900-01-01", v], ["2026-11-19", -v], ["2199-12-31", [v] * 1000], ["2026-11-20", []]]}
+                                     for k in ("steps", "weight", "bp_sys", "bp_dia", "body_temp", "sleep_h", "hr_rest", "glucose_dist", "glucose_avg", "glucose_hourly") for v in (1e308,)],
+                "exercise": [{"start": "1900-01-01", "minutes": -1e308, "name": None, "hr": {}}, {"start": "2199-12-31T23:59:59+14:00", "name": "", "hr": {"hist": [[-1, 1e308]], "avg": None}}],
+                "bp_readings": [["2199-12-31T23:59:59-12:00", 1e308, -1, None], ["1900-01-01T00:00:00+14:00", 0, 0]], "temp_readings": [["2026-11-20", 1e308]], "spo2_readings": [["2026-11-20", -5]],
+                "glucose_readings": [["2026-11-20T08:00", 1e308, "", "", "x"]], "heights": [["2026-11-20", 1e308]], "ecg": [{"key": "ecg:" + "0" * 16, "type": "ecg", "start": "1900-01-01", "rate": -1}],
+                "tz": "Nowhere/None", "updated": "x"}
+        pid = new_profile()
+        brought(pid, files_of(about=ABOUT, watch=ends))
+        for page in ("overview", "timeline", "labs", "medications", "documents", "changes", "also", "profile"):
+            with self.subTest(page):
+                self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/{page}").status_code, 200)
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/imports").status_code, 200)
+        self.assertTrue(exported(pid))
+
+    def test_what_a_reader_says_is_checked_again(self):
+        """A reader that a file took over can say anything: watch data an honest one never gives is refused."""
+        real = importers.in_child
+        for watch in ({"metrics": ["x"]}, {"metrics": [], "bp_readings": [[{}]]}, {"metrics": [], "med_doses": [["2026-03-01T08:00:00Z", {}, "eaten"]]}):
+            def lies(*a, watch=watch, **kw):
+                out = real(*a, **kw)
+                out["data"]["watch"] = watch
+                return out
+            pid = new_profile()
+            with mock.patch.object(importers, "in_child", lies):   # weakened: the real one runs, its answer changed as a taken-over reader's would be
+                r = review(pid, added(pid, files_of(watch=WATCH)))
+            self.assertEqual((r["state"], r["can_add"]), ("failed", False))
+
+    def test_nothing_of_it_is_logged(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            brought(new_profile(), files_of(about={**ABOUT, "Zebrafish": 1, "person": {"sex": "Zebrafish", "birthDate": "Zebrafish"}, "milestones": [{"date": "Zebrafish"}]}, watch={**WATCH, "Zebrafish": []}))
+        self.assertNotIn("Zebrafish", out.getvalue())
+
+
+class Undo(unittest.TestCase):
+    maxDiff = 3000
+
+    def setUp(self):
+        no_units()
+
+    def test_it_all_goes(self):
+        pid = new_profile()
+        was = everything(pid)
+        _, out = brought(pid, files_of(about=ABOUT, watch=WATCH))
+        self.assertNotEqual(everything(pid)["settings"], was["settings"])
+        self.assertIsNone(out["stays"])
+        self.assertIsNone(undone(pid, out["import"]).get("note"))
+        now = everything(pid)
+        self.assertEqual({k: now[k] for k in ("settings", "files", "served")}, {k: was[k] for k in ("settings", "files", "served")})
+        self.assertIsNone(units())
+        r, _ = brought(pid, files_of(about=ABOUT))   # and it's a profile with nothing in it again
+        self.assertEqual(about_of(r)["Birth date"], "14 March 1986")
+
+    def test_its_recordings_go(self):
+        key = "ecg:0123456789abcdef"
+        wave = {"key": key, "rate": 512, "unit": "µV", "samples": [1, 2, 3]}
+        pid = new_profile()
+        was = everything(pid)["files"]
+        _, out = brought(pid, files_of(watch={**WATCH, "ecg": [{"key": key, "type": "ecg", "start": "2026-03-01T14:00:00+00:00", "wave": True}]},
+                                       files={"watch/ecg/0123456789abcdef.json": json.dumps(wave)}))
+        self.assertIsNotNone(watch_store.wave(made.DB, pid, "0123456789abcdef"))
+        undone(pid, out["import"])
+        self.assertEqual(everything(pid)["files"], was)
+
+    def test_what_was_changed_since_stays(self):
+        pid = new_profile()
+        _, out = brought(pid, files_of(about=ABOUT))
+        clock.start("2026-12-24T18:05:00+00:00")
+        self.addCleanup(clock.start, rev.NOW)
+        for key, value in (("sex", "female"), ("units.weight", "lb")):
+            self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": key, "value": value}).status_code, 200)
+        self.assertEqual(review(pid, self.job_of(out["import"]))["stays"], "You changed or used part of what this import brought, and that stays: 2 settings.")
+        self.assertIn("that stays: 2 settings", undone(pid, out["import"])["note"])
+        self.assertEqual((own(pid), units()), ({"person.sex": "female"}, {**UNITS, "weight": "lb"}))
+
+    def job_of(self, iid):
+        return made.DB.execute("SELECT id FROM jobs WHERE import_id=?", (iid,)).fetchone()[0]
+
+    def test_a_damaged_one_beside_it(self):
+        """A setting that can't be read any more costs only itself, in the undo and in an export added after."""
+        pid = new_profile()
+        _, out = brought(pid, files_of(about=ABOUT))
+        with dbm.transaction(made.DB):
+            made.DB.execute("UPDATE settings SET sealed=? WHERE profile_id=? AND key='person.sex'", (SCRAP, pid))
+        self.assertIn("1 setting", review(pid, self.job_of(out["import"]))["stays"])
+        undone(pid, out["import"])
+        self.assertEqual((own(pid), units()), ({}, None))
+        self.assertEqual(made.DB.execute("SELECT COUNT(*) FROM settings WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+
+    def test_two_exports_undone_in_any_order(self):
+        for first in (0, 1):
+            with self.subTest(first=first):
+                no_units()
+                pid = new_profile()
+                ids = []
+                for i in range(2):
+                    jid = added(pid, files_of(events=[visit(i + 1, f"Visit {i}")], about={**ABOUT, "person": {"birthDate": f"1986-03-1{i}"}}))
+                    if i:
+                        answer(pid, jid, {"born": review(pid, jid)["asks"][0]["options"][1]["value"]})
+                    ids.append(add(pid, jid)["import"])
+                self.assertEqual(own(pid)["person.birthDate"], "1986-03-11")
+                undone(pid, ids[first])
+                self.assertEqual(own(pid)["person.birthDate"], "1986-03-10" if first else "1986-03-11")
+                undone(pid, ids[1 - first])
+                self.assertEqual((own(pid), units()), ({}, None))
+
+
+class Server(unittest.TestCase):
+    """The app as it's self-hosted: as it was, but for the units in an export's settings.json."""
+    def test_an_export_says_the_units(self):
+        with a_server():
+            pid = prof.create_profile(made.DB, "On a server (fictional)", owner_id=made.UID)
+            made.bring(pid, made.CLINIC)
+            for have, want in ((None, None), ({p: "reported" for p in UNITS}, None), (UNITS, {"units": UNITS})):
+                no_units()
+                if have:
+                    made.put(units=have)
+                files = parts(exported(pid))
+                got = json.loads(files["settings.json"])
+                self.assertEqual((got.get("_display"), got["_format"], set(got) - {"_display"}), (want, settings.FORMAT, {"_format"}))
+                self.assertIn("settings.json     the profile's settings (none set: all at their defaults)", files["README.txt"].decode())
+            self.assertEqual(settings.from_file(got), {})
+
+    def test_an_upload_says_and_adds_what_it_did(self):
+        from server.importers import sanguity
+        folder = os.path.join(made.TMP, "by-hand")
+        for about, watch, want in ((ABOUT, WATCH, "watch and phone data and home readings (steps, sleep, blood pressure and the like) and its settings (milestones and the like)"),
+                                   ({"_format": settings.FORMAT, "_display": {"units": UNITS}}, None, None)):
+            shutil.rmtree(folder, True)
+            paths = {}
+            for n, raw in files_of(about=about, watch=watch).items():
+                paths[n] = os.path.join(folder, n)
+                os.makedirs(os.path.dirname(paths[n]), exist_ok=True)
+                with open(paths[n], "w", encoding="utf-8") as f:
+                    f.write(raw)
+            with a_server():
+                got = sanguity.parse(paths)
+            self.assertFalse({"watch", "settings"} & set(got["data"]))
+            self.assertEqual(got["warnings"], [f"This export's {want} aren't added by an upload. The command in the export's README.txt brings them back; keep the zip until then."] if want else [])
+
+
+if __name__ == "__main__":
+    unittest.main()
