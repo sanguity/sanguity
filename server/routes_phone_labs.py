@@ -3,7 +3,7 @@ what a value is. Asked as the built-in person (phone.session), let through by ro
 the profile.
 
   GET /api/profiles/{pid}/phone/labs?show=all|outside|since   {"counts": {all, outside, since}, "said": how many are outside
-             their range and how many have none, sentences, or null, "none_said": why nothing is
+             their range and how many have nothing to judge by, sentences, or null, "none_said": why nothing is
              listed, or null, "looked": the day they last left Labs or null, "newest": the newest import there is,
              "groups": [{"name": its panel, null where there's one alone,
              "labs": [{id, key, name, value, also, change_said, change_since, age_said, old, new}]}], "next"};
@@ -20,9 +20,13 @@ the profile.
              here any more, with a sentence
 
 id: a row's own, no other row's in the list. key opens its page; two rows can have one key (series.find).
-value: the latest up to today, in numbers or words. beside: where the latest number and later words (or words at its time)
-both say something, the one that doesn't lead; show both. ahead_said: "Dated ahead" for a result dated after today.
-also: the other results at the same time as value. change_since: the day of the result that change is from.
+value: the latest up to today, in numbers or words (phone_labs.py says which of one day). beside: another of that day, the
+flagged one where value isn't, else words beside a number and a number beside words, else the next latest, null where it's
+in "also"; with nothing else that day, the earlier number beside words; show both. In the list, words that lead have a row of
+their own, and flagged words beside a flagged number.
+ahead_said: "Dated ahead" for a result dated after today.
+also: the other results at the same time as value. change_since: the day of the result that change is from, one of the same
+day only where it's known to be before.
 count: the results in the span; drawn_said: "Shows 180 of its 700 results." where points has fewer, else null.
 span: the one asked for; with none, 2y, or all where 2y doesn't hold the latest number.
 from, to, t: ms since 1970, as on the web page's axis. low, high: the ends of the value axis; levels its round numbers.
