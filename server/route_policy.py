@@ -384,6 +384,9 @@ PHONE: dict[Route, Verdict] = {
     # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
     ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
     ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
+    # Medications and today's doses (phone_meds.py)
+    ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/doses"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"): ALLOW,
 }
 
 

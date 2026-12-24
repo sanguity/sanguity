@@ -682,19 +682,19 @@ os.fsync, os.open, fcntl.fcntl = fsync, opened, full
     def test_the_app_starts_again_in_the_same_process(self):   # nothing it knew of the other data is used, or kept
         home = phone_like("same-process", THEIRS)
         said = run(home, f"""
-from server import look, records, settings
+from server import look, once, records, settings
 with engine([{B!r}]) as db:
     phone_backup.make(db)
     records.page(db, 1)
-    look._cache[1] = settings._vw_kept[1] = 1
+    look._cache[1] = settings._vw_kept[1] = once._done["a dose logged"] = 1
     out["before"] = [len(records._cache), phone_backup._offered is not None]
 """ + restoring(home, then="""
 phone_backup.before_start(keys)
-out["after"] = [len(x) for x in (records._cache, look._cache, settings._vw_kept)] + [phone_backup._offered]
+out["after"] = [len(x) for x in (records._cache, look._cache, settings._vw_kept, once._done)] + [phone_backup._offered]
 with engine() as db:
     out["name"] = db.execute("SELECT name FROM profiles").fetchone()[0]"""))
         self.assertIsNone(said["stopped"], said)
-        self.assertEqual((said["before"], said["after"], said["name"]), ([1, True], [0, 0, 0, None], "Robin Fairweather"))
+        self.assertEqual((said["before"], said["after"], said["name"]), ([1, True], [0, 0, 0, 0, None], "Robin Fairweather"))
 
 
 class Refused(Case):

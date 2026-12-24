@@ -189,7 +189,9 @@ class Routes(unittest.TestCase):
                           ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
                           ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"),
                           ("GET", "/api/profiles/{pid}/phone/labs"), ("GET", "/api/profiles/{pid}/phone/labs/{key}"),
-                          ("PUT", "/api/profiles/{pid}/latest/seen")})
+                          ("PUT", "/api/profiles/{pid}/latest/seen"),
+                          ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
+                          ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
