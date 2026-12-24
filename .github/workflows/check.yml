@@ -66,16 +66,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # shards 1-3 and 5 about 17-23 minutes each; shard 4 the performance budgets, about 10-17 on a full run
-    # five shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
-    # connected sources, the import preview, an export loaded elsewhere and phone mode's, 2 the importers, the slower import
-    # tests, off-site backups and the phone app's restore, 3 the rest, 4 on a full run the performance budgets (in shard 1
-    # they took it past its 20 minutes; on other runs shard 4 does little), 5 the phone app's. A step with no `if:` runs in
-    # every shard, so one added without it is run (five times), never left out.
+    timeout-minutes: 25   # shards 1-3 about 17-23 minutes each, 5 and 6 about 15; shard 4 the performance budgets, about 10-17 on a full run
+    # six shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
+    # connected sources, the import preview and an export loaded elsewhere, 2 the importers, the slower import tests and
+    # off-site backups, 3 the rest, 4 on a full run the performance budgets (in shard 1 they took it past its 20 minutes;
+    # on other runs shard 4 does little), 5 the phone app's, 6 its restore, backup, key, reader and phone mode. A step with
+    # no `if:` runs in every shard, so one added without it is run (six times), never left out.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -215,19 +215,19 @@ jobs:
         run: python tests/test_demo_mode.py
 
       - name: "Phone mode, the engine inside the phone app: only a caller in its own process is answered, on a few routes; never a server"
-        if: matrix.shard == 1
+        if: matrix.shard == 6
         run: python tests/test_phone_mode.py
 
       - name: "Phone mode's key, handed over by the app: no key file, a missing or wrong one stops the start; a copy before an update"
-        if: matrix.shard == 5
+        if: matrix.shard == 6
         run: python tests/test_phone_key.py
 
       - name: "The phone app's backup: one encrypted file that opens on its own or with its password, whole or not there; asked for when there are new records"
-        if: matrix.shard == 1
+        if: matrix.shard == 6
         run: python tests/test_phone_backup.py
 
       - name: "The phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path"
-        if: matrix.shard == 2
+        if: matrix.shard == 6
         run: python tests/test_phone_restore.py
 
       - name: "The phone app's Medications: the same rows, words and today's doses as the page's own code gives; a dose logged once, taken back"
@@ -251,11 +251,11 @@ jobs:
         run: python tests/test_series.py
 
       - name: "A file handed over open, as the phone app's reader has it: every importer reads it as it reads a path, and never less of it"
-        if: matrix.shard == 5
+        if: matrix.shard == 6
         run: python tests/test_handed.py
 
       - name: "The phone app's file reader: the same records as the self-hosted app's, nothing of the app's given to it, and nothing it says taken as it is"
-        if: matrix.shard == 5
+        if: matrix.shard == 6
         run: python tests/test_phone_reader.py
 
       - name: "The phone app's review of an import: in words, true to the web page's counts, nothing saved while a question is open; what an export changes named with its record"
