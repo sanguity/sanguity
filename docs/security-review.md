@@ -2325,9 +2325,9 @@ plain on purpose (`AtRest`).
   setting the address right clears it):
   with `*` any client could send a made-up `X-Forwarded-For` with each request and never reach a limit.
   `SANGUITY_DEPLOYMENT=release` (and every other template's kind) makes `*` the default, so a demo copying it must set
-  `FORWARDED_ALLOW_IPS` to the proxy's own address. The README's sketch publishes the plain port on `127.0.0.1` only, so
+  `FORWARDED_ALLOW_IPS` to the proxy's own address. The sketch in `docs/demo-mode.md` publishes the plain port on `127.0.0.1` only, so
   outside clients can't arrive from the trusted gateway address. uvicorn's own `--forwarded-allow-ips` flag isn't seen
-  by the app; the README runs `python -m server`.
+  by the app; the sketch runs `python -m server`.
 - **What's kept:** nothing about visitors: no session row, no activity, no address in the security log
   (`main._audit`); the limiter's hashes live in memory only.
 - **Start refusals:** real records, a setup build on disk, pages not served by the app, `FORWARDED_ALLOW_IPS`
