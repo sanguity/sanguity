@@ -2383,16 +2383,18 @@ plain on purpose (`AtRest`).
   makes a second person; if the person can't be found the start stops, as it does when a restored database is damaged and what
   it replaced is still there. `GET /api/me` says it (`damaged`), in words that name nothing.
 - **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
-  (`phone.faulty`), but nothing is cleared by it either: an undone import's files stay until a sound start. It's checked
-  again when next asked, once a minute at most, and at the start before a restored one may delete what it replaced; that start
-  stops where the second check couldn't be made either.
+  (`phone.faulty`), but no clean-up deletes anything by it either. Such an undo deletes the import's records and its watch
+  data, as asked; its uploaded files stay until a sound start. It's checked again when next asked, on a thread of its own,
+  one check at a time and once a minute at most, and a fault found stays found. It's also checked again at the start before a
+  restored one may delete what it replaced; that start stops where the second check couldn't be made either.
 - **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
   after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
 - **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
   (`med_reminders.listing`), said on Medications by its number alone, and can only be removed, by an editor of its own profile.
   SQLite's own errors aren't passed over so. A renamed medication takes along what can be read (`medications._kept`). A setting
   that can't be read is at its default, and one that changes how results read (`settings.LOST`) is said in `/api/me`'s
-  `damaged`: which, and the name of its profile. A phone doesn't start with another key than its records', so neither hides that all of them are sealed with one that's missing.
+  `damaged`: which, and the name of its profile. A phone doesn't start with another key than its records', so neither hides
+  that all of them are sealed with one that's missing.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.

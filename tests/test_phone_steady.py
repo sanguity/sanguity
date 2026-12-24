@@ -18,7 +18,7 @@ Fictional data only.
 
   python3 tests/test_phone_steady.py
 """
-import datetime, json, logging, os, shutil, sqlite3, sys, tempfile, time, unittest
+import datetime, json, logging, os, shutil, sqlite3, sys, tempfile, threading, time, unittest
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -438,16 +438,120 @@ class Running(unittest.TestCase):
             self.assertEqual(len(asked), 1)
             self.assertEqual(adding.undone(self.pid, iid).status_code, 200)
             self.assertEqual(len(adding.sealed_files(self.pid)), 1)   # its files wait for a sound start
-            phone._asked -= phone.CHECK_AGAIN
-            self.assertFalse(phone.sound())
-            self.assertEqual(len(asked), 2)
-            phone._asked -= phone.CHECK_AGAIN
-            phone.sound()
-            phone._asked -= phone.CHECK_AGAIN
-            self.assertTrue(phone.sound())
+            for n in (2, 3, 4):
+                phone._asked -= phone.CHECK_AGAIN
+                phone.sound()
+                self.checked()
+                self.assertEqual((len(asked), phone.sound()), (n, n == 4))
         with database() as db:
             uploads.cleanup(db)
         self.assertEqual(adding.sealed_files(self.pid), [])
+
+    def checked(self):
+        """Any check begun is over."""
+        for t in threading.enumerate():
+            if t.name == "sanguity-check":
+                t.join(20)
+                self.assertFalse(t.is_alive())
+
+    def held_check(self, found=None):
+        """The database not checked yet and due to be, its check held until go is set: (go, how many ran at once, those over)."""
+        go, now, most, over, real = threading.Event(), [], [], [], phone._wrong_indexes
+
+        def check(db, *a):
+            now.append(1)
+            most.append(len(now))
+            go.wait(10)
+            now.pop()
+            over.append(1)
+            if found:
+                raise found
+            return real(db, *a)
+        self.addCleanup(setattr, phone, "_sound", True)
+        for patch in (mock.patch.object(phone, "_wrong_indexes", check), mock.patch.object(phone.log, "error")):   # weakened: the real check, held up
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.addCleanup(self.checked)
+        self.addCleanup(go.set)
+        phone._sound, phone._asked = None, time.monotonic() - 2 * phone.CHECK_AGAIN
+        return go, most, over
+
+    def test_a_check_asked_again_holds_nobody_up(self):
+        """Neither a request nor a transaction: until it answers, the database is one that couldn't be checked."""
+        go, _, over = self.held_check()
+        late = threading.Timer(3, go.set)   # (so that one that did wait ends)
+        late.start()
+        self.addCleanup(late.cancel)
+        with database() as db, dbm.transaction(db):
+            self.assertTrue(jobs._used_elsewhere(db, 0, 0))
+        self.assertIsNone(inside("GET", "/api/me").json()["damaged"])
+        self.assertEqual(over, [])
+        go.set()
+        self.checked()
+        self.assertTrue(phone.sound())
+
+    def test_checks_dont_overlap_and_a_fault_found_stays(self):
+        go, most, over = self.held_check(sqlite3.OperationalError("out of memory"))
+        asking = [threading.Thread(target=phone.sound) for _ in range(6)]
+        for t in asking:
+            t.start()
+        self.until(lambda: most)
+        time.sleep(0.2)   # for any other that would begin
+        phone._sound = False   # found meanwhile
+        go.set()
+        for t in asking:
+            t.join()
+        self.checked()
+        self.assertEqual((max(most), len(over)), (1, 1))
+        self.assertIs(phone._sound, False)
+        self.assertEqual(inside("GET", "/api/me").json()["damaged"], phone.TOLD_SAID)
+
+    def test_a_review_that_couldnt_be_put_back_is_kept(self):
+        """One passing error at a start: its upload and its review are there for the next start, which puts it back."""
+        jid = adding.sent(self.pid, {"labs.csv": adding.CSV}).json()["id"]
+        adding.ended(self.pid, jid, "preview")
+
+        class Locked:
+            def __init__(self, db):
+                self.db = db
+
+            def __getattr__(self, name):
+                return getattr(self.db, name)
+
+            def execute(self, sql, *a):
+                if "SET state='preview'" in sql:
+                    raise sqlite3.OperationalError("database is locked")
+                return self.db.execute(sql, *a)
+        self.addCleanup(jobs._held.clear)
+        with database() as db:
+            db.execute("UPDATE jobs SET state='queued', stage='saving' WHERE id=?", (jid,))
+            with mock.patch.object(jobs.log, "error"):   # weakened: only its line in the test's output
+                jobs.recover(Locked(db))
+            self.assertEqual(self.row(jid)[0], "queued")
+            self.assertEqual((len(adding.sealed_files(self.pid)), os.path.isfile(jobs.preview_path(self.pid, jid))), (1, True))
+            self.assertEqual(adding.job(self.pid, jid)["message"], jobs.KEPT_SAID)
+            r = inside("POST", f"/api/profiles/{self.pid}/jobs/{jid}/discard")
+            self.assertEqual((r.status_code, r.json()["detail"]), (409, jobs.KEPT_SAID))
+            jobs.recover(db)
+        self.assertEqual(adding.job(self.pid, jid)["state"], "preview")
+        self.assertTrue(adding.saved(self.pid, jid)["import_id"])
+
+    def test_the_words_of_a_job_thats_gone_go(self):
+        self.addCleanup(jobs._held.clear)
+        jobs._held[987654] = "made up"
+        jobs.run(987654)
+        self.assertEqual(jobs._held, {})
+
+    def test_a_job_hasnt_failed_until_thats_saved(self):
+        real, seen = jobs._failed, []
+
+        def failed(db, j, *a, **k):
+            seen.append(jobs.get(db, self.pid, j["id"])["state"])
+            return real(db, j, *a, **k)
+        with mock.patch.object(jobs, "_failed", failed):   # weakened: the real one, its job looked at first
+            jid = adding.sent(self.pid, {"notes.xyz": b"nothing it reads"}).json()["id"]
+            self.assertEqual(adding.ended(self.pid, jid)["state"], "failed")
+        self.assertEqual(seen, ["running"])
 
     def test_a_check_that_meets_a_fault_found_one(self):
         self.addCleanup(setattr, phone, "_sound", True)

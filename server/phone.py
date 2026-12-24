@@ -39,6 +39,7 @@ log = logging.getLogger("sanguity")
 CHECK_AGAIN = 60   # seconds at least between two checks of a database while one can't be made (sound)
 _sound = True   # what the last check found (_mended): True, False for a fault, None where it couldn't be made
 _asked = 0.0    # when that was (time.monotonic)
+_checking = threading.Lock()   # held by the one check that runs
 
 
 class PhoneBroken(RuntimeError):
@@ -386,11 +387,30 @@ _EVERY_FAULT = 2**31 - 1   # SQLite's own limit to what integrity_check says is 
 
 def sound(mend=False):
     """Whether what the database says may be gone by to delete anything, for as long as the app is open: always on a server.
-    Where the check couldn't be made it's made again here, once in CHECK_AGAIN at most; mend: at once, and as a start's."""
-    global _sound
-    if _sound is None and config.PHONE and (mend or time.monotonic() - _asked >= CHECK_AGAIN):
-        _sound = _mended(mend)
+    Where the check couldn't be made it's made again, once in CHECK_AGAIN at most, on a thread of its own: it reads the whole
+    database, and who asks may be a request or hold the write lock. Until it answers, it couldn't be checked. mend: the
+    start's, made here and at once."""
+    if _sound is None and config.PHONE:
+        if mend:
+            _check(True)
+        elif _due() and not _checking.locked():
+            with contextlib.suppress(RuntimeError, MemoryError):   # no thread to be had: asked again the next time
+                threading.Thread(target=_check, name="sanguity-check", daemon=True).start()
     return _sound is True or not config.PHONE
+
+
+def _due():
+    return time.monotonic() - _asked >= CHECK_AGAIN
+
+
+def _check(mend=False):
+    """A check that couldn't be made, made again, unless another has answered or was tried meanwhile. A fault found stays found."""
+    global _sound
+    with _checking:
+        if _sound is None and (mend or _due()):
+            found = _mended(mend)
+            if _sound is None:
+                _sound = found
 
 
 def faulty():
@@ -432,9 +452,11 @@ def _right_key(db):
 
 
 def mend_indexes():
-    """The start's check of the database (_mended), kept for as long as the app is open: whether it's sound."""
+    """The start's check of the database (_mended), kept for as long as the app is open: whether it's sound. What an earlier
+    start in this process found is forgotten, as a restore may have put another database there."""
     global _sound
-    _sound = _mended()
+    with _checking:
+        _sound = _mended()
     return _sound is True
 
 
@@ -443,14 +465,14 @@ def _mended(mend=True):
     that don't match their tables are made again. A wrong one hides rows, so what goes by it would take a file that's someone's
     for nobody's: with False, no clean-up that deletes by what the database says may run (clean_up). A phone has nobody to do
     this by hand. None: it couldn't be checked, for want of memory, say. Without mend no index is made again. The check reads
-    the whole database at each start, a few hundredths of a second for ten years of records;
-    nothing is written unless it finds an index wrong, and no other fault, and the key is the records' own."""
+    the whole database at each start, a few hundredths of a second for ten years of records; nothing is written unless it finds an index wrong, and no other fault, and the key is the records' own."""
     global _asked
     try:
         if not _size(config.DB_PATH):
             return True
-        with _opened("rw") as db:
-            db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
+        with _opened("rw" if mend else "ro") as db:
+            if mend:
+                db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
             wrong = _wrong_indexes(db)
             if wrong and mend and _right_key(db):
                 for name in sorted(wrong):
@@ -459,7 +481,7 @@ def _mended(mend=True):
                     except sqlite3.Error as e:   # two rows alike where only one may be, or no room: the others are still made
                         log.error("an index couldn't be made again: %s", type(e).__name__)
                 wrong = _wrong_indexes(db)
-    except (OSError, sqlite3.Error) as e:
+    except (OSError, MemoryError, sqlite3.Error) as e:
         log.error("the check of the database failed: %s", type(e).__name__)
         return False if (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB) else None
     finally:

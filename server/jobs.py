@@ -100,6 +100,7 @@ _opts = {}
 # (phone mode) seconds until a job whose row couldn't be read or written, as on a full phone, is taken up again: twice as
 # many each time, AGAIN_MOST at most
 AGAIN, AGAIN_MOST = 5, 300
+KEPT_SAID = "Your review of this import is kept. Close the app and open it again to go on with it. Nothing was saved yet."
 _held = {}   # (phone mode) job id -> why it failed, while that can't be saved: what its answer says (describe), and what ends it
 
 
@@ -109,13 +110,17 @@ def recover(db, sound=True):
     uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed, its page
     pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed. sound: phone.mend_indexes's
     answer; without it the jobs end all the same, and no file is removed until a start with it. On a phone each is ended by
-    itself, so one that can't be, its row missing from an index, holds no other: it's said to have ended (_held)."""
+    itself, so one that can't be, its row missing from an index, holds no other: it's said to have ended (_held). One that couldn't go back to its preview
+    isn't ended: it, its upload and its preview file stay for the next start, and KEPT_SAID is its answer."""
     _held.clear()
+    kept_back = set()
     jobs_ = "jobs NOT INDEXED" if config.PHONE else "jobs"   # (a wrong index could lack one)
     for r in db.execute(f"SELECT id, profile_id FROM {jobs_} WHERE state IN ('queued', 'running') AND stage='saving'").fetchall():
         if os.path.isfile(preview_path(r["profile_id"], r["id"])):
-            _each(db, "UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (), r["id"])
-    stopped = db.execute(f"SELECT id, profile_id, upload_id FROM {jobs_} WHERE state IN ('queued', 'running')").fetchall()
+            if not _each(db, "UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (), r["id"], KEPT_SAID):
+                kept_back.add((r["profile_id"], r["id"]))
+    stopped = [r for r in db.execute(f"SELECT id, profile_id, upload_id FROM {jobs_} WHERE state IN ('queued', 'running')").fetchall()
+               if (r["profile_id"], r["id"]) not in kept_back]
     ended = "UPDATE jobs SET state='failed', stage=NULL, message=?, finished=? WHERE state IN ('queued', 'running')"
     if config.PHONE:
         n = sum(_each(db, ended.replace("jobs", jobs_, 1) + " AND id=?", (crypto.enc(INTERRUPTED), dbm.now()), r["id"]) for r in stopped)
@@ -130,7 +135,7 @@ def recover(db, sound=True):
         return n
     for r in stopped:
         _drop_upload(db, r["profile_id"], r["upload_id"], r["id"])
-    waiting = {(r[0], r[1]) for r in db.execute("SELECT profile_id, id FROM jobs WHERE state='preview'")}
+    waiting = kept_back | {(r[0], r[1]) for r in db.execute("SELECT profile_id, id FROM jobs WHERE state='preview'")}
     base = os.path.join(config.DATA_DIR, "profiles")
     for p in os.listdir(base) if os.path.isdir(base) else ():
         folder = os.path.join(base, p, "previews")
@@ -179,16 +184,16 @@ def submit(db, pid, upload_id, uid, importer=None, ip=None, title=None):
     return jid
 
 
-def _each(db, sql, args, jid):
-    """recover's change of one job: how many it changed. On a phone one SQLite can't change is passed over, and said to have
-    been interrupted; the next start tries again."""
+def _each(db, sql, args, jid, said=INTERRUPTED):
+    """recover's change of one job: how many it changed. On a phone one SQLite can't change is passed over, with said as its
+    answer; the next start tries again."""
     try:
         return db.execute(sql, (*args, jid)).rowcount
     except sqlite3.DatabaseError as e:
         if not config.PHONE:
             raise
         log.error("import job %s couldn't be ended: %s", jid, type(e).__name__)
-        _held[jid] = INTERRUPTED
+        _held[jid] = said
         return 0
 
 
@@ -232,6 +237,7 @@ def run(jid):
             _held.pop(jid, None)
             return
         if not j or j["state"] != "queued":
+            _held.pop(jid, None)   # its profile deleted, say
             return
         saving = j["stage"] == "saving"   # confirmed after its preview
         # only while it's still queued: cancelled since (a Disconnect during a connection's first pull, #592), it stays so
@@ -242,11 +248,14 @@ def run(jid):
         try:
             _save(db, j) if saving else _import(db, j, options)
         except Exception as e:
-            if config.PHONE:   # first: nothing after this need work
-                _held[jid] = _explain(e, "saving" if saving else None)
-            stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
-            _failed(db, j, e, stage)
-            _held.pop(jid, None)
+            words = _explain(e, "saving" if saving else None) if config.PHONE else None
+            try:
+                stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
+                _failed(db, j, e, stage)
+            except Exception:   # weakened: raised again, for _work
+                if words:
+                    _held[jid] = words
+                raise
     finally:
         _ips.pop(jid, None)
         db.close()
@@ -2036,6 +2045,8 @@ def _refuse_not_preview(db, pid, jid):
     r = db.execute("SELECT state FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r:
         raise Refused("No such import.", 404)
+    if _held.get(jid) == KEPT_SAID and r["state"] in ("queued", "running"):
+        raise Refused(KEPT_SAID)
     raise Refused({"queued": "This import is being saved already.", "running": "This import is still being read.",
                    "done": "This import has been saved already.", "discarded": "This import was cancelled.",
                    "failed": "This import failed; start it again."}.get(
