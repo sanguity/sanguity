@@ -2387,7 +2387,7 @@ plain on purpose (`AtRest`).
   rules (`med_reminders.check`, `stale.check`) and found only by its own profile and medication; one changed since is refused.
   The activity log keeps what was done and how many times a day.
 - **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
-  person's own profiles, and a backup's, for the phone's own notifications. Each says what a server's notification says: the
+  person's own profiles, and a backup's, and those of the last 12 hours that still stand, for the phone's own notifications. Each says what a server's notification says: the
   profile's name, never a medication. Its id is a keyed hash. On a phone a schedule's times are the phone's own clock,
   whatever zone a line was saved with, for reminders as on Today. A profile or a line that can't be read costs only its own
   reminders: the answer names the profile, and the log holds the profile's number and the error's type.

@@ -18,8 +18,9 @@ MOST, the most an iPhone keeps. The answer goes on until there are that many, or
 its last, that one says to open Sanguity too, so an id's words can change: the app sets each one again from every answer.
 
 What has come is no longer among them, but may be shown, or be on its way: a phone can be late. So the answer also says which
-of the last DUE_FOR still stand, by the ids they had: each with a dose that isn't logged, and the backup's while the app asks
-for one. Any other the phone takes away.
+of the last DUE_FOR still stand, as they were told before: each with a dose that isn't logged, and the backup's while the app
+asks for one. Any other the phone takes away. In another time zone a dose has another moment, so one of these may be new to the
+phone: a flight east can pass over the 8:00 it was to remind of.
 
 A profile, or a line, that can't be read costs only its own reminders, and the answer's notices say so. Which of its reminders
 still stand can't be told then, so the answer has its number in "unsure", and the phone keeps those of that profile's that have come.
@@ -196,11 +197,11 @@ def _backup_due(db, now):
 
 
 def coming(db, uid):
-    """{"reminders": [{"id", "at", "said", "profile"}] in order of time, then id, at most MOST; "due": the ids of those that
-    came in the last DUE_FOR and still stand; "notices": what couldn't be worked out, in words; "unsure": the numbers of the
-    profiles that's of, of whose reminders due says nothing for sure}. id: a keyed hash of what it's for and its moment, the same
-    each time and nothing to read. profile: the number of the profile whose dose it is, so that a tap opens that one's Today;
-    None for a backup's."""
+    """{"reminders": [{"id", "at", "said", "profile"}] in order of time, then id, at most MOST; "due": those that came in
+    the last DUE_FOR and still stand, as they were told, in the same order; "notices": what couldn't be worked out, in
+    words; "unsure": the numbers of the profiles that's of, of whose reminders due says nothing for sure}. id: a keyed hash of
+    what it's for and its moment, the same each time and nothing to read. profile: the number of the
+    profile whose dose it is, so that a tap opens that one's Today; None for a backup's."""
     now, secret, failed = clock.time(), calendar._uid_secret(db), _Failed()
     names = {p["id"]: p["name"] for p in db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
                                                        WHERE m.user_id=? ORDER BY p.id""", (uid,))}
@@ -212,12 +213,13 @@ def coming(db, uid):
         return {"id": tag(what, at), "at": f"{datetime.fromtimestamp(at, timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "said": said, "profile": pid}
     ahead, more, come = _doses(db, uid, names, now, failed)
     out = [one(pid, at, notify.message("doses", names[pid]), pid) for pid, at in ahead]
-    due = [tag(pid, at) for pid, at in sorted(come, key=lambda x: (x[1], x[0]))]
+    due = [one(pid, at, notify.message("doses", names[pid]), pid) for pid, at in come]
     if (at := _backup(db, now)) is not None:
         out.append(one("backup", at, BACKUP_SAID))
     if (at := _backup_due(db, now)) is not None:
-        due.append(tag("backup", at))
-    out.sort(key=lambda r: (r["at"], r["id"]))
+        due.append(one("backup", at, BACKUP_SAID))
+    for told in (out, due):
+        told.sort(key=lambda r: (r["at"], r["id"]))
     more, out = more or len(out) > MOST, out[:MOST]
     if more and out:
         out[-1]["said"] = OPEN_SAID.format(out[-1]["said"])
