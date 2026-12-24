@@ -388,7 +388,8 @@ def follow_folder(db):
 def on_start(db):
     """The lifespan's call: in phone mode, the built-in person made if they aren't there yet, their password random and
     never kept or shown. Checked again in the same transaction that the data is nobody else's. Last of all, with the
-    data open, what a restore replaced is deleted (phone_backup.opened)."""
+    data open, what the start itself changed is told from what's new since the last backup (phone_backup.start_ends), and
+    what a restore replaced is deleted (phone_backup.opened)."""
     if not config.PHONE:
         return
     with dbm.transaction(db):
@@ -397,6 +398,7 @@ def on_start(db):
         if not db.execute("SELECT 1 FROM users").fetchone():
             dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32))[0]))
     from . import phone_backup
+    clean_up(lambda: phone_backup.start_ends(db))
     phone_backup.opened()
 
 

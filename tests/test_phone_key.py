@@ -9,7 +9,8 @@ server/phone.py): the phone app keeps the key in the phone's secure storage and 
   what lies beside an empty or missing database, which no start replaces. A database from a newer version stops the
   start (Newer), unchanged.
 - Update: an older database is copied before it's brought up to date, the copy whole or not there, gone after 30 days.
-- Start: a clean-up that fails doesn't stop it, and an index that doesn't match its table is made again, and only then.
+- Start: a clean-up that fails doesn't stop it, an index that doesn't match its table is made again and only then, and
+  nothing it changes counts as newer than the last backup.
 
 Fictional data only.
 
@@ -182,6 +183,27 @@ class HandedOver(unittest.TestCase):
             db.execute("UPDATE sqlite_master SET sql=replace(sql, 'name TEXT NOT NULL', 'name TEXT NOT NULL CHECK(0)') WHERE name='profiles'")
         self.assertIn("CHECK constraint failed in profiles", said())
         self.assertEqual(ran(), [])
+
+    def test_a_start_is_nothing_newer_than_the_last_backup(self):   # not even one that brings the records up to date
+        note = """
+from server import phone_backup as pb
+with phone._opened("rw") as db:
+    db.execute("INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+               (pb.SAVED_META, json.dumps(dict(at=0, revs=pb._revs(db), held=pb._held(db)))))
+    db.commit()
+"""
+        ask = "from server import phone_backup as pb; assert pb.status(db)['ask'] is {}, pb.status(db)"
+        add = "with phone._opened('rw') as db:\n    db.execute(\"UPDATE profiles SET name='Robin'\")\n    db.commit()\n"
+        tmp = folder("newer-")
+        older(tmp)
+        with opened(path(tmp)) as db:
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) SELECT 'made-up', id, ?, 'txt' FROM profiles", (os.path.join(tmp, "x"),))
+        for first, asks in ((note, False), ("", False), (add, True), ("", True), (note, False)):
+            self.assertEqual(start(tmp, first=first, then=ask.format(asks)), {"stopped": None}, (first, asks))
+        shutil.copytree(tmp, tmp + "-moved")   # an iPhone's app update: the paths kept in the database change
+        self.assertEqual(start(tmp + "-moved", then=ask.format(False)), {"stopped": None})
+        with opened(path(tmp + "-moved")) as db, opened(path(tmp)) as was:
+            self.assertNotEqual(*(x.execute("SELECT path FROM documents").fetchone() for x in (db, was)))
 
     def test_a_key_file_is_not_read_in_phone_mode(self):
         tmp = mode.in_folder("sanguity-phone-keyfile-")

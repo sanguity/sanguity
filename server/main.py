@@ -125,6 +125,8 @@ async def lifespan(app):
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
         phone.copy_before_update()   # an older database, before its schema steps
         phone.clean_up(phone.mend_indexes)
+        from . import phone_backup   # whether anything's newer than the last backup, asked before the start's own changes
+        phone.clean_up(phone_backup.start_begins)
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
     if config.DEMO:

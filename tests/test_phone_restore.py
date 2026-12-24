@@ -535,6 +535,13 @@ with open(os.path.join(phone_backup.RESTORING, "sanguity.db"), "rb") as f:
         self.assertEqual(run(home, restoring(home))["stopped"], None)
         self.opened(home, [A], before, None)
 
+    def test_nothing_is_newer_than_the_backup_just_restored(self):   # though its files' paths follow the new folder
+        home = phone_like("newer", None)
+        asks = "\nout['newer'] = phone_backup._newer(db, phone_backup._saved(db))"
+        said = run(home, restoring(home, then="phone_backup.before_start(keys)\n" + opening([A], asks)))
+        self.assertEqual((said["stopped"], said.get("newer")), (None, False), said)
+        self.assertIs(run(home, opening([A], asks))["newer"], False)
+
     def test_an_index_thats_wrong_is_made_again(self):   # the phone it came from opens with it, and makes backups
         def index(where):
             return ("PRAGMA writable_schema=ON", "UPDATE sqlite_master SET sql='CREATE INDEX documents_profile ON "
