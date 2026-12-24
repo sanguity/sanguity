@@ -248,7 +248,7 @@ def run(jid):
         try:
             (_save_agreed if config.PHONE else _save)(db, j) if saving else _import(db, j, options)
         except Exception as e:
-            words = _explain(e, "saving" if saving else None) if config.PHONE else None
+            words = _explain(e, "saving" if saving else None, db, j["profile_id"]) if config.PHONE else None
             try:
                 stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
                 _failed(db, j, e, stage)
@@ -272,7 +272,7 @@ def _failed(db, j, e, stage, again=False):
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     aside = getattr(e, "aside", None)   # (#1863) the upload _import set aside: recorded with the failure, or discarded
     mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
-            (crypto.enc(_held.get(jid) or _explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
+            (crypto.enc(_held.get(jid) or _explain(e, stage, db, pid)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
     said = []
 
     def logged():   # the first thing after the commit, so nothing after it can skip it
@@ -327,12 +327,17 @@ def _after_anyway(fn):
         log.exception("import jobs: cleaning up after a job")
 
 
-def _explain(e, stage):
+def _explain(e, stage, db=None, pid=None):
+    """Why a job failed, in words. (phone mode) With db and its profile pid, what's damaged there is told from the files."""
     if config.PHONE and _full(e):
         from .phone_add import FULL_SAID
         return FULL_SAID
     # ValueError: an importer's own plain-language reason (the contract); in phone mode only one the app's code raised itself
     told = isinstance(e, Failed) or isinstance(e, ValueError) and (not config.PHONE or said_by_the_app(e))
+    if config.PHONE and db and not told and not isinstance(e, sandbox.Crashed):   # (that is its reader, of the file)
+        from .phone_damage import not_added
+        if said := not_added(db, pid, e):
+            return said
     if told:
         msg = (sandbox.told(str(e)) if config.PHONE else str(e)).strip() or "These files couldn't be read."   # (may be its reader's)
     elif stage == "saving":

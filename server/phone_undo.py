@@ -12,6 +12,8 @@ the import left it: what the person has changed or decided again since is theirs
   it came when the medication's name goes (settle). One the person removed and a later import brought again is the later one's.
 - A match or choice made at a review stays while an import that made it or was read with it does: keep() notes those it was
   read with too, and the first's undo hands it to one.
+- A row that can't be read any more goes too, as nobody can use it, or gives way to what it replaced; one with a plain sign that
+  the person changed it, or that nothing plain could tell of, stays, and is said (_damaged).
 - A row something of the person's hangs on stays (_settle), and an entry's photos stay with their entry.
 - A row's files go with it, once that's committed, but never one another row names.
 """
@@ -82,6 +84,7 @@ BROKEN = (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, R
 
 UNREADABLE = ("What this import changed can't be read any more, so undoing it now could leave your records half changed. Nothing was "
               "changed. If you made a backup before this import, you can restore that instead.")
+UNREAD_SAID = "Some of what this import brought can't be read, so what undoing it would leave can't be said."
 
 
 class Unreadable(Exception):
@@ -254,12 +257,12 @@ def readable(ask):
 class _Plan:
     """What undoing import iid does: gone ({table: {id: row}}, to delete), back ([(table, row, the id it takes the place of, or
     None)]), stays ({table: ids} of what it brought or changed and the person did since) and moved (the other imports' notes
-    that change, {id: note})."""
+    that change, {id: note}). Of what it left and can't be read any more ({table: ids}): lost goes, unread stays."""
 
     def __init__(self, db, pid, iid, note):
         self.db, self.pid, self.iid, self.note = db, pid, iid, note
         self.gone, self.back, self.stays, self.moved, self._now, self._ones = {}, [], {}, {}, {}, {}
-        self._notes, self._seen = None, {}
+        self._notes, self._seen, self.lost, self.unread = None, {}, {}, {}
         entries = [(t, row, i, left, False) for t, row, i, left in note["replaced"]]
         entries += [(t, None, i, p, k == "made") for k in ("brought", "made") for t, x in note[k].items() for i, p in x.items()]
         for entry in entries:
@@ -316,7 +319,7 @@ class _Plan:
         """The row import iid left as (i, left), while it's still so, each told once; else None, and what's there instead is the
         person's unless a later import accounts for it."""
         r = self.db.execute(f"SELECT * FROM {t} WHERE id=? AND profile_id=?", (i, self.pid)).fetchone() if abs(i) < 2 ** 63 else None
-        now = _of(t, r) if r is not None else None
+        now = readable(lambda: _of(t, r)) if r is not None else None
         if now == left:
             return dict(r)
         if self.one(t):   # (one put back where its id was another's by then)
@@ -324,11 +327,23 @@ class _Plan:
                 self._now[t] = {readable(lambda x=x: _of(t, x)): dict(x) for x in self.db.execute(f"SELECT * FROM {t} WHERE profile_id=?", (self.pid,))}
             if left in self._now[t]:
                 return self._now[t][left]
+        if r is not None and (now is None or _damaged(t, r)):
+            return self._unusable(t, i, dict(r))
         if r is not None and not any(now in self._held(k, part, t) if self.one(t) else other[part].get(t, {}).get(i) == now
                                      for k, other in self.others.items() for part in ("brought", "made")) \
                 and not any(x[0] == t and x[3] == now and (x[2] == i or self.one(t)) for other in self.others.values() for x in other["replaced"]):
             self.stays.setdefault(t, set()).add(i)
         return None
+
+    def _unusable(self, t, i, r):
+        """_row's answer for one that can't be read any more: a later import's is that one's to tell of; else it goes, if
+        nothing says that the person changed it."""
+        if any(k > self.iid and (any(i in other[part].get(t, {}) for part in ("brought", "made")) or any(x[0] == t and x[2] == i for x in other["replaced"]))
+               for k, other in self.others.items()):
+            return None
+        goes = _untouched(t, r, self.iid, self.db.execute("SELECT at FROM imports WHERE id=?", (self.iid,)).fetchone()[0])
+        (self.lost if goes else self.unread).setdefault(t, set()).add(i)
+        return r if goes else None
 
     def _give(self, k, t, row, i, left):
         """Note with import k, for its own undo, that it left (i, left) in place of row (None: of nothing)."""
@@ -396,13 +411,45 @@ class _Plan:
                 out += [x for x in readable(lambda body=body: list(records._dec(body).get("tags") or ())) or () if isinstance(x, int)]
         return out
 
-    def said(self):
-        return _said({t: len(ids) for t, ids in self.stays.items() if ids})
+    def said(self, goes=False):
+        """What stays, in words, or None; goes: and what goes with it as it can't be read."""
+        hung = {t: ids & self.stays.get(t, set()) for t, ids in self.lost.items()}   # (_settle kept it)
+        return " ".join(x for x in (
+            _said({t: ids - hung.get(t, set()) for t, ids in self.stays.items()}, "You changed or used part of what this import brought, and that stays: {}."),
+            _said({t: self.unread.get(t, set()) | hung.get(t, set()) for t in {*self.unread, *hung}}, UNREAD, "stays", "stay"),
+            _said({t: ids - hung[t] for t, ids in self.lost.items()}, UNREAD, "goes with it", "go with it") if goes else None) if x) or None
 
 
-def _said(n):
-    said = [f"{n[t]:,} {one if n[t] == 1 else more}" for t, (one, more) in WORDS.items() if n.get(t)]
-    return f"You changed or used part of what this import brought, and that stays: {_and(said)}." if said else None
+UNREAD = "Of what this import brought or changed, {} can't be read, and {}."
+
+
+def _said(ids, words, one="", more=""):
+    """words with how many of what ({table: ids}) there are, and one or more as it's one or more; None for none."""
+    n = {t: len(x) for t, x in ids.items()}
+    said = [f"{n[t]:,} {WORDS[t][n[t] > 1]}" for t in WORDS if n.get(t)]
+    return words.format(_and(said), one if sum(n.values()) == 1 else more) if said else None
+
+
+def _damaged(t, r):
+    """Whether something sealed in a row of t can't be read any more: it doesn't open, or isn't what's kept there."""
+    from .phone_damage import opens
+    for column in rowprint.sealed(t):
+        if not opens(r[column]):
+            return True
+        if r[column] is not None and column in ("body", "value", "mapping", "sealed"):   # JSON
+            value = readable(lambda: (json.loads(crypto.dec(r[column])),))
+            if value is None or column == "body" and not isinstance(value[0], dict):
+                return True
+    return False
+
+
+def _untouched(t, r, iid, at):
+    """Whether the plain columns of a row of import iid (saved at at) tell that the person hasn't changed it since: an import
+    writes no account, but for the person's own questions for a visit (made before it) and a review's choices (which name it).
+    A place of a photo is renamed, and a tag, without a sign."""
+    if t == "journal_spots" or not {"created_by", "changed_by"} & r.keys() or r.get("changed_by") is not None:
+        return False
+    return r.get("created_by") is None or t in AT_REVIEW and r["import_id"] == iid or (r.get("created") or at) < at
 
 
 def _and(items):
@@ -410,14 +457,19 @@ def _and(items):
 
 
 def left(db, pid, iid):
-    """What undoing import iid would leave of what it brought, in words; None when nothing, or its note can't be read. The
-    person's own Only me items are counted: right on a phone, with one person. A server mustn't take that over as it is, as
+    """What undoing import iid would leave of what it brought, in words; None when nothing, or its note can't be read. It closes
+    no list and no review: where damage is in the way of saying it, that's what it says. The person's own Only me items are counted: right on a phone, with one person. A server mustn't take that over as it is, as
     every member of a profile sees its history."""
     try:
         plan = _Plan(db, pid, iid, noted(db, iid))
+        return " ".join(x for x in (plan.said(goes=True), _alone_then(db, pid, iid, plan)) if x) or None
     except Unreadable:
         return None
-    return " ".join(x for x in (plan.said(), _alone_then(db, pid, iid, plan)) if x) or None
+    except Exception as e:   # weakened: only damage is said so, and all else is raised again
+        from .phone_damage import of_damage
+        if not of_damage(e):
+            raise
+        return UNREAD_SAID
 
 
 def take_back(db, pid, iid, note):
@@ -570,7 +622,7 @@ def _whole(db, pid):
     from . import encounters, medications
     rows = edits._rows(db, pid)
     hidden = any(r["action"] == "hide" for r in rows)
-    data = records.assemble(db, pid, raw=hidden) or {}
+    data = records.assemble(db, pid, raw=hidden, marks=False) or {}   # (a damaged one of what hangs on them stops no rename)
     if hidden:
         encounters.tidy(data.get("events") or [], data.get("details") or {})
         data = edits.apply(None, None, data, [r for r in rows if r["action"] != "hide"])
@@ -687,6 +739,24 @@ def still(db, pid, moved):
     return {k: [x for x in xs if _key(MOVED[k], x[1]) in there] for k, xs in (moved or {}).items()}
 
 
+def _shown(db, pid):
+    """(_whole's, the listing of the person's own medications); of the records that can be read, once for a connection, where they
+    can't all be: what's damaged of one import says nothing about another."""
+    from . import medications
+
+    def ask(db):
+        return records.made(db, pid, "medications to undo", None, lambda page, ids: _whole(db, pid)) or ((), ()), medications.listing(db, pid)
+    try:
+        return ask(db)
+    except BROKEN:
+        from . import phone_damage
+        key = (pid, *db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone())
+        if getattr(db, "rest", (None,))[0] != key:
+            with phone_damage.readable(db, pid) as (rest, _):
+                db.rest = key, ask(rest)
+        return db.rest[1]
+
+
 def _alone_then(db, pid, iid, plan):
     """settle()'s words of an import not undone yet: of the medications whose name goes with it."""
     from . import medications
@@ -696,7 +766,7 @@ def _alone_then(db, pid, iid, plan):
         return None
 
     def then():
-        had, fixes = records.made(db, pid, "medications to undo", None, lambda page, ids: _whole(db, pid)) or ((), ())
+        (had, fixes), listed = _shown(db, pid)
         named, where = {i for x in fixes if x["action"] == "rename" and x["id"] in plan.gone.get("edits", {}) for i in x["ids"]}, _where(had)
         name, now = {}, {}
         for ch in records._chunks(list(where)):
@@ -705,7 +775,7 @@ def _alone_then(db, pid, iid, plan):
                 name[i] = {"key": medications.med_key(title), "name": title} if i in named else {k: where[i][k] for k in ("key", "name")}
                 if of != iid:
                     now[i] = name[i]
-        there = {m["key"] for m in now.values()} | {r["key"] for r in medications.listing(db, pid) if r["own"] and r["id"] not in plan.gone.get("med_entries", {})}
+        there = {m["key"] for m in now.values()} | {r["key"] for r in listed if r["own"] and r["id"] not in plan.gone.get("med_entries", {})}
         homes = _homes(db, pid, plan.note, had, there, now, _newest_in(had, name))
         return {m["key"]: m["name"] for m in had if m["key"] not in there}, homes, _said_mixed(_mixed(db, pid, plan.note, had, there, now, homes, plan.gone), False)
     gone, homes, mixed = readable(then) or ({}, {}, None)

@@ -6,6 +6,7 @@ while it's still as the import left it. What the person changed since is theirs:
 - An export with something of every kind, added to a profile with records of its own and undone: every table and every file
   as before.
 - An import never keeps its own undo from working: a merge it brought, a note or records that can't be read.
+- What can't be read any more closes neither the list nor the Undo: it goes with it, or stays and is said, one value at a time.
 - What hangs on a medication goes where the medication goes; a schedule or a dose left without one is said by name.
 
 The corrections and choices of several imports undone in any order are tests/test_phone_add.py's.
@@ -14,7 +15,7 @@ Fictional data only.
 
   python3 tests/test_phone_undo.py
 """
-import atexit, hashlib, json, logging, os, shutil, struct, sys, unittest, zlib
+import atexit, hashlib, json, logging, os, shutil, sqlite3, struct, sys, unittest, zlib
 from datetime import date, timedelta
 from unittest import mock
 
@@ -24,8 +25,8 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phone_add as adding   # noqa: E402  (first: it points the app at a data folder of its own, in phone mode)
 from test_phone_add import CSV, PDF, TMP, inside, job, mode, new_profile, sealed_files, undone, zipped   # noqa: E402,F401
 
-from server import atrest, crossmatch, crypto, db as dbm, edits, export, family, history, journal_photos, med_reminders, medications   # noqa: E402
-from server import phone_undo, records, settings, visitprep   # noqa: E402
+from server import atrest, crossmatch, crypto, db as dbm, edits, export, family, history, jobs, journal_photos, med_reminders, medications   # noqa: E402
+from server import phone_damage, phone_undo, records, sandbox, settings, visitprep   # noqa: E402
 
 atexit.register(shutil.rmtree, TMP, True)
 OLD, NEW, SOON = ((date.today() + timedelta(days=n)).isoformat() for n in (-60, -5, 30))
@@ -78,6 +79,17 @@ def everything(pid):
 def rows_of(pid, table):
     with mode.database() as db:
         return {r["id"]: opened(table, r) for r in db.execute(f"SELECT * FROM {table} WHERE profile_id=?", (pid,))}
+
+
+def dump():
+    """All that the database holds."""
+    with mode.database() as db:
+        return "\n".join(db.iterdump())
+
+
+def named(pid):
+    with mode.database() as db:
+        return db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
 
 
 def an_export(events=(), details=None, corrections=None, files=None, **more):
@@ -864,6 +876,227 @@ class NeverStuck(Undo):
                         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/{page}").status_code, 200, page)
                     self.undo(pid, iid)
                     self.assertEqual(everything(pid), before)
+
+
+class Damaged(Undo):
+    """What an import brought and can't be read any more, one value at a time."""
+    PLAIN = "made up"   # no seal, and no JSON
+    SIGNLESS = ("doc_tags", "journal_spots")   # the person can rename one, and nothing plain tells
+
+    def whole(self):
+        """Two full imports, and all of it again before each case (again). -> the second's id"""
+        self.pid = new_profile()
+        self.first = self.full(self.pid, 1)
+        self.before = everything(self.pid)
+        self.second = self.full(self.pid, 2, self.held(self.pid))
+        self.kept, copy = sqlite3.connect(":memory:"), os.path.join(TMP, "kept-files")
+        self.addCleanup(self.kept.close)
+        self.addCleanup(shutil.rmtree, copy, True)
+        with mode.database() as db:
+            db.backup(self.kept)
+        folder = os.path.join(TMP, "profiles", str(self.pid))
+        shutil.copytree(folder, copy)
+
+        def again():
+            with mode.database() as db:
+                self.kept.backup(db)
+            records.forget()
+            shutil.rmtree(folder)
+            shutil.copytree(copy, folder)
+        self.again = again
+        return self.second
+
+    def damage(self, t, i, column, value="enc:made up", **more):
+        with mode.database() as db, dbm.transaction(db):
+            sets = {column: value, **more}
+            db.execute(f"UPDATE {t} SET {', '.join(f'{k}=?' for k in sets)} WHERE id=?", (*sets.values(), i))
+            records._bump(db, self.pid)
+
+    def entries(self):
+        r = inside("GET", f"/api/profiles/{self.pid}/imports")
+        self.assertEqual(r.status_code, 200, r.body)
+        return {x["id"]: x for x in r.json()["imports"]}
+
+    def there(self, t, i):
+        with mode.database() as db:
+            return db.execute(f"SELECT 1 FROM {t} WHERE id=?", (i,)).fetchone() is not None
+
+    def values(self):
+        """[(table, a row of the second import, a sealed column of it)]: each table's first, and those made in the person's name."""
+        with mode.database() as db:
+            brought, out = phone_undo.noted(db, self.second)["brought"], []
+            for t, ids in brought.items():
+                sealed = sorted(c for x, _, c in atrest.FIELDS if x == t)
+                rs = [dict(db.execute(f"SELECT * FROM {t} WHERE id=?", (i,)).fetchone()) for i in ids]
+                rs.sort(key=lambda r: (r.get("action") or "", r["id"]))   # (a correction of a date, not a name: which comes first in an export varies)
+                for r in [rs[0], *(r for r in rs[1:] if r.get("created_by") is not None)]:
+                    out += [(t, r["id"], c) for c in sealed if r[c] is not None]
+            self.assertEqual({t for t, _, _ in out}, {t for t in phone_undo.tables(db) if any(x == t for x, _, _ in atrest.FIELDS)} - {"settings"}, "(a payments file's)")
+        return out
+
+    def test_each_value(self):
+        """The list and the question say so, another import is as it was, and the Undo takes the row along: the person has no
+        use for it. One that nothing plain tells about stays, and is said."""
+        self.whole()
+        sound = self.entries()
+        both, first = "Its schedule and logged doses stay.", sound[self.first]
+        self.assertIn(both, first["note"])
+        less = {"med_doses": "Its schedule stays.", "med_reminders": "Its logged doses stay."}   # (what that says is of the very row that can't be read)
+        for t, i, column in self.values():
+            other = {**first, "note": first["note"].replace(both, less.get(t, both))}
+            for value in ("enc:made up", self.PLAIN) if column in ("body", "value", "mapping") else ("enc:made up",):
+                with self.subTest(t, column=column, value=value):
+                    self.again()
+                    self.damage(t, i, column, value)
+                    now, one = self.entries(), f"Of what this import brought or changed, 1 {phone_undo.WORDS[t][0]} can't be read, and"
+                    note = f"{one} stays." if t in self.SIGNLESS else f"{one} goes with it."
+                    self.assertEqual(now, {self.first: other, self.second: {**sound[self.second], "note": note}})
+                    self.assertEqual(self.told(self.pid, self.second), (note, note))
+                    self.assertEqual((self.undo(self.pid, self.second), self.there(t, i)), (note, True) if t in self.SIGNLESS else (None, False))
+                    if t not in self.SIGNLESS:
+                        self.assertEqual(everything(self.pid), self.before)
+
+    def test_the_correction_that_names_a_medication(self):
+        """Without it the medication hasn't that name, and what hangs on it goes back as ever."""
+        self.whole()
+        with mode.database() as db:
+            i = next(r["id"] for r in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND action='rename'", (self.pid,)).fetchall() if records._dec(r["value"])["title"] == "Otheramide 5 mg")
+        self.damage("edits", i, "value")
+        self.assertEqual({k: x["note"] for k, x in self.entries().items()},
+                         {self.first: None, self.second: "Of what this import brought or changed, 1 correction can't be read, and goes with it."})
+        self.assertIsNone(self.undo(self.pid, self.second))
+        self.assertEqual(everything(self.pid), self.before)
+
+    def test_each_the_person_changed(self):
+        self.whole()
+        with mode.database() as db:
+            uid, signed = mode.person_id(), {t for t in phone_undo.tables(db) if any(c[1] == "changed_by" for c in db.execute(f"PRAGMA table_info({t})"))}
+        done = set()
+        for t, i, column in self.values():
+            if t not in signed or t in done:
+                continue
+            done.add(t)
+            with self.subTest(t):
+                self.again()
+                self.damage(t, i, column, changed_by=uid)
+                note = f"Of what this import brought or changed, 1 {phone_undo.WORDS[t][0]} can't be read, and stays."
+                self.assertIn(note, self.entries()[self.second]["note"])
+                said = self.undo(self.pid, self.second)
+                self.assertIn(note, said)
+                self.assertNotIn("You changed", said)
+                self.assertTrue(self.there(t, i))
+        self.assertGreater(len(done), 12)
+
+    def test_a_row_of_another_import(self):
+        """The first import's damaged row is said of that one alone, and the second's Undo goes on."""
+        self.whole()
+        sound = self.entries()
+        with mode.database() as db:
+            brought = phone_undo.noted(db, self.first)["brought"]
+        for t in ("journal", "med_doses", "med_reminders", "followups", "family_entries", "doc_catalog", "doc_links"):
+            with self.subTest(t):
+                self.again()
+                self.damage(t, next(iter(brought[t])), "body")
+                now = self.entries()
+                self.assertEqual({k: x for k, x in now.items() if k != self.first}, {k: x for k, x in sound.items() if k != self.first})
+                self.assertIn("goes with it", now[self.first]["note"])
+                self.undo(self.pid, self.second)
+                self.undo(self.pid, self.first)
+
+    def test_several(self):
+        self.whole()
+        with mode.database() as db:
+            brought = phone_undo.noted(db, self.second)["brought"]
+        for i in brought["journal"]:
+            self.damage("journal", i, "body")
+        self.damage("doc_tags", *brought["doc_tags"], "name")
+        self.damage("med_supply", *brought["med_supply"], "body", changed_by=mode.person_id())
+        stays = "Of what this import brought or changed, 1 medication's supply settings and 1 document tag can't be read, and stay."
+        self.assertEqual(self.note(self.pid, self.second), f"{stays} Of what this import brought or changed, 2 journal entries can't be read, and go with it.")
+        self.assertEqual(self.undo(self.pid, self.second), stays)
+
+    def test_the_persons_own_under_a_number_that_was_the_imports(self):
+        """SQLite gives the number of a row that's gone to the next: that one is the person's, and stays."""
+        self.whole()
+        with mode.database() as db, dbm.transaction(db):
+            i = max(phone_undo.noted(db, self.second)["brought"]["med_doses"])
+            db.execute("DELETE FROM med_doses WHERE id=?", (i,))
+            db.execute("INSERT INTO med_doses(id, profile_id, body, created_by, created_name, created) VALUES(?, ?, 'enc:made up', ?, 'x', ?)",
+                       (i, self.pid, mode.person_id(), dbm.now() + 5))
+        self.assertIn("1 logged dose can't be read, and stays.", self.undo(self.pid, self.second))
+        self.assertTrue(self.there("med_doses", i))
+
+    def test_a_row_a_later_import_changed(self):
+        """In either order it's that import's: taken back, it's as the first had left it; else it goes with the later one."""
+        self.whole()
+        with mode.database() as db, dbm.transaction(db):
+            i = next(iter(phone_undo.noted(db, self.first)["brought"]["followups"]))
+            was = dict(db.execute("SELECT * FROM followups WHERE id=?", (i,)).fetchone())
+            db.execute("UPDATE followups SET body=? WHERE id=?", (records._enc({**records._dec(was["body"]), "text": "Another"}), i))
+            note = phone_undo.noted(db, self.second)   # weakened: no file is known that changes one, so what it would have noted is put there by hand
+            left = phone_undo._of("followups", db.execute("SELECT * FROM followups WHERE id=?", (i,)).fetchone())
+            phone_undo._note(db, self.second, {**note, "replaced": [["followups", phone_undo.rowprint.opened("followups", was), i, left]]})
+            db.execute("UPDATE followups SET body='enc:made up' WHERE id=?", (i,))
+            db.commit()
+            db.execute("BEGIN")
+            db.backup(self.kept)
+        self.assertIsNone(self.undo(self.pid, self.second))
+        self.assertIn("Call back 1", json.dumps(rows_of(self.pid, "followups")))
+        self.again()
+        self.undo(self.pid, self.first)
+        self.assertTrue(self.there("followups", i))
+        self.undo(self.pid, self.second)
+        self.assertFalse(self.there("followups", i))
+
+    def test_adding_beside_one(self):
+        """A file is reviewed as ever, or it's said that the records are damaged: not the file, which a reader's own failure is."""
+        self.whole()
+        said, ends = phone_damage.NOT_ADDED_SAID.format(named(self.pid)), {}
+        for t, i, column in self.values():
+            for value in ("enc:made up", self.PLAIN):
+                with self.subTest(t, column=column, value=value):
+                    self.again()
+                    self.damage(t, i, column, value)
+                    j = adding.ended(self.pid, adding.sent(self.pid, an_export([record(77, "New visit")])).json()["id"], "preview")
+                    self.assertIn((j["state"], j["message"]), (("preview", None), ("failed", said)))
+                    ends.setdefault(j["state"], set()).add(t)
+        self.assertEqual({"journal", "med_doses", "followups", "labmap_changes"} - ends["failed"], set())
+        self.assertIn("med_reminders", ends["preview"])
+        with mode.database() as db:
+            for e in (sandbox.Crashed(""), jobs.Failed("Made up.")):
+                self.assertNotIn("records can't be read", jobs._explain(e, "parsing", db, self.pid))
+            self.assertEqual(jobs._explain(KeyError("x"), "saving", db, self.pid), said)
+            db.execute("UPDATE profiles SET name='' WHERE id=?", (self.pid,))
+            self.assertEqual(jobs._explain(KeyError("x"), "saving", db, self.pid), phone_damage.NOT_ADDED_SOME)
+
+    def test_a_record_of_it(self):
+        """One of its records that can't be read still refuses its undo, in words of its own, and closes no list."""
+        self.whole()
+        with mode.database() as db:
+            i = db.execute("SELECT max(id) FROM events WHERE import_id=?", (self.second,)).fetchone()[0]
+        self.damage("events", i, "body")
+        whole = dump()
+        self.assertEqual(set(self.entries()), {self.first, self.second})
+        r = undone(self.pid, self.second)
+        self.assertEqual((r.status_code, r.json()), (409, {"detail": phone_damage.NOT_UNDONE_SAID.format(named(self.pid)), "damaged": True}))
+        self.assertEqual(dump(), whole)
+
+    def test_where_it_cant_be_undone(self):
+        """In words of its own, with nothing changed; the list stays open."""
+        self.whole()
+        with mode.database() as db:
+            i = next(iter(phone_undo.noted(db, self.second)["brought"]["journal"]))
+        self.damage("journal", i, "body")
+        whole, name = dump(), named(self.pid)
+        for fails in ("take_back", "_Plan"):
+            with mock.patch.object(phone_undo, fails, side_effect=crypto.KeyError_("made up")):   # weakened: whatever else of it can't be read
+                r = undone(self.pid, self.second)
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": phone_damage.NOT_UNDONE_SAID.format(name), "damaged": True}))
+                self.assertEqual(dump(), whole)
+                if fails == "_Plan":
+                    self.assertEqual(self.told(self.pid, self.second), (phone_undo.UNREAD_SAID,) * 2)
+        with mode.database() as db, mock.patch.object(phone_undo, "_Plan", side_effect=RuntimeError("made up")), self.assertRaises(RuntimeError):   # weakened: no damage, so not said to be
+            phone_undo.left(db, self.pid, self.second)
 
 
 if __name__ == "__main__":

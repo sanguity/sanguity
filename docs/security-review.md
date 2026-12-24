@@ -2671,6 +2671,10 @@ plain on purpose (`AtRest`).
 - **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
   they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
   answer say so alike, by kind and number (`phone_undo.left`).
+- **What an import brought and can't be read any more** (`phone_undo._damaged`) closes neither the list of imports nor its undo,
+  and another import's entry is worked out from what can be read. The row goes with its import, or gives way to what it replaced,
+  as the person can't use it. One stays where a plain column says the person changed it, or where none could: a tag, and a
+  photo's place. The list, the review and undo say by kind and number what stays; before an undo what goes is said too.
 - **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
   so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
   reminders stop. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
@@ -2710,8 +2714,10 @@ plain on purpose (`AtRest`).
   can't make it go on for ever or fill the memory.
 - **A record that can't be read** (`phone_damage.py`): a route that names a profile answers an unexpected error with 409 and
   `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
-  damaged; without a name where that's in the rows that say whose the profile is. Once a loss was noted, a value that can't be
-  used counts too, as a table may have another's rows by then. It's looked for only then, in one place
+  damaged; an undo of an import and a removal say that nothing was undone, or removed. An added file that fails for it says that
+  the records are damaged, not the file (`phone_damage.not_added`). It's without a name where that's in the rows that say whose
+  the profile is. Once a loss was noted, a value that can't be used counts too, as a table may have another's rows by then. It's
+  looked for only then, in one place
   (`main.guard`); the answer has the profile's name and nothing of the record, and the log the route's pattern and the error's
   kind. A profile whose own row is lost, though the access to it is there, answers the same without a name; a number no profile
   has is 404. A full disk, a lock, too little memory and any other error stay a 500. The profile's own page, its export and its

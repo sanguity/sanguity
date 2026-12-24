@@ -27,6 +27,13 @@ SAID = "Some of {}'s records can't be read, so they can't be shown. Save what ca
 SOME_SAID = "Some of the records on this phone can't be read, so these can't be shown. Save what can be read, or bring back a backup."   # whose isn't known
 NOT_REMOVED_SAID = "Some of {}'s records can't be read, so nothing was removed. Save what can be read, or bring back a backup."
 NOT_REMOVED_SOME = "Some of the records on this phone can't be read, so nothing was removed. Save what can be read, or bring back a backup."
+NOT_UNDONE_SAID = "Some of {}'s records can't be read, so nothing of this import was undone. Save what can be read, or bring back a backup."
+NOT_UNDONE_SOME = "Some of the records on this phone can't be read, so nothing of this import was undone. Save what can be read, or bring back a backup."
+NOT_ADDED_SAID = "Some of {}'s records can't be read, so these files couldn't be added. Nothing was saved. Save what can be read, or bring back a backup."
+NOT_ADDED_SOME = ("Some of the records on this phone can't be read, so these files couldn't be added. Nothing was saved. Save what can be read, or "
+                  "bring back a backup.")
+OWN_WORDS = {("DELETE", "/api/profiles/{pid}"): (NOT_REMOVED_SAID, NOT_REMOVED_SOME),   # a route's own: with a name, and without
+             ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): (NOT_UNDONE_SAID, NOT_UNDONE_SOME)}
 DAMAGED_SAID = "Some of the records on this phone are damaged. Save what can still be read."
 PERSON_SAID = ("A person may be missing from this phone, as part of what it keeps is damaged. Their files are still here. To see "
                "them again, bring back a backup that has them, in place of what's on this phone.")
@@ -303,8 +310,8 @@ def met(db):
 def answer(scope, method, e):
     """What a route that names a profile, or a job of one that's lost (Gone), answers in place of the unexpected error e where
     that's damage (is_damage): 409, with "damaged": true, for the app to offer the export and a backup; a removal says that
-    nothing was removed. Without a name where that can't be read. None where e isn't damage, or there's no such profile. It
-    looks only then, so it costs nothing while all is well."""
+    nothing was removed, and an undo that nothing was undone. Without a name where that can't be read. None where e isn't damage,
+    or there's no such profile. It looks only then, so it costs nothing while all is well."""
     pid, name, lost = str((scope.get("path_params") or {}).get("pid") or ""), None, isinstance(e, Gone)
     pid = int(pid) if pid.isdecimal() and len(pid) <= 18 else None
     if not config.PHONE or pid is None and not lost:
@@ -323,8 +330,21 @@ def answer(scope, method, e):
         return None
     path = getattr(scope.get("route"), "path", "")
     log.error("%s %s: a profile's records can't all be read: %s", method, path, type(e).__name__)
-    said, some = (NOT_REMOVED_SAID, NOT_REMOVED_SOME) if (method, path) == ("DELETE", "/api/profiles/{pid}") else (SAID, SOME_SAID)
+    said, some = OWN_WORDS.get((method, path), (SAID, SOME_SAID))
     return JSONResponse({"detail": said.format(name) if name else some, "damaged": True}, status_code=409)
+
+
+def not_added(db, pid, e):
+    """What's said of files that couldn't be added as the profile has something that can't be read: that, and not the files, is
+    why. None where the error e isn't damage (is_damage), or that can't be told."""
+    try:
+        if not is_damage(db, pid, e):
+            return None
+        r = db.execute("SELECT name FROM profiles NOT INDEXED WHERE id=?", (pid,)).fetchone()
+        name = r and cut(line(r[0]), NAME_MOST)
+    except (*ERRORS, MemoryError):
+        return None
+    return NOT_ADDED_SAID.format(name) if name else NOT_ADDED_SOME
 
 
 @contextlib.contextmanager

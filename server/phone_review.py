@@ -578,8 +578,8 @@ def _reminding(db, pid, shown, today, last=None):
     while a file is tried. shown: the records before it."""
     meds, out = {m["key"]: m for m in shown.get("medications") or []}, {}
     for i, body, remind in db.execute("SELECT id, body, remind FROM med_reminders WHERE profile_id=? AND NOT paused", (pid,)):
-        r = _open_row(body)
-        if (last is None or i <= last) and not (med_reminders.ends(r, meds.get(r.get("med")))[0] or today) < today:
+        r = phone_undo.readable(lambda body=body: _open_row(body))   # (a damaged one never reminds)
+        if r is not None and (last is None or i <= last) and not (med_reminders.ends(r, meds.get(r.get("med")))[0] or today) < today:
             out[r.get("med")] = out.get(r.get("med"), False) or bool(remind and not r.get("asneeded"))
     return out
 
