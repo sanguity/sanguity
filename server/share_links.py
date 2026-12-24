@@ -484,7 +484,7 @@ def _build(db, link, today, section):
            "sections": [{"id": s, "label": l, "what": SHORT[s]} for s, l, _ in SECTIONS if s in scope["sections"]]}   # #1375
     want = set(scope["sections"])
     # with a last day, the medications as they were then, every strength by itself, where a section names one
-    then = medications.as_on(data, scope["to"]) if scope["to"] and want & {"medications", "medlog"} else []
+    then = medications.as_on(data, scope["to"], tz) if scope["to"] and want & {"medications", "medlog"} else []
     listed, named = _named_then(then, scope["to"], tz) if scope["to"] else ({}, None)
 
     def rows(kinds, more):   # more: a visit's end and details, which its page shows; a procedure's page shows neither (#576)

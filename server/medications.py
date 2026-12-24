@@ -59,6 +59,7 @@ fills are matched to a medication by the same key and never stretch or start a s
 left out. records._assemble adds the result as "medications", only when the profile has medication records.
 """
 import itertools, json, math, re
+from datetime import datetime
 
 from . import bidi, clock
 from .importers.common import last_listed
@@ -1068,41 +1069,97 @@ def with_entries(meds, rows):
     return sorted(out, key=lambda m: (m["name"].lower(), m["key"])), sorted(hidden, key=lambda h: h["name"].lower())
 
 
-def as_on(data, day):
+def as_on(data, day, tz=None):
     """The medications of data (records.served's: "medications" with the profile's own and changes) as they were on day:
     laid out anew from the listings dated by then, so each strength is as it was: its status, its end, what it's listed
-    beside. An end, a stop or a last listing after that day hasn't happened, nor the status that says it. A change typed in
-    has no day of its own: it's made where the listing it's for was there by then (its name always is)."""
+    beside. An end, a stop or a last listing after that day hasn't happened, nor the status that says it. One the records
+    have as stopped, or the person as on hold or completed, is so already: only its day to come is left out. One the person
+    says they took by then is listed though its records all came since. A change saved by that day (in time zone tz) is
+    where the app had it then; one saved since, where it is now, if that listing was current then, else only its name,
+    start and stop are used."""
     has = {m["key"]: m for m in data.get("medications") or [] if isinstance(m, dict) and m.get("key")}
-    events, details, given = [], {}, data.get("details") or {}
+    events, details, given, today = [], {}, data.get("details") or {}, clock.today().isoformat()
+    early = _taken_before(has, day)
+    visits = {}   # {a source: the days of its visits}, whose lists have a medicine or not
     for e in data.get("events") or []:
-        if not isinstance(e, dict) or e.get("k") not in MED_KINDS or (_day(e.get("t")) or _NO_END) > day:
+        if not isinstance(e, dict):
             continue
         d = given.get(str(e.get("id")))
         d = d if isinstance(d, dict) else {}
-        end, gone = _day(d.get("end") or d.get("stop") or e.get("end")), last_listed(d.get("status"))
-        if (end or "") > day:
+        if e.get("k") in ("visit", "stay"):
+            visits.setdefault(_text(d.get("src")), []).append(_day(e.get("end")) or _day(e.get("t")) or "")
+        if e.get("k") not in MED_KINDS:
+            continue
+        since = (_day(e.get("t")) or _NO_END) > day
+        if since and str(e.get("id")) not in early:
+            continue
+        if since:
+            e = {**e, "t": early[str(e["id"])][0]}
+        end, status = _day(d.get("end") or d.get("stop") or e.get("end")), _text(d.get("status"))
+        if since or (end or "") > day:
             e = {**e, "end": None}
-            d = {**d, "end": None, "stop": None, **({"status": ""} if _stopped(_text(d.get("status"))) else {})}
-        if (gone or "") > day:
+            # (a status that says it stopped already, that end still to come, holds from its record's day: _over_on)
+            d = {**d, "end": None, "stop": None, **({"status": ""} if _stopped(status) and (since or end <= today) else {})}
+        events.append((e, d))
+    for e, d in events:
+        gone = last_listed(d.get("status"))
+        if gone and max(gone, min((t for t in visits.get(_text(d.get("src")), ()) if t > gone), default="")) > day:   # (the list without it came since)
             d = {**d, "status": ""}
-        events.append(e)
         details[str(e.get("id"))] = d
-    rows = []
-    for m in has.values():
+    meds = [m for m in history({"events": [e for e, _ in events], "details": details}) if m["key"] in has]
+    elsewhere = {m["key"] for m in meds if not _put_where_typed(m, has[m["key"]], day, today, tz)}
+    again_first, on_hold, rows = {key for _, key in early.values()}, set(), []
+    for key, m in has.items():
         row = m.get("own") or m.get("change")
         if not row:
             continue
         row = dict(row)
+        if (row.get("stop") or "") > max(day, today) and not _planned(row.get("status") or ""):   # (not taken already: so on day, its stop not said)
+            row["stop"] = day
+            on_hold.add(key)
         if (row.get("stop") or "") > day:
             row = {k: v for k, v in row.items() if k not in ("stop", "reason") and not (k == "status" and _stopped(v or ""))}
         row["again"] = [{**a, **({"to": "", "reason": ""} if (a.get("to") or "") > day else {})} for a in row.get("again") or [] if a["from"] <= day]
-        was = (m.get("listed") or {}).get("spans")
-        if was and lead(was)["from"] > day:   # (for a listing since: what it says of the dose and status isn't this one's)
+        if key in again_first:   # (its record stands for the first time it was taken again; the stop before was another's)
+            back, *row["again"] = row["again"]
+            row = {k: v for k, v in row.items() if k not in ("stop", "reason", "status")}
+            if back.get("to"):
+                row.update(stop=back["to"], status="Stopped", reason=back.get("reason") or "")
+        if key in elsewhere:   # (for another listing: what it says of the dose and status isn't this one's)
             row = {k: v for k, v in row.items() if k not in ("strength", "dose", "prescriber") and not (k == "status" and not row.get("stop"))}
         rows.append(row)
-    meds, _ = with_entries([m for m in history({"events": events, "details": details}) if m["key"] in has], rows)
+    meds, _ = with_entries(meds, rows)
+    for m in meds:
+        if m["key"] in on_hold:
+            m["stop"] = None
     return [m for m in meds if m["spans"] and m["spans"][0]["from"] <= day]
+
+
+def _taken_before(has, day):
+    """{id of a record: (the day it's from for as_on(), its medication's key where that's a Started again's, else None)}: the
+    first record of each medication of has the person says they took by day while its records all came since."""
+    out = {}
+    for key, m in has.items():
+        row, spans, fills = m.get("change") or {}, (m.get("listed") or {}).get("spans") or [], m.get("fills") or []
+        if min([s["from"] for s in spans] + [f["t"] for f in fills], default="") <= day:
+            continue
+        said = [(t, k) for t, k in ((row.get("start"), None), *((a["from"], key) for a in row.get("again") or [])) if t and t <= day]
+        if said:
+            out[str((spans[0]["ids"] if spans else [fills[0]["id"]])[0])] = said[0]
+    return out
+
+
+def _put_where_typed(m, now, day, today, tz):
+    """as_on()'s medication m known by the listing its change (now: m as it is today) goes on. -> whether there's one."""
+    was, row = (now.get("listed") or {}).get("spans"), now.get("change") or {}
+    at = row.get("changed") or row.get("at")
+    if not was or (day < today and at and datetime.fromtimestamp(at, tz).date().isoformat() <= day):
+        return True   # (saved by then: on the one it was known by)
+    ids = set(lead(was)["ids"])
+    s = next((s for s in reversed(m["spans"]) if ids & set(s["ids"])), None)
+    if s and s is not lead(m["spans"]) and runs(s, day):
+        _known(m, s)
+    return bool(s) and s is lead(m["spans"])
 
 
 def assembled(db, pid, data):
