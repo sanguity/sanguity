@@ -277,11 +277,12 @@ def _set_on(kept, meds, hides, first=None):
     return out
 
 
-def parted(db, pid, before, after, fixes, last, moved, told):
+def parted(db, pid, before, after, fixes, last, moved, told, own=False):
     """An export's corrections (those with ids after last, of fixes) have renamed medications (before, after: medications.whole's), and
     medications.follow has moved what hangs on each (moved: its answer). Where one that imports had made of two is parted by that, each
     row goes by what it was set on (_place), one set on both paused. What hangs on a hidden one stays by its name till it's shown (shown).
-    told: a list that what's to be said goes in, or None.
+    told: a list that what's to be said goes in, or None. own: by the person's own rename, or its undoing, which is done as it's said and
+    brings no record in (renamed).
     -> (moved as it is then, {(its table, id): a record of the medication it went to})."""
     from . import medications
     others, there, where = _others(db, pid, None), {m["key"]: m for m in after}, _where(after)
@@ -291,7 +292,7 @@ def parted(db, pid, before, after, fixes, last, moved, told):
                                           "brought": {"edits": {x["id"]: "" for x in fixes if x["id"] > last}}}
     known = _known(db, pid, others)
     hidden = {k for k, m in there.items() if m.get("hidden")}
-    own = _own_names(db, pid, others.values())
+    given = _own_names(db, pid, others.values())
     was = {x: way[0] for x, way in ways.items()}
     unsaid = _set_on(kept, before, {i: None for m in before for i in m.get("away", ())}, was)
     homes, two, alone, on = {}, {}, {}, collections.defaultdict(list)   # on: {a medication's key: what was kept by it}
@@ -301,7 +302,7 @@ def parted(db, pid, before, after, fixes, last, moved, told):
                 on[now[0]].append((t, i, now))
     for m in before:
         to = where.get(medications._newest(m))
-        if to and m.get("hidden") == "records" and to["key"] != m["key"] and there.get(m["key"], m).get("hidden") == "records":   # (a record that comes in now can show the name it has then)
+        if to and m.get("hidden") == "records" and to["key"] != m["key"] and there.get(m["key"], m).get("hidden") == "records" and not (own and to.get("hidden")):   # (a record that comes in now can show the name it has then)
             for t, i, _ in on[m["key"]]:
                 if (t, i) in was:
                     homes.setdefault(t, {})[i] = (ways[t, i][1], was[t, i])
@@ -315,7 +316,7 @@ def parted(db, pid, before, after, fixes, last, moved, told):
             continue
         for t, i, now in on[m["key"]]:
             of = known.get((t, i), now)
-            goes = _place(m["key"], of, where, there, hidden, own, lambda: came)[0] if of else None
+            goes = _place(m["key"], of, where, there, hidden, given, lambda: came)[0] if of else None
             if not goes:
                 continue
             at = records._dec(kept[t][i]["body"])[BY_MED[t]]
@@ -332,7 +333,7 @@ def parted(db, pid, before, after, fixes, last, moved, told):
     mixed = _mixed(db, two)
     _pause(db, pid, [i for x in mixed for i in x["pause"]])
     if told is not None:
-        told += said + [_said_mixed([x], False).removesuffix(".") for x in [*_mixed(db, alone), *mixed]]
+        told += said + [_said_mixed([x], own).removesuffix(".") for x in [*_mixed(db, alone), *mixed]]
     final = {}
     for k, t in MOVED.items():
         ends = {i: [way[0], way[1]] for (t_, i), way in ways.items() if t_ == t}
@@ -341,6 +342,56 @@ def parted(db, pid, before, after, fixes, last, moved, told):
         if xs := [[i, *way] for i, way in ends.items() if way[0] != way[1]]:
             final[k] = xs
     return final, took
+
+
+def _hangs(db, pid):
+    """{(table, id): the medication's key or name it's kept by} of what hangs on one and can be read."""
+    out = {}
+    for t, x in _rows_kept(db, pid).items():
+        for i, r in x.items():
+            b = readable(lambda r=r: records._dec(r["body"]))
+            if isinstance(b, dict) and not b.get("own") and isinstance(at := b.get(BY_MED[t]), str) and at:
+                out[t, i] = at
+    return out
+
+
+def _running(db, pid):
+    return {i for (i,) in db.execute("SELECT id FROM med_reminders WHERE profile_id=? AND NOT paused", (pid,))}
+
+
+def hanging(db, pid):
+    """For renamed(): the medications, what hangs on them and which schedule lines aren't paused, before the person's own rename or its undoing."""
+    return medicines(db, pid), _hangs(db, pid), _running(db, pid)
+
+
+def renamed(db, pid, was, eid, gone=None):
+    """The person has renamed a medication's record (correction eid), or has taken that back (eid None; gone: its edits.moved, already back). What
+    hangs on a medication that's two by that goes by what it was set on, as at an import (parted). was: hanging()'s.
+    -> (for edits.moved: what it moved, and the lines it paused, each as it was left; what's to be said, or None). A line it paused runs
+    again as it's taken back, if all it was set on is one again and nothing has changed it since."""
+    from . import medications
+    before, hung, ran = was
+    after, fixes, _ = medications.whole(db, pid)
+    if eid is not None:
+        medications.follow(db, pid, before, after=after)
+
+    def moved():
+        now, out = _hangs(db, pid), {}
+        for k, t in MOVED.items():
+            if xs := [[i, at, now[t, i]] for (t_, i), at in hung.items() if t_ == t and now.get((t, i), at) != at]:
+                out[k] = xs
+        return out
+    told = []
+    parted(db, pid, before, after, fixes, max((x["id"] for x in fixes), default=0) if eid is None else eid - 1, moved(), told, own=True)
+    left = lambda i: _of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())   # noqa: E731
+    out = moved()
+    if paused := [[i, "", left(i)] for i in sorted(ran - _running(db, pid))]:
+        out["paused"] = paused
+    if again := [i for i, _, p in (gone or {}).get("paused") or () if db.execute("SELECT 1 FROM med_reminders WHERE id=? AND profile_id=?", (i, pid)).fetchone()
+                 and readable(lambda i=i: left(i)) == p]:
+        known, where = _known(db, pid, _others(db, pid, None)), _where(after)
+        _pause(db, pid, [i for i in again if len({where[x]["key"] if x in where else x for x in (known.get(("med_reminders", i)) or [])[2:]}) == 1], paused=0)
+    return out, " ".join(x + "." for x in told) or None
 
 
 def shown(db, pid):
@@ -732,7 +783,7 @@ def take_back(db, pid, iid, note):
     for i, value in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND action='rename'", (pid,)).fetchall() if note["moved"] else ():
         ways = _ways([value := readable(lambda value=value: records._dec(value))])   # the person's own renames of what this one named
         if ways and _came_from(ways, note["moved"]):
-            value["moved"] = {k: [[i, *way] for i, way in ways[t].items()] for k, t in MOVED.items() if ways.get(t)}
+            value["moved"] = {**{k: xs for k, xs in value["moved"].items() if k not in MOVED}, **{k: [[i, *way] for i, way in ways[t].items()] for k, t in MOVED.items() if ways.get(t)}}
             db.execute("UPDATE edits SET value=? WHERE id=?", (records._enc(value), i))
     for i, other in plan.moved.items():
         _note(db, i, other)
@@ -1022,12 +1073,12 @@ def _mixed(db, two):
     return list(out.values())
 
 
-def _pause(db, pid, ids, undone=False):
+def _pause(db, pid, ids, undone=False, paused=1):
     """Pause these schedule lines. One an import still here brought is still as that one left it. undone: as an import is undone, so one
-    that another import changed is paused as it was before that too."""
+    that another import changed is paused as it was before that too. paused: 0 to have them run again."""
     for i in ids:
         old = _of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())
-        db.execute("UPDATE med_reminders SET paused=1 WHERE id=? AND profile_id=?", (i, pid))
+        db.execute("UPDATE med_reminders SET paused=? WHERE id=? AND profile_id=?", (paused, i, pid))
         for k, other in _others(db, pid, None).items():
             if other["brought"].get("med_reminders", {}).get(i) == old:
                 other["brought"]["med_reminders"][i] = _of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())
@@ -1035,6 +1086,12 @@ def _pause(db, pid, ids, undone=False):
             for x in [x for x in other["replaced"] if x[0] == "med_reminders" and x[2] == i and x[3] == old] if undone else ():
                 x[1]["paused"], x[3] = 1, _of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())
                 _note(db, k, other)
+    for e, value in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND action='rename'", (pid,)).fetchall() if undone and ids else ():
+        value = readable(lambda value=value: records._dec(value))   # (said to be paused till it's resumed: a rename that paused it before has no say)
+        held = readable(lambda value=value: value["moved"]["paused"])
+        if held and any(x[0] in ids for x in held):
+            value["moved"]["paused"] = [x for x in held if x[0] not in ids]
+            db.execute("UPDATE edits SET value=? WHERE id=?", (records._enc(value), e))
     if ids:
         records._bump(db, pid)
 
@@ -1046,7 +1103,7 @@ def _said_mixed(mixed, undone):
     for x in mixed:
         what = ([pr._first(x["lines"])] if x["lines"] else []) + [f"{n:,} {WORDS[t][n > 1]}" for t, n in x["n"].items()]
         if len(x["of"]) == 1:   # (whose it is is known)
-            out.append(f"What was set for {pr.quoted(x['name'])} will then be under {pr.quoted(x['to'])}: {'; '.join(what)}.")
+            out.append(f"What was set for {pr.quoted(x['name'])} {'is now' if undone else 'will then be'} under {pr.quoted(x['to'])}: {'; '.join(what)}.")
             continue
         out.append(f"What was set while {pr.quoted(x['name'])} was {_and([pr.quoted(n) for n in x['of']])} in one {'is now' if undone else 'will then be'} under "
                    f"{pr.quoted(x['to'])}: {'; '.join(what)}. Check {'' if undone else 'then '}that it belongs there."
@@ -1071,7 +1128,7 @@ def still(db, pid, moved):
     """Of what a rename took along (edits.moved), as the person takes it back: what came from a medication there is. The rest,
     set under a name an import gave and that's gone since, goes with the medication (medications.follow)."""
     there = {m["key"] for m in medicines(db, pid)}
-    return {k: [x for x in xs if _key(MOVED[k], x[1]) in there] for k, xs in (moved or {}).items()}
+    return {k: [x for x in xs if _key(MOVED[k], x[1]) in there] for k, xs in (moved or {}).items() if k in MOVED}
 
 
 def _shown(db, pid):
