@@ -2102,6 +2102,14 @@ class OverviewSaysTrue(unittest.TestCase):
           return out; })()""", SAY_FILES, SAY_PAGE)
         self.assertEqual(got, [w + "\u00a0since Dec 10" for w in ("\u2191 0.8", "\u2193 0.4", "no change")])
 
+    def test_a_lab_days_pdf_offers_its_spans_in_the_pages_order(self):
+        order = []
+        for n, name in (("core.js", "PRESETS"), ("drawer.js", "LABDAY_SPANS")):
+            with open(os.path.join(ROOT, "www", "js", n), encoding="utf-8") as f:
+                order.append(re.findall(r'\["(\w+)",', re.search(rf"^const {name} = .*$", f.read(), re.M).group()))
+        self.assertEqual(order[1], [k for k in order[0] if k in order[1]])
+        self.assertEqual(len(order[1]), 5)
+
     def test_the_range_column_is_named_one_way(self):
         """A share link's column was "Within its range", which reads as a finding, over results outside theirs."""
         for n in ("overview.js", "latest.js", "compare.js", "share.js"):
