@@ -531,8 +531,10 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None):
         report["new"] = report["new"] or any(fresh.values())
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
-        if (reach := corrected_here.found(db, pid, data) if back.get("corrections") else None):   # those of records that aren't in the file
+        if (reach := corrected_here.found(db, pid, data)):   # those that change records the profile has
             report["corrects"] = reach
+        if (n := export.med_changes(data)):   # how many of them go with the import's Undo
+            report["med_changes"] = n
         report["new"] = True
     if people:
         called = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
@@ -597,10 +599,11 @@ def _stamp(db, pid):
     many were never checked (#575) and how many times they've changed (labmap.rev, #583), so any choice remembered,
     kept, changed or forgotten plans its lab names again too, as does the upgrade to schema version 38 (a stamp
     without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
-    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again. PLANNED
+    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again, as does a
+    correction or a change to a medication, which the review names an export's beside (corrected_here.py). PLANNED
     last: a review planned by an older rule is planned again."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
-                                          for t in ("imports", "events", "series"))]
+                                          for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
     return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
@@ -836,9 +839,14 @@ def _save(db, j):
                 prof.link_documents(db, iid, keepdocs)
                 if back is not None:   # (#1097) an export's labs charted under another test, among the records just saved
                     labmap.from_export(db, pid, data)
-                    brought.keep(db, pid, iid, was)   # its corrections, so its Undo takes them back
-                    if corrected:   # how many, for its result, Import history and the Undo's question to say so
-                        summary["takes_back"] = restored.get("corrections") or 1   # (labs re-filed aren't counted: one change)
+                    # its corrections and changes to medications, so its Undo takes them back; how many, for its result,
+                    # Import history and the Undo's question to say so
+                    fixes, med_changes = brought.keep(db, pid, iid, was, data)
+                    if fixes:
+                        summary["takes_back"] = restored["corrections"] = fixes   # (the labs re-filed among them)
+                        summary["restored"] = restored
+                    if med_changes:
+                        summary["takes_back_meds"] = med_changes
                 # (#920) a medication stopped, a problem resolved, a claim processed: first, so a record's results
                 # updated after it add to what it was (one "before" an event, as update() keeps them)
                 if preview.changes(dups):
@@ -2215,11 +2223,12 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("unread", "unchecked"):   # (#1671) what was chosen and not read
         if summary.get(k):
             out[k] = summary[k]
-    for k in ("restores", "restored", "links_dropped", "takes_back"):   # (takes_back: the corrections its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
+    for k in ("restores", "restored", "links_dropped", "takes_back", "takes_back_meds"):   # (takes_back, takes_back_meds: the corrections and changes to medications its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
-    if summary.get("corrects") and r["state"] == "preview":   # which of them change records only the profile has
-        out["corrects"] = summary["corrects"]
+    for k in ("corrects", "med_changes") if r["state"] == "preview" else ():   # which of them change records the profile has
+        if summary.get(k):
+            out[k] = summary[k]
     if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it
         out["prepMost"] = visitprep.ALL_ITEMS_MOST
     if uid is not None and uid == summary.get("ownFor") and r["state"] == "preview":   # (visit-prep 8, re-review concern 1)

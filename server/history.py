@@ -163,7 +163,7 @@ def _entry(db, pid, imp):
             "watch": watch_store.has_import(pid, iid), "lab_matches": labmap.forgettable(db, iid),   # (#500)
             "connection": _source(db, imp["connection_id"]), "connection_id": imp["connection_id"],   # (#1309: its row on Portals)
             "changed": summary.get("changed"),
-            **({"takes_back": summary["takes_back"]} if summary.get("takes_back") else {}),   # the corrections it brought (brought.py)
+            **{k: summary[k] for k in ("takes_back", "takes_back_meds") if summary.get(k)},   # the corrections and changes to medications it brought (brought.py)
             "state": "active", "can_undo": origin != "build", "note": NOTES.get(origin)}
 
 
@@ -310,10 +310,10 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             if check is not None:
                 check(db)
             from . import medications, sync
-            mine, hung = brought.noted(db, iid)
+            mine, hung, counted = brought.noted(db, iid)
             # (#960) a medication it renamed, by a correction it brought too
             meds = medications.of_records(db, pid) if hung is not None or sync.renamed(db, iid) else None
-            fixes = brought.take_back(db, pid, iid, mine)   # before what's asked next; a refusal rolls it back
+            fixes, med_changes = brought.take_back(db, pid, iid, mine, counted)   # before what's asked next; a refusal rolls it back
             why = in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
             if why:
                 raise Refused(why)
@@ -359,7 +359,8 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
                 activity.log(db, "undo", who, pid, {"import": iid, "origin": imp["origin"], "importer": imp["format"],
                                                     "label": entry["label"], "counts": entry["counts"], "uploads": discard,
                                                     **({"lab_matches": forgot} if forgot else {}),
-                                                    **({"corrections": fixes} if fixes else {})}, ip=ip)
+                                                    **({"corrections": fixes} if fixes else {}),
+                                                    **({"med_changes": med_changes} if med_changes else {})}, ip=ip)
             finish_watch = watch_store.forget_import(db, pid, iid)   # last: files can't roll back with the rest
     except BaseException:
         if finish_watch:

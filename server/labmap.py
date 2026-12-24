@@ -1005,6 +1005,11 @@ def remove_own(db, pid, mid, who):
     return _record(db, pid, who, [_snap(r)], {})
 
 
+def ident(b):
+    """(source key or None, name, unit) of a series' body as saved: what an export's re-filed lab is found by."""
+    return b.get("key") if isinstance(b.get("key"), str) else None, b["name"], str(b.get("unit") or "")
+
+
 def for_export(db, pid):
     """Profile pid's own matches and its re-filed series, for Export everything's "corrections" (export.corrections):
     ({"labmaps": [{importer, name, unit, loinc, target, checked, at, by}], "refiled": [{key, name, unit, as}]}): each
@@ -1071,7 +1076,7 @@ def from_export(db, pid, data):
     if want:
         shown, moved = refiled_as(db, pid), {}
         for sid, _, _, b in _series(db, pid):
-            to = want.get((b.get("key") if isinstance(b.get("key"), str) else None, b["name"], str(b.get("unit") or "")))
+            to = want.get(ident(b))
             if to is not None and sid not in shown:
                 moved[sid] = to
         if moved:

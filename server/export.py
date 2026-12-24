@@ -797,6 +797,14 @@ def brings(data):
     return {k: n for k, n in out.items() if n}
 
 
+def med_changes(data):
+    """How many of an export's medication entries and supply settings are of medications other than the person's own it
+    brings: those its import's Undo takes back (brought.py)."""
+    got = check_parts(data)
+    own = {b["key"] for _, b in got["medEntries"] if b.get("own")}
+    return sum(b["key"] not in own for _, b in got["medEntries"]) + sum(b["med"] not in own for _, b in got["supply"])
+
+
 def restore(db, pid, data, photo, written, own=None, owner=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone

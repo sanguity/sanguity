@@ -939,7 +939,7 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
   was taken out of as they were (#914), so it goes back in them, or in one made again.
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
   for the history's label and counts; what was typed in, counted; and for an uploaded Sanguity export, which rows of
-  corrections it added (their ids and a hash of what each said) and what was kept by a medication's name before one
+  corrections and changes to medications it added (their ids and a hash of what each said) and what was kept by a medication's name before one
   gave that name to another (`server/brought.py`), for its Undo.
 
 ```mermaid
