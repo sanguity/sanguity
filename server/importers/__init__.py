@@ -19,13 +19,16 @@ The contract (docs/importers.md has the full version, with an example):
         def refusal(files) -> str or None   optional (#1383): why it can't read an upload no importer recognises, when the
                                      files are its kind
 
-`files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it.
+`files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it, or a span of an open
+file (common.Handed) for the path: open either with common.opened(), never open().
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same
 every time the same source data is parsed and unique within one parse's output.
 
 Standard library only here, so build.py can import common.py through this package.
 """
 import collections, importlib, logging, math, os, pkgutil, re, sys, posixpath
+
+from .common import Unreadable
 
 log = logging.getLogger("sanguity.importers")
 
@@ -108,11 +111,14 @@ def files_in(root):
 
 
 def scores(files, modules=None):
-    """[(score, module)] for every importer, best first; ties in NAME order. A detect() that raises scores 0."""
+    """[(score, module)] for every importer, best first; ties in NAME order. A detect() that raises scores 0, but for a
+    file handed over that can't be read (common.Unreadable), which stops the import."""
     out = []
     for m in importers() if modules is None else modules:
         try:
             s = float(m.detect(files) or 0.0)
+        except Unreadable:   # not this importer's fault, and no other could read the file either
+            raise
         except Exception:
             log.exception("importer %s: detect failed", m.NAME)
             s = 0.0
