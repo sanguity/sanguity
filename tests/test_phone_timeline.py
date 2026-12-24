@@ -519,7 +519,7 @@ class Search(unittest.TestCase):
         pid, doc = self.with_text("zebrafish")
         titles = lambda q="zebrafish": sorted(r["title"] for r in every(pid, q=q))   # noqa: E731
         both = ["Office visit summary", "Scan 12"]
-        with unittest.mock.patch.object(ocr, "found_texts", wraps=ocr.found_texts) as read:
+        with unittest.mock.patch.object(ocr, "found_texts", wraps=ocr.found_texts) as read:   # weakened: the real one, its calls counted
             self.assertEqual((titles(), titles(), read.call_count), (both, both, 1))
             self.assertEqual((titles("walrus"), read.call_count), ([], 2))
             DB.execute("UPDATE document_text SET body=?, tries=tries+1 WHERE doc_id=?", (crypto.enc("walrus"), doc))
