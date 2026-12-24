@@ -1603,6 +1603,13 @@ class TodayRows(unittest.TestCase):
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"weekly": no, "ahead": no, "needAhead": no, "none": yes, "paused": [["Paused", False]], "onePaused": no,
                                                           "monday": [["8:00\u00a0AM", True]], "berlin": yes, "berlinMidweek": no})
 
+    def test_one_with_no_dose_today_comes_after_those_to_take(self):
+        expr = "(() => {" + SCENE + """
+          MEDS = [m("a", "Weekly"), m("b", "Cream"), m("c", "Daily")]; DOSES = []; DATA = {reminders: [line(1, "a", ["08:00"], {days: ["mo"]}), line(2, "c", ["08:00"])]};
+          const names = c => { const out = []; find(c, x => { if (x.attrs?.class === "cell-btn dose-med") out.push(x.attrs.text); return false; }); return out; };
+          return [names(todayDoses()), names(todayDoses({few: 2}))]; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [["Daily", "Cream", "Weekly"], ["Daily", "Cream"]], "the Overview's few rows too")
+
     def test_no_profile_draws_without_buttons(self):
         """With no profile (PROFILE null, as drawer.js canEdit allows): no role, so no buttons, and drawing doesn't fail"""
         expr = "(() => {" + SCENE + """
