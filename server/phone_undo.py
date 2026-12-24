@@ -9,7 +9,9 @@ the import left it: what the person has changed or decided again since is theirs
 - What an import found here already, and only matched, isn't its own: it goes with the import that brought it.
 - Where a later import has replaced a row in turn, what was there before goes to that import's note, for its own undo, so any
   order ends the same. What hangs on a medication (its schedule, its doses) goes with it through a rename, and back the way
-  it came when the medication's name goes (settle). One the person removed and a later import brought again is the later one's.
+  it came when the medication's name goes (settle): to the medication it was set on, which the notes say by its records
+  (_set_on), as a name can be another's by then. What was set while two had one name is said, and its schedule paused. One the
+  person removed and a later import brought again is the later one's.
 - A match or choice made at a review stays while an import that made it or was read with it does: keep() notes those it was
   read with too, and the first's undo hands it to one.
 - A row something of the person's hangs on stays (_settle), and an entry's photos stay with their entry.
@@ -161,8 +163,61 @@ def keep(db, pid, iid, was, used=None):
                 if t in BY_MED and i in had and (way := [records._dec(x["body"]).get(BY_MED[t]) for x in (old, r)])[0] != way[1] and all(way):
                     note["moved"].setdefault(t, {})[i] = way
         note["removed"] += [[t, rowprint.opened(t, r)] for r in gone.values()]
-    if any(note.values()):
-        db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({**note, **({"hung": _hung(was, renamed)} if renamed else {})}), iid))
+    _note(db, iid, {**note, "hung": _hung(was, renamed) if renamed else None, "of": _of_before(db, pid, iid, was, note)})
+
+
+def _of_before(db, pid, iid, was, note):
+    """The note's "of": what each row kept by a medication's name before the import (was) was set on (_set_on), but for those that an
+    earlier import's note says. The records say it as they were then: a name an import gives can be another's by the undo."""
+    from . import medications
+    known = collections.defaultdict(set)
+    for other in _others(db, pid, iid).values():
+        for t, x in (other["of"] or {}).items():
+            known[t] |= set(x)
+    new = {t: x for t in BY_MED if (x := {i: r for i, r in was[t].items() if i not in known[t]})}
+    if not new:
+        return {}
+    meds, _, hides = readable(lambda: medications.whole(db, pid, but=set(note["brought"].get("edits", {})))) or ((), (), {})
+    ids = [i for m in meds for i in medications.ids_of(m)]
+    ours = {i for ch in records._chunks(ids) for (i,) in db.execute(f"SELECT id FROM events WHERE import_id=? AND id IN ({','.join('?' * len(ch))})", (iid, *ch))}
+    return _set_on(new, meds, hides, ours)
+
+
+def note_set(db, pid):
+    """Before the person hides, shows or renames a record: what's been set on a medication since the last such change is noted with
+    an import here, as _of_before does."""
+    from . import medications
+    others = {k: n for k, n in _others(db, pid, None).items() if n["of"] is not None}
+    if not others:
+        return
+    known = {(t, i) for n in others.values() for t, x in n["of"].items() for i in x}
+    new = {t: x for t in BY_MED if (x := {r["id"]: r for r in db.execute(f"SELECT id, body FROM {t} WHERE profile_id=?", (pid,)) if (t, r["id"]) not in known})}
+    if not new or (got := readable(lambda: medications.whole(db, pid))) is None:
+        return
+    k = max(others)
+    last = others[k]
+    for t, x in _set_on(new, got[0], got[2]).items():
+        last["of"].setdefault(t, {}).update(x)
+    _note(db, k, last)
+
+
+def _set_on(kept, meds, hides, but=()):
+    """{table: {id: [the key and the name of the medication, then its records, oldest first]}} of rows kept by a medication's name
+    (kept: {table: {id: row}}), as the medications (meds: medications.whole's) are now; [] for one that's kept by no medication's. A
+    hidden record isn't of what it was set on. but: records that weren't there."""
+    from . import medications
+    by, out = {m["key"]: m for m in meds}, {}
+    for t, x in kept.items():
+        for i, r in x.items():
+            b = readable(lambda r=r: records._dec(r["body"]))
+            of = b.get(BY_MED[t]) if isinstance(b, dict) and not b.get("own") else None
+            if not isinstance(of, str) or not of:
+                continue
+            m = by.get(_key(t, of))
+            ids = [i_ for i_ in medications.ids_of(m) if i_ not in but] if m else []
+            seen = [i_ for i_ in ids if i_ not in hides]
+            out.setdefault(t, {})[i] = [m["key"], m["name"], *(seen or ids)] if ids else []
+    return out
 
 
 def _hung(was, titles):
@@ -186,7 +241,7 @@ def _key(t, of):
 
 # ---------------------------------------------------------------- its note
 
-NONE = {"brought": {}, "made": {}, "used": {}, "replaced": [], "removed": [], "moved": {}, "hung": None}
+NONE = {"brought": {}, "made": {}, "used": {}, "replaced": [], "removed": [], "moved": {}, "hung": None, "of": None}
 
 
 def _checked(note, known):
@@ -210,10 +265,18 @@ def _checked(note, known):
     if "hung" in note:
         need(all(isinstance(ids, list) and all(type(i) is int for i in ids) for ids in note["hung"].values()))
         out["hung"] = {t: ids for t, ids in note["hung"].items() if t in BY_MED}
+    if "of" in note:   # (each medication once, as _note writes them)
+        sets = note["of"]["sets"]
+        need(all(isinstance(x, list) and (not x or len(x) > 2 and all(isinstance(y, str) for y in x[:2]) and all(type(y) in (int, str) for y in x)) for x in sets))
+        need(all(type(n) is int and 0 <= n < len(sets) for x in note["of"]["rows"].values() for n in x.values()))
+        out["of"] = {t: {int(i): sets[n] for i, n in x.items()} for t, x in note["of"]["rows"].items() if t in BY_MED}
     return out
 
 
 def _note(db, iid, note):
+    if note["of"] is not None:
+        sets = {}
+        note = {**note, "of": {"rows": {t: {i: sets.setdefault(tuple(m), len(sets)) for i, m in x.items()} for t, x in note["of"].items()}, "sets": list(sets)}}
     db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({k: v for k, v in note.items() if v is not None}), iid))
 
 
@@ -506,13 +569,64 @@ def _came_from(ways, first):
     return bool(found)
 
 
-def _homes(db, pid, note, had, there, now, to, hidden):
-    """Where what hangs on a medication goes as an import is undone, {table: {id: (from, to, whether it's back)}}: back the way it came (by the
+def _set(db, pid, others, note, had, hides):
+    """{(table, id): what it was set on (_set_on)} as an import is undone, by its note and the others' (_others), and by the
+    medications there were till then (had) for what no note says yet. That only where each note says: one from before they did can't."""
+    notes = [note, *others.values()]
+    out = {(t, i): m for n in reversed(notes) for t, x in (n["of"] or {}).items() for i, m in x.items()}
+    if any(n["of"] is None and n["hung"] is not None for n in notes):
+        return out
+    new = {t: {r["id"]: r for r in db.execute(f"SELECT id, body FROM {t} WHERE profile_id=?", (pid,)) if (t, r["id"]) not in out} for t in BY_MED}
+    return {**out, **{(t, i): m for t, x in _set_on(new, had, hides).items() for i, m in x.items()}}
+
+
+def _own_names(db, pid, notes):
+    """The keys of the names the person has given, by no import (notes: theirs)."""
+    from . import medications
+    theirs = {i for n in notes for i in n["brought"].get("edits", {})}
+    return {medications.med_key(x["title"]) for i, v in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND action='rename'", (pid,))
+            if i not in theirs and isinstance(x := readable(lambda v=v: records._dec(v)), dict) and x.get("title")}
+
+
+def _place(at, of, names, there, hidden, own, came):
+    """Where a row kept by the key at goes, by what it was set on (of: _set_on's): (that medication's {"key", "name", "of": which of
+    those records are its}, the names of those it was set on, where that was more than one and none has the name it had then, which
+    can't tell whose it is). (None, ()) where they can't say. names: {record's id: the medication it's of now, or was by its own
+    name if it's gone}; own: _own_names'; came(): _came_as'."""
+    from . import medications
+    sets = {}   # the newest first
+    for x in reversed(of[2:]):
+        if m := {"key": medications.med_key(x), "name": x} if isinstance(x, str) else names.get(x):
+            if m["key"] not in there:   # (one that's gone, of a medication that has another name by now)
+                m = came()[0].get(m["key"], m)
+            sets.setdefault(m["key"], {"key": m["key"], "name": m["name"], "of": []})["of"].insert(0, x)
+    here = [k for k in sets if k in there]
+    here = [k for k in here if k not in hidden] or here
+    if at in here and at in own:   # the person's own rename took it along
+        return sets[at], ()
+    if of[0] in here or of[0] in sets and of[0] not in there and (at == of[0] or not here):
+        return sets[of[0]], ()
+    if not here:   # (all it was set on is gone: it stays, and another that has the name isn't it)
+        if sets and at not in there:
+            return {"key": at, "name": at}, ()
+        m = next((m for m in names.values() if m["key"] == at), None) if sets and at in there else None
+        return m, (*(x["name"] for x in reversed(sets.values())), m["name"]) if m else ()
+    # one medication's records, which another import still here has given two names, are one
+    came_in = {medications.med_key(x) if isinstance(x, str) else k if (k := names[x]["key"]) in own else came()[1].get(x, k)
+               for x in of[2:] if isinstance(x, str) or x in names}
+    return sets[here[0]], tuple(m["name"] for m in reversed(sets.values())) if len(sets) > 1 and len(came_in) > 1 else ()
+
+
+def _homes(db, pid, note, had, there, now, to, hidden, set_on, is_of, given, going=None):
+    """Where what hangs on a medication goes as an import is undone, ({table: {id: (from, to, whether it's back)}}, {(table, id): (the
+    name it was set on, the names of the two or more that was made of, the one's it goes to, what's of that one alone)}): to the
+    medication it was set on (_place, by set_on: _set's; is_of: its names; given: _own_names'), else, where no note says, back the way it came (by the
     import's note and the renames there still are), as far as a medication there is then (there: their keys; now: {record's id: its
     medication}; hidden: the keys of those there that aren't shown). What's been set on it since goes with the medication's newest
     record (to: {its key: medication}), also where the one left with its name is hidden. Where neither
     is there, it goes to the one whose records came in under one of those names. What a rename of the person's took along only
-    as the import had made two medications one goes back to its own. had: the medications before the undo."""
+    as the import had made two medications one goes back to its own. had: the medications before the undo;
+    going: what goes with the import ({table: ids})."""
     from . import medications
     names, came_as, ways = {m["key"] for m in had}, None, collections.defaultdict(list)   # ways: {(table, id): [(from, to, whose rename)]}
     for v in [None, *(v for (v,) in db.execute("SELECT value FROM edits WHERE profile_id=? AND action='rename'", (pid,)))]:
@@ -521,13 +635,29 @@ def _homes(db, pid, note, had, there, now, to, hidden):
         for t, x in (_ways([v]) if v else note["moved"]).items():
             for i, way in x.items():
                 ways[t, i].append((*way, whose))
-    hung, out = {t: set(ids) for t, ids in (note["hung"] or {}).items()}, {}
+
+    def came():
+        nonlocal came_as
+        came_as = _came_as(db, now) if came_as is None else came_as
+        return came_as
+    hung, out, two = {t: set(ids) for t, ids in (note["hung"] or {}).items()}, {}, {}
     for t, field in BY_MED.items():
         for i, body in db.execute(f"SELECT id, body FROM {t} WHERE profile_id=?", (pid,)):
             b = readable(lambda body=body: records._dec(body))
             at = b.get(field) if isinstance(b, dict) and not b.get("own") else None
             if not isinstance(at, str) or not at:
                 continue
+            if i in (going or {}).get(t, ()):
+                continue
+            if of := set_on.get((t, i)):
+                m, mixed = _place(_key(t, at), of, is_of, there, hidden, given, came)
+                if m:
+                    if m["key"] != _key(t, at):
+                        named = next((was for was, *_ in ways.get((t, i), ()) if _key(t, was) == m["key"]), m["name"])   # (as it was worded)
+                        out.setdefault(t, {})[i] = (at, named if t == "journal" else m["key"], True)
+                    if mixed:
+                        two[t, i] = (of[1], mixed, m["name"], [m["key"], m["name"], *m.get("of", ())])
+                    continue
             first, hangs = note["moved"].get(t, {}).get(i), i in hung.get(t, ())
             own = next((o for was, to_, whose in ways.get((t, i), ()) if whose and to_ == at and (o := first[0] if first and was in first else was if hangs else None)
                         and whose != _key(t, o) in there), None)
@@ -549,23 +679,44 @@ def _homes(db, pid, note, had, there, now, to, hidden):
                 if m["key"] not in there:
                     seen, home = [*seen, home], None
             if home is None:
-                came_as = _came_as(db, now) if came_as is None else came_as
-                if m := next((came_as[k] for x in reversed(seen) if (k := _key(t, x)) in came_as), None):
+                if m := next((came()[0][k] for x in reversed(seen) if (k := _key(t, x)) in came()[0]), None):
                     home = m["name"] if t == "journal" else m["key"]
             if home is not None:
                 out.setdefault(t, {})[i] = (at, home, back)
-    return out
+    return out, two
+
+
+def _keep_on(db, pid, set_on, two, names, here):
+    """Once an import is undone: the notes of those still here say what each row was set on, for their own undo; by its name for a
+    record that's gone, and the one alone it went to for what had been set on two (two: _homes').
+    names: _place's; here: the records there are."""
+    others = {k: n for k, n in _others(db, pid, None).items() if n["of"] is not None}
+    if not others:
+        return
+    said, new = {}, collections.defaultdict(dict)
+    for (t, i), of in set_on.items():
+        if (t, i) in two:
+            of = two[t, i][3]
+        if of:
+            of = said.setdefault(tuple(of), [*of[:2], *(x if x in here or isinstance(x, str) else names[x]["name"]
+                                                        for x in of[2:] if x in names or isinstance(x, str))])
+        new[t][i] = of if len(of) > 2 else []
+    for n, (k, other) in enumerate(reversed(others.items())):   # (what none of them had goes in the last)
+        mine = {t: {i: of for i, of in x.items() if i in other["of"].get(t, {}) or n == 0 and not any(i in o["of"].get(t, {}) for o in others.values())} for t, x in new.items()}
+        if mine != other["of"]:
+            other["of"] = mine
+            _note(db, k, other)
 
 
 def _came_as(db, now):
-    """{key of the name a record came in under: the medication the newest of those is in now} (now: _homes')."""
+    """({key of the name a record came in under: the medication the newest of those is in now}, {record's id: that key}) (now: _homes')."""
     from . import medications
     out = {}
     for ch in records._chunks(list(now)):
         for i, body in db.execute(f"SELECT id, body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch):
             b = records._dec(body)
             out.setdefault(medications.med_key(b.get("title")), []).append((str(b.get("t")), i))
-    return {k: now[max(xs)[1]] for k, xs in out.items()}
+    return {k: now[max(xs)[1]] for k, xs in out.items()}, {i: k for k, xs in out.items() for _, i in xs}
 
 
 def medicines(db, pid):
@@ -575,8 +726,9 @@ def medicines(db, pid):
 
 
 def named_since(db, pid, had):
-    """{key of a medication in had (medicines'): the medication its newest record is in now}."""
-    return _newest_in(had, _where(readable(lambda: medicines(db, pid)) or ()))
+    """({key of a medication in had (medicines'): the medication its newest record is in now}, {record's id: its medication now})."""
+    where = _where(readable(lambda: medicines(db, pid)) or ())
+    return _newest_in(had, where), where
 
 
 def _newest_in(had, where):
@@ -600,50 +752,39 @@ def settle(db, pid, note, had, mid):
         medications.back(db, pid, {k: [[i, *way] for i, way in note["moved"].get(t, {}).items()] for k, t in MOVED.items()})
         return None
     there, where = {m["key"]: m for m in now}, _where(now)
+    mid, then = mid or ({}, {})
     to = {k: there.get(m["key"], m) for k, m in {**mid, **_newest_in(had, where)}.items()}
+    names = {**{i: {"key": m["key"], "name": m["name"]} for i, m in then.items()}, **where}
     hidden = {m["key"] for m in now if m.get("hidden")}
-    homes = _homes(db, pid, note, had, there, where, to, hidden)
-    mixed = _mixed(db, pid, note, had, there, where, homes, hidden)
+    others = _others(db, pid, None)
+    set_on = _set(db, pid, others, note, had, {i: None for m in had for i in m.get("away", ())})
+    homes, two = {}, {}
+    if any(note["brought"].get(t) for t in ("med_entries", "edits")) or note["hung"] is not None or then.keys() - where.keys():   # (else it changed none)
+        homes, two = _homes(db, pid, note, had, there, where, to, hidden, set_on, names, _own_names(db, pid, [note, *others.values()]))
+    mixed = _mixed(db, two)
     _pause(db, pid, [i for x in mixed for i in x["pause"]])
     medications.back(db, pid, {k: [[i, home, at] for i, (at, home, _) in homes.get(t, {}).items()] for k, t in MOVED.items()})
     _hand_on(db, pid, homes)
+    _keep_on(db, pid, set_on, two, names, where)
     gone = {m["key"]: m["name"] for m in had if m["key"] not in there}
     return " ".join(x for x in (_said_alone(db, pid, gone, {}, "isn't among your medications any more"), _said_mixed(mixed, True)) if x) or None
 
 
-def _mixed(db, pid, note, had, there, now, homes, hidden, going=None):
-    """What was set on a medication since the import made it of two (or more), and goes to one of them (homes) as the name goes:
-    [{"name", "of": [the names of those], "to": the one's, "lines": [each schedule line in words], "pause": [the ids of those that
-    haven't ended], "n": {another table: how many}}]. going: what goes with the import ({table: ids}). Where the one left with the name is hidden,
-    only what was set before anything was hidden: later, it was seen on the other alone."""
-    of, out, last = {}, {}, _last_hidden(db, pid) if hidden else 0
-    for m in had:
-        if (m["key"] not in there or m["key"] in hidden) and len(names := {now[i]["key"]: now[i]["name"] for i in _where([m]) if i in now}) > 1:
-            of[m["key"]] = (m["name"], names)
-    ended = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()   # (over wherever the person is)
-    for t, x in homes.items() if of else ():
-        for i, (at, home, back) in x.items():
-            if back or _key(t, at) not in of or i in note["moved"].get(t, {}) or i in (note["hung"] or {}).get(t, ()) or i in (going or {}).get(t, ()):
-                continue
-            if _key(t, at) in hidden and db.execute(f"SELECT created FROM {t} WHERE id=?", (i,)).fetchone()[0] >= last:
-                continue
-            name, names = of[_key(t, at)]
-            into = out.setdefault((_key(t, at), _key(t, home)), {"name": name, "of": list(names.values()), "to": names.get(_key(t, home)) or home, "lines": [], "pause": [], "n": {}})
-            if t != "med_reminders":
-                into["n"][t] = into["n"].get(t, 0) + 1
-                continue
-            from . import phone_review
-            b = records._dec(db.execute("SELECT body FROM med_reminders WHERE id=?", (i,)).fetchone()[0])
-            into["lines"].append(readable(lambda b=b: phone_review._scheduled(b)) or "a schedule line")
-            into["pause"] += [] if str(b.get("until") or "9") < ended else [i]
+def _mixed(db, two):
+    """What was set on a medication while an import had made it of two (or more), and goes to one of them (_homes' two), for
+    _said_mixed: [{"name", "of": [the names of those], "to": the one's, "lines": [each schedule line in words], "pause": [the ids
+    of those that haven't ended], "n": {another table: how many}}]."""
+    out, ended = {}, (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()   # (over wherever the person is)
+    for (t, i), (name, names, to, _) in two.items():
+        into = out.setdefault((name, tuple(names), to), {"name": name, "of": names, "to": to, "lines": [], "pause": [], "n": {}})
+        if t != "med_reminders":
+            into["n"][t] = into["n"].get(t, 0) + 1
+            continue
+        from . import phone_review
+        b = records._dec(db.execute("SELECT body FROM med_reminders WHERE id=?", (i,)).fetchone()[0])
+        into["lines"].append(readable(lambda b=b: phone_review._scheduled(b)) or "a schedule line")
+        into["pause"] += [] if str(b.get("until") or "9") < ended else [i]
     return list(out.values())
-
-
-def _last_hidden(db, pid):
-    """When a medication was last hidden, as far as it's kept."""
-    from . import medications
-    at = db.execute("SELECT max(at) FROM edits WHERE profile_id=? AND action='hide'", (pid,)).fetchone()[0] or 0
-    return max([at, *(r["changed"] or r["at"] or 0 for r in medications.listing(db, pid) if r.get("hidden"))])
 
 
 def _pause(db, pid, ids):
@@ -665,8 +806,8 @@ def _said_mixed(mixed, undone):
     out = []
     for x in mixed:
         what = ([pr._first(x["lines"])] if x["lines"] else []) + [f"{n:,} {WORDS[t][n > 1]}" for t, n in x["n"].items()]
-        out.append(f"{pr.quoted(x['name'])} {'was' if undone else 'is'} {_and([pr.quoted(n) for n in x['of']])} in one. What was set for it since this import "
-                   f"{'is now' if undone else 'will then be'} under {pr.quoted(x['to'])}: {'; '.join(what)}. Check {'' if undone else 'then '}that it belongs there."
+        out.append(f"What was set while {pr.quoted(x['name'])} was {_and([pr.quoted(n) for n in x['of']])} in one {'is now' if undone else 'will then be'} under "
+                   f"{pr.quoted(x['to'])}: {'; '.join(what)}. Check {'' if undone else 'then '}that it belongs there."
                    + (f" The schedule {'is' if undone else 'will be'} paused until you resume it." if x["pause"] else ""))
     return " ".join(out) or None
 
@@ -694,27 +835,24 @@ def still(db, pid, moved):
 def _alone_then(db, pid, iid, plan):
     """settle()'s words of an import not undone yet: of the medications whose name goes with it."""
     from . import medications
-    own = [r for r in plan.gone.get("med_entries", {}).values() if readable(lambda r=r: records._dec(r["body"]).get("own"))]
-    if not own and plan.note["hung"] is None and not any((readable(lambda b=b: records._dec(b).get("k")) in medications.MED_KINDS)
-                           for (b,) in db.execute("SELECT body FROM events WHERE import_id=?", (iid,))):
+    if not any(plan.note["brought"].get(t) for t in ("med_entries", "edits")) and plan.note["hung"] is None and not any(
+            readable(lambda b=b: records._dec(b).get("k")) in medications.MED_KINDS for (b,) in db.execute("SELECT body FROM events WHERE import_id=?", (iid,))):
         return None
 
     def then():
-        had, fixes, hides = records.made(db, pid, "medications to undo", None, lambda page, ids: medications.whole(db, pid)) or ((), (), {})
-        named, where = {i for x in fixes if x["action"] == "rename" and x["id"] in plan.gone.get("edits", {}) for i in x["ids"]}, _where(had)
-        name, now = {}, {}
-        for ch in records._chunks(list(where)):
-            for i, of, body in db.execute(f"SELECT id, import_id, body FROM events WHERE id IN ({','.join('?' * len(ch))})", ch):
-                title = str(records._dec(body).get("title"))   # without the name it gives
-                name[i] = {"key": medications.med_key(title), "name": title} if i in named else {k: where[i][k] for k in ("key", "name")}
-                if of != iid:
-                    now[i] = name[i]
+        had, _, hid = records.made(db, pid, "medications to undo", None, lambda page, ids: medications.whole(db, pid)) or ((), (), {})
+        raw = records.made(db, pid, "medications as they came in", None, lambda page, ids: medications.raw(db, pid))
+        after, _, hides = medications.whole(db, pid, set(plan.gone.get("edits", {})), raw)   # without the names it gives
+        name = _where(after)
+        its = {i for ch in records._chunks(list(name)) for (i,) in db.execute(f"SELECT id FROM events WHERE import_id=? AND id IN ({','.join('?' * len(ch))})", (iid, *ch))}
+        now = {i: m for i, m in name.items() if i not in its}
         there = {m["key"] for m in now.values()} | {r["key"] for r in medications.listing(db, pid) if r["own"] and r["id"] not in plan.gone.get("med_entries", {})}
-        shown = {m["key"] for i, m in now.items() if i not in hides or hides[i] in plan.gone.get("edits", {})}
+        shown = {m["key"] for i, m in now.items() if i not in hides}
         entry = {r["key"] for r in medications.listing(db, pid) if r.get("hidden") and r["id"] not in plan.gone.get("med_entries", {})}
         hidden = {m["key"] for m in now.values() if m["key"] not in shown or m["key"] in entry}
-        homes = _homes(db, pid, plan.note, had, there, now, _newest_in(had, name), hidden)
-        return {m["key"]: m["name"] for m in had if m["key"] not in there}, homes, _said_mixed(_mixed(db, pid, plan.note, had, there, now, homes, hidden, plan.gone), False)
+        homes, two = _homes(db, pid, plan.note, had, there, now, _newest_in(had, name), hidden, _set(db, pid, plan.others, plan.note, had, hid), name,
+                            _own_names(db, pid, [plan.note, *plan.others.values()]), plan.gone)
+        return {m["key"]: m["name"] for m in had if m["key"] not in there}, homes, _said_mixed(_mixed(db, two), False)
     gone, homes, mixed = readable(then) or ({}, {}, None)
     return " ".join(x for x in (_said_alone(db, pid, gone, {t: {*plan.gone.get(t, {}), *homes.get(t, {})} for t in BY_MED}, "goes with this import"), mixed) if x) or None
 

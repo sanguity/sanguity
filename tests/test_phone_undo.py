@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_undo.py
 """
-import atexit, hashlib, json, logging, os, shutil, struct, sys, unittest, zlib
+import atexit, hashlib, json, logging, os, random, shutil, struct, sys, unittest, zlib
 from datetime import date, timedelta
 from unittest import mock
 
@@ -678,6 +678,56 @@ class Medications(Undo):
         self.assertEqual({(json.loads(r["body"])["med"], r["paused"]) for r in rows_of(pid, "med_reminders").values()}, {("fictionamide", 0), ("fictinol", 1)})
         self.assertEqual(self.hangs(pid)["med_doses"], ["fictinol"] * 2)
 
+    def line(self, pid, name):
+        """A schedule line set on the medication of that name. -> its id"""
+        was = set(rows_of(pid, "med_reminders"))
+        self.scheduled(pid, next(m["key"] for m in self.medications(pid) if m["name"] == name))
+        (i,) = set(rows_of(pid, "med_reminders")) - was
+        return i
+
+    def lines(self, pid):
+        return {i: (json.loads(r["body"])["med"], r["paused"]) for i, r in rows_of(pid, "med_reminders").items()}
+
+    def test_two_imports_that_cross_two_names(self):
+        """Each has what was set before them again, whichever of them is the newer and whichever import goes first."""
+        for days in ((OLD, NEW), (NEW, OLD)):
+            for older_first in (True, False):
+                with self.subTest(days=days, older_first=older_first):
+                    pid, one, two = new_profile(), record(1, "Fictionamide 5 mg", days[0], "med"), record(3, "Fictinol 5 mg", days[1], "med")
+                    self.added(pid, an_export([one, two]))
+                    want = {self.line(pid, x["title"]): (medications.med_key(x["title"]), 0) for x in (one, two)}
+                    self.dosed(pid, "Fictionamide")
+                    iids = [self.added(pid, an_export(corrections={"edits": [edit("rename", i, x, title=y["title"])]})) for i, x, y in ((1, one, two), (3, two, one))]
+                    for iid in iids if older_first else reversed(iids):
+                        self.assertEqual(self.told(pid, iid), (None, None))
+                        self.assertIsNone(self.undo(pid, iid))
+                    self.assertEqual((self.lines(pid), self.hangs(pid)["med_doses"]), (want, ["fictionamide"]))
+
+    def test_two_imports_that_give_one_name(self):
+        """What was set while one alone had it is that one's; while both did, it's said and paused as the name goes."""
+        one, two = self.WAS, record(3, "Fictinol 5 mg", NEW, "med")
+        for older_first in (True, False):
+            with self.subTest(older_first=older_first):
+                pid = new_profile()
+                self.added(pid, an_export([one, two]))
+                before = [self.line(pid, x["title"]) for x in (one, two)]
+                first = self.added(pid, an_export(corrections={"edits": [edit("rename", 1, one, title="Thirdol 5 mg")]}))
+                alone = self.line(pid, "Thirdol 5 mg")
+                last = self.added(pid, an_export(corrections={"edits": [edit("rename", 3, two, title="Thirdol 5 mg")]}))
+                both = self.line(pid, "Thirdol 5 mg")
+                self.dosed(pid, "Thirdol")
+                said = []
+                for iid in (first, last) if older_first else (last, first):
+                    then, note = self.told(pid, iid)
+                    said.append(self.undo(pid, iid))
+                    self.assertEqual((then, then is None), (note, said[-1] is None))
+                self.assertIsNone(said[0], "the name is still there")
+                for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg”", "“Fictinol 5 mg”", "1 logged dose", "is paused until you resume it"):
+                    self.assertIn(x, said[1])
+                got = self.lines(pid)
+                self.assertEqual([got[i] for i in (*before, alone)], [("fictionamide", 0), ("fictinol", 0), ("fictionamide", 0)])
+                self.assertEqual(got[both][1], 1)
+
     def test_paused_as_another_import_brought_it(self):
         """Its undo still takes the schedule line away."""
         pid, other = new_profile(), record(3, "Fictinol 5 mg", NEW, "med")
@@ -707,8 +757,6 @@ class Medications(Undo):
                     with mode.database() as db:
                         i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == "f:4")
                     self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}).status_code, 201)
-                    with mode.database() as db, dbm.transaction(db):
-                        db.execute("UPDATE edits SET at=at+60 WHERE profile_id=? AND action='hide'", (pid,))
                 then = self.told(pid, iid)
                 said = self.undo(pid, iid)
                 self.assertEqual(self.hangs(pid)["med_reminders"], ["fictionamide"])
@@ -782,6 +830,109 @@ class Medications(Undo):
         self.assertEqual(self.undo(pid, iid), said)
 
 
+class Walk(unittest.TestCase):
+    """Made-up histories by seed: two or three imports that rename medications here, some to one name, with schedule lines set, records
+    hidden and shown and renamed by the person, and imports undone in any order. Once all are undone, a line is on the medication it
+    was set on, or it was said and is paused. SEEDS=0-400 python3 tests/test_phone_undo.py Walk walks more of them."""
+    NAMES = ["Fictionamide 5 mg", "Fictinol 5 mg", "Otheramide 5 mg", "Newinol 5 mg"]
+    KEYS = [medications.med_key(n) for n in NAMES]
+
+    def store(self, pid, events, edits_=()):
+        data = {"events": events, "details": {}, "labs": [], "costs": [], "corrections": {"edits": list(edits_)}}
+        with mode.database() as db, dbm.transaction(db):
+            was = phone_undo.before(db, pid)
+            export.restore(db, pid, data, lambda n: None, [])
+            iid = records.store(db, pid, data, "upload", fmt="sanguity")
+            phone_undo.keep(db, pid, iid, was)
+        return iid
+
+    def meds(self, pid):
+        """{key: the source keys of its records} of the medications that are shown."""
+        with mode.database() as db:
+            data = records.assemble(db, pid)
+            of = {e["id"]: e["key"] for e in data["events"]}
+            return {m["key"]: {of[i] for i in phone_undo._where([m])} for m in medications.of_records(db, pid)}
+
+    def edited(self, pid, key, body):
+        with mode.database() as db:
+            i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == key)
+        r = inside("POST", f"/api/profiles/{pid}/edits", {**body, "event": i})
+        self.assertEqual(r.status_code, 201, r.body)
+        return r.json()["id"]
+
+    def walk(self, seed):
+        R, pid = random.Random(seed), new_profile()
+        base = [record(i + 1, self.NAMES[i % 3], day, "med") for i, day in enumerate(R.sample([(date.today() - timedelta(days=n)).isoformat() for n in range(20, 60)], R.choice((2, 3, 3, 4))))]
+        self.store(pid, base)
+        imports, lines, hidden, trace, notes, own = [], {}, {}, [], [], {}   # lines: {id: (the key it was set on, the records that had)}
+        title = {x["key"]: x["title"] for x in base}
+        todo = ["import"] * R.choice((2, 3)) + ["line"] * 4 + [x for x in ("hide", "hide", "show", "own") if R.random() < .5]
+        R.shuffle(todo)
+
+        def undo():
+            iid = imports.pop(R.randrange(len(imports)))
+            with mode.database() as db:
+                then = phone_undo.left(db, pid, iid)
+                note = history.undo(db, pid, iid, db.execute("SELECT * FROM users").fetchone())["note"]
+            trace.append(("undo", iid, note))
+            notes.append(note or "")
+            self.assertEqual((then or "").count("paused until"), notes[-1].count("paused until"), trace)
+            self.assertEqual(then is None, note is None, (then, trace))
+
+        def show(k):
+            self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{hidden.pop(k)}").status_code, 200)
+            trace.append(("show", k))
+        for n, what in enumerate(todo):
+            if what == "import":
+                new = [record(10 + n, R.choice(self.NAMES), (date.today() - timedelta(days=R.randrange(1, 60))).isoformat(), "med")] if R.random() < .3 else []
+                title.update({x["key"]: x["title"] for x in new})
+                fixes = [edit("rename", x["id"], x, title=to) for x in R.sample([*base, *new], R.choice((1, 1, 2))) if (to := R.choice(self.NAMES)) != x["title"]]
+                imports.append(self.store(pid, new, fixes))
+                trace.append(("import", imports[-1], [(x["key"], x["title"]) for x in new], [(f["key"], f["value"]["title"]) for f in fixes]))
+                if len(imports) > 1 and R.random() < .2:
+                    undo()
+            elif what == "line" and (meds := self.meds(pid)):
+                key = R.choice(sorted(meds))
+                body = {"med": key, "name": "x", "times": ["08:00"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [], "asneeded": False}
+                with mode.database() as db, dbm.transaction(db):
+                    i = db.execute("INSERT INTO med_reminders(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, records._enc(body))).lastrowid
+                lines[i] = key, meds[key]
+                trace.append(("line", i, key, sorted(meds[key])))
+            elif what == "hide" and (k := R.choice(base)["key"]) not in hidden and any(k in of for of in self.meds(pid).values()):
+                hidden[k] = self.edited(pid, k, {"action": "hide"})
+                trace.append(("hide", k))
+            elif what == "show" and hidden:
+                show(R.choice(sorted(hidden)))
+            elif what == "own" and (k := R.choice(base)["key"]) not in hidden and any(k in of for of in self.meds(pid).values()):
+                self.edited(pid, k, {"action": "rename", "title": "Mine 57"})
+                own[k] = "mine"
+                trace.append(("own", k))
+        for k in sorted(hidden) if R.random() < .5 else ():
+            show(k)
+        while imports:
+            undo()
+        for k in sorted(hidden):
+            show(k)
+        final = {k: next((m for m, of in self.meds(pid).items() if k in of), None) or medications.med_key(t) for k, t in title.items()}
+        for i, (key, of) in lines.items():
+            r = rows_of(pid, "med_reminders")[i]
+            at, may = json.loads(r["body"])["med"], {final[k] for k in of}
+            why = (seed, i, key, at, may, trace)
+            if at == key and any("isn't among" in x for x in notes) and not any(key in m for m in [self.meds(pid)]):
+                continue   # (said by its name, which is gone)
+            self.assertIn(at, may | set(own.values()) | ({key} if r["paused"] else set()), why)
+            if at != key and at not in own.values() and len(may) > 1:
+                self.assertTrue(r["paused"] and any("paused until" in x for x in notes), why)
+            elif len(may) == 1 and at in may:
+                self.assertFalse(r["paused"], why)
+
+    def test_a_line_is_never_on_another_without_a_word(self):
+        first, _, last = os.environ.get("SEEDS", "").partition("-")
+        for seed in range(int(first), int(last)) if last else (*range(20), 45, 62, 73, 80, 84, 420, 1048, 1088, 1196):   # (these went wrong once)
+            with self.subTest(seed=seed):
+                self.walk(seed)
+
+
 class NeverStuck(Undo):
     def test_a_merge_it_brought(self):
         """Of its own record, with a document, into one that was here; and it hid another."""
@@ -845,7 +996,8 @@ class NeverStuck(Undo):
 
     NOTES = ("enc:broken", "no JSON", "[]", "7", '"x"', '{"brought": 1, "replaced": {}}', '{"brought": {"edits": 5}}', '{"brought": {"edits": {"1": 7}}}',
              '{"brought": {"edits": {"x": "y"}}}', '{"used": []}', '{"made": 1}', '{"hung": []}', '{"moved": []}', '{"moved": {"journal": {"1": ["a"]}}}', '{"moved": {"journal": {"1": ["a", 2]}}}', '{"hung": {"journal": 7}}', '{"removed": [["followups"]]}',
-             '{"replaced": [1]}', '{"replaced": [["edits", {}, "x", "y"]]}', '{"replaced": [["edits", [], 1, "y"]]}', "[" * 5000)
+             '{"replaced": [1]}', '{"replaced": [["edits", {}, "x", "y"]]}', '{"replaced": [["edits", [], 1, "y"]]}', "[" * 5000, '{"of": {}}', '{"of": {"sets": [["a", "A", 1]], "rows": {"journal": {"1": 1}}}}',
+             '{"of": {"sets": [["a", "A", {}]], "rows": {}}}', '{"of": {"sets": [["a", "A"]], "rows": {}}}')
 
     def test_a_note_that_cant_be_read(self):
         """Not taken for none: nothing is changed, and it says what can be done."""

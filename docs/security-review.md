@@ -2623,11 +2623,11 @@ plain on purpose (`AtRest`).
   answer say so alike, by kind and number (`phone_undo.left`).
 - **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
   so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
-  reminders stop. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
+  reminders stop. The notes of the imports here say what each was set on, by that medication's
+  records (`phone_undo._set_on`): undo takes it back there (`phone_undo.settle`), after a rename of the
   person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
-  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What hangs on a hidden medication goes
-  along too, but not to one that's shown. What was set while the
-  import had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
+  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What
+  hangs on a hidden medication goes along too, but not to one that's shown. What was set while imports had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
   the person resumes it (`phone_undo._mixed`). Where the medication goes with the import, it stays and is said
   by the medication's name.
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to

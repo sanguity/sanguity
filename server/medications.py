@@ -47,7 +47,7 @@ Nothing here judges a dose, a gap or an overlap; the page shows the spans and th
 fills are matched to a medication by the same key and never stretch or start a span. Hidden events (edits.py) are
 left out. records._assemble adds the result as "medications", only when the profile has medication records.
 """
-import json, math, re
+import copy, json, math, re
 
 from . import bidi
 
@@ -274,37 +274,51 @@ def renames(pairs):
                and med_key(a.get("title")) != med_key(b.get("title")) for a, b in pairs)
 
 
-def whole(db, pid):
+def raw(db, pid):
+    """What whole() reads of the records: the medications', as they came in."""
+    from . import encounters, records
+    data = records.assemble(db, pid, raw=True) or {}
+    encounters.tidy(data.get("events") or [], data.get("details") or {})
+    events = [e for e in data.get("events") or [] if e.get("k") in MED_KINDS]
+    return {"events": events, "details": {k: d for e in events if (d := (data.get("details") or {}).get(k := str(e["id"]))) is not None}}
+
+
+def whole(db, pid, but=(), given=None):
     """(of_records' medications and those whose every record a correction hides, as what hangs on one is there again as it's
     shown again; the corrections, but for those, as edits.apply lists them; {record's id: the correction that hides it}). A
-    medication with a hidden record says which is its newest that's shown ("newest"); one that isn't shown says what hides it
-    ("hidden": "records", its records' corrections, or "entry", the person's change of it)."""
-    from . import edits, encounters, records
-    data = records.assemble(db, pid) or {}
+    medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"); one that isn't shown says what hides it
+    ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
+    out; given: raw()'s, where it's kept."""
+    from . import edits, records
+    rows = [r for r in edits._rows(db, pid) if r["id"] not in but]
+    given = given or (raw(db, pid) if but else None)
+    data = edits.apply(None, None, copy.deepcopy(given), rows) if given else records.assemble(db, pid) or {}
     entries = listing(db, pid)
     hides = {i: x["id"] for x in data.get("edits") or [] if x["action"] == "hide" for i in x["ids"]}
     if hides:
-        data = records.assemble(db, pid, raw=True) or {}
-        encounters.tidy(data.get("events") or [], data.get("details") or {})
-        data = edits.apply(None, None, data, [r for r in edits._rows(db, pid) if r["action"] != "hide"])
+        data = edits.apply(None, None, copy.deepcopy(given) if given else raw(db, pid), [r for r in rows if r["action"] != "hide"])
     meds, entry = with_entries(history(data), [{**r, "hidden": False} for r in entries])[0], {r["key"] for r in entries if r.get("hidden")}
     for m in meds:
-        ids = [i for sp in m.get("spans") or [] for i in sp.get("ids") or []]
-        ids = [f["id"] for f in m.get("fills") or []] + ids   # (oldest first, a listing after every fill: _newest's order)
+        ids = ids_of(m)
         shown = [i for i in ids if i not in hides]
         if ids and not shown:
             m["hidden"] = "records"
         elif m["key"] in entry:
             m["hidden"] = "entry"
-        if shown and len(shown) < len(ids):
-            m["newest"] = shown[-1]
+        if len(shown) < len(ids):
+            m["shown"], m["away"] = shown, [i for i in ids if i in hides]
     return meds, data.get("edits") or [], hides
+
+
+def ids_of(m):
+    """A medication's records, oldest first, its listings after every fill: _newest's order."""
+    return [f["id"] for f in m.get("fills") or []] + [i for sp in m.get("spans") or [] for i in sp.get("ids") or []]
 
 
 def _newest(m):
     """The record that names medication m: its newest listing, else its newest fill; of those shown, where whole() says."""
-    if m.get("newest") is not None:
-        return m["newest"]
+    if m.get("shown"):
+        return m["shown"][-1]
     if m.get("spans") and m["spans"][-1].get("ids"):
         return m["spans"][-1]["ids"][-1]
     return m["fills"][-1]["id"] if m.get("fills") else None
