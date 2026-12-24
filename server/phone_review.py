@@ -1502,7 +1502,7 @@ def _said_after(job, about=()):
     return out
 
 
-_LEFT_OUT = re.compile(r"\b(?:left out|skipped|(?:weren't|wasn't) read|can't be added|dated after today)\b", re.I)   # import-jobs.js SAYS_LEFT_OUT, and a date to look at
+_LEFT_OUT = re.compile(r"\b(?:left out|skipped|(?:weren't|wasn't) read|can't be added|dated after today|used for the flag)\b", re.I)   # import-jobs.js SAYS_LEFT_OUT, and a date or a range to look at
 # The notes of the importers and jobs that say of no loss, {} for whatever stands there: every other note does. All there are are listed in
 # tests/test_phone_review.py, which fails on one that's in none of its lists. A loss is what the files have and the records don't get.
 REPEATS = (   # the same thing twice, added once
@@ -1532,6 +1532,7 @@ NEITHER = (   # how something was read, or a thing to look at
     "{}: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted.",
     "{} value{} couldn't be read as a number, so {} kept as text, not charted{}", "{}: {} value{} couldn't be read as a number, so {} kept as text, not charted: {}{}.",
     "{} value{} a number, so {} kept as a text result, not charted{}", "{} value{} may go on after the comma, but {} read as {}: check {}",
+    "{} range{} couldn't be read, so {}'t used for the flag{}",   # (each is kept as printed)
     "Skipped {} row{} repeating the column names: {}.",
     "The export doesn't name the clinic, so its records are labelled \"{}\". Rename the source to the clinic's name.",
     "The export has no carespace_ccd.xml, so only its lab results and documents were read (no visits, medications, problems or vitals).",

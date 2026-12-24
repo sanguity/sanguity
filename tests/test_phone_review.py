@@ -1861,6 +1861,11 @@ class LeftOut(unittest.TestCase):
             self.assertIsNone(self.of([w]), w)
         self.assertEqual(phone_review._said_by_import({"warnings": ["", None, 5]}), [])
 
+    def test_a_range_that_isnt_used_is_open(self):
+        """Nothing is lost, as it's kept as printed, but the result isn't judged by it."""
+        for w in ("1 range couldn't be read, so it isn't used for the flag: n.csv line 2 ('adult 3.5-5.1').", "2 ranges couldn't be read, so they aren't used for the flag: q.pdf page 1, q.pdf page 2."):
+            self.assertEqual((self.of([w]), phone_review._said_by_import({"warnings": [w]})), (None, [(True, w)]))
+
     def test_no_name_makes_a_loss_less(self):
         """What a file is called, or says in quotes, never counts: not as a repeat, nor as a number."""
         whole = "Listed with other directions on the newest visit's list (x): y"
