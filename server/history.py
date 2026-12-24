@@ -354,7 +354,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         finish_watch(True)
     if config.PHONE:   # a plain copy made for the save sheet: its document may have gone
         from . import phone_documents
-        phone_documents.done(pid)
+        phone_documents.undone(db, pid, who["id"])
     for u in discard:
         uploads._rmtree(uploads.folder(pid, u))
     if sources:
