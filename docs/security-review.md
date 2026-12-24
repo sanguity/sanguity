@@ -2382,6 +2382,10 @@ plain on purpose (`AtRest`).
   `…/medications/{key}`, `POST …/phone/doses` and `DELETE …/phone/doses/{did}`. Each asks for the person's role on the
   profile: a viewer to read, an editor to log a dose or take one back. A medication is named by a hash of its name, so no
   path holds one. A refusal never repeats what was sent, and the activity log keeps what was done, not the medication.
+- **A medication's schedule:** five more (`phone_schedule.py`): `GET` and `POST …/phone/medications/{key}/schedule`, and `PUT`,
+  `PATCH` and `DELETE …/schedule/{rid}`: a viewer to read, an editor to change. A line is checked by the self-hosted app's own
+  rules (`med_reminders.check`, `stale.check`) and found only by its own profile and medication; one changed since is refused.
+  The activity log keeps what was done and how many times a day.
 - **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
   person's own profiles, and a backup's, for the phone's own notifications. Each says what a server's notification says: the
   profile's name, never a medication. Its id is a keyed hash. On a phone a schedule's times are the phone's own clock,
@@ -2449,7 +2453,7 @@ plain on purpose (`AtRest`).
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
-  `tests/test_phone_restore.py`, `tests/test_phone_meds.py`.
+  `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_schedule.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

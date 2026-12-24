@@ -49,7 +49,11 @@ _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class ReminderError(ValueError):
-    """Something about a reminder that can't be saved, said for the person who set it."""
+    """Something about a reminder that can't be saved, said for the person who set it. field: what of the line it's about
+    ("times", "amount", "days", "from" or "until"), or None (the phone app's form shows it there, phone_schedule.py)."""
+    def __init__(self, said, field=None):
+        super().__init__(said)
+        self.field = field
 
 
 def _enc(obj):
@@ -58,13 +62,13 @@ def _enc(obj):
 
 def _date(v, what):
     if not isinstance(v, str) or not _DAY.match(v):
-        raise ReminderError(f"Give the {what} date as YYYY-MM-DD.")
+        raise ReminderError(f"Give the {what} date as YYYY-MM-DD.", what)
     try:
         d = date.fromisoformat(v)
     except ValueError:
-        raise ReminderError(f"The {what} date doesn't exist.") from None
+        raise ReminderError(f"The {what} date doesn't exist.", what) from None
     if not calendar.within(d):   # (#1217) one from 0001-01-01 or until 9999-12-31: every feed answered 500
-        raise ReminderError(f"The {what} date must be {calendar.WITHIN}.")
+        raise ReminderError(f"The {what} date must be {calendar.WITHIN}.", what)
     return d
 
 
@@ -88,12 +92,12 @@ def amount(v, what="amount"):
     v = v if isinstance(v, dict) else {}
     n, unit = v.get("amount"), v.get("unit")
     if n is not None and (isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n <= AMOUNT_MAX or n != n):
-        raise ReminderError(f"Give the {what} as a number above 0.")
+        raise ReminderError(f"Give the {what} as a number above 0.", "amount")
     if unit is not None and not isinstance(unit, str):
-        raise ReminderError("Give the unit as words: tablets, ml.")
+        raise ReminderError("Give the unit as words: tablets, ml.", "amount")
     unit = " ".join((unit or "").split())
     if len(unit) > UNIT_MAX:
-        raise ReminderError(f"The unit is too long (at most {UNIT_MAX} characters).")
+        raise ReminderError(f"The unit is too long (at most {UNIT_MAX} characters).", "amount")
     return {"amount": None if n is None else round(float(n), 4), "unit": unit}
 
 
@@ -118,22 +122,22 @@ def line(times, amounts, days, start, until, asneeded=False, dose=None):
     if asneeded:
         times, amounts = [], []
     elif not isinstance(times, list) or not times:
-        raise ReminderError("Give at least one time of day.")
+        raise ReminderError("Give at least one time of day.", "times")
     if not all(isinstance(t, str) and _TIME.match(t) for t in times):
-        raise ReminderError("Give each time as HH:MM, on a 24-hour clock.")
+        raise ReminderError("Give each time as HH:MM, on a 24-hour clock.", "times")
     if len(times) > TIMES_MAX:
-        raise ReminderError(f"At most {TIMES_MAX} times a day.")
+        raise ReminderError(f"At most {TIMES_MAX} times a day.", "times")
     if amounts is None:
         amounts = [None] * len(times)
     if not isinstance(amounts, list) or len(amounts) != len(times):
-        raise ReminderError("Give an amount, or none, for each time.")
+        raise ReminderError("Give an amount, or none, for each time.", "amount")
     pairs = sorted(zip(times, (amount(x) for x in amounts)), key=lambda p: p[0])   # stable: two at a time keep their order
     if not isinstance(days, list) or not days or not all(d in DAYS for d in days):
-        raise ReminderError("Pick at least one day of the week.")
+        raise ReminderError("Pick at least one day of the week.", "days")
     a = _date(start, "from")
     b = _date(until, "until") if until else None
     if b and b < a:
-        raise ReminderError("The until date is before the from date.")
+        raise ReminderError("The until date is before the from date.", "until")
     usual = amount(dose, "usual amount") if asneeded and dose else None
     return {"times": [t for t, _ in pairs], "amounts": [x for _, x in pairs], "days": [d for d in DAYS if d in days],
             "from": a.isoformat(), "until": b.isoformat() if b else None, "asneeded": bool(asneeded),

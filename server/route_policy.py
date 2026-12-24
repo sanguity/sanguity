@@ -385,6 +385,10 @@ PHONE: dict[Route, Verdict] = {
     # Medications and today's doses (phone_meds.py)
     ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
     ("POST", "/api/profiles/{pid}/phone/doses"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"): ALLOW,
+    # a medication's schedule lines (phone_schedule.py)
+    ("GET", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW, ("POST", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW, ("PATCH", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
 }
 
 

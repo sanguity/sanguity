@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""The phone app's schedule of a medication (server/phone_schedule.py, server/routes_phone_meds.py), asked as the app asks,
+against the records page's own form and list: www/js/meds.js's mrFields and medReminderSection run in node on the same
+medications at the same moment. What the form is filled in with, what it refuses and in which words, what it sends, and which
+buttons each line has.
+
+Then: a line added once however often it's sent; two lines; 24 times a day; one changed since it was shown; Remind me, paused
+and removed, as Today and the phone's reminders then have them; a medication stopped, not started or not listed any more;
+who may; how big an answer is. Fictional data only.
+
+  python3 tests/test_phone_schedule.py
+"""
+import json, os, unittest
+
+import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+import test_phone_meds as made
+from pagejs import DOM_PAGE, page_js
+
+from server import clock, db as dbm, history, med_reminders, medications, phone, phone_meds, phone_schedule, records, stale   # noqa: E402
+
+inside, database, now, line, bring, listed, med, meds_of = mode.inside, mode.database, made.now, made.line, made.bring, made.listed, made.med, made.meds_of
+NOON, ONE, DAILY, KEY = made.NOON, made.ONE, made.DAILY, "fictionamide"
+TODAY = ("day", "today", "any_time", "week_said")
+FILES = ["util.js", "dates.js", "util-app.js", "doserow.js", "ranges.js", "meds.js"]
+PAGE = DOM_PAGE + """
+var DATA = {}, PROFILE = {id: 1, name: "Ben"}, ME = {calendar_feeds: 0}, state = {q: ""}, byId = new Map(), canEdit = () => true, drawerHeld = () => false, drawer = new N("aside");
+"""
+READ = r"""
+function at(run) { useDates(run.zone, "mdy"); Date.now = () => run.now; }
+const shown = nodes => { const box = new N("div"); box.append(...nodes); document.body.append(box); return box; };
+const fields = box => { const q = s => box.querySelector(s), date = [...box.querySelectorAll("input")].filter(i => i.type === "date"), ticks = [...box.querySelectorAll("input")].filter(i => i.type === "checkbox"),
+  usual = [...box.querySelectorAll("input")].filter(i => /^mr-(amt|unit)-/.test(i.id));
+  return {rows: [...q(".mr-times").children].map(r => [...r.querySelectorAll("input")]), days: [...q(".mr-days").querySelectorAll("button")], from: date[0], until: date[1], need: ticks[0], remind: ticks[1], usual}; };
+function read(f) { return {times: f.rows.map(r => r.map(i => i.value)), days: MR_DAYS.map(d => d[0]).filter((d, i) => f.days[i].getAttribute("aria-pressed") === "true"), from: f.from.value, until: f.until.value,
+  asneeded: f.need.checked, on: f.remind.checked, usual: f.usual.map(i => i.value)}; }
+/* the form of line r (null: a new one), what it's filled in with, then with what's typed: what it says at which field, or sends */
+function form(run) {
+  at(run);
+  const msg = new N("p"), box0 = mrFields(run.r, run.start, msg, {zoneOf: !!run.r}), box = shown([...box0.nodes, msg]), before = read(fields(box)), t = run.typed;
+  let f = fields(box);
+  if (t.times) { while (f.rows.length < t.times.length) { [...box.querySelectorAll("button")].find(b => b.textContent === "Add another time").click(); f = fields(box); }
+    t.times.forEach((x, i) => x.forEach((v, j) => { f.rows[i][j].value = v ?? ""; })); }
+  if (t.days) f.days.forEach((b, i) => { if ((b.getAttribute("aria-pressed") === "true") !== t.days.includes(MR_DAYS[i][0])) b.click(); });
+  for (const k of ["from", "until"]) if (k in t) f[k].value = t[k] ?? "";
+  if ("asneeded" in t) f.need.checked = t.asneeded; if ("on" in t) f.remind.checked = t.on;
+  if (t.usual) t.usual.forEach((v, i) => { f.usual[i].value = v ?? ""; });
+  document.activeElement = null;
+  const sent = box0.read(), a = document.activeElement;
+  return {before, sent, said: sent ? null : msg.textContent, field: !a ? null : a === f.from ? "from" : f.days.includes(a) ? "days" : f.rows.some(r => r[0] === a) ? "times" : "amount"};
+}
+/* each medication's lines: what each says, its state and its buttons; and whether a line can be added */
+function lists(run) {
+  at(run); DATA = JSON.parse(run.data); medsLoad(); mrSend = () => {};
+  return Object.fromEntries(MEDS.map(m => { const box = shown(medReminderSection(m)), names = {"Edit": "edit", "Remind me": "remind", "Pause": "pause", "Resume": "pause", "Remove": "remove"};
+    return [m.key, {add: [...box.querySelectorAll("button")].some(b => /^Add /.test(b.textContent)),
+      lines: [...box.querySelectorAll("li")].map(li => [li.querySelector(".mr-says").textContent, li.querySelector(".mr-state").textContent, [...li.querySelectorAll("button")].map(b => names[b.textContent])])}]; }));
+}
+"""
+
+
+def setUpModule():
+    made.setUpModule()
+
+
+def tearDownModule():
+    made.tearDownModule()
+
+
+def on_the_page(expr, runs):
+    path = os.path.join(mode.TMP, "schedule.js")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(READ + f"\nvar RUNS = {json.dumps(runs)};")
+    return page_js(expr, [*FILES, path], PAGE)
+
+
+def path(pid, key=KEY, rid=None):
+    return f"/api/profiles/{pid}/phone/medications/{phone_meds.ref(key)}/schedule" + ("" if rid is None else f"/{rid}")
+
+
+def of(pid, key=KEY):
+    r = inside("GET", path(pid, key))
+    if r.status_code != 200:
+        raise AssertionError(r.body)
+    return r.json()
+
+
+def ask(method, pid, body=None, rid=None, key=KEY, once=None):
+    return inside(method, path(pid, key, rid), body, {"x-sanguity-once": once} if once else None)
+
+
+def at(*times):
+    """The form's times: "08:00", or ("08:00", 1, "tablet")."""
+    return [dict(zip(("at", "amount", "unit"), (t, None, "") if isinstance(t, str) else t)) for t in times]
+
+
+def due(until="2026-12-13"):
+    return [r["at"] for r in inside("GET", "/api/phone/reminders").json()["reminders"] if "dose" in r["said"] and r["at"] < until]
+
+
+def acts(pid):
+    with database() as db:
+        return [json.loads(mode.crypto.dec(r[0])) for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='medication' ORDER BY id", (pid,))]
+
+
+def stored(pid):
+    with database() as db:
+        return med_reminders.listing(db, pid)
+
+
+class Case(unittest.TestCase):
+    maxDiff = 6000
+
+    def setUp(self):
+        made.settle()
+        with database() as db, dbm.transaction(db):   # (the reminders are over all profiles)
+            db.execute("DELETE FROM profiles")
+        made.MADE.clear()
+        moment = now(NOON)
+        moment.start()
+        self.addCleanup(moment.stop)
+
+    def refused(self, r, status, said, field=None):
+        self.assertEqual((r.status_code, r.json()["detail"], r.json()["field"]), (status, said, field), r.body)
+
+
+class Page(Case):
+    """The form and the list, as the page has them."""
+    def run_(self, typed=None, r=None, start="2026-06-01"):
+        return {"zone": made.NY, "now": int(clock.time() * 1000), "r": r, "start": start, "typed": typed or {}}
+
+    def filled(self, x, page):
+        text = lambda n: "" if n is None else str(n)   # noqa: E731
+        usual = x["usual"] or {"amount": None, "unit": ""}
+        times = [[t["at"], text(t["amount"]), t["unit"]] for t in x["times"]] or [["08:00", "", ""]]   # (an As needed line's, hidden)
+        self.assertEqual({"times": times, "days": x["days"], "from": x["from"] or "", "until": x["until"] or "", "asneeded": x["asneeded"], "on": x["on"],
+                          "usual": [text(usual["amount"]), usual["unit"]]}, page["before"])
+
+    def test_a_new_line_starts_as_the_forms(self):
+        """Today, or the medication's own start when that's later. Nothing from its directions."""
+        for start in ("2026-06-01", "2026-12-11", "2027-01-03"):
+            pid = made.profile()
+            bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-01-01", "Take 2 tablets three times daily")))
+            with database() as db:
+                b = phone_meds._Book(db, pid, mode.person_id())
+            self.filled(phone_schedule._new(b, {**b.med(phone_meds.ref(KEY)), "start": start}), on_the_page("RUNS.map(form)", [self.run_(start=start)])[0])
+        self.assertIsNone(phone_schedule._new(b, {"start": "2031-02-30"})["from"], "a date field takes no such day")
+        got = of(pid)
+        self.assertEqual((got["lines"], got["new"]["from"], got["new"]["times"], got["new"]["on"]), ([], "2026-12-11", at("08:00"), False))
+        self.assertEqual((got["units"], got["days"][0], [d["id"] for d in got["days"]]), (["tablets", "capsules", "puffs", "ml"], {"id": "mo", "said": "Mon"}, DAILY))
+
+    def test_what_it_refuses_and_sends(self):
+        """The same typed on both: the same words at the same field, or the same line."""
+        for typed in ({}, {"times": [["", "", ""]]}, {"times": [["", "x", ""], ["09:00", "2", " tablets "]]}, {"times": [["08:00", "", ""], ["09:00", "x", ""]]},
+                      {"times": [["", "", ""], ["08:00", "0", ""]]}, {"times": [["08:00", "-1", ""]]}, {"times": [["08:00", "1,5", "ml"], ["08:00", "0,5", "ml"]]},
+                      {"times": [["08:00", "1,250", ""]]}, {"times": [["08:00", "1e999", ""]]}, {"times": [["20:00", "1", "tablet"], ["07:30", "2", "tablets"]], "on": True},
+                      {"days": []}, {"days": ["su", "mo"]}, {"from": None}, {"from": "", "days": []}, {"times": [["", "", ""]], "days": [], "from": ""},
+                      {"until": "2027-01-31"}, {"asneeded": True, "on": True, "times": [["", "x", ""]]}, {"asneeded": True, "usual": ["2", "puffs"]},
+                      {"asneeded": True, "usual": ["two", "puffs"]}, {"asneeded": True, "usual": ["0", ""], "days": []}):
+            with self.subTest(typed):
+                pid = made.simple(None)
+                body = of(pid)["new"]
+                body.update({k: v for k, v in typed.items() if k not in ("times", "usual")})
+                if "times" in typed:
+                    body["times"] = at(*map(tuple, typed["times"]))
+                if "usual" in typed:
+                    body["usual"] = dict(zip(("amount", "unit"), typed["usual"]))
+                page, r = on_the_page("RUNS.map(form)", [self.run_(typed)])[0], ask("POST", pid, body)
+                if page["sent"] is None:
+                    self.refused(r, 400, page["said"], page["field"])
+                    self.assertEqual(stored(pid), [])
+                    continue
+                self.assertEqual(r.status_code, 201, r.body)
+                sent, kept = page["sent"], stored(pid)[0]
+                want = med_reminders.line(sent["times"], sent["amounts"], sent["days"], sent["start"], sent["until"], sent["asneeded"], sent["dose"])
+                self.assertEqual({k: kept[k] for k in (*want, "on", "tz")}, {**want, "on": sent["on"], "tz": sent["tz"]})
+
+    def test_each_line_of_every_rule(self):
+        """Every medication of a made-up profile: what its lines say, their buttons, whether one can be added, and each line's form."""
+        pid = made.made_up()
+        with database() as db:
+            data = records.served(db, pid).decode()
+        page = on_the_page("RUNS.map(lists)", [{**self.run_(), "data": data}])[0]
+        self.assertGreater(len(page), 10)
+        seen, runs, mine = set(), [], []
+        for key, p in page.items():
+            got = of(pid, key)
+            self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(said, can) for said, _, can in p["lines"]]), key)
+            for x, (_, state, _) in zip(got["lines"], p["lines"]):
+                self.assertTrue(state.startswith(x["state_said"].split(" or ")[0]), (state, x["state_said"]))
+                seen.add(x["state"])
+            for x in got["lines"]:
+                runs.append(self.run_(r=next(r for r in stored(pid) if r["id"] == x["id"])))
+                mine.append(x)
+        self.assertEqual(seen, {"ended", "paused", "asneeded", "remind", "quiet"})
+        for x, p in zip(mine, on_the_page("RUNS.map(form)", runs), strict=True):
+            self.filled(x, p)
+        stopped = of(pid, "stopsoon")
+        self.assertEqual((stopped["new"], stopped["lines"][0]["state_said"], stopped["lines"][0]["can"]), (None, "Ended Dec 10, 2026: this medication stopped then", ["remove"]))
+
+
+class Set(Case):
+    def test_two_lines_and_what_follows(self):
+        """Today and the phone's reminders, after each change."""
+        pid = made.simple(None)
+        r = ask("POST", pid, {**of(pid)["new"], "times": at(("08:00", 1, "tablet"), ("20:00", "1.5", "tablets"))})
+        got = r.json()
+        self.assertEqual((r.status_code, got["done_said"], [(t["at"], t["amount_said"]) for t in got["today"]]), (201, "Schedule saved.", [("08:00", "1 tablet"), ("20:00", "1.5 tablets")]))
+        self.assertEqual({k: got[k] for k in TODAY}, {k: v for k, v in meds_of(pid).items() if k in TODAY})
+        self.assertEqual({k: got[k] for k in got if k not in (*TODAY, "done_said")}, of(pid))
+        self.assertEqual(due(), [], "Remind me is off till it's turned on")
+        first = got["lines"][0]
+        self.assertEqual(first["times"], at(("08:00", 1, "tablet"), ("20:00", 1.5, "tablets")))
+        got = ask("PATCH", pid, {"on": True}, first["id"]).json()
+        self.assertEqual((got["done_said"], got["lines"][0]["on"], got["lines"][0]["state_said"], due()),
+                         ("Remind me on.", True, "Remind me on", ["2026-12-12T01:00:00Z", "2026-12-12T13:00:00Z"]))
+        got = ask("POST", pid, {**got["new"], "times": at("13:00"), "days": ["fr"], "on": True}).json()
+        self.assertEqual(([x["said"].split(",")[0] for x in got["lines"]], [t["at"] for t in got["today"]]),
+                         (["1 tablet at 8:00\u00a0AM and 1.5 tablets at 8:00\u00a0PM every day", "1:00\u00a0PM on Fri"], ["08:00", "13:00", "20:00"]))
+        self.assertEqual(due(), ["2026-12-11T18:00:00Z", "2026-12-12T01:00:00Z", "2026-12-12T13:00:00Z"])
+        got = ask("PATCH", pid, {"paused": True}, first["id"]).json()
+        self.assertEqual((got["done_said"], [t["at"] for t in got["today"]], due(), got["lines"][0]["can"]),
+                         ("Paused: its doses leave Today and the counts.", ["13:00"], ["2026-12-11T18:00:00Z"], ["edit", "pause", "remove"]))
+        got = ask("PATCH", pid, {"paused": False}, first["id"]).json()
+        self.assertEqual((got["done_said"], len(got["today"]), len(due())), ("Resumed: its doses are on Today again.", 3, 3))
+        got = ask("PATCH", pid, {"on": False}, first["id"]).json()
+        self.assertEqual((got["done_said"], len(got["today"]), due()), ("Remind me off.", 3, ["2026-12-11T18:00:00Z"]))
+        x = got["lines"][0]
+        r = ask("PUT", pid, {**x, "times": at("21:15"), "on": True}, x["id"])
+        self.assertEqual((r.status_code, r.json()["done_said"], [t["at"] for t in r.json()["today"]], due()),
+                         (200, "Schedule saved.", ["13:00", "21:15"], ["2026-12-11T18:00:00Z", "2026-12-12T02:15:00Z"]))
+        self.assertEqual(acts(pid), [{"change": "reminder.add", "times": 2}, {"change": "reminder.on"}, {"change": "reminder.add", "times": 1}, {"change": "reminder.pause"},
+                                     {"change": "reminder.resume"}, {"change": "reminder.off"}, {"change": "reminder.change", "times": 1}])
+
+    def test_removed(self):
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        rid = of(pid)["lines"][0]["id"]
+        self.assertTrue(due())
+        got = ask("DELETE", pid, rid=rid).json()
+        self.assertEqual((got["done_said"], got["lines"], got["today"], due()), ("Removed from the schedule.", [], [], []))
+        self.assertEqual([[x["said"] for x in r["logged"]] for r in got["any_time"]], [["Taken · 8:00\u00a0AM"]], "the dose logged stays")
+        r = ask("DELETE", pid, rid=rid)
+        self.refused(r, 404, "No such reminder.")
+        self.assertEqual({k: r.json()[k] for k in (*TODAY, "lines")}, {k: got[k] for k in (*TODAY, "lines")})
+        self.assertEqual(len(acts(pid)), 1)
+
+    def test_sent_twice(self):
+        pid = made.simple(None)
+        new = of(pid)["new"]
+        a, b = (ask("POST", pid, new, once="a-key") for _ in range(2))
+        self.assertEqual((a.status_code, b.status_code, b.headers.get("x-sanguity-repeat"), a.json(), len(stored(pid))), (201, 201, "1", b.json(), 1))
+        self.refused(ask("POST", pid, {**new, "days": []}, once="another"), 400, "Pick at least one day.", "days")
+        self.assertEqual((ask("POST", pid, new, once="another").status_code, len(stored(pid))), (201, 2), "a refused one is tried again")
+
+    def test_changed_since_it_was_shown(self):
+        pid = made.simple(("08:00",))
+        old = of(pid)["lines"][0]
+        ask("PATCH", pid, {"paused": True}, old["id"])
+        for was in (old["was"], None, "", 7, [old["was"]]):
+            r = ask("PUT", pid, {**old, "was": was, "times": at("10:00")}, old["id"])
+            self.refused(r, 409, stale.CHANGED)
+            self.assertEqual({k: v for k, v in r.json().items() if k not in ("detail", "field", *TODAY)}, of(pid))
+        there = of(pid)["lines"][0]
+        self.assertEqual((there["paused"], there["times"]), (True, at(("08:00", 1, "tablet"))))
+        r = ask("PUT", pid, {**there, "times": at("10:00")}, there["id"])
+        self.assertEqual((r.status_code, r.json()["lines"][0]["times"], r.json()["lines"][0]["paused"]), (200, at("10:00"), True), "and it stays paused")
+
+    def test_24_times_a_day(self):
+        pid = made.simple(None)
+        new, hours = of(pid)["new"], [f"{h:02d}:30" for h in range(24)]
+        self.refused(ask("POST", pid, {**new, "times": at(*hours, "08:00")}), 400, "At most 24 times a day.", "times")
+        r = ask("POST", pid, {**new, "times": at(*reversed(hours))})
+        self.assertEqual((r.status_code, [t["at"] for t in r.json()["today"]], [t["at"] for t in r.json()["lines"][0]["times"]]), (201, hours, hours))
+
+    def test_the_phones_zone(self):
+        """A line set or changed on the phone holds the phone's own; one it can't name, none."""
+        pid = made.simple(("08:00",), tz="Asia/Tokyo")
+        x = of(pid)["lines"][0]
+        got = ask("PUT", pid, x, x["id"]).json()["lines"][0]
+        self.assertEqual((stored(pid)[0]["tz"], got["said"]), (made.NY, "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date"))
+        with database() as db:
+            b = phone_meds._Book(db, pid, mode.person_id())
+        for name in (":/etc/localtime", "Nowhere/Atall"):
+            b.zone_name = name
+            self.assertEqual(phone_schedule._zone(b), "")
+
+    def test_a_medication_not_started(self):
+        pid = made.profile()
+        bring(pid, listed(med("Laterol inhaler", "2027-01-03", "2 puffs")))
+        new = of(pid, "laterol")["new"]
+        got = ask("POST", pid, {**new, "on": True}, key="laterol").json()
+        self.assertEqual((new["from"], got["today"], due("2027-01-04")), ("2027-01-03", [], ["2027-01-03T13:00:00Z"]))
+
+    def test_one_stopped_or_not_listed(self):
+        """No new line; what's there is listed, and gives nothing."""
+        only_current = "A schedule is for a medication the records list as current. Pick one from this profile's medications."
+        pid = made.simple(("08:00",))
+        new = of(pid)["new"]
+        with database() as db:
+            medications.mark_stopped(db, pid, phone.session(db), KEY, "2026-12-10")
+        self.assertIsNone(of(pid)["new"])
+        self.refused(ask("POST", pid, new), 400, only_current)
+        pid = made.simple(("08:00",))
+        ask("PATCH", pid, {"paused": True}, of(pid)["lines"][0]["id"])
+        ask("PATCH", pid, {"paused": False}, of(pid)["lines"][0]["id"])
+        with database() as db:   # its import undone
+            iid, = db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,)).fetchone()
+            history.undo(db, pid, iid, phone.session(db))
+        got = of(pid)
+        x, = got["lines"]
+        self.assertEqual((got["new"], x["state"], x["state_said"], x["can"]), (None, "unlisted", phone_schedule.GONE, ["remove"]))
+        self.assertEqual((due(), meds_of(pid)["today"]), ([], []))
+        self.refused(ask("POST", pid, new), 400, only_current)
+        self.refused(ask("PUT", pid, x, x["id"]), 400, only_current)
+        r = ask("DELETE", pid, rid=x["id"])
+        self.assertEqual((r.status_code, r.json()["lines"], r.json()["done_said"]), (200, [], "Removed from the schedule."))
+        self.refused(ask("DELETE", pid, rid=x["id"]), 404, "No such medication.")
+        self.refused(inside("GET", path(pid)), 404, "No such medication.")
+
+
+class Refused(Case):
+    def test_the_engines_own(self):
+        """What the page's form can't send, or leaves to the server: refused in the engine's words, and nothing sent is said."""
+        pid = made.simple(None)
+        new = of(pid)["new"]
+        whole = "Give each time as HH:MM, on a 24-hour clock."
+        for body, said, field in (({"times": at("8:00")}, whole, "times"), ({"times": at("24:00")}, whole, "times"), ({"times": at("08:00\n")}, whole, "times"), ({"times": at("0\u0668:00")}, whole, "times"),
+                                  ({"times": ["zebra"]}, whole, "times"), ({"times": [{"at": 800}]}, whole, "times"), ({"times": "zebra"}, "Give at least one time of day.", "times"),
+                                  ({"times": at(("08:00", 100001, ""))}, "Give the amount as a number above 0.", "amount"), ({"times": at(("08:00", True, ""))}, "Amount at time 1 isn't a number above 0.", "amount"),
+                                  ({"times": at(("08:00", ["zebra"], ""))}, "Amount at time 1 isn't a number above 0.", "amount"), ({"times": at(("08:00", 1, 7))}, "Give the unit as words: tablets, ml.", "amount"),
+                                  ({"times": at(("08:00", 1, "zebra" * 9))}, "The unit is too long (at most 40 characters).", "amount"),
+                                  ({"asneeded": True, "usual": {"amount": 100001}}, "Give the usual amount as a number above 0.", "amount"),
+                                  ({"days": ["zebra"]}, "Pick at least one day of the week.", "days"), ({"days": "mo"}, "Pick at least one day of the week.", "days"), ({"days": [["mo"]]}, "Pick at least one day of the week.", "days"),
+                                  ({"from": "2026-02-30"}, "The from date doesn't exist.", "from"), ({"from": "0001-01-01"}, None, "from"), ({"from": "2026-12-1\u0661"}, "Pick the date it starts from.", "from"),
+                                  ({"from": "2026-12-11\n"}, "Pick the date it starts from.", "from"), ({"until": "zebra"}, "Give the until date as YYYY-MM-DD.", "until"), ({"until": "9999-12-31"}, None, "until"),
+                                  ({"until": "2026-12-10"}, "The until date is before the from date.", "until"),
+                                  ({"on": "zebra"}, "Send As needed and Remind me as true or false.", None), ({"asneeded": 1}, "Send As needed and Remind me as true or false.", None)):
+            r = ask("POST", pid, {**new, **body})
+            self.refused(r, 400, said or r.json()["detail"], field)
+            self.assertNotIn("zebra", r.body.decode())
+        self.refused(ask("POST", pid, {}), 400, "Give at least one time of day.", "times")
+        self.assertEqual(ask("POST", pid, {**new, "times": [{"at": "08:00", "unit": "\ud800"}]}).status_code, 400)
+        self.assertEqual(stored(pid), [])
+
+    def test_a_switch(self):
+        pid = made.simple(("08:00",))
+        x = of(pid)["lines"][0]
+        for body in ({}, {"on": "zebra"}, {"paused": 1}, {"on": True, "paused": "zebra"}):
+            self.refused(ask("PATCH", pid, body, x["id"]), 400, "Say on or paused.")
+        self.assertEqual(of(pid)["lines"][0], x)
+
+    def test_another_medications_line(self):
+        """A line is found only by its own medication and profile."""
+        pid, other = made.simple(("08:00",)), made.simple(("09:00",))
+        bring(pid, listed(med("Calmora 5 mg", "2026-01-01")))
+        x, theirs = of(pid)["lines"][0], of(other)["lines"][0]
+        for key, rid in (("calmora", x["id"]), (KEY, theirs["id"]), (KEY, 0), (KEY, -1)):
+            for method, body in (("PUT", x), ("PATCH", {"on": False}), ("DELETE", None)):
+                r = ask(method, pid, body, rid, key)
+                self.refused(r, 404, "No such reminder.")
+                self.assertEqual(r.json()["lines"], of(pid, key)["lines"])
+        self.assertEqual([ask(m, pid, b, "9" * 40).status_code for m, b in (("PUT", x), ("PATCH", {"on": False}), ("DELETE", None))], [404] * 3)
+        self.refused(ask("POST", pid, x, key="nosuch"), 404, "No such medication.")
+        self.assertEqual((of(pid)["lines"], of(other)["lines"], acts(pid), acts(other)), ([x], [theirs], [], []))
+
+    def test_who_may(self):
+        pid, other = made.simple(("08:00",)), made.simple(("08:00",))
+        x = of(pid)["lines"][0]
+        calls = lambda p: (("GET", path(p), None), ("POST", path(p), x), ("PUT", path(p, rid=x["id"]), x), ("PATCH", path(p, rid=x["id"]), {"on": False}), ("DELETE", path(p, rid=x["id"]), None))   # noqa: E731
+        with database() as db:
+            db.execute("DELETE FROM memberships WHERE profile_id=?", (other,))
+            db.execute("UPDATE memberships SET role='viewer' WHERE profile_id=?", (pid,))
+        self.assertEqual([inside(*c).status_code for c in calls(other)], [404] * 5)
+        self.assertEqual([inside(*c).status_code for c in calls(pid)], [200, 403, 403, 403, 403])
+        self.assertEqual([mode.client.request(m, p, json=b, headers=mode.H).status_code for m, p, b in calls(pid)], [404] * 5, "without the mark")
+        self.assertEqual(len(stored(pid)), 1)
+
+    def test_an_answer_stays_small(self):
+        pid = made.simple(None)
+        new = of(pid)["new"]
+        for _ in range(4):
+            r = ask("POST", pid, {**new, "times": at(*((f"{h:02d}:30", 99999.9999, "u" * 40) for h in range(24)))})
+            self.assertEqual(r.status_code, 201)
+        self.assertLess(len(r.body), 200_000)
+
+
+if __name__ == "__main__":
+    unittest.main()
