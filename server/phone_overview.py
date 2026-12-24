@@ -8,9 +8,10 @@ listed as outside their range (ovKeyLabs, ovLeftOut), the next appointment (ovHe
 counted (news.js newsCountsLine). tests/test_phone_overview.py runs the page's own code beside it.
 
 Said otherwise than the page says it, so that it never says less than Labs does beside it: results with no reference range
-are named as such, as nothing says whether they're in or out; of two results of a lab at one time the flagged one is its
-latest, also within one import; and a draw's results are those of its day, else within two days of it, not every later one,
-nor one of a draw hidden or put on another day by hand in place of its own. One dated after today, in the person's zone, is never the latest, from midnight on.
+are named as such, as nothing says whether they're in or out; which of a lab's results of one day is its latest is Labs' to
+say (phone_labs._leads), not the time's alone; and a draw's results are those of its day, else within two days of it, not
+every later one, nor one of a draw hidden or put on another day by hand in place of its own. One dated after today, in the
+person's zone, is never the latest, from midnight on.
 Nothing here says what a result means.
 
 Kinds of record this version has no screen for (NO_SCREEN) aren't here, but where there's nothing else: what the records
@@ -95,31 +96,39 @@ def _expected_first(xs):
     return [name for name, other in sorted(xs, key=lambda x: not x[1])]
 
 
-def _from(s, clock, draw, end):
-    """(a lab's latest results in numbers from the draw, those it has in words): those of the draw's own day, else of a draw put
-    on that day by hand, else those within two days of it; up to today, and none of a draw hidden or put elsewhere. Beside
-    them a flagged one that is, where it's the day's latest, as Labs shows it: it adds its flag and takes none away."""
+def _reds(r):
+    """How a lab's row counts: 2 outside its range, 1 flagged by its report alone, 0 neither (or no row)."""
+    return 0 if r is None or not phone_labs._flagged(r) else 2 if any(p.flag in ("low", "high") for p in r.last) else 1
+
+
+def _from(b, clock, s, draw, end):
+    """A lab's row (phone_labs.Row) over its results from the draw alone, so what leads is Labs' to say, or None: those of the
+    draw's own day, else of a draw put on that day by hand, else those within two days of it; up to today, and none of a draw
+    hidden or put elsewhere. Where Labs has one of those leading that day, and flagged, it adds its flag and takes none away."""
     day = clock.day(draw)
+    near = [[p for p in ps if abs(p.t - draw) <= 2 * DAY_MS and p.t < end] for ps in (s.points, s.texts)]
+    stands = lambda p: not p.hidden and p.moved in (None, day)   # noqa: E731
 
-    def chosen(ps, last):
-        near = [p for p in ps if abs(p.t - draw) <= 2 * DAY_MS and p.t < end]
-        stand = [p for p in near if not p.hidden and p.moved in (None, day)]
-        got = last([p for p in stand if p.day == day and not p.moved] or [p for p in stand if p.moved] or stand)
-        return got + [p for p in phone_labs._latest([p for p in near if day in (p.day, p.moved)]) if p.flag and p not in got]
-    return chosen(s.points, phone_labs._latest), chosen(s.texts, list)
+    def row(*which):
+        """over the results that are the first of which any is"""
+        for f in which:
+            points, texts = ([p for p in ps if f(p)] for ps in near)
+            if points or texts:
+                return phone_labs._rows([s._replace(points=tuple(points), texts=tuple(texts))], clock, b.today)[0]
+    own = row(lambda p: stands(p) and p.day == day and not p.moved, lambda p: stands(p) and p.moved, stands)
+    shown = row(lambda p: day in (p.day, p.moved))
+    return shown if _reds(shown) > _reds(own) else own
 
 
-def _finding(b, clock, results, draw):
-    """drawFinding: how many of the latest draw's results are outside their range, or that none is; results: each lab with
-    _from's. Of two at one time it's the lab's one result, by the flagged one, as on Labs. None with no result in numbers."""
-    drawn, texts = [last for _, last, _ in results if last], [(s, xs) for s, _, xs in results if xs]
+def _finding(b, clock, rows, draw):
+    """drawFinding: how many of the latest draw's results are outside their range, or that none is; rows: _from's. A lab has
+    one result, counted once, by what leads as on Labs. None with no result in numbers."""
+    drawn = [r for r in rows if r.last]
     if not drawn:
         return None
-    unsure = _expected_first([(s.name, any(x.other for x in xs)) for s, xs in texts if any(x.unknown for x in xs)])
-    flags = [{p.flag for p in last} - {None} for last in drawn]
-    out = sum(bool(f & {"low", "high"}) for f in flags)
-    odd = sum(f == {"flagged"} for f in flags) + sum(any(x.flag for x in xs) for _, xs in texts)
-    n, bare, day = len(drawn), sum(not any(map(_ranged, last)) for last in drawn), _no_year(_on(b, clock, draw))
+    unsure = _expected_first([(r.s.name, r.unsure.other) for r in rows if r.unsure])
+    out, odd = (sum(_reds(r) == k for r in rows) for k in (2, 1))
+    n, bare, day = len(drawn), sum(not any(map(_ranged, r.last)) for r in drawn), _no_year(_on(b, clock, draw))
     if bare == n:
         said = f"{_n(n, 'result', 'results')} from the {day} draw, none with a reference range"
     elif out:
@@ -131,17 +140,18 @@ def _finding(b, clock, results, draw):
     return re.sub(r"([^\W\d_]{3,}\.?) (\d{1,2})( draw)", "\\1\u00a0\\2\\3", said, count=1)   # (ovHeadline: a draw's month and day on one line)
 
 
-def _headline(db, pid, uid, b, clock, ss, draw, end):
+def _headline(b, clock, ss, draw, end):
     """(the headline, the line under it): the latest draw's finding; where it has no result in numbers, Labs' own sentence
     over every lab, and whether any of that is the draw's."""
-    results = [] if draw is None else [(s, *_from(s, clock, draw, end)) for s in ss]
-    under = draw and f"Latest draw {_on(b, clock, draw)}"
-    if said := _finding(b, clock, results, draw):
+    rows = [] if draw is None else [r for s in ss if (r := _from(b, clock, s, draw, end))]
+    under = draw is not None and f"Latest draw {_on(b, clock, draw)}" or None
+    if said := _finding(b, clock, rows, draw):
         return said, under
-    worded = {id(x) for _, _, xs in results for x in xs}
-    if under and not any(r.words and id(r.words) in worded for r in phone_labs._rows(ss, b.today)):
+    worded = {id(x) for r in rows for x in r.s.texts}
+    # (what Labs' sentence speaks of: the words that lead, those beside a flagged number, those nobody judged)
+    if under and not any(x and id(x) in worded for r in phone_labs._rows(ss, clock, b.today) for x in (phone_labs._worded(r), r.unsure)):
         under += ", with results in words alone" if worded else ", with no results here"
-    said = phone_labs.labs(db, pid, uid)["said"]
+    said = phone_labs.labs_said(ss, clock, b.today) or phone_labs.NO_LABS
     return (said if ". " in said else said.removesuffix(".")), under   # (a title, but for one of several sentences)
 
 
@@ -169,48 +179,48 @@ def _outside(b, clock, ss, cfg, draw, end):
     ids, (keys, picks), recent = phone_labs._ids(ss), _key_labs(ss, cfg), None if draw is None else draw - 14 * DAY_MS
     test = lambda s: test_of.get(s.recorded, s.recorded)   # noqa: E731
     near = lambda t: recent is not None and t >= recent   # noqa: E731
-    upto = {id(s): [p for p in s.points if p.t < end] for s in ss}
-    newest, words = {}, {}   # ovNewest, ovWords: {test: (its series, its latest result)}
-    for s in ss:
-        if upto[id(s)]:
-            p, was = phone_labs._latest(upto[id(s)])[0], newest.get(test(s))
-            if was is None or p.t > was[1].t or p.t == was[1].t and p.flag and not was[1].flag:
-                newest[test(s)] = (s, p)
-        for x in s.texts:
-            was = words.get(test(s))
-            if x.t < end and (was is None or x.t > was[1].t or x.t == was[1].t and x.flag and not was[1].flag):
-                words[test(s)] = (s, x)
+    upto = [s._replace(points=tuple(p for p in s.points if p.t < end), texts=tuple(x for x in s.texts if x.t < end)) for s in ss]
+    tests, whose = {}, {}   # tests: {test: its series}; whose: {a result: its series}
+    for s, now in zip(ss, upto):
+        if now.points or now.texts:
+            tests.setdefault(test(s), []).append(now)
+            whose.update((id(p), s) for p in (*now.points, *now.texts))
+    # ovNewest, ovWords: {test: its row, over its results in every unit}, so what leads its latest day is Labs' to say
+    rows = {name: phone_labs._rows([of[0]._replace(points=tuple(sorted((p for x in of for p in x.points), key=lambda p: p.t)),
+                                                   texts=tuple(sorted((p for x in of for p in x.texts), key=lambda p: p.t)))], clock, b.today)[0]
+            for name, of in tests.items()}
     out, unsure, rated = [], [], False   # out: [{s, p, key, said, old}]; rated: whether any looked at had a range or a flag to go by
-    for name, (s, p) in newest.items():
-        key = s.recorded in keys or name in keys
-        rated = rated or _ranged(p) and (key or near(p.t))
-        if not p.flag or not (key or near(p.t)):
-            continue
-        # its run of one flag, over the test's results in every unit
-        run, k = sorted((q for x in ss if test(x) == name for q in x.points if q.t <= p.t), key=lambda q: (q.t, bool(q.flag), q is p)), 1
-        while k < len(run) and run[-k - 1].flag == p.flag:
-            k += 1
-        flag = phone_labs.FLAG_SAID[p.flag]
-        said = f"{flag} on the last {k:,} results, since {_on(b, clock, run[-k].t)}" if k > 1 else f"{flag} on {_on(b, clock, p.t)}"
-        out.append({"s": s, "test": name, "p": p, "key": key, "said": said, "old": p.t < (draw or 0) - 2 * DAY_MS})
-    for name, (s, x) in words.items():
-        n, key = newest[name][1].t if name in newest else None, s.recorded in picks or name in picks
-        was = next((o for o in out if o["test"] == name), None)
-        if was and x.t > was["p"].t:
-            was["old"] = False
-        if n is not None and n > x.t or not (key or near(x.t)):
-            continue
-        if x.unknown:
-            unsure.append((s.name, x.other))
-        if x.flag:
-            if was and x.t > was["p"].t:
-                out.remove(was)
-            out.append({"s": s, "test": name, "p": x, "key": key, "said": f"{phone_labs.FLAG_SAID[x.flag]} on {_on(b, clock, x.t)}", "old": False})
+    for name, r in rows.items():
+        x, p = phone_labs._worded(r), r.last[0] if r.last else None
+        if p:
+            s = whose[id(p)]
+            key = s.recorded in keys or name in keys
+            rated = rated or _ranged(p) and (key or near(p.t))
+            # (not where flagged words known to be later stand for it)
+            if p.flag and (key or near(p.t)) and not (x and x.flag and phone_labs._after([x], [p], clock)):
+                # its run of one flag, over the test's results in every unit, that ends at what leads
+                run, k = sorted((q for q in r.s.points if q.day <= p.day), key=lambda q: (q.day, q is p, q.t, bool(q.flag))), 1
+                while k < len(run) and run[-k - 1].flag == p.flag:
+                    k += 1
+                flag = phone_labs.FLAG_SAID[p.flag]
+                said = f"{flag} on the last {k:,} results, since {_on(b, clock, run[-k].t)}" if k > 1 else f"{flag} on {_on(b, clock, p.t)}"
+                out.append({"s": s, "test": name, "p": p, "key": key, "said": said,
+                            "old": p.t < (draw or 0) - 2 * DAY_MS and not any(q.t > p.t for q in r.s.texts)})
+        for q in dict.fromkeys(filter(None, (x and x.flag and x, r.unsure))):
+            s = whose[id(q)]
+            key = s.recorded in picks or name in picks
+            if not (key or near(q.t)):
+                continue
+            if q is r.unsure:
+                unsure.append((s.name, q.other))
+            # (nor words known to be earlier than a number that leads)
+            if q.flag and (q is r.words or not (p and phone_labs._after([p], [q], clock))):
+                out.append({"s": s, "test": name, "p": q, "key": key, "said": f"{phone_labs.FLAG_SAID[q.flag]} on {_on(b, clock, q.t)}", "old": False})
     out.sort(key=lambda o: (not o["key"], -len(o["s"].points)))
     notes = [f"{NONE_IN_NUMBERS + '; ' if rated and not out else ''}{phone_labs._not_judged(_expected_first(unsure))}."] if unsure else []
     if len(out) > LISTED:
         notes.append(f"{len(out) - LISTED:,} more in Labs.")
-    if left := _left_out(ss, test, upto, newest, words, out):
+    if left := _left_out(b, clock, upto, test, rows, out):
         notes.append(left)
     odd = " or flagged on its report" if any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
 
@@ -222,22 +232,22 @@ def _outside(b, clock, ss, cfg, draw, end):
             "outside_said": f"Outside its reference range{odd} at its latest result ({len(out):,})" if out else None}
 
 
-def _left_out(ss, test, upto, newest, words, out):
+def _left_out(b, clock, upto, test, rows, out):
     """ovLeftOut: how many labs the list leaves out are outside their range at their latest result, or flagged on their report."""
     had, listed = {(o["s"].recorded, o["s"].unit) for o in out}, {o["test"] for o in out}
-    n, outside = 0, 0
-    for s in ss:
-        ps, name = upto[id(s)], test(s)
-        # (not a unit's whose test has a later result in another, nor one whose latest is in words that are flagged)
-        if not ps or (s.recorded, s.unit) in had or ps[-1].t < newest[name][1].t or \
-                name in words and words[name][1].flag and words[name][1].t >= newest[name][1].t:
+    n = [_reds(r) for name, r in rows.items() if name not in listed and r.words and r.words.flag]
+    for s in upto:
+        r = rows.get(test(s))
+        if not s.points or (s.recorded, s.unit) in had or r.words and r.words.flag:
             continue
-        flags = {p.flag for p in phone_labs._latest(ps)} - {None}
-        n, outside = n + bool(flags), outside + bool(flags & {"low", "high"})
-    k = n + sum(bool(x.flag) and name not in listed and not (name in newest and newest[name][1].t > x.t) for name, (_, x) in words.items())
+        # (nor a unit's whose test has a later result in another)
+        mine, last = phone_labs._rows([s], clock, b.today)[0].last[0], r.last[0]
+        if mine.day == last.day and (mine is last or not phone_labs._after([last], [mine], clock)):
+            n.append(2 if mine.flag in ("low", "high") else 1 if mine.flag else 0)
+    k = sum(map(bool, n))
     if not k:
         return None
-    its, odd = "its" if k == 1 else "their", k > outside
+    its, odd = "its" if k == 1 else "their", 1 in n
     return f"{k:,} other lab{' is' if k == 1 else 's are'} outside {its} reference range{f' or flagged by {its} report' if odd else ''} " \
         f"at {its} latest result{'' if k == 1 else 's'}."
 
@@ -365,7 +375,7 @@ def overview(db, pid, uid):
         draw, coming = _last_draw(b, clock, end), _next(b, clock)
         under = None
         if ss:
-            head, under = _headline(db, pid, uid, b, clock, ss, draw, end)
+            head, under = _headline(b, clock, ss, draw, end)
         elif b.meds or coming:
             head = phone_labs.NO_LABS.removesuffix(".")
         elif held := _held(db, pid, b):
