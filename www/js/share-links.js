@@ -9,7 +9,7 @@ const SL_HOURS = [[1, "1 hour"], [24, "1 day"], [72, "3 days"], [168, "7 days"],
 /* (#1678) profile names that don't say whose records they are: the form says to put the person's name where the name
    the link's page is headed by is one of these (the setup build's "My records", server/profiles.py DEFAULT_NAME) */
 const SL_GENERIC = new Set(["my records", "records", "my profile", "profile", "me", "myself", "mine", "default", "patient"]);
-const SL_SEEN = "Patient";   // what the form starts with: the profile's own name is shown only when it's typed in
+const SL_SEEN = "Patient";   // what the form starts with: the profile's own name is shown when it's typed in or the field is left empty
 const SL_SEEN_MAX = 80;   // the name a link's page is headed by: at most so many characters (server/share_links.py NAME_MAX)
 const slGeneric = name => SL_GENERIC.has(String(name || "").trim().replace(/\s+/g, " ").toLowerCase());
 const SL_STATE = {active: "working", expired: "expired", revoked: "revoked", maker_not_owner: "stopped (its maker is no longer an owner)"};
