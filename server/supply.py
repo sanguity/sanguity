@@ -334,7 +334,7 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     before, when the days basis is shown and any carried), low (days_left at most lead), ended (end more than
     ENDED_DAYS ago: the count ended), lead, other (the basis not shown: {basis, end, left, unit}), notes ([{code, t?,
     by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off, waits (true: it rests on a day the records
-    have since stopped a listing after, as a schedule waits then: remind_day gives nothing, _waits)}. The earlier end is shown (a count on or after the latest fill, whatever its end);
+    have since stopped a listing after, not of a strength still current, as a schedule waits then: remind_day gives nothing, _waits)}. The earlier end is shown (a count on or after the latest fill, whatever its end);
     an end beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
     doses: its doses logged ({t, status, amount, unit}, typed and the phone's); own: the person's own numbers for it
     (med_supply's, refill 3: usual_days, usual_qty, counts, lead, remind, off), or {}."""
@@ -373,7 +373,7 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
         out["days_left"] = (_date(shown["end"]) - today).days
         out["ended"] = out["days_left"] < -ENDED_DAYS
         out["low"] = not out["ended"] and out["days_left"] <= lead
-    if _waits(m, lines, shown is dd and d["fill"]["t"] or u["from"]["t"], today):
+    if _waits(m, lines, d["fill"]["t"] if shown is dd else u["from"]["t"], fill, today):
         out["waits"] = True
     after = _date(fill["t"]) if fill else _date(u["from"]["t"])
     out["notes"] = _changed(m, lines, after, today)
@@ -382,12 +382,16 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     return out
 
 
-def _waits(m, lines, since, today):
+def _waits(m, lines, since, fill, today):
     """Whether a count from day since may be of a strength stopped after it: the records stopped the medication's latest
     listing on or after that day, an earlier one active still (medications' "ended"), and no line of its schedule was
-    turned on or set since (med_reminders.turned_on)."""
-    ended = m.get("ended")
-    return bool(ended and since <= ended <= today.isoformat() and not any(med_reminders.runs_on(r, m) for r in lines))
+    turned on or set since (med_reminders.turned_on). Not where its fill (merge_fills'; a count's: the latest one by then)
+    is of a strength still current; one whose strength can't be told may be of the one stopped."""
+    ended, day = m.get("ended"), today.isoformat()
+    if not ended or not since <= ended <= day or any(med_reminders.runs_on(r, m) for r in lines):
+        return False
+    ids = (fill or {}).get("ids") or ()
+    return not any(medications.strength_current(m, str(f.get("title") or ""), day) for f in m.get("fills") or [] if f.get("id") in ids)
 
 
 # ---------------------------------------------------------------- a profile's

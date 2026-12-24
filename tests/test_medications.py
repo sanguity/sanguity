@@ -1422,6 +1422,70 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual(waits(-19), (True, False, ["fictorin"]), "filled since")
         self.assertEqual(waits(-85, on), (True, False, ["fictorin"]))
 
+    def test_a_supply_reminder_of_a_strength_still_current_goes_on(self):
+        """A fill, or a count noted after one, of a strength the records still list as current is reminded of though another
+        strength stopped since, with a schedule or none, whatever the day; one of the strength stopped waits, and one whose strength can't be told."""
+        from server import clock, med_reminders, med_supply, supply
+        first = clock.today()
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        self.addCleanup(setattr, clock, "OFFSET", clock.OFFSET)
+        robin, was = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}, clock.OFFSET
+        one = lambda i, n, mg, status, **more: med(i, iso(n), f"Fictorin {mg} mg tablet", instructions=f"{mg} daily", status=status, **more)   # noqa: E731
+        rows = [one("a", -300, 5, "Active"), one("b", -200, 10, "Active"), one("c", -20, 10, "Stopped")]
+
+        def waits(*fills, rows=rows, sched=True, on=0):   # -> (waits, reminded of); on: that many days from now
+            pid = self.scheduled_med(db, *rows)
+            if not sched:
+                (x,) = med_reminders.listing(db, pid)
+                self.assertEqual(self.c.delete(f"/api/profiles/{pid}/medications/reminders/{x['id']}", headers=H).status_code, 200)
+            put = med_supply.with_settings(None, "fictorin", "Fictorin", {"remind": True})
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [fill(f"f{i}", iso(n), title) for i, (n, title) in enumerate(fills)],
+                                        "details": {f"f{i}": {"type": "claim", "kind": "Pharmacy", "daysSupply": on - n + 5 if i == len(fills) - 1 else 30} for i, (n, _) in enumerate(fills)}}, "connection:9", fmt="fhir")
+                med_supply.put(db, pid, robin, put)
+            clock.OFFSET = was + on * 86400
+            records._cache.clear()
+            try:
+                e, today = supply.estimate(db, pid, clock.today())["fictorin"], clock.today()
+                due = bool(supply.remind_due(db, pid, today))
+                self.assertEqual(due, bool(supply.feed_events(db, pid, True, today)))
+                return bool(e.get("waits")), due
+            finally:
+                clock.OFFSET = was
+                records._cache.clear()
+        goes, held = (False, True), (True, False)
+        five, ten = (-85, "FICTORIN 5MG TAB"), (-85, "FICTORIN 10MG TAB")
+        for sched in (True, False):
+            with self.subTest(sched=sched):
+                self.assertEqual(waits(five, sched=sched), goes)
+                self.assertEqual(waits(ten, sched=sched), held)
+                self.assertEqual(waits((-85, "FICTORIN TAB"), sched=sched), held, "its strength isn't said")
+                self.assertEqual(waits((-85, "FICTORIN 2MG TAB"), sched=sched), held, "neither's")
+                self.assertEqual(waits((-95, "FICTORIN 10MG TAB"), (-40, "FICTORIN 5MG TAB"), sched=sched), goes, "the latest fill")
+                self.assertEqual(waits((-95, "FICTORIN 5MG TAB"), (-40, "FICTORIN 10MG TAB"), sched=sched), held)
+        two = [one("z", -310, 1, "Active"), *rows]
+        for mg, want in ((1, goes), (5, goes), (10, held)):
+            self.assertEqual(waits((-85, f"FICTORIN {mg}MG TAB"), rows=two), want, "two current, a third stopped")
+        self.assertEqual(waits(five, rows=[one("y", -400, 5, "Stopped"), *rows]), goes, "stopped once, current again")
+        self.assertEqual(waits((-85, "FICTORIN 5 TAB")), goes, "its number alone")
+        # an end still to come, passed since: with nothing pressed, the strength taken still is reminded of, before and after
+        ahead = [rows[0], one("b", -30, 10, "Stopped", end=iso(20))]
+        for on in (0, 19, 20, 21, 40):
+            with self.subTest(on=on):
+                self.assertEqual([waits(five, rows=ahead, sched=s, on=on) for s in (True, False)], [goes, goes])
+                self.assertEqual(waits(ten, rows=ahead, on=on), held)
+        # a count goes by the latest fill before it
+        m = lambda *f: medications.history(records_of(*rows, rx=[fill(f"f{i}", iso(n), t) for i, (n, t) in enumerate(f)]))[0]   # noqa: E731
+        line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS), "from": iso(-20), "until": None,
+                "resumed": [], "asneeded": False}
+        for f, want in (((five,), False), ((ten,), True), ((five, (-60, "FICTORIN 10MG TAB")), True), ((ten, (-60, "FICTORIN 5MG TAB")), False), ((), True)):
+            with self.subTest(fills=f):
+                e = supply.count(m(*f), [line], [], first, {"remind": True, "counts": [{"day": iso(-25), "amount": 20, "unit": "tablet"}]})
+                self.assertEqual((e["basis"], bool(e.get("waits"))), ("count", want))
+
     def test_one_the_records_stopped_has_no_doses_until_their_end(self):
         """A medicine its records have as stopped, on hold or completed, their end for it still to come: it stopped by the
         latest record, so its schedule, reminders and calendar give nothing after that. A stop day the person gave stands."""

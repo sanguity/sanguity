@@ -366,6 +366,21 @@ def runs(s, day):
     return bool(s.get("open") or (s["until"] > day if s.get("until") else s.get("still")))
 
 
+def strength_current(m, title, day):
+    """Whether title (a fill's) gives the strength of a listing of medication m that's current on day, and not one that
+    has stopped: False too where that can't be told."""
+    mine, now, gone = _strengths(title), [], []
+    if not mine:
+        return False
+    for s in m.get("spans") or []:
+        if runs(s, day) or (not s["stopped"] and s["to"] and s["to"] > day):   # (a dose change dated ahead)
+            now += [_strengths(t) for t in {s["title"], s.get("said") or s["title"]}]
+        elif s["stopped"]:
+            gone.append(_strengths(s.get("said") or s["title"]))
+    gone = [x for x in gone if all(not y or apart(x, y) for y in now)]   # (stopped once, current again: current)
+    return any(not apart(mine, x) for x in now) and all(apart(mine, x) for x in gone)
+
+
 def current(m, day):
     """Whether medication m is current on day: any of its spans is (meds.js mrCurrent)."""
     return any(runs(s, day) for s in m.get("spans") or [] if isinstance(s, dict))
