@@ -964,14 +964,18 @@ def _unread_columns(header, cols, chosen, read):
 
 def _others_said(rel, header, cols, chosen, read, name, said):
     """One line naming the other columns with anything in them on the rows read that nothing read (said: those named in a
-    line of their own already), or None; one without a name can't be. Not of a file whose columns were matched by hand, nor
-    one that could be a part whose column was chosen: they were left out there."""
+    line of their own already; one without a name by its number), or None, in words that open the review's notes
+    (import-jobs.js SAYS_LEFT_OUT). Not of a file whose columns were matched by hand, nor one that could be a part whose
+    column was chosen: they were left out there."""
     if chosen >= set(FIELDS):
         return None
-    ks = [k for k in range(len(header)) if k not in cols.values() and k not in said and _shown(header[k])
+    ks = [k for k in range(len(header)) if k not in cols.values() and k not in said
           and _field(header[k]) not in chosen and any(k < len(c) and c[k].strip() for _, c in read)]
-    more = len(ks) - SAID_COLUMNS
-    return f"{rel}: column{'s' if len(ks) > 1 else ''} not read: {', '.join(map(name, ks[:SAID_COLUMNS]))}{f', and {more} more' if more > 0 else ''}." if ks else None
+    if not ks:
+        return None
+    more, many = len(ks) - SAID_COLUMNS, len(ks) > 1
+    names = ", ".join(name(k) if _shown(header[k]) else f"{'one ' if many else ''}with no name (column {k + 1})" for k in ks[:SAID_COLUMNS])
+    return f"{rel}: the column{'s' if many else ''} {names}{f', and {more} more,' if more > 0 else ''} {'weren' if many else 'wasn'}'t read."
 
 
 def _unread_said(rel, header, cols, chosen, read, name):
