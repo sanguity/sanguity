@@ -2579,7 +2579,7 @@ plain on purpose (`AtRest`).
 - **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
   part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
   one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged. A job that's
-  turned down keeps no name.
+  turned down, or stopped while no file of it is being read, keeps no name.
 - **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of
   it (one that can't be renamed is removed where it stands, and the phone is said to be full): they're taken before anything
   of the request is looked at, so a profile that isn't one, or a phone too full for its

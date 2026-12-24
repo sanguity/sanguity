@@ -563,7 +563,7 @@ class Reading(Adding):
                 self.assertEqual(self.stop(**name), {"stopped": True})
                 if which == "queued":   # at once: its turn needn't come
                     j = job(pid, second)
-                    self.assertEqual((j["state"], j["message"], j["title"]), ("discarded", "You stopped it. Nothing was saved.", "more.csv"))
+                    self.assertEqual((j["state"], j["message"], "title" in j), ("discarded", "You stopped it. Nothing was saved.", False))   # (no name kept, as of one turned down)
                     self.assertEqual(self.stop(**name), {"stopped": False})
                 g.go.set()
                 t.join(60)

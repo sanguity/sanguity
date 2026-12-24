@@ -10,7 +10,7 @@ routes every import has (routes_jobs.py, routes_imports.py). Let through by rout
                                        anything else. A document's page being drawn goes on
 
 A stopped add is answered 409 "You stopped it." A stopped job is "failed" if it was being read, "discarded" if it wasn't, and
-its message is "You stopped it. Nothing was saved." either way.
+its message is "You stopped it. Nothing was saved." either way. Only a failed one keeps its title, a file's name.
 """
 import json
 
