@@ -20,7 +20,7 @@ import base64, hashlib, json, secrets, time, urllib.parse
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from . import config, net
+from . import config, nesting, net
 
 TRIES = 4            # attempts per request on 429 / 5xx / no answer
 MAX_WAIT = 60        # seconds: a Retry-After longer than this isn't waited for in a pull; the next pull is later
@@ -109,7 +109,7 @@ class Response:
 
     def json(self):
         try:
-            return json.loads(self.body.decode("utf-8-sig") or "null")
+            return nesting.loads(self.body.decode("utf-8-sig") or "null")
         except (ValueError, UnicodeDecodeError):
             return None
 

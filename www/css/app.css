@@ -2474,7 +2474,7 @@ svg text.growth-pct{font-size:var(--fs-1)}
   header.topbar .profile-role{padding:0;border:0;font-size:var(--fs-2)}
   header.topbar .profile-many .profile-role::after{content:" · switch"}
   /* Search, a field's look (the palette it opens is the field) */
-  header.topbar .bar-search{justify-content:flex-start;gap:var(--sp-2);width:100%;min-height:40px;margin:var(--sp-2) 0 var(--sp-1);padding:var(--sp-2) var(--sp-3);
+  header.topbar .bar-search{flex:none;justify-content:flex-start;gap:var(--sp-2);width:100%;min-height:40px;margin:var(--sp-2) 0 var(--sp-1);padding:var(--sp-2) var(--sp-3);
     border-radius:var(--r-md);font-weight:var(--fw-regular)}
   .bar-search-word,.bar-search-more{display:inline}
   .bar-search-key{display:inline;margin-left:auto;padding:0 var(--sp-1);border:1px solid var(--side-line);border-radius:var(--r-sm);font:var(--fw-medium) var(--fs-1)/1.6 var(--font-ui)}

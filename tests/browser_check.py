@@ -7024,6 +7024,12 @@ def news_card_check(browser, base, cookies, check):
         check("…wider than a phone, all four and no Show all, the links on one line with a dot between; focus on Show all as the width "
               "left a phone's goes to the list's heading",
               held == "newsAll" and wide == [4, False, "newsFlagsH", "See them on Labs · See them on the timeline"], [held, wide])
+        # the page is drawn again a moment after its width changes (timeline.js): the new heading keeps the focus
+        vp.evaluate("document.getElementById('ovNews').dataset.was = '1'")
+        vp.set_viewport_size({"width": 1390, "height": 900})
+        vp.wait_for_function("document.getElementById('ovNews') && !document.getElementById('ovNews').dataset.was", timeout=5000)
+        redrawn = vp.evaluate("document.activeElement?.id")
+        check("…and stays on that heading once the page is drawn again at its new width", redrawn == "newsFlagsH", redrawn)
         # ---- Done failing: the card kept, said, focus on Done
         overview()
         vp.wait_for_selector("#ovNews", timeout=10000)
@@ -18956,7 +18962,7 @@ def lab_day_pdf_check(check, browser, base, cookies):
               "each labelled, the flagged ones ticked; the span a select, 2 years at first",
               f["expanded"] == "true" and f["open"] and f["first"] and f["legend"] == "History charts of this day's labs" and f["boxes"] >= 3
               and f["flaggedTicked"] and f["labelled"] and f["span"] == "2y"
-              and f["spans"] == ["6 months", "1 year", "2 years", "5 years", "Everything"], f)
+              and f["spans"] == ["Everything", "5 years", "2 years", "1 year", "6 months"], f)   # (owner OK 2026-12-24)
         for _ in range(f["boxes"] + 2):   # Tab on to the lab search
             pg.keyboard.press("Tab")
             if js("document.activeElement.hasAttribute('list')"):
@@ -27464,7 +27470,7 @@ def main():
             form.locator(".share-labpick input").first.check()
             sees = form.locator(".share-sees").inner_text()
             check("share links: the form says plainly what a holder of the link can see",
-                  all(w in sees for w in ("Anyone who has this link", "“Patient”", "Visits and hospital stays", f"only {lab}", "of any date",   # (owner OK pending)
+                  all(w in sees for w in ("Anyone who has this link", "“Patient”", "Visits and hospital stays", f"only {lab}", "of any date",   # (owner OK 2026-12-24)
                                           "no documents", "nothing can be changed", "logged")) and "Medications" not in sees, sees[:400])
             # #1500: the name box, From and To are named by their visible labels alone (they had an aria-label of their own, a
             # second name), and a section's checkbox by its title alone, described by what it shows
@@ -27648,7 +27654,7 @@ def main():
             labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
           .map(r => r.textContent)""")   # #289: its row, and its history (under the profile's name for it, the report's in the history)
             check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
-            # (#1532) the table's "Within its range" and "Trend" cells hold words in the accessibility tree (their strip and
+            # (#1532) the table's "Place in its range" and "Trend" cells hold words in the accessibility tree (their strip and
             # sparkline are drawn, aria-hidden), for every row
             cells1532 = [hp.locator(sel).nth(i).aria_snapshot() for sel in ("#share-results .share-latest td.share-pos", "#share-results .share-latest td.share-tr")
                          for i in range(hp.locator(sel).count())]
@@ -27656,7 +27662,7 @@ def main():
                   len(cells1532) >= 2 and all(re.search(r'cell "[^"]+"', c) for c in cells1532)
                   and not any(re.search(r"range \d|\d to \d", c) and "trend" not in c for c in cells1532), cells1532)   # (a range's figures stay in the visible "Range 150–400", not said twice)
             check("share links: the page says whose records, until when, and not medical advice",
-                  "Patient" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))   # (owner OK pending)
+                  "Patient" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))   # (owner OK 2026-12-24)
             check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
             check("share links: no cookie is set for the holder", holder.cookies() == [], holder.cookies())
             # (#1590) nothing kept in the holder's browser: the page doesn't load pwa.js, so no service worker is
@@ -27820,7 +27826,7 @@ def main():
             flags: tests.map(r => r.querySelector('.share-flag')?.textContent || '').filter(Boolean), sparks: t[0].querySelectorAll('svg.share-spark').length}; }""")
             check("share links (#289): Lab results is one Latest results table (test with its range, latest with its flag, its place in its range, trend, results: #1314), a row per test by the "
                   "profile's name for it, not the report's, under its panel, flagged in words, its history closed",
-                  l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Within its range", "Trend", "Results"]
+                  l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Place in its range", "Trend", "Results"]   # (owner OK 2026-12-24)
                   and "Neutrophils (absolute)" in l289["tests"] and "Automated Abs Neutrophil Cnt" not in l289["tests"] and len(l289["panels"]) >= 2
                   and l289["hists"] == len(l289["tests"]) and l289["open"] == 0 and l289["sparks"] > 0
                   and all(f[0] in "▲▼◆" and f[2:] for f in l289["flags"]), l289)
@@ -27967,7 +27973,7 @@ def main():
                            "until": "first and last days", "nights": "how many nights", "admit": "reason for admission"},
                 "procedures": {"Date": "the date", "Kind": "the kind", "Title": "the title"},
                 "medications": {"Medication": "the name", "Instructions": "the instructions", "From": "started", "Until": "stopped", "status": "status"},
-                "results": {"Test": "each test", "Latest": "value", "Within its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",
+                "results": {"Test": "each test", "Latest": "value", "Place in its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",   # (owner OK 2026-12-24)
                             "Results": "how many there are", "Date": "date", "Result": "value", "Reference range": "reference range",
                             "panel": "under its panel", "named": "its reports' name", "unit": "unit"},
                 "appointments": {"When": "the date and time", "What": "the title", "With": "with whom", "Where": "where"},
@@ -28471,7 +28477,7 @@ def main():
             six514 = [[ln.strip() for ln in p_.extract_text().splitlines()] for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
             hp.emulate_media(media="screen")
             apart514s["six months"] = apart514(six514, renamed514["six months"])
-            heads514 = [pg.count("Test Latest Within its range Trend Results") for pg in six514]
+            heads514 = [pg.count("Test Latest Place in its range Trend Results") for pg in six514]   # (owner OK 2026-12-24)
             strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made514["link"]["id"])
             check("…a six-month link to lab results, printed with every history open: Latest results' column names at most once a page, on "
                   "page 1 (#514: above each test's row after a history, 3 or 4 a page)",
@@ -28510,7 +28516,7 @@ def main():
             check("…a ten-year link to lab results, printed with every history open: Latest results' column names above its first row on each page "
                   "with its rows, on none holding only a history, no page before the last more than a quarter empty, its histories back after "
                   "(#505: on page 1 only; #509: over a history alone)",
-                  head505 == "Test Latest Within its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]
+                  head505 == "Test Latest Place in its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]   # (owner OK 2026-12-24)
                   and all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for h, _, rs in pages505)
                   and max(p[1] for p in pages505[:-1]) <= 792 / 4, [head505, back509, pages505])
             strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made289["link"]["id"])
@@ -29782,7 +29788,8 @@ def main():
                 [...document.querySelectorAll('#cmpBody tbody tr')].map(tr => [...tr.cells].map(c => c.textContent)), !!document.getElementById('cmpSvg')]""")
             jround = lambda v: int((v + .5) // 1)   # as JavaScript's Math.round, not Python's round half to even
             pct297 = lambda v: ("−" if jround(v) < 0 else "") + f"{abs(jround(v))}%"
-            want_rows = sorted(((ts, n, pct297((v - lo) / (hi - lo) * 100) if lo is not None and hi is not None and hi > lo else "Not placed: one limit or none")
+            place297 = lambda v: f"{'over' if v > jround(v) else 'under'} {jround(v)}%" if jround(v) in (0, 100) and v != jround(v) else pct297(v)   # (owner OK 2026-12-24)
+            want_rows = sorted(((ts, n, place297((v - lo) / (hi - lo) * 100) if lo is not None and hi is not None and hi > lo else "Not placed: one limit or none")   # (owner OK 2026-12-24)
                                 for n, pts in recs297 for ts, v, lo, hi in pts), key=lambda r: -r[0])
             got_rows = [(r[1], r[4]) for r in ctab[2]]
             check("Labs compared (#297): a third view, Compare, at #labs-compare; up to three labs on one axis, every value label a percentage of the "
@@ -41443,18 +41450,16 @@ def main():
             check("With a 60-character milestone chosen, at 320, 360 and 412 px, as usual and with text at 200%, on Labs, Body and activity and the "
                   "Timeline (#658): the page no wider than the screen, the period's pill's caret on it, the pill named by the whole period", not bad658, bad658)
             # …and the Overview's tiles (#623): the weight's change since the first milestone, the watch's against the 4
-            # weeks before, as ↑ or ↓ and its size, or "no change"; none ▲ / ▼ or a sign. Key labs' rows say theirs as the
-            # ledger's Change column does, a signed figure ("+0.4", "−15", "±0"), in words for a screen reader (↑ / ↓ or
-            # "no change"); never ▲ / ▼, a result's own flags
+            # weeks before, as ↑ or ↓ and its size, or "no change"; none ▲ / ▼ or a sign. Key labs' rows say theirs the
+            # same way; never ▲ / ▼, a result's own flags
             open_tab("overview")
             settle(300)
             ov623 = js("[...document.querySelectorAll('#view-overview .tile:not(.lab-row) .delta')].map(d => d.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean)")
-            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].filter(d => d.querySelector('.sgn')).map(d => [d.querySelector('.sgn').textContent, d.querySelector('.vh').textContent])")
+            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].filter(d => d.querySelector('.sgn')).map(d => d.querySelector('.sgn').textContent)")   # (owner OK 2026-12-24)
             check("…and the Overview's tiles say a change with ↑ or ↓, or “no change”, never ▲ / ▼, a result's own flags (#623)",
                   any(re.match(r"^(↑ \d|↓ \d|no change)", t) for t in ov623) and not any(re.search(r"[▲▼±]|^[+−-]", t) for t in ov623), ov623)
-            check("…and Key labs' rows a signed figure, said as ↑ or ↓ or “no change” in words, never ▲ / ▼ (#623)",
-                  bool(lab623) and all(re.fullmatch(r"[+−]\d[\d.,]*|±0", g) and re.fullmatch(r"[↑↓] \d[\d.,]*|no change", w)
-                                       and (g == "±0") == (w == "no change") and (g[0] == "+") == (w[:1] == "↑") for g, w in lab623), lab623)
+            check("…and Key labs' rows ↑ or ↓ and a figure, or “no change”, never a sign or ▲ / ▼ (#623)",   # (owner OK 2026-12-24)
+                  bool(lab623) and all(re.fullmatch(r"[↑↓] \d[\d.,]*|no change", w) for w in lab623), lab623)   # (owner OK 2026-12-24)
             # ---- #621: a lab chart's header on a phone, at 360 and 412 px, light and dark, every lab of the demo charted:
             # Chart | Table and ✕ together at the end of the name's line (or, a name too long to share it, together under it,
             # the name one line, #615); the unit, counts and a 24 px "?" in one muted line under it; Latest last, one line;
@@ -44507,7 +44512,7 @@ def main():
             check("typed records' toast (#360): Undo… asks first, as Import history does (#508: in its words), and Keep it leaves the import and the toast there",
                   asked[0] == "Undo this import?" and asked[1].startswith("Everything this typed-in import brought is removed: ") and "2 lab results" in asked[1] and "in 2 tests" not in asked[1]
                   and "files" not in asked[1] and "can't be reversed" in asked[1] and not kept_imp.get("undone_at")
-                  and js(f"document.querySelector('{man_toast} .sg-toast-text').textContent") == "Added: HGB, Ferritin.", [asked, kept_imp.get("undone_at")])   # (owner OK pending)
+                  and js(f"document.querySelector('{man_toast} .sg-toast-text').textContent") == "Added: HGB, Ferritin.", [asked, kept_imp.get("undone_at")])   # (owner OK 2026-12-24)
             js("localStorage.removeItem('ht-state:2')")   # nothing chosen on Labs in this browser: what's charted is what Open Labs picks
             page.click(f"{man_toast} a:text-is('Open Labs')")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && "
@@ -53509,7 +53514,7 @@ def main():
                 out, dia, res = sum(f in ("H", "L") for f in flags), sum(f == "A" for f in flags), f"result{'' if n == 1 else 's'}"
                 if bare == n and not dia:
                     return f"{n} {res} from ", ", none with a reference range."
-                return (f"{out} of {n} {res} from " if out else "Nothing from ",
+                return (("The one result from " if n == 1 else f"{out} of {n} {res} from ") if out else "Nothing from ",   # (owner OK 2026-12-24)
                         (f" {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range" if out else " is outside its reference range")
                         + (f"; {dia} {'is' if dia == 1 else 'are'} flagged on {'its' if dia == 1 else 'their'} report" if dia else "")
                         + (f"; {bare} of {n} {res} came with no reference range" if bare else "")   # (owner OK 2026-12-24)
@@ -53631,7 +53636,7 @@ def main():
             settle(400)
             panel752 = js("Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].map(d => [d.dataset.k, d.textContent]))")
             js("closeDrawer()")
-            if [panel752.get(k) for k in ("in", "out", "median")] != ["2 of 6 (33%)", "▲ 2 above · ▼ 2 below", "None: all 6 given as a bound"]:
+            if [panel752.get(k) for k in ("in", "out", "median")] != ["0 of 4 (0%); 2 may be in or out of their range", "▲ 2 above · ▼ 2 below", "None: all 6 given as a bound"]:   # (owner OK 2026-12-24)
                 bad752.append(f"the lab panel: {panel752}")
             js("state.tables.delete('#cmp'); cmpSel = null; switchTab('overview')")
             settle(400)
@@ -53917,7 +53922,7 @@ def main():
             # range as one with a range. Through ranges.js now: the matrix's "A" (ALT, Chloride, Blood), Settings
             # (Folate, Magnesium, Lipase, Creatinine, Calcium) and stored flags (Calcium) here, its copies in views781
             # and views825 below. Settings' preview is the Overview's tiles, each lab's latest's status
-            def views845(pid, judged, given, tiles):
+            def views845(pid, judged, given, tiles, loose={}):   # loose: {lab: how many of its results may be in or out of their range} (owner OK 2026-12-24)
                 """what's wrong in Labs' list, the lab panel's counts and Settings' preview of the key-lab tiles, for results
                 judged so ({(lab, unit): [[flag, low, high, ...]]}), each latest's value as given ({(lab, unit): value})
                 and each key lab's tile ({lab: (lab, unit)}); each unit as the page says it (#1103)"""
@@ -53935,7 +53940,7 @@ def main():
                 got = js("""async () => { const out = {}; for (const s of SERIES.filter(s => !s.watch)) { openLab(s);
                   out[s.name + '|' + s.unit] = Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].filter(d => ['in', 'out', 'norange'].includes(d.dataset.k)).map(d => [d.dataset.k, d.textContent])); }
                   closeDrawer(); return out; }""")
-                bad += [f"the lab panel's {n} ({u}): {got.get(n + '|' + u)} not {M752.panel(j)}" for (n, u), j in judged.items() if got.get(n + "|" + u) != M752.panel(j)]
+                bad += [f"the lab panel's {n} ({u}): {got.get(n + '|' + u)} not {M752.panel(j, loose.get(n, 0))}" for (n, u), j in judged.items() if got.get(n + "|" + u) != M752.panel(j, loose.get(n, 0))]   # (owner OK 2026-12-24)
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(400)
                 TILES845 = """sel => Object.fromEntries([...document.querySelectorAll(sel)].map(t => [t.querySelector('.lbl > span').textContent,
@@ -53952,7 +53957,8 @@ def main():
                     bad.append(f"Settings' preview of the key-lab tiles: {pv} not {want}, the Overview's {ov}")
                 return bad
             bad845 = views845(mpid, {(n, M752.UNITS[n]): j for n, j in M752.JUDGED.items()}, {(n, M752.UNITS[n]): c[-1][5] for n, c in M752.CASES.items()},
-                              {n: (n, M752.UNITS[n]) for n in M752.CASES})
+                              {n: (n, M752.UNITS[n]) for n in M752.CASES},
+                              {n: sum(M752.in_or_out(c[5], *j[:3], e) for c, j, e in zip(M752.CASES[n], M752.JUDGED[n], M752.edges(n))) for n in M752.CASES})   # (owner OK 2026-12-24)
             # ---- #866: Labs' list names each lab's checkbox with its latest result, and that result's mark was in the name as
             # a symbol, so a screen reader said "black diamond 20 U/L" (▲ and ▼ alike). Now its flag's word, the mark hidden
             # from it: what Chromium's accessibility tree gives a screen reader, for every lab of the matrix with a row
@@ -54212,9 +54218,9 @@ def main():
                 bad825 = []
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(500)
-                # (its change as the ledger shows it, signed, and as a screen reader hears it, in words: #1316)
+                # (its change as shown, and as a screen reader hears it: #1316)
                 ov825 = js("""[Object.fromEntries([...document.querySelectorAll('#view-overview .tile:not(.home-tile)')].map(t => [t.querySelector('.lbl > span').textContent,
-                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta > .sgn[aria-hidden="true"]')?.textContent ?? null,
+                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta > .sgn')?.textContent ?? null,
                    [...t.querySelector('.delta').childNodes].filter(c => !c.matches?.('[aria-hidden="true"]')).map(c => c.textContent).join('')]])),
                   Object.fromEntries([...document.querySelectorAll('#ovOut .ov-row')].map(r => [r.querySelector('.n').textContent, [r.querySelector('.v').textContent.trim(), r.querySelector('.r').textContent]]))]""")
                 if {k: v for k, v in ov825[0].items() if k in M752.LATEST_TILES} != M752.LATEST_TILES:
@@ -54845,7 +54851,7 @@ def main():
             day1356 = js("d => fmtD(dayTs(d)).replace(/, \\d{4}$/, '')", past1356)
             check("#1356: a lab result dated after today is never the latest draw: the Overview's headline says the draw before it (its result "
                   "outside its range), and Key labs' Latest draw is that draw's day",
-                  got1356[0] == "1 of 1 results from the " + day1356.replace(" ", "\u00a0") + " draw is outside its reference range"
+                  got1356[0] == "The one result from the " + day1356.replace(" ", "\u00a0") + " draw is outside its reference range"   # (owner OK 2026-12-24)
                   and got1356[1] == past1356 and f"Latest draw {day1356}" in got1356[2], [got1356, past1356, day1356])
             # …nor Key labs' tile value nor the featured trend's end ("within its reference range since" the future one)
             feat1356 = js("() => [document.querySelector('#ovKeyLabs [data-lab=\"LDL Cholesterol\"] .val')?.textContent || '', document.getElementById('ovFeatured')?.textContent || '']")
@@ -55676,7 +55682,7 @@ def main():
                 settle(300)
                 panel780 = js("Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].map(d => [d.dataset.k, d.textContent]))")
                 js("closeDrawer()")
-                if [panel780.get(k) for k in ("in", "out", "range")] != ["4 of 8 (50%)", out780, f"{range780}: each result's own"]:
+                if [panel780.get(k) for k in ("in", "out", "range")] != ["3 of 7 (43%); 1 may be in or out of its range", out780, f"{range780}: each result's own"]:   # (owner OK 2026-12-24)
                     bad780.append(f"the lab panel's {n780}: {panel780}")
             for d780 in sorted({r[2][:10] for r in M752.printed()}):   # each lab day's rows in the drawer
                 js("d => { closeDrawer(); return openEvent(EV.find(e => e.k === 'lab' && isoDay(e.ts) === d)); }", d780)

@@ -280,6 +280,15 @@ class RestartSettings(unittest.TestCase):
             self.assertEqual(r.status_code, 400, (word, r.text))
             self.assertIn("must be a whole number from", r.json()["detail"])
 
+    def test_a_number_too_large_or_a_path_no_file_has_is_refused_in_words(self):
+        for v in (10 ** 400, "9" * 5000):
+            r = self.put({"SHL_TIMEOUT": v}, CHANGE_IT)
+            self.assertEqual(r.status_code, 400, r.text)
+            self.assertIn("must be a whole number from ", r.json()["detail"])
+        r = self.put({"HTTPS_CERT": "tls/\0.pem"}, CHANGE_IT)
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertIn("must be a file in the data folder", r.json()["detail"])
+
     def refused_whatever_its_type(self, name, words):
         """(sharing-port 2's review, I1) A choice sent as a list, a dict, a number or true: refused in its own words,
         400, never a 500 (one_of tried it as a dict key), and nothing saved."""

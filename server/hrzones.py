@@ -45,7 +45,7 @@ def check_max(v):
     """A measured maximum heart rate: 0 (not set) or a whole bpm from MAX_MIN to MAX_MAX."""
     if v in (None, "", 0):
         return 0
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v != int(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()):
         raise ZoneError("The maximum heart rate must be a whole number of beats a minute.")
     if not MAX_MIN <= v <= MAX_MAX:
         raise ZoneError(f"The maximum heart rate must be from {MAX_MIN} to {MAX_MAX} beats a minute.")

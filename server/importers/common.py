@@ -5,6 +5,7 @@ Everything here is a plain function of its arguments, so an importer can use any
 """
 import collections, contextlib, contextvars, functools, html, json, math, os, re
 from datetime import datetime, timezone
+from itertools import accumulate
 
 # ------------------------------------------------------------------ dates, numbers, text
 
@@ -378,12 +379,17 @@ def report_flag(printed, v, lo, hi, cmp="", edge=""):
 
 
 def kept_flag(printed, v, lo, hi, cmp="", edge=""):
-    """report_flag's flag as a spreadsheet's and a PDF report's importer stores it: "HH" or "LL" where the report itself says
-    critically high or low ("HH", "Critical high", "Panic low"), so the lab's own word isn't lost; else as report_flag
-    gives it. Every reading of a stored flag goes through report_flag, to which "HH" is "H" (ranges.read_flag)."""
-    flag = report_flag(printed, v, lo, hi, cmp, edge)
-    codes = [flag_code(p) for p in (printed if isinstance(printed, (list, tuple)) else [printed])]
-    return flag * 2 if flag and flag * 2 in codes and flag != "A" else flag
+    """report_flag's flag as every importer stores it: twice ("HH", "LL", "AA") where the report itself says critical
+    ("HH", "Critical high", "Panic low"; "AA" or "Critical", which way by its range where that places it), so the lab's
+    own word isn't lost; else as report_flag gives it. Every reading of a stored flag goes through report_flag, to which
+    "HH" is "H" and "AA" is "A" (ranges.read_flag), so a result saved before without the word is the same result."""
+    return still_critical(report_flag(printed, v, lo, hi, cmp, edge), *(printed if isinstance(printed, (list, tuple)) else [printed]))
+
+
+def still_critical(flag, *printed):
+    """flag ("H", "L", "A" or "") as kept beside what was printed of it: doubled where one of those says critical and
+    no other way than flag ("A" says none)."""
+    return flag * 2 if flag and ({flag * 2, "AA"} if flag != "A" else {"HH", "LL", "AA"}) & {flag_code(p) for p in printed} else flag
 
 
 _INTERPRETATION_TEXT = {"pos": "Positive", "det": "Detected"}   # HL7 ObservationInterpretation codes (#842)
@@ -517,6 +523,50 @@ class TooLarge(ValueError):
 def json_too_large(rel):
     return TooLarge(f"{rel} would take more of the server's memory to read than a health record does (with the "
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
+
+
+# ------------------------------------------------------------------ how deep JSON nests
+# Counted before anything parses it. The server's own readers use these through server/nesting.py; they are here since
+# build.py, which may load no other module of the server, reads files with them.
+MAX_DEPTH = 100   # lists and objects inside each other: several times what a FHIR record or a portal's export nests
+# a string (its brackets aren't levels: written unrolled, it's read about twice as fast), or what holds no bracket
+_NOT_A_BRACKET = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"?|[^][{}"]++', re.DOTALL)
+_LEVEL = {"[": 1, "{": 1, "]": -1, "}": -1}
+
+
+class TooDeep(ValueError):
+    """JSON nested past MAX_DEPTH: nothing of it was parsed."""
+
+
+def json_depth(text):
+    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed, without recursion
+    (summed by accumulate: 32 MB of brackets in half a second)."""
+    return max(accumulate(map(_LEVEL.__getitem__, _NOT_A_BRACKET.sub("", text))), default=0)
+
+
+def refuse_too_deep(text, what="This"):
+    if json_depth(text) > MAX_DEPTH:
+        raise TooDeep(f"{what} is nested more than {MAX_DEPTH} levels deep, so it wasn't read.")
+
+
+def _json_text(data):
+    """data as json.loads decodes it (bytes: UTF-8, UTF-16 or UTF-32)."""
+    return data.decode(json.detect_encoding(data), "surrogatepass") if isinstance(data, (bytes, bytearray)) else data
+
+
+def json_loads(data, what="This", **kw):
+    """json.loads for JSON that came from outside: TooDeep, a ValueError in words, past MAX_DEPTH."""
+    text = _json_text(data)
+    refuse_too_deep(text, what)
+    return json.loads(text, **kw)
+
+
+def json_too_deep(data):
+    """Whether bytes are JSON nested past MAX_DEPTH; False for bytes that aren't text, which the parser refuses."""
+    try:
+        return json_depth(_json_text(data)) > MAX_DEPTH
+    except UnicodeDecodeError:
+        return False
 
 
 class _Root(Exception):
@@ -656,6 +706,8 @@ def load_json(path, rel, spent=None, **kw):
     if spent is not None:
         spent[:] = [cost]
     with open(path, encoding="utf-8-sig") as f:
+        refuse_too_deep(f.read(), rel)
+        f.seek(0)
         return json.load(f, **kw)
 
 
@@ -793,8 +845,8 @@ _OF_ONE = {said: frozenset(f"{_OF_ANY} {words}".split()) for said, words in (
     ("stool", "fat fit immunochemical occult ova parasite parasites"), ("saliva", "cortisol"), ("sweat", "chloride"),
     ("body fluid", "cell cells count counts diff differential glucose gram protein total"))}
 _WITHOUT = re.compile(r"\b(?:without|w/o|no) (?:micro\w*|reflex|culture)\b", re.I)
-# of a blood sample whatever the panel; hemoglobin from another panel is asked about in the review (unitreview.py)
-_BLOOD_ALONE = {"CKD-EPI eGFR", "Hemoglobin"}
+# of a blood sample whatever the panel
+_BLOOD_ALONE = {"CKD-EPI eGFR"}
 _NOT_A_SPECIMEN = re.compile(r"\b(?:occult blood|(?:red|white) blood cells?)\b", re.I)   # looked for, not measured in
 
 
@@ -828,6 +880,9 @@ def specimen_said(name, *panels, specimen=None):
     said = _measured_in(specimen) if isinstance(specimen, str) else ()
     one = next(iter(said)) if len(said) == 1 else next((p for t in panels if isinstance(t, str) and (p := _panel_of(t))), "")
     return "" if one == "blood" else one
+
+
+RECORDS = "records"   # the source records whose results a series told apart by its specimen has, for the check of what's here (preview.py): never saved
 
 
 def specimen_base(name):

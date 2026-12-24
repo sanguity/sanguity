@@ -10,7 +10,8 @@ The export is a folder (often zipped, sometimes inside a folder of its own) laid
 Lab results become one hidden `labitem` per panel and day under a `lab` day event, and a chart series for each test,
 named as lab-aliases.json names it where it knows the test and as the export does where it doesn't (#851: those were
 left in the drawer alone), a value that isn't a number among its text results. The C-CDA's narrative tables give visits (future ones become `upcoming`), medications,
-problems and vitals, its entries allergies, vaccines and family history, and any other section is named as left out;
+problems and vitals, its entries allergies, vaccines and family history, and any other section is named as left out; a
+medication without a date is named as left out too;
 weights go to `clinicWeights`. build.py reads a CareSpace export through this module, with
 the clinic's name and tag from sources.json (parse's org= and tag=).
 
@@ -26,10 +27,10 @@ another clinic's export can have a document of the same name. Series: "loinc:<co
 """
 import collections, hashlib, json, posixpath, re
 
-from . import ccda
+from . import ccda, common
 from .common import text_results, under
-from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, lab_day_sub, lab_day_title, loinc_of, number_text,
-                     pounds, range_edge, range_text, real, report_flag, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
+from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, kept_flag, lab_day_sub, lab_day_title, loinc_of, number_text,
+                     pounds, range_edge, range_text, real, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
                      value_number, ymd)
 
 NAME = "carespace"
@@ -113,7 +114,9 @@ def _json(files, rel):
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{rel} is larger than {MAX_BYTES // 1024 ** 2} MB, too large for a portal export.")
     try:
-        doc = json.loads(raw.decode("utf-8-sig"))
+        doc = common.json_loads(raw.decode("utf-8-sig"), rel)
+    except common.TooDeep:
+        raise
     except (UnicodeDecodeError, ValueError):
         raise ValueError(f"{rel} isn't readable JSON. The export may be cut short; try downloading it again.") from None
     rows = doc.get("data") if isinstance(doc, dict) else None
@@ -234,9 +237,9 @@ def parse(files, org=None, tag=None):
             lo, hi, _ = range_text(r.get("referenceRangeDisplay"))
         edge = range_edge(r.get("referenceRangeDisplay"), lo, hi)   # its limits as displayed: "<5" leaves 5 out (#780)
         x = value_number(v.get("value"))   # "4.1", "<0.5", "4,5": the one reader of a number (#870)
-        # by the one rule (common.report_flag, #817): H or L as coded; "A" or "AA" by the range, else kept "A"; uncoded,
+        # by the one rule (common.kept_flag, #817): H or L as coded; "A" or "AA" by the range, else kept so; uncoded,
         # against the range ("<0.5" against a low of 0.5 is low, #752)
-        flag = report_flag(r.get("interpretationCode"), x, lo, hi, comparator(v.get("value")), edge)
+        flag = kept_flag(r.get("interpretationCode"), x, lo, hi, comparator(v.get("value")), edge)
         unit = v.get("unit") or ref.get("unit") or ""
         pan = (panels.get(r.get("labPanelRecordId")) or {}).get("testName") or "Lab panel"
         by_day[t[:10]][pan].append([r["name"], v.get("value"), unit, r.get("referenceRangeDisplay") or "", flag])
@@ -332,6 +335,7 @@ def parse(files, org=None, tag=None):
             add(iso(d), "visit", title, " · ".join(x for x in [r.get("Performer"), org] if x),
                 {"type": "visit", "where": where, "who": r.get("Performer", ""), "dx": dx, "procs": procs, "src": org,
                  "note": CHART_NOTE if title == "Chart review" else ""}, key=key)
+        undated, unread_date = [], []
         for r in _table(ccd, "MEDICATIONS"):
             if ccda._in_error(r.get("Status")):
                 continue
@@ -340,6 +344,11 @@ def parse(files, org=None, tag=None):
                 add(iso(d), "med", r.get("Medications", "Medication"), " · ".join(x for x in [r.get("Instructions"), r.get("Status")] if x),
                     {"type": "med", "instructions": r.get("Instructions"), "status": r.get("Status"), "src": org},
                     key=hkey("med", d, r.get("Medications"), r.get("Instructions"), r.get("Status")))
+            elif (name := r.get("Medications") or r.get("Instructions")) and not says_a_date(r.get("Date")):   # (one not on the calendar is said by the parse's own warning)
+                (unread_date if (r.get("Date") or "").strip() else undated).append(name)
+        for names, unread in ((undated, False), (unread_date, True)):
+            if names:
+                warnings.append(ccda.undated_said(ccd_rel, names, unread))
         doc, coded = ccda.Doc(ccd_rel, ccd), ccda._Out()   # allergies, vaccines and family history: where they have entries
         doc.org = doc.src = org
         for read in (ccda._allergies, ccda._immunizations, ccda._family):

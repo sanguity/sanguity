@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from datetime import date
 
 from . import common
-from .common import comparator, number_text, range_edge, range_text, report_flag, series_name, value_number
+from .common import comparator, kept_flag, number_text, range_edge, range_text, series_name, value_number
 
 NAME = "ccda"
 LABEL = "C-CDA health summary (XML)"
@@ -213,6 +213,8 @@ def load_bytes(rel, raw):
     except ET.ParseError as e:
         raise ValueError(f"{rel} is not well-formed XML ({e}). The file may be cut short or damaged; "
                          "try downloading it from the portal again.") from None
+    except LookupError:   # (as _ofx.read_xml: an encoding nothing here knows)
+        raise ValueError(f"{rel} can't be read: it says it's written in a text encoding Sanguity doesn't know.") from None
     if root.tag != H + "ClinicalDocument":
         raise ValueError(f"{rel} is XML but not an HL7 C-CDA ClinicalDocument.")
     return root
@@ -234,7 +236,7 @@ def header_org(raw):
             pass
         root = target.root
         return org_of(root) if root is not None and root.tag == H + "ClinicalDocument" else ""
-    except (ValueError, ET.ParseError):
+    except (ValueError, LookupError, ET.ParseError):
         return ""
 
 
@@ -513,10 +515,10 @@ def _range(doc, obs):
 
 
 def _flag(obs, x, lo, hi, raw="", edge=""):
-    """The result's flag from its interpretation codes by the one rule (common.report_flag, #817): H or L as the lab
-    flagged it; "A" or "AA" (abnormal, no way) by the range, else kept "A"; unflagged, against the range ("<0.5"
+    """The result's flag from its interpretation codes by the one rule (common.kept_flag, #817): H or L as the lab
+    flagged it ("HH" or "LL" critically); "A" or "AA" (abnormal, no way) by the range, else kept so; unflagged, against the range ("<0.5"
     against a low of 0.5 is low, #752; 5 against "<5" high, #780)."""
-    return report_flag([ic.get("code") for ic in _all(obs, "h:interpretationCode")], x, lo, hi, comparator(raw), edge)
+    return kept_flag([ic.get("code") for ic in _all(obs, "h:interpretationCode")], x, lo, hi, comparator(raw), edge)
 
 
 def _told_apart(name, code):
@@ -725,9 +727,12 @@ def _meds(doc, out):
     return skipped
 
 
-def undated_said(where, skipped):   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
-    one = len(skipped) == 1
-    return (f"{where}: left out {', '.join(dict.fromkeys(skipped))}: {'it has' if one else 'they have'} no start date. "
+def undated_said(where, skipped, unread=False):   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
+    """The note of the medicines left out for having no start date (unread: one Sanguity can't read): each name once, the first 20."""
+    names = list(dict.fromkeys(skipped))
+    one = len(names) == 1
+    said = ", ".join(n if len(n) <= 150 else n[:149] + "…" for n in names[:20]) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+    return (f"{where}: left out {said}: {'it has' if one else 'they have'} no start date{' Sanguity can read' if unread else ''}. "
             f"Add {'it' if one else 'them'} under Medications, with the date {'it was' if one else 'each was'} started, to keep {'it' if one else 'them'}.")
 
 

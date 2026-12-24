@@ -20,7 +20,7 @@ the pure steps they are made of.
 import json, math, re
 from datetime import date, timedelta, datetime
 
-from . import clock, med_log, medications
+from . import clock, med_log, med_reminders, medications
 
 LEAD = 7            # days before the end that a count is running low: meds.refillLead's default (settings.py)
 LEAD_SETTING = "meds.refillLead"   # the profile's days before (refill 3); estimate() reads it
@@ -170,7 +170,7 @@ def use_on(lines, day, m, unit, gaps=None):
     unit (norm_unit's); None when any of that day's doses has no amount or another unit (Ruling 3). gaps:
     medications.gaps(m), when the caller has it already."""
     total = 0.0
-    for _, a in med_log.scheduled(lines, day, m.get("stop"), medications.gaps(m) if gaps is None else gaps, m.get("start"), m.get("ended")):
+    for _, a in med_log.scheduled(lines, day, m.get("stop"), medications.gaps(m) if gaps is None else gaps, m.get("start"), m.get("ended"), m.get("ended_by")):
         n = (a or {}).get("amount")
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf or norm_unit((a or {}).get("unit")) != unit:
             return None
@@ -333,7 +333,9 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     basis whenever there is one), fill (the shown basis's latest fill), carried (days carried into it from the fill
     before, when the days basis is shown and any carried), low (days_left at most lead), ended (end more than
     ENDED_DAYS ago: the count ended), lead, other (the basis not shown: {basis, end, left, unit}), notes ([{code, t?,
-    by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown (a count on or after the latest fill, whatever its end);
+    by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off, waits (true: it rests on a day the records
+    have since stopped a listing after, not of a strength still current, as a schedule waits then: remind_day gives nothing, _waits),
+    unsure (true: with waits, where the records don't tell whether that strength stopped before or after)}. The earlier end is shown (a count on or after the latest fill, whatever its end);
     an end beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
     doses: its doses logged ({t, status, amount, unit}, typed and the phone's); own: the person's own numbers for it
     (med_supply's, refill 3: usual_days, usual_qty, counts, lead, remind, off), or {}."""
@@ -372,11 +374,33 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
         out["days_left"] = (_date(shown["end"]) - today).days
         out["ended"] = out["days_left"] < -ENDED_DAYS
         out["low"] = not out["ended"] and out["days_left"] <= lead
+    waits = _waits(m, lines, d["fill"]["t"] if shown is dd else u["from"]["t"], fill, today)
+    if waits is not False:
+        out.update({"waits": True} if waits else {"waits": True, "unsure": True})
     after = _date(fill["t"]) if fill else _date(u["from"]["t"])
     out["notes"] = _changed(m, lines, after, today)
     if u and u["other_unit"]:
         out["notes"].append({"code": "units_other"})
     return out
+
+
+def _waits(m, lines, since, fill, today):
+    """Whether a count from day since is of a strength stopped after it, or may be: True, None where that can't be told, or
+    False. The records stopped the medication's latest listing, an earlier one active still (medications' "ended"), and no
+    line of its schedule was turned on or set since (med_reminders.stopped_on); and
+    - that was on or after since: True. Not where its fill (merge_fills'; a count's: the latest one by then) is of a strength
+      still current; one whose strength can't be told may be of the one stopped;
+    - or the fill's own strength stopped on or after since: True; or its records say it stopped and not when: None
+      (medications.stopped_since)."""
+    ended, day = m.get("ended"), today.isoformat()
+    if not ended or ended > day or any(med_reminders.runs_on(r, m) for r in lines):
+        return False
+    ids = (fill or {}).get("ids") or ()
+    titles = [str(f.get("title") or "") for f in m.get("fills") or [] if f.get("id") in ids]
+    if any(medications.strength_current(m, t, day) for t in titles):
+        return False
+    said = [True] if since <= ended else [medications.stopped_since(m, t, since, day) for t in titles]
+    return True if True in said else None if None in said else False
 
 
 # ---------------------------------------------------------------- a profile's
@@ -449,8 +473,9 @@ FEED = {"generic": "Sanguity refill",
 
 def remind_day(e, today):
     """The day a count() is in the calendar feed: lead days before its end, or today once those have begun; None with
-    Remind me off, the count turned off, no end (As needed, not counted) or an end before today. today: a date."""
-    end = _date(e.get("end")) if e.get("remind") and not e.get("off") else None
+    Remind me off, the count turned off, no end (As needed, not counted), an end before today, or a count that waits
+    (_waits). today: a date."""
+    end = _date(e.get("end")) if e.get("remind") and not e.get("off") and not e.get("waits") else None
     if end is None or end < today:
         return None
     lead = e.get("lead")

@@ -55,9 +55,9 @@ import calendar, hashlib, json, math, posixpath, re, urllib.parse
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-from . import common
-from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, last_listed, not_finite_left_out,
-                     range_edge, range_text, report_flag, series_name, unit_split)
+from . import ccda, common
+from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, kept_flag, last_listed, not_finite_left_out,
+                     range_edge, range_text, series_name, unit_split)
 
 NAME = "fhir"
 LABEL = "FHIR records (Apple Health, Blue Button, patient portals)"
@@ -220,12 +220,15 @@ def _load(files, warnings):
             raise json_too_large(rel)
         if rel.lower().endswith((".ndjson", ".jsonl")):
             with open(path, encoding="utf-8-sig") as f:
-                skipped = 0
+                skipped = deep = 0
                 for ln, line in enumerate(f, 1):
                     if not line.strip():
                         continue
                     try:
-                        r = json.loads(line, **hooks)
+                        r = common.json_loads(line, **hooks)
+                    except common.TooDeep:
+                        deep += 1
+                        continue
                     except ValueError:
                         skipped += 1
                         continue
@@ -233,9 +236,13 @@ def _load(files, warnings):
                         out += [(x, rel) for x in _unbundle(r)]
                 if skipped:
                     warnings.append(f"{rel}: skipped {skipped} line{'s' if skipped != 1 else ''} that weren't valid JSON.")
+                if deep:
+                    warnings.append(f"{rel}: skipped {deep} line{'s' if deep != 1 else ''} nested more than {common.MAX_DEPTH} levels deep.")
             continue
         try:
             with open(path, encoding="utf-8-sig") as f:
+                common.refuse_too_deep(f.read(), rel)
+                f.seek(0)
                 r = json.load(f, **hooks)
         except ValueError as e:
             bad.append((rel, e))
@@ -247,11 +254,13 @@ def _load(files, warnings):
             out += [(x, rel) for x in _unbundle(r)]
     if bad and not out:
         rel, e = bad[0]
+        if isinstance(e, common.TooDeep):
+            raise e
         where = f" (line {e.lineno}, column {e.colno})" if getattr(e, "lineno", None) else ""
         raise ValueError(f"{rel} couldn't be read: it isn't valid JSON{where}. The file may be cut off or damaged; "
                          "try downloading the export again.")
-    for rel, _ in bad:
-        warnings.append(f"{rel} isn't valid JSON and was skipped.")
+    for rel, e in bad:
+        warnings.append(str(e) if isinstance(e, common.TooDeep) else f"{rel} isn't valid JSON and was skipped.")
     if left[0]:
         warnings.append(not_finite_left_out(left[0]))
     return out
@@ -282,6 +291,9 @@ def _ver(r):
 
 
 # ------------------------------------------------------------------ small FHIR helpers
+
+_DATE_FORM = re.compile(r"\d{4}-\d{2}(?:-\d{2}(?:T\d{2}:\d{2}.*)?)?$", re.ASCII | re.S)   # what iso() reads, on the calendar or not
+
 
 def iso(s):
     """FHIR date/dateTime/instant -> the ISO form data.json uses (date only -> noon, Z -> +00:00). None for a date that
@@ -610,13 +622,13 @@ def _category(r):
 
 def _flag(interp, v, lo, hi, edge="", cmp=""):
     """The result's flag from the lab's interpretation (each concept's codes and words) by the one rule
-    (common.report_flag, #817): H or L where it says which way; "A" or "AA" (abnormal, no way) by the range, else kept
-    "A" (inside its range, none given, a text result), as Sanguity's FHIR export writes it; none, against the range
+    (common.kept_flag, #817): H or L where it says which way ("HH" or "LL" critically); "A" or "AA" (abnormal, no way) by
+    the range, else kept so (inside its range, none given, a text result), as Sanguity's FHIR export writes it; none, against the range
     (edge: its limit leaving its edge out, #780; cmp: a value given as a bound, its comparator, "<15" against a low of
     15 low, #870)."""
     said = [w for c in (interp if isinstance(interp, list) else [interp] if interp else []) for w in (*codes(c), text_of(c))]
     x = v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-    return report_flag(said, x, lo, hi, cmp, edge)
+    return kept_flag(said, x, lo, hi, cmp, edge)
 
 
 # a referenceRange's type (its code, else its words): the one healthy people have (none said is that), or a goal of
@@ -1220,10 +1232,12 @@ def parse(files):
             key = f"{base} ({s_unit})"
             s = labs.get(key)
         if s is None:
-            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "apart": apart, "pts": [], "txt": [], "panels": Counter()}
+            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "apart": apart, "ids": set(), "pts": [], "txt": [], "panels": Counter()}
         s["loinc"] = s["loinc"] or loinc
         s["code"] = s["code"] or next(iter(_coding_keys(code_cc)), None)
         s["unit"] = s["unit"] or s_unit
+        if common.specimen_base(base):   # (its row doesn't say its specimen: preview.py asks which records these are)
+            s["ids"].add(rkey(o))
         if panel:
             s["panels"][panel] += 1
         if v is not None:
@@ -1232,7 +1246,7 @@ def parse(files):
             s["txt"].append([t, rep])
         return [name, rep, unit, rtxt, flag], bool(flag)
 
-    unread_dose = 0
+    unread_dose, undated, unread_date = 0, [], []
 
     def heading(o):
         """Whether an Observation is only its panel's heading: it names its results and has no value or note itself."""
@@ -1595,10 +1609,14 @@ def parse(files):
         elif rt in ("MedicationRequest", "MedicationStatement", "MedicationOrder"):
             if r.get("status") in ("entered-in-error",):
                 continue
-            t = iso(r.get("authoredOn") or r.get("dateWritten") or (r.get("effectivePeriod") or {}).get("start")
+            when = (r.get("authoredOn") or r.get("dateWritten") or (r.get("effectivePeriod") or {}).get("start")
                     or r.get("effectiveDateTime") or r.get("dateAsserted")
                     or ((r.get("dispenseRequest") or {}).get("validityPeriod") or {}).get("start"))
+            t = iso(when)
             name = text_of(r.get("medicationCodeableConcept")) or idx.name(r.get("medicationReference"), r) or "Medication"
+            if not t and not (isinstance(when, str) and _DATE_FORM.match(when.strip())):   # (left out, and named; one whose date isn't on the calendar is said by the parse's own warning)
+                (unread_date if str(when or "").strip() else undated).append(name)
+                continue
             dose = r.get("dosageInstruction") or r.get("dosage") or []
             instr = instructions(dose)
             status = cap(r.get("status") or "")
@@ -1750,6 +1768,10 @@ def parse(files):
     if unread_dose:
         warnings.append(f"The dose of {unread_dose} medication{'s' if unread_dose != 1 else ''} is in a form Sanguity doesn't read, "
                         "so it isn't shown, or not all of it: see the original for how to take it.")
+    here = {e["title"] for e in b.events if e["k"] == "med"} if undated or unread_date else ()
+    for names, unread in ((undated, False), (unread_date, True)):
+        if names := [n for n in names if n not in here]:   # (another record of it has its date)
+            warnings.append(ccda.undated_said("The medication records", names, unread))
     if odd_units:
         warnings.append(common.units_not_known(odd_units))
     if skipped:
@@ -1781,6 +1803,7 @@ def parse(files):
             keep["pts"] += s["pts"]
             keep["txt"] += s["txt"]
             keep["panels"] += s["panels"]
+            keep["ids"] |= s["ids"]
             continue
         if slot:
             by_slot[slot] = s
@@ -1792,6 +1815,7 @@ def parse(files):
         series.append({"name": name, "unit": s["unit"], "panel": panel, "n": len(pts),
                        **({"loinc": s["loinc"]} if s["loinc"] else {}),
                        **({"key": key} if key else {}),
+                       **({common.RECORDS: sorted(s["ids"])} if s["ids"] else {}),
                        "pts": pts, "txt": common.text_results(s["txt"], key=lambda p: p[0])})
     # series keys are unique within an import: one test code split by unit gets "|<unit as reported>" on each,
     # and (rarely) the same code and unit under two reported names gets "|<name>" as well

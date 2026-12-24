@@ -470,6 +470,9 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - Lab spreadsheets: the review names, in one line shown open, the columns that weren't read.
 - Costs, a claim's details, Type records in and share links say "Paid by insurance" for what insurance paid.
 - The README is shorter: the server's settings and public demo mode each have a page in `docs/`, linked from their old places.
+- Key labs say a change as every other page does: "↑ 0.8", "↓ 0.4" or "no change", no longer "+0.8" or "±0".
+- A share link's lab results head the range column "Place in its range", as Labs and the Overview do.
+- PDF of this day's results lists its spans in the order of the other pages' periods: Everything, 5 years, 2 years, 1 year, 6 months.
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -1102,6 +1105,28 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - A document's note, title, From or Kept at with spaces or line breaks at its start is saved like any other, not refused as someone else's change.
 - A document filed with no Kind chosen can still get one from a document rule.
 - Body temperature says °C is chosen under Settings → You → Display → Units, and Costs says "1 of 15 claims doesn't say".
+- Wallet card: when it can't hold everything, care team, insurance and key documents give way first, then the longest of the rest; critical alerts and allergies last. Each section says how many lines are on the full-page card only, and a one-line section such as the blood type isn't given up where that frees no room.
+- A schedule set before the records stopped a later strength ends on the day of the record that says so, not at an end date still to come, on Today, in Household, reminders and the calendar.
+- A schedule someone set, changed or turned on goes on past a stop or a planned end the records gave then, and ends when any strength taken then stops since, or a later record says one stopped, also with three strengths or more.
+- Supply: Remind me gives no "running low" for a fill or count from before a strength was stopped, unless the fill was of a strength still current, until a later fill or count, or until the schedule is set or turned on. It waits too where the records say the strength stopped and not when. The page says which.
+- Where a strength is listed as current and a later one was stopped, Medications, the visit summary, the emergency card's suggestions and share links give the day it was listed and say that the records don't tell whether one replaced the other.
+- CareSpace, FHIR and Apple Health records: a medication left out for having no date is named in the import's notes, with what to do. These notes, C-CDA's and MyChart's too, name the first 20 and say how many more; CareSpace's, FHIR's and Apple Health records' say when there is a date that Sanguity can't read.
+- A result a FHIR, C-CDA or CareSpace file calls critical, or a spreadsheet or PDF report marks "Critical", "AA" or "Panic", says "critical on its report" beside its flag, and the FHIR export says so too. Importing a file again asks nothing about results already here; for a file imported before, undo that import first, then import it again.
+- Hemoglobin from a urinalysis, or a stool or fluid test, has a chart of its own ("Hemoglobin (urine)"), as glucose and blood cells do. Results added before stay on the chart they are on.
+- A lab's panel: "Inside own range" no longer counts a result given only as above or below a number that may be in or out of its range, and says how many there are; "Latest inside its range" says "None for certain" where only such results could be.
+- A draw with one result, outside its range, is "The one result from the … draw", not "1 of 1 results".
+- Labs, Compare: the table, readouts and chart say "over 100%" or "under 0%" for a result just past its limit, not 100% or 0%, as the line above them does.
+- Importing a file again adds no second copy of a urine, stool or fluid result added before those had charts of their own, also once that test was matched to another; and a new result with the same time and value as one of another specimen is added, not left out.
+- A request, health link, sign-in answer or uploaded file nested too deeply is refused in words. JSON sent to the
+  server is held to the same size at every address; photos and uploads keep their own limits.
+- A request with NaN or Infinity where another value belongs is refused as any wrong value is. Settings: a value of
+  the wrong kind, or a number too large, is refused in a sentence.
+- Health summaries (C-CDA) in a text encoding Sanguity doesn't know say so instead of stopping the import with an
+  error.
+- Phone uploads: readings from a phone in a time zone the server doesn't know are kept, their days in the last one
+  known; one that names a deleted record in an odd way is answered, and the rest of it kept.
+- Body temperature: an impossibly large reading is left out, and no longer stops the updates of Body and activity or
+  an Apple Health import.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that

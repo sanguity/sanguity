@@ -89,7 +89,6 @@ Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
 import bisect, gzip, io, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
-from itertools import accumulate
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -105,6 +104,7 @@ from server.importers import apple_health as ah   # noqa: E402  (Apple Health's 
 from server import glucose   # noqa: E402  (blood glucose, meters and CGMs, #181)
 from server import cycle   # noqa: E402  (menstrual cycle tracking, opt-in, #183)
 from server import ecg   # noqa: E402  (ECG recordings and irregular rhythm notifications, #182)
+from server.nesting import depth   # noqa: E402  (how deep an upload nests, counted before anything parses it)
 from server import hrzones   # noqa: E402  (a workout's heart rate, #197)
 from server.importers import common as importers_common   # noqa: E402  (json_cost_bytes: what a parse would take)
 from server import security   # noqa: E402  (the app's own throttle, for bad signatures, #222)
@@ -443,15 +443,6 @@ def totals_sent(p, kept):
 # any upload's nesting, before anything parses it: python:alpine gives a thread 1 MiB of stack, and the parser recursing
 # into about 8,000 levels ran out of it, which ended the receiver (and the all-in-one image's app with it)
 MAX_DEPTH = 64   # arrays and objects inside each other, the upload's own object the first
-# a string (its brackets aren't levels: written unrolled, it's read about twice as fast), or what holds no bracket
-NOT_A_BRACKET = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"?|[^][{}"]++', re.DOTALL)
-LEVEL = {"[": 1, "{": 1, "]": -1, "}": -1}
-
-
-def depth(text):
-    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed, without recursion:
-    the parser runs out of stack on thousands. (Summed by accumulate: 32 MB of brackets in half a second.)"""
-    return max(accumulate(map(LEVEL.__getitem__, NOT_A_BRACKET.sub("", text))), default=0)
 
 
 def strict_json(body):
@@ -659,6 +650,14 @@ def zone(name):
         if name in ("UTC", "Etc/UTC"):   # a system without a time zone database (Windows without tzdata)
             return timezone.utc
         raise
+
+
+def known_zone(name):
+    """zone(name), or None for a name that isn't a time zone here (or no name at all)."""
+    try:
+        return zone(name) if name and isinstance(name, str) else None
+    except (ZoneInfoNotFoundError, ValueError, OSError):   # (OSError: a folder of the database, such as "America")
+        return None
 
 
 STAMP = "%Y%m%d%H%M%S%f"   # raw/ file names sort by this (YYYY/MM/DD/HHMMSSffffff-...)
@@ -874,9 +873,13 @@ class Store:
             return "duplicate"
         if hae:
             return self._ingest_hae(p["data"], digest)
-        tz = zone(p.get("timezone") or self.meta("tz") or DEFAULT_TZ)
-        if p.get("timezone"):
+        tz = known_zone(p.get("timezone"))
+        if tz:
             self.meta("tz", p["timezone"])
+        else:   # none sent, or one this receiver's time zone data hasn't: the last one known, never an upload lost for it
+            if p.get("timezone"):
+                log("an upload's time zone isn't one this receiver knows: its days are in the last one known")
+            tz = known_zone(self.meta("tz")) or zone(DEFAULT_TZ)
         day = lambda dt: dt.astimezone(tz).date().isoformat()
         seq = sequence(p.get("sequence"))   # (#1701) None: none sent, or one R31 reads as none
         kept_seq = 0 if seq is None else seq   # what's kept: an upload without one is replaced by whatever comes next
@@ -938,7 +941,7 @@ class Store:
                           "VALUES(?,?,?,?,?,?,?)", (t["date"], who, kept_seq, *(number(t.get(k)) for k in
                                                     ("steps", "distance_meters", "active_calories", "total_calories"))))
         for d in p.get("deleted_records") or []:
-            typ, u = d.get("type"), d.get("uuid")
+            typ, u = (x if isinstance(x, str) else None for x in (d.get("type"), d.get("uuid")))   # (a list is no type)
             if not u:
                 continue
             if typ in SAMPLE_TYPES:
@@ -1124,7 +1127,7 @@ class Store:
         uploads it already has are otherwise skipped as duplicates). Returns how many uploads had some."""
         if not self.loaded or self.meta("glucose") is not None:
             return 0
-        c, n, tz = self.db.cursor(), 0, zone(self.meta("tz") or DEFAULT_TZ)
+        c, n, tz = self.db.cursor(), 0, known_zone(self.meta("tz")) or zone(DEFAULT_TZ)
         for _, path in raw_files(self.slot):
             try:
                 p = json.loads(read_raw(path))
@@ -1132,7 +1135,7 @@ class Store:
                     got = sum(self._glucose_hae(c, m) for m in p["data"].get("metrics") or []
                               if isinstance(m, dict) and str(m.get("name") or "").lower() == "blood_glucose")
                 elif isinstance(p, dict) and not p.get("test") and p.get("source") in LD_SOURCES:
-                    got = self._glucose_hc(c, p, zone(p["timezone"]) if p.get("timezone") else tz)
+                    got = self._glucose_hc(c, p, known_zone(p.get("timezone")) or tz)
                 else:
                     got = 0
                 n += bool(got)
@@ -1338,7 +1341,8 @@ class Store:
             if name == "body_temperature":   # in °C, as Health Connect sends it
                 v, scale = number(r.get("qty") if r.get("qty") is not None else r.get("Avg")), HAE_TEMP.get(str(unit or "").strip().lower())
                 if v is not None and scale:
-                    row = ("temp", round((v - 32) * 5 / 9, 2) if scale == "F" else v, None, None)
+                    v = number(round((v - 32) * 5 / 9, 2) if scale == "F" else v)   # (past the largest number once in °C: left out)
+                    row = None if v is None else ("temp", v, None, None)
             elif name == "blood_pressure":
                 sys_, dia = number(r.get("systolic")), number(r.get("diastolic"))
                 if sys_ is not None and dia is not None:

@@ -1047,10 +1047,10 @@ class Api(unittest.TestCase):
         same(back, "the FHIR export, read back")
         flags = {s["name"]: [p[4] for p in s["pts"]] for s in back["labs"]}
         for n in ("Chloride, Blood", "ALT"):   # a report's own flag with them, "A" too (#817: it came back with none)
-            self.assertEqual(flags.get(n), [f for f, *_ in M.JUDGED[n]], f"the FHIR export's {n}, read back")
+            self.assertEqual(flags.get(n), [f * 2 if c else f for (f, *_), c in zip(M.JUDGED[n], M.critical(TODAY)[n])], f"the FHIR export's {n}, read back")   # (owner OK 2026-12-24)
         # #839: flags stored as printed ("N", ">", "HH", "Normal") go out as printed and come back as every view reads them
         # (a range from Settings stays out of the export, as out of a share link)
-        self.assertEqual(flags.get("Calcium"), [f for f, *_ in M.share_judged("Calcium")], "the FHIR export's Calcium, read back")
+        self.assertEqual(flags.get("Calcium"), [f * 2 if c else f for (f, *_), c in zip(M.share_judged("Calcium"), M.critical(TODAY)["Calcium"])], "the FHIR export's Calcium, read back")   # (owner OK 2026-12-24)
 
     def test_2_one_sided_ranges_imported_before_780(self):   # #812
         """A result imported before #780 keeps its one-sided range's edge once upgraded: its point carries no edge (an
@@ -1768,6 +1768,10 @@ class OverviewSaysTrue(unittest.TestCase):
         """Two days running: every result of both is counted, an earlier one of a day too, and both days are named."""
         lab = lambda n, *pts: {"name": n, "unit": "mmol/L", "imp": 3, "pts": [[f"2026-12-{t}:00:00", v, lo, hi, f, str(v)] for t, v, lo, hi, f in pts]}   # noqa: E731
         k = lab("Potassium", ("13T06", 6.9, 3.5, 5.1, "H"), ("13T18", 4.6, 3.5, 5.1, ""))
+        one = lab("Potassium", ("14T06", 6.9, 3.5, 5.1, "H"))
+        self.assertEqual(self.says(one)[2], "The one result from the Dec 14 draw is outside its reference range")
+        self.assertEqual(page_js("drawFinding(Date.parse('2026-12-14T06:00:00Z'), {flags: ['H'], of: 'this panel', ranged: [true]})", SAY_FILES, SAY_PAGE),
+                         "The one result from this panel is outside its reference range")
         self.assertEqual(self.says(k, self.NA)[2], "1 of 3 results from the Dec 13 and Dec 14 draws is outside its reference range")
         self.assertEqual(self.says(lab("Potassium", ("14T06", 6.9, 3.5, 5.1, "H"), ("14T07", 4.6, 3.5, 5.1, "")), self.NA)[2], "1 of 3 results from the Dec 14 draw is outside its reference range")
         self.assertEqual(self.says(lab("Potassium", ("12T09", 6.9, 3.5, 5.1, "H")), lab("Chloride", ("13T09", 104, 98, 107, "")), self.NA)[2],
@@ -2063,6 +2067,11 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got, ["above it (over 100%)", "below it (under 0%)", "at its high limit (100%)", "at its low limit (0%)", "in the lower third (over 0%)", "in the upper third (under 100%)",
                                "below it (<0%)", "below it (<0%)", "above it (>100%)", "\u2265100%"])
 
+        # and by the percent alone (the table, the readouts, the chart's name and tooltip), said the same way
+        got = page_js("""[[401], [149], [400], [150], [151], [399], [275], [100], [400, ">400"]].map(([v, as]) => cmpPlace([null, v, 150, 400, "", as || String(v)]))""",
+                      [*SAY_FILES, "compare.js"], SAY_PAGE + self.CMP)
+        self.assertEqual(got, ["over 100%", "under 0%", "100%", "0%", "over 0%", "under 100%", "50%", "\u221220%", ">100%"])
+
     def test_compares_band_is_named_whole_in_larger_text(self):
         got = page_js("""(() => { var ckK = () => 1, labelW = t => t.length * 10; %s
           return [600, 200].map(R => { const g = []; ckBandLabel(g, "0–100%%: each result's own range", {lo: 0, hi: 100}, v => 100 - v, R, -20, 120, [], 0, [], "0–100%%: own range"); return g[0].a.text; }); })()"""
@@ -2071,6 +2080,17 @@ class OverviewSaysTrue(unittest.TestCase):
         with open(os.path.join(ROOT, "www", "js", "compare.js"), encoding="utf-8") as f:
             self.assertIn('"0–100%: own range"', f.read())
 
+    def test_a_panel_says_when_the_latest_inside_its_range_cant_be_told(self):
+        """"None in this period" was said of results such as "<60" against 15 to 60, which may be inside it."""
+        low, sure, out, bare = ([60, 15, 60, "", "<60"], [30, 15, 60, "", "30"], [9, 15, 60, "L", "9"], [70, None, None, "", "70"])
+        got = page_js("""%s.map(l => labLastIn(labStats(l.map(r => Object.assign([null, ...r], {ts: 5}))), p => "at " + p[5]))"""
+                      % json.dumps([[low], [low, low, out], [low, sure], [out], [bare]]),
+                      [*SAY_FILES, "lab-panel.js"], SAY_PAGE + "const drawer = {dataset: {}}, ckAt = (pts, ts) => pts.filter(p => p.ts === ts);")
+        self.assertEqual(got, ["None for certain; 1 may be in or out of its range", "None for certain; 2 may be in or out of their range",
+                               "at 30", "None in this period", ""])
+        with open(os.path.join(ROOT, "www", "js", "lab-panel.js"), encoding="utf-8") as f:
+            self.assertIn('row("Latest inside its range", labLastIn(st, at), "lastin")', f.read())
+
     def test_a_charts_heading_is_its_labs_name_alone(self):
         got = page_js("""(() => { %s
           const s = {name: "Hemoglobin", unit: "g/dL", pts: []}, heads = []; state.from = state.to = 0;
@@ -2078,6 +2098,44 @@ class OverviewSaysTrue(unittest.TestCase):
           return heads; })()""" % self.drawn("trends.js", "chartCard"), SAY_FILES, SAY_PAGE + """var state = {}, tableShown = () => false, viewSeg = () => null, rangeNote = () => null, vitalLink = () => null, chartSvg = () => el("svg"), labSays = () => "",
           renamedOf = () => null, labOpener = (s, c) => el("button", {class: c, text: s.name}), renameButton = (k, n) => el("button", {text: "Rename " + n}), requestAnimationFrame = () => {}, renderCharts, drawChart;""")
         self.assertEqual(got, ["Hemoglobin"])
+
+    def test_a_labs_panel_counts_only_what_its_range_can_place_as_inside(self):
+        """"<60" and ">15" against 15 to 60 were counted inside it: either may be in or out."""
+        lipase = [[60, 15, 60, "", "<60"], [15, 15, 60, "", ">15"], [15, 15, 60, "L", "<15"], [60, 15, 60, "H", ">60"], [30, 15, 60, "", "30"], [70, None, None, "", "70"]]
+        got = page_js("""(() => { const at = r => Object.assign([null, ...r], {ts: 5}), L = %s.map(at);
+          return [L, L.slice(0, 1), L.slice(4), L.slice(5)].map(p => labStats(p)).map(st => [labInWords(st), st.lastIn && st.lastIn[5]]); })()""" % json.dumps(lipase),
+                      [*SAY_FILES, "lab-panel.js"], SAY_PAGE + "const drawer = {dataset: {}}, ckAt = (pts, ts) => pts.filter(p => p.ts === ts);")
+        self.assertEqual(got, [["1 of 3 (33%); 2 may be in or out of their range", "30"], ["None can be placed; 1 may be in or out of its range", None],
+                               ["1 of 1 (100%)", "30"], ["None has a range", None]])
+
+    def test_a_key_labs_change_is_said_as_everywhere_else(self):
+        """Key labs said "+0.4", "\u00b10" where Labs, the other tiles and Compare say "\u2191 0.4", "no change"."""
+        got = page_js("""(() => { useDates("UTC", "mdy"); const t = n => Date.parse("2026-12-10T08:00:00Z") + n * 864e5, out = [];
+          labPosStrip = () => null; ckSpark = () => ({querySelector: () => null});
+          for (const v of [5.2, 4, 4.4]) { const s = {name: "Potassium", unit: "mmol/L", pts: [4.4, v].map((x, i) => Object.assign([null, x, 3.5, 5.1, "", x.toFixed(1)], {ts: t(i)}))};
+            SERIES = [s]; const find = x => !x || typeof x !== "object" ? [] : [...(x.a?.class === "delta" ? [said(x)] : []), ...(x.k || []).flatMap(find)];
+            out.push(...find(labTile(s, t(0), t(1)))); }
+          return out; })()""", SAY_FILES, SAY_PAGE)
+        self.assertEqual(got, [w + "\u00a0since Dec 10" for w in ("\u2191 0.8", "\u2193 0.4", "no change")])
+        with open(os.path.join(ROOT, "www", "css", "records.css"), encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"\.lab-row>\.delta>\.sgn\{[^}]*white-space:nowrap", "the figure's size, on one line")
+        with open(os.path.join(ROOT, "www", "js", "overview.js"), encoding="utf-8") as f:
+            self.assertIn('{class: "sgn", text: c.chg}', f.read(), "...which the change is drawn in")
+
+    def test_a_lab_days_pdf_offers_its_spans_in_the_pages_order(self):
+        order = []
+        for n, name in (("core.js", "PRESETS"), ("drawer.js", "LABDAY_SPANS")):
+            with open(os.path.join(ROOT, "www", "js", n), encoding="utf-8") as f:
+                order.append(re.findall(r'\["(\w+)",', re.search(rf"^const {name} = .*$", f.read(), re.M).group()))
+        self.assertEqual(order[1], [k for k in order[0] if k in order[1]])
+        self.assertEqual(len(order[1]), 5)
+
+    def test_the_range_column_is_named_one_way(self):
+        """A share link's column was "Within its range", which reads as a finding, over results outside theirs."""
+        for n in ("overview.js", "latest.js", "compare.js", "share.js"):
+            with open(os.path.join(ROOT, "www", "js", n), encoding="utf-8") as f:
+                src = f.read()
+            self.assertEqual((src.count('"Place in its range"'), src.count('"Within its range"')), (1, 0), n)
 
     def test_latests_column_names_stand_over_their_columns(self):
         """The names' row and each lab's are grids of their own: a column sized by its own words or by its row's type put a name beside its column."""

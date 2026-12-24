@@ -213,7 +213,7 @@ def logged_today(db, pid, was, today, meds, sent):
     med, zone, iso = was.get("med"), _zone(was.get("tz")), today.isoformat()
     m, days = meds.get(med) or {}, [today + timedelta(days=n) for n in (-1, 0, 1)]
     lines = [x for x in listing(db, pid) if x["med"] == med]
-    sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
+    sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
     of, doses = med_log.phone_med(meds.values()), []
     for d in med_log.listing(db, pid):
         if d["med"] == med:
@@ -284,6 +284,7 @@ def remove(db, pid, rid):
 
 
 RESUMED_MAX = 50   # the times a line was turned on again that are kept
+KNOWN = ("resumed", "answered")   # what a line keeps of being set or turned on (turned_on)
 REV = ("remind", "paused")   # (#1563) what a line's version takes besides its body: Remind me and paused, set alone
 
 
@@ -303,7 +304,7 @@ def listing(db, pid, ids=None):
                     "amounts": amounts or [{"amount": None, "unit": ""} for _ in times],
                     "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
                     "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
-                    **({"resumed": b["resumed"]} if b.get("resumed") else {}),
+                    **{k: b[k] for k in KNOWN if b.get(k)},
                     "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
                     "changed_by": r["changed_name"], "rev": stale.rev(r, REV)})
     return out
@@ -343,26 +344,60 @@ def _real(day):
 def ends(r, med):
     """(the last day a reminder runs, why: "until" | "stopped") or (None, None) while it has no end. med: its
     medication from medications.history (its "stop": the day the records say it stopped; "ended": the day they stopped
-    its latest listing, an earlier one active still, which ends a line until someone turns it on)."""
+    its latest listing, an earlier one active still, which ends a line until someone turns it on: stopped_on)."""
     med = med or {}
-    ended = med.get("ended")
-    stop = min((d for d in (med.get("stop"), None if ended and _turned_on(r, ended) else ended) if d), default=None)
+    stop = min((d for d in (med.get("stop"), stopped_on(r, med)) if d), default=None)
     until = r.get("until")
     if stop and (not until or stop < until):
         return stop, "stopped"
     return (until, "until") if until else (None, None)
 
 
-def _turned_on(r, ended):
-    return any(a >= ended for a, _ in r.get("resumed") or ())
+def stopped_on(r, med):
+    """The day a line ends because a listing of its medication stopped while an earlier one goes on, or None where it doesn't.
+
+    The rule. A line keeps what the records said when someone last set it, changed it or turned it on ("answered",
+    medications.as_known): the day of their latest record, and the strengths taken then, each with its planned end
+    and the day of an earlier stop. Once the latest listing has stopped (med's "ended"), the line ends if any listing's stop
+    is news to that: one that a record dated later says, or that ends a strength taken then. So it goes on past
+    - a stop known then, said again or its end moved, and an older record's of a strength not taken then, whenever it arrives;
+    - an end planned then, when it comes as planned, or later; also where its record then says Completed (medications'
+      FINISHED) with that end or a later one. A record that says Stopped isn't that: it reads the same whether it came
+      before the planned end or after;
+    - a record gone, as what is left was known.
+    A listing with a later one still taken hasn't ended anything yet, nor has one with a later record of its strength.
+    One record that said stopped, then active, then stopped again, with nothing pressed between, can't be told from one
+    left as it was: the line goes on, and is listed as on. A line nobody set or changed since this was kept ends with the
+    latest listing's stop, whatever it is. (www/js/meds.js mrStoppedOn is the same.)"""
+    ended, known = (med or {}).get("ended"), r.get("answered")
+    if not ended or not known:
+        return ended or None
+    return min((s["day"] for s in med.get("ended_by") or [{"day": ended, "record": ended}] if _news(s, known)), default=None)
+
+
+def _news(s, known):
+    """Whether a listing's stop (one of medications._stops()) isn't in what a line keeps (stopped_on)."""
+    later, taken = s["record"] > known["latest"], [t for t in known["taken"] if t["strength"] == s.get("strength")]
+    if s.get("end") and any(t["end"] and (t["end"] == s["end"] or not later and t["end"] < s["end"]) for t in taken):
+        return False
+    return later or any(s["record"] > (t["stopped"] or "") for t in taken)
+
+
+def runs_on(r, med):
+    """Whether a line goes on though its medication's latest listing stopped, or has its end planned (med's "ended")."""
+    return bool((med or {}).get("ended")) and stopped_on(r, med) is None
 
 
 def turned_on(r, med, day):
-    """Line r (its body) as someone sets it or turns it on: one that ended with a listing of its medication (med's
-    "ended") runs again, from day ("resumed": [[the day it ended, the day it was turned on]], or None for a new line,
-    day None). r itself when there's nothing to turn on."""
-    ended = (med or {}).get("ended")
-    return r if not ended or _turned_on(r, ended) else {**r, "resumed": [*(r.get("resumed") or []), [ended, day]][-RESUMED_MAX:]}
+    """Line r (its body) as someone sets it, changes it or turns it on, on day (None: a new line): "answered" is what the
+    records say now (stopped_on), in place of what it kept before, and one that had ended runs again from that day:
+    "resumed" gets [the day it ended, day], between which it gave nothing. r itself when the records don't list its medication."""
+    known = medications.as_known(med or {}, day or clock.today().isoformat())
+    if not known:
+        return r
+    ended = stopped_on(r, med)
+    return {**r, "answered": known,
+            **({"resumed": [*(r.get("resumed") or []), [ended, day]][-RESUMED_MAX:]} if day and ended and ended < day else {})}
 
 
 def on_today(m, lines, started, iso):

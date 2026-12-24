@@ -881,7 +881,7 @@ def _command(db, argv):
         except BaseException as e:   # ...unless the import failed: then it stays as it was
             db.execute("UPDATE profiles SET linked_build=? WHERE id=?", (linked, pid))
             if isinstance(e, (ValueError, zipfile.BadZipFile)):
-                sys.exit(f"Couldn't import {args[1]}: {e}. Nothing was changed.")
+                sys.exit(f"Couldn't import {args[1]}: {str(e).rstrip('.')}. Nothing was changed.")
             raise
         activity.log(db, "import", profile_id=pid, detail={"documents": n}, actor=activity.COMMAND_LINE)
         notify.imported(db, pid, records.imports(db, pid)[-1])   # (#1670, whats-new 4) its records arrived: new records, if wanted

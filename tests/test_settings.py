@@ -227,6 +227,28 @@ class Settings(unittest.TestCase):
             self.assertEqual(r.status_code, 400, (word, r.text))
             self.assertEqual(r.json()["detail"], "The tax year's first month must be a whole number from 1 to 12.")
 
+    def test_a_value_of_another_kind_is_refused_in_words(self):
+        """A list or an object where one of a few words belongs, and a whole number past the largest a float holds."""
+        big, sex = 10 ** 400, "Sex used for reference ranges must be female, male, or not set."
+        fmt = "The date format must be one of: Nov 15, 2026, 15 Nov 2026, 2026-11-15."
+        for key, values, words in (
+                ("person.sex", ([], {}, 1), sex), ("person.bloodType", ([], {}, 1), "The blood type must be A, B, AB or O, positive or negative, or not set."),
+                ("person.maxHr", (big, -big), "The maximum heart rate must be from 100 to 230 beats a minute."),
+                ("costs.taxStart", (big, -big, [], 1.5), "The tax year's first month must be a whole number from 1 to 12.")):
+            for v in values:
+                self.assertEqual(self.put(key, v, status=400)["detail"], words, (key, str(v)[:20]))
+        for key, v, words in (("dates.format", [], fmt), ("dates.format", {}, fmt), ("units", {"lab": []}, "There's no lab unit called “[]”.")):
+            r = self.c["robin"].put(f"/api/settings/user/{key}", json={"value": v}, headers=H)
+            self.assertEqual((r.status_code, r.json().get("detail")), (400, words), key)
+        with self.assertRaises(settings.SettingError):   # (as an export's settings.json gives 1e400)
+            settings.SETTINGS["person.maxHr"].clean(float("inf"))
+        for d in (x for x in settings.SETTINGS.values() if x.section != "testing"):   # every other one too: taken, or refused in words
+            for v in ([], {}, [[]], [{}], {"a": []}, big, float("inf"), float("nan"), "x", None, True):
+                try:
+                    d.clean(v)
+                except settings.SettingError:
+                    pass
+
     def fresh_profile(self, name="Fresh (fictional)"):
         db = dbm.connect()
         pid = prof.create_profile(db, name, owner_id=self.uid["robin"])

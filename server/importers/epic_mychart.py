@@ -48,7 +48,7 @@ from datetime import datetime, timezone
 
 from . import ccda, common
 from .common import text_results, under
-from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
+from .common import (TooDeep, TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, pounds, range_edge, range_text, read_member, report_flag, resolve_name,
                      series_name, specimen_base, stay, strip_html, unit_split, units_not_known)
 
@@ -188,6 +188,9 @@ def _load_json(files, rel, out):
         doc = load_json(files[rel], rel, out.json_spent, **finite_json(out.not_finite))
     except TooLarge:
         raise
+    except TooDeep as e:
+        out.warnings.append(str(e))
+        return None
     except (UnicodeDecodeError, ValueError) as e:
         out.warnings.append(f"{rel} couldn't be read ({type(e).__name__}: {str(e)[:80]}) and was left out.")
         return None

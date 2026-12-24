@@ -49,7 +49,7 @@ and which import each record came from (they load as one import, "Sanguity data 
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop,
+from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, nesting, oop,
                profiles as prof, records, settings, unitchoices, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -643,7 +643,22 @@ def _reminder(r):
     if tz:
         settings.time_zone(_str(tz, 64, "time zone"))   # SettingError (a ValueError) for one this server doesn't know
     return {"med": _str(r.get("med"), 300, "medication"), "name": _str(r.get("name") or r["med"], 300, "medication's name"),
-            **ln, "tz": tz, **_resumed(r.get("resumed"))}
+            **ln, "tz": tz, **_resumed(r.get("resumed")), **_answered(r.get("answered"))}
+
+
+def _answered(v):
+    """What the records said when a line was last set or turned on (medications.as_known), as kept: {} with none. Its days are
+    only compared as text, so one a record gives that isn't on the calendar (2031-02-30) is kept."""
+    if v is None:
+        return {}
+    day = lambda d: isinstance(d, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", d)   # noqa: E731
+    if not isinstance(v, dict) or v.keys() != {"latest", "taken"} or not day(v["latest"]) or not isinstance(v["taken"], list) \
+            or len(v["taken"]) > medications.TAKEN_MAX or not all(
+                isinstance(t, dict) and t.keys() == {"strength", "stopped", "end"}
+                and all(t[k] is None or day(t[k]) for k in ("stopped", "end"))
+                and isinstance(t["strength"], str) and len(t["strength"]) <= medications.STRENGTH_MAX and t["strength"].isprintable() for t in v["taken"]):
+        raise ValueError("what it was turned on for can't be read")
+    return {"answered": v}
 
 
 def _resumed(v):
@@ -1235,7 +1250,7 @@ def _import_archive(db, pid, archive, new):
             raise ValueError(f"this zip holds more than {MAX_ENTRIES} files or {MAX_BYTES // 2**30} GB unpacked: "
                              "too big to be a Sanguity export")
         try:
-            data = json.loads(zf.read("data.json"))
+            data = nesting.loads(zf.read("data.json"), "this zip's data.json")
             check_parts(data)   # refused before anything is unpacked (#589)
             moved = _kept_names(data, {i.filename for i in files})   # (#1401) no title on disk
         except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
@@ -1259,7 +1274,7 @@ def _import_archive(db, pid, archive, new):
                 continue
             if (w := WAVE.match(i.filename)):   # an ECG's samples, beside the daily.json that lists it (watch_store.wave)
                 try:
-                    wave = ecg.unpack(ecg.pack(json.loads(zf.read(i))))
+                    wave = ecg.unpack(ecg.pack(nesting.loads(zf.read(i))))
                 except (ValueError, TypeError, AttributeError):
                     wave = None
                 if wave:

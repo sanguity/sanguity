@@ -225,7 +225,7 @@ function openMedication(m) {
   drawer.dataset.med = m.key;   // (medShown)
   const find = medFind(m);
   body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find),
-    ...present(medBeside(m).length ? el("p", {class: "hint", text: MED_SEVERAL}) : null));
+    ...present(medBeside(m).length || medLater(m) ? el("p", {class: "hint", text: medLater(m) ? MED_LATER : MED_SEVERAL}) : null));
   // its key facts, as every record's (#406): those the finding doesn't say
   body.append(...present(drawerFacts([["Why it stopped", m.stop && medLead(m)?.reason || ""], ["RxNorm", (m.rxnorm || []).join(", ")]], "facts")));
   body.append(...medMineSection(m));   // your own entry, or your change beside the records', and Edit (medmine.js, #1092)
@@ -345,6 +345,8 @@ const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zTod
 /* said where more than one strength of a medication is listed as current (server/medications.SEVERAL), and the day of the
    latest record a listing is from */
 const MED_SEVERAL = "The records list more than one strength and don't say whether one replaced another.";
+const MED_LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other.";   // (LATER there; unsure: only once the other's end has come)
+const medLater = m => !!m.later && m.ended <= zToday() && mrCurrent(m) && !medBeside(m).length;
 const medSeen = s => s.seen || s.from;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
@@ -355,10 +357,20 @@ function mrDays(days) {
   return k === "mo,tu,we,th,fr,sa,su" ? "every day" : k === "mo,tu,we,th,fr" ? "on weekdays" : k === "sa,su" ? "at weekends"
     : "on " + mrAnd(MR_DAYS.filter(d => days.includes(d[0])).map(d => d[1]));
 }
+/* the day a line ends because a listing of its medication stopped while an earlier one goes on, or null: what stopped is
+   compared with what the records said when the line was last set, changed or turned on (r.answered).
+   server/med_reminders.stopped_on has the rule in words, and _news */
+function mrStoppedOn(r, m) {
+  const known = r.answered;
+  if (!m.ended || !known) return m.ended || null;
+  return (m.ended_by || [{day: m.ended, record: m.ended}]).filter(s => {
+    const later = s.record > known.latest, taken = known.taken.filter(t => t.strength === s.strength);
+    return !(s.end && taken.some(t => t.end && (t.end === s.end || !later && t.end < s.end))) && (later || taken.some(t => s.record > (t.stopped || "")));
+  }).map(s => s.day).sort()[0] || null;
+}
 /* its end and why: {day, why: "stopped" | "until"} or null (server/med_reminders.ends) */
 function mrEnds(r, m) {
-  // (m.ended: the records stopped its latest listing then, an earlier one active still; a line ends with it until turned on)
-  const stop = [m.stop, m.ended && !(r.resumed || []).some(([a]) => a >= m.ended) ? m.ended : null].filter(Boolean).sort()[0];
+  const stop = [m.stop, mrStoppedOn(r, m)].filter(Boolean).sort()[0];
   if (stop && (!r.until || stop < r.until)) return {day: stop, why: "stopped"};
   return r.until ? {day: r.until, why: "until"} : null;
 }
@@ -371,7 +383,7 @@ const mrTogether = as => as.length > 1 && as.every(a => a === as[0]) ? `${as.len
 /* "… every day, from 18 Nov 2026, no end date" */
 const mrSays = r => `${mrWhat(r)}, from ${fmtD(dayTs(r.from))}` + (r.until ? ` until ${fmtD(dayTs(r.until))}` : ", no end date");
 /* a line that ended with one listing of its medication, another current still: it can be turned on again, unless its own until has come */
-const mrAsleep = (r, m) => mrCurrent(m) && (e => e?.why === "stopped" && e.day === m.ended && e.day < zToday())(mrEnds(r, m)) && !(r.until && r.until <= zToday());
+const mrAsleep = (r, m) => mrCurrent(m) && (e => e?.why === "stopped" && e.day !== m.stop && e.day < zToday())(mrEnds(r, m)) && !(r.until && r.until <= zToday());
 /* a day between the one a line ended and the one it was turned on again (server/med_reminders.off) */
 const mrLineOff = (r, day) => (r.resumed || []).some(([a, b]) => b && a < day && day < b);
 function mrState(r, m) {

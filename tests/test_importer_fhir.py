@@ -787,10 +787,10 @@ class Flags(unittest.TestCase):
             json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
         d = fhir.parse({"flags.json": os.path.join(tmp, "flags.json")})["data"]
         self.assertEqual({s["name"]: s["pts"][0][4] for s in d["labs"] if s["pts"]},
-                         {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",
+                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK 2026-12-24)
                           "Basophils": ""})
         self.assertEqual({r[0]: r[4] for e in d["details"].values() if e.get("type") == "result" for r in e.get("rows") or []},
-                         {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",
+                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK 2026-12-24)
                           "Basophils": "", "Urine culture": "A"})
 
 
@@ -847,6 +847,33 @@ class ImpossibleDates(unittest.TestCase):
             json.dump({"resourceType": "Bundle", "type": "collection",
                        "entry": [obs("hdl", "HDL Cholesterol", when)] + ([] if alone else [obs("ldl", "LDL Cholesterol", "2025-01-10")])}, f)
         return fhir.parse({"b.json": p})
+
+    def test_a_medication_with_no_date_is_said(self):
+        """One with no date at all was dropped without a word: it's named, with what to do, unless another record of it has a
+        date. Not one entered in error, nor one whose date isn't on the calendar, which has a note of its own."""
+        def out(*meds):
+            tmp = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, tmp, True)
+            p = os.path.join(tmp, "b.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {"resourceType": "MedicationStatement", "id": f"m{i}", "status": "active",
+                           "medicationCodeableConcept": {"text": name}, **more}} for i, (name, more) in enumerate(meds)]}, f)
+            r = fhir.parse({"b.json": p})
+            return [e["title"] for e in by_kind(r["data"], "med")], r["warnings"]
+        dated = ("Fictorin 5 mg", {"effectiveDateTime": "2025-01-10"})
+        self.assertEqual(out(dated, ("Placebex 10 mg", {}), ("Examplo 1 mg", {"status": "entered-in-error"}), ("Fictorin 5 mg", {})),
+                         (["Fictorin 5 mg"], ["The medication records: left out Placebex 10 mg: it has no start date. Add it under Medications, "
+                                              "with the date it was started, to keep it."]))
+        self.assertIn(" and 5 more: they have no start date.", out(dated, *((f"Placebex {n} mg", {}) for n in range(25)))[1][0])
+        for bad in ("2025-02-30", "2025-13", "2025-02-30T08:00:00Z"):
+            got, notes = out(dated, ("Placebex 10 mg", {"effectiveDateTime": bad}))
+            self.assertEqual((got, len(notes), "exist on the calendar" in notes[0]), (["Fictorin 5 mg"], 1, True), bad)
+        # one that has a date Sanguity can't read is said as that (it was dropped without a word)
+        for bad in ("Unknown", "03/16/2025", "20250316", "2025-3-6", "Mar 16, 2025", 20250316, {"x": 1}):
+            self.assertEqual(out(dated, ("Placebex 10 mg", {"effectiveDateTime": bad}), ("Fictorin 5 mg", {"effectiveDateTime": bad})),
+                             (["Fictorin 5 mg"], ["The medication records: left out Placebex 10 mg: it has no start date Sanguity can read. Add it under Medications, "
+                                                  "with the date it was started, to keep it."]), bad)
+        self.assertEqual([" can read" in n for n in out(dated, ("Placebex 10 mg", {}), ("Examplo 1 mg", {"effectiveDateTime": "Unknown"}), ("Blankol 1 mg", {"effectiveDateTime": " "}))[1]], [False, True])
 
     def test_iso_refuses_what_isnt_on_the_calendar(self):
         for s in self.BAD:

@@ -1015,10 +1015,11 @@ def _carry(kp, ks, p, s):
     was = (_num(have[1]), _num(have[2]), ranges.read_flag(have[3], _num(have[0]), _num(have[1]), _num(have[2]), have[4], have[6]),
            str(have[6] or ""))
     got = ranges.copies(was, (lo, hi, pf, p[7]))
-    if got == was:
+    flag = common.still_critical(got[2], have[3], p[4])   # (either's report says critical: said of the one kept)
+    if got == was and flag in (got[2], have[3]):
         return kp
     kp += [None] * (5 - len(kp))
-    kp[2:5] = got[:3]
+    kp[2:5] = *got[:2], flag
     if got[3] or len(kp) > 7:   # its edge after the source tag (null in its place where there's none)
         kp += [None] * (8 - len(kp))
         kp[7] = got[3] or None
@@ -1190,7 +1191,7 @@ def copies(data, apart=()):
                     continue
                 kp = list(labs[i]["pts"][n])
                 kp += [None] * (5 - len(kp))
-                kp[2:5] = got[:3]
+                kp[2:5] = *got[:2], common.still_critical(got[2], kp[4])
                 if got[3] or len(kp) > 7:   # its edge after the source tag (null in its place where there's none)
                     kp += [None] * (8 - len(kp))
                     kp[7] = got[3] or None

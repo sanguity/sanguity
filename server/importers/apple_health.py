@@ -609,8 +609,10 @@ class _Aggregates:
             self.bad_dates += 1
         elif v is not None and not scale:
             self.bad_units[(el.get("type"), unit)] = self.bad_units.get((el.get("type"), unit), 0) + 1
+        elif v is not None and (c := _number(round((v - 32) * 5 / 9, 2) if scale == "F" else v)) is None:
+            self.not_finite += 1   # (past the largest number once in °C)
         elif v is not None:
-            self.temp[(el.get("sourceName") or "", int(t.timestamp()))] = (t, round((v - 32) * 5 / 9, 2) if scale == "F" else v)
+            self.temp[(el.get("sourceName") or "", int(t.timestamp()))] = (t, c)
 
     def _glucose(self, el):
         t, v = _when(el.get("startDate")), glucose.to_mgdl(el.get("value"), el.get("unit"))
@@ -809,6 +811,9 @@ def home_summary(bp, temp):
     "temp_readings": [[time, °C, source, app]]} from once()'s readings (app: its name, as shown): each day's average
     and highest, and the readings themselves (time in UTC). The receiver's summary and an export's (#180, #184)."""
     days, out = {}, {}
+    # one no number can hold is left out (a receiver from before could keep one): it stopped the whole summary
+    bp = [r for r in bp if all(v is None or math.isfinite(v) for v in r[2:5])]
+    temp = [r for r in temp if math.isfinite(r[2])]
 
     def put(key, d, v):
         if math.isfinite(v):   # (#1479) two readings past half the largest number average to Infinity, which isn't JSON

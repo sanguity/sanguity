@@ -124,6 +124,23 @@ class Insurance(unittest.TestCase):
         self.assertEqual(self.files(), [], "its photos went with it")
         self.assertEqual(self.c["robin"].delete(self.url(f"/{iid}"), headers=H).status_code, 404)
 
+    def test_a_large_photo_is_taken_where_a_plan_s_json_isnt(self):
+        """A photo past what JSON may take reaches its own route, to be read for suggestions and as a side's; a plan sent
+        to the address photos are read at is answered as any that isn't there."""
+        from unittest import mock
+        from server import routes_insurance
+        big = PHOTO[:20] + b"".join(b"\xff\xfe" + struct.pack(">H", 60_002) + b"x" * 60_000 for _ in range(3)) + PHOTO[20:]
+        seen = []
+        # weakened: the text recognition, which not every machine has; what the route was sent is what is tested
+        with mock.patch.object(routes_insurance.ocr, "available", return_value=True), \
+                mock.patch.object(routes_insurance, "_read", lambda db, s, pid, data, ip: seen.append(data) or {"state": "read", "found": {}}):
+            r = self.c["robin"].post(self.url("/read"), content=big, headers={**H, "Content-Type": "application/octet-stream"})
+        self.assertEqual((r.status_code, seen == [big]), (200, True), r.text)
+        iid = self.add()["id"]
+        self.photo(iid, data=big)
+        self.assertEqual(self.c["robin"].put(self.url(f"/{iid}"), json={"name": "Fictional Vision", "was": self.rev(iid)}, headers=H).status_code, 200)
+        self.assertEqual(self.c["robin"].put(self.url("/read"), json={"name": "Fictional Vision"}, headers=H).status_code, 422)
+
     def test_a_save_from_an_older_page_is_refused(self):   # #1563
         """A plan is listed with its version (rev); a change sent with the one its page read (was) is refused (409, in a
         sentence) once someone has saved it since, as is one sent with none, and changes nothing; with the one it has

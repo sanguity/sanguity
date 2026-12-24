@@ -43,6 +43,8 @@ class NotBlood(unittest.TestCase):
                 ("GLUCOSE", None, ["Urinalysis, Complete"], "Glucose (urine)"), ("Creatinine", None, ["Microalb/Creat Ratio"], "Creatinine (urine)"),
                 ("Glucose", None, ["CSF"], "Glucose (CSF)"), ("White Blood Cell Count", None, ["Cell count, CSF"], "WBC (CSF)"),
                 ("Albumin", None, ["Stool, with occult blood"], "Albumin (stool)"), ("Glucose", None, ["Pleural fluid"], "Glucose (body fluid)"),
+                ("HGB", None, ["Urinalysis"], "Hemoglobin (urine)"), ("Hemoglobin", None, ["Stool, immunochemical"], "Hemoglobin (stool)"),
+                ("Hemoglobin", None, ["CMP + UA"], "Hemoglobin"), ("Hemoglobin", "718-7", ["Urinalysis"], "Hemoglobin"),
                 ("GLUCOSE", None, ["CBC"], "Glucose, Blood"), ("GLUCOSE", None, [None, ""], "Glucose, Blood"),
                 ("GLUCOSE", None, ["Blood", "Urinalysis"], "Glucose, Blood"),
                 ("Creatinine", None, ["Creatinine clearance, 24 hour urine"], "Creatinine"),   # either: as before
@@ -726,11 +728,13 @@ class Common(unittest.TestCase):
 
     def test_a_critical_high_or_low_is_kept_as_one(self):
         """A result its spreadsheet or PDF report flags critically high or low ("HH", "Critical High", "Panic low") is kept as
-        "HH" or "LL", so a page can say the lab's own word and the FHIR export write it; every other flag as report_flag reads it."""
+        "HH" or "LL", and one it calls critical alone ("Critical", "AA", "Panic") the same way, by its range, or as "AA", so a page can say the lab's own word and the FHIR export write it; every other flag as report_flag reads it."""
         f = lambda p, v=16: common.kept_flag(p, v, 11, 15)   # noqa: E731
         self.assertEqual([f(p) for p in ("HH", "Critical High", "Panic-high", "LL", "Critical low", ["N", "HH"])], ["HH", "HH", "HH", "LL", "LL", "HH"])
-        self.assertEqual([f(p) for p in ("H", "High", "Critical", "AA", "A", "", "N", "L")], ["H", "H", "H", "H", "H", "H", "H", "L"])
-        self.assertEqual([common.report_flag(k, 16, 11, 15) for k in ("HH", "LL")], ["H", "L"], "read as High or Low everywhere")
+        self.assertEqual([f(p) for p in ("H", "High", "Critical", "AA", "A", "", "N", "L")], ["H", "H", "HH", "HH", "H", "H", "H", "L"])   # (owner OK 2026-12-24)
+        self.assertEqual([f(p, 13) for p in ("Critical", "AA", "Panic", "A", "Alert", ["N", "critical"], "HH")] + [f("AA", 10), f(["H", "LL"], 13)],
+                         ["AA", "AA", "AA", "A", "A", "AA", "HH", "LL", "H"])
+        self.assertEqual([common.report_flag(k, 16, 11, 15) for k in ("HH", "LL", "AA")], ["H", "L", "H"], "read as High or Low everywhere")
 
     def test_a_flag_said_yes_and_as_hl7(self):
         """#835: the one rule reads a yes in a flag column ("Y", "Yes", "True") as a flag that says no way, and a no

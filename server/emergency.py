@@ -228,7 +228,7 @@ def suggestions(db, pid, uid):
         add("contacts", contact_line(c), "about")
     for m in summary._medications(data, today):
         add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records",   # name: with its strength
-            **({"after": f" (listed {_date(fmt, m['listed'])})", "note": medications.SEVERAL} if m.get("listed") else {}))
+            **({"after": f" (listed {_date(fmt, m['listed'])})", "note": m["note"]} if m.get("listed") else {}))
     for line in condition_lines(data):
         add("conditions", line, "records")
     for line in _providers(data):
@@ -263,6 +263,8 @@ def offered(card, found):
 # ---------------------------------------------------------------- the card as its files say it
 NOUNS = {s[0]: s[4] for s in ecard.SECTIONS}
 QR_MOST = 800   # the owner's decision (#1162): about 800 characters at most, so it scans at wallet size (version 23)
+YIELD = ("careteam", "documents", "insurance")   # cut first from a wallet card that can't hold everything (_fit)
+KEEP = ("alerts", "allergies")   # and these last
 QR_FIRST = ("alerts", "allergies", "blood", "contacts", "medications")   # kept first when it can't hold everything
 
 
@@ -399,10 +401,11 @@ def _column(page, rows, x, top, bottom, folds=()):
 
 
 def _fit(page, parts, x, top, bottom, room, sizes, more, folds=()):
-    """parts drawn in the largest of sizes that fits between top and bottom; where even the smallest doesn't, the longest
-    parts show fewer lines ("and N more", counted, never cut silently), then the last parts none; (#1697) the sections of
-    one's own first, at each size, a line at a time down to none, before the type gets smaller or any other part loses a
-    line (review I1: type made smaller to keep them crowded the medical sections). -> lines left out"""
+    """parts drawn in the largest of sizes that fits between top and bottom; where even the smallest doesn't, parts show
+    fewer lines ("and N more", counted, never cut silently): YIELD's first, then the longest of the rest, then the last
+    parts none, and KEEP's only once all of those have given way; a line whose place "and 1 more" would take is put back.
+    (#1697) The sections of one's own go first, at each size, a line at a time down to none, before the type gets smaller
+    or any other part loses a line (review I1: type made smaller to keep them crowded the medical sections). -> lines left out"""
     own = [n for n, p in enumerate(parts) if p["id"] in ecard.CUSTOM]
     for size in sizes:
         blocks, shown = {}, [len(p["lines"]) for p in parts]
@@ -421,14 +424,19 @@ def _fit(page, parts, x, top, bottom, room, sizes, more, folds=()):
                         break
                     shown[max(reversed(own), key=lambda n: shown[n])] -= 1
                 break
-    for _ in range(sum(shown)):   # (one line fewer each time: no more times than there are lines)
-        if fits() or max(shown, default=0) <= 1:
-            break
-        shown[max(range(len(shown)), key=lambda n: shown[n])] -= 1
-    for _ in range(len(shown)):
-        if fits() or not any(shown):
-            break
-        shown[max(i for i, k in enumerate(shown) if k)] = 0
+    given = list(shown)
+    among = lambda ids, inside=True: [n for n, p in enumerate(parts) if (p["id"] in ids) == inside]   # noqa: E731
+    for some, least in ((among(YIELD), 1), (among(YIELD + KEEP, False), 1), (among(KEEP, False), 0), (among(KEEP), 1), (among(KEEP), 0)):
+        while max((shown[n] for n in some), default=0) > least and not fits():
+            if least:   # a line of the longest (of two as long, not the medications)
+                shown[max(some, key=lambda n: (shown[n], parts[n]["id"] == "conditions"))] -= 1
+            else:       # the last part's
+                shown[max(n for n in some if shown[n])] = 0
+    if shown != given and fits():   # (what still fits beside what was cut: a blood type is no longer than "and 1 more")
+        for n in sorted(among(ecard.CUSTOM, False), key=lambda n: (parts[n]["id"] not in KEEP, parts[n]["id"] in YIELD, n)):
+            for shown[n] in range(len(parts[n]["lines"]), shown[n] - 1, -1):
+                if fits():
+                    break
     _column(page, _rows(parts, shown, size, room, more, blocks), x, top, bottom, folds)
     return sum(len(p["lines"]) - k for p, k in zip(parts, shown))
 

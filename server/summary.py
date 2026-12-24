@@ -589,7 +589,8 @@ def _medications(data, now):
     started by now, not stopped or ended before it) and whose status, if it gives one, says it's taken: two strengths the
     records both list as active are two rows, one listed by two sources one (medications.one_each), the medication's own name
     on the one it's known by. Those are together, the newest first, each with the day its record is from ("listed"), all
-    but the first with "more" (medications.SEVERAL is said with them, and the medication counted once)."""
+    but the first with "more" (the medication counted once), and what's said with them ("note"); one alone has the day and a
+    note too where a later strength was stopped (medications.unsure)."""
     rows = []
     for m in data.get("medications") or []:
         spans, mine = m.get("spans") or [], []
@@ -602,9 +603,9 @@ def _medications(data, now):
             name = " ".join(x for x in (m.get("name") or "Medication", medications.typed_strength(m)) if x) if s is known else s.get("title") or "Medication"
             mine.append(({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
                           "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])}, medications.listed_on(s)))
-        if len(mine) > 1:
+        if note := medications.unsure(m, len(mine), now):
             mine = sorted(mine, key=lambda x: x[1], reverse=True)
-            mine = [({**r, "listed": day, **({"more": True} if i else {})}, day) for i, (r, day) in enumerate(mine)]
+            mine = [({**r, "listed": day, "note": note, **({"more": True} if i else {})}, day) for i, (r, day) in enumerate(mine)]
         if mine:
             rows.append([r for r, _ in mine])
     return [r for g in sorted(rows, key=lambda g: g[0]["name"].lower()) for r in g]
@@ -839,8 +840,8 @@ def build(db, pid, uid, profile_name, opts):
             out["trends_ahead"] = _counted(late)
     if "medications" in wanted:
         out["medications"] = _medications(data, now)
-        if any(r.get("more") for r in out["medications"]):
-            out["medications_note"] = medications.SEVERAL
+        if unsure := dict.fromkeys(r.pop("note") for r in out["medications"] if r.get("note")):
+            out["medications_note"] = " ".join(unsure)
     if "family" in wanted:
         out["family"] = family.summary_rows(data)
     if "appointments" in wanted:

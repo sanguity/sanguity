@@ -195,7 +195,8 @@ def find(db, pid, fmt, data, whole=None, source=None):
     index: [{"result", "event", "row", "at"}]}}, its results already here that their source sends again, each the result
     here it updates (its id), that result's row here (its event's id and the row's index) and its own in the upload;
     "known" (#879), {labitem id: {row index}}, the upload's rows that are records here (the same Observation, whichever
-    bundle it came in). whole: the records the upload's rows are in, where they aren't its own (a sync's: the whole set
+    bundle it came in); "placed", {(series index, whether a text result, its index): its row}, the results new although one
+    alike is here (_anothers). whole: the records the upload's rows are in, where they aren't its own (a sync's: the whole set
     read so far, a lab day grouping results across pulls). source: a sync's, its connection's server (#1021:
     _same_lab_source's also)."""
     if whole is None:   # (#967) an upload's records another source's hold the keys of here: keyed as their own first
@@ -222,7 +223,10 @@ def find(db, pid, fmt, data, whole=None, source=None):
         by_name[(str(s.get("name")), str(s.get("unit")))].append(s)
     renamed = _coded_since(db, pid, fmt, [s for s in labs if isinstance(s, dict) and s_hashes.get(s.get("key"))
                                           and s_hashes[s["key"]] not in s_known])
-    moved = _told_apart_since(db, pid, fmt, data, dup)
+    moved = _told_apart_since(db, pid, fmt, labs, {i: s_known.get(h) or renamed.get(id(s), []) for i, s in enumerate(labs)
+                                                   if isinstance(s, dict) and (h := s_hashes.get(s.get("key")))})
+    apart = _results_of(db, pid, set().union(*(m["own"] | m["all"] for m in moved.values())), [labs[i] for i in moved])
+    another, records_here = _anothers(db, pid, data, whole or data, moved, apart)
     points, txt, empty, copies, brings, olds = {}, {}, set(), {}, {}, {}
     read = {}   # (#2041) what's here of a series, read once however many of the upload's share its key
 
@@ -243,9 +247,11 @@ def find(db, pid, fmt, data, whole=None, source=None):
         if not isinstance(s, dict):
             continue
         h = s_hashes.get(s.get("key"))
-        if h and moved.get(i):
-            ids, said_in = (tuple(sorted({*m, *s_known.get(h, ()), *renamed.get(id(s), ())})) for m in moved[i])
-            old = stored((ids, said_in), lambda: (records.series_points(db, pid, ids)[0], records.series_points(db, pid, said_in)[1]))   # noqa: B023 (called now)
+        if i in moved:
+            ids, said_in = moved[i]["own"] | moved[i]["unit"], moved[i]["own"] | moved[i]["all"]
+            if not said_in:
+                continue
+            old = stored((frozenset(ids), frozenset(said_in)), lambda: _put_together(apart, ids, said_in))   # noqa: B023 (called now)
             if h in s_known:
                 olds[i] = s_known[h]
         elif h and h not in s_known and renamed.get(id(s)):
@@ -262,18 +268,18 @@ def find(db, pid, fmt, data, whole=None, source=None):
                 continue
             old = stored(named, lambda: ([p for o in same for p in o.get("pts") or []], [t for o in same for t in o.get("txt") or []]))   # noqa: B023
         have_p, have_t, read_t = old["pts"], old["txt"], old["read_t"]
-        here = {n for n, p in enumerate(s.get("pts") or []) if _point(p) in have_p}
+        here = {n for n, p in enumerate(s.get("pts") or []) if _point(p) in have_p and (i, 0, n) not in another}
         said = {n: what for n in here if (what := _brings(old["said"][_point(s["pts"][n])], s["pts"][n]))}
         copies[i], brings[i] = set(said), said   # (#846) kept with what it says
         read_p = old["read_p"]() if s.get("txt") else set()
-        points[i] = (here - copies[i]) | {n for n, p in enumerate(s.get("pts") or []) if n not in here and have_t
+        points[i] = (here - copies[i]) | {n for n, p in enumerate(s.get("pts") or []) if n not in here and (i, 0, n) not in another and have_t
                                           and (_point(p) in have_t or _point_read(p) & read_t)}
         if i in olds:   # (#869) those saying something else of their range and flag than a copy here: sent again? (#877)
             # and those at the time of a result here with another value: the same record amended in value?
             amended = {n for n, p in enumerate(s.get("pts") or []) if n not in here and isinstance(p, list) and p and str(p[0]) in old["at"]}
             olds[i] = (olds[i], here | amended,
                        {n for n in here if old["all said"][_point(s["pts"][n])] != {crossmatch.said(s["pts"][n])}} | amended)
-        txt[i] = {n for n, t in enumerate(s.get("txt") or []) if _text(t) in have_t or _text(t) in have_p or _text_read(t) & read_p}
+        txt[i] = {n for n, t in enumerate(s.get("txt") or []) if (i, 1, n) not in another and (_text(t) in have_t or _text(t) in have_p or _text_read(t) & read_p)}
         if not (s.get("pts") or s.get("txt")):
             empty.add(i)
 
@@ -284,6 +290,10 @@ def find(db, pid, fmt, data, whole=None, source=None):
         meta[path] = {n for n, x in enumerate(items) if _entry(x) in have or _entry_before(x) in have}
 
     dups = {"events": dup, "points": points, "txt": txt, "series": empty, "meta": meta, "copies": copies, "brings": brings}
+    if whole is None:   # (a pull places its rows itself)
+        dups["placed"], dups["known"] = another, {}
+        for eid, r in records_here:   # (#879: no lab event is kept for one)
+            dups["known"].setdefault(eid, set()).add(r)
     _same_records(db, pid, data, dups, {i: o for i, o in olds.items() if isinstance(o, tuple) and o[1]}, whole, source)
     _settle(data, dups, set())
     dups["changed"] = _changed(db, pid, data, dups)
@@ -352,28 +362,225 @@ def _coded_since(db, pid, fmt, fresh):
     return {id(s): sorted(set(found)) for s in fresh if (found := saved.get((test(s["name"]), common.unit_ident(s.get("unit")))))}
 
 
-def _told_apart_since(db, pid, fmt, data, dup):
-    """{series index: ([series id], [series id])}: for each of an upload's series told apart from a listed lab by its
-    specimen ("Glucose (urine)", common.series_name), the series of that lab's name its importer saved, those of the same
-    unit (for its results) and all (for its text results: "3+" has no unit, and was saved in the blood test's series),
-    where a lab event of the upload with a row of that lab is here already: a file imported before results were told
-    apart so is found as here, not saved twice, and what's charted stays where it is."""
-    here = [d for i, d in (data.get("details") or {}).items() if str(i) in dup and isinstance(d, dict) and d.get("type") == "result"]
-    rows = {common.canonical_lab(r[0]) for d in here for r in d.get("rows") or [] if isinstance(r, list) and r and isinstance(r[0], str)}
-    told = {i: base for i, s in enumerate(data.get("labs") or []) if isinstance(s, dict)
-            and (base := common.specimen_base(s.get("name"))) and base in rows}
-    if not told:
+def _listed(s):
+    """The listed lab that series s is of, by its name as its importer reported it (one matched to another test keeps it
+    in "reported"), and the specimen that name tells it apart by: ("Glucose, Blood", "urine") of "Glucose (urine)", ""
+    where it says none. A test's second unit is in its name too: "WBC (/hpf)", "Hemoglobin (urine) (g/dl)"."""
+    name = s.get("reported") or s.get("name")
+    names = (name, name.rsplit(" (", 1)[0]) if isinstance(name, str) else ()
+    for n in names:
+        if base := common.specimen_base(n):
+            return base, n.rsplit(" (", 1)[1].rstrip(")")
+    return next((lab for n in names if (lab := common.canonical_lab(n))), None), ""
+
+
+def _told_apart_since(db, pid, fmt, labs, own):
+    """{series index: {"lab", "specimen" (_listed's), "own": {series id}, "unit": {series id}, "all": {series id}}}: for
+    the upload's series told apart from a listed lab by their specimen ("Glucose (urine)", common.series_name), and
+    those of that lab itself, what their importer saved. A file imported before results were told apart has its urine
+    results in the lab's own series here, its blood test's too, and the keys and names of both may differ since.
+      own   its own series, by its key (own: {series index: [series id]}) or, without one, its name and unit
+      unit  the lab's other series in its unit: one that says no specimen (it may hold both) or says the same one
+      all   those in any unit: where its text results are looked for ("3+" has none)
+    A result in one of the others only may be this one, or another specimen's of that time and value (_anothers)."""
+    of = {i: _listed(s) for i, s in enumerate(labs) if isinstance(s, dict)}
+    apart = {lab for lab, specimen in of.values() if specimen}
+    if not apart:
         return {}
-    labs = lambda name: {common.canonical_lab(n) for n in (str(name or ""), str(name or "").rsplit(" (", 1)[0])}   # noqa: E731  ("WBC (/hpf)": a second unit's)
-    for i, s in enumerate(data["labs"]):   # the blood test's too: with the other unit's results gone, its name and key differ
-        if i not in told and isinstance(s, dict) and (base := labs(s.get("name")) & set(told.values())):
-            told[i] = min(base)
-    saved = collections.defaultdict(list)
+    saved, named = collections.defaultdict(list), collections.defaultdict(set)
     for sid, b in records.series_of_format(db, pid, fmt):
-        for n in labs(b.get("name")) - {None}:
-            saved[(n, common.unit_ident(b.get("unit")))].append(sid)
-            saved[n].append(sid)
-    return {i: (saved.get((base, common.unit_ident(data["labs"][i].get("unit"))), []), saved[base]) for i, base in told.items() if base in saved}
+        lab, specimen = _listed(b)
+        saved[lab].append((sid, specimen, common.unit_ident(b.get("unit"))))
+        if not b.get("key"):
+            named[(str(b.get("name")), str(b.get("unit")))].add(sid)
+    out = {}
+    for i, (lab, specimen) in of.items():
+        if lab in apart:
+            s = labs[i]
+            mine = set(own[i]) if i in own else named[(str(s.get("name")), str(s.get("unit")))]
+            unit_here = common.unit_ident(s.get("unit"))
+            others = [(sid, unit) for sid, said, unit in saved[lab] if sid not in mine and said in ("", specimen)]
+            out[i] = {"lab": lab, "specimen": specimen, "own": mine, "all": {sid for sid, _ in others},
+                      "unit": {sid for sid, unit in others if unit == unit_here or not unit or not unit_here}}
+    return out
+
+
+def _results_of(db, pid, series_ids, sent):
+    """{series id: (its import, its results, its text results)} of these series here, those at a time one of the series
+    sent has a result: one here is compared with one sent at its own time only."""
+    times = {str(x[0]) for s in sent for field in ("pts", "txt") for x in s.get(field) or [] if isinstance(x, list) and x}
+
+    def asked(results):
+        return [x for x in results if not (isinstance(x, list) and x) or str(x[0]) in times]
+    out = {sid: (imp, [], asked(txt)) for sid, imp, txt in records.series_texts(db, pid, series_ids)}
+    by = collections.defaultdict(list)
+    for _, sid, _, _, p in records.series_results(db, pid, series_ids) if times else ():
+        by[sid].append(p)
+    for sid, pts in by.items():
+        out[sid][1].extend(asked(pts))
+    return out
+
+
+def _finder(pts, txt):
+    """A function saying whether a result sent (text: a text result) is at the time and of the value of one of these
+    results here, as find() compares them."""
+    said = {*map(_point, pts), *map(_text, txt)}
+    texts = set().union(*map(_text_read, txt))
+    numbers = functools.cache(lambda: set().union(*map(_point_read, pts)))   # (read only where a text result asks)
+
+    def has(x, text):
+        if text:
+            return _text(x) in said or bool(_text_read(x) & numbers())
+        return _point(x) in said or bool(_point_read(x) & texts)
+    return has
+
+
+def _anothers(db, pid, data, src, moved, here):
+    """The upload's results that a series here has at their time and value, but that are another specimen's: a new urine
+    glucose of 100 mg/dL where the blood test's was 100 too. Their own row tells: a result saved from this file, or from
+    another of its source, has its row here (_rows_here).
+      - One that only a series other than its own (_told_apart_since's "unit", "all") has is here if its row is. One whose
+        row isn't can't be told from a new one, so it's added: a copy can be seen and removed, a result left out can't.
+      - One of the blood test that its own series has is here, as any result's copy is; but where what that series has is
+        only the urine result this upload has too (saved there before), and its own row isn't here, it's another.
+    src: the records the upload's rows are in. here: _results_of the series asked about. -> ({(series index, whether a
+    text result, its index): its row in the upload or None} of those that are another, {(event id, row index)} of the
+    others' rows that are records of their own here)."""
+    labs, asked, sure = data["labs"], [], []   # [(series index, whether a text result, its index)]
+    for i, m in moved.items():
+        in_own = _finder(*_put_together(here, m["own"], m["own"]))
+        in_others = _finder(*_put_together(here, m["unit"], m["all"]))
+        for text, field in enumerate(("pts", "txt")):
+            for n, x in enumerate(labs[i].get(field) or []):
+                if not isinstance(x, list) or len(x) < 2:
+                    continue
+                if in_own(x, text):
+                    if not m["specimen"]:
+                        sure.append((i, text, n))
+                elif in_others(x, text):
+                    asked.append((i, text, n))
+    if not asked:
+        return {}, set()
+
+    def result(x):
+        return labs[x[0]]["txt" if x[1] else "pts"][x[2]]
+
+    def said(x):
+        return moved[x[0]]["lab"], (_text if x[1] else _point)(result(x))
+    urine = {said(x) for x in asked if moved[x[0]]["specimen"]}
+    sure = [x for x in sure if said(x) in urine]
+    rows = _rows_by_value(src, [labs[i] for i in moved])
+    of = {x: _rows_like(rows, moved[x[0]]["lab"], moved[x[0]]["specimen"], result(x)) for x in asked + sure}
+    kept, by_record = _rows_here(db, pid, src, {r for rs in of.values() for r in rs}, {here[sid][0] for m in moved.values() for sid in m["own"] | m["all"]})
+    alike, taken = collections.defaultdict(list), collections.Counter(of[x] for x in sure)   # the results the same rows may be
+    for x in asked:
+        alike[of[x]].append(x)
+    new = set()
+    for rs, xs in alike.items():   # as many are here as of the rows; where those are fewer and nothing tells whose they are, none is
+        room = max(len(kept.intersection(rs)) - taken[rs], 0)
+        if room < len(xs):
+            new.update(xs[room:] if len({x[0] for x in xs}) == 1 else xs)
+    urine = collections.Counter(said(x) for x in asked if moved[x[0]]["specimen"] and x not in new)
+
+    @functools.cache
+    def in_own_series(i):   # how many of each result its own series has here
+        pts, txt = _put_together(here, moved[i]["own"], moved[i]["own"])
+        return collections.Counter([*map(_point, pts), *map(_text, txt)])
+    for x in sure:
+        if urine[said(x)] and not kept.intersection(of[x]) and in_own_series(x[0])[said(x)[1]] <= urine[said(x)]:
+            new.add(x)
+    placed, given, left = {}, set(kept), {}   # left: the rows alike not yet looked at
+    for x in sorted(new):   # its row: one of those alike that isn't here, each once
+        placed[x] = next((r for r in left.setdefault(of[x], iter(of[x])) if r not in given), None)
+        given.add(placed[x])
+    return placed, {r for x in asked if x not in placed for r in by_record.intersection(of[x])}
+
+
+def _put_together(here, with_pts, with_txt):
+    """The results of the series with_pts and the text results of the series with_txt, of here (_results_of)."""
+    return [p for sid in sorted(with_pts) for p in here[sid][1]], [t for sid in sorted(with_txt) for t in here[sid][2]]
+
+
+def _row_says(row):
+    """What a drawer row says, to find it by: (its test, its value), a listed test's by its listed name, a number by
+    its size ("5" and "5.0")."""
+    name = " ".join(str(row[0] or "").split())
+    return common.canonical_lab(name) or name.lower(), crossmatch._value([None, None, None, None, None, row[1]]) or str(row[1]).strip()
+
+
+def _result_rows(events):
+    """The drawer rows of these events' results ([(event, its details)]): (event, details, row index, what it says)."""
+    for e, d in events:
+        if isinstance(d, dict) and d.get("type") == "result" and isinstance(d.get("rows"), list):   # (an uploaded data.json's may be anything)
+            for r, row in enumerate(d["rows"]):
+                if isinstance(row, list) and len(row) > 1:
+                    yield e, d, r, _row_says(row)
+
+
+def _rows_by_value(src, series):
+    """The upload's result rows by what they say: {(day or None for any, test, specimen, value): [(event id, row index)]}.
+    The specimen as told apart: where each row has its record (a FHIR file's), by the one of these series it's of
+    (common.RECORDS), else by its event's words for its panel and specimen; "" where they don't say."""
+    records_of = {k: _listed(s)[1] for s in series if isinstance(s.get(common.RECORDS), list) for k in s[common.RECORDS] if isinstance(k, str)}
+    details, out = {str(k): d for k, d in (src.get("details") or {}).items()}, collections.defaultdict(list)
+    for e, d, r, (test, value) in _result_rows((e, details.get(str(e.get("id")))) for e in src.get("events") or [] if isinstance(e, dict)):
+        specimen = records_of.get(_row_record(e, d, r)[1], "") if isinstance(d.get("keys"), list) else common.specimen_said(d["rows"][r][0], d.get("order"), d.get("name"), specimen=d.get("specimen"))
+        for day in (crossmatch._day(e.get("t")), None):
+            out[(day, test, specimen, value)].append((str(e["id"]), r))
+    return out
+
+
+def _rows_like(rows, lab, specimen, x):
+    """The rows (_rows_by_value) that may show result x of a listed lab: of its specimen, else those saying none; of its
+    day, else (a report dated otherwise than its result) of any."""
+    says = [v for v in (crossmatch._value(x if len(x) > 2 else [None, None, None, None, None, x[1]]), crossmatch._shown(x).strip()) if v]
+    for day in (crossmatch._day(x[0]), None):
+        for of in dict.fromkeys((specimen, "")):
+            for value in says:
+                if found := rows.get((day, lab, of, value)):
+                    return tuple(found)
+    return ()
+
+
+def _id_alone(own):
+    """A FHIR record's key without its server, which the importer names only in an upload of two servers' records: a file
+    of one saved before, then one of both, hold the same results (of one time and value too, as _rows_here asks)."""
+    return own and re.sub(r"^fhir:.*\|(?=[A-Za-z]+/[^|/?]+$)", "fhir:", own)
+
+
+def _rows_here(db, pid, src, asked, imports):
+    """Which of these rows of the upload (asked: {(event id, row index)}) are rows here, saying the same: all, and those
+    found by their own record (an Observation's id). The others are by their event's key, as many as that event has here. A
+    record that isn't in the event of that key is looked for in the lab events of imports (#879: it came in a report, or
+    by itself)."""
+    events = {str(e["id"]): e for e in src.get("events") or [] if isinstance(e, dict) and "id" in e}
+    details = {str(k): d for k, d in (src.get("details") or {}).items()}
+    sent = {}   # {row: (its event's key, its own record's or None, what it says)}
+    for eid, r in asked:
+        key, own = _row_record(events[eid], details[eid], r)
+        sent[(eid, r)] = key, _id_alone(own), _row_says(details[eid]["rows"][r])
+    records_here, unnamed = set(), collections.Counter()
+
+    def read(found):
+        for e in found:
+            of_event = collections.Counter()
+            for _, d, r, says in _result_rows([(e, e["detail"])]):
+                key, own = _row_record(e, d, r)
+                if own:
+                    records_here.add((_id_alone(own), says))
+                else:
+                    of_event[(key, says)] += 1
+            unnamed.update({k: n - unnamed[k] for k, n in of_event.items() if n > unnamed[k]})   # (the most one event has)
+    read(records.events_with_keys(db, pid, {key for key, _, _ in sent.values() if isinstance(key, str) and key.strip()}))
+    if any(own and (own, says) not in records_here and not unnamed[(key, says)] for key, own, says in sent.values()):
+        read(records.labitems_of(db, pid, imports))
+    by_record = {row for row, (_, own, says) in sent.items() if own and (own, says) in records_here}
+    out = set(by_record)
+    for row, (key, _, says) in sorted(sent.items()):
+        if row not in out and unnamed[(key, says)] > 0:
+            unnamed[(key, says)] -= 1
+            out.add(row)
+    return out, by_record
 
 
 def _comparable(d):
@@ -1052,7 +1259,7 @@ def _new_with_rows(data, dups, drawer):
     under the same day's key; a duplicate's text result ticked to add anyway, #901), it's kept with that row (_settle's
     "rows", #887), and its lab day with it. They were saved with no row and no lab day: the Timeline's badge counted
     them in every lab day of their date (util.js labDraws) while no drawer listed them."""
-    labs, rows = data.get("labs") or [], dups["rows"]
+    labs, rows, placed = data.get("labs") or [], dups["rows"], dups.get("placed") or {}   # (_anothers' say which of rows alike is theirs)
     for i, s in enumerate(labs):
         if not isinstance(s, dict):
             continue
@@ -1060,7 +1267,7 @@ def _new_with_rows(data, dups, drawer):
                 dups["txt"].get(i, set()))   # (a copy's row is _settle's to keep or leave out, an update's is here)
         for field, drop in zip(("pts", "txt"), here):
             for n, p in enumerate(s.get(field) or []):
-                row = n not in drop and _row(drawer, s, p)
+                row = n not in drop and (placed.get((i, int(field == "txt"), n)) or _row(drawer, s, p))
                 if row and (row[0] in dups["events"] or row[0] in rows):
                     rows.setdefault(row[0], set()).add(row[1])
                     dups["events"].discard(row[0])
@@ -1258,6 +1465,7 @@ def trim(data, dups):
         if (s.get("pts") or s.get("txt")) and not (pts or txt):
             continue   # every result in it is there already
         s = {**copy.deepcopy(s), "pts": pts, "n": len(pts)}
+        s.pop(common.RECORDS, None)   # (never saved)
         if "txt" in s or txt:
             s["txt"] = txt
         labs.append(s)

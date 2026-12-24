@@ -30,9 +30,9 @@ table once at start-up (migrate_files), then deleted (#934). A setup build's set
 only seeds a linked profile's settings the first time the build is loaded into it, filling what isn't set; after
 that a rebuild never changes settings, and says so in the log when the build's settings.json differs from them.
 """
-import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sqlite3, threading, time, urllib.parse
+import collections, contextlib, copy, datetime, hashlib, json, os, re, sqlite3, threading, time, urllib.parse
 
-from . import clock, config, crypto, db as dbm, security
+from . import clock, config, crypto, db as dbm, nesting, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
 from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
 from .server_settings import LOCAL_SUFFIXES, local_host   # (#1554, #1339) one rule for the local network: notify's and the sharing address's
@@ -347,7 +347,7 @@ def whole(lo, hi, what):
     """hi may be a function, read at each check (a limit of the server's that can change: ceiling_mb)."""
     def check(v):
         top = hi() if callable(hi) else hi
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= top:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()) or not lo <= v <= top:
             raise SettingError(f"{what} must be a whole number from {lo} to {top}.")
         return int(v)
     check.lo, check.hi = lo, hi   # (#1001) its bounds, for the page's field (Setting.public)
@@ -1005,7 +1005,7 @@ DATE_FORMATS = {"mdy": "Nov 15, 2026", "dmy": "15 Nov 2026", "ymd": "2026-11-15"
 
 
 def date_format(v):
-    if v == "" or v in DATE_FORMATS:
+    if isinstance(v, str) and (v == "" or v in DATE_FORMATS):
         return v
     raise SettingError("The date format must be one of: " + ", ".join(DATE_FORMATS.values()) + ".")
 
@@ -1117,7 +1117,7 @@ def unit_prefs(v):
     out = {}
     for part, choices in UNIT_CHOICES.items():
         x = v.get(part, "reported")
-        if x not in choices:
+        if not isinstance(x, str) or x not in choices:
             raise SettingError(f"There's no {part} unit called “{str(x)[:20]}”.")
         out[part] = x
     return out
@@ -2117,7 +2117,7 @@ def from_file(obj, scope="profile", where=""):
 
 
 def read_file(path):
-    return json.loads(crypto.read_file(path))
+    return nesting.loads(crypto.read_file(path), os.path.basename(path))
 
 
 def to_file(db, pid):

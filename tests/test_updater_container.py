@@ -1367,6 +1367,25 @@ class Compose(Runs):
 
 
 
+class Stack(unittest.TestCase):
+    def test_a_file_nested_too_deeply_is_left_unread_on_a_thread(self):
+        """Its threads have a stack of its own choosing (as the app's, server/__init__.py), whatever the system gives."""
+        d = tempfile.mkdtemp(prefix="sanguity-mailbox-")
+        self.addCleanup(shutil.rmtree, d, True)
+        code = ("import importlib.util, sys, threading\n"
+                "threading.stack_size(1 << 20)\n"
+                "spec = importlib.util.spec_from_file_location('u', sys.argv[1])\n"
+                "u = importlib.util.module_from_spec(spec); spec.loader.exec_module(u)\n"
+                "u.MAILBOX = sys.argv[2]\n"
+                "open(sys.argv[2] + '/' + u.STATUS, 'w').write('[' * u.MOST)\n"
+                "t = threading.Thread(target=lambda: print(u.read(u.STATUS), threading.stack_size() >> 20, flush=True))\n"
+                "t.start(); t.join()")
+        r = subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "docker", "updater.py"), d], capture_output=True, text=True,
+                           timeout=60, env={**os.environ, "PUID": str(os.getuid()), "PGID": str(os.getgid())})
+        self.assertEqual((r.returncode, r.stdout.splitlines()[-1:]), (0, ["None 4"]), r.stdout + r.stderr[-800:])
+        self.assertIn("not JSON", r.stdout + r.stderr)
+
+
 class Ticker(unittest.TestCase):
     """(R6, the carry-over) status.json written every STATUS_EVERY while the runner works, through any command, until
     an ending; the app's silences outlast every wait of the runner's."""

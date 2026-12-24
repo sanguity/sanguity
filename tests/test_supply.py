@@ -1228,11 +1228,33 @@ class PageWords(unittest.TestCase):
                                "(Settings → You → Notifications).",   # owner OK 2026-12-19 (Question 4)
                                "There's no end day counted, so nothing is in the feed.",
                                "The count has ended, so nothing is in the feed."])   # (an end before today: none listed, remind_day)
+        self.assertTrue(self.js(f"supplyRemindSays({json.dumps(e(waits=True))})").startswith("One listing of this medication has stopped since the fill or count"))
+        self.assertTrue(self.js(f"supplyRemindSays({json.dumps(e(waits=True, unsure=True))})").startswith("The records say that the strength last filled has stopped, but not whether that was before or after the fill or count"))
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true})"), ["Usual days' supply: 30 days.", "Remind me on: in the calendar feed."])
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true, off: true})"), ["Usual days' supply: 30 days."],
                          "not counted: nothing in the feed, so no Remind me on")
         self.assertEqual(self.js("[SUPPLY_REMIND, ...SUPPLY_REMIND_SAID]"), ["Remind me in my calendar", "Remind me on: in the calendar feed.",
                                                                             "Remind me off: not in the calendar feed."])
+
+    def test_remind_me_on_while_it_waits(self):
+        """While a reminder waits, Remind me is said to be on and to wait, never to be in the feed: in a viewer's drawer, and
+        to an editor on pressing it."""
+        waits, goes = self.e(waits=True, remind=True), self.e(remind=True)
+        why = self.js(f"supplyRemindSays({json.dumps(waits)})")
+        self.assertIn("nothing is in the feed until a later fill or count, or until its schedule is set or turned on.", why, "true with none too")
+        self.assertIsNone(self.BAD.search(why))
+        pre = """var SAID = null, PROFILE = {id: 1}, ME = {calendar_feeds: 1}, WRITE = true, canEdit = () => WRITE, mrCurrent = () => true, keepDates = t => [t],
+          zToday = () => "2026-12-11", uidNext = () => 1, requestAnimationFrame = () => 0, drawerSect = t => el("div", {text: t}), el = (tag, attrs, ...kids) => {
+            const x = {tag, attrs: attrs || {}, kids: [], append(...a) { x.kids.push(...a.flat(Infinity).filter(k => k != null)); }, addEventListener() {}, setAttribute() {}, querySelector: () => null};
+            x.append(...kids); return x; };"""
+        got = self.js("""(() => {
+          const all = x => typeof x === "string" ? [] : [x, ...x.kids.flatMap(all)], draw = (write, est, on) => { WRITE = write; DATA.supply = [{med: "a", remind: on}];
+            SUPPLY = {pid: 1, day: zToday(), lead: 7, words: {}, est: {a: est}}; return all(supplyPart({key: "a", name: "A"})[0]); };
+          const press = (est, on) => { SAID = null; draw(true, est, !on).find(x => (x.attrs.class || "").includes("sup-remind")).attrs.onclick(); return SAID; };
+          supplyLoad = () => {}; supplySend = async (m, how, body, msg, said) => { SAID = said; return null; };
+          return %s.map(e => [draw(false, e, true).map(x => x.attrs.text).filter(t => /Remind me/.test(t)), press(e, true), press(e, false)]); })()""" % json.dumps([waits, goes]), pre=pre)
+        on, off = "Remind me on: in the calendar feed.", "Remind me off: not in the calendar feed."
+        self.assertEqual(got, [[["Remind me on. " + why], "Remind me on. " + why, off], [[on], on, off]])
 
     def test_no_words_of_advice(self):
         e, W = self.e, supply.WORDS

@@ -44,7 +44,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
-from . import config, crypto, db as dbm, net, outside, security as sec, settings, smart
+from . import config, crypto, db as dbm, nesting, net, outside, security as sec, settings, smart
 
 OIDC_META, SECRET_META = "oidc", "oidc.secret"
 SECRET_ENV_META = "oidc.secret_env"   # (#1553) the issuer the environment's client secret is bound to (first sent to)
@@ -544,7 +544,7 @@ def verify(token, keys_for, issuer, client_id, nonce, now=None):
         raise bad("it isn't a signed token")
     h, p, s = token.split(".")
     try:
-        header = json.loads(_b64d(h))
+        header = nesting.loads(_b64d(h))
     except ValueError:
         raise bad("its header isn't JSON") from None
     alg = header.get("alg") if isinstance(header, dict) else None
@@ -562,7 +562,7 @@ def verify(token, keys_for, issuer, client_id, nonce, now=None):
     else:
         raise bad("its signature isn't the provider's")
     try:
-        claims = json.loads(_b64d(p))
+        claims = nesting.loads(_b64d(p))
     except ValueError:
         raise bad("its claims aren't JSON") from None
     if not isinstance(claims, dict):

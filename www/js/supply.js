@@ -89,16 +89,18 @@ function supplyDrawerSays(e, row, words) {
   }
   return out;
 }
-/* (a viewer's) what owners and editors set for it */
-function supplyOwnSays(row) {
+/* Remind me on, as said: in the feed, or, while it waits (server/supply.py _waits), that it's on and why nothing is there */
+const supplyRemindOn = e => e?.waits ? "Remind me on. " + supplyRemindSays(e) : SUPPLY_REMIND_SAID[0];
+/* (a viewer's) what owners and editors set for it; e: its count */
+function supplyOwnSays(row, e) {
   if (!row) return [];
   return [row.usual_days ? `Usual days' supply: ${supplyN(row.usual_days, "day", "days")}.` : "", row.usual_qty ? `Usual quantity: ${row.usual_qty.amount} ${row.usual_qty.unit}.` : "",
     row.lead ? `Said to be running low from ${supplyN(row.lead, "day", "days")} before it ends.` : "",
-    row.remind && !row.off ? SUPPLY_REMIND_SAID[0] : ""].filter(Boolean);   // (not counted: nothing in the feed)
+    row.remind && !row.off ? supplyRemindOn(e) : ""].filter(Boolean);   // (not counted: nothing in the feed)
 }
 /* (refill 6, 7) what Remind me puts in the feed (server/supply.py remind_day, FEED) and the notifications' day
-   (notify.due_refills): nothing once the count has ended (an end before today), its days before the end, or nothing with no end counted */
-const supplyRemindSays = e => e.end && e.days_left < 0 ? "The count has ended, so nothing is in the feed." : e.end ? `An all-day event ${supplyN(e.lead, "day", "days")} before the count ends, in each calendar feed of this profile that shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the morning, a notification too, to each person who turned on Running low for this profile (Settings → You → Notifications).` : "There's no end day counted, so nothing is in the feed.";
+   (notify.due_refills): nothing once the count has ended (an end before today), its days before the end, or nothing with no end counted or while it waits (server/supply.py _waits) */
+const supplyRemindSays = e => e.end && e.days_left < 0 ? "The count has ended, so nothing is in the feed." : e.waits && e.unsure ? "The records say that the strength last filled has stopped, but not whether that was before or after the fill or count this goes by, so nothing is in the feed until they do, or until its schedule is set or turned on." : e.waits ? "One listing of this medication has stopped since the fill or count this goes by, so nothing is in the feed until a later fill or count, or until its schedule is set or turned on." : e.end ? `An all-day event ${supplyN(e.lead, "day", "days")} before the count ends, in each calendar feed of this profile that shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the morning, a notification too, to each person who turned on Running low for this profile (Settings → You → Notifications).` : "There's no end day counted, so nothing is in the feed.";
 /* a form's fields as typed, checked for their kind as the server checks it (its bounds stay its own, refused in its
    words) -> {body} or {bad: the field's name, said} */
 const SUPPLY_WHOLE = /^\d{1,6}$/, SUPPLY_NUM = /^\d{1,6}(?:\.\d{1,4})?$/;
@@ -278,7 +280,7 @@ function supplyPart(m) {
   const held = {row, off: !!e.off};   // what this section sends from: as drawn, moved on by its own saves (drawerKeep leaves a section alone while another form holds words)
   sect.append(...supplyDrawerSays(e, row, have.words).map((t, i) => el("p", {class: i ? "hint" : "sup-now"}, ...keepDates(t),
     ...(!i && e.low ? [" ", el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"})] : []))));
-  if (!write) sect.append(...supplyOwnSays(row).map(t => el("p", {class: "hint", text: t})));
+  if (!write) sect.append(...supplyOwnSays(row, e).map(t => el("p", {class: "hint", text: t})));
   const counts = (row?.counts || []).map((c, i) => [c, i]).reverse();   // (i: its place, oldest first, as the DELETE names it)
   if (counts.length) sect.append(el("ul", {class: "sup-counts", "aria-label": "Counts noted"}, counts.map(([c, i]) => el("li", {"data-count": i},
     el("span", {}, ...keepDates(supplyCountSays(c))),
@@ -300,7 +302,7 @@ function supplyRemindPart(m, e, held, msg) {
   const hint = el("p", {class: "hint", id: "sup-remind-" + uidNext(), text: supplyRemindSays(e)});
   const b = el("button", {class: "toggle sup-remind needs-server", type: "button", text: SUPPLY_REMIND, "aria-pressed": !!held.row?.remind,
     "aria-describedby": hint.id, onclick: () => { const on = !held.row?.remind;
-      supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), remind: on, was: held.row ? held.row.rev : ""}, msg, SUPPLY_REMIND_SAID[on ? 0 : 1], held)
+      supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), remind: on, was: held.row ? held.row.rev : ""}, msg, on ? supplyRemindOn(e) : SUPPLY_REMIND_SAID[1], held)
         .then(j => { if (j) b.setAttribute("aria-pressed", String(!!held.row?.remind)); }); }});
   const feeds = ME?.calendar_feeds || 0;
   return [el("div", {class: "btns"}, b), hint, ...(feeds ? [] : [el("p", {class: "hint"}, "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under ",

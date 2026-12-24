@@ -38,6 +38,9 @@ def by_kind(data, k):
 def series(data, name):
     return next(s for s in data["labs"] if s["name"] == name)
 
+UNDATED = ("carespace_ccd_full.xml: left out Fictional undated cream: it has no start date. "   # the fixture's medicine without one
+           "Add it under Medications, with the date it was started, to keep it.")
+
 
 class Detect(unittest.TestCase):
     def test_layout(self):
@@ -73,7 +76,7 @@ class Parse(unittest.TestCase):
 
     def test_contract(self):
         self.assertEqual(reg.check(self.out, files("full")), [])
-        self.assertEqual(self.out["warnings"], [])
+        self.assertEqual(self.out["warnings"], [UNDATED])   # (owner OK 2026-12-24)
         again = carespace.parse(files("full"))
         self.assertEqual(json.dumps(again, sort_keys=True), json.dumps(self.out, sort_keys=True))   # deterministic
         self.assertTrue(all(e["key"].startswith("carespace:") for e in self.data["events"]))
@@ -140,7 +143,7 @@ class Edges(unittest.TestCase):
     def test_no_name_gets_a_default_and_a_warning(self):
         out = carespace.parse(files("unnamed"))
         self.assertEqual(reg.check(out, files("unnamed")), [])
-        self.assertEqual(len(out["warnings"]), 1)
+        self.assertEqual(len(out["warnings"]), 2)   # (owner OK 2026-12-24)
         self.assertIn(carespace.DEFAULT_ORG, out["warnings"][0])
         self.assertIn("Rename the source", out["warnings"][0])
         self.assertTrue(all(e["sub"].endswith(carespace.DEFAULT_ORG) for e in by_kind(out["data"], "labitem")))
@@ -156,7 +159,7 @@ class Edges(unittest.TestCase):
             with open(p, "w", encoding="utf-8") as f:
                 f.write(x)
             out = carespace.parse(reg.files_in(dst))
-        self.assertEqual(out["warnings"], [])
+        self.assertEqual(out["warnings"], [UNDATED.replace("_full", "")])   # (owner OK 2026-12-24)
         self.assertEqual(out["data"]["problems"][0]["src"], "Pinecrest Cancer Care")
 
     def test_without_ccd(self):
@@ -221,9 +224,9 @@ class Edges(unittest.TestCase):
             out = carespace.parse(reg.files_in(dst))
         days = sorted((e for e in by_kind(out["data"], "lab")), key=lambda e: e["t"])
         rows = {r[0]: r[4] for i in out["data"]["details"][days[0]["id"]]["ids"] for r in out["data"]["details"][i]["rows"]}
-        self.assertEqual({n: rows[n] for _, n in codes}, {"WBC": "A", "POTASSIUM": "A", "HCT": "L", "Urine color": "A", "CREAT": ""})
+        self.assertEqual({n: rows[n] for _, n in codes}, {"WBC": "A", "POTASSIUM": "AA", "HCT": "L", "Urine color": "A", "CREAT": ""})   # (owner OK 2026-12-24)
         pts = {n: series(out["data"], n)["pts"][0][4] for n in ("WBC", "Potassium, Blood", "Hematocrit", "Creatinine")}
-        self.assertEqual(pts, {"WBC": "A", "Potassium, Blood": "A", "Hematocrit": "L", "Creatinine": ""})
+        self.assertEqual(pts, {"WBC": "A", "Potassium, Blood": "AA", "Hematocrit": "L", "Creatinine": ""})   # (owner OK 2026-12-24)
         self.assertEqual(days[0].get("abn"), 3 + 3, "the lab day counts them: HGB, GLUCOSE and HCT were flagged before")
 
     def test_a_test_it_doesnt_know_is_charted_by_its_own_name(self):
@@ -258,7 +261,7 @@ class Edges(unittest.TestCase):
         self.assertEqual((egfr["key"], egfr["n"], [p[1:5] for p in egfr["pts"]], egfr["txt"]),
                          ("carespace:name|egfr", 1, [[60, 60, None, ""]], [["2026-03-02T08:30:00-06:00", "See comment"]]))
         self.assertEqual(series(out["data"], "CRP")["n"], 1, "a test it knows keeps its own series")
-        self.assertEqual(out["warnings"], [])
+        self.assertEqual(out["warnings"], [UNDATED])   # (owner OK 2026-12-24)
 
     def test_a_range_given_as_text_alone(self):
         """#836: a result whose range is only displayed ("<16.0", no lowerLimit or upperLimit) is read through the one
@@ -313,16 +316,32 @@ class Edges(unittest.TestCase):
                 out = self.edited(ccd=change(weight, temp))
                 self.assertIn(["2026-03-02T12:00:00", lb, ORG], out["data"]["clinicWeights"])
                 self.assertEqual([p[1] for p in series(out["data"], "Temperature")["pts"]], [f])
-                self.assertEqual(out["warnings"], [])
+                self.assertEqual(out["warnings"], [UNDATED])   # (owner OK 2026-12-24)
         out = self.edited(ccd=change("9 firkins", "310 K"))
         self.assertNotIn("2026-03-02T12:00:00", [w[0] for w in out["data"]["clinicWeights"]])
         self.assertNotIn("Temperature", [s["name"] for s in out["data"]["labs"]])
-        self.assertEqual(out["warnings"], ["2 readings in a unit Sanguity doesn't know were left out: temperature (K), weight (firkins)."])
+        self.assertEqual(out["warnings"], [UNDATED, "2 readings in a unit Sanguity doesn't know were left out: temperature (K), weight (firkins)."])   # (owner OK 2026-12-24)
 
     def test_the_same_value_twice_in_a_day_is_two_points(self):
         rows = [{"observationDateTz": "2026-03-02T19:00:00-06:00"}, {"observationDateTz": "2026-03-02T19:00:00-06:00"}]
         hb = series(self.edited(rows=rows)["data"], "Hemoglobin")   # 08:30's 11.2 again at 19:00, there twice
         self.assertEqual([p[:2] for p in hb["pts"]], [["2026-03-02T08:30:00-06:00", 11.2], ["2026-03-02T19:00:00-06:00", 11.2], ["2026-04-01T07:45:00-05:00", 12.4]])
+
+    def test_a_medicine_without_a_date_is_said(self):
+        """One listed with no date, or with one Sanguity can't read, was dropped without a word. It's named, with what to do; one marked as
+        entered in error isn't, nor one whose date isn't on the calendar, which has a note of its own."""
+        cream = "<td>Fictional undated cream</td><td>Apply twice daily</td><td></td><td>Active</td>"
+        row = lambda name, date, status="Active": f"<td>{name}</td><td>Apply twice daily</td><td>{date}</td><td>{status}</td>"   # noqa: E731
+        out = self.edited(ccd=lambda x: x.replace(cream, "</tr><tr>".join((row("Placebex", ""), row("Fictorin", "Unknown"), row("Examplo", "", "Entered in error"), row("", "")))))
+        self.assertEqual(out["warnings"], [UNDATED.replace("Fictional undated cream: it has", "Placebex, Apply twice daily: they have")
+                                           .replace("Add it", "Add them").replace("it was started, to keep it", "each was started, to keep them"),
+                                           UNDATED.replace("Fictional undated cream", "Fictorin").replace("no start date", "no start date Sanguity can read")])
+        self.assertEqual([e["title"] for e in by_kind(out["data"], "med")], ["Ondansetron 8 mg tablet", "Dexamethasone 4 mg tablet"])
+        note, = self.edited(ccd=lambda x: x.replace(cream, "</tr><tr>".join(row(f"Placebex {n}" + "x" * 200 * (n == 1), "") for n in range(500))))["warnings"]
+        self.assertIn(f"left out Placebex 0, Placebex 1{'x' * 139}…, Placebex 2, ", note)
+        self.assertIn("Placebex 19 and 480 more: they have no start date.", note)
+        out = self.edited(ccd=lambda x: x.replace(cream, row("Placebex", "2026-02-30")))
+        self.assertEqual((len(out["warnings"]), "exist on the calendar" in out["warnings"][0]), (1, True), out["warnings"])
 
     def test_allergies_and_vaccines_are_read_or_named(self):
         """They were dropped without a word: read where the section has entries, as a C-CDA's are; one that is only a
@@ -335,7 +354,7 @@ class Edges(unittest.TestCase):
         read = self.edited(ccd=add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'))
         allergy, = [p for p in read["data"]["problems"] if p["type"] == "Allergy"]
         self.assertEqual((allergy["name"], allergy["src"], allergy["key"], allergy["ver"]), ("Allergy: Penicillin G", ORG, "ccda:1.2.4^a1", {"source": ORG}))
-        self.assertEqual(read["warnings"], [])
+        self.assertEqual(read["warnings"], [UNDATED])   # (owner OK 2026-12-24)
         gone = self.edited(ccd=lambda x: add(f'<section><code code="48765-2"/><title>ALLERGIES</title>{table}{entry}</section>'.replace('"active"', '"nullified"'))(x)
                            .replace("<td>Dexamethasone 4 mg tablet</td><td>Take 2 tablets by mouth the day after infusion</td><td>2026-03-16</td><td>Completed",
                                     "<td>Dexamethasone 4 mg tablet</td><td>Take 2 tablets by mouth the day after infusion</td><td>2026-03-16</td><td>Entered in error")
@@ -345,7 +364,7 @@ class Edges(unittest.TestCase):
                          (["Malignant neoplasm of breast"], ["Ondansetron 8 mg tablet"]), "what's withdrawn or entered in error isn't there")
         named = self.edited(ccd=add(f"<section><title>ALLERGIES</title>{table}</section>"))
         self.assertEqual(len(named["data"]["problems"]), 2)
-        self.assertEqual(named["warnings"], ["The export's sections Sanguity doesn't read were left out: ALLERGIES (2 entries). "
+        self.assertEqual(named["warnings"], [UNDATED, "The export's sections Sanguity doesn't read were left out: ALLERGIES (2 entries). "   # (owner OK 2026-12-24)
                                              "Add what you need from them by hand."])
 
     def test_repeated_rows_are_left_out_not_keyed_twice(self):

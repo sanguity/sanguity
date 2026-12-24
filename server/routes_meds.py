@@ -95,8 +95,8 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
         raise HTTPException(404, "No such reminder.")
     r = _checked(db, pid, s, body, was.get("med"))
     meds, sent = mr.current(db, pid), med_log.sent(db, pid, mr._zone(was.get("tz")))
-    if r["med"] == was.get("med") and was.get("resumed"):
-        r["resumed"] = was["resumed"]
+    if r["med"] == was.get("med"):
+        r.update({k: was[k] for k in mr.KNOWN if was.get(k)})
     r = mr.turned_on(r, meds.get(r["med"]), _today(db, s))
     with dbm.transaction(db):
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused

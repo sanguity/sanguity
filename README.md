@@ -888,8 +888,8 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   date and where it came from.
 - **PDF of one day's lab results** (#1258): a lab day's drawer (opened from the Timeline, Labs or a chart's point) has
   **PDF of this day's results**. Its form lists every lab drawn that day with a box for a history chart, the flagged
-  ones ticked; **Chart other labs too** adds labs not drawn that day by name; the charts span 6 months, 1 year, 2 years
-  (the default), 5 years or everything, always up to that day. The PDF has your name and birth date (About this
+  ones ticked; **Chart other labs too** adds labs not drawn that day by name; the charts span everything, 5 years, 2 years
+  (the default), 1 year or 6 months, always up to that day. The PDF has your name and birth date (About this
   person), the day, the lab and who ordered it where the records say; every result of that day, from every import,
   with its value and unit (in your units, the reported value beside a converted one), the range it's judged against
   (its report's, or one from settings, saying so) and its flag in words; and a chart per lab, its band stepping with

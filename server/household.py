@@ -116,7 +116,7 @@ def today_doses(meds, lines, doses, day, zone=None):
         for d in around:
             di = d.isoformat()
             sched += sorted(((f"{di}T{at}", {**(a or {}), "tz": r.get("tz")}) for r in mine
-                             for at, a in med_log.scheduled([r], d, m.get("stop"), m.get("gaps") or (), m.get("start"), m.get("ended"))), key=lambda x: x[0])
+                             for at, a in med_log.scheduled([r], d, m.get("stop"), m.get("gaps") or (), m.get("start"), m.get("ended"), m.get("ended_by"))), key=lambda x: x[0])
         theirs = [x for x in doses if x.get("med") == key and str(x.get("t") or "")[:10] in near]
         other = theirs
         if sched:
@@ -154,7 +154,7 @@ def _key(db, pid):
 
 
 def _meds(db, pid, rev, held=None):
-    """{key: {"name", "spans", "start", "stop", "ended", "gaps", "held", "unlisted", "change"}} of the medications the records page lists (none hidden). held:
+    """{key: {"name", "spans", "start", "stop", "ended", "ended_by", "gaps", "held", "unlisted", "change"}} of the medications the records page lists (none hidden). held:
     a dict the records read are left in, {"key": rev, "data"} (digest)."""
     from . import medications, records
     body = records.cached_body(pid, rev)
@@ -164,7 +164,7 @@ def _meds(db, pid, rev, held=None):
     out = {}
     for m in data.get("medications") or []:
         if isinstance(m, dict) and m.get("key"):
-            out[m["key"]] = {"name": m.get("name") or "", "start": m.get("start"), "stop": m.get("stop"), "ended": m.get("ended"),
+            out[m["key"]] = {"name": m.get("name") or "", "start": m.get("start"), "stop": m.get("stop"), "ended": m.get("ended"), "ended_by": m.get("ended_by"),
                              "spans": [{"from": x.get("from"), "to": x.get("to"), "open": bool(x.get("open")), "title": x.get("title") or "",
                                         **{k: x[k] for k in ("still", "until") if k in x}}
                                        for x in m.get("spans") or [] if isinstance(x, dict)],

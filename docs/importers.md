@@ -177,9 +177,10 @@ links. A document the export mentions but didn't include gets `"url": null` and 
  "txt": [["2026-03-02T08:30:00", "No growth"]]}
 ```
 
-`pts` are `[time, number, low, high, flag ("H", "L", "A" or ""), value as reported, optional source tag, optional
-edge]`, sorted by time; `n` is how many. Work the flag out with `common.report_flag(printed, value, low, high,
-comparator, edge)`, the one rule every importer uses (#817): "H" or "L" as printed; a flag the report prints without
+`pts` are `[time, number, low, high, flag ("H", "L", "A", twice where the report says critical, or ""), value as reported, optional source tag, optional
+edge]`, sorted by time; `n` is how many. Work the flag out with `common.kept_flag(printed, value, low, high,
+comparator, edge)`: `common.report_flag`, the one rule every importer uses (#817), with `"HH"`, `"LL"` or `"AA"` where
+the report says critical: "H" or "L" as printed; a flag the report prints without
 saying which way ("A", "AA", "Abnormal", "Critical", or a "Yes" in an "Abnormal" column, #835) placed by the range
 (`common.range_flag`), and kept as `"A"` where the range doesn't place it, a report's own flag first (#752); none
 printed (or "N", "Normal", "No"), the range's. `common.flag_code(printed)` gives the same flag as HL7's interpretation

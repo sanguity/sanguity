@@ -28,7 +28,7 @@ these and put them back to their defaults from the command line.
 
 Only the standard library, config and (lazily) net, which imports nothing else of the app: security.py reads
 HASH_PARALLEL as it's imported, so start() runs before it (server/__main__.py), and nothing here may import it first."""
-import ipaddress, json, math, os, re, signal, tempfile, threading, time, urllib.parse
+import ipaddress, json, os, re, signal, tempfile, threading, time, urllib.parse
 
 from . import config
 
@@ -104,9 +104,9 @@ def define(name, group, label, check, unit="", help="", kind="number", default=N
 
 def whole(lo, hi, what):
     def check(v):
-        if isinstance(v, str) and re.fullmatch(r"\s*\d+\s*", v):
+        if isinstance(v, str) and re.fullmatch(r"\s*\d{1,20}\s*", v):
             v = int(v)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= hi:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()) or not lo <= v <= hi:
             raise Refused(f"{what} must be a whole number from {lo:,} to {hi:,}.")
         return int(v)
     check.lo, check.hi = lo, hi
@@ -442,7 +442,7 @@ def data_file(what):
         if not v:
             return ""
         root = os.path.realpath(config.DATA_DIR)
-        full = os.path.realpath(os.path.join(root, v))
+        full = root if "\0" in v else os.path.realpath(os.path.join(root, v))   # (no file's name holds a null)
         if os.path.commonpath([root, full]) != root or full == root:
             raise Refused(f"{what} must be a file in the data folder ({config.DATA_DIR}), such as tls/cert.pem.")
         return os.path.relpath(full, root)
