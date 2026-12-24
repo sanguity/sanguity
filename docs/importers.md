@@ -599,6 +599,10 @@ recording at a time instead (`importers.in_child`), at most `importers.MAX_WAVE_
 transaction: the records (`origin` "upload", `format` your `NAME`) and their document links. An import from an upload
 adds to the profile's records and never replaces them.
 
+In the phone app the files come as spans of one open file (`handed.Handed`) to a reader of the app's own (`server/reader.py`),
+and what `parse()` returns comes back as JSON, so it must be plain values that JSON has. The app then checks it all again,
+your `NAME` and the kinds of records you bring among it: list those in `importers.BRINGS`.
+
 - A `{"type": "file", "url": "<path in the upload>"}` link is indexed to the stored, sealed copy of that file in the
   upload's folder, so the document still opens after the temporary copies are deleted.
 - An importer with `READS_SCAN = True` (`scan_labs`, a stored document read again for its lab results, #1672) is

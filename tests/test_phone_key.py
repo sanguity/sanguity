@@ -9,6 +9,8 @@ server/phone.py): the phone app keeps the key in the phone's secure storage and 
   what lies beside an empty or missing database, which no start replaces. A database from a newer version stops the
   start (Newer), unchanged.
 - Update: an older database is copied before it's brought up to date, the copy whole or not there, gone after 30 days.
+- Start: a clean-up that fails doesn't stop it, an index that doesn't match its table is made again and only then, and
+  nothing it changes counts as newer than the last backup. On a database that isn't sound nothing is deleted.
 
 Fictional data only.
 
@@ -93,6 +95,24 @@ def older(tmp):
         db.execute("INSERT INTO profiles(name, created) VALUES('Olive', 0)")   # fictional
 
 
+def unmatched(db, name="documents_profile"):
+    """An index made to hold none of its table's rows, which SQLite then finds fault with."""
+    (sql,), = db.execute("SELECT sql FROM sqlite_master WHERE name=?", (name,)).fetchall()
+    for where in (" WHERE 0", ""):
+        db.execute("PRAGMA writable_schema=ON")
+        db.execute("UPDATE sqlite_master SET sql=? WHERE name=?", (sql + where, name))
+        db.execute("PRAGMA writable_schema=RESET")
+        if where:
+            db.execute(f"REINDEX {name}")
+
+
+def faulty(db, table="profiles", column="name TEXT NOT NULL", rule="name<>'Olive'"):
+    """A fault that's no index's: a rule the table's own rows break."""
+    db.execute("PRAGMA writable_schema=ON")
+    db.execute("UPDATE sqlite_master SET sql=replace(sql, ?, ?) WHERE name=?", (column, f"{column} CHECK({rule})", table))
+    db.execute("PRAGMA writable_schema=RESET")
+
+
 def damaged(sealed):
     """A sealed field with its last bit turned."""
     raw = bytearray(base64.b64decode(sealed[len(crypto.FIELD):]))
@@ -124,6 +144,191 @@ class HandedOver(unittest.TestCase):
         with self.assertRaises(crypto.KeyError_) as e:
             crypto.keyring.load()
         self.assertEqual(str(e.exception), crypto.NOT_HANDED_SAID)
+
+    def test_uploads_are_cleared_though_one_cant_be_asked_about(self):   # which are nobody's; the rest needs no answer to that
+        tmp = folder("orphans-")
+        self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+        left = os.path.join(tmp, "profiles", "1", "uploads", "70")
+        os.makedirs(left)
+        broken = "from server import uploads\ndef broken(*a):\n    raise ValueError('made up')\nuploads.orphaned = broken"
+        self.assertEqual(start(tmp, first=broken), {"stopped": None})
+        self.assertFalse(os.path.exists(left))
+
+    def test_an_index_that_doesnt_match_its_table_is_put_right(self):   # by the next start
+        tmp = folder("index-")
+        self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+
+        def said(what="integrity_check"):
+            with opened(path(tmp)) as db:
+                return [r[0] for r in db.execute(f"PRAGMA {what}")]
+        with opened(path(tmp)) as db:
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) SELECT 'made-up', id, 'x', 'txt' FROM profiles")
+            unmatched(db)
+        self.assertIn("index documents_profile", " ".join(said()))
+        self.assertEqual(start(tmp), {"stopped": None})
+        self.assertEqual(said(), ["ok"])
+
+        def ran():   # what's asked of the database at path, by mend_indexes alone
+            heard, real = [], phone._opened
+            crypto.keyring.hand_over([A])
+
+            @contextlib.contextmanager
+            def listening(mode):
+                with real(mode) as db:
+                    db.set_trace_callback(heard.append)
+                    yield db
+            with mock.patch.object(config, "DB_PATH", path(tmp)), mock.patch.object(phone, "_opened", listening):   # weakened: listened to only
+                phone.mend_indexes()
+            return [x for x in heard if not x.startswith("PRAGMA")]
+        self.assertEqual(ran(), [])   # nothing's made again that needn't be
+        with opened(path(tmp)) as db:
+            unmatched(db)
+        self.assertEqual([x for x in ran() if x.startswith("REINDEX")], ['REINDEX "documents_profile"'])
+        with opened(path(tmp)) as db:   # nor is anything written to a database that's damaged in another way
+            unmatched(db)
+            db.executemany("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, 1, 'x', 'txt')", [(f"more {n}",) for n in range(150)])
+            unmatched(db)
+            faulty(db, "documents", "id TEXT PRIMARY KEY", "id<>'more 149'")   # its last row: which table comes first is SQLite's to say
+        self.assertNotIn("CHECK constraint failed in documents", said())   # it's past the hundred SQLite says unasked
+        self.assertIn("CHECK constraint failed in documents", said("integrity_check(1000)"))
+        self.assertEqual(ran(), [])
+
+    def cleared(self, *wrong, more=None, first="", keys=(A,)):
+        """What's left of a live profile's file and of one nobody's in each place a start clears, after a start on a phone whose
+        named indexes are wrong; and what SQLite says of its database then."""
+        tmp = folder("cleared-")
+        self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+        kept, places = os.path.join("1", "letter.txt"), [os.path.join("1", *p.split("/")) for p in (
+            "imported/9/x", "uploads/9/x", "journal/x.img", "insurance/x.img", "previews/9.json")] + [os.path.join(".deleting-1", "x")]
+        for p in (kept, *places[:-1]):
+            os.makedirs(os.path.dirname(os.path.join(tmp, "profiles", p)), exist_ok=True)
+            with open(os.path.join(tmp, "profiles", p), "wb") as f:
+                f.write(b"made up")
+        with opened(path(tmp)) as db:
+            db.executemany("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, 1, 'x', 'txt')", [(f"made-up {n}",) for n in range(1500)])
+            db.executemany("INSERT INTO journal(profile_id, body, created_name, created) VALUES(1, 'x', '', ?)", [(n,) for n in range(500)])
+            for name in wrong:
+                unmatched(db, name)
+            if more:
+                more(db)
+        said = start(tmp, keys, first=first)
+        self.assertEqual(said["stopped"], None, said)
+        with opened(path(tmp)) as db:
+            faults = [r[0] for r in db.execute("PRAGMA integrity_check(9999)")]
+        return os.path.exists(os.path.join(tmp, "profiles", kept)), [p for p in places if os.path.exists(os.path.join(tmp, "profiles", p))], faults
+
+    def test_a_wrong_index_never_costs_a_file(self):   # a profile it lacks would be taken for a deleted one, and its files deleted
+        rest = [os.path.join("1", *p.split("/")) for p in ("imported/9/x", "uploads/9/x", "journal/x.img", "insurance/x.img", "previews/9.json")]
+        self.assertEqual(self.cleared(), (True, [], ["ok"]))   # what's nobody's is cleared on a phone with nothing wrong
+        self.assertEqual(self.cleared("profiles_uid"), (True, [], ["ok"]))   # and once what's wrong is put right
+        with self.subTest("more faults than SQLite says unasked"):
+            self.assertEqual(self.cleared("documents_profile", "journal_profile", "profiles_uid"), (True, [], ["ok"]))
+
+        def packed(db):   # no page to spare in its file, as one the phone can't make larger has
+            while db.execute("PRAGMA freelist_count").fetchone()[0]:
+                db.execute("INSERT INTO journal(profile_id, body, created_name, created) VALUES(1, ?, '', 0)", ("x" * 3000,))
+        full = """
+real = phone._opened
+@contextlib.contextmanager
+def small(mode, path=None):   # a phone with no room: SQLite's own error, a real one
+    with real(mode, path) as db:
+        db.execute("PRAGMA max_page_count=1")
+        yield db
+phone._opened = small"""
+        with self.subTest("no room to make one again"):
+            alive, left, faults = self.cleared("documents_profile", "profiles_uid", more=packed, first="import contextlib" + full)
+            self.assertEqual((alive, left), (True, rest))
+            self.assertIn("wrong # of entries in index documents_profile", faults)
+        with self.subTest("another fault too"):
+            alive, left, faults = self.cleared("profiles_uid", more=faulty)
+            self.assertEqual((alive, left), (True, rest))
+            self.assertIn("wrong # of entries in index profiles_uid", faults)   # nothing was written to it
+        with self.subTest("the check itself fails"):
+            broken = "def broken(*a, **k):\n    raise OSError(5, 'made up')\nphone._opened = broken"
+            self.assertEqual(self.cleared(first="import contextlib\nfrom server import phone_backup\n"
+                                          "phone.copy_before_update = phone.check_install = lambda: None\n" + broken)[:2], (True, rest))
+
+    def test_a_wrong_index_never_costs_a_marker_or_an_imports_watch_data(self):   # which go with the access, or the import, it lacks
+        for sound in (True, False):   # put right first, and with another fault, so that nothing is
+            tmp = folder("lost-")
+            self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+            watch = os.path.join(tmp, "profiles", "1", "watch", "imports", "5.json")
+            os.makedirs(os.path.dirname(watch))
+            with open(watch, "w") as f:
+                f.write('{"metrics": []}')
+            with opened(path(tmp)) as db:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) SELECT id, 1, 'owner' FROM users")
+                db.execute("INSERT INTO news_seen(user_id, profile_id, import_id, at) SELECT id, 1, 5, 0 FROM users")
+                db.execute("INSERT INTO imports(id, profile_id, at, origin, format) VALUES(5, 1, 0, 'upload', 'x')")
+                unmatched(db, "imports_profile")
+                key, other = "sqlite_autoindex_memberships_1", "sqlite_autoindex_latest_seen_1"   # empty, and of the same columns
+                roots = dict(db.execute("SELECT name, rootpage FROM sqlite_master WHERE name IN (?, ?)", (key, other)))
+                db.execute("PRAGMA writable_schema=ON")
+                db.executemany("UPDATE sqlite_master SET rootpage=? WHERE name=?", [(roots[other], key), (roots[key], other)])
+                db.execute("PRAGMA writable_schema=RESET")
+                if not sound:
+                    faulty(db)
+            with opened(path(tmp)) as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM memberships WHERE user_id=1 AND profile_id=1").fetchone())
+            self.assertEqual(start(tmp), {"stopped": None})
+            with self.subTest(sound=sound), opened(path(tmp)) as db:
+                self.assertEqual(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], sound)
+                self.assertEqual((db.execute("SELECT COUNT(*) FROM news_seen").fetchone()[0], os.path.exists(watch)), (1, True))
+
+    def test_an_index_that_cant_be_made_again_stops_no_other(self):
+        def alike(db):   # two profiles of one uid, which only a wrong index lets in
+            db.execute("INSERT INTO profiles(name, created) VALUES('Ben', 0)")
+            db.execute("DROP INDEX profiles_uid")
+            db.execute("UPDATE profiles SET uid='made up'")
+            db.execute("CREATE UNIQUE INDEX profiles_uid ON profiles(uid) WHERE 0")
+            db.execute("PRAGMA writable_schema=ON")
+            db.execute("UPDATE sqlite_master SET sql='CREATE UNIQUE INDEX profiles_uid ON profiles(uid)' WHERE name='profiles_uid'")
+            db.execute("PRAGMA writable_schema=RESET")
+            unmatched(db, "uploads_profile")
+            db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(1, 0, 'discarded')")
+        alive, left, faults = self.cleared("documents_profile", "series_profile", more=alike)
+        self.assertEqual((alive, len(left)), (True, 5))
+        self.assertTrue(faults)
+        self.assertEqual({f.split()[-1] for f in faults}, {"profiles_uid"})
+
+    def test_another_key_mends_nothing(self):   # it stops the start with every file as it was
+        tmp = folder("other-index-")
+        self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+        with opened(path(tmp)) as db:
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('made-up', 1, 'x', 'txt')")
+            unmatched(db)
+        before = mode.files(tmp)
+        self.assertEqual(start(tmp, [B])["stopped"], "NoKey")
+        self.assertEqual(mode.files(tmp), before)
+
+    def test_a_start_is_nothing_newer_than_the_last_backup(self):   # not even one that brings the records up to date
+        note = """
+from server import phone_backup as pb
+with phone._opened("rw") as db:
+    db.execute("INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+               (pb.SAVED_META, json.dumps(dict(at=0, revs=pb._revs(db), held=pb._held(db)))))
+    db.commit()
+"""
+        ask = "from server import phone_backup as pb; assert pb.status(db)['ask'] is {}, pb.status(db)"
+        add = "with phone._opened('rw') as db:\n    db.execute(\"UPDATE profiles SET name='Robin'\")\n    db.commit()\n"
+        tmp = folder("newer-")
+        older(tmp)
+        with opened(path(tmp)) as db:
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) SELECT 'made-up', id, ?, 'txt' FROM profiles", (os.path.join(tmp, "x"),))
+        named = "db.execute(\"DELETE FROM meta WHERE k='phone.saved'\"); "
+        with opened(path(tmp)) as db:
+            document = db.execute("SELECT * FROM documents").fetchall()
+            db.execute("DELETE FROM documents")
+        for _ in range(2):   # nor does a start write anything that makes a profile with a name alone one with records
+            self.assertEqual(start(tmp, then=named + ask.format(False)), {"stopped": None})
+        with opened(path(tmp)) as db:
+            db.executemany(f"INSERT INTO documents VALUES({', '.join('?' * len(document[0]))})", document)
+        for first, asks in ((note, False), ("", False), (add, True), ("", True), (note, False)):
+            self.assertEqual(start(tmp, first=first, then=ask.format(asks)), {"stopped": None}, (first, asks))
+        shutil.copytree(tmp, tmp + "-moved")   # an iPhone's app update: the paths kept in the database change
+        self.assertEqual(start(tmp + "-moved", then=ask.format(False)), {"stopped": None})
+        with opened(path(tmp + "-moved")) as db, opened(path(tmp)) as was:
+            self.assertNotEqual(*(x.execute("SELECT path FROM documents").fetchone() for x in (db, was)))
 
     def test_a_key_file_is_not_read_in_phone_mode(self):
         tmp = mode.in_folder("sanguity-phone-keyfile-")

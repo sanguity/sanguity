@@ -77,11 +77,12 @@ class Inside:
         self.app, self.mark = app, mark
 
     def __call__(self, method, path, body=None, headers=None):
+        path, _, query = path.partition("?")
         sent, data = [], b"" if body is None else json.dumps(body).encode()
         heads = {"host": "localhost", "x-sanguity": "1", "content-type": "application/json",
                  "content-length": str(len(data)), **(headers or {})}
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "http", "method": method,
-                 "path": path, "raw_path": path.encode(), "root_path": "", "query_string": b"", "client": None,
+                 "path": path, "raw_path": path.encode(), "root_path": "", "query_string": query.encode(), "client": None,
                  "server": None, "headers": [(k.lower().encode(), v.encode()) for k, v in heads.items()],
                  rp.LISTENER: self.mark}
         parts = [{"type": "http.request", "body": data, "more_body": False}]
@@ -186,7 +187,9 @@ class Routes(unittest.TestCase):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
                          {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
                           ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
-                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password")})
+                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"), ("GET", "/api/phone/reminders"),
+                          ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
+                          ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
@@ -397,7 +400,8 @@ class Start(unittest.TestCase):   # each in a process of its own, with a data fo
 
     def test_a_clean_up_that_fails_stops_a_server_but_not_a_phone(self):
         names = ("prof.sweep_imported", "cycle_tracking.restored", "uploads.cleanup", "export.strip_all", "cycle_tracking.strip_old",
-                 "jobs.recover", "jobs.sweep_waiting", "journal_photos.sweep_all", "insurance.sweep_all")
+                 "jobs.recover", "jobs.sweep_waiting", "journal_photos.sweep_all", "insurance.sweep_all", "prof.sweep",
+                 "cycle_tracking.forget_done", "uploads.orphaned", "uploads.sweep_plain")
         script = (f"import asyncio, io, json, logging, sys; sys.path.insert(0, {ROOT!r})\nfrom unittest import mock\n"
                   "from server import config, crypto, cycle_tracking, export, insurance, jobs, journal_photos, main, profiles as prof, uploads\n"
                   f"if config.PHONE:\n    crypto.keyring.hand_over([{KEY!r}])\n"

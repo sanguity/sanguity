@@ -30,6 +30,8 @@ as DTSTART;TZID=<zone> with a VTIMEZONE made from this server's time zone databa
 expands a recurrence in its DTSTART's local time (3.3.10) and requires a VTIMEZONE for every TZID used (3.6.5); UNTIL
 is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives floating local times instead
 (3.3.5, form #1), with a floating UNTIL, which calendar apps show as written.
+On a phone (phone mode) the phone app's Today and reminders take the times as the phone's own clock, whatever a line's zone
+(phone_reminders.py).
 """
 import json, re
 from datetime import date, datetime, time as Time, timedelta, timezone

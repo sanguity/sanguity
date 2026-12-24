@@ -773,7 +773,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone
     like any made here), the journal with its photos, the medication log and reminders. Call inside the transaction
-    that loads the records. photo(file): the bytes of a photo the zip names ("journal/photos/<id>.jpg"), or None;
+    that loads the records. photo(file): the bytes of a photo the zip names ("journal/photos/<id>.jpg"), or None (in
+    phone mode a journal_photos.Taken);
     written: a list the photos' file names are added to as they're written, so a caller whose transaction fails
     removes them (photo_files). Each keeps who made it and when, by name: their accounts are on the other install.
 
@@ -893,12 +894,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             if raw is None:
                 n["photos_missing"] += 1
                 continue
-            if len(raw) > journal_photos.max_bytes():
-                raise ValueError(f"A photo in the export's journal ({ph['file']}) is larger than this server keeps.")
-            try:
-                clean, kind, _ = journal_photos.strip(raw)   # checked as a picture, its metadata out (again)
-            except journal_photos.PhotoError as e:
-                raise ValueError(f"A photo in the export's journal ({ph['file']}) can't be kept: {e}") from None
+            clean, kind = journal_photos.from_export(raw, f"A photo in the export's journal ({ph['file']})")   # its metadata out (again)
             alt = " ".join(bidi.strip(ph["alt"]).split())[:journal_photos.ALT_MAX] if isinstance(ph.get("alt"), str) else ""   # (#1818)
             os.makedirs(journal_photos.folder(pid), mode=0o700, exist_ok=True)
             file = secrets.token_hex(16) + ".img"
@@ -1102,6 +1098,17 @@ def _here(made, at, by):
     if at is None or not made.get((at, by or "")):
         return None
     return made[(at, by or "")].pop(0)
+
+
+def photos_named(data):
+    """The files an export's data.json names as photos restore() puts back, the journal's and then the cards', each once."""
+    def of(key, names):
+        for x in data.get(key) if isinstance(data.get(key), list) else ():
+            if isinstance(x, dict):
+                yield from (n for n in names(x) if isinstance(n, str))
+    found = [*of("journal", lambda x: [p.get("file") for p in x.get("photos") or [] if isinstance(p, dict)] if isinstance(x.get("photos"), list) else []),
+             *of("insurance", lambda x: [x.get(s) for s in insurance.SIDES])]
+    return list(dict.fromkeys(found))
 
 
 @contextlib.contextmanager

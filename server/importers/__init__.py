@@ -28,7 +28,7 @@ Standard library only here, so build.py can import common.py through this packag
 """
 import collections, importlib, logging, math, os, pkgutil, re, sys, posixpath
 
-from .common import Unreadable
+from .common import load_json, Unreadable
 
 log = logging.getLogger("sanguity.importers")
 
@@ -283,6 +283,30 @@ def check(out, files=None, imports=False):
             if isinstance(x, dict):
                 key_ok(f"{k} {i}", x, seen)
     return p
+
+
+# (phone mode) What each importer's records may hold beside events, details, labs and costs, and the kinds of its events
+# (None: any). An answer from the phone app's reader that names an importer holds nothing else (beyond): a file that took
+# the reader over can't pass off records its own kind never has. Sanguity's own brings all there is, checked by
+# export.check_parts as it's shown and as it's saved.
+_CHART = {"source", "upcoming", "problems", "milestones", "clinicWeights", "outOfPocket", "familyHistory"}
+_LABS = {"lab", "labitem"}
+BRINGS = {
+    "apple-health": (_CHART | {"watch"}, None), "fhir": (_CHART | {"watch"}, None), "ccda": (_CHART, None),
+    "carespace": (_CHART, None), "epic-mychart": (_CHART, None),
+    "csv": (set(), _LABS), "pdf-labs": (set(), _LABS | {"document"}), "scan-labs": (set(), _LABS),
+    **{n: (set(), {"claim", "rx"}) for n in ("bcbs", "claims-csv", "uhc")},
+    **{n: ({"outOfPocket"}, set()) for n in ("payments-csv", "payments-firefly", "payments-ofx", "payments-qif")},
+}
+
+
+def beyond(name, data):
+    """Whether data (check()'s shape) holds what the importer called name never brings (BRINGS)."""
+    if name == "sanguity":
+        return False
+    keys, kinds = BRINGS.get(name, (set(), set()))
+    return bool(set(data) - set(REQUIRED_KEYS) - keys) or kinds is not None and (
+        any(e["k"] not in kinds for e in data["events"]) or "outOfPocket" in keys and bool(data["labs"] or data["costs"]))
 
 
 # ------------------------------------------------------------------ what was chosen and not read (#1671)
@@ -773,35 +797,72 @@ def _waves_apart(send, data):
         send((_WAVE, k, ecg.pack(w)))
 
 
+def as_text(send, target, args):
+    """In the phone app's reader: read or parse_with (target), its records' details under their events' ids as text, as
+    JSON has them and as they're kept."""
+    out = getattr(sys.modules[__name__], target.split(":")[1])(send, *args)
+    data = out.get("data") if isinstance(out, dict) else None
+    if isinstance(data, dict) and isinstance(data.get("details"), dict):
+        data["details"] = {str(k): d for k, d in data["details"].items()}
+    return out
+
+
+def whole_json(send, file, rel):
+    """In the phone app's reader: a JSON file of an upload, read whole (load_json)."""
+    return load_json(file, rel)
+
+
 def in_child(target, *args, found=None):
     """sandbox.run of read or parse_with, as the server reads an upload or a pull: found(NAME) as read finds its
     importer, and each ECG recording's samples it sent apart (_waves_apart) put back in its watch summary's
     "ecg_waves", in the order they were in, packed (ecg.as_text; ecg.waveform reads one). Refused (sandbox.Refused)
-    past MAX_WAVE_SAMPLES or MAX_WAVE_BYTES."""
-    from .. import ecg, sandbox
+    past MAX_WAVE_SAMPLES or MAX_WAVE_BYTES. In phone mode, through the phone app's reader (as_text), whose recordings are
+    checked to be ones (ecg.sound), and refused where they come any other way."""
+    from .. import config, ecg, sandbox
     waves, counted = {}, [0, 0]   # samples, packed bytes
 
     def heard(message):
-        if isinstance(message, tuple) and len(message) == 3 and message[0] == _WAVE:
+        if isinstance(message, (tuple, list)) and len(message) == 3 and message[0] == _WAVE:
             raw = message[2] if isinstance(message[2], bytes) else None
             counted[1] += len(raw or b"")
             if raw is None or counted[1] > MAX_WAVE_BYTES:
                 raise sandbox.Refused()
-            try:   # unpacked only to check it and count its samples, then let go (#1186)
-                w = ecg.unpack(raw)
-            except (OSError, EOFError, ValueError):
-                w = None
-            if w is None:
-                raise sandbox.Refused()
-            counted[0] += len(w["samples"])
-            del w
+            if config.PHONE:
+                n = ecg.sound(message[1], raw) if isinstance(message[1], str) and message[1] not in waves else None
+                if n is None:
+                    raise sandbox.Refused()
+                counted[0] += n
+            else:
+                try:   # unpacked only to check it and count its samples, then let go (#1186)
+                    w = ecg.unpack(raw)
+                except (OSError, EOFError, ValueError):
+                    w = None
+                if w is None:
+                    raise sandbox.Refused()
+                counted[0] += len(w["samples"])
+                del w
             if counted[0] > MAX_WAVE_SAMPLES:
                 raise sandbox.Refused()
             waves[message[1]] = ecg.as_text(raw)
         elif found:
             found(message)
-    out = sandbox.run(target, *args, on_message=heard)
+    if config.PHONE:
+        out = sandbox.run("server.importers:as_text", target, args, on_message=heard, most=sandbox.MAX_RESULT + MAX_WAVE_BYTES)
+    else:
+        out = sandbox.run(target, *args, on_message=heard)
+    if config.PHONE and not _apart(out):
+        raise sandbox.Refused()
     watch = ((out or {}).get("data") or {}).get("watch") if isinstance(out, dict) else None
     if waves and isinstance(watch, dict) and watch.get("ecg_waves") == {}:
         watch["ecg_waves"] = dict(reversed(waves.items()))   # sent last first (popitem)
     return out
+
+
+def _apart(out):
+    """(phone mode) Whether a reader's answer has read's shape as far as its recordings: none in it, as they come apart."""
+    if out is None:
+        return True
+    data = out.get("data") if isinstance(out, dict) else 0
+    watch = data.get("watch") if isinstance(data, dict) else None
+    return (data is None or isinstance(data, dict)) and (
+        watch is None or isinstance(watch, dict) and watch.get("ecg_waves", {}) == {})

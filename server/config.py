@@ -310,9 +310,10 @@ var("HASH_PARALLEL", 2, about="password hashes run at once (64 MiB each); more w
 var("ACTIVITY_DAYS", 365, about="how long the activity log keeps entries")
 # uploads from the import page (uploads.py). A file is one the browser sent or one unpacked from a zip; an upload's
 # total counts what it holds after unpacking. nginx.conf caps one file sent at 4 GB too: raise both to go higher.
-var("UPLOAD_MAX_FILE_MB", 4096)
-var("UPLOAD_MAX_TOTAL_MB", 16384)
-var("UPLOAD_MAX_FILES", 20000)
+# A phone starts with less: its room and its reader's time are smaller.
+var("UPLOAD_MAX_FILE_MB", 500 if PHONE else 4096)
+var("UPLOAD_MAX_TOTAL_MB", 2000 if PHONE else 16384)
+var("UPLOAD_MAX_FILES", 5000 if PHONE else 20000)
 var("UPLOAD_MAX_ZIP_RATIO", 200, about="a file unpacked from a zip may be at most this many times its compressed size "
                                        "(a zip bomb is thousands)")
 var("JOURNAL_PHOTO_MAX_MB", 20, about="a photo attached to a journal entry (#161, journal_photos.py); nginx.conf caps "
