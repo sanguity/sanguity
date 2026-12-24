@@ -287,7 +287,7 @@ def sound(key, raw):
     def number(v):
         return type(v) in (int, float) and math.isfinite(v)
 
-    if w is None or not file_name(key) or w.get("key") != key or not isinstance(w.get("lead", ""), str) \
+    if w is None or not file_name(key) or w.get("key") != key or not isinstance(w.get("lead") or "", str) \
             or not (w.get("rate") is None or number(w["rate"])) or w.get("unit") != "µV" \
             or len(w["samples"]) > MAX_SAMPLES or not all(map(number, w["samples"])):
         return None

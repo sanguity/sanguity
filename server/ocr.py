@@ -497,7 +497,8 @@ def pdf_count(data, seconds=60):
     """A PDF's page count from the reader child's first line, or "encrypted", "unreadable" or "nopypdf" as it says;
     "unreadable" too when it says nothing in time. The child is stopped after that line: no page is read or rendered
     (documents 2, #1400: an added PDF is checked in a process of its own, as one read here is). In phone mode the phone
-    app's reader counts them (counting): sandbox.NoReader or Stopped when it couldn't, never "unreadable" for that."""
+    app's reader counts them (counting): a ValueError in its words when it couldn't read the file, or didn't start or was
+    stopped (sandbox.NoReader, Stopped), never "unreadable" for those."""
     if config.PHONE:
         return _counted_apart(data, seconds)
     pages = _pdf_pages(data, time.monotonic() + seconds)

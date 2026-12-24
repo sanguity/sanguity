@@ -37,6 +37,7 @@ STOPPED_SAID = "You stopped it."
 reader = None
 START_SECONDS = 30           # how long a reader may take to say that it's up
 MOST_WORDS = 64 * 1024       # the longest a refusal's words, or where it crashed, may be, in bytes
+MOST_SAID = 4000             # ... and the most of a reader's words that's shown, in characters (told)
 SLICE, SLICE_MOST = 1, 2     # seconds: a wait on the reader is this long, and counted as at most that (_Answer)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRELOAD = []                 # (folder, module) the child imports first, calling its install() (the tests' importers)
@@ -159,10 +160,10 @@ except BaseException as e:
 def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESULT):
     """The function named by target ("package.module:name"), called as fn(send, *args) in a child process: what it
     returns, or the ValueError it raised (its message), here. send(message) calls on_message(message) here, in the
-    caller's thread, while fn goes on. In phone mode through `reader`, which has a memory limit of its own: fn's bytes come
-    as they are, `most` is the most bytes its messages may take in all, and NoReader and Stopped are raised too. Raises Refused when it needs more than `memory` bytes (MEMORY) or `seconds`
+    caller's thread, while fn goes on. Raises Refused when it needs more than `memory` bytes (MEMORY) or `seconds`
     (SECONDS), or the child dies, and Crashed for any other exception. args go to it pickled; what comes back is plain
-    values only."""
+    values only. In phone mode through `reader`, which has a memory limit of its own: fn's bytes come as they are,
+    `most` is the most bytes its messages may take in all, and NoReader and Stopped are raised too."""
     seconds, memory = seconds or SECONDS, memory or MEMORY
     if config.PHONE:
         return _by_reader(target, args, on_message or (lambda message: None), seconds, most)
@@ -346,15 +347,15 @@ class _Answer:
                 return True
 
     def _bytes(self, n, limit):
-        """The next n bytes, or None if they don't come: the pipe ended first, or the time is up."""
-        out, got = [], 0
-        while got < n:
-            piece = os.read(self.pipe, min(n - got, 1 << 20)) if self._wait(limit) else b""
+        """The next n bytes, or None if they don't come: the pipe ended first, or the time is up. Kept in one piece, so
+        they take their own size however small the parts they come in are."""
+        out = bytearray()
+        while len(out) < n:
+            piece = os.read(self.pipe, min(n - len(out), 1 << 20)) if self._wait(limit) else b""
             if not piece:
                 return None
-            out.append(piece)
-            got += len(piece)
-        return b"".join(out)
+            out += piece
+        return out
 
     def _next(self, limit, longest):
         """(kind, body) of the next frame; Refused for one of a kind that isn't in longest ({kind: its body's most
@@ -381,7 +382,7 @@ class _Answer:
                        frames.RESULT: MAX_RESULT, frames.WORDS: MOST_WORDS, frames.CRASHED: MOST_WORDS}
             kind, body = self._next(seconds, longest)   # (its "refused", and anything unknown, is refused there)
             if kind == frames.PIECE:
-                value = body
+                value = bytes(body)
             else:
                 try:
                     value = frames.decode(body)
@@ -395,13 +396,18 @@ class _Answer:
                 continue
             if not isinstance(value, str):
                 raise Refused()
-            raise ValueError(mended(value)) if kind == frames.WORDS else Crashed(_places(value))
+            raise ValueError(told(value)) if kind == frames.WORDS else Crashed(_places(value))
 
 
-def mended(text):
-    """text, a lone surrogate in it U+FFFD (crypto.utf8): what's kept of it is encrypted as UTF-8."""
-    from .crypto import utf8
-    return utf8(text).decode("utf-8")
+_CONTROLS = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")   # all but a line break
+
+
+def told(text):
+    """A reader's words as they may be shown: without control characters and direction controls (bidi.strip), a tab a
+    space, at most MOST_SAID characters, a lone surrogate U+FFFD (what's kept of them is encrypted as UTF-8)."""
+    from .bidi import strip
+    from .crypto import mended
+    return strip(_CONTROLS.sub("", mended(text).replace("\t", " ")))[:MOST_SAID]
 
 
 _PLACE = re.compile(r'File "[^"\n]*?(server/(?:importers/(?:pdf_layouts/)?)?[a-z0-9_]+)\.py", line ([0-9]{1,5}),')

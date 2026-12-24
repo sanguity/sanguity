@@ -59,7 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -262,7 +262,7 @@ def _after_anyway(fn):
 
 def _explain(e, stage):
     if isinstance(e, (Failed, ValueError)):   # ValueError: an importer's own plain-language reason (the contract)
-        msg = str(e).strip() or "These files couldn't be read."
+        msg = (sandbox.told(str(e)) if config.PHONE else str(e)).strip() or "These files couldn't be read."   # (may be its reader's)
     elif stage == "saving":
         msg = "The records were read but couldn't be saved."
     else:
@@ -723,7 +723,7 @@ def _save(db, j):
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
     from . import cycle_tracking
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
-    with export.photo_files(pid) as written, dbm.transaction(db):
+    with _photos(db, pid, upload_id, names, data) as taken, export.photo_files(pid) as written, dbm.transaction(db):
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
         dups = preview.keep(data, preview.find(db, pid, name, data), keep)
@@ -754,6 +754,8 @@ def _save(db, j):
         who = db.execute("SELECT id, username FROM users WHERE id=?", (who_id,)).fetchone() if who_id else None
 
         def photo(rel):   # a journal photo an export names (#589): its sealed copy in the upload
+            if taken:
+                return taken(rel)
             p = stored(rel)
             return crypto.read_file(p) if p else None
 
@@ -803,7 +805,8 @@ def _save(db, j):
                 if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
                     _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
         if not cancelled:
-            if own_rels and not _used_elsewhere(db, upload_id, jid):   # (visit-prep 8) read: out of the upload as it's saved,
+            # (phone mode: one its reader couldn't read stays in the upload, where it isn't exported either)
+            if own_rels and not (config.PHONE and own_unread) and not _used_elsewhere(db, upload_id, jid):   # (visit-prep 8) read: out of the upload as it's saved,
                 with contextlib.suppress(uploads.UploadError):          # never read again nor in anyone's Export everything
                     uploads.take_out(db, pid, upload_id, own_rels)
             iid = None
@@ -917,6 +920,10 @@ def _remember_choice(db, pid, mod, applied, uid):
 
 ONLY_ME_ALL = ("Your own Only me questions and notes in this export couldn't be read, so they weren't put back. "
                "Everything else in it was imported as shown.")
+# (phone mode) the same, as its reader may do better another time; ONLY_ME_REST only where something was imported
+ONLY_ME_AGAIN = ("Your own Only me questions and notes in this export couldn't be read, so they weren't put back. "
+                 "Adding this export again tries once more.")
+ONLY_ME_REST = " Everything else in it was imported as shown."
 ONLY_ME_SOME = "Some of your own Only me questions and notes in this export couldn't be read, so they weren't put back."
 ONLY_ME_ROOM = ("{n:,} of your own Only me questions and notes in this export weren't put back: a profile keeps at most "
                 "{most:,} questions and notes for visits.")
@@ -928,7 +935,8 @@ def _prep_own(db, pid, upload_id, importer):
     prep/only-me.json beside the data.json Sanguity's importer read, in an export found by its README.txt
     (export.exports_in). Read as every uploaded JSON is (fix round 1, I3, #1186): a decrypted copy in a private
     temporary folder, refused before it's parsed when it would take more memory than JSON_MEMORY (common.load_json),
-    the copy removed after. Never read into a review (preview). Whose they are is _prep_owner's."""
+    the copy removed after. Never read into a review (preview). Whose they are is _prep_owner's. In phone mode the phone
+    app's reader reads it, and none, or one that was stopped, ends the save (sandbox.NoReader, Stopped)."""
     if importer != "sanguity" or upload_id is None:
         return None, [], False
     from .importers import common
@@ -947,8 +955,20 @@ def _prep_own(db, pid, upload_id, importer):
                 for piece in crypto.iter_file(files[rel]):
                     f.write(piece)
             return common.load_json(plain, export.ONLY_ME), [rel], False
+    except (sandbox.NoReader, sandbox.Stopped):   # (ValueErrors too, but nothing to do with the file)
+        raise
     except (OSError, ValueError, RecursionError, crypto.KeyError_, sandbox.Crashed):   # (TooLarge, JSONDecodeError,
         return None, [rel], True   # UnicodeDecodeError among them; RecursionError: nested past what json.load reads, re-review N3)
+
+
+def _photos(db, pid, upload_id, names, data):
+    """(phone mode) journal_photos.taken of the photos an uploaded export brings, for _save, before its write lock; None in
+    its place otherwise."""
+    if not config.PHONE:
+        return contextlib.nullcontext()
+    named = export.photos_named(data)
+    here = {rel: p for uid, rel, p in uploads.stored_files(db, pid) if uid == upload_id and rel in names} if named else {}
+    return journal_photos.taken({rel: here[rel] for rel in named if rel in here and os.path.isfile(here[rel])})
 
 
 def _only_me_rel(importer, files, head):
@@ -1193,10 +1213,12 @@ def _sources_read(scan, pages, lines=None):
 
 def _without(warnings, built):
     """The read's warnings without the build's (each once): what stays the same whatever is decided."""
-    rest = list(warnings)
-    for w in built:
-        if w in rest:
-            rest.remove(w)
+    rest, gone = [], collections.Counter(built)
+    for w in warnings:
+        if gone[w]:
+            gone[w] -= 1
+        else:
+            rest.append(w)
     return rest
 
 
@@ -1958,6 +1980,41 @@ def _may_choose(name):
     return bool(getattr(registry.get(name), "CHOOSES", None)) if name else any(getattr(m, "CHOOSES", None) for m in registry.importers())
 
 
+# (phone mode) what an OFX file that starts with a tag has first, after an XML declaration and comments
+_OFX_FIRST = re.compile(r"(?:\s|<\?xml[^>]*>|<!--(?:(?!-->).)*-->)*<(?:\?OFX|OFX>)", re.S)
+
+
+def _bank_file(rel, head):
+    """(phone mode) Whether a file's first bytes are a bank file's, whatever its name: OFX or QIF as their importers tell
+    one (_ofx.kind, payments_qif._header), and not another kind of file that only mentions it."""
+    from .importers import _ofx, payments_qif
+    text = head.decode("utf-16" if head.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig", "replace").lstrip()
+    if payments_qif._header(text.splitlines()[0] if text else ""):
+        return True
+    return _ofx.kind(rel, head) is not None and not text.startswith(("{", "[")) \
+        and (not text.startswith("<") or _OFX_FIRST.match(text) is not None)
+
+
+def _brings_payments(files):
+    """(phone mode) Whether an upload may hold a payments file, for what's known of payments to go to the phone app's
+    reader with it: one of its files has a payments file's ending (_payments.ENDINGS), or is a bank's by its first 1,024
+    bytes. Never a PDF, a picture or a zip by those bytes, nor a file of an export of Sanguity's."""
+    ours = [posixpath.join(base, "") for base in export.exports_in(files, lambda rel: _plain_head(files[rel]))]
+    for rel, path in files.items():
+        if any(rel.startswith(base) for base in ours):
+            continue
+        try:
+            with handed.opened(path) as f:
+                head = f.read(1024)
+        except OSError:
+            continue
+        if doc_add.kind_of(head) or head.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+            continue
+        if rel.lower().endswith(_payments.ENDINGS) or _bank_file(rel, head):
+            return True
+    return False
+
+
 def _account_key(db, pid):
     """(#1164) The key a payments file's accounts are looked up by (payments_ofx.lookup): the profile's own, derived
     from the pepper as records._key_secret's is, so an account has one lookup in every upload of the profile and
@@ -2017,14 +2074,16 @@ def _check_sniffed(raw, files):
     return out
 
 
+MOST_NOTES = 10_000   # (phone mode) warnings, or files not read, in one answer: far over what an importer says of an upload
 MADE_UP = "What came back from reading these files isn't something Sanguity can use, so nothing was read."
 
 
 def _check_answer(out, name, found, files, cycle, scan, choose):
     """(phone mode) What the phone app's reader says it read (importers.read's answer), before anything of it is used or
     shown: Failed unless each part has its shape, it's from one importer, the one it said it picked and any that was asked
-    for, and its records pass importers.check here and are of kinds that importer brings (importers.beyond). Cycle records
-    nobody asked for are taken out. What the columns, a scan and a remembered map say is checked by _read, as a server's is."""
+    for, and its records pass importers.check here, are of kinds that importer brings (importers.beyond) and have
+    details of the shape the app reads. Its words are kept as sandbox.told has them.
+    Cycle records nobody asked for are taken out. What the columns, a scan and a remembered map say is checked by _read, as a server's is."""
     def words(v, most=None):
         return isinstance(v, list) and all(isinstance(x, str) for x in v) and (most is None or len(v) <= most)
 
@@ -2035,17 +2094,24 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
     sure(isinstance(out, dict) and isinstance(out.get("importer"), str))
     mod = registry.get(out["importer"])
     sure(mod is not None and found == [mod.NAME] and name in (None, "", mod.NAME))
-    sure(scan == bool(getattr(mod, "READS_SCAN", False)) and words(out.get("problems"), 10)
-         and sum(map(len, out["problems"])) <= sandbox.MOST_WORDS)
+    sure(scan == bool(getattr(mod, "READS_SCAN", False)) and words(out.get("problems"), 10))
+    out["problems"] = [sandbox.told(p) for p in out["problems"]]
+    if mod.NAME == "sanguity":
+        sure(mod._data_file(files))
     if out.get("columns") is not None or out["problems"]:
         return
     known, warnings = {m.NAME for m in registry.importers()}, out.get("warnings")
     sure(isinstance(out.get("data"), dict) and words(warnings) and words(out.get("tied")) and set(out["tied"]) <= known)
+    sure(len(out["tied"]) <= len(known) and len(warnings) <= MOST_NOTES)
     sure(isinstance(out.get("cycle"), bool) and not (out["cycle"] and not (cycle and getattr(mod, "READS_CYCLE", False))))
-    sure(all(isinstance(out.get(k) or [], list) for k in ("unread", "unchecked", "check")))
+    sure(all(isinstance(out.get(k) or [], list) and len(out.get(k) or []) <= MOST_NOTES for k in ("unread", "unchecked", "check")))
+    sure(words(out.get("check") or []) and words(out.get("unchecked") or []))
+    out["warnings"], out["check"] = ([sandbox.told(w) for w in x or []] for x in (warnings, out.get("check")))
+    out["unread"] = [[sandbox.told(y) if isinstance(y, str) else y for y in x] if isinstance(x, list) else x for x in out.get("unread") or []]
     try:
         problems = registry.check({"data": out["data"], "warnings": warnings}, files, getattr(mod, "IMPORTS", False))
         sure(problems or not registry.beyond(mod.NAME, out["data"]))
+        sure(problems or all(d is None or isinstance(d, dict) and isinstance(d.get("type", ""), str) for d in out["data"]["details"].values()))
     except (TypeError, AttributeError):   # shapes check() never meets, as an importer's own code makes none
         raise Failed(MADE_UP) from None
     if problems:
@@ -2086,8 +2152,11 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     mark = mark if mark and mark[0] else None
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
     reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
-    choose = (options or {}).get("choose") or _remembered(db, pid)   # (#1164) the review's reread, or what was chosen last
     may = _may_choose(name)
+    if config.PHONE:   # its reader gets these only with a file that may be one of payments
+        may = may and _brings_payments(files)
+    choose = (options or {}).get("choose") or (_remembered(db, pid) if may or not config.PHONE else {})   # (#1164) the review's
+    # reread, or what was chosen last
     opt_cols = (options or {}).get("columns")
     match_again = bool((options or {}).get("match_again"))
     saved_maps = csvmap.all_for_profile(db, pid) if (pid and not name and not match_again and not opt_cols) else []
@@ -2181,6 +2250,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         if len(verified) == len(out["csv_map_used"]):
             map_used = verified
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
+    said = {w for w in warnings if isinstance(w, str)}
     extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
              "reported": reported_as, "read_warnings": read_warnings,
              "csv_columns": opt_cols or None, "csv_map_used": map_used,
@@ -2188,7 +2258,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                         and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])
                         and isinstance(x[2], str)],
              "unchecked": [p for p in out.get("unchecked") or [] if p in files],
-             "check": [w for w in out.get("check") or [] if w in warnings]}   # (#1383) warnings the review shows open
+             "check": [w for w in out.get("check") or [] if w in said]}   # (#1383) warnings the review shows open
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
 
@@ -2277,7 +2347,8 @@ def describe(r, stamp=None, uid=None, aside=None):
     if isinstance(own, dict) and uid is not None and uid == own.get("for"):   # and what of them couldn't be (fix round 1, I2)
         if own.get("n"):
             out["restored"] = {**(out.get("restored") or {}), "prepOwn": own["n"]}
-        said = [ONLY_ME_ALL if own["left"] == "all" else ONLY_ME_SOME] if own.get("left") else []
+        everything = ONLY_ME_AGAIN + (ONLY_ME_REST if r["state"] == "done" else "") if config.PHONE else ONLY_ME_ALL
+        said = [everything if own["left"] == "all" else ONLY_ME_SOME] if own.get("left") else []
         if isinstance(own.get("room"), int) and own["room"] > 0:
             said.append(ONLY_ME_ROOM.format(n=own["room"], most=visitprep.ALL_ITEMS_MOST))
         if said:

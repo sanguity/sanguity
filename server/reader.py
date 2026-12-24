@@ -87,7 +87,7 @@ def decode(raw, files_fd=None):
 
     if json_cost_bytes(raw) > JSON_MEMORY:
         raise ValueError("too much to hold")
-    return json.loads(bytes(raw).decode("utf-8", "surrogatepass"), object_hook=special, parse_constant=constant)
+    return json.loads(raw.decode("utf-8", "surrogatepass"), object_hook=special, parse_constant=constant)
 
 
 # ---------------------------------------------------------------- the reader

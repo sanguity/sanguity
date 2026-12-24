@@ -435,7 +435,7 @@ def _unzip_apart(span, zname, prefix, files_left, bytes_left, arriving):
         said = sandbox.run("server.uploads:unpacking", span, zname, prefix, files_left, bytes_left, on_message=heard,
                            most=bytes_left + files_left * 8192 + 1024)
         if isinstance(said, list) and len(said) == 2 and isinstance(said[0], str) and said[1] in (400, 413):
-            raise UploadError(sandbox.mended(said[0][:MOST_SAID]), said[1])
+            raise UploadError(sandbox.told(said[0]), said[1])
         if said is not None or arriving.n != arriving.said:
             raise sandbox.Refused()
     except sandbox.NoReader as e:
@@ -446,9 +446,6 @@ def _unzip_apart(span, zname, prefix, files_left, bytes_left, arriving):
         raise UploadError(str(e), 422) from e
     except sandbox.Crashed as e:
         raise UploadError(f"{zname} can't be unpacked.", 422) from e
-
-
-MOST_SAID = 4000   # the longest a refusal from the phone app's reader may be, in characters: three paths and a sentence
 
 
 def unpacking(send, file, zname, prefix, files_left, bytes_left):

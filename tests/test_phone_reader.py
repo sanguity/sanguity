@@ -15,7 +15,7 @@ Fictional data only.
 
   python3 tests/test_phone_reader.py
 """
-import atexit, base64, contextlib, fcntl, gzip, io, json, logging, os, re, shutil, sqlite3, subprocess, sys, tempfile, threading, tracemalloc, unittest, zipfile
+import atexit, base64, contextlib, fcntl, gzip, io, json, logging, os, re, shutil, sqlite3, struct, subprocess, sys, tempfile, threading, tracemalloc, unittest, zipfile, zlib
 import xml.etree.ElementTree as ElementTree
 from unittest import mock
 
@@ -32,9 +32,10 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
 import pypdf   # noqa: E402
 
-from server import accounts, config, crypto, cycle_tracking, db as dbm, doc_add, ecg, export, handed, importers as reg, jobs, ocr   # noqa: E402
+from server import accounts, config, crypto, cycle_tracking, db as dbm, doc_add, ecg, export, handed, importers as reg, jobs, journal_photos, ocr   # noqa: E402
 from server import profiles as prof, reader, records, sandbox, unitreview, uploads   # noqa: E402
 
+from server.importers import _ofx, _payments, csv_labs   # noqa: E402
 from server.importers.fhir import Decimal   # noqa: E402
 import given, job_fakes   # noqa: E402,F401  (job_fakes: named to the readers)
 import test_handed   # noqa: E402
@@ -45,6 +46,8 @@ KEY = b"k" * 32   # made up
 MYCHART = os.path.join(ROOT, "tests", "fixtures", "importers", "epic-mychart", "willowbrook-export")
 ECG_HEAD = "Name,A\nDate of Birth,1 Jan 1980\nRecorded Date,2026-03-01 08:00:00 -0600\nClassification,Sinus Rhythm\n" \
            "Symptoms,\nSoftware Version,2.0\nDevice,\"Watch6,1\"\nSample Rate,512 hertz\n\n\nLead,Lead I\nUnit,µV\n\n"
+SGML, QIF = (open(os.path.join(ROOT, "tests", "fixtures", "importers", *path), "rb").read() for path in (
+    ("payments-ofx", "qfx", "statement.qfx"), ("payments-qif", "quicken-categories", "export.qif")))
 CSV = b"Date,Test,Result,Unit,Range\n2025-04-01,Ferritin,41,ng/mL,20-200\n2025-05-01,Ferritin,44,ng/mL,20-200\n"
 
 # an Android reader's process: nothing is given to it but where the code is and three open files
@@ -330,6 +333,25 @@ TIMES = {"created", "started", "finished", "updated", "at", "profile_id"}   # wh
 RANDOM = re.compile(r"(?:^|(?<=/))(?:[A-Za-z0-9_-]{22}|[0-9a-f]{32})(?=/|#|$)")
 
 
+def a_photo():
+    """A small PNG with a text chunk, which isn't kept."""
+    def chunk(t, body):
+        return struct.pack(">I", len(body)) + t + body + struct.pack(">I", zlib.crc32(t + body) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)) + chunk(b"tEXt", b"Comment\x00fictional") \
+        + chunk(b"IDAT", zlib.compress(bytes(14))) + chunk(b"IEND", b"")
+
+
+def with_photos(picture, second=NotImplemented):
+    """An export of Sanguity's with two photos in its journal (the second's bytes: second, None for none) and one of a card."""
+    data = {"events": [{"id": 1, "t": "2025-04-01T10:00:00", "k": "visit", "title": "A visit"}], "details": {}, "labs": [], "costs": [],
+            "journal": [{"kind": "note", "t": "2025-04-02T10:00", "title": "A note", "note": "Fictional words", "by": "rosalind", "at": 1743580800,
+                         "photos": [{"file": f"journal/photos/{n}.png", "alt": "A fictional patch"} for n in (1, 2)]}],
+            "insurance": [{"name": "Fictional Health", "member": "M1", "front": "insurance/1-front.png"}]}
+    files = {"README.txt": b"Sanguity export: a fictional one\n", "data.json": json.dumps(data).encode(), "journal/photos/1.png": picture,
+             "journal/photos/2.png": picture if second is NotImplemented else second, "insurance/1-front.png": picture}
+    return {k: v for k, v in files.items() if v is not None}
+
+
 def as_seen(v):
     """v without its times, and each random id (a document's) as the how-manieth it is."""
     seen = {}
@@ -518,9 +540,162 @@ class Walled(Reading):
                     said.append(jobs._prep_own(db, pid, sent(pid, {**files, export.ONLY_ME: raw}), "sanguity"))
             self.assertEqual(said, said[:1] * 3)
             self.assertEqual(said[0][1:], ([export.ONLY_ME], raw != files[export.ONLY_ME]))
-        with (phone(None), database() as db, mock.patch.object(reg, "load_json", no_process)):   # weakened: made to raise, to show the app never reads it
+
+    def test_only_me_items_at_a_save(self):
+        """No reader, or one that was stopped, ends the save; one that couldn't read them leaves their file in the upload."""
+        def stopped(job_fd, files_fd):
+            threading.Timer(0.05, sandbox.stop).start()
+            return saying(UP, hold=True)(job_fd, files_fd)
+        item = {"kind": "question", "text": "Is it a fictional question?"}
+        files = {"README.txt": b"Sanguity export: a fictional one\n", "data.json": json.dumps({
+            "events": [{"id": 1, "t": "2025-04-01T10:00:00", "k": "visit", "title": "A visit"}], "details": {}, "labs": [], "costs": []}).encode(),
+                 export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [item]}]).encode()}
+        again = "Your own Only me questions and notes in this export couldn't be read, so they weren't put back. Adding this export again tries once more."
+        unread = again + " Everything else in it was imported as shown."
+        for start, words, kept in ((None, sandbox.NO_READER_SAID, None), (stopped, "You stopped it.", None), (reader.in_thread, None, False),
+                                   (saying(UP, frame(b"r")), unread, True), (saying(UP, frame(b"c", b'""')), unread, True)):
+            with self.subTest(words=words, kept=kept):
+                with phone():
+                    pid = new_profile()
+                    job = read(pid, sent(pid, files))
+                with phone(start):
+                    job = saved(pid, job)
+                with database() as db:
+                    stored = {rel for _, rel, _ in uploads.stored_files(db, pid)}
+                    events = db.execute("SELECT COUNT(*) FROM events WHERE profile_id=?", (pid,)).fetchone()[0]
+                if kept is None:
+                    self.assertEqual((job["state"], job["message"], events), ("failed", words + " Nothing was saved.", 0))
+                else:
+                    self.assertEqual((job["state"], job.get("prepOwnNote"), events), ("done", words, 1), job)
+                    self.assertEqual(export.ONLY_ME in stored, kept)
+                if kept:   # added again, with nothing else new in it: it doesn't say that anything was imported
+                    with phone():
+                        job = read(pid, sent(pid, files))
+                    with phone(start):
+                        job = saved(pid, job)
+                    self.assertEqual((job["state"], job.get("prepOwnNote")), ("discarded", again), job)
+
+    def test_an_exports_photos_are_taken_by_the_reader(self):
+        """A save's: the journal's and the insurance cards', in one job, never taken apart by the app itself."""
+        picture = a_photo()
+        real, jobs_ = journal_photos._png, []
+
+        def apart(data):
+            self.assertEqual(threading.current_thread().name, "sanguity-reader", "taken apart by the app itself")
+            return real(data)
+
+        def noted(job_fd, files_fd):
+            jobs_.append(json.loads(os.pread(job_fd, 1 << 20, 0))["target"])
+            return reader.in_thread(job_fd, files_fd)
+        kept = []
+        for ctx in (contextlib.nullcontext(), phone(in_process), phone(noted)):
+            with ctx, mock.patch.object(journal_photos, "_png", apart if config.PHONE else real):   # weakened: the real one, and who calls it
+                pid = new_profile()
+                job = saved(pid, read(pid, sent(pid, with_photos(picture))))
+                self.assertEqual((job["state"], job["restored"]["photos"]), ("done", 3), job)
+                kept.append(self.pictures(pid))
+        self.assertEqual(kept[0], [journal_photos.strip(picture)[0]] * 3)
+        self.assertEqual(kept, kept[:1] * 3)
+        self.assertEqual(jobs_.count("server.journal_photos:stripping"), 1)
+
+    @staticmethod
+    def pictures(pid):
+        return [crypto.read_file(os.path.join(d, n)) for sub in ("journal", "insurance")
+                for d, _, names in os.walk(os.path.join(prof.profile_dir(pid), sub)) for n in names]
+
+    def test_a_photo_that_cant_be_kept_at_a_save(self):
+        picture = a_photo()
+        for what, raw in {"cut": picture[:-20], "a HEIC": b"\x00\x00\x00\x18ftypheic" + bytes(40), "words": b"words", "none": b"", "missing": None}.items():
+            said = []
+            for ctx in (contextlib.nullcontext(), phone(), phone(in_process)):
+                with ctx:
+                    pid = new_profile()
+                    job = saved(pid, read(pid, sent(pid, with_photos(picture, raw))))
+                    said.append((job["state"], job["message"], (job.get("restored") or {}).get("photos"), len(self.pictures(pid))))
+            with self.subTest(what=what):
+                self.assertEqual(said, said[:1] * 3)
+                self.assertEqual(said[0][0], "done" if raw is None else "failed", said)
+        with phone(), mock.patch.object(journal_photos, "max_bytes", lambda: len(picture) - 1):   # weakened: a cap a small picture passes
             pid = new_profile()
-            self.assertEqual(jobs._prep_own(db, pid, sent(pid, files), "sanguity"), (None, [export.ONLY_ME], True))
+            job = saved(pid, read(pid, sent(pid, with_photos(picture))))
+            self.assertRegex(job["message"], "^A photo in the export's journal .* is larger than this server keeps")
+
+    def test_a_reader_that_says_no_photo(self):
+        picture = a_photo()
+        clean = journal_photos.strip(picture)[0]
+        whole = [message("png"), frame(b"p", clean)] * 3
+        with phone():
+            pid = new_profile()
+            job = read(pid, sent(pid, with_photos(picture)))
+        for what, start, words in (
+                ("no reader", None, sandbox.NO_READER_SAID),
+                ("another kind", saying(UP, message("jpeg"), frame(b"p", clean), *whole[2:], result(None)), None),
+                ("not a picture", saying(UP, message("png"), frame(b"p", b"words"), *whole[2:], result(None)), None),
+                ("longer than it was", saying(UP, message("png"), frame(b"p", clean + bytes(4096)), *whole[2:], result(None)), None),
+                ("nothing of one", saying(UP, message("png"), *whole[2:], result(None)), None),
+                ("fewer", saying(UP, *whole[:4], result(None)), None), ("more", saying(UP, *whole, message("png"), result(None)), None),
+                ("bytes of none", saying(UP, frame(b"p", clean), result(None)), None), ("a list", saying(UP, message([1]), result(None)), None),
+                ("refused", saying(UP, frame(b"r")), None), ("a crash", saying(UP, frame(b"c", b'""')), None)):
+            with self.subTest(what=what), the_same_database(), phone(start):
+                with database() as db:
+                    copy = {rel: crypto.read_file(p) for _, rel, p in uploads.stored_files(db, pid)}
+                with mock.patch.object(sandbox, "reader", reader.in_thread):   # weakened: an honest reader for the review
+                    other = new_profile()
+                    again = read(other, sent(other, copy))
+                done = saved(other, again)
+                self.assertEqual(done["state"], "failed", done)
+                self.assertTrue(done["message"].startswith(words or "A photo in the export's journal ("), done["message"])
+                self.assertTrue(done["message"].endswith(" Nothing was saved."))
+                self.assertEqual(self.pictures(other), [])
+        self.assertEqual(job["state"], "preview")
+
+    def test_what_goes_with_a_file(self):
+        """The words, the account code and the remembered choice go with a file named as a payments file is, or that starts
+        as a bank's does, alone: never a PDF, a zip, another format or a file of an export."""
+        given_ = []
+
+        def noted(job_fd, files_fd):
+            given_.append(os.pread(job_fd, 1 << 24, 0))
+            return reader.in_thread(job_fd, files_fd)
+        self.assertEqual(set(_payments.ENDINGS), {*csv_labs.EXTENSIONS, *_ofx.SUFFIXES, ".qif"})
+        with (phone(noted), mock.patch.object(jobs, "_payee_words", lambda db, pid: ["fictionword"]),   # weakened: values to look for
+              mock.patch.object(jobs, "_account_key", lambda db, pid: "c0de" * 16),   # weakened: as above
+              mock.patch.object(jobs, "_remembered", lambda db, pid: {"firefly": {"categories": ["Fictional choice"]}})):   # weakened: as above
+            ours = {"README.txt": b"Sanguity export: a fictional one\n", "data.json": b'{"events": [], "details": {}, "labs": [], "costs": []}'}
+            for files, goes in (({"download": SGML}, True), ({"download": b"\xef\xbb\xbf\n" + SGML}, True), ({"download": b"<OFX><SIGNONMSGSRSV1>"}, True),
+                                ({"download": b'<?xml version="1.0"?>\n<!-- a bank -->\n<?OFX OFXHEADER="200"?>\n<OFX></OFX>'}, True),
+                                ({"download": QIF}, True), ({"download": b"\r\n" + QIF}, True), ({"download": QIF.decode("latin-1").encode("utf-16")}, True),
+                                ({"download": b"%PDF-1.4\n<OFX>\nOFXHEADER:100\n!Type:Bank\n"}, False), ({"a.pdf": b"%PDF-1.4\n<OFX>\n"}, False),
+                                ({"a.csv": b"%PDF-1.4\n<OFX>\n"}, False), ({"download": b"PK\x03\x04<OFX>"}, False),
+                                ({"download": b"\x89PNG\r\n\x1a\n<OFX>"}, False), ({"download": b'{"note": "<OFX>"}'}, False),
+                                ({"download": HEALTH.replace(b"\n<Health", b"\n<!-- <OFX> --><Health")}, False),
+                                ({"download": b"words " * 200 + b"<OFX>"}, False), ({"download": b"a note\n!Type:Bank\n"}, False),
+                                (ours, False), ({**ours, "uploads/1/bank.csv": CSV, "uploads/1/download": SGML}, False), ({**{f"e/{k}": v for k, v in ours.items()}, "bank": SGML}, True),
+                                ({"letter.pdf": test_handed.a_pdf()}, False), ({"export.xml": HEALTH}, False), ({"a.JSON": b"{}", "b": b"x"}, False),
+                                ({"labs.csv": CSV}, True), ({"a/B.QIF": b"!Type:Bank\nD1/2/2026\nT-5\n^\n", "letter.pdf": b"%PDF-1.4"}, True)):
+                pid = new_profile()
+                up = sent(pid, files)
+                given_.clear()
+                read(pid, up)
+                for value in (b"fictionword", b"c0de", b"Fictional choice"):
+                    self.assertEqual([value in j for j in given_], [goes], (list(files), value))
+
+    def test_a_bank_file_without_an_ending(self):
+        """Its accounts are offered and what was chosen before is applied, as on a server."""
+        before = {"ofx": {"codes": True, "words": ["clinic"]}, "qif": {"categories": ["Medical"]}}
+        for raw, fmt in ((SGML, "ofx"), (QIF, "qif")):
+            seen = []
+            for ctx in (contextlib.nullcontext(), phone(in_process), phone()):
+                with (the_same_database(), ctx, mock.patch.object(jobs, "_account_key", lambda db, pid: "a" * 64),   # weakened: one key in place of each profile's own
+                      mock.patch.object(jobs, "_remembered", lambda db, pid: before)):   # weakened: a choice made before
+                    pid = new_profile()
+                    job = read(pid, sent(pid, {"download": raw}))
+                self.assertEqual(job["state"], "preview", job)
+                self.assertTrue(job["choices"]["lists"], job)
+                self.assertTrue(job["choice"]["kept"], job)
+                self.assertEqual(job["choice"]["applied"], {**job["choice"]["applied"], **before[fmt]})
+                seen.append(as_seen(job))
+            self.assertEqual(seen[1:], seen[:1] * 2)
 
     def test_no_reader_reads_nothing(self):
         def cannot(job_fd, files_fd):
@@ -625,6 +800,12 @@ class Hostile(Reading):
                 "records of no shape": changed(data=[]), "events of no shape": with_data(events=[7]), "details of no shape": with_data(details=7),
                 "labs of no shape": with_data(labs={"a": 1}), "problems of no shape": changed(problems={"a": 1}),
                 "choices nobody offers": changed(choices={"lists": []}), "a choice": changed(choice={"read": 1, "kept": 1, "applied": {}}),
+                "details of another shape (1)": with_data(details={"1": ["x"]}), "details of another shape (2)": with_data(details={"1": "x"}),
+                "details of another shape (3)": with_data(details={"1": False}), "details of another shape (4)": with_data(details={"1": {"type": ["x"]}}),
+                "details of another shape (5)": with_data(details={"1": {"type": {}}}), "details of another shape (6)": with_data(details={"1": {"type": None}}),
+                "more warnings than there can be": changed(warnings=[""] * 10_001), "more to check": changed(check=["a"] * 10_001),
+                "more it looks like": changed(tied=["csv"] * 100), "more not read": changed(unread=[["a", [], "", False]] * 10_001),
+                "an export without its data.json": lambda said, out: (["sanguity"], {**out, "importer": "sanguity"}),
                 "signs of another file": changed(signs={"other.csv": {"out": "negative"}})}.items():
             said, out = honest({"labs.csv": CSV})
             said, out = change(said, out)
@@ -637,6 +818,9 @@ class Hostile(Reading):
                 self.assertEqual(job["state"], "failed", (what, job))
                 self.assertRegex(job["message"], "^(" + re.escape(jobs.MADE_UP) + "|" + re.escape(sandbox.PHONE_REFUSED_SAID) + "|.* importer returned records Sanguity can't load: )")
         self.refused(saying(UP, message("csv"), result(honest({"labs.csv": CSV})[1])), {"labs.csv": CSV}, jobs.MADE_UP, importer="ccda")
+        said, out = honest({"labs.csv": CSV})
+        for d in ({"1": ["x"]}, {"1": {"type": ["x"]}}):
+            self.refused(saying(UP, message("csv"), result({**out, "data": {**out["data"], "details": d}})), {"labs.csv": CSV}, jobs.MADE_UP)
         self.still_reads()
 
     def test_each_kind_only_brings_its_own(self):
@@ -672,6 +856,7 @@ class Hostile(Reading):
 
         def wave(**kw):
             return ecg.pack({**good, **kw})
+        self.assertIsNotNone(ecg.sound(key, wave(lead=None)), "a recording whose lead isn't said")
         for what, more in {"a gigabyte": [[mark, key, bomb]], "not packed": [[mark, key, b"no"]], "no bytes": [[mark, key, "no"]],
                            "another's": [[mark, "other", raw]], "twice": [[mark, key, raw]] * 2, "a key that isn't text": [[mark, 7, raw]],
                            "text for samples": [[mark, key, wave(samples=["1"])]], "true for one": [[mark, key, wave(samples=[True])]],
@@ -742,6 +927,59 @@ class Hostile(Reading):
                         uploads.rewrite_file(files["export.xml"], "server.cycle_tracking:_stripped", [])
                     self.assertEqual(crypto.read_file(files["export.xml"]), HEALTH)
                     self.assertEqual(os.listdir(folder), ["0"])
+
+    def test_words_that_couldnt_be_read_are_said(self):   # a PDF the phone couldn't read isn't a damaged one
+        start = saying(UP, frame(b"v", reader.encode(reader.UNREADABLE_SAID)))
+        with phone():
+            pid = new_profile()
+            up = sent(pid, {"own.pdf": test_handed.a_pdf()})
+        with phone(start), database() as db, self.assertRaises(doc_add.Refused) as e:
+            doc_add.add(db, pid, db.execute("SELECT * FROM users WHERE id=?", (PERSON,)).fetchone(), up, ["own.pdf"])
+        self.assertEqual((str(e.exception), e.exception.status), (reader.UNREADABLE_SAID, 503))
+
+    def test_the_readers_words_are_short_and_plain(self):
+        said, plain = "Two\nlines\x07\t\x1b[1mof\u202e words\u200f\x85 " + "x" * 60_000, "Two\nlines [1mof words "
+        _, out = honest({"labs.csv": CSV})
+        with phone(saying(UP, frame(b"v", reader.encode(said)))), self.assertRaises(ValueError) as e:
+            sandbox.run("a:b")
+        self.assertEqual(str(e.exception), (plain + "x" * 60_000)[:4000])
+        for frames in ([frame(b"v", reader.encode(said))], [message("csv"), result({**out, "problems": [said] * 10})],
+                       [message("csv"), result({**out, "data": {**out["data"], "details": {said: None}}})]):
+            with phone():
+                pid = new_profile()
+                up = sent(pid, {"labs.csv": CSV})
+            with phone(saying(UP, *frames)):
+                job = read(pid, up)
+            self.assertEqual(job["state"], "failed")
+            self.assertLess(len(job["message"]), 4100)
+            self.assertNotRegex(job["message"], "[\x00-\x09\x0b-\x1f\x7f-\x9f\u202e\u200f]")
+            self.assertTrue(job["message"].endswith(" Nothing was saved."))
+        with phone():
+            pid = new_profile()
+            up = sent(pid, {"labs.csv": CSV})
+        with phone(saying(UP, message("csv"), result({**out, "warnings": [said, "b"], "check": [said], "unread": [[said, ["labs.csv"], said, False]]}))):
+            job = read(pid, up)
+        self.assertEqual(job["state"], "preview", job)
+        self.assertEqual(job["warnings"][:2], [(plain + "x" * 60_000)[:4000], "b"])
+        self.assertEqual(job["check"][0], job["warnings"][0])
+        self.assertNotIn("\u202e", json.dumps(job, ensure_ascii=False))
+        with phone(saying(UP, result([said, 400]))), self.assertRaises(uploads.UploadError) as e:
+            sent(new_profile(), {"a.zip": zipped({"a": b"1"})})
+        self.assertEqual(str(e.exception), (plain + "x" * 60_000)[:4000])
+
+    def test_an_answer_in_small_pieces_takes_its_own_size(self):
+        answer = sandbox._Answer()
+        self.addCleanup(lambda: (os.close(answer.woken), os.close(answer.wake)))
+        n = 200_000
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        with (mock.patch.object(answer, "_wait", lambda limit: True),   # weakened: always something to read
+              mock.patch.object(sandbox.os, "read", lambda fd, most: bytes(bytearray(b"ab")))):   # weakened: two bytes at a time
+            self.assertEqual(answer._bytes(n, 1), b"ab" * (n // 2))
+        self.assertLess(tracemalloc.get_traced_memory()[1], 4 * n)
+
+    def test_a_reads_warnings_without_the_builds(self):
+        self.assertEqual(jobs._without(["a", "b", "a", "c", "a"], ["a", "x", "a"]), ["b", "c", "a"])
 
     def test_a_pdfs_count_is_a_count(self):
         for n in (-1, True, 1.5, "3", ["a"], None, "nopypdfs"):

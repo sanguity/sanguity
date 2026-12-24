@@ -2433,17 +2433,27 @@ plain on purpose (`AtRest`).
   made in its place. Setting it waits while a backup is being made, as a file without one would then hold it, sealed
   under keys in the same file. The copy made before an update can still hold an earlier one, sealed, until that copy is
   deleted.
-- **Reading a file:** the app never unpacks, parses or decodes a person's file itself, except as said at the end. It looks at
-  a file's first 1,024 bytes to tell its type, and hands the work to a reader the phone app gives it (`sandbox.reader`,
-  `server/reader.py`). On Android that's a process of its own that can open nothing of the app's; on an iPhone, where an app
-  can start none, a thread. With no reader, or one that doesn't say it's up within 30 s, nothing is read, and the app says so
-  (`sandbox.NoReader`): it never reads the file itself instead. A person can end a reading (`sandbox.stop`).
-- **What the reader gets:** two open files, both without a name before anything is written to them (`sandbox.nameless`): the job,
-  and the person's files one after another. The job is JSON: which function of the engine, its arguments, the four upload
-  limits and the clock. No path, no key to the records and no profile's name is in it. What an import needs of the records
-  goes along: columns matched before and their headers and, where the file may be one of payments, the 30 commonest words of
-  the names of the profile's own claims' providers, and a code of that profile's alone, made one way from the app's secret,
-  that a payments file's accounts are told apart by.
+- **Reading a file:** the app doesn't unpack, parse or decode a person's file itself, except as said at the end. It looks at
+  a file's size and first 1,024 bytes to tell its type, and searches the first 256 KB of an `.xml` for the words that an Apple
+  Health export starts with (`cycle_tracking._is_health`). It hands the work to a reader the phone app gives it
+  (`sandbox.reader`, `server/reader.py`). On Android that's a process of its own that can open nothing of the app's; on an
+  iPhone, where an app can start none, a thread. With no reader, or one that doesn't say it's up within 30 s, nothing is read,
+  and the app says so (`sandbox.NoReader`): it never reads the file itself instead. A person can end a reading
+  (`sandbox.stop`). At a save, either ends the save, and nothing is saved.
+- **What the reader gets:** two open files, both without a name before anything is written to them (`sandbox.nameless`): the
+  job, and the person's files one after another. The job is JSON: which function of the engine and its arguments, the four
+  upload limits and the clock. No path of the app's, no key to the records and no profile's name is in it. The arguments of
+  an import (`jobs._read`) are:
+  - with every file: the files' names in the upload and the zips they came from, the importer if one was chosen, whether cycle
+    tracking is on, the lab names this profile keeps as reported (`labmap.as_reported`), and which files the app may offer as
+    documents;
+  - where no importer was chosen, the spreadsheet columns matched before, with their headers and when; at a second read, what
+    was chosen at the review;
+  - only with a file that may be a payments file, by its name's ending (`_payments.ENDINGS`: `.csv`, `.tsv`, `.txt`, `.ofx`,
+    `.qfx`, `.qbo`, `.qif`) or, whatever its name, by starting as an OFX or QIF file does in its first 1,024 bytes
+    (`jobs._brings_payments`), and never for a PDF, a picture, a zip or a file of Sanguity's own export: the 30 commonest
+    words of the names of the profile's own claims' providers, a code of that profile's alone, made one way from the app's
+    secret, that a payments file's accounts are told apart by, and what was chosen from payments files before.
 - **What the reader says is untrusted**, as a file could have taken it over. Each part, and where the app checks it:
 
   | What it says | Checked in |
@@ -2451,31 +2461,36 @@ plain on purpose (`AtRest`).
   | A frame: its kind, its length, and all it may send in all | `sandbox._Answer._next`, `heard`: each kind only where it may come, its length before any of it is read, 64 MB for an answer, 64 KB for words |
   | JSON | `reader.decode`: its size in memory estimated first, only the values `encode` writes, no `NaN`, never a span of a file |
   | Its time | `sandbox._Answer._wait`: 10 minutes of the app's own running time (longer only for an export being downloaded). A wait counts as 2 s at most, so a phone that pauses the app doesn't use it up |
-  | A refusal's words | `sandbox.mended`; shown as text, 64 KB at most (4,000 characters for a zip's) |
+  | A refusal's words | `sandbox.told`: 4,000 characters at most, without control characters and direction controls, a tab as a space; shown as text. The same for a review's notes, a zip's refusal and a job's message (`jobs._explain`) |
   | Where it crashed | `sandbox._places`: only the engine's own file names and line numbers reach the log |
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
-  | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. Sanguity's own export by `export.check_parts`, as on a server |
+  | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
   | Cycle records | `jobs._check_answer`: taken out unless tracking is on |
   | Payments: what to choose from, what was chosen, the signs | `_payments.offered`, `clean_choice`, `jobs._check_answer`: only what the person asked for is remembered |
+  | An export's photos, of the journal and of insurance cards | `journal_photos.taken`: as many as asked for, each the kind of picture it was by its first bytes alone, and at most 64 bytes longer than it was. Shown only as a picture of that kind |
   | Someone's own Only me items | `visitprep.own_groups` as they're put back, as on a server |
 
   Nothing is saved before the person has seen the review and agreed.
-- **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer reads,
-  with or without a reader taken over, and the review is where a person sees it. A reader taken over could also say that a
-  damaged Apple Health export can't be read, or that it has no cycle records: that file then keeps what it held.
-- **What isn't bounded on an iPhone:** memory. A thread shares the app's, so a file that takes too much ends the app, not the
-  reading alone; nothing was saved by then. A thread also stops only between two steps of Python: inside one long call it
-  goes on to that call's end, its answer unheard. And it's in the app's own process, so there the checks above are against a
-  crafted file's answer, not against code it might run. On Android the reader's memory is capped at 1.5 GB over what it
-  starts with (`reader._cap_memory`), and stopping it ends its process.
+- **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
+  reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health
+  export can't be read or has no cycle records, and that file then keeps what it held, or give a photo back with its details
+  still in it, as another picture, or as something that's a picture only in its first bytes, up to 64 bytes longer.
+- **What isn't bounded on an iPhone:** memory, and one long call. A thread shares the app's memory, so a file that takes too
+  much ends the app, not the reading alone; nothing was saved by then. A thread also stops only between two steps of Python.
+  One long call into C, such as a pattern searched for in a long text, can hold up the whole engine until it returns, and the
+  time limit and `sandbox.stop` with it, as they run in the same process. And nothing there keeps the reader from what the app
+  has: the records, their key and the network are in the same process, so the checks above are on the answer to an unusual
+  file, not a wall. On Android the reader's memory is capped at 1.5 GB over what it starts with (`reader._cap_memory`), and
+  stopping it ends its process.
 - **Left on disk while reading:** nothing plain with a name. What's unpacked is sealed as it arrives, and gone if the zip is
   refused.
-- **Still read in the app's own process:** the header of a photo or scan added (`doc_add`, `journal_photos`), to take its
-  place and camera out.
+- **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
+  its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
+  are read by the reader (`journal_photos.stripping`).
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path

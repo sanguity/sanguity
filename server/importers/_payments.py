@@ -27,6 +27,7 @@ MAX_WORDS = 60
 MAX_WORD = 40
 MAX_HINTS = 30
 NAME_MAX = 120
+ENDINGS = (".csv", ".tsv", ".txt", ".ofx", ".qfx", ".qbo", ".qif")   # of the names a payments file has (csv_labs', _ofx's and QIF's)
 PAYEE_MAX = 200
 MEMO_MAX = 500
 ACCOUNT_MAX = 120

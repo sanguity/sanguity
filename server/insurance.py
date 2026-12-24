@@ -415,12 +415,7 @@ def restore(db, pid, plans, photo, written, who_of):
             if raw is None:
                 n["photos_missing"] += 1
                 continue
-            if len(raw) > photos.max_bytes():
-                raise ValueError(f"A photo of an insurance card in the export ({name}) is larger than this server keeps.")
-            try:
-                clean, kind, _ = photos.strip(raw)
-            except photos.PhotoError as e:
-                raise ValueError(f"A photo of an insurance card in the export ({name}) can't be kept: {e}") from None
+            clean, kind = photos.from_export(raw, f"A photo of an insurance card in the export ({name})")
             file = _write(pid, clean)
             written.append("insurance/" + file)
             cols[s], cols[s + "_type"] = file, kind

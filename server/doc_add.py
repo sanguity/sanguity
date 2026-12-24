@@ -37,7 +37,7 @@ asked again under the undo's write lock.
 import collections, datetime, io, os, re, time, unicodedata
 
 from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
-from . import activity, doc_sha, doccat, documents, edits, history, profiles as prof, records, sandbox, uploads, watch_store
+from . import activity, doc_sha, doccat, documents, edits, history, profiles as prof, records, uploads, watch_store
 
 MAX_PAGES = 100
 MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
@@ -172,10 +172,11 @@ def _picture(name, data, ext, one):
 
 
 def _counted(data, **kw):
-    """ocr.pdf_count, with why the phone app's reader couldn't count (phone mode) as a Refused."""
+    """ocr.pdf_count, with why the phone app's reader couldn't count (phone mode) as a Refused: none, one that was
+    stopped, or one that couldn't read the file."""
     try:
         return ocr.pdf_count(data, **kw)
-    except (sandbox.NoReader, sandbox.Stopped) as e:
+    except ValueError as e:
         raise Refused(str(e), 503) from None
 
 
