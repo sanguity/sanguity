@@ -472,8 +472,8 @@ def _ended(spans):
     after = [s for s in itertools.dropwhile(lambda s: s is not known, spans) if s is not known and not unlisted(s)]
     if not after or not after[-1]["stopped"]:
         return {}
-    stop = _stop(spans)
-    return {"ended": after[-1]["to"]} if stop is None or stop > after[-1]["to"] else {}
+    stop, day = _stop(spans), _over_on(after[-1])
+    return {"ended": day} if stop is None or stop > day else {}
 
 
 def _end(s, day, reason="", given=True):
