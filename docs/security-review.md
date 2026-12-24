@@ -2423,7 +2423,7 @@ plain on purpose (`AtRest`).
   shown at all.
 - **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode
   700, the file 600), one at a time, and deleted when the app says it's done with it, even once the person's access has
-  ended, before the next, when an import of its profile is undone or the profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
+  ended, before the next, when its document goes with an import that's undone or its profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
   nothing is shown, and no part of a copy is left.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
@@ -2625,7 +2625,8 @@ plain on purpose (`AtRest`).
   so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
   reminders stop. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
   person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
-  since goes with its medication when that gets its name back, a medication the person has hidden too. What was set while the
+  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What hangs on a hidden medication goes
+  along too, but not to one that's shown. What was set while the
   import had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
   the person resumes it (`phone_undo._mixed`). Where the medication goes with the import, it stays and is said
   by the medication's name.
