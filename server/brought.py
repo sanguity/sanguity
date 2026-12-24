@@ -16,7 +16,7 @@ their undo leaves the corrections as they are.
 """
 import json
 
-from . import crypto, edits, medications, rowprint
+from . import crypto, edits, rowprint
 
 # the tables, each with what the app changes by itself in a row: its columns, and the parts of its sealed value or body
 TABLES = {"edits": (("target", "target_key", "other", "other_key"), ("was", "holds", "other_holds")),   # (edits.follow_rebuild, follow_result)
@@ -31,8 +31,6 @@ TABLES = {"edits": (("target", "target_key", "other", "other_key"), ("was", "hol
 MEDS = ("med_entries", "med_supply")   # said apart from the corrections
 # what's kept by a medication's name, and where in its body
 BY_MED = {"med_reminders": "med", "med_doses": "med", "med_entries": "key", "med_supply": "med", "journal": "med"}
-# medications.follow's names of those tables
-MOVED = {"reminders": "med_reminders", "doses": "med_doses", "entries": "med_entries", "supply": "med_supply", "journal": "journal"}
 
 
 def _print(table, row):
@@ -93,7 +91,7 @@ def keep(db, pid, iid, was, data):
         note["counts"] = counts
     named = [json.loads(crypto.dec(r["value"]))["title"] for r in rows.get("edits", ()) if r["action"] == "rename"]
     if named:
-        note["hung"] = _hung(db, pid, named, was[1], _moved(rows["edits"]))
+        note["hung"] = _hung(db, pid, named, was[1])
     db.execute("UPDATE imports SET note=? WHERE id=?", (crypto.enc(json.dumps(note, separators=(",", ":"))), iid))
     return said({t: [r["id"] for r in new] for t, new in rows.items()}, counts)
 
@@ -124,20 +122,15 @@ def said(ids, counts):
     return sum(k for t, k in n.items() if t not in MEDS), sum(n.get(t, 0) for t in MEDS)
 
 
-def _moved(edits_):
-    """[what each rename among these edits' rows took along (edits.moved)]."""
-    return [x for r in edits_ if r["action"] == "rename" and (x := json.loads(crypto.dec(r["value"])).get("moved"))]
-
-
-def _hung(db, pid, titles, tops, moved):
+def _hung(db, pid, titles, tops):
     """{table: ids} of what was kept by one of these medications' names already, before the import (tops) that gave the
-    name to another; not what the import's renames took along (moved), which goes back with them."""
+    name to another."""
+    from . import medications
     keys, out = {medications.med_key(x) for x in titles}, {}
-    went = {t: {i for x in moved for i, *_ in x.get(k) or ()} for k, t in MOVED.items()}
     for t, field in BY_MED.items():
         for i, body in db.execute(f"SELECT id, body FROM {t} WHERE profile_id=? AND id<=?", (pid, tops[t])):
             of = json.loads(crypto.dec(body)).get(field)
-            if of and i not in went[t] and (medications.med_key(of) if t == "journal" else of) in keys:
+            if of and (medications.med_key(of) if t == "journal" else of) in keys:
                 out.setdefault(t, []).append(i)
     return out
 
@@ -156,23 +149,19 @@ def noted(db, iid):
 
 def take_back(db, pid, iid, rows, counts):
     """In import iid's Undo: delete the rows (noted()'s) that are still as it left them. One a later import still here
-    noted too is that one's: removed by the person since and brought again, under an id given again (a Costs mark's). What a
-    rename among them took along goes back where it was (medications.back).
+    noted too is that one's: removed by the person since and brought again, under an id given again (a Costs mark's).
     -> how many went (said()'s; counts: noted()'s)."""
     if not rows:
         return 0, 0
     later = [noted(db, i)[0] for (i,) in db.execute("SELECT id FROM imports WHERE profile_id=? AND id>? AND origin='upload' AND note IS NOT NULL",
                                                     (pid, iid)).fetchall()]
-    gone, moved = {}, []
+    gone = {}
     for t, prints in rows.items():
         for i, p in prints.items():
             r = db.execute(f"SELECT * FROM {t} WHERE id=? AND profile_id=?", (i, pid)).fetchone()
             if r is not None and _as_left(t, r, p) and not any(x.get(t, {}).get(i) == p for x in later):
-                moved += _moved([r]) if t == "edits" else ()
                 db.execute(f"DELETE FROM {t} WHERE id=?", (i,))
                 gone.setdefault(t, []).append(i)
-    for x in moved:
-        medications.back(db, pid, x)
     if gone:
         from . import labmap
         labmap._settled(db, pid)   # the records as charted changed, and a review waiting plans its lab names again

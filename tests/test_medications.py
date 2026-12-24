@@ -2365,9 +2365,10 @@ class InTheRecords(unittest.TestCase):
             profiles.delete_profile(db, pid)
             db.close()
 
-    def test_an_exports_rename_takes_what_hangs_on_it_along(self):
-        """An export put back that renames a medication here: its reminders and doses follow it, as with a rename made here, and
-        go back when that correction is undone. What the export itself keeps by the new name is beside them."""
+    def test_an_exports_rename_leaves_what_hangs_on_it(self):
+        """An export put back that renames a medication here: its reminders and doses stay by the name they were set on, and are
+        its own again when that correction is undone. What the export itself keeps by the new name is beside them. (On a phone they
+        go along: test_phone_undo.py.)"""
         from server import crypto, edits, export, med_log, med_reminders, profiles
         db = dbm.connect()
         self.addCleanup(db.close)
@@ -2387,7 +2388,7 @@ class InTheRecords(unittest.TestCase):
                                                                         "value": {"title": "Vitamin B6 50 mg tablet", "was": {"title": "Pyridoxine 50 mg tablet"}}}]},
                                      "doses": [{"med": "vitamin b6", "name": "Vitamin B6 50 mg tablet", "t": "2026-11-02T08:00", "status": "taken"}]}, lambda name: None, [])
         self.assertEqual([m["key"] for m in medications.of_records(db, pid)], ["vitamin b6"])
-        self.assertEqual(keys(), [["vitamin b6"], ["vitamin b6"] * 2])
+        self.assertEqual(keys(), [["pyridoxine"], ["pyridoxine", "vitamin b6"]])
         eid = db.execute("SELECT id FROM edits WHERE profile_id=?", (pid,)).fetchone()[0]
         r = self.c.delete(f"/api/profiles/{pid}/edits/{eid}", headers=H)
         self.assertEqual(r.status_code, 200, r.text)

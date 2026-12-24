@@ -608,6 +608,20 @@ class Medications(Undo):
         after = everything(pid)
         self.assertEqual((after, self.reminders(pid)), (before, n))
 
+    def test_what_an_export_keeps_by_the_new_name_is_beside_it(self):
+        """The rename undone by hand takes back what was the person's, first in the log and alone in the schedule."""
+        pid, by = new_profile(), {"at": 1770000000, "by": "rosalind"}
+        self.added(pid, an_export([self.WAS]))
+        self.scheduled(pid, self.medications(pid)[0]["key"])
+        self.dosed(pid, "Fictionamide")
+        self.added(pid, an_export(corrections=self.NAMED, doses=[{"med": "otheramide", "name": "Otheramide 5 mg", "t": f"{NEW}T08:00", "status": "taken", **by}]))
+        self.assertEqual([m["name"] for m in self.medications(pid)], ["Otheramide 5 mg"])
+        self.assertEqual((self.hangs(pid)["med_reminders"], self.hangs(pid)["med_doses"]), (["otheramide"], ["otheramide"] * 2))
+        (eid,) = rows_of(pid, "edits")
+        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{eid}").status_code, 200)
+        self.assertEqual(self.hangs(pid)["med_reminders"], ["fictionamide"])
+        self.assertEqual([json.loads(r["body"])["med"] for _, r in sorted(rows_of(pid, "med_doses").items())][0], "fictionamide")
+
     def test_an_exports_rename_undone_after_the_persons_own(self):
         """Of the same listing: theirs stays, with what hangs on it. Of a newer one the import brought: that goes, and it's back
         where it was. Theirs undone first or after ends the same."""

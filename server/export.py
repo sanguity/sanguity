@@ -868,7 +868,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
 
     Nothing of the profile's own is changed: a correction of the same record (the same kind of edit), a decision on
     the same pair, a mark on the same payment, or the same entry (written by the same person at the same moment) is
-    left as the profile has it, and counted as "here". What hangs on a medication that a correction renames goes with it
+    left as the profile has it, and counted as "here". On a phone what hangs on a medication that a correction renames goes with it
     (_follow). Returns {"corrections", "journal", "photos", "doses",
     "reminders", "supply", "here", "photos_missing"}: what was put back.
 
@@ -908,15 +908,15 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
         n["corrections"] += 1
         return True
 
-    # (#954) as a person's rename of a medication does: what hangs on it by its key follows it
-    meds = medications.whole(db, pid)[0] if any(e[0] == "rename" for _, e in got["edits"]) else None
+    # on a phone, as a person's rename of a medication does (#954): what hangs on it by its key follows it
+    meds = medications.whole(db, pid)[0] if config.PHONE and any(e[0] == "rename" for _, e in got["edits"]) else None
     last = db.execute("SELECT IFNULL(MAX(id), 0) FROM edits").fetchone()[0]
     newest = []   # the newest edit's id before each of them is added
     for x, (action, key, other, value, moved) in got["edits"]:
         newest.append(db.execute("SELECT MAX(id) FROM edits").fetchone()[0] or -1)
         if "first" in value:   # (corrections())
             value = {**value, "first": newest[min(_stamp(value["first"]) or 0, len(newest) - 1)]}
-        if action == "rename":   # (what it took along there: rows of the other install)
+        if action == "rename" and config.PHONE:   # (what it took along there: rows of the other install)
             value = {k: v for k, v in value.items() if k != "moved"}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
@@ -1174,15 +1174,12 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
 
 
 def _follow(db, pid, meds, last, told=None):
-    """What hung on the medications that corrections put back since (ids after last) rename (meds: medications.whole's before
+    """(phone mode) What hung on the medications that corrections put back since (ids after last) rename (meds: medications.whole's before
     them, the hidden ones too) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
-    takes back what it took along. In phone mode each goes by what it was set on, where the notes of the imports here say
-    (phone_undo.parted)."""
+    takes back what it took along. Each goes by what it was set on, where the notes of the imports here say (phone_undo.parted)."""
+    from . import phone_undo
     after, fixes, _ = medications.whole(db, pid)
-    moved, took = medications.follow(db, pid, meds, after=after), {}
-    if config.PHONE:
-        from . import phone_undo
-        moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, moved, told)
+    moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, medications.follow(db, pid, meds, after=after), told)
     if not moved:
         return
     by = {i: x["id"] for x in fixes if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
