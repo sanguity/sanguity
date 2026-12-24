@@ -263,7 +263,7 @@ rule its response date is counted by, the records and format wanted, its status)
 its records came in (NULL again when that import is undone), and the records list them as `requests`, their dates
 worked out. **document_text** (schema version 58, #1129, `server/ocr.py`) is a document's text, read by text recognition
 or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state (on a phone, in `why`, how many of its
-pages couldn't be read: `unread:2`), pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
+pages couldn't be read, `unread:2`, and in `body` while it's still being read, the pages so far and the hash of the file they're of), pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
 65, DOC-2, #1401) is the documents' catalogue: one row per catalogued document, holding what the person said about it
 (its Kind, From, tags, a note, where the paper is kept and whether it's filed or waits in the Inbox) in `body`,
 encrypted JSON, with the record's key encrypted beside it. Like cost marks it belongs to the profile and finds its

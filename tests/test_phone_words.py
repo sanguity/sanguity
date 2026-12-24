@@ -15,7 +15,7 @@ The phone's own code is stood in for. Fictional data only.
 
   python3 tests/test_phone_words.py
 """
-import contextlib, datetime, errno, io, logging, os, sqlite3, struct, tempfile, threading, time, unittest
+import contextlib, datetime, errno, io, json, logging, os, sqlite3, struct, tempfile, threading, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # (first: it points the app at a folder of its own, in phone mode)
@@ -578,44 +578,79 @@ class Words(Forgetful):
         return words
 
     def test_a_page_that_kills_its_reader(self):
-        """The words of those before it are kept, its page says that it isn't all, and it isn't read again."""
+        """Tried three times, then it counts as one that couldn't be read, and those after it are read at once."""
         pid, asked = new_profile(), []
         doc = brought(pid, {"Six.pdf": pdfdoc.from_jpegs([(page(801 + n), 0) for n in range(6)])})["Six"]
         with reading(self.deadly_fifth(asked)):
             for n in (1, 2, 3):
-                until(lambda: len(asked) == 4 + n and idle())
-                self.assertEqual(state(doc), "found" if n == 3 else "reading")
-                self.open_for(phone_words.AGAIN)
-            time.sleep(0.1)
-        self.assertEqual(asked, [801, 802, 803, 804, 805, 805, 805])
+                until(lambda: asked.count(805) == n and idle())
+                if n < 3:
+                    self.assertEqual((state(doc), text(doc)["tries"], asked[-1]), ("reading", n, 805))
+                    self.assertEqual(listed(pid, "words"), [], "not found by what's read of it so far")
+                    self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
+                                     "The words in this document haven't been read yet, so search finds it by its title and details only.")
+                    self.open_for(phone_words.AGAIN)
+            until(lambda: state(doc) == "found")
+        self.assertEqual(asked, [801, 802, 803, 804, 805, 805, 805, 806])
         self.assertEqual({k: text(doc)[k] for k in ("source", "why", "pages", "read", "capped", "body")},
-                         {"source": "ocr", "why": None, "pages": 6, "read": 4, "capped": None, "body": "\n\n".join(f"the words of page {n}" for n in (1, 2, 3, 4))})
+                         {"source": "ocr", "why": "unread:1", "pages": 6, "read": 6, "capped": None, "body": "\n\n".join(f"the words of page {n}" for n in (1, 2, 3, 4, 6))})
         self.assertEqual([x["id"] for x in listed(pid, "words")], [doc])
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
-                         "Only the words on its first 4 pages were read, so search doesn't find it by what's on the others.")
+                         "The words of 1 of 6 pages couldn't be read, so the search can't find them.")
+
+    def test_a_first_and_a_last_page_that_kill_it(self):
+        pid = new_profile()
+        files = {"Last": [811, 812, 813], "First": [823, 822, 821], "Alone": [833], "Wound and it": [840, 843]}
+
+        def words(picture):
+            if picture.width % 10 == 3:
+                raise RuntimeError("as if it died")
+            return "" if picture.width == 840 else "these words are fine"
+        docs = {}
+        with reading(words):
+            for title, widths in files.items():   # (one at a time: two that die one after the other are the phone's fault)
+                docs.update(brought(pid, {f"{title}.pdf": pdfdoc.from_jpegs([(page(n), 0) for n in widths])}))
+                until(lambda: self.open_for(phone_words.AGAIN) or idle() and state(docs[title]) not in ("reading", None))
+                phone_words._died = None
+        self.assertEqual({t: tuple(text(d)[k] for k in ("state", "why", "pages", "read")) for t, d in docs.items()},
+                         {"Last": ("found", "unread:1", 3, 3), "First": ("found", "unread:1", 3, 3), "Alone": ("none", "unread:1", 1, 1), "Wound and it": ("none", "unread:1", 2, 2)})
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{docs['Alone']}").json()["words_said"],
+                         "The words in this document couldn't be read, so search finds it by its title and details only.")
+
+    def test_one_page_after_another_that_kills_it(self):
+        """It's done with after three such pages, however many it has."""
+        pid, asked = new_profile(), []
+        doc = brought(pid, {"All.pdf": pdfdoc.from_jpegs([(page(801 + n), 0) for n in range(30)])})["All"]
+
+        def words(picture):
+            asked.append(picture.width)
+            raise RuntimeError("as if it died")
+        with reading(words):
+            until(lambda: self.open_for(phone_words.AGAIN) or state(doc) == "failed")
+        self.assertEqual((asked, text(doc)["why"]), ([801] * 3 + [802] * 3 + [803] * 3, "error"))
 
     def test_then_another_dies_too(self):
         """So it was the phone: the try is taken back, and it goes on at the page it was at."""
         pid, asked, well = new_profile(), [], []
         doc = brought(pid, {"Six.pdf": pdfdoc.from_jpegs([(page(801 + n), 0) for n in range(6)])})["Six"]
-        deadly = self.deadly_fifth(asked)
 
         def words(picture):
-            if well or picture.width not in (805, 900):
-                return "these words are fine" if well else deadly(picture)
             asked.append(picture.width)
-            raise RuntimeError("as if it died")
+            if not well and picture.width >= 805:
+                raise RuntimeError("as if it died")
+            return f"the words of page {picture.width - 800}"
         with reading(words):
-            for n in (1, 2, 3):
-                until(lambda: len(asked) == 4 + n and idle())
+            for n in (1, 2, 3, 4):   # the fifth given up, and the sixth tried too
+                until(lambda: len(asked) == (4 + n if n < 3 else 8) and idle())
                 self.open_for(phone_words.AGAIN if n < 3 else 0)
             other = brought(pid, {"Other.jpg": page(900)})["Other"]
             until(lambda: 900 in asked and idle())
-            self.assertEqual((text(doc)["state"], text(doc)["tries"], text(doc)["body"], text(other)), ("reading", 2, None, []))
+            self.assertEqual((text(doc)["state"], text(doc)["tries"], len(json.loads(text(doc)["body"])["texts"]), text(other)), ("reading", 0, 4, []))
             well.append(True)
+            asked.clear()
             self.open_for(phone_words.AGAIN)
             until(lambda: state(doc) == state(other) == "found")
-        self.assertEqual((text(doc)["read"], text(doc)["body"].count("the words of page")), (6, 4))
+        self.assertEqual((sorted(asked), text(doc)["read"], text(doc)["why"], text(doc)["body"].count("the words of page")), ([805, 806, 900], 6, None, 6))
 
     def test_a_write_that_fails(self):
         """What was read is saved once it can be, without its pages being read again; the try isn't counted meanwhile."""
@@ -638,7 +673,7 @@ class Words(Forgetful):
                     until(lambda: len(fails) == 2 and idle())
                     self.assertIsNone(said(pid))
                     if what != "the words":
-                        self.assertEqual(phone_words._owed, {doc: 0})
+                        self.assertEqual({d: its.tries for d, its in phone_words._owed.items()}, {doc: 0})
                         phone_words.go_on()
                         time.sleep(0.1)
                         self.assertEqual(len(fails), 2)   # not before the try is taken back
@@ -647,7 +682,7 @@ class Words(Forgetful):
                     for left in (1, 0):
                         phone_words.go_on()
                         until(lambda: len(fails) == left and idle())
-                        self.assertEqual(text(doc), [])
+                        self.assertEqual((state(doc), text(doc)["tries"]), ("reading", 0))
                     phone_words.go_on()
                     until(lambda: state(doc) == "found")
                 self.assertEqual((asked, text(doc)["tries"], text(doc)["body"]), ([1, 2], 1, "two words\n\ntwo words"))
@@ -775,6 +810,172 @@ class Words(Forgetful):
             self.assertIsNone(said(new_profile()))
             go.set()
             until(lambda: said(pid) is None)
+
+
+class Ended(Forgetful):
+    """The app ended by the phone, without a word, while a document is read."""
+    def setUp(self):
+        self.pid, self.asked = new_profile(), []
+
+    def opening(self, doc, at=(), ends=True):
+        """Opened, and read until it's asked for one of the pages at, by its picture's width, or until it's read; then the app is ended there, or left
+        first (not ends) and ended after. What was written down by then is all there is of it at the next opening."""
+        there, go = threading.Event(), threading.Event()
+        self.addCleanup(go.set)
+
+        def words(picture):
+            if not go.is_set():   # (a reader that's a thread goes on for a moment, unheard)
+                self.asked.append(picture.width)
+            if picture.width in at:
+                there.set()
+                go.wait(20)
+            return f"the words of page {picture.width - 1000}"
+        with reading(words):
+            with phone_words._lock:
+                phone_words._open.before += phone_words.SOON
+            ocr.wake()
+            until(lambda: there.is_set() or state(doc) in ("found", "none", "failed"))
+            time.sleep(0.1)   # (the page before is written down while the reader is at this one)
+            left = rows("SELECT * FROM document_text WHERE doc_id=?", doc)
+            if not there.is_set():
+                return True
+            phone_words.pause()
+            go.set()
+            until(idle)
+        phone_words.stop()
+        if ends:
+            db = dbm.connect()
+            db.execute("DELETE FROM document_text WHERE doc_id=?", (doc,))
+            for x in left:
+                db.execute(f"INSERT INTO document_text({', '.join(x)}) VALUES({', '.join('?' * len(x))})", tuple(x.values()))
+            db.close()
+        phone_words.start()
+        phone_words.pause()
+        return False
+
+    def scan(self, n, first=1001):
+        return pdfdoc.from_jpegs([(page(first + i), 0) for i in range(n)])
+
+    def test_a_long_one_a_minute_at_a_time(self):
+        """A hundred pages, a dozen read at each opening and the app ended then: read after a few, and no page is lost or given up."""
+        doc = brought(self.pid, {"Long.pdf": self.scan(100)})["Long"]
+        n = 0
+        while not self.opening(doc, at={(self.asked or [1000])[-1] + 12}):
+            n += 1
+            self.assertLess(n, 20)
+            self.assertIn(ocr.text_state("pdf", state(doc), text(doc)["tries"]), ("off", "waiting"))   # (off: closed)
+            self.assertEqual(listed(self.pid, "words"), [])
+        got = text(doc)
+        self.assertEqual((got["state"], got["read"], got["why"], got["capped"]), ("found", 100, None, None))
+        self.assertEqual(got["body"], "\n\n".join(f"the words of page {i + 1}" for i in range(100)))
+        self.assertLessEqual(len(self.asked), 100 + n * (phone_words.EACH + 1))
+        self.assertEqual([x["id"] for x in listed(self.pid, "words")], [doc])
+
+    def test_left_first(self):
+        """Nothing that was read is read again."""
+        doc = brought(self.pid, {"Nine.pdf": self.scan(9)})["Nine"]
+        for at in (1004, 1005, 1009):
+            self.assertFalse(self.opening(doc, {at}, ends=False))
+            self.assertEqual(text(doc)["tries"], 0)
+        self.assertTrue(self.opening(doc))
+        self.assertEqual(self.asked, [1001, 1002, 1003, 1004, 1004, 1005, 1005, 1006, 1007, 1008, 1009, 1009])
+        self.assertEqual((text(doc)["read"], text(doc)["body"].count("the words of page")), (9, 9))
+
+    def test_a_page_the_app_ends_with_each_time(self):
+        """Given up after three times, but for the first, of which nobody knows the page; those after it are read."""
+        doc = brought(self.pid, {"Nine.pdf": self.scan(9)})["Nine"]
+        n = 0
+        while not self.opening(doc, {1004}):
+            n += 1
+            self.assertLess(n, 6)
+        self.assertEqual(self.asked.count(1004), 4)
+        self.assertEqual((text(doc)["state"], text(doc)["read"], text(doc)["why"], text(doc)["body"].count("the words of page")), ("found", 9, "unread:1", 8))
+        photo = brought(self.pid, {"Photo.jpg": page(1500)})["Photo"]
+        self.asked.clear()
+        while not self.opening(photo, {1500}):
+            self.assertLess(len(self.asked), 4)
+        self.assertEqual((len(self.asked), state(photo)), (3, "failed"))
+
+    def other_file(self, doc, raw):
+        """The document's file is another from here on."""
+        path = crypto.dec(rows("SELECT path FROM documents WHERE id=?", doc)[0]["path"])
+        crypto.write_file(path, raw)
+
+    def test_only_the_same_files_pages(self):
+        """The document's file is another by then, or what's written down is another document's or damaged: read from its first page."""
+        for what in ("another file", "another document's", "damaged", "not a reading's"):
+            with self.subTest(what):
+                self.pid = new_profile()
+                docs = brought(self.pid, {f"{what}.pdf": self.scan(9)})
+                doc = docs[what]
+                self.assertFalse(self.opening(doc, {1008}, ends=False))
+                self.assertIsNotNone(text(doc)["body"])
+                db = dbm.connect()
+                if what == "another file":
+                    self.other_file(doc, self.scan(9, 1101))
+                elif what == "another document's":
+                    kept_of = json.loads(text(doc)["body"])
+                    db.execute("UPDATE document_text SET body=? WHERE doc_id=?", (crypto.enc(json.dumps({**kept_of, "content": "0" * 64, "texts": ["not its words"] * 5})), doc))
+                else:
+                    db.execute("UPDATE document_text SET body=? WHERE doc_id=?", ("scrap" if what == "damaged" else crypto.enc(json.dumps({"texts": [1]})), doc))
+                db.close()
+                self.asked.clear()
+                self.assertTrue(self.opening(doc))
+                first = 1101 if what == "another file" else 1001
+                self.assertEqual(self.asked, [first + i for i in range(9)])
+                self.assertEqual(text(doc)["body"], "\n\n".join(f"the words of page {first - 1000 + i}" for i in range(9)))
+
+    def test_another_file_while_its_pages_are_in_memory(self):
+        doc, go, seen = brought(self.pid, {"Nine.pdf": self.scan(9)})["Nine"], threading.Event(), []
+        self.addCleanup(go.set)
+
+        def words(picture):
+            seen.append(picture.width)
+            if picture.width == 1004:
+                go.wait(20)
+            return f"the words of page {picture.width - 1000}"
+        with reading(words):
+            until(lambda: 1004 in seen)
+            phone_words.pause()
+            go.set()
+            until(idle)
+            self.assertEqual(len(phone_words._partly[doc].texts), 3)
+            self.other_file(doc, self.scan(3, 1101))
+            seen.clear()
+            phone_words.go_on()
+            until(lambda: state(doc) == "found")
+        self.assertEqual((seen, text(doc)["read"]), ([1101, 1102, 1103], 3))
+
+    def test_removed_and_undone(self):
+        """What's written down goes with it, and nothing of it comes back once it's read on."""
+        doc = brought(self.pid, {"Nine.pdf": self.scan(9)})["Nine"]
+        self.assertFalse(self.opening(doc, {1008}, ends=False))
+        iid = rows("SELECT import_id FROM documents WHERE id=?", doc)[0]["import_id"]
+        self.assertEqual(inside("POST", f"/api/profiles/{self.pid}/imports/{iid}/undo").status_code, 200)
+        its = phone_words._Partly(doc, self.pid)
+        its.content, its.texts = "x", ["the words of page 1"]
+        db = dbm.connect()
+        self.assertFalse(phone_words._begin(db, its))
+        phone_words._take_back(db, its)
+        phone_words._note(db, its)
+        db.close()
+        self.assertEqual(text(doc), [])
+
+    def test_while_another_writes(self):
+        """What can't be written down now doesn't hold up the pages, nor a write that waits."""
+        doc, db = brought(self.pid, {"Twelve.pdf": self.scan(12)})["Twelve"], dbm.connect()
+        its = phone_words._Partly(doc, self.pid)
+        its.content, its.texts = "x", ["the words of page 1"] * 6
+        self.assertTrue(phone_words._begin(db, its))
+        its.at, was, other = 0, text(doc)["body"], dbm.connect()
+        its.texts.append("another")
+        with mock.patch.object(phone_words, "HOLD", 0), dbm.transaction(other):   # weakened: only to wait a moment less
+            phone_words._note(db, its)
+        self.assertEqual((text(doc)["body"], its.at, db.execute("PRAGMA busy_timeout").fetchone()[0]), (was, 0, dbm.PHONE_WAIT * 1000))
+        phone_words._note(db, its)
+        self.assertEqual((len(json.loads(text(doc)["body"])["texts"]), its.at), (7, 7))
+        other.close()
+        db.close()
 
 
 class Slow:
@@ -977,6 +1178,16 @@ class Untrusted(Forgetful):
             its = self.its("a", "b")
             its.last = {"state": "read", "pages": 1, "capped": None}
             its.answer()
+
+    def test_one_that_dies_after_its_last_page(self):
+        """No page more than it has, and what it read is kept."""
+        its = self.its("two words", "and more")
+        its.of = 2
+        for _ in range(ocr.TRIES):
+            its.dies()
+        its.give_up()
+        self.assertTrue(its.over("pdf"))
+        self.assertEqual(its.done_with("error"), {"state": "found", "source": "layer", "text": "two words\n\nand more", "pages": 2, "read": 2, "capped": None})
 
     def test_refused_and_nothing_of_it_kept(self):
         """What a reader that was taken over says, through the pipe: a made-up state, 10 MB of text, a message."""

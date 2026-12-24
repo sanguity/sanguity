@@ -32,7 +32,7 @@ ICONS = {"stay": "bed", "visit": "stethoscope", "contact": "clipboard", "lab": "
          "appt_msg": "message-square", "auto_msg": "message-square", "letter": "mail", "document": "file-text", "med": "pill", "rx": "pill",
          "claim": "banknote", "watch": "watch", "exercise": "watch", "ecg": "activity", "rhythm": "activity", "journal": "notebook",
          "mood": "smile", "cycle": "droplet"}
-MANY = ("pdf", "tif", "tiff")   # the types that can have more pages than one
+MANY = phone_words.MANY   # the types that can have more pages than one
 TEXTS = ("txt", "xml")        # the types the web page shows as plain text (main.DOC_TYPES)
 TEXT_BYTES = 150_000          # what a text may come to in an answer
 LINE_MOST = 2_000             # characters of a line of the catalogue

@@ -6,10 +6,15 @@ nothing else is read or added: whatever else wants the reader has it at once (gi
 (_Partly, _ended): a file may have taken it over.
 
 Whose turn it is (_next): one that hasn't had one, the newest first, then the one whose last turn is the longest ago.
-- Cut off, by something else or by pause: no try is counted. Its pages so far are kept in memory (_Partly), and it goes on
-  from there. They go with the document or its profile, at a restore and at a stop (forget).
-- Its reader died: a try, and the next only after AGAIN seconds of the app being open, or SOON seconds after it's opened again. After ocr.TRIES it's done with: its
-  words are those of the pages before, and with none it's marked failed. So one that ends the whole app each time does that thrice.
+- Cut off, by something else or by pause: no try is counted, and it goes on at the first page not read.
+- What's read is written down in its document_text, sealed, as it's cut off, and while it's read every EACH pages or AFTER seconds: so
+  an app that's ended goes on there too, whoever opens it for a minute at a time. It's of the file it was read from (_Partly.content),
+  and of no other the document may have by then. No search looks in it until all is read.
+- Its reader died: a try of the page it was at, and the next only after AGAIN seconds of the app being open, or SOON seconds after it's
+  opened again. After ocr.TRIES that page is given up, counted as one that couldn't be read, and the next one's turn it is. After
+  GIVEN_UP such pages the document is done with, whatever else it has: its words are those there are, and with none it's marked failed.
+  Where it's the whole app that ended, all that's known is what was written down. The next time each page is, so one that ends
+  the app is tried once more at most.
 - Two different ones died, with no picture read in between: that's the phone, not them, and counts for neither. Nothing is read
   until the thread is woken, or for ocr.TICK. So too where no reader starts.
 - Its file can't be opened or copied for now, or there's nothing here to read a picture with: passed over until then, and no try.
@@ -21,7 +26,7 @@ Whose turn it is (_next): one that hasn't had one, the newest first, then the on
   said(db, pid)       how many of a profile's documents wait for it, in words
   forget(docs, pid)   the pages in memory of these documents, of a profile, or all of them
 """
-import logging, os, sqlite3, threading, time
+import hashlib, json, logging, os, sqlite3, threading, time
 
 from . import crypto, db as dbm, handed, ocr, phone_backup, sandbox, steady
 
@@ -31,8 +36,11 @@ PAGES_MOST = 100_000
 AGAIN = 600                      # seconds of the app being open before a document whose reader died is tried again
 SOON = 20                        # ... and after it's opened again: whoever opens it a minute at a time has it read too, and first has these
 UNREAD = "unread:"               # document_text's why, of one that was read but for so many pages
-KEPT_MOST = 25                   # documents read in part that are kept in memory; one more starts at its first page again
+EACH, AFTER, HOLD = 5, 10, 1     # pages, seconds: what's read is written down so often; and the seconds that waits for another's write
+GIVEN_UP = 3                     # pages given up before a document is
+KEPT_MOST = 25                   # documents read in part that are kept in memory; of one more, it is as it's written down
 WHYS = ("unreadable", "too_big", "time", "encrypted", "nopypdf")
+MANY = ("pdf", "tif", "tiff")   # those that can have more pages than one
 MISSING = {"state": "failed", "why": "missing"}
 log = logging.getLogger("sanguity.words")
 
@@ -55,7 +63,7 @@ class _Open:
 
 _thread, _ending = None, threading.Event()   # (_ending: that thread's own)
 _paused, _open = threading.Event(), _Open()
-_lock = threading.Lock()   # held to read or change the rest, but for _turns, _round, _died and _owed, the thread's own
+_lock = threading.Lock()   # held to read or change the rest, but for _turns and _round, the thread's own
 _partly = {}               # {document: its _Partly}, of those cut off
 _reads = None              # the _Partly being read
 _later = {}                # {document: when it may be tried again, by _open}, of those whose reader died
@@ -64,8 +72,8 @@ _no_eyes = None            # the _round it was found in that no picture can be r
 _stuck = False             # nothing can be read for now
 _turns = {}                # {document: which turn of all was its last}
 _round = 0                 # another each time the thread is woken
-_owed = {}                 # {document: the tries it has}, of those a try is still to be taken back from
-_died = None               # (document, its tries before) of the last whose reader died, with no picture read since
+_owed = {}                 # {document: its _Partly}, of those that are still to be written down as they are, no try begun
+_died = None               # the _Partly of the last whose reader died, with no picture read since
 
 
 def start():
@@ -90,9 +98,9 @@ def stop(timeout=5):
         _later.clear()
         _aside.clear()
         _stuck, _no_eyes = False, None
+        _owed.clear()
+        _died = None
     _turns.clear()
-    _owed.clear()
-    _died = None
 
 
 def pause():
@@ -123,10 +131,13 @@ def forget(docs=None, pid=None):
     with _lock:
         for p in [p for p in _partly.values() if its(p)]:
             del _partly[p.doc]
+            p.forget()
+        for p in (_died, *_owed.values()):
+            if p is not None and its(p):
+                p.forget()
         cut = _reads is not None and its(_reads)
         if cut:
-            _reads.gone = True
-            _reads.texts.clear()
+            _reads.forget()
     if cut:
         sandbox.give_way()
 
@@ -174,8 +185,8 @@ def _loop(ending):
 def _waiting(db, pid=None):
     """The documents whose words are still to be read, the newest first."""
     return db.execute(f"""SELECT d.id, d.profile_id, d.ext, t.tries FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
-                          WHERE d.ext IN ({ocr._TYPES_SQL}) AND (t.doc_id IS NULL OR (t.state = 'reading' AND t.tries < ?))
-                          AND (? IS NULL OR d.profile_id = ?) ORDER BY d.rowid DESC""", (*ocr.TYPES, ocr.TRIES, pid, pid)).fetchall()
+                          WHERE d.ext IN ({ocr._TYPES_SQL}) AND (t.doc_id IS NULL OR t.state = 'reading')
+                          AND (? IS NULL OR d.profile_id = ?) ORDER BY d.rowid DESC""", (*ocr.TYPES, pid, pid)).fetchall()
 
 
 def _too_soon(r):
@@ -189,7 +200,7 @@ def _again_at(r):
 
 def _next(waiting):
     with _lock:
-        for doc in [d for d in _partly if d not in {r["id"] for r in waiting} | {_died and _died[0]}]:   # (that one's try may be taken back)
+        for doc in [d for d in _partly if d not in {r["id"] for r in waiting} | {_died and _died.doc}]:   # (that one's try may be taken back)
             del _partly[doc]
         can = [r for r in waiting if _aside.get(r["id"]) != _round and not _too_soon(r) and (r["ext"] == "pdf" or _no_eyes != _round)]
     return min(can, key=lambda r: _turns.get(r["id"], 0), default=None)   # (the first of those with the least: the newest)
@@ -211,24 +222,24 @@ def _turn(db, may):
     doc, codes = r["id"], ocr.in_use()
     _turns[doc] = max(_turns.values(), default=0) + 1
     with _lock:
-        its = _reads = _partly.pop(doc, None) or _Partly(doc, r["profile_id"])
+        its = _reads = _partly.pop(doc, None) or _Partly(doc, r["profile_id"], r["tries"] or 0)
     begun = []
 
     def begin():
-        if not ocr.begin(db, doc):
+        if not _begin(db, its):
             raise sandbox.GaveWay()   # it went meanwhile
         begun.append(True)
 
     def back():
         if begun:
-            _take_back(db, {doc: r["tries"] or 0})
+            _take_back(db, its)
         _keep(its)
     try:
         if its.last is None:
-            its.last = _asked(db, doc, r["ext"], codes, its, may, begin)
+            its.last = _asked(db, r["ext"], codes, its, may, begin)
         else:   # read to its end, and not saved yet
             begin()
-        got = its.answer()
+        got = its.done_with("error") if its.last is None else its.answer()   # (None: the app ended with its last page once too often)
         ocr.keep(db, doc, got, codes)
     except sandbox.GaveWay:
         back()
@@ -251,14 +262,14 @@ def _turn(db, may):
         log.warning("a document's words couldn't be read: %s", type(e).__name__)
         its.last = None
         _keep(its)
-        return _its_reader_died(db, its, codes, "time" if isinstance(e, sandbox.Late) else "error")
+        return _its_reader_died(db, its, r["ext"], codes, "time" if isinstance(e, sandbox.Late) else "error")
     finally:
         with _lock:
             _reads = None
     _stuck = False
-    if _died and _died[0] == doc:
-        _died = None
     with _lock:
+        if _died and _died.doc == doc:
+            _died = None
         _aside.pop(doc, None)
         _later.pop(doc, None)
     _turns.pop(doc, None)
@@ -271,10 +282,41 @@ def _keep(its):
             _partly[its.doc] = its
 
 
-def _take_back(db, those):
-    """These documents' readings as if they hadn't been begun: they've so many tries ({document: tries}). At once, or as the next
-    round begins where the database can't be written now."""
-    _owed.update(those)
+def _begin(db, its):
+    """A reading begins, and is counted: False when its document went meanwhile."""
+    body = its.sealed()
+    try:
+        with dbm.transaction(db):
+            db.execute("""INSERT INTO document_text(doc_id, state, tries, at, body) VALUES(?, 'reading', ?, ?, ?) ON CONFLICT(doc_id) DO UPDATE
+                          SET state='reading', tries=excluded.tries, at=excluded.at, body=excluded.body""", (its.doc, its.tries + 1, dbm.now(), body))
+    except sqlite3.IntegrityError:
+        return False
+    its.noted()
+    return True
+
+
+def _note(db, its):
+    """What's read of it so far, written down now and then while it's read (EACH, AFTER), each page of one that ended before without a
+    word. Not waited for long: else at the next page."""
+    n = len(its.texts)
+    if not (its.careful or n - its.at >= EACH or time.monotonic() - its.when >= AFTER) or its.of == n:
+        return
+    try:
+        db.execute(f"PRAGMA busy_timeout={HOLD * 1000}")
+        try:
+            db.execute("UPDATE document_text SET tries=1, body=? WHERE doc_id=? AND state='reading'", (its.sealed(), its.doc))
+            its.noted()
+        finally:
+            db.execute(f"PRAGMA busy_timeout={int(dbm.PHONE_WAIT * 1000)}")
+    except sqlite3.Error as e:
+        log.info("what's read of a document isn't written down yet: %s", type(e).__name__)
+
+
+def _take_back(db, *those):
+    """These documents as they are, and no reading of them begun. At once, or as the next round begins where the database can't be
+    written now."""
+    with _lock:
+        _owed.update((its.doc, its) for its in those)
     try:
         _settle(db)
     except sqlite3.Error as e:
@@ -283,36 +325,44 @@ def _take_back(db, those):
 
 def _settle(db):
     with dbm.transaction(db):
-        for doc, tries in _owed.items():
-            if tries > 0:
-                db.execute("""UPDATE document_text SET state='reading', tries=?, source=NULL, why=NULL, pages=NULL, read=NULL, capped=NULL,
-                              body=NULL WHERE doc_id=?""", (tries, doc))
+        for doc, its in list(_owed.items()):
+            body, only = its.sealed(), " AND state='reading'" if its.gone else ""   # (what's there of one that went may be another's)
+            if body or its.tries:
+                db.execute(f"""UPDATE document_text SET state='reading', tries=?, source=NULL, why=NULL, pages=NULL, read=NULL, capped=NULL,
+                               body=? WHERE doc_id=?{only}""", (its.tries, body, doc))
             else:
-                db.execute("DELETE FROM document_text WHERE doc_id=?", (doc,))
-    _owed.clear()
-
-
-def _its_reader_died(db, its, codes, why):
-    global _died, _stuck
-    doc = its.doc
-    r = db.execute("SELECT tries FROM document_text WHERE doc_id=?", (doc,)).fetchone()
-    tries = r["tries"] if r else 0
+                db.execute(f"DELETE FROM document_text WHERE doc_id=?{only}", (doc,))
     with _lock:
-        _later[doc] = _open() + AGAIN
-    was, _died = _died, (doc, tries - 1)
-    if was and was[0] != doc:
-        _take_back(db, dict((was, _died)))
+        _owed.clear()
+
+
+def _its_reader_died(db, its, ext, codes, why):
+    global _died, _stuck
+    its.dies()
+    with _lock:
+        _later[its.doc] = _open() + AGAIN
+        was, _died = _died, its
+    if was and was.doc != its.doc:
+        was.as_before()
+        its.as_before()
+        _take_back(db, was, its)
         _stuck = True
         return ocr.TICK
-    if tries >= ocr.TRIES:
-        got = its.so_far()
-        try:
-            ocr.keep(db, doc, got if got["state"] == "found" else {"state": "failed", "why": why}, codes)
-        except sqlite3.Error:
-            _take_back(db, {doc: tries - 1})
-            _stuck = True
-            return ocr.TICK
-    return 0
+    wait = 0
+    if its.tries >= ocr.TRIES:
+        its.give_up()
+        if its.over(ext):
+            try:
+                ocr.keep(db, its.doc, its.done_with(why), codes)
+                return 0
+            except sqlite3.Error:
+                its.as_before()
+                _stuck, wait = True, ocr.TICK
+        else:   # another page: its turn needn't wait
+            with _lock:
+                _later.pop(its.doc, None)
+    _take_back(db, its)
+    return wait
 
 
 # ---------------------------------------------------------------- one document
@@ -326,10 +376,87 @@ class _PassedOver(Exception):
 
 class _Partly:
     """What's read of a document so far."""
-    def __init__(self, doc, pid):
+    def __init__(self, doc, pid, tries=0):
         self.doc, self.pid, self.gone = doc, pid, False
-        self.texts, self.seen, self.unread, self.spent, self.began = [], False, 0, 0.0, None
-        self.of, self.last = None, None   # how many pages it has, and _ended's of a whole reading
+        self.tries, self.before = tries, None   # those of the page it's at that ended badly; and how it was before the first since it last got on
+        self.careful = False   # each page is written down, as it isn't known at which it ended
+        self.at, self.when = 0, time.monotonic()   # so many pages are written down, since then
+        self.last = None   # _ended's of a whole reading
+        self._empty()
+
+    def _empty(self):
+        self.content = None   # what the file it's read from held (_copied)
+        self.texts, self.seen, self.unread, self.dead, self.spent, self.began = [], False, 0, 0, 0.0, None   # (dead: of the unread, those given up)
+        self.of = None   # how many pages it has
+
+    def forget(self):
+        self.gone = True
+        self.texts.clear()
+
+    def of_file(self, db, content):
+        """Goes on with what there is of a file that holds this, here or written down, else begins anew."""
+        if not self.texts:
+            r = db.execute("SELECT body FROM document_text WHERE doc_id=? AND state='reading'", (self.doc,)).fetchone()
+            self._opened(r and r["body"])
+        if self.content != content:
+            if self.content is not None:   # another file: none of its tries are this one's
+                self.tries, self.before, self.last = 0, None, None
+            self._empty()
+            self.content = content
+        self.careful = self.tries > 0
+
+    def _opened(self, body):
+        """sealed()'s, or nothing where it can't be read."""
+        try:
+            got = json.loads(crypto.dec(body)) if body else None
+            if got is None:
+                return
+            texts = got["texts"]
+            if not (isinstance(texts, list) and len(texts) <= ocr.MAX_PAGES and all(isinstance(t, str) for t in texts) and sum(map(len, texts)) <= ocr.MAX_CHARS):
+                return
+            of, seen, unread, dead, spent = got["of"], bool(got["seen"]), int(got["unread"]), int(got["dead"]), float(got["spent"])
+            if not _pages(of):
+                return
+            self.content, self.texts, self.of, self.seen, self.unread, self.dead, self.spent = str(got["content"]), texts, of, seen, unread, dead, max(0.0, spent)
+        except (crypto.KeyError_, ValueError, TypeError, KeyError, AttributeError):
+            pass
+
+    def sealed(self):
+        """What's read of it, as it's written down; None for nothing."""
+        with _lock:
+            return crypto.enc(json.dumps({k: getattr(self, k) for k in ("content", "texts", "of", "seen", "unread", "dead", "spent")})) if self.texts and not self.gone else None
+
+    def noted(self):
+        self.at, self.when = len(self.texts), time.monotonic()
+
+    def dies(self):
+        """The reader did, at the page it's at."""
+        self.before = self.before or (len(self.texts), self.unread, self.dead, self.tries)
+        self.tries += 1
+
+    def as_before(self):
+        """It was no fault of the document's: as it was before."""
+        if self.before:
+            n, self.unread, self.dead, self.tries = self.before
+            del self.texts[n:]
+        self.before = None
+
+    def give_up(self):
+        """The page it's at is one that can't be read (or it ended after its last: then none is)."""
+        self.tries = 0
+        if self.of is None or len(self.texts) < self.of:
+            self.texts.append("")
+            self.unread, self.dead = self.unread + 1, self.dead + 1
+
+    def over(self, ext):
+        """Whether there's no other page to go on with, or it's given up."""
+        n = len(self.texts)
+        return ext not in MANY or self.of is not None and n >= self.of or n >= ocr.MAX_PAGES or self.dead >= GIVEN_UP
+
+    def done_with(self, why):
+        """ocr.read's answer, of the pages there are, some given up; failed for this where there's no word on them."""
+        got = self._told({"texts": self.texts, "ocr": self.seen, "pages": self.of, "read": len(self.texts)})
+        return got if got["state"] == "found" or self.unread < len(self.texts) and len(self.texts) == self.of else {"state": "failed", "why": why}
 
     def page(self, got):
         """The reader's word on the next page, or ValueError for anything ocr.read_handed wouldn't send."""
@@ -350,16 +477,15 @@ class _Partly:
             self.seen = self.seen or got["seen"]
             self.unread += not got["whole"]
             self.spent, self.began = self.spent + now - self.began, now
+            self.tries, self.before = 0, None
+            if _died and _died.doc == self.doc:
+                _died = None
             if got["seen"]:   # so pictures can be read here
                 _died = _no_eyes = None
                 _stuck = False
 
     def left(self):
         return ocr.MAX_CHARS - sum(map(len, self.texts))
-
-    def so_far(self):
-        """ocr.read's answer, of the pages there are."""
-        return self._told({"texts": self.texts, "ocr": self.seen, "pages": self.of, "read": len(self.texts)})
 
     def _told(self, got):
         return {**ocr._told(got), **({"why": f"{UNREAD}{self.unread}"} if self.unread else {})}
@@ -382,43 +508,56 @@ class _Partly:
                           "read": None if last["pages"] is None and n < 2 else n})
 
 
-def _asked(db, doc, ext, codes, its, may, begin):
-    """The reader's last word on a document, its pages with its. begin is called once there's its file to read."""
-    row = db.execute("SELECT path FROM documents WHERE id=?", (doc,)).fetchone()
+def _asked(db, ext, codes, its, may, begin):
+    """The reader's last word on a document, its pages with its; None for one whose last page is given up. begin is called once there's its
+    file to read."""
+    row = db.execute("SELECT path FROM documents WHERE id=?", (its.doc,)).fetchone()
     if row is None:
         raise sandbox.GaveWay()
     try:
         with sandbox.nameless() as (f, fd):
-            size = _copied(row["path"], f, may)
+            size, content = _copied(row["path"], f, may)
+            if content:
+                its.of_file(db, content)
+                if its.tries >= ocr.TRIES:   # the app ended with it, each time
+                    its.give_up()
+                    if its.over(ext):
+                        return None
             begin()
             if isinstance(size, dict):
                 return size
+
+            def heard(got):
+                its.page(got)
+                _note(db, its)
             seconds, its.began = max(0, ocr.MAX_SECONDS - its.spent), time.monotonic()
             return _ended(sandbox.run("server.ocr:read_handed", handed.Handed(fd, 0, size, f"document.{ext}"), ext, codes, len(its.texts),
-                                      seconds, its.left(), on_message=its.page, seconds=seconds + ENDS, most=ANSWER_MOST, gives_way=may))
+                                      seconds, its.left(), on_message=heard, seconds=seconds + ENDS, most=ANSWER_MOST, gives_way=may))
     except OSError as e:   # no room for the copy, too many files open, a file that can't be read now: not the document's fault
         raise _PassedOver("the phone is full" if phone_backup._is_full(e) else type(e).__name__) from None
 
 
 def _copied(path, f, may):
-    """A document's file copied to f, which is closed: its size, or ocr.read's answer for one there's nothing to read of."""
+    """A document's file copied to f, which is closed: its size and the hash of what it holds, or ocr.read's
+    answer for one there's nothing to read of, and None."""
     try:
         path = crypto.dec(path)
     except (crypto.KeyError_, ValueError):
-        return MISSING
+        return MISSING, None
     try:
         os.stat(path)   # (plain_size doesn't say why it can't)
         if (crypto.plain_size(path) or 0) > ocr.MAX_BYTES:
-            return {"state": "failed", "why": "too_big"}
-        size = 0
+            return {"state": "failed", "why": "too_big"}, None
+        size, content = 0, hashlib.sha256()
         for piece in crypto.iter_file(path):
             if not may():
                 raise sandbox.GaveWay()
             size += f.write(piece)
+            content.update(piece)
     except (crypto.KeyError_, FileNotFoundError):   # it doesn't decrypt, or isn't there
-        return MISSING
+        return MISSING, None
     f.close()
-    return size
+    return size, content.hexdigest()
 
 
 def _pages(n):

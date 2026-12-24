@@ -1244,7 +1244,7 @@ def text_state(ext, state, tries):
     else the row's state ("found", "none", "failed"; one still "reading" after TRIES starts is "failed")."""
     if ext not in TYPES:
         return "not_read"
-    if state is None or (state == "reading" and (tries or 0) < TRIES):
+    if state is None or (state == "reading" and (config.PHONE or (tries or 0) < TRIES)):   # (a phone goes on with the next page: phone_words.py)
         return "waiting" if available() else "off"
     return "failed" if state == "reading" else state
 
