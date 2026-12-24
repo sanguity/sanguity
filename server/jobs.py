@@ -59,7 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, labmap, preview, profiles as prof, records, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -467,7 +467,7 @@ def _holds_nothing(held):
 
 def aside_candidates(files):
     """The files of an upload a read may set aside, as documents to offer (#1863, the design's owner answer 2: the
-    generic rule), from {path in the upload: plain path}: those at its top level (no "/") whose bytes are a PDF, a JPEG
+    generic rule), from {path in the upload: plain path or handed.Handed}: those at its top level (no "/") whose bytes are a PDF, a JPEG
     or a PNG (doc_add.kind_of on the first 1024, never the name), of 0 < size <= doc_add.max_bytes(), sorted by path,
     the first doc_add.MAX_FILES of them."""
     out = []
@@ -476,13 +476,16 @@ def aside_candidates(files):
             continue
         path = files[name]
         try:
-            st = os.lstat(path)
-            if not stat.S_ISREG(st.st_mode):   # a regular file only, as importers.files_in skips a symlink
-                continue
-            size = st.st_size
+            if isinstance(path, handed.Handed):
+                size = path.size
+            else:
+                st = os.lstat(path)
+                if not stat.S_ISREG(st.st_mode):   # a regular file only, as importers.files_in skips a symlink
+                    continue
+                size = st.st_size
             if not 0 < size <= doc_add.max_bytes():
                 continue
-            with open(path, "rb") as f:
+            with handed.opened(path) as f:
                 head = f.read(1024)
         except OSError:
             continue
@@ -959,7 +962,7 @@ def _only_me_rel(importer, files, head):
 
 def _plain_head(path):
     try:
-        with open(path, "rb") as f:
+        with handed.opened(path) as f:
             return f.read(15)
     except OSError:
         return b""
@@ -996,6 +999,8 @@ def _keep_own(db, jid, own):
 
 
 def _head(path):
+    if isinstance(path, handed.Handed):   # never sealed, as a stored file is
+        return _plain_head(path)
     try:
         return next(crypto.iter_file(path), b"")[:15]
     except (OSError, ValueError, crypto.KeyError_):

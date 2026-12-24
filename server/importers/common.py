@@ -6,6 +6,8 @@ Everything here is a plain function of its arguments, so an importer can use any
 import collections, contextlib, contextvars, functools, html, json, math, os, re
 from datetime import datetime
 
+from .. import handed
+
 # ------------------------------------------------------------------ dates, numbers, text
 
 # dates a file gives that aren't on the calendar ("2026-02-30", "2026-13-01", "T25:00"), noted by real() while a parse
@@ -455,7 +457,7 @@ def _cost(pieces):
 def json_cost(path):
     """An estimate of the memory json.load takes for the file at path, in bytes, at least what it takes; for an NDJSON
     file, its lines together. The file is read a piece at a time."""
-    with open(path, "rb") as f:
+    with handed.opened(path) as f:
         return _cost(iter(lambda: f.read(1 << 20), b""))
 
 
@@ -609,7 +611,7 @@ def load_json(path, rel, spent=None, **kw):
         raise json_too_large(rel)
     if spent is not None:
         spent[:] = [cost]
-    with open(path, encoding="utf-8-sig") as f:
+    with handed.opened(path, "r", "utf-8-sig") as f:
         return json.load(f, **kw)
 
 
@@ -621,8 +623,17 @@ LAB_ALIASES_FILE = os.environ.get("SANGUITY_LAB_ALIASES") or os.path.join(
 
 @functools.lru_cache(maxsize=None)
 def _aliases_file():
-    with open(LAB_ALIASES_FILE, encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(LAB_ALIASES_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except OSError:   # no path to open where the engine is inside a zip, as in the phone app: what loaded this module has it
+        try:
+            raw = __spec__.loader.get_data(os.path.normpath(LAB_ALIASES_FILE))
+        except OSError:
+            raw = None
+        if raw is None:
+            raise
+    return json.loads(raw.decode("utf-8"))
 
 
 def lab_defs():

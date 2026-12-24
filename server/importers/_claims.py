@@ -22,6 +22,7 @@ import re
 
 from . import common
 from .common import iso, number_text
+from .. import handed
 
 
 def money(x):
@@ -218,7 +219,7 @@ def json_candidates(files, preferred="claims.json"):
 
 
 def head(path, n=64 * 1024):
-    with open(path, "rb") as f:
+    with handed.opened(path) as f:
         return f.read(n).decode("utf-8", "replace")
 
 

@@ -41,6 +41,8 @@ import base64, binascii, csv, gzip, hashlib, io, json, re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from . import handed
+
 KEY_RE = re.compile(r"^(ecg|rhythm):([0-9a-f]{16})$")
 NAME_RE = re.compile(r"^[0-9a-f]{16}$")   # a waveform's file name, less .json.gz
 VOLT = {"mcv": 1, "µv": 1, "μv": 1, "uv": 1, "microvolts": 1, "mv": 1000, "v": 1_000_000}   # a unit -> µV
@@ -218,7 +220,7 @@ def from_export(files, max_bytes=8 * 2**20):
     events, waves, bad = {}, {}, 0
     for p, a in sorted(export_files(files).items()):
         try:
-            with open(a, "rb") as f:
+            with handed.opened(a) as f:
                 raw = f.read(max_bytes + 1)
             if len(raw) > max_bytes:
                 raise ValueError("too big")

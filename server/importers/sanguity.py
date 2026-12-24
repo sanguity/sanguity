@@ -13,6 +13,7 @@ their keys are unique only within it (IMPORTS, importers.check).
 """
 import json, posixpath
 
+from .. import handed
 from .common import Check, NOT_FINITE, finite_json, load_json, under
 
 NAME = "sanguity"
@@ -35,7 +36,7 @@ def _mentions(path, words):
     """Which of words the file has, read a megabyte at a time: in a big record's data.json (an export of years of
     records, #201) the events come after the profile-wide lists, the payments among them, far past the first 64 KB."""
     found, tail = set(), b""
-    with open(path, "rb") as f:
+    with handed.opened(path) as f:
         while len(found) < len(words) and (piece := f.read(1 << 20)):
             chunk = tail + piece
             found.update(w for w in words if w.encode() in chunk)
@@ -48,7 +49,7 @@ def _exported(files, rel):
     readme = posixpath.join(posixpath.dirname(rel), "README.txt")
     if readme not in files:
         return False
-    with open(files[readme], "rb") as f:
+    with handed.opened(files[readme]) as f:
         return f.read(64).startswith(b"Sanguity export")
 
 
@@ -87,7 +88,7 @@ def detect(files):
     rel = _data_file(files)
     if not rel:
         return 0.0
-    with open(files[rel], "rb") as f:
+    with handed.opened(files[rel]) as f:
         head = f.read(64 * 1024).decode("utf-8", "replace")
     if not head.lstrip().startswith("{"):
         return 0.0

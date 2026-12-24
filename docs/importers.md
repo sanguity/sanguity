@@ -71,7 +71,11 @@ What was uploaded, unpacked: a dict of **relative POSIX path inside the upload â
 ```
 
 Paths use `/` on every system and never start with `/` or contain `..`. Look files up by the key and open
-them by the value. Never open anything that isn't in `files`. `server.importers.files_in(folder)` builds the dict
+them by the value, with `handed.opened(value)` (`from .. import handed`; `handed.opened(value, "r", "utf-8-sig")` for
+text), never `open()`: in the phone app the value is a `handed.Handed`, a span of a file that's already open, and there's
+no path to open. `handed.size` and `handed.is_file` stand in for `os.path`'s, and `zipfile.ZipFile` takes what `opened`
+gives. A span that can't be read raises `handed.Unreadable`, which isn't an `OSError`: let it through, so the import
+stops. `tests/test_handed.py` fails for an importer that opens a path itself. Never open anything that isn't in `files`. `server.importers.files_in(folder)` builds the dict
 for a folder, which is handy in tests and when trying an importer by hand.
 
 ### `detect(files)`
