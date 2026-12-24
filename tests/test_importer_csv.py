@@ -544,7 +544,7 @@ class Layouts(Written):
             first = out["warnings"][0]
             self.assertEqual((first, type(first)), (said.format(*want), Check))
         out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Result,Note\n2025-01-01,Potassium,4.4,,fasting\n"))
-        self.assertEqual(out["warnings"], [], "an empty column leaves nothing out")
+        self.assertEqual(out["warnings"], ["n.csv: column not read: “Note” (column 5)."], "an empty column leaves nothing out")   # (owner OK pending)
         two = self.write("n.csv", "Date,Test,Result,Value\n2025-01-01,Potassium,Normal,4.4\n")
         self.assertEqual(csv_labs.parse(two, {"value": "Value"})["warnings"], [], "chosen by hand")
         wide = csv_labs.parse(self.write("w.csv", "Date,Test," + ",".join(["Value"] * 400) + "\n2025-01-01,Potassium" + ",4.4" * 400 + "\n"))["warnings"]
@@ -572,7 +572,15 @@ class Layouts(Written):
                          ["n.csv: the columns “Status” (column 4), “MRN” (column 5) weren't read. 1 row is marked cancelled, withdrawn or entered in error "
                           "there, and was read as a result all the same (line 2). “MRN” (column 5) has more than one value, so check that "
                           "all of these results are one person's."])
-        self.assertEqual(said(row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")), [], "any other column")
+        other = csv_labs.parse(self.write("n.csv", row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")))["warnings"]
+        self.assertEqual([(str(x), isinstance(x, Check)) for x in other],
+                         [("n.csv: columns not read: “Urteil” (column 4), “Notiz” (column 5), “Comment” (column 6).", False)], "any other column")   # (owner OK pending)
+        both = csv_labs.parse(self.write("n.csv", row.format("Status,Note,Empty", "Final,a,", "Final,b,", "Final,c,")))["warnings"]
+        self.assertEqual(both, ["n.csv: the column “Status” (column 4) wasn't read.", "n.csv: column not read: “Note” (column 5)."], "each column named once")
+        wide = csv_labs.parse(self.write("w.csv", "Date,Test,Value," + ",".join(["Extra"] * 400) + "\n2025-01-01,Potassium,4.4" + ",x" * 400 + "\n"))["warnings"]
+        self.assertTrue(len(wide) == 1 and wide[0].endswith(", and 388 more.") and len(wide[0]) < 500, wide)
+        by_hand = csv_labs.parse(self.write("n.csv", row.format("Notiz", "a", "b", "c")), {"n.csv": {"date": "Date", "test": "Test", "value": "Value"}})
+        self.assertEqual(by_hand["warnings"], [], "left out by hand")
         named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"))   # may be the test's: said as that
         self.assertEqual((len(named), "could be the test name" in named[0]), (1, True))
         named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"), {"test": "Test"})   # not where the test's was chosen
