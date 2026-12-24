@@ -673,8 +673,10 @@ def apply(db, pid, data, rows=None):
     """Apply the profile's edits to its assembled records (the page's shape, see records.py) and list them under
     data["edits"]: [{id, action, found, ids (events it changed), value, was, by, at}]. Returns data, unchanged (no
     "edits" either) when the profile has none, so records nobody corrected are served exactly as imported. rows: the
-    edits to apply, as _rows gives them, for who has them already (phone_review.py)."""
-    rows = _rows(db, pid) if rows is None else rows
+    edits to apply, as _rows gives them, for who has them already (phone_review.py): a merge then says which event went
+    into the first too ("other_id")."""
+    given = rows is not None
+    rows = rows if given else _rows(db, pid)
     listed = []
     data.pop("edits", None)   # never one an import brought along (an export's data.json)
     data.pop(HIDDEN, None)   # (#1905) nor its hidden keys: only this apply sets them
@@ -727,7 +729,8 @@ def apply(db, pid, data, rows=None):
             _merge(first, second, details)
             days.add(str(first["id"]))
             folded[second["id"]] = first["id"]
-            listed.append({**entry(r, value, [first], True), "ids": [first["id"]], "other": _was(second)})
+            listed.append({**entry(r, value, [first], True), "ids": [first["id"]], "other": _was(second),
+                           **({"other_id": second["id"]} if given else {})})
             return
         for e in hits:
             if a == "hide":

@@ -598,15 +598,17 @@ def _as_chosen(db, pid, name, data, dups):
     mine = {e["id"] for e in new["events"] if e["imp"] == "new"}
     was, out = _corrected(rows, new)
     left = [e for e in out["events"] if e["id"] in mine]
-    hidden = {i for x in out["edits"] if x["action"] == "hide" for i in x["ids"]}
-    n = collections.Counter((was[i], None if i in hidden or was[i] in edits.LAB_KINDS else JOINED) for i in mine - {e["id"] for e in left})   # (a lab day goes with its results)
+    into = {x["other_id"]: x["ids"][0] for x in out["edits"] if x["action"] == "merge" and x["found"]}
+    n = collections.Counter((was[i], JOINED if i in into else None) for i in mine - {e["id"] for e in left})
+    takers = set()   # the new ones that take in one here: said once too, as the records are fewer all the same
+    for i in into.keys() - mine:
+        while i in into:
+            i = into[i]
+        takers.add(i)
     for e in left:
+        n[was[e["id"]], JOINED] += e["id"] in takers
         if _GROUP.get(e.get("k")) != _GROUP.get(was[e["id"]]):
             n[was[e["id"]], e["k"]] += 1
-    for i in {i for x in out["edits"] if x["action"] == "merge" and x["found"] for i in x["ids"]} & {e["id"] for e in left}:
-        said = (new["details"] or {}).get(str(i))   # one here that goes into it: the records are one fewer all the same
-        had = len(said.get("merged") or []) if isinstance(said, dict) else 0
-        n[was[i], JOINED] += sum(x["imp"] != "new" for x in out["details"][str(i)]["merged"][had:])
     return [[*k, v] for k, v in n.items() if v]
 
 

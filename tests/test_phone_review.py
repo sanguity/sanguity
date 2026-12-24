@@ -830,6 +830,36 @@ class Promise(unittest.TestCase):
                 add(pid, jid)
                 self.assertEqual(shown() - before, len(new) - bool(want))
 
+    def test_each_joined_record_is_said_once(self):
+        """However many a new one takes in, and whatever a record's own details say of merges."""
+        merge = lambda a, b: {"action": "merge", "key": f"fict:visit:{a}", "other": f"fict:visit:{b}", "value": {}, "at": 1, "by": "r"}   # noqa: E731
+        said_ = lambda n: [f"{n} of these will be joined with {'another record' if n == 1 else 'other records'}, as you chose before."]   # noqa: E731
+        two, new = [visit(40, "Office visit", "2026-05-01"), visit(41, "Office visit", "2026-05-02")], [visit(42, "Eye exam", "2026-05-03"), visit(43, "Drip", "2026-05-04")]
+        for name, merges, n in (("two here into a new one", [(42, 40), (42, 41)], 1), ("one here into a new one, that into another", [(42, 40), (43, 42)], 2),
+                                ("a new one between two here", [(42, 40), (41, 42)], 1), ("both new into one here", [(40, 42), (40, 43)], 2)):
+            with self.subTest(name):
+                pid = new_profile()
+                saved(pid, an_export(two, {"edits": [merge(*m) for m in merges]}))
+                self.assertEqual([x for x in said(review(pid, added(pid, an_export(new)))) if "as you chose" in x], said_(n))
+        for merged in ([{}], ["x"], [None], [{"imp": 3}], [{"imp": "new"}]):
+            for a, b, on in ((42, 43, (42, 43)), (42, 43, (43,)), (42, 43, (42,)), (42, 40, (42,)), (40, 42, (42,))):
+                with self.subTest(merged=merged, merge=(a, b), on=on):
+                    pid = new_profile()
+                    saved(pid, an_export(two, {"edits": [merge(a, b)]}))
+                    details = {str(i): {"type": "visit", "merged": merged} for i in on}
+                    r = review(pid, added(pid, an_export(new, details=details)))
+                    self.assertEqual((r["state"], [x for x in said(r) if "as you chose" in x]), ("review", said_(1)))
+
+    def test_a_lab_day_joined_isnt_said_to_be_hidden(self):
+        edit = lambda a, i, **more: {"action": a, "key": f"fict:visit:{i}", "value": {}, "at": 1, "by": "r", **more}   # noqa: E731
+        day = lambda i: visit(i, f"Lab day {i}", f"2026-05-{i - 39:02}", k="lab")   # noqa: E731
+        for fix, words in ((edit("merge", 40, other="fict:visit:41"), "joined with another record"), (edit("hide", 41), "hidden")):
+            with self.subTest(words):
+                pid = new_profile()
+                saved(pid, an_export([visit(1, "Infusion")], {"edits": [fix]}))
+                r = review(pid, added(pid, an_export([day(40), day(41)])))
+                self.assertEqual((r["headline"], [x for x in said(r) if "as you chose" in x]), ("2 new records", [f"1 of these will be {words}, as you chose before."]))
+
     def shown(self, pid):
         with database() as db:
             return records.assemble(db, pid)["events"]
