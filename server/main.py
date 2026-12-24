@@ -170,7 +170,7 @@ async def lifespan(app):
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "
                       "are now, so a change at the source updates them in place.", flush=True)
             if may():   # (it deletes the copies)
-                step(records.merge_copies, db)   # the copies #1022's bug made, which the keying left sharing one key (#1068)
+                step(lambda: records.merge_copies(db))   # the copies #1022's bug made, which the keying left sharing one key (#1068)
             if (rekeyed := step(medications.rekey_old, db)):   # (#1191) medication marks kept by a key from before
                 print(f"Keyed the medication reminders, doses and changes of {rekeyed} profile(s) as their medications are "
                       "grouped now (Vitamin B12 apart from B6, a combination apart from its first drug).", flush=True)
@@ -189,7 +189,7 @@ async def lifespan(app):
                       "kept: what no import is loaded from any more, and their activity logs and cycle records.", flush=True)
             # (#812) once: a one-sided range's edge for results imported before #780; after migrate_files, which loads a
             # data.json from before schema version 10 into the tables, so its results get theirs too (#1736)
-            step(records.backfill_edges, db)
+            step(lambda: records.backfill_edges(db))
             if may() and (moved := step(settings.migrate_files, db, prof.profile_dir)):
                 print(f"Moved the settings.json of {moved} profile(s) into the database; settings are changed in the app now "
                       "(Settings, and each profile's page), and each file was deleted.", flush=True)
@@ -243,8 +243,8 @@ async def lifespan(app):
             phone.clean_up(lambda: journal_photos.sweep_all(db), may())
             from . import insurance   # a card's photo no plan names (#1137): a stop between writing it and saving its row
             phone.clean_up(lambda: insurance.sweep_all(db), may())
-            step(backup_jobs.recover, db)   # backups and checks a stop interrupted (#200)
-            step(updater.at_start, db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
+            step(lambda: backup_jobs.recover(db))   # backups and checks a stop interrupted (#200)
+            step(lambda: updater.at_start(db))   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
             step(offsite_jobs.recover, db)   # off-site runs a stop interrupted, and the older keys copies need (#156)
             step(ocr.recover, db)   # a document whose reading a stop interrupted twice: not read again (#1129)
             def end_lost_access(db):   # share links and feeds an older version left to come back with their person (#590)
