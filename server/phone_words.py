@@ -15,8 +15,9 @@ Whose turn it is (_next): one that hasn't had one, the newest first, then the on
   GIVEN_UP such pages the document is done with, whatever else it has: its words are those there are, and with none it's marked failed.
   Where it's the whole app that ended, all that's known is what was written down. The next time each page is, so one that ends
   the app is tried once more at most.
-- Two different ones died, with no picture read in between: that's the phone, not them, and counts for neither. Nothing is read
-  until the thread is woken, or for ocr.TICK. So too where no reader starts.
+- Each time one died, the reader is given an empty page of the app's own (_own) before anything else is read. Where it dies of that too,
+  it's the phone, not the document, and no try is counted: nothing is read until the thread is woken, or for ocr.TICK. So too where
+  no reader starts. Where it reads that, the try counts, whatever else waits and however that ends: so the tries of each come to an end.
 - Its file can't be opened or copied for now, or there's nothing here to read a picture with: passed over until then, and no try.
 
 - The database can't be written (a full phone, or it's busy for too long): no try, and what was read is saved once it can be.
@@ -26,7 +27,7 @@ Whose turn it is (_next): one that hasn't had one, the newest first, then the on
   said(db, pid)       how many of a profile's documents wait for it, in words
   forget(docs, pid)   the pages in memory of these documents, of a profile, or all of them
 """
-import hashlib, json, logging, os, sqlite3, threading, time
+import functools, hashlib, json, logging, os, sqlite3, struct, threading, time, zlib
 
 from . import crypto, db as dbm, handed, ocr, phone_backup, sandbox, steady
 
@@ -37,6 +38,7 @@ AGAIN = 600                      # seconds of the app being open before a docume
 SOON = 20                        # ... and after it's opened again: whoever opens it a minute at a time has it read too, and first has these
 UNREAD = "unread:"               # document_text's why, of one that was read but for so many pages
 EACH, AFTER, HOLD = 5, 10, 1     # pages, seconds: what's read is written down so often; and the seconds that waits for another's write
+OWN = 1240, 1754                 # the page the reader is tried with, wide and high: A4 at 150 dots an inch
 GIVEN_UP = 3                     # pages given up before a document is
 KEPT_MOST = 25                   # documents read in part that are kept in memory; of one more, it is as it's written down
 WHYS = ("unreadable", "too_big", "time", "encrypted", "nopypdf")
@@ -73,7 +75,7 @@ _stuck = False             # nothing can be read for now
 _turns = {}                # {document: which turn of all was its last}
 _round = 0                 # another each time the thread is woken
 _owed = {}                 # {document: its _Partly}, of those that are still to be written down as they are, no try begun
-_died = None               # the _Partly of the last whose reader died, with no picture read since
+_unsure = None             # (its _Partly, its type, the languages, why) of the one whose reader died, until it's known whether that's the phone
 
 
 def start():
@@ -86,7 +88,7 @@ def start():
 
 
 def stop(timeout=5):
-    global _thread, _stuck, _no_eyes, _died
+    global _thread, _stuck, _no_eyes, _unsure
     _ending.set()
     sandbox.give_way()
     ocr.wake()
@@ -99,7 +101,7 @@ def stop(timeout=5):
         _aside.clear()
         _stuck, _no_eyes = False, None
         _owed.clear()
-        _died = None
+        _unsure = None
     _turns.clear()
 
 
@@ -132,8 +134,8 @@ def forget(docs=None, pid=None):
         for p in [p for p in _partly.values() if its(p)]:
             del _partly[p.doc]
             p.forget()
-        for p in (_died, *_owed.values()):
-            if p is not None and its(p):
+        for p in (*(_unsure or ())[:1], *_owed.values()):
+            if its(p):
                 p.forget()
         cut = _reads is not None and its(_reads)
         if cut:
@@ -200,7 +202,7 @@ def _again_at(r):
 
 def _next(waiting):
     with _lock:
-        for doc in [d for d in _partly if d not in {r["id"] for r in waiting} | {_died and _died.doc}]:   # (that one's try may be taken back)
+        for doc in [d for d in _partly if d not in {r["id"] for r in waiting}]:
             del _partly[doc]
         can = [r for r in waiting if _aside.get(r["id"]) != _round and not _too_soon(r) and (r["ext"] == "pdf" or _no_eyes != _round)]
     return min(can, key=lambda r: _turns.get(r["id"], 0), default=None)   # (the first of those with the least: the newest)
@@ -208,11 +210,13 @@ def _next(waiting):
 
 def _turn(db, may):
     """The next document read, or read on. How long to wait before another is, unless woken: 0 for not at all."""
-    global _reads, _stuck, _no_eyes, _died
+    global _reads, _stuck, _no_eyes, _unsure
     if sandbox.reader is None:
         return ocr.TICK
     if _owed:
         _settle(db)
+    if _unsure:
+        return _judged(db, may)
     waiting = _waiting(db)
     r = _next(waiting)
     if r is None:
@@ -262,14 +266,15 @@ def _turn(db, may):
         log.warning("a document's words couldn't be read: %s", type(e).__name__)
         its.last = None
         _keep(its)
-        return _its_reader_died(db, its, r["ext"], codes, "time" if isinstance(e, sandbox.Late) else "error")
+        with _lock:
+            _later[doc] = _open() + AGAIN
+            _unsure = its, r["ext"], codes, "time" if isinstance(e, sandbox.Late) else "error"
+        return 0
     finally:
         with _lock:
             _reads = None
     _stuck = False
     with _lock:
-        if _died and _died.doc == doc:
-            _died = None
         _aside.pop(doc, None)
         _later.pop(doc, None)
     _turns.pop(doc, None)
@@ -336,33 +341,64 @@ def _settle(db):
         _owed.clear()
 
 
-def _its_reader_died(db, its, ext, codes, why):
-    global _died, _stuck
-    its.dies()
-    with _lock:
-        _later[its.doc] = _open() + AGAIN
-        was, _died = _died, its
-    if was and was.doc != its.doc:
-        was.as_before()
-        its.as_before()
-        _take_back(db, was, its)
-        _stuck = True
-        return ocr.TICK
-    wait = 0
-    if its.tries >= ocr.TRIES:
+def _judged(db, may):
+    """Whether the document whose reader died has one try less for it, or it was the phone. As _turn: how long to wait."""
+    global _unsure, _stuck
+    try:
+        well = _reads_its_own(may)
+    except sandbox.GaveWay:   # asked again before anything else is read
+        return 0
+    try:
+        _stuck = _counted(db, *_unsure) if well else _take_back(db, _unsure[0]) or True
+    finally:
+        with _lock:
+            _unsure = None
+    return ocr.TICK if _stuck else 0
+
+
+def _counted(db, its, ext, codes, why):
+    """One try less for the page it's at, or the page given up after the last, and the document with it where there's no other to read. Whether
+    that can't be saved for now."""
+    its.tries += 1
+    full = False
+    if its.tries >= ocr.TRIES and not its.gone:
         its.give_up()
         if its.over(ext):
             try:
                 ocr.keep(db, its.doc, its.done_with(why), codes)
-                return 0
+                return False
             except sqlite3.Error:
-                its.as_before()
-                _stuck, wait = True, ocr.TICK
-        else:   # another page: its turn needn't wait
-            with _lock:
-                _later.pop(its.doc, None)
+                full = True
+        with _lock:   # another page, or only to be saved: its turn needn't wait
+            _later.pop(its.doc, None)
     _take_back(db, its)
-    return wait
+    return full
+
+
+def _reads_its_own(may):
+    """Whether the reader gets through the app's own page, whatever it makes of it."""
+    try:
+        with sandbox.nameless() as (f, fd):
+            size = f.write(_own())
+            f.close()
+            _ended(sandbox.run("server.ocr:read_handed", handed.Handed(fd, 0, size, "document.png"), "png", ocr.in_use(), seconds=ocr.WORDS_SECONDS + ENDS,
+                               most=ANSWER_MOST, gives_way=may))
+        return True
+    except sandbox.GaveWay:
+        raise
+    except (OSError, ValueError, sandbox.Crashed) as e:   # (sandbox.NoReader, Refused, Late too; and no room for it)
+        log.warning("no words are read for now: %s", type(e).__name__)
+        return False
+
+
+@functools.cache
+def _own():
+    """An empty page as a PNG, as large as a scanned one: what's too much for the phone with that isn't a document's doing."""
+    def part(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    wide, high = OWN
+    return (b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 0, 0, 0, 0))
+            + part(b"IDAT", zlib.compress((b"\0" + b"\xff" * wide) * high)) + part(b"IEND", b""))
 
 
 # ---------------------------------------------------------------- one document
@@ -378,7 +414,7 @@ class _Partly:
     """What's read of a document so far."""
     def __init__(self, doc, pid, tries=0):
         self.doc, self.pid, self.gone = doc, pid, False
-        self.tries, self.before = tries, None   # those of the page it's at that ended badly; and how it was before the first since it last got on
+        self.tries = tries   # those of the page it's at that ended badly
         self.careful = False   # each page is written down, as it isn't known at which it ended
         self.at, self.when = 0, time.monotonic()   # so many pages are written down, since then
         self.last = None   # _ended's of a whole reading
@@ -400,7 +436,7 @@ class _Partly:
             self._opened(r and r["body"])
         if self.content != content:
             if self.content is not None:   # another file: none of its tries are this one's
-                self.tries, self.before, self.last = 0, None, None
+                self.tries, self.last = 0, None
             self._empty()
             self.content = content
         self.careful = self.tries > 0
@@ -429,18 +465,6 @@ class _Partly:
     def noted(self):
         self.at, self.when = len(self.texts), time.monotonic()
 
-    def dies(self):
-        """The reader did, at the page it's at."""
-        self.before = self.before or (len(self.texts), self.unread, self.dead, self.tries)
-        self.tries += 1
-
-    def as_before(self):
-        """It was no fault of the document's: as it was before."""
-        if self.before:
-            n, self.unread, self.dead, self.tries = self.before
-            del self.texts[n:]
-        self.before = None
-
     def give_up(self):
         """The page it's at is one that can't be read (or it ended after its last: then none is)."""
         self.tries = 0
@@ -460,7 +484,7 @@ class _Partly:
 
     def page(self, got):
         """The reader's word on the next page, or ValueError for anything ocr.read_handed wouldn't send."""
-        global _died, _no_eyes, _stuck
+        global _no_eyes, _stuck
         if self.gone:
             raise sandbox.GaveWay()
         text = got.get("text") if isinstance(got, dict) and set(got) == {"page", "of", "text", "seen", "whole"} else None
@@ -477,12 +501,9 @@ class _Partly:
             self.seen = self.seen or got["seen"]
             self.unread += not got["whole"]
             self.spent, self.began = self.spent + now - self.began, now
-            self.tries, self.before = 0, None
-            if _died and _died.doc == self.doc:
-                _died = None
+            self.tries = 0
             if got["seen"]:   # so pictures can be read here
-                _died = _no_eyes = None
-                _stuck = False
+                _no_eyes, _stuck = None, False
 
     def left(self):
         return ocr.MAX_CHARS - sum(map(len, self.texts))
@@ -521,8 +542,8 @@ def _asked(db, ext, codes, its, may, begin):
                 its.of_file(db, content)
                 if its.tries >= ocr.TRIES:   # the app ended with it, each time
                     its.give_up()
-                    if its.over(ext):
-                        return None
+                if its.dead and its.over(ext):
+                    return None
             begin()
             if isinstance(size, dict):
                 return size
