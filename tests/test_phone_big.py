@@ -6,11 +6,12 @@ Fictional data only.
   python3 tests/test_phone_big.py
 """
 import gc, json, os, random, sys, unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported   # noqa: E402
 
-from server import config, jobs, phone_words, steady   # noqa: E402
+from server import config, db as dbm, jobs, phone_words, records, steady   # noqa: E402
 
 HOW = ({}, {"separators": (",", ":"), "ensure_ascii": False}, {"separators": (",", ":"), "allow_nan": False})
 
@@ -63,6 +64,43 @@ class Texts(unittest.TestCase):
                 sys.setprofile(None)
             self.assertGreaterEqual(n, least)
         self.assertLess(n, 10, "json.loads alone: the control")
+
+
+class Doses(unittest.TestCase):
+    """A dose logged in the profile that has the big file: the records kept in memory for the page get the doses as they are now."""
+    def kept(self, phone=True):
+        """Its records read, and a dose's write: -> what's kept of them after it, and of which revisions it's known that a dose alone led to them."""
+        config.PHONE = phone
+        self.addCleanup(setattr, config, "PHONE", True)
+        pid = mode.inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"] if phone else self.pid
+        self.pid = pid
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": 1, "t": "2026-01-01", "k": "note", "title": "Größe “x”", "sub": ""}], "details": {}}, "test")
+        records.page(db, pid)
+        self.assertIn(pid, records._cache)
+        with dbm.transaction(db):
+            records.keep_doses(db, pid)
+        entry = records._cache[pid]
+        self.assertEqual(entry["key"][0], records.rev(db, pid), "kept, not worked out again")
+        return entry, [n for (of, _), those in records._dosed.items() if of == pid for n in those]
+
+    def test_a_piece_at_a_time(self):
+        read, written = [], []
+        with mock.patch.object(steady, "loads", side_effect=lambda t: read.append(len(t)) or json.loads(t)), \
+                mock.patch.object(steady, "dumps", side_effect=lambda o, **how: written.append(1) or json.dumps(o, **how)):   # weakened: only to hear that it's asked, for these texts
+            entry, _ = self.kept()
+        self.assertIn(len(entry["body"]), read)
+        self.assertGreaterEqual(len(read), 2)
+        self.assertGreaterEqual(len(written), 4, "body and page, worked out and then with the doses")
+
+    def test_on_a_server_no_note_is_kept_of_them(self):
+        entry, dosed = self.kept()
+        self.assertEqual(dosed, [entry["key"][0]])
+        records.forget(self.pid)
+        self.assertFalse([k for k in records._dosed if k[0] == self.pid], "nor of a profile that's forgotten")
+        self.assertEqual(self.kept(phone=False)[1], [])
 
 
 class Garbage(unittest.TestCase):

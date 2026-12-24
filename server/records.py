@@ -65,7 +65,7 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, steady, unitchoices, units
+from . import appeals, config, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, steady, unitchoices, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
@@ -154,15 +154,15 @@ def _set_doses(raw, doses):
     """(#1959) raw (a cached body or page JSON blob) with its "doses" replaced, or omitted when empty."""
     if raw is None:
         return None
-    data = json.loads(raw)
+    data = steady.loads(raw)
     if doses:
         data["doses"] = doses
     else:
         data.pop("doses", None)
-    return _dumps(data)
+    return _all(data)
 
 
-_dosed = {}   # {(profile id, its created): the records_revs a dose's write alone moved it to, since the app started}
+_dosed = {}   # (phone mode) {(profile id, its created): the records_revs a dose's write alone moved it to, since the app started}
 
 
 def rev(db, pid):
@@ -170,7 +170,7 @@ def rev(db, pid):
 
 
 def only_dosed(db, pid, since):
-    """Whether nothing but doses was written to the profile's records since they were at records_rev since."""
+    """(phone mode) Whether nothing but doses was written to the profile's records since they were at records_rev since."""
     now, created = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
     with _cache_lock:
         return since <= now and all(n in _dosed.get((pid, created), ()) for n in range(since + 1, now + 1))
@@ -189,7 +189,8 @@ def keep_doses(db, pid):
     def noted():   # (once it's saved: one not noted yet reads as any other change)
         with _cache_lock:
             _dosed.setdefault((pid, r["created"]), set()).add(r["records_rev"] + 1)
-    dbm.after_commit(db, noted)
+    if config.PHONE:
+        dbm.after_commit(db, noted)
     old_key = (r["records_rev"], r["created"])
     new_key = (r["records_rev"] + 1, r["created"])
     with _cache_lock:
@@ -1514,12 +1515,15 @@ def details(db, pid, ids):
 
 
 def forget(pid=None):
-    """Drop what served() kept for a profile (one being deleted), or for all."""
+    """Drop what served() kept for a profile (one being deleted), or for all; and what's known of its doses' revisions, which a
+    restored one can have for other changes."""
     with _cache_lock:
         if pid is None:
             _cache.clear()
         else:
             _cache.pop(pid, None)
+        for k in [k for k in _dosed if pid in (None, k[0])]:
+            del _dosed[k]
     from . import household, look, whats_new
     look.forget_total(pid)   # (#1671) and how many are waiting there
     household.forget(pid)   # (#1669) and what Household kept of it
