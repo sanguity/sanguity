@@ -5,8 +5,9 @@ ordered as Labs' Latest has them; a lab's chart (its period, bands, value axis a
 which explanation is its. For every made-up sample, ten years of records and test_series' records with a case for each
 rule, in their units and zones.
 
-Then: what's new and looked at; results dated ahead, in words alone, two at one time; two rows with one key; a chart
-thinned to what it can show; names in the page's order; what's refused; how big an answer is. Fictional data only.
+Then: what's new and looked at; results dated ahead, in words alone or later than the numbers, with no range; two rows
+with one key; a chart thinned to what it can show, its bands and flags saying the same; names in the page's order; what's
+refused; how big an answer is. Fictional data only.
 
   python3 tests/test_phone_labs.py
 """
@@ -71,7 +72,7 @@ function chart(s, span, own) {
   const steps = rangeSteps(pts, state.from, state.to), [lo, hi] = axis(s, pts, steps);
   const ticks = CK_STEPS.map(([n, u]) => (state.to - state.from) / DAY / (n * CK_DAYS[u]) > 40 ? null : ckStepTicks(state.from, state.to, n, u)).find(t => t && t.length <= 5);
   return {...out, steps: steps.map(st => [st.a, st.b, st.lo, st.hi, "Range " + st.key + (st.rs === "settings" ? " (range from settings)" : "")]), lo, hi, levels: niceTicks(lo, hi, 5).map(v => [v, ckNum(v)]),
-    ticks: ticks.map(k => [k.t, isoDay(k.t)]), marks: MILESTONES.map(m => [dayTs(m.date), m.date, m.label]).filter(([t]) => t >= state.from && t <= state.to), says: labSays(s, pts)};
+    ticks: ticks.map(k => [k.t, isoDay(k.t)]), marks: MILESTONES.map(m => [dayTs(m.date), m.date, m.label]).filter(([t]) => t >= state.from && t <= state.to), says: labSays(s, pts), ahead: pts.some(p => isoDay(p.ts) > zToday())};
 }
 var ALL;
 function shown(run) {
@@ -83,8 +84,20 @@ function shown(run) {
   for (const s of SERIES) s.pts = s.pts.filter(p => isFinite(p.ts)).sort((a, b) => a.ts - b.ts);   // (oldest first, as here; a time it can't read is in no view)
   const today = dayTs(zToday()) + DAY - 1, labs = SERIES.filter(s => !s.watch && (s.pts.some(p => isFinite(p.ts)) || (s.txt || []).some(x => isFinite(zParse(x[0])) && String(x[1] ?? "").trim())));
   ALL = [0, Math.max(...labs.flatMap(s => s.pts.map(p => Math.min(p.ts, today))))];
-  state.from = -Infinity; state.to = Infinity;
+  // (up to the end of today: what's dated after it is never a latest here, as in the page's default period)
+  state.from = -Infinity; state.to = zFromWall(Date.parse(zToday() + "T23:59:59.999Z"));
   const out = {all: listed("all", false), outside: listed("all", true), since: listed("new", false)};
+  // the page's sentence over the labs with something to judge by: those whose latest has no range, no flag and no word after it left out
+  const every = SERIES;
+  for (const [k, show] of [["all", "all"], ["outside", "all"], ["since", "new"]]) {
+    const bare = every.filter(s => { if (s.watch) return false; const of = s.pts.filter(p => p.ts <= state.to && (show !== "new" || ltIsNew(p))), last = ckLast(of);
+      return last.length && last.every(p => !refWords(p) && !FLAG_OF(p[4])) && !(s.txt || []).some(x => (show !== "new" || ltIsNew(x)) && (FLAG_OF(x.flag) || x.unknown) && zParse(x[0]) >= last[0].ts && zParse(x[0]) <= state.to); });
+    SERIES = every.filter(s => !bare.includes(s)); out[k].find = listed(show, false).find; out[k].bare = bare.length;
+    const of = s => s.pts.filter(p => p.ts <= state.to && (show !== "new" || ltIsNew(p))), rest = SERIES.filter(s => !s.watch && (of(s).length || (s.txt || []).some(x => zParse(x[0]) <= state.to && (show !== "new" || ltIsNew(x)))));
+    // numbers, but none with a range or a flag, and else only words not judged: nothing's said of a range
+    out[k].unrated = (bare.length || rest.some(s => of(s).length)) && rest.length && rest.every(s => !ckLast(of(s)).some(p => refWords(p) || FLAG_OF(p[4])) && (s.txt || []).some(x => x.unknown && !FLAG_OF(x.flag) && zParse(x[0]) <= state.to));
+  }
+  SERIES = every;
   out.labs = labs.map(s => { const own = s.pts.filter(p => isFinite(p.ts) && typeof p[1] === "number");
     return {name: nice(s.name), charts: own.length ? run.spans.map(x => chart(s, x, own)) : null, about: explainLab(s.name), page: testPage(s.name),
       results: [...s.pts].reverse().slice(0, 50).map(p => value(s, p)), rec: labBeside(s)}; });
@@ -134,6 +147,10 @@ def ready(pid):
     return series.ready(made.DB, pid, settings.local_now(made.DB, made.UID).date(), made.UID)
 
 
+def today():
+    return settings.local_now(made.DB, made.UID).date()
+
+
 def rows(got):
     return [r for g in got["groups"] for r in g["labs"]]
 
@@ -170,20 +187,28 @@ class Same(unittest.TestCase):
         n = 0
         for (at, lists, ss, charts, abouts), page in zip(mine, on_the_page(pages, runs), strict=True):
             for k in phone_labs.SHOWS:
-                self.same_list(lists[k], page[k], (at, k))
+                self.same_list(lists[k], page[k], (at, k), self.ahead(ss, k == "since"))
                 n += len(rows(lists[k]))
-            self.assertEqual([lists["all"]["counts"][k] for k in ("all", "since")], [page["all"]["n"], page["since"]["n"]], at)
+            self.assertEqual(lists["all"]["counts"]["all"] - len(self.ahead(ss)), page["all"]["n"], at)
+            self.assertEqual(lists["all"]["counts"]["since"] - len(self.ahead(ss, True)), page["since"]["n"], at)
             self.assertEqual([s.name for s in ss], [x["name"] for x in page["labs"]], at)
             for s, own, about, x in zip(ss, charts, abouts, page["labs"], strict=True):
                 self.assertEqual(about[0] and [about[0]["said"], about[0]["why"], about[0]["source"].startswith(x["about"]["credit"] + ". ")],
                                  x["about"] and [x["about"]["measures"], x["about"]["why"], True], (at, s.name))
                 self.assertEqual(about[1], x["page"], (at, s.name))
-                self.assertEqual([as_page(phone_labs._value(s, p)) for p in s.points[::-1][:50]], x["results"], (at, s.name))
+                self.assertEqual([as_page(phone_labs._value(s, p, today())) for p in s.points[::-1][:50]], x["results"], (at, s.name))
                 for span, a, b in zip(spans, own, x["charts"] or [None] * len(spans), strict=True):
                     self.same_chart(a, b, (at, s.name, span))
         return n
 
-    def same_list(self, got, page, at):
+    def ahead(self, ss, since=False):
+        """The keys of the labs whose (new) results are all dated after today, which the page's period leaves out."""
+        days = {s.key: [p.day for p in (*s.points, *s.texts) if p.new or not since] for s in ss}
+        return {k for k, ds in days.items() if ds and min(ds) > today().isoformat()}
+
+    def same_list(self, got, page, at, ahead):
+        got = {**got, "groups": [{**g, "labs": [r for r in g["labs"] if r["key"] not in ahead]} for g in got["groups"]]}
+        got["groups"] = [g for g in got["groups"] if g["labs"]]
         groups = [g for g in got["groups"] if g["name"] != phone_labs.IN_WORDS]
         self.assertEqual([g["name"] for g in groups], [g["name"] for g in page["groups"]], at)
         for g, h in zip(groups, page["groups"], strict=True):
@@ -192,7 +217,16 @@ class Same(unittest.TestCase):
                                   "age": a["age_said"], "old": a["old"], "isNew": a["new"]}, {k: v for k, v in b.items() if k != "id"}, at)
         self.assertEqual([[r["name"], r["value"]["said"], r["value"]["flag"], r["value"]["day"]] for g in got["groups"] if g["name"] == phone_labs.IN_WORDS
                           for r in g["labs"]], [[n, v, FLAG.get(f), d] for n, v, f, d in page["words"]], at)
-        self.assertEqual(got["said"], page["find"], at)
+        said, others = page["find"], page["bare"] + len(ahead)
+        if said and others:
+            said = said.replace("The one lab", "One lab").replace("No result given in numbers is", "No result with a range is")
+        if said and page["unrated"]:
+            said = said.split("; ", 1)[1]
+        for n, has in ((page["bare"], "no reference range"), (len(ahead), f"only {'new ' if at[1] == 'since' else ''}results dated ahead")):
+            if n:
+                who = f"{n} more" if said else f"{n} labs" if n > 1 else "The one lab" if others == 1 else "One lab"
+                said = f"{said + ' ' if said else ''}{who} {'has' if n == 1 else 'have'} {has}."
+        self.assertEqual(got["said"], said, at)
         ids = [r["id"] for r in rows(got)]
         self.assertEqual(len(set(ids)), len(ids), at)
 
@@ -209,6 +243,8 @@ class Same(unittest.TestCase):
         self.assertEqual([[x["y"], x["said"]] for x in a["levels"]], b["levels"], at)
         self.assertEqual([[x["t"], x["day"]] for x in a["ticks"]], b["ticks"], at)
         self.assertEqual([[x["t"], x["day"], x["label"]] for x in a["marks"]], b["marks"], at)
+        if b["ahead"]:   # (the page's words name one dated ahead as the latest: test_dated_ahead has ours)
+            return
         says = re.sub(r" from \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d,", ",", b["says"]).replace(" Left and right arrow keys step through them.", "")
         self.assertEqual(re.sub(" +", " ", a["said"]), re.sub(" +(?=[ .,;])", "", says), at)
 
@@ -248,10 +284,10 @@ class Agrees(Same):
         self.assertEqual((by["alpha (fictional)"]["change_said"], by["alpha (fictional)"]["old"]), ("no change", True))
         self.assertEqual([v["said"] for v in (by["Ferritin"]["value"], *by["Ferritin"]["also"])], ["12", "30.25"], "both at that time, the flagged one first")
         copper = by["Copper"]
-        self.assertEqual((copper["value"]["said"], copper["value"]["flag"], copper["age_said"]), ("130", "high", "dated ahead of today"))
+        self.assertEqual((copper["value"]["said"], copper["value"]["flag"], copper["value"]["ahead_said"], copper["change_said"]), ("80", None, None, None))
         self.assertEqual([p["day"] for p in one(pid, copper["key"], "1y")["chart"]["points"]], ["2026-10-10"], "a year ends today at the latest")
         self.assertEqual(len(one(pid, copper["key"], "all")["chart"]["points"]), 2)
-        self.assertIn("given in words, not judged here", got["said"])
+        self.assertIn(" 3 more have no reference range.", got["said"])
         self.assertEqual([g["name"] for g in got["groups"]][-2:], ["Other", phone_labs.IN_WORDS])
 
 
@@ -301,13 +337,84 @@ class Labs(Same):
             self.assertEqual((got["groups"], got["said"], got["none_said"], got["next"]), ([], None, phone_labs.NO_LABS, None))
             self.assertIsNone(one(pid, "x"))
 
+    def test_no_reference_range(self):
+        """Never said as if judged, in any mix with labs that have one, in words, flagged or dated ahead."""
+        seen_as()
+        day = "2026-05-10T08:00:00"
+        bare = lambda n: lab(f"Bare {n} (fictional)", "mg/L", [[day, 5, None, None, "", "5"]])   # noqa: E731
+        fine, high = lab("Fine (fictional)", "mg/L", [[day, 5, 0, 10, "", "5"]]), lab("High (fictional)", "mg/L", [[day, 15, 0, 10, "", "15"]])
+        fine2, words = lab("Fine too (fictional)", "mg/L", [[day, 5, 0, 10, "", "5"]]), lab("Words", "", [], txt=[[day, "Seen"]])
+        ahead = lab("Ahead (fictional)", "mg/L", [["2062-05-10T08:00:00", 15, 0, 10, "", "15"]])
+        both = lab("Both (fictional)", "mg/L", [[day, 5, None, None, "", "5"]], txt=[["2026-06-10T08:00:00", "Seen"]])
+        marked = lab("Marked (fictional)", "mg/L", [[day, 5, None, None, "H", "5"]])
+        pids = {}
+        at, not_judged = "at its latest result", "Words: given in words, not judged here."
+        for labs_, said in (
+                ([bare(1)], "The one lab has no reference range."), ([bare(1), bare(2)], "2 labs have no reference range."),
+                ([fine, bare(1), bare(2)], f"One lab isn't outside its reference range {at}. 2 more have no reference range."),
+                ([fine, fine2, bare(1)], f"None of the 2 labs is outside its reference range {at}. 1 more has no reference range."),
+                ([high, bare(1), bare(2)], f"One lab is outside its reference range {at}. 2 more have no reference range."),
+                ([fine, bare(1), words], f"No result with a range is outside its reference range {at}; {not_judged} 1 more has no reference range."),
+                ([bare(1), words], f"{not_judged} 1 more has no reference range."), ([both], "Both (fictional): given in words, not judged here."),
+                ([marked], f"The one lab is outside its reference range {at}."),
+                ([ahead], "The one lab has only results dated ahead."),
+                ([fine, bare(1), ahead], f"One lab isn't outside its reference range {at}. 1 more has no reference range. 1 more has only results dated ahead.")):
+            pid = profile("Bare", labs_)
+            self.assertEqual(labs(pid)["said"], said)
+            if ahead not in labs_:   # (alone, the page has no lab in its period)
+                pids[str(len(pids))] = pid
+        self.agrees(pids)
+        got = labs(profile("Bare", [bare(1), bare(2)]), "outside")
+        self.assertEqual((got["none_said"], got["counts"]["outside"]), ("No lab's latest result is flagged. 2 have no reference range.", 0))
+        pid = profile("Bare", [bare(1), fine, marked])
+        notes = {s.name: one(pid, s.key)["value"]["note"] for s in ready(pid)}
+        self.assertEqual(notes, {"Bare 1 (fictional)": "no reference range", "Fine (fictional)": None, "Marked (fictional)": None})
+
+    def test_dated_ahead(self):
+        """After today in the person's zone: never the latest nor what a change is from, but kept, and marked."""
+        seen_as()
+        pid = profile("Ahead", [lab("Sugar (fictional)", "mg/dL", [["2026-09-10T08:00:00", 140, 70, 99, "", "140"], ["2026-10-10T08:00:00", 150, 70, 99, "", "150"],
+                                                                   ["2062-10-12T08:00:00", 80, 70, 99, "", "80"]]),
+                                lab("Only (fictional)", "mg/dL", [["2062-10-12T08:00:00", 150, 70, 99, "", "150"], ["2061-10-12T08:00:00", 80, 70, 99, "", "80"]])])
+        got = labs(pid)
+        by = {r["name"]: r for r in rows(got)}
+        sugar, only = by["Sugar (fictional)"], by["Only (fictional)"]
+        self.assertEqual((got["counts"]["outside"], got["said"]),
+                         (1, "One lab is outside its reference range at its latest result. 1 more has only results dated ahead."))
+        self.assertEqual((sugar["value"]["said"], sugar["value"]["ahead_said"], sugar["change_said"], sugar["change_since"]), ("150", None, "↑ 10", "2026-09-10"))
+        self.assertEqual((only["value"]["said"], only["value"]["ahead_said"], only["change_said"], only["age_said"]), ("150", "Dated ahead", None, "dated ahead of today"))
+        self.assertEqual([r["name"] for r in rows(labs(pid, "outside"))], ["Sugar (fictional)"])
+        page = one(pid, sugar["key"])
+        self.assertEqual((page["value"], page["span"], len(page["chart"]["points"])), (sugar["value"], "2y", 2))
+        self.assertEqual([(r["value"]["said"], r["value"]["ahead_said"]) for r in page["results"]], [("80", "Dated ahead"), ("150", None), ("140", None)])
+        page = one(pid, sugar["key"], "all")
+        self.assertEqual([p["ahead_said"] for p in page["chart"]["points"]], [None, None, "Dated ahead"])
+        self.assertEqual(page["chart"]["said"], "Sugar (fictional): 3 results, latest 150 mg/dL, 1 dated ahead, 2 outside reference range.")
+        page = one(pid, only["key"])
+        self.assertEqual((page["value"], page["span"], page["chart"]["said"]),
+                         (only["value"], "all", "Only (fictional): 2 results, 2 dated ahead, 1 outside reference range."))
+        # today, by the person's own zone: 21 November at 01:00 in Tokyo is still ahead in New York
+        pid = profile("Zones", [lab("Sugar (fictional)", "mg/dL", [["2026-11-21T01:00:00+09:00", 80, 70, 99, "", "80"], ["2026-11-20T23:30:00", 81, 70, 99, "", "81"]])])
+        self.assertEqual(rows(labs(pid))[0]["value"]["said"], "81")
+        # words dated ahead of a number don't lead its page
+        pid = profile("Words ahead", [lab("Virus (fictional)", "mg/L", [["2026-01-10T08:00:00", 5, 0, 10, "", "5"]], txt=[["2062-05-10T08:00:00", "Detected"]])])
+        page = one(pid, ready(pid)[0].key)
+        self.assertEqual((page["value"]["said"], page["beside"], page["texts"][0]["value"]["ahead_said"]), ("5", None, "Dated ahead"))
+        # the one new result dated ahead: its lab is listed as having something new, with what it had
+        pid = profile("New ahead", [lab("Sugar (fictional)", "mg/dL", [["2026-10-10T08:00:00", 150, 70, 99, "", "150"]])])
+        latest_seen.leave(made.DB, made.UID, pid, 10**9)
+        bring(pid, [lab("Sugar (fictional)", "mg/dL", [["2062-10-12T08:00:00", 80, 70, 99, "", "80"]])])
+        got = labs(pid, "since")
+        self.assertEqual((got["counts"]["since"], rows(got)[0]["value"]["said"], got["said"]), (1, "150", "The one lab has only new results dated ahead."))
+
     def test_two_rows_with_one_key(self):
         """Rare (series.find): each row still has an id of its own, the same whatever the list shows."""
         p = series.Point(0, "1970-01-01", 1.0, "1", None, 0.5, "≤ 0.5", "high", None, "", False, 0, None)
         ss = [series.Series("k", n, "Other", "", (p,), (series.Text(1, "1970-01-01", "Seen", "flagged", None, False, False, "", False),), ("k",), n, "") for n in ("A", "B", "C")]
         ids = phone_labs._ids(ss)
         self.assertEqual([ids[id(s)] for s in ss], ["k", "k-2", "k-3"])
-        got = [phone_labs._said_row(r, last, ids[id(r.s)], datetime.date(2026, 1, 1), False)["id"] for _, rs in phone_labs._grouped(phone_labs._rows(ss)) for r, last in rs]
+        day = datetime.date(2026, 1, 1)
+        got = [phone_labs._said_row(r, last, ids[id(r.s)], day, False)["id"] for _, rs in phone_labs._grouped(phone_labs._rows(ss, day)) for r, last in rs]
         self.assertEqual(got, ["k", "k-2", "k-3", "k-words", "k-2-words", "k-3-words"])
 
     def test_a_list_in_pages(self):
@@ -337,8 +444,11 @@ class OneLab(Same):
             self.assertEqual(got.status_code, 200)
             got = got.json()
             self.assertEqual(got["key"], r["key"])
-            if not r["id"].endswith("-words"):
-                self.assertEqual([got[k] for k in ("name", "value", "also", "change_said", "change_since", "age_said")], [r[k] for k in ("name", "value", "also", "change_said", "change_since", "age_said")])
+            head = lambda x: [x[k] for k in ("value", "also", "change_said", "change_since", "age_said", "old")]   # noqa: E731
+            self.assertEqual(got["name"], r["name"])
+            self.assertIn(head(r), [head(got), got["beside"] and head(got["beside"])], r["name"])
+            if r["id"].endswith("-words"):
+                self.assertEqual(head(got), head(r), "the latest leads")
         hb = next(s for s in ready(pid) if s.name == "Hb" and s.unit == "g/dL")
         got = one(pid, hb.key)
         self.assertEqual((got["recorded_said"], got["span"], got["from_said"]), ("In the records: Hemoglobin", "2y", hb.points[-1].source))
@@ -348,7 +458,36 @@ class OneLab(Same):
         old = profile("Old", [lab("Zinc", "ug/dL", [["2015-01-10T08:00:00", 80, 60, 120, "", "80"]]), lab("Iron", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
         key = next(s.key for s in ready(old) if s.name == "Zinc")
         self.assertEqual((one(old, key)["span"], len(one(old, key)["chart"]["points"])), ("all", 1))
+        # and where two years hold only one that isn't the value shown
+        old = profile("Old", [lab("Zinc", "ug/dL", [["2022-01-10T08:00:00", 80, 60, 120, "", "80"], ["2026-11-21T08:00:00", 90, 60, 120, "", "90"]])])
+        key = ready(old)[0].key
+        self.assertEqual([p["said"] for p in one(old, key, "2y")["chart"]["points"]], ["90"])
+        self.assertEqual((one(old, key)["value"]["said"], one(old, key)["span"]), ("80", "all"))
+        old = profile("Old", [lab("Zinc", "ug/dL", [["2015-01-10T08:00:00", 80, 60, 120, "", "80"]]), lab("Iron", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
+        key = next(s.key for s in ready(old) if s.name == "Zinc")
         self.assertEqual((one(old, key, "1y")["chart"]["said"], one(old, key, "1y")["chart"]["points"]), (phone_labs.NONE_IN_SPAN, []))
+
+    def test_later_words_lead(self):
+        """A number in range, then words: flagged by their report, or not to be judged. The words lead, the number beside."""
+        seen_as()
+        number = [["2026-01-10T08:00:00", 5, 0, 10, "", "5"], ["2025-12-10T08:00:00", 4, 0, 10, "", "4"]]
+        texts = [["2026-05-10T08:00:00", "Detected"]]
+        event = lambda flag: {"events": [{"id": 1, "t": texts[0][0], "k": "labitem", "title": "Virus"}],   # noqa: E731
+                              "details": {"1": {"type": "result", "rows": [["Virus (fictional)", "Detected", "", "Not detected" if flag else "", flag]]}},
+                              "labs": [lab("Virus (fictional)", "mg/L", number, txt=texts)]}
+        for flag, said, note in (("A", "flagged", None), (None, None, phone_labs.NOT_JUDGED)):
+            pid = profile("Later words", event(flag) if flag else [lab("Virus (fictional)", "mg/L", number, txt=texts)])
+            all_ = rows(labs(pid))
+            self.assertEqual([r["id"].endswith("-words") for r in all_], [False, True] if flag else [False])
+            got = one(pid, all_[-1]["key"])
+            self.assertEqual([got["value"][k] for k in ("said", "flag", "note", "day")], ["Detected", said, note, "2026-05-10"])
+            self.assertEqual((got["change_said"], got["age_said"]), (None, "6 months ago"))
+            if flag:
+                self.assertEqual(got["value"], all_[-1]["value"])
+            self.assertEqual((got["beside"]["value"]["said"], got["beside"]["change_said"], got["beside"]["age_said"]), ("5", "↑ 1", "10 months ago"))
+            self.agrees({"words": pid})
+        # words before the number, or an ordinary lab: nothing beside
+        self.assertIsNone(one(made.made_up(), next(s.key for s in ready(made.made_up()) if s.name == "Hb"))["beside"])
 
     def test_what_is_refused(self):
         pid = profile("Refused", [lab("Zinc", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
@@ -390,7 +529,7 @@ class Chart(unittest.TestCase):
         rnd = random.Random(2)
         for n, share in ((201, 0), (4000, .01), (4000, .036), (4000, .5), (4000, 1), (900, .2)):
             values = [rnd.gauss(10, 2) for _ in range(n)]
-            ps = points(values, lambda i, v: "high" if rnd.random() < share else None)
+            ps = points(values, lambda i, v: rnd.choice(("low", "high", "flagged")) if rnd.random() < share else None)
             got = phone_labs._thinned(ps, ps[0].t - 1, ps[-1].t + 1)
             self.assertLessEqual(len(got), 200, (n, share))
             self.assertGreater(len(got), 100, (n, share))
@@ -399,9 +538,9 @@ class Chart(unittest.TestCase):
             kept, flagged = set(got), [p for p in ps if p.flag]
             if len(flagged) <= 150:
                 self.assertLessEqual(set(flagged), kept, "every flagged one")
-            else:   # each stretch with a flagged one shows one
-                wide = ps[-1].t / 40
-                self.assertLessEqual({int(p.t / wide) for p in flagged}, {int(p.t / wide) for p in got if p.flag} | {40})
+            else:   # one of each kind in each stretch that has it
+                kinds = lambda xs: {(int((p.t - ps[0].t + 1) * 49 / (ps[-1].t - ps[0].t + 2)), p.flag) for p in xs if p.flag}   # noqa: E731
+                self.assertEqual(kinds(got), kinds(ps))
             self.assertLessEqual({min(ps, key=lambda p: p.value), max(ps, key=lambda p: p.value)}, kept, "the lowest and the highest")
         same = points([5] * 150)
         self.assertEqual(phone_labs._thinned(same, 0, 1), same)
@@ -410,17 +549,29 @@ class Chart(unittest.TestCase):
             ps = points([50 if i == at else 5 for i in range(3000)])
             self.assertIn(ps[at], phone_labs._thinned(ps, 0, ps[-1].t))
 
-    def test_bands_no_narrower_than_the_plot_shows(self):
-        """A range that changes with every result, for ten years: in each column the one it holds most of, none where most
-        results have none."""
-        def rng(i):
-            return (None, None, None) if i >= 2000 and i % 5 else (1.0, 2.0, "1–2") if i % 3 else (3.0, 4.0, "3–4")
-        ps = points([1] * 3650, rng=rng)
+    def test_a_drawn_point_and_its_band_say_the_same(self):
+        """A range that changes every few results: a drawn one flagged low or high lies outside its band, another inside."""
+        seen_as()
+        day = lambda i: (datetime.date(2024, 12, 20) + datetime.timedelta(i)).isoformat()   # noqa: E731
+        pid = profile("Two ranges", [lab("Glucose", "mg/dL", [
+            [day(i), 120 if i * 7 % 5 < 2 else 85, *((100, 140) if i % 3 == 2 else (70, 99)), "", ""] for i in range(700)])])
+        for span in ("1y", "2y", "all"):
+            chart = one(pid, ready(pid)[0].key, span)["chart"]
+            self.assertLessEqual(len(chart["bands"]), 200)
+            self.assertGreater(len({p["flag"] for p in chart["points"]}), 2)
+            for p in chart["points"]:
+                band, = [b for b in chart["bands"] if b["from"] <= p["t"] <= b["to"]]
+                self.assertEqual(p["flag"], "low" if p["y"] < band["low"] else "high" if p["y"] > band["high"] else None)
+            self.assertEqual((chart["count"], chart["drawn_said"]), (700, f"Shows {len(chart['points'])} of its 700 results.") if span != "1y"
+                             else (chart["count"], f"Shows {len(chart['points'])} of its {chart['count']} results."))
+        # none is drawn beside one with no range
+        ps = points([1] * 3650, rng=lambda i: (None, None, None) if i >= 2000 else (1.0, 2.0, "1–2") if i % 3 else (3.0, 4.0, "3–4"))
         got = phone_labs._bands(ps, ps[0].t, ps[-1].t)
         self.assertLessEqual(len(got), 200)
-        self.assertEqual({b["said"] for b in got}, {"Range 1–2"})
-        self.assertEqual(got[0]["from"], 0)
-        self.assertLess(abs(got[-1]["to"] - 2000 * series.DAY_MS), 2 * ps[-1].t / 200)
+        self.assertLess(got[-1]["to"], 2050 * series.DAY_MS)
+        pid = profile("Few", [lab("Zinc", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
+        chart = one(pid, ready(pid)[0].key)["chart"]
+        self.assertEqual((chart["count"], chart["drawn_said"]), (1, None))
 
     def test_time_ticks_as_the_pages(self):
         """For windows of any length, in zones east and west and over a clock change."""
