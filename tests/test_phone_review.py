@@ -96,9 +96,14 @@ def answer(pid, jid, answers):
     return inside("POST", path(pid, jid), {"answers": answers})
 
 
+def pressed(pid, jid, mark=None):
+    """Add pressed at the review there is now, or at the one with this mark: the answer."""
+    return inside("POST", path(pid, jid, "add"), {"mark": mark or review(pid, jid)["mark"]})
+
+
 def add(pid, jid):
     """Add pressed, and what's said once it's over."""
-    r = inside("POST", path(pid, jid, "add"))
+    r = pressed(pid, jid)
     assert r.status_code == 200, (r.status_code, r.body)
     return review(pid, settled(pid, jid))
 
@@ -151,7 +156,9 @@ class Samples(unittest.TestCase):
         for name, files in SAMPLES.items():
             with self.subTest(name), open(os.path.join(SAID, name + ".json"), encoding="utf-8") as f:
                 pid = new_profile()
-                self.assertEqual(review(pid, added(pid, files())), json.load(f))
+                r = review(pid, added(pid, files()))
+                self.assertRegex(r.pop("mark"), r"^[0-9a-f]{32}$")
+                self.assertEqual(r, json.load(f))
 
     def test_agrees_with_the_web_page(self):
         """The page's own split and its rule for nothing new, of the same job: each sample in an empty profile, then beside
@@ -205,7 +212,7 @@ class Samples(unittest.TestCase):
         r = review(pid, added(pid, SAMPLES["spreadsheet"]()))
         self.assertEqual((r["state"], r["said"], r["can_add"], r["button"], r["groups"]), ("nothing", "All of this is here already.", False, None, []))
         jid = added(pid, SAMPLES["spreadsheet"]())
-        self.assertEqual(inside("POST", path(pid, jid, "add")).status_code, 409)
+        self.assertEqual(pressed(pid, jid).status_code, 409)
 
     def test_states(self):
         pid = new_profile()
@@ -220,7 +227,7 @@ class Samples(unittest.TestCase):
                 db.execute("UPDATE jobs SET state=?, stage=? WHERE id=?", (state, stage, jid))
             r = review(pid, jid)
             self.assertEqual((r["state"], r["can_add"], r["button"]), (want, False, None))
-        self.assertEqual(inside("POST", path(pid, jid, "add")).status_code, 409)
+        self.assertEqual(pressed(pid, jid).status_code, 409)
 
     def test_turned_down(self):
         pid = new_profile()
@@ -244,7 +251,7 @@ class Asks(unittest.TestCase):
         self.assertEqual((a["must"], a["picked"], r["can_add"], r["state"]), (True, None, False, "review"))
         self.assertIn("mmol/L", a["said"])
         self.assertEqual(a["id"], "unit:0")
-        refused = inside("POST", path(pid, jid, "add"))
+        refused = pressed(pid, jid)
         self.assertEqual((refused.status_code, refused.json()["detail"]), (409, phone_review.OPEN))
         r = answer(pid, jid, {a["id"]: "apart"}).json()
         self.assertEqual((r["asks"][0]["picked"], r["can_add"]), ("apart", True))
@@ -348,7 +355,7 @@ class Asks(unittest.TestCase):
         r = answer(pid, jid, {a["id"]: "apart" for a in r["asks"]}).json()
         left = [a["id"] for a in r["asks"] if a["picked"] is None]
         self.assertEqual((len(left), r["can_add"], "come after" in " ".join(said(r))), (10, False, False))
-        self.assertEqual(inside("POST", path(pid, jid, "add")).status_code, 409)
+        self.assertEqual(pressed(pid, jid).status_code, 409)
         self.assertTrue(answer(pid, jid, {i: "apart" for i in left}).json()["can_add"])
 
     def test_rows_have_the_name_theyre_saved_under(self):
@@ -435,6 +442,110 @@ class Asks(unittest.TestCase):
         self.assertEqual((r["state"], r["headline"], r["groups"][0]["rows"][0]), ("review", "2 new records",
                          {"what": "Ferritin", "value": "43 ng/mL", "day": "2025-05-02", "ahead": False}))
         self.assertEqual(add(pid, jid)["state"], "saved")
+
+
+def imports(pid):
+    with database() as db:
+        return db.execute("SELECT COUNT(*) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0]
+
+
+class Mark(unittest.TestCase):
+    """Add is for the review the person saw, and for no other."""
+
+    def turned_away(self, pid, jid, mark, why=phone_review.SEEN):
+        """Add refused with the review as it is now, and nothing saved."""
+        n, body = imports(pid), {} if mark is None else {"mark": mark}
+        r = inside("POST", path(pid, jid, "add"), body)
+        self.assertEqual((r.status_code, set(r.json()), r.json()["detail"]), (409, {"detail", "review"}, why))
+        self.assertEqual(r.json()["review"], review(pid, settled(pid, jid)))
+        self.assertEqual(imports(pid), n)
+        return r.json()["review"]
+
+    def test_without_it_or_with_another(self):
+        pid = new_profile()
+        jid, other = added(pid, SAMPLES["spreadsheet"]()), added(pid, SAMPLES["spreadsheet"]())
+        mark = review(pid, jid)["mark"]
+        self.assertEqual(review(pid, jid)["mark"], mark)   # asked again with nothing changed
+        for wrong in (None, "x", 1, [mark], {"mark": mark}, mark[:-1], review(pid, other)["mark"]):
+            self.assertEqual(self.turned_away(pid, jid, wrong)["mark"], mark)
+        for body in (None, [], [mark], mark):
+            self.assertEqual(inside("POST", path(pid, jid, "add"), body).status_code, 409)
+        self.assertEqual((imports(pid), pressed(pid, jid, mark).status_code), (0, 200))
+
+    def test_two_taps_on_a_button_that_reads_the_file_again(self):
+        """The first has it read with the columns picked; the second is for that review, not for the one it made."""
+        pid = new_profile()
+        jid = added(pid, {"odd.csv": "When,What,How much,Of\n2025-04-01,Ferritin,41,ng/mL\n"})
+        r = answer(pid, jid, {f"column:0:{f}": str(i) for i, f in enumerate(("date", "test", "value", "unit"))}).json()
+        self.assertEqual((pressed(pid, jid, r["mark"]).status_code, settled(pid, jid)), (200, jid))
+        self.assertEqual(self.turned_away(pid, jid, r["mark"])["headline"], "1 new record")
+
+    def test_two_taps_on_a_button_that_saves(self):
+        pid = new_profile()
+        jid = added(pid, SAMPLES["spreadsheet"]())
+        mark = review(pid, jid)["mark"]
+        self.assertEqual(pressed(pid, jid, mark).status_code, 200)
+        r = pressed(pid, jid, mark)
+        self.assertEqual((r.status_code, r.json()["review"]["state"] in ("saving", "saved")), (409, True))
+        self.assertEqual((review(pid, settled(pid, jid))["state"], imports(pid)), ("saved", 1))
+
+    def test_a_pick_changes_it(self):
+        pid = new_profile()
+        saved(pid, {"a.csv": Asks.TWO})
+        jid = added(pid, {"b.csv": Asks.OTHER})
+        before = review(pid, jid)["mark"]
+        apart = answer(pid, jid, {"unit:0": "apart"}).json()["mark"]
+        self.assertNotEqual(before, apart)
+        now = self.turned_away(pid, jid, before)
+        self.assertEqual((now["mark"], now["asks"][0]["picked"]), (apart, "apart"))
+
+    def test_what_happens_in_between(self):
+        """The same file saved from another review, that import undone again, and a correction made to what it updates."""
+        pid = new_profile()
+        jid, other = added(pid, SAMPLES["spreadsheet"]()), added(pid, SAMPLES["spreadsheet"]())
+        mark = review(pid, jid)["mark"]
+        iid = add(pid, other)["import"]
+        self.assertEqual(self.turned_away(pid, jid, mark)["state"], "nothing")
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{iid}/undo").status_code, 200)
+        self.assertEqual((review(pid, jid)["mark"], pressed(pid, jid, mark).status_code), (mark, 200))   # it says what it said
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Office visit")]))
+        hide = {"action": "hide", "key": "fict:visit:1", "value": {"was": {"k": "visit", "t": "2026-02-14", "title": "x"}}, "at": 1770000000, "by": "rosalind"}
+        jid = added(pid, an_export([visit(1, "Office visit")], {"edits": [hide]}))
+        mark = review(pid, jid)["mark"]
+        with database() as db:
+            eid = records.assemble(db, pid)["events"][0]["id"]
+        r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": eid, "title": "Check-up"})
+        self.assertEqual(r.status_code, 201, r.body)
+        self.assertIn("“Check-up”", " ".join(said(self.turned_away(pid, jid, mark))))
+
+    def test_saved_only_as_agreed_when_its_turn_comes(self):
+        """Two of one file, both agreed to while the app still reads something else: the first is saved, and the second, which
+        would then add nothing, is back at its review. One that says what it said is saved."""
+        pid = new_profile()
+        first, second, third = (added(pid, x) for x in (SAMPLES["spreadsheet"](), SAMPLES["spreadsheet"](), an_export([visit(1, "Office visit")])))
+        waits, go = threading.Event(), threading.Event()
+
+        def held(*args, **kwargs):
+            waits.set()
+            go.wait(30)
+            return reader.in_thread(*args, **kwargs)
+        sandbox.reader = held
+        try:
+            with database() as db:
+                up = uploads.create(db, pid, mode.person_id())
+                uploads.add_file(db, pid, up, "c.csv", io.BytesIO(Asks.TWO.encode()))
+                uploads.finish(db, pid, up)
+                slow = jobs.submit(db, pid, up, mode.person_id(), None)
+            self.assertTrue(waits.wait(30))
+            for jid in (first, second, third):
+                self.assertEqual(pressed(pid, jid).json()["state"], "saving")
+        finally:
+            go.set()
+            sandbox.reader = reader.in_thread
+        got = [review(pid, settled(pid, jid)) for jid in (slow, first, second, third)]
+        self.assertEqual([r["state"] for r in got], ["review", "saved", "nothing", "saved"])
+        self.assertEqual((imports(pid), got[2]["said"]), (2, "All of this is here already."))
 
 
 class Corrections(unittest.TestCase):
@@ -1054,7 +1165,7 @@ class True_(unittest.TestCase):
     def test_no_key_of_the_job_goes_along(self):
         pid = new_profile()
         r = review(pid, added(pid, SAMPLES["mychart"]()))
-        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "notes", "asks", "button", "can_add", "said", "stays", "import"})
+        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "notes", "asks", "button", "can_add", "said", "stays", "import", "mark"})
         self.assertTrue(all(set(g) == {"name", "n", "rows", "more"} and all(set(x) == {"what", "value", "day", "ahead"} for x in g["rows"]) for g in r["groups"]))
 
 

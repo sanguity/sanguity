@@ -103,9 +103,15 @@ def ended(pid, jid, *states):
     return j
 
 
+def pressed(pid, jid):
+    """Add pressed at the review there is now: the answer."""
+    at = f"/api/profiles/{pid}/jobs/{jid}"
+    return inside("POST", at + "/add", {"mark": inside("GET", at + "/review").json()["mark"]})
+
+
 def saved(pid, jid):
     """Add pressed at the review, with no question open."""
-    r = inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add")
+    r = pressed(pid, jid)
     assert r.status_code == 200, r.body
     return ended(pid, jid)
 
@@ -303,7 +309,7 @@ class Add(Adding):
             before = records.served(db, pid)
         j = self.reviewed(pid, {"labs again.csv": CSV})
         self.assertEqual((j["new"], j["duplicates"]["results"]), (False, 2), j)
-        self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/add").status_code, 409)   # nothing to add: only turned down
+        self.assertEqual(pressed(pid, j["id"]).status_code, 409)   # nothing to add: only turned down
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
         j = job(pid, j["id"])
         self.assertEqual((j["state"], j["import_id"], j["title"]), ("discarded", None, "labs again.csv"), j)
@@ -330,7 +336,7 @@ class Add(Adding):
         at = f"/api/profiles/{pid}/jobs/{j['id']}"
         r = inside("POST", f"{at}/review", {"answers": {f"column:0:{field}": str(i) for i, field in enumerate(("date", "test", "value", "unit"))}})
         self.assertEqual((r.status_code, r.json().get("can_add")), (200, True), r.body)
-        self.assertEqual(inside("POST", f"{at}/add").status_code, 200)   # read again with them
+        self.assertEqual(pressed(pid, j["id"]).status_code, 200)   # read again with them
         j = ended(pid, j["id"], "preview")
         self.assertEqual((j["state"], j["title"], j["counts"]["results"]), ("preview", "odd.csv", 1), j)
 
@@ -584,7 +590,8 @@ class Stopped(unittest.TestCase):
 {point}
     jid = add(pid, "MyChart.zip")
     until(pid, jid, "preview")
-    inside("POST", f"/api/profiles/{{pid}}/jobs/{{jid}}/add")
+    at = f"/api/profiles/{{pid}}/jobs/{{jid}}"
+    inside("POST", at + "/add", {{"mark": inside("GET", at + "/review").json()["mark"]}})
     return until(pid, jid)""")
         self.assertIsNone(got, "the process wasn't ended where it was meant to be")
         return tmp, plain

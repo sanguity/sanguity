@@ -189,7 +189,7 @@ def run(jid):
             return
         options = _opts.pop(jid, None)
         try:
-            _save(db, j) if saving else _import(db, j, options)
+            (_save_agreed if config.PHONE else _save)(db, j) if saving else _import(db, j, options)
         except Exception as e:
             stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
             _failed(db, j, e, stage)
@@ -666,8 +666,8 @@ def _left(db, jid):
     return not r or r["state"] not in ("preview", "queued", "running")
 
 
-def _freshen(db, pid, jid):
-    r = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
+def _freshen(db, pid, jid, state="preview"):
+    r = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=? AND state=?", (jid, pid, state)).fetchone()
     if not r or not r["summary"]:
         return
     old = json.loads(crypto.dec(r["summary"]))
@@ -690,7 +690,7 @@ def _freshen(db, pid, jid):
     except Exception:   # gone (saved or cancelled meanwhile), or an importer since removed
         log.warning("the preview of job %s couldn't be read again", jid, exc_info=True)
         return
-    db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (crypto.enc(json.dumps(report)), jid))
+    db.execute("UPDATE jobs SET summary=? WHERE id=? AND state=?", (crypto.enc(json.dumps(report)), jid, state))
 
 
 _READ_DAILY = watch_store.READ_DAILY   # the daily summaries of readings, not days of activity data (#534)
@@ -717,9 +717,38 @@ def _keyed_scan(db, pid, data):
                 sc["key"] = keys[sc["doc"]]
 
 
-def _save(db, j):
+class _Moved(Exception):
+    """(phone mode) The records changed between the look at a review and the write that saves it."""
+
+
+def _save_agreed(db, j):
+    """(phone mode) _save, only while the review still says what the person agreed to (confirm's agreed): an import saved or
+    undone, or a correction made, while this one waited its turn can change what it does. Then it's back at its review,
+    with nothing saved."""
+    from . import phone_review
+    jid, pid = j["id"], j["profile_id"]
+    agreed = (json.loads(crypto.dec(j["summary"])) if j["summary"] else {}).get("agreed")
+    if agreed is None:
+        return _save(db, j)
+    for _ in range(5):   # (once more only when something was saved in that moment)
+        j = db.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+        stamp = json.loads(crypto.dec(j["summary"])).get("stamp")
+        if stamp == _stamp(db, pid):
+            try:
+                return _save(db, j, stamp)
+            except _Moved:
+                pass
+        with preview_lock(jid):
+            _freshen(db, pid, jid, "running")
+        if phone_review.waiting(db, pid, jid, j["confirmed_by"])["mark"] != agreed:
+            break
+    db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=? AND state='running'", (jid,))
+
+
+def _save(db, j, stamp=None):
     """Save a confirmed preview: what it found, less what the profile has by now (unless chosen to keep anyway),
-    checked again, in one transaction with the job's "done". A scanned read's (READS_SCAN) records are built again
+    checked again, in one transaction with the job's "done". stamp: how the records stood (_stamp) as its review was
+    looked at, else _Moved (_save_agreed). A scanned read's (READS_SCAN) records are built again
     from its held scan's decisions (_rebuilt), and it fails (SCAN_UNDECIDED) while any is still to make."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     path = preview_path(pid, jid)
@@ -751,6 +780,8 @@ def _save(db, j):
     if config.PHONE and own_rels and crypto.mended([own, own_unread]) != held.get("own"):   # only what the review said
         own, own_unread = None, True
     with _photos(db, pid, upload_id, names, data) as taken, export.photo_files(pid) as written, dbm.transaction(db):
+        if stamp is not None and _stamp(db, pid) != stamp:
+            raise _Moved
         marks = phone_undo.before(db, pid) if config.PHONE else None
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
@@ -1194,7 +1225,7 @@ class Refused(Exception):
         self.status = status
 
 
-def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=None):
+def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=None, agreed=None):
     """Save a previewed import, in the background like the parse: duplicates are skipped, except those whose refs
     (preview.keep) are in keep; lab series the preview listed go under the names in labs ({ref: series name or
     None}, labmap.py); the unit question's picks go in units ({ref: {"choice", "target"?}}, unitreview.py);
@@ -1202,13 +1233,17 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=N
     once it's saved (crossmatch.py). Refused unless the job is waiting in "preview", and (400) when a series named
     in labs isn't one its review offered (#927: never any text sent) or a pick in units isn't offered or one that has to be
     made is missing (needs-a-look 5, #1648); a scanned read (READS_SCAN, #1672) while any
-    of its rows or lines not read is still "to check" (409, SCAN_UNDECIDED), or its summary holds no scan to tell."""
+    of its rows or lines not read is still "to check" (409, SCAN_UNDECIDED), or its summary holds no scan to tell. agreed (phone_review.add's):
+    (the summary, sealed, the person's review was made of; its mark), kept for _save_agreed. Returns whether it's to be
+    saved: not where the summary is another by now."""
     keep = [str(r)[:40] for r in keep or []][:20000]
     labs = {str(k)[:20]: labmap.clean_target(v) for k, v in list((labs or {}).items())[:5000]}
     units = {str(k)[:20]: v for k, v in list((units or {}).items())[:5000] if isinstance(v, dict)}
     same = [str(r)[:40] for r in same or [] if str(r).startswith("m:")][:crossmatch.LISTED]
     with preview_lock(jid):   # (#1672) never between a decision's preview and its summary (decide)
         held = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
+        if agreed and held and held["summary"] != agreed[0]:
+            return False
         shown = json.loads(crypto.dec(held["summary"])) if held and held["summary"] else None
         if shown:   # (not waiting in preview: refused below)
             if shown.get("columns"):   # (#1383) a spreadsheet waiting for its columns to be matched
@@ -1239,11 +1274,14 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None, units=N
                               AND profile_id=? AND state='preview'""",
                            (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
                             json.dumps(same) if same else None, crypto.enc(json.dumps(units)) if units else None, jid, pid)).rowcount
+            if n and agreed:
+                db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps({**shown, "agreed": agreed[1]})), jid))
     if not n:
         _refuse_not_preview(db, pid, jid)
     _ips[jid] = ip
     if _q is not None:
         _q.put(jid)
+    return True
 
 
 def _sources_read(scan, pages, lines=None):

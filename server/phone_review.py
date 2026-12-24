@@ -4,14 +4,17 @@ work: this puts its job in words, keeps the answers and hands them over.
 
   review(db, pid, jid, uid)            -> the answer below
   answer(db, pid, jid, uid, answers)   the same, with these answers kept in the job's sealed summary ("answers")
-  add(db, pid, jid, who, ip)           saves with them (jobs.confirm), or has the file read again where what was asked is how to
-                                       read it (jobs.reread: a spreadsheet's columns, a payments file's choice)
+  add(db, pid, jid, who, mark, ip)     saves with them (jobs.confirm), or has the file read again where what was asked is how to
+                                       read it (jobs.reread: a spreadsheet's columns, a payments file's choice); mark: the one of
+                                       the review the person saw, refused with the review as it is now where that's another
 
   {"state": "reading" | "review" | "nothing" | "saving" | "saved" | "failed", "title", "from", "to" (days), "headline",
    "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "notes": [{"open",
    "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said"}], "picked"}], "button", "can_add",
-   "said", "stays", "import"}
+   "said", "stays", "import", "mark"}
 
+"mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
+by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_agreed).
 "headline": once it's saved, how many records were, also those an earlier choice then hides or joins with another.
 "stays": once it's saved, what undoing it leaves (phone_undo.stays), else null.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
@@ -43,6 +46,7 @@ LINE, NOTE = 120, 400   # a name's or an option's characters at most, a note's
 NOTES, ASKS, CORRECTIONS = 40, 40, 20   # shown at most, the rest counted
 ANSWERS = 1000      # taken at once
 OPEN = "Answer the questions first."
+SEEN = "This isn't the review you saw. Look at it again."
 TWICE = "Two of these are the same column. Pick a different one for each."
 ONE_CHANGE = "Read the file again with the change you made first."
 NOT_ASKED = "That isn't an answer to what's asked here. Look at the review again."
@@ -965,7 +969,26 @@ def _read(db, pid, jid, uid):
 def review(db, pid, jid, uid):
     """The answer above, of the job as the records are now (jobs.freshen). Raises jobs.Refused (404) for no such job."""
     jobs.freshen(db, pid, jid)
-    return _worded(db, pid, *_read(db, pid, jid, uid))[0]
+    return _marked(jid, _worded(db, pid, *_read(db, pid, jid, uid))[0])
+
+
+def waiting(db, pid, jid, uid):
+    """review(), of a job agreed to and not saved yet, as if it still waited (jobs._save_agreed)."""
+    r, summary, _ = _read(db, pid, jid, uid)
+    r = {**dict(r), "state": "preview", "stage": None}
+    return _marked(jid, _worded(db, pid, r, summary, jobs.describe(r, uid=uid, aside=jobs.aside_of(db, pid, r)))[0])
+
+
+def _marked(jid, out):
+    """The answer with its "mark"."""
+    return {**out, "mark": hashlib.sha256(json.dumps([jid, out], sort_keys=True).encode()).hexdigest()[:32]}
+
+
+class Look(jobs.Refused):
+    """An add that was refused, with the review as it is now."""
+    def __init__(self, said, review_):
+        super().__init__(said, 409)
+        self.review = review_
 
 
 def _worded(db, pid, r, summary, job):
@@ -1214,29 +1237,38 @@ def answer(db, pid, jid, uid, answers):
         if _changed(now, "pay") and _changed(now, "sign"):   # (each has the file read again, with one of the two)
             raise jobs.Refused(ONE_CHANGE, 400)
         db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (crypto.enc(json.dumps(summary)), jid))
-    return _worded(db, pid, *_read(db, pid, jid, uid))[0]
+    return _marked(jid, _worded(db, pid, *_read(db, pid, jid, uid))[0])
 
 
-def add(db, pid, jid, who, ip=None):
-    """Save a waiting job with its answers, or have its file read again with them, and the review then. who: the account.
-    Raises jobs.Refused (409) while a question is open, or with nothing to add."""
+def add(db, pid, jid, who, mark, ip=None):
+    """Save a waiting job with its answers, or have its file read again with them, and the review then. who: the account;
+    mark: the "mark" of the review they saw. Raises Look (409) where that isn't the review it has now, while a question is
+    open, or with nothing to add."""
     jobs.freshen(db, pid, jid)
     r, summary, job = _read(db, pid, jid, who["id"])
-    if r["state"] != "preview":
-        jobs._refuse_not_preview(db, pid, jid)
     out, asks, again = _worded(db, pid, r, summary, job)
+    out = _marked(jid, out)
+    if r["state"] != "preview":
+        try:
+            jobs._refuse_not_preview(db, pid, jid)
+        except jobs.Refused as e:
+            raise Look(plain(str(e)), out) from None
+    if mark != out["mark"]:
+        raise Look(SEEN, out)
     if _open(asks):
-        raise jobs.Refused(OPEN, 409)
+        raise Look(OPEN, out)
     if not out["can_add"]:
-        raise jobs.Refused(out["said"] or ALL_HERE, 409)
+        raise Look(out["said"] or ALL_HERE, out)
     if again:
         _read_again(db, pid, jid, summary, asks, who, ip)
     else:
-        jobs.confirm(db, pid, jid, who["id"], ip=ip,
-                     labs={**{q["ref"]: None for q in asks if q["kind"] == "name" and q["before"]},   # (one not shown stays as the file has it)
-                           **{q["ref"]: q["send"][q["ask"]["picked"]] for q in _applied(asks) if q["kind"] == "name"}},
-                     units={q["ref"]: q["send"][q["ask"]["picked"]] for q in _applied(asks) if q["kind"] == "unit"})
-    return _worded(db, pid, *_read(db, pid, jid, who["id"]))[0]
+        done = jobs.confirm(db, pid, jid, who["id"], ip=ip, agreed=(r["summary"], mark),
+                            labs={**{q["ref"]: None for q in asks if q["kind"] == "name" and q["before"]},   # (one not shown stays as the file has it)
+                                  **{q["ref"]: q["send"][q["ask"]["picked"]] for q in _applied(asks) if q["kind"] == "name"}},
+                            units={q["ref"]: q["send"][q["ask"]["picked"]] for q in _applied(asks) if q["kind"] == "unit"})
+        if not done:   # its review was read again, or answered, since it was asked for above
+            raise Look(SEEN, review(db, pid, jid, who["id"]))
+    return _marked(jid, _worded(db, pid, *_read(db, pid, jid, who["id"]))[0])
 
 
 def _read_again(db, pid, jid, summary, asks, who, ip):

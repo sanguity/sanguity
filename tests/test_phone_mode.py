@@ -78,7 +78,7 @@ class Inside:
 
     def __call__(self, method, path, body=None, headers=None):
         path, _, query = path.partition("?")
-        sent, data = [], b"" if body is None else json.dumps(body).encode()
+        sent, data = [], b"" if body is None else body if isinstance(body, bytes) else json.dumps(body).encode()
         heads = {"host": "localhost", "x-sanguity": "1", "content-type": "application/json",
                  "content-length": str(len(data)), **(headers or {})}
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "http", "method": method,
