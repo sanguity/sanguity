@@ -29,7 +29,7 @@ file unpacked from a zip may be bigger than it was compressed.
 """
 import contextlib, errno, json, os, queue, re, secrets, shutil, sqlite3, stat, tempfile, threading, unicodedata, zipfile, zlib
 
-from . import config, crypto, db as dbm, handed, profiles as prof
+from . import bidi, config, crypto, db as dbm, handed, profiles as prof
 from .importers import common
 
 try:
@@ -202,7 +202,7 @@ def fits(files):
     if sum(n for _, n in files) > max_total():
         raise too_big(False)
     if (clash := _conflict(paths)):
-        raise UploadError(f"{clash} clashes with another file in this upload (the same name, or a file named like a "
+        raise UploadError(f"{_named(clash)} clashes with another file in this upload (the same name, or a file named like a "
                           "folder).", 409)
 
 
@@ -220,7 +220,7 @@ def add_file(db, pid, upload_id, relpath, stream):
         raise UploadError(f"An upload can hold at most {config.setting('UPLOAD_MAX_FILES')} files.", 413)
     key, dest = _key(upload_id, rel), folder(pid, upload_id)
     if db.execute("SELECT 1 FROM upload_files WHERE upload_id=? AND name=?", (upload_id, key)).fetchone():
-        raise UploadError(f"{rel} is in this upload already.", 409)
+        raise UploadError(f"{_named(rel)} is in this upload already.", 409)
     room = max_total() - r["bytes"]
     limit = min(max_file(), room)
     name = _new_file()
@@ -242,7 +242,7 @@ def add_file(db, pid, upload_id, relpath, stream):
                 db.execute("INSERT INTO upload_files(upload_id, name, file, path, bytes) VALUES(?, ?, ?, ?, ?)",
                            (upload_id, key, name, crypto.enc(rel), w.size))
             except sqlite3.IntegrityError:
-                raise UploadError(f"{rel} is in this upload already.", 409) from None
+                raise UploadError(f"{_named(rel)} is in this upload already.", 409) from None
             db.execute("UPDATE uploads SET files=files+1, bytes=bytes+? WHERE id=?", (w.size, upload_id))
     except BaseException:
         _remove(path)
@@ -318,6 +318,11 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
         return bytes_left - arriving.size
 
 
+def _named(name):
+    """A file's name within a refusal; on a phone told from the app's own words, as anyone may have written it."""
+    return bidi.quoted(name) if config.PHONE else name
+
+
 def _unpacked(file, zname, prefix, files_left, bytes_left):
     """What a zip (a path, or a handed.Handed) holds, as it's unpacked: how many files; then each one's path in the
     upload, and its bytes a piece at a time.
@@ -325,6 +330,7 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
     an entry that unpacks to more than UPLOAD_MAX_ZIP_RATIO times its compressed size, counting what is actually
     unpacked, not the size its header claims (common.unpacks_too_far, the one rule for every zip). Zips inside are kept as
     files: an importer that opens one holds it to the same rule (common.read_member, #1186)."""
+    zname = _named(zname)
     try:
         zsize = handed.size(file)
         entries, listed = zip_listing(file)
@@ -339,7 +345,7 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
             yield len(infos)
             for i in infos:
                 if stat.S_ISLNK(i.external_attr >> 16):
-                    raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
+                    raise UploadError(f"{zname} holds a symbolic link ({_named(i.filename[:200])}), which isn't allowed.")
                 if i.compress_type not in OPENED_PACKINGS:
                     raise UploadError(f"{zname} is packed in a way Sanguity doesn't open: make it again as an ordinary zip.")
                 if i.flag_bits & 0x1:
@@ -356,12 +362,12 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
                         if n > limit:
                             raise too_big(max_file() <= bytes_left)
                         if common.unpacks_too_far(n, i, zsize, config.setting("UPLOAD_MAX_ZIP_RATIO")):
-                            raise UploadError(f"{zname} unpacks to far more than its size (at {i.filename[:200]}): "
+                            raise UploadError(f"{zname} unpacks to far more than its size (at {_named(i.filename[:200])}): "
                                               "it looks like a zip bomb, so it was refused.", 413)
                         yield piece
                 bytes_left -= n
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
-        raise UploadError(f"{zname} can't be unpacked ({e}).") from None
+        raise UploadError(f"{zname} can't be unpacked{'' if config.PHONE else f' ({e})'}.") from None
 
 
 PHONE_FULL_SAID = ("There isn't enough room on this phone to unpack this: it needs more than {} free. Nothing was saved. "
@@ -451,7 +457,7 @@ def _unzip_apart(span, zname, prefix, files_left, bytes_left, arriving):
     except ValueError as e:   # (Refused among them)
         raise UploadError(str(e), 422) from e
     except sandbox.Crashed as e:
-        raise UploadError(f"{zname} can't be unpacked.", 422) from e
+        raise UploadError(f"{_named(zname)} can't be unpacked.", 422) from e
 
 
 def unpacking(send, file, zname, prefix, files_left, bytes_left):
@@ -478,7 +484,7 @@ def finish(db, pid, upload_id, unzip=True):
             if _is_zip(os.path.join(dest, e["f"])):
                 zips.append(e)
             elif e["n"]:   # (#1503) not an empty file (said to be empty, below): refused before anything is read
-                raise UploadError(f"{e['p']} isn't a zip file, or it's damaged: it can't be unpacked. Download it again, "
+                raise UploadError(f"{_named(e['p'])} isn't a zip file, or it's damaged: it can't be unpacked. Download it again, "
                                   "or upload the files that were in it.")
     zipped = {e["f"] for e in zips}
     unpacked = []
@@ -505,7 +511,7 @@ def finish(db, pid, upload_id, unzip=True):
             if total > max_total():
                 raise too_big(False)
             if (clash := _conflict([e["p"] for e in final])):
-                raise UploadError(f"{clash} clashes with another file in this upload (the same name, or a file "
+                raise UploadError(f"{_named(clash)} clashes with another file in this upload (the same name, or a file "
                                   "named like a folder).", 409)
             db.execute("UPDATE uploads SET state='ready', files=?, bytes=?, manifest=? WHERE id=?",
                        (len(final), total, crypto.enc(json.dumps(final, separators=(",", ":"))), upload_id))

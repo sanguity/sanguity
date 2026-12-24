@@ -326,7 +326,8 @@ def _import(db, j, options=None):
             mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan,
                                                      uploads.zip_names(db, pid, upload_id), offered)
             if extra.get("columns"):   # (#1383) unrecognised lab spreadsheet: wait in preview for column matching
-                report = {"columns": extra["columns"], "new": False, "counts": {}, "stamp": _stamp(db, pid), **_titled(j)}
+                report = {"columns": extra["columns"], "new": False, "counts": {}, "stamp": _stamp(db, pid), **_titled(j),
+                          **({"match_again": True} if config.PHONE and (options or {}).get("match_again") else {})}   # (its review asks of each)
                 with preview_lock(jid):
                     with dbm.transaction(db):
                         dbm.after_commit(db, lambda: done.append(True))

@@ -970,20 +970,21 @@ class Undo(Adding):
         with mode.database() as db:
             return {t: sorted(phone_undo._print(phone_undo._opened(t, r)) for r in rows.values()) for t, rows in phone_undo.rows(db, pid).items()}
 
-    COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value", "panel"), ("date", "test", "value", "lab"))]
+    COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value"), ("date", "unit", "value", "test"))]
 
     def matched(self, pid, n, columns=None):
         """A spreadsheet of the same headers, its nth, added through the routes: its columns matched as COLUMNS[columns] at
-        its review, or read as they were matched before (None). -> its import. By /reread: the phone's review asks nothing of
-        columns matched before, and only of what a file can't be read without."""
-        at = lambda j: f"/api/profiles/{pid}/jobs/{j['id']}/reread"   # noqa: E731
+        its review, or read as they were matched before (None). -> its import."""
+        def answered(j, answers):
+            r = inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/review", {"answers": answers})
+            self.assertEqual((r.status_code, r.json().get("can_add")), (200, True), r.body)
+            self.assertEqual(pressed(pid, j["id"]).status_code, 200)   # read again with them
+            return ended(pid, j["id"], "preview")
         j = self.reviewed(pid, {"odd.csv": f"When,What,How much,Of\n2025-0{n + 1}-01,Ferritin,4{n},ng/mL\n".encode()})
         if columns is not None:
             if not j["columns"]:
-                self.assertEqual(inside("POST", at(j), {"match_again": True}).status_code, 202)
-                j = ended(pid, j["id"], "preview")
-            self.assertEqual(inside("POST", at(j), {"columns": {"odd.csv": self.COLUMNS[columns]}}).status_code, 202)
-            j = ended(pid, j["id"], "preview")
+                j = answered(j, {"columns": "yes"})
+            j = answered(j, {"column:0:unit": "none", **{f"column:0:{f}": i for i, f in self.COLUMNS[columns].items()}})
         self.assertFalse(j["columns"], j)
         j = saved(pid, j["id"])
         self.assertEqual(j["state"], "done", j)

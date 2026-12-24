@@ -199,7 +199,6 @@ class Routes(unittest.TestCase):
                           ("PUT", "/api/profiles/{pid}/latest/seen"),
                           ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
                           ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
-                          ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"),
                           ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),
                           ("POST", "/api/profiles/{pid}/imports/{iid}/undo"),
                           ("GET", "/api/profiles/{pid}/jobs/{jid}/review"), ("POST", "/api/profiles/{pid}/jobs/{jid}/review"),
@@ -221,6 +220,7 @@ class Routes(unittest.TestCase):
 
     def test_a_write_still_needs_the_apps_header(self):
         self.assertEqual(inside("POST", "/api/profiles", {"name": "Ben"}, {"x-sanguity": ""}).status_code, 403)
+
     def test_json_the_app_cant_keep(self):
         """NaN, a number past any float's and levels without end: a 400 wherever a body goes, and nothing of it kept."""
         pid = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
@@ -242,7 +242,6 @@ class Routes(unittest.TestCase):
         self.assertEqual(inside("POST", "/api/profiles", b"").status_code, 422)
         self.assertEqual(inside("POST", "/api/profiles", b"NaN", {"content-type": "text/plain"}).status_code, 422)
         self.assertEqual(inside("POST", "/api/profiles", {"name": "Rosalind Fictional", "x": [1, -2.5, 1e300, {"y": [None, True]}]}).status_code, 200)
-
 
     def test_a_profile_made_is_the_persons_own(self):
         pid = inside("POST", "/api/profiles", {"name": "Ben"}).json()["id"]

@@ -9,8 +9,6 @@ from .importers import common
 HTML_MOST = 1_000_000   # characters of HTML read for its words
 CUT_SAID = "There's more of this than what's shown here."
 
-QUOTES = re.compile(r'["“”„‟«»＂〝〞]')   # taken out of a name of a file's or the records' before the app puts it in quotes: none inside ends them
-
 _BLOCKS = frozenset("address article aside blockquote br dd div dl dt fieldset footer form h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre "
                     "section table tr ul".split())
 _UNSAID = frozenset("script style template title".split())   # (one left open hides what follows in a browser too: no other tag may)

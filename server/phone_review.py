@@ -10,7 +10,7 @@ work: this puts its job in words, keeps the answers and hands them over.
 
   {"state": "reading" | "review" | "nothing" | "saving" | "saved" | "failed", "title", "from", "to" (days), "headline",
    "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "notes": [{"open",
-   "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said"}], "picked"}], "button", "can_add",
+   "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said", "own"}], "picked"}], "button", "can_add",
    "said", "stays", "import", "mark"}
 
 "mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
@@ -18,7 +18,8 @@ by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_
 "headline": once it's saved, how many records were, also those an earlier choice then hides or joins with another.
 "stays": once it's saved, what undoing it leaves (phone_undo.stays), else null.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
-chose before; "many" takes a list of values. Nothing is saved while one with "must" has nothing picked. An answer is kept
+chose before; "many" takes a list of values. An option with "own" is the app's words; the others are the file's or the records',
+their names in quotes, whatever they say. Nothing is saved while one with "must" has nothing picked. An answer is kept
 with what its question said (_mark) and counts only while it still says that: records saved meanwhile can change it.
 
 Everything in a job came out of a reader that isn't trusted (sandbox.py). So each text is one plain line of at most LINE
@@ -41,10 +42,9 @@ person's (their time zone, else the phone's).
 import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
-from . import (appeals, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
+from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
                jobs, keydocs, labmap, med_log, medications, phone, phone_meds, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
 from .importers import _payments, common, csv_labs
-from .plainwords import QUOTES
 
 ROWS = 3            # of each group
 LINE, NOTE = 120, 400   # a name's or an option's characters at most, a note's
@@ -116,7 +116,14 @@ def line(text, most=LINE):
 
 def quoted(text, most=80):
     """A name of the file's or the records', told from the app's own words: in quotes, with none inside it to end them."""
-    return f"“{line(QUOTES.sub('', text) if isinstance(text, str) else '', most)}”"
+    return f"“{line(bidi.QUOTES.sub('', text) if isinstance(text, str) else '', most)}”"
+
+
+def bare(text, most=40):
+    """A unit, a value or a date of the file's within a sentence: as it is where it's a single word, which says nothing of its
+    own, else in quotes."""
+    text = line(text, most)
+    return text if text and not re.search(r"\s", text) and not bidi.QUOTES.search(text) else quoted(text, most)
 
 
 def _n(n, one, many):
@@ -167,6 +174,7 @@ _PARTS = [(re.compile(p), w) for p, w in (
     (r"([Tt])his server has no (?:text recognition|Tesseract)", r"\1his version of the app has no text recognition"),
     (r"than this server (?:allows|keeps)", "than Sanguity takes"),
     (r"(?:on|by) this server", "on this phone"),
+    (r"(?:isn't|is not) well-formed XML \((?:[^()]|\([^()]*\))*\)", "couldn't be read"), (r"(couldn't be read as a spreadsheet near line \d+): [^.]*\.", r"\1."),
     (r"The command in the export's README\.txt brings them back; keep the zip until then\.", "Keep the export: it has them."),
     (r"aren't added by an upload", "aren't added here"),
     (r" outside the upload \(to the server's record folders\); upload an export from the app to bring the documents along",
@@ -174,7 +182,6 @@ _PARTS = [(re.compile(p), w) for p, w in (
     (r"\bThe upload is empty\.", "There was nothing in these files."),
     (r"\b([Tt])he upload has\b", r"\1hese files have"), (r"\b([Tt])he upload's\b", r"\1hese files'"), (r"\bThis upload has\b", "These files have"),
     (r"so the upload was not read", "so none of it was read"),
-    (r"(?:isn't|is not) well-formed XML \((?:[^()]|\([^()]*\))*\)", "couldn't be read"), (r"(couldn't be read as a spreadsheet near line \d+): [^.]*\.", r"\1."),
     (r"\b[Aa]n upload can hold at most\b", "You can add at most"), (r"than an upload can hold\b", "than can be added at once"),
     (r"\bis in this upload already\b", "is among these files already"), (r"\bin (?:the|this) upload\b", "among these files"),
     (r"outside the upload's folder", "outside the folder it came in"),
@@ -450,7 +457,7 @@ class _Records:
             return ("A lab result (not in these records)", False, None)[:3 if shift else 2]
         s, p, field = here or new
         value = preview._sample_value(p) if field == "pts" else str(p[1])
-        words = " ".join(x for x in (line(value, 60), units.said(line(s.get("unit"), 40)) if field == "pts" else "") if x)
+        words = " ".join(x for x in (bare(value, 60), bare(units.said(line(s.get("unit"), 40))) if field == "pts" and line(s.get("unit")) else "") if x)
         said = f"{quoted(s.get('name'))} {words}, {_date(_day(p[0], self.zone))} ({'already here' if here else 'new'})", bool(here)
         return (*said, self.moved(p[0], shift)) if shift else said
 
@@ -836,7 +843,7 @@ def _changes(lines, rec, data, rows, hits, new):
     for r in rows["unit_choices"]:
         v = _open_row(r["value"])
         here = (v["test"].casefold(), common.unit_key(v["unit"])) in rec.tests
-        unit, to = (units.said(line(v.get(k), 40)) for k in ("unit", "to_unit"))
+        unit, to = (bare(units.said(line(v.get(k), 40))) for k in ("unit", "to_unit"))
         lines.add(here, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}")
                   + (" (already here)" if here else " (new)"))
     for r in rows["csv_maps"]:
@@ -896,10 +903,11 @@ def _refiled(lines, db, pid, data, dups, here):
 
 # ---------------------------------------------------------------- what's asked
 
-def _ask(i, said, options, must, sure=None, why=None, many=False, **own):
-    """One question: options [(value, words)]; sure: what's picked before anyone answers. own: what an answer to it does."""
+def _ask(i, said, options, must, sure=None, why=None, many=False, theirs=(), **own):
+    """One question: options [(value, words)]; sure: what's picked before anyone answers; theirs: the values of the options that
+    are the file's or the records' names, not the app's words. own: what an answer to it does."""
     a = {"id": i, "said": line(said, NOTE), "why": line(why, NOTE) if why else None, "must": must, "many": many,
-         "options": [{"value": v, "said": line(w)} for v, w in options], "picked": sure}
+         "options": [{"value": v, "said": line(w), "own": v not in theirs} for v, w in options], "picked": sure}
     return {"ask": a, "sure": sure, "mark": _mark(a), **own}
 
 
@@ -911,24 +919,24 @@ def _mark(a):
 def _asks(summary, mod):
     """A waiting job's questions, _ask's, and whether they're how to read the file (then nothing else is known of it yet)."""
     if isinstance(summary.get("columns"), dict):
-        return _column_asks(summary["columns"]), True
+        return _column_asks(summary["columns"], bool(summary.get("match_again"))), True
     if summary.get("choices") and (not summary.get("choice") or getattr(mod, "ALL_FIRST", False) and not summary.get("by_hand")):
         return _payment_asks(summary, mod), True
     return _unit_asks(summary.get("units")) + _name_asks(summary.get("labs")) + (_payment_asks(summary, mod) if summary.get("choices") else []) \
-        + _sign_asks(summary.get("signs")), False
+        + _sign_asks(summary.get("signs")) + _again_ask(summary), False
 
 
 def _unit_asks(asked):
     out = []
     for e in asked or []:
-        test, unit, to = line(e["test"], 80), units.said(line(e["unit"], 40)), units.said(line(e["to_unit"], 40))
+        test, unit, to = quoted(e["test"]), bare(units.said(line(e["unit"], 40))), bare(units.said(line(e["to_unit"], 40)))
         n, where = _n(e.get("n") or 0, "result", "results"), "This file has it" if e["kind"] == "split" and e.get("same") != "profile" else "Your chart of it is"
         said = f"{test}: {n} in {unit}. {where} in {to} too." if where.startswith("This") else f"{test}: {n} in {unit}. {where} in {to}."
         options, send = [], {}
         for c in unitreview.offers(e):
             if c == "other":
                 for i, t in enumerate(e["targets"]):
-                    options.append((f"other:{i}", f"They're another test: {line(t['name'], 70)}" + (f" ({units.said(line(t['unit'], 30))})" if t.get("unit") else "")))
+                    options.append((f"other:{i}", f"They're another test: {quoted(t['name'], 70)}" + (f" ({bare(units.said(line(t['unit'], 30)))})" if t.get("unit") else "")))
                     send[f"other:{i}"] = {"choice": "other", "target": t["name"]}
                 continue
             options.append((c, {"together": f"Show them together with {test}", "apart": f"Keep them as their own chart, {quoted(e.get('apart') or test)}",
@@ -959,9 +967,9 @@ def _name_asks(listed):
         picked = (before["target"] if before["target"] else "own") if before else sure
         picked = "own" if picked == "own" and before else str(names.index(picked)) if picked else None
         out.append(_ask("name:" + e["ref"][2:], f"{quoted(e['name'])}: which of your tests is it?",
-                        [(str(i), n) for i, n in enumerate(names)] + [("own", "Keep it as a test of its own")], False, picked,
+                        [(str(i), quoted(n, LINE - 2)) for i, n in enumerate(names)] + [("own", "Keep it as a test of its own")], False, picked,
                         "As you chose before." if before else None if sure else "The names are alike. With no answer it's kept as a test of its own.",
-                        kind="name", ref=e["ref"], name=e["name"], send={**{str(i): n for i, n in enumerate(names)}, "own": None}, before=before is not None))
+                        theirs={str(i) for i in range(len(names))}, kind="name", ref=e["ref"], name=e["name"], send={**{str(i): n for i, n in enumerate(names)}, "own": None}, before=before is not None))
     return out
 
 
@@ -970,6 +978,10 @@ _WHICH = {"categories": "Which categories are for care?", "groups": "Which categ
           "budgets": "Which budgets are for care?", "whole": "Which accounts are only for care?"}
 _WHETHER = {"all": "Is every payment in this file for care?", "deposits": "Count money that came in under these as refunds?",
             "codes": "Keep the payments to merchants whose code says health care?"}
+
+
+_DATES = re.compile(r"Dates such as [\d/.' -]+ mean")   # (payments_qif's own words for one date of the file, read both ways)
+_READS = re.compile(r"\d{1,2} [A-Z][a-z]+ \d{4}, (?:month|day) first")
 
 
 def _payment_asks(summary, mod):
@@ -983,25 +995,27 @@ def _payment_asks(summary, mod):
         out.append(_ask(i, said, options, not known, picked if known else None, kind="pay", key=key, send=send, **more))
 
     for i, f in enumerate(c.get("flags") or []):
-        put(f"flag:{i}", f["key"], _WHETHER.get(f["key"]) or line(f["label"], 100) + "?", [("yes", "Yes"), ("no", "No")], {"yes": True, "no": False},
+        put(f"flag:{i}", f["key"], _WHETHER.get(f["key"]) or quoted(f["label"], 100) + "?", [("yes", "Yes"), ("no", "No")], {"yes": True, "no": False},
             "yes" if had.get(f["key"]) else "no")
     for i, x in enumerate(c.get("lists") or []):
         names, mine = [it["name"] for it in x["items"]], had.get(x["key"]) or []
         send = {str(n): name for n, name in enumerate(names)}
         if x["key"] == "dates":   # (a QIF file's: month or day first, which nothing in it tells)
-            put(f"pay:{i}", "dates", line(x["label"], 100) + ":", [(str(n), it.get("label") or it["name"]) for n, it in enumerate(x["items"])], send,
-                next((n for n, name in send.items() if name in mine), None), why="The file doesn't say, and a wrong guess would change the days.")
+            words = [it.get("label") or it["name"] for it in x["items"]]
+            put(f"pay:{i}", "dates", (line(x["label"], 100) if _DATES.fullmatch(x["label"]) else quoted(x["label"], 100)) + ":",
+                [(str(n), w if _READS.fullmatch(w) else quoted(w)) for n, w in enumerate(words)], send,
+                next((n for n, name in send.items() if name in mine), None), theirs={str(n) for n, w in enumerate(words) if not _READS.fullmatch(w)}, why="The file doesn't say, and a wrong guess would change the days.")
             continue
-        put(f"pay:{i}", x["key"], _WHICH.get(x["key"]) or line(x["label"], 100) + ": which are for care?",
-            [(str(n), f"{line(it.get('label') or it['name'], 80)} ({it['n']:,})") for n, it in enumerate(x["items"])], send,
-            [n for n, name in send.items() if name in mine], many=True,
+        put(f"pay:{i}", x["key"], _WHICH.get(x["key"]) or quoted(x["label"], 100) + ": which are for care?",
+            [(str(n), f"{quoted(it.get('label') or it['name'])} ({it['n']:,})") for n, it in enumerate(x["items"])], send,
+            [n for n, name in send.items() if name in mine], many=True, theirs=set(send),
             why="Only payments you choose are kept." + (f" {x['more']:,} more aren't listed." if x.get("more") else ""))
     if c.get("words"):
         mine, found = had.get("words") or [], {w["word"]: w["n"] for w in c["words"].get("suggested") or []}
         send = {str(n): w for n, w in enumerate([*found, *(w for w in mine if w not in found)])}
         if send:
-            put("words:0", "words", "Keep payees with which of these words?", [(n, line(w, 60) + (f" ({found[w]:,})" if w in found else "")) for n, w in send.items()],
-                send, [n for n, w in send.items() if w in mine], many=True)
+            put("words:0", "words", "Keep payees with which of these words?", [(n, quoted(w, 60) + (f" ({found[w]:,})" if w in found else "")) for n, w in send.items()],
+                send, [n for n, w in send.items() if w in mine], many=True, theirs=set(send))
     return out
 
 
@@ -1009,7 +1023,7 @@ def _sign_asks(signs):
     out = []
     for i, (rel, s) in enumerate(sorted((signs or {}).items())):
         if isinstance(s, dict) and s.get("out") in ("negative", "positive"):
-            out.append(_ask(f"sign:{i}", f"{line(_payments.masked_filename(rel), 80)}: which amounts are money you paid?",
+            out.append(_ask(f"sign:{i}", f"{quoted(_payments.masked_filename(rel))}: which amounts are money you paid?",
                             [("negative", "Those with a minus sign"), ("positive", "Those without one")], False, s["out"],
                             "As you chose." if s.get("chosen") else "Read as most of the file has it.", kind="sign", rel=rel, send={"negative": "negative", "positive": "positive"}))
     return out
@@ -1019,23 +1033,45 @@ _COLUMN = {"date": "the day of each result", "test": "the name of each test", "v
            **{k: v for k, v in csv_labs.PARTS.items() if k not in ("date", "test", "value", "unit")}}
 
 
-def _column_asks(columns):
-    """Which column is which, of what the engine isn't sure: what it can't read without and the unit have to be said."""
+def _again_ask(summary):
+    """Whether to pick a spreadsheet's columns again, where they were picked by a person: for an earlier one, or for this."""
+    had = summary.get("csv_map_used") or summary.get("csv_columns")
+    if not had:
+        return []
+    return [_ask("columns", "Pick the columns of this spreadsheet again?", [("no", "No, they're right"), ("yes", "Yes, pick them again")], False, "no",
+                 "They were taken as you picked them for an earlier one." if summary.get("csv_map_used") else "They were taken as you picked them.", kind="columns",
+                 send={"no": False, "yes": True})]
+
+
+def _columns_kept(summary):
+    """Which columns were taken as picked for an earlier spreadsheet, so a wrong one is seen."""
+    return [(True, (f"{quoted(rel, 60)}: " if len(summary["csv_map_used"]) > 1 else "") + f"As you picked before, Sanguity takes {_and(_takes(m['headers'], m['columns']))}.")
+            for rel, m in sorted((summary.get("csv_map_used") or {}).items()) if isinstance(m, dict) and m.get("columns")]
+
+
+def _takes(headers, columns):
+    return [f"{csv_labs.PARTS[f]} from {quoted(headers[int(i)], 40)}" for i, f in sorted(columns.items(), key=lambda x: int(x[0]))]
+
+
+def _column_asks(columns, again):
+    """Which column is which, of what the engine isn't sure: what it can't read without and the unit have to be said. again: of
+    those picked before too, each with the column it was."""
     out = []
     for n, (rel, x) in enumerate(sorted(columns.items())):
-        sure = {g["field"] for g in x["guess"].values() if not g.get("guessed")}
-        maybe = {g["field"] for g in x["guess"].values() if g.get("guessed")}
-        taken = {int(i) for i, g in x["guess"].items() if not g.get("guessed")}
-        some = [[line(row[i], 24) for row in x["sample"][:2] if i < len(row) and row[i]] for i in range(len(x["headers"]))]
-        free = [(str(i), (line(h, 60) or f"Column {i + 1}") + (f" ({', '.join(some[i])})" if some[i] else "")) for i, h in enumerate(x["headers"]) if i not in taken]
-        file = f"{line(rel, 60)}: " if len(columns) > 1 else ""
+        was = {g["field"]: i for i, g in x["guess"].items()} if again else {}
+        sure = {g["field"] for g in x["guess"].values() if not g.get("guessed")} - set(was)
+        maybe = set(was) or {g["field"] for g in x["guess"].values() if g.get("guessed")}
+        taken = {int(i) for i, g in x["guess"].items() if not (again or g.get("guessed"))}
+        some = [[bare(row[i], 24) for row in x["sample"][:2] if i < len(row) and row[i]] for i in range(len(x["headers"]))]
+        free = [(str(i), (quoted(h, 60) if line(h) else f"Column {i + 1}") + (f" ({', '.join(some[i])})" if some[i] else "")) for i, h in enumerate(x["headers"]) if i not in taken]
+        file = f"{quoted(rel, 60)}: " if len(columns) > 1 else ""
         for f in _COLUMN:
             need = f in csv_labs.REQUIRED or f == "unit"
             if f in sure or not (need or f in maybe):
                 continue
             q = f"which column has {_COLUMN[f]}?"
-            out.append(_ask(f"column:{n}:{f}", file + q if file else q[0].upper() + q[1:], free + ([] if f in csv_labs.REQUIRED else [("none", "None of them")]), need, None,
-                            "A number says little without its unit." if f == "unit" else None, kind="column", rel=rel, field=f,
+            out.append(_ask(f"column:{n}:{f}", file + q if file else q[0].upper() + q[1:], free + ([] if f in csv_labs.REQUIRED else [("none", "None of them")]), need, was.get(f, "none") if was else None,
+                            "A number says little without its unit." if f == "unit" else None, theirs={v for v, _ in free}, kind="column", rel=rel, field=f,
                             send={**{v: int(v) for v, _ in free}, "none": None}))
     return out
 
@@ -1046,6 +1082,9 @@ def _kept(asks, answers):
         had = (answers or {}).get(q["ask"]["id"])
         if isinstance(had, list) and len(had) == 2 and had[0] == q["mark"] and _fits(q, had[1]):
             q["ask"]["picked"], q["answered"] = had[1], True
+    if any(q["kind"] == "columns" and q["ask"]["picked"] == "yes" for q in asks):   # read again first: what else is asked may go
+        for q in asks:
+            q["ask"]["must"] = False
     if any(q.get("key") == "all" and q["ask"]["picked"] == "yes" for q in asks):   # every payment is: the rest needn't be said
         for q in asks:
             q["ask"]["must"] = q["ask"]["must"] and q.get("key") == "all"
@@ -1152,17 +1191,17 @@ def _worded(db, pid, r, summary, job):
                 "notes": _capped(_said_after(job), _said_by_import(job, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))
-    todo, again = _open(asks), first or _changed(asks, "pay") or _changed(asks, "sign")
+    todo, again = _open(asks), first or any(_changed(asks, k) for k in ("pay", "sign", "columns"))
     out["asks"], unseen = _shown_asks(asks)
     if first:
         n = len([q for q in asks if q["ask"]["must"]])
         twice = _twice(asks)
-        out.update(headline="One question first" if n == 1 else f"{n:,} questions first", can_add=not todo and not twice, said=TWICE if twice else None,
+        out.update(headline="Pick the columns again" if summary.get("match_again") else "One question first" if n == 1 else f"{n:,} questions first", can_add=not todo and not twice, said=TWICE if twice else None,
                    button="Read the spreadsheet" if summary.get("columns") else "Read the payments",
-                   notes=_capped(unseen + _columns_taken(summary) + _set_aside(job), _said_by_import(job, names)))
+                   notes=_capped(unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(job), _said_by_import(job, names)))
         return out, asks, True
     if again:   # (what's to be read by other answers isn't known yet)
-        out.update(headline="Read again with your changes", button="Read the payments", can_add=not todo,
+        out.update(headline="Read again with your changes", button="Pick the columns" if _changed(asks, "columns") else "Read the payments", can_add=not todo,
                    notes=_capped(unseen + _set_aside(job), _said_by_import(job, names)))
         return out, asks, True
     fix, adds, meds = back.get("fix") or {}, back.get("adds") or {}, phone_.get("meds") or []
@@ -1182,7 +1221,7 @@ def _worded(db, pid, r, summary, job):
     if fix.get("more"):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
-    out["notes"] = _capped([(True, x) for x in meds] + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + _set_aside(job), _said_by_import(job, names))
+    out["notes"] = _capped([(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + _set_aside(job), _said_by_import(job, names))
     if phone_.get("cant"):
         return {**out, "said": line(plain(phone_["cant"]), 1000)}, asks, False
     if state == "review" and not job["new"]:
@@ -1307,7 +1346,7 @@ def _set_aside(job):
     out, files = [], (job.get("aside") or {}).get("files") or []
     if files:
         out.append((True, f"{_n(len(files), 'file has', 'files have')} no records Sanguity can read, and {'is' if len(files) == 1 else 'are'}n't added with these: "
-                             + ", ".join(line(f, 60) for f in files[:3]) + (" and others" if len(files) > 3 else "") + "."))
+                             + ", ".join(quoted(f, 60) for f in files[:3]) + (" and others" if len(files) > 3 else "") + "."))
     return out
 
 
@@ -1315,9 +1354,9 @@ def _columns_taken(summary):
     """Which columns the engine is sure of, said beside what it asks."""
     out = []
     for rel, x in sorted((summary.get("columns") or {}).items()):
-        sure = [f"{csv_labs.PARTS[g['field']]} from {quoted(x['headers'][int(i)], 40)}" for i, g in sorted(x["guess"].items(), key=lambda y: int(y[0])) if not g.get("guessed")]
+        sure = _takes(x["headers"], {i: g["field"] for i, g in x["guess"].items() if not g.get("guessed")})
         if sure:
-            out.append((True, (f"{line(rel, 60)}: " if len(summary["columns"]) > 1 else "") + f"Sanguity takes {_and(sure)}."))
+            out.append((True, (f"{quoted(rel, 60)}: " if len(summary["columns"]) > 1 else "") + f"Sanguity takes {_and(sure)}."))
     return out
 
 
@@ -1413,11 +1452,13 @@ def add(db, pid, jid, who, mark, ip=None):
 
 def _read_again(db, pid, jid, summary, asks, who, ip):
     if isinstance(summary.get("columns"), dict):
-        columns = {rel: {i: g["field"] for i, g in x["guess"].items() if not g.get("guessed")} for rel, x in summary["columns"].items()}
+        columns = {rel: {i: g["field"] for i, g in x["guess"].items() if not (summary.get("match_again") or g.get("guessed"))} for rel, x in summary["columns"].items()}
         for q in asks:
             if q["ask"]["picked"] not in (None, "none"):
                 columns[q["rel"]][q["ask"]["picked"]] = q["field"]
         return jobs.reread(db, pid, jid, None, ip, columns=columns, who=who)
+    if _changed(asks, "columns"):
+        return jobs.reread(db, pid, jid, None, ip, who=who, match_again=True)
     if any(q["kind"] == "sign" and q["ask"]["picked"] != q["sure"] for q in asks):
         return jobs.reread(db, pid, jid, {q["rel"]: q["ask"]["picked"] for q in asks if q["kind"] == "sign"}, ip, who=who)
     choose = {}

@@ -21,8 +21,7 @@ It says what a schedule gives and what was logged; never that a dose should be t
 import decimal, hashlib, json, os, re
 from datetime import date, datetime, timedelta, timezone
 
-from . import activity, clock, db as dbm, household, med_log, med_reminders, medications, phone, records, settings, summary, supply, watch_store
-from .plainwords import QUOTES, cut, line
+from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, records, settings, summary, supply, watch_store
 
 PAGE = 50   # logged doses, fills, listings or dose changes in one answer of a medication's page
 MEDS = 100  # medications taken now, or ended, in one answer
@@ -564,8 +563,8 @@ def listing(db, pid, uid, now=0, ended=0):
 
 def _filed(x):
     """Where a dose or a schedule line that came in a file is from: whom the file names isn't said to be the person."""
-    by = cut(line(QUOTES.sub("", str(x.get("by") or ""))), 80)
-    return "From a file" + (f", by “{by}”" if by and by != phone.PERSON else "")
+    by = x.get("by")
+    return "From a file" + (f", by {bidi.quoted(by)}" if by and by != phone.PERSON else "")
 
 
 def _log_rows(b, m, after):

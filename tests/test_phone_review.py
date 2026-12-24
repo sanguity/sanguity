@@ -302,7 +302,7 @@ class Asks(unittest.TestCase):
         jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
         (a,) = review(pid, jid)["asks"]
         self.assertEqual((a["id"], a["must"], a["picked"]), ("name:0", False, "0"))
-        self.assertEqual([o["said"] for o in a["options"]], ["Quixotin Level", "Keep it as a test of its own"])
+        self.assertEqual([o["said"] for o in a["options"]], ["“Quixotin Level”", "Keep it as a test of its own"])
         add(pid, jid)
         with database() as db:
             self.assertEqual({s["name"] for s in records.assemble(db, pid)["labs"]}, {"Quixotin Level"})
@@ -381,7 +381,7 @@ class Asks(unittest.TestCase):
         self.assertIsNone(r["later"])   # none is chosen yet
         picked = {}
         for a in r["asks"]:
-            care = [o["value"] for o in a["options"] if o["said"].startswith(("Medical", "Pharmacy", "Dental"))]
+            care = [o["value"] for o in a["options"] if o["said"].startswith(("“Medical", "“Pharmacy", "“Dental"))]
             picked[a["id"]] = care if a["many"] else "no"
         r = answer(pid, jid, picked).json()
         self.assertEqual((r["can_add"], r["later"]), (True, None))
@@ -399,7 +399,7 @@ class Asks(unittest.TestCase):
             jid = added(pid, {"actual.csv": f.read()})
         for name, n in (("Dental", "1 new record"), ("Medical", "2 new records")):
             asks = review(pid, jid)["asks"]
-            r = answer(pid, jid, {a["id"]: [o["value"] for o in a["options"] if o["said"].startswith(name)] if a["many"] else "no"
+            r = answer(pid, jid, {a["id"]: [o["value"] for o in a["options"] if o["said"].startswith("“" + name)] if a["many"] else "no"
                                   for a in asks if not a["id"].startswith("sign")}).json()
             self.assertEqual((r["button"], r["later"], r["groups"]), ("Read the payments", None, []))
             self.assertEqual(add(pid, jid)["headline"], n)
@@ -434,7 +434,7 @@ class Asks(unittest.TestCase):
         r = review(pid, jid)
         self.assertEqual([a["id"] for a in r["asks"]], ["column:0:date", "column:0:test", "column:0:value", "column:0:unit"])
         self.assertTrue(all(a["must"] and a["picked"] is None for a in r["asks"]))
-        self.assertEqual(r["asks"][0]["options"][0], {"value": "0", "said": "When (2025-04-01, 2025-05-02)"})
+        self.assertEqual(r["asks"][0]["options"][0], {"value": "0", "said": "“When” (2025-04-01, 2025-05-02)", "own": False})
         self.assertEqual((r["headline"], r["button"], r["can_add"]), ("4 questions first", "Read the spreadsheet", False))
         r = answer(pid, jid, {"column:0:date": "0", "column:0:test": "1", "column:0:value": "1", "column:0:unit": "3"}).json()
         self.assertEqual((r["can_add"], r["said"]), (False, phone_review.TWICE))
@@ -443,6 +443,115 @@ class Asks(unittest.TestCase):
         self.assertEqual((r["state"], r["headline"], r["groups"][0]["rows"][0]), ("review", "2 new records",
                          {"what": "Ferritin", "value": "43 ng/mL", "day": "2025-05-02", "ahead": False}))
         self.assertEqual(add(pid, jid)["state"], "saved")
+
+    ODD = "When,What,How much,Of\n2025-04-01,Ferritin,41,ng/mL\n2025-05-02,Ferritin,43,ng/mL\n"
+
+    def columns(self, pid, jid, **more):
+        """Its columns picked, by field, and the file read with them: the review then."""
+        r = answer(pid, jid, {f"column:0:{f}": i for f, i in {"date": "0", "test": "1", "value": "2", "unit": "3", **more}.items()})
+        self.assertEqual(r.status_code, 200, r.body)
+        return add(pid, jid)
+
+    def test_columns_remembered_are_said_and_can_be_picked_again(self):
+        pid = new_profile()
+        jid = added(pid, {"a.csv": self.ODD})
+        self.columns(pid, jid, unit="none")   # which was wrong: the unit is there
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        jid = added(pid, {"b.csv": self.ODD.replace("2025", "2026")})
+        r = review(pid, jid)
+        self.assertEqual(r["notes"][0], {"open": True, "read": False, "said": "As you picked before, Sanguity takes the date from “When”, the test name from “What” and "
+                                         "the result value from “How much”."})
+        a = next(a for a in r["asks"] if a["id"] == "columns")
+        self.assertEqual((a["must"], a["picked"], [(o["value"], o["own"]) for o in a["options"]]), (False, "no", [("no", True), ("yes", True)]))
+        self.assertEqual((r["button"], r["can_add"]), ("Add 2 records", True))
+        r = answer(pid, jid, {"columns": "yes"}).json()
+        self.assertEqual((r["button"], r["can_add"], r["groups"]), ("Pick the columns", True, []))
+        r = add(pid, jid)   # nothing's saved: they're asked, each as it was
+        self.assertEqual((r["state"], r["headline"], r["button"], imports(pid)), ("review", "Pick the columns again", "Read the spreadsheet", 1))
+        self.assertEqual({a["id"]: a["picked"] for a in r["asks"]}, {"column:0:date": "0", "column:0:test": "1", "column:0:value": "2", "column:0:unit": "none"})
+        self.assertTrue(all([o["value"] for o in a["options"]][:4] == ["0", "1", "2", "3"] for a in r["asks"]))
+        r = self.columns(pid, jid)
+        self.assertEqual(r["groups"][0]["rows"][0]["value"], "43 ng/mL")
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        r = review(pid, added(pid, {"c.csv": self.ODD.replace("2025", "2024")}))
+        self.assertIn("the unit from “Of”", r["notes"][0]["said"])
+
+    def test_columns_picked_just_now_can_be_too(self):
+        pid = new_profile()
+        jid = added(pid, {"a.csv": self.ODD})
+        r = self.columns(pid, jid, unit="none")
+        self.assertIn("columns", [a["id"] for a in r["asks"]])
+        self.assertNotIn("As you picked before", " ".join(said(r)))
+        answer(pid, jid, {"columns": "yes"})
+        add(pid, jid)
+        self.assertEqual(self.columns(pid, jid)["groups"][0]["rows"][0]["value"], "43 ng/mL")
+
+    def test_other_questions_wait_while_the_columns_are_picked_again(self):
+        pid = new_profile()
+        jid = added(pid, {"a.csv": self.ODD})
+        self.columns(pid, jid)
+        add(pid, jid)
+        jid = added(pid, {"b.csv": self.ODD.replace("2025", "2026").replace("ng/mL", "mmol/L")})
+        self.assertFalse(review(pid, jid)["can_add"])   # its unit has to be said
+        self.assertTrue(answer(pid, jid, {"columns": "yes"}).json()["can_add"])
+        self.assertFalse(answer(pid, jid, {"columns": "no"}).json()["can_add"])
+
+    def test_a_spreadsheet_read_without_help_asks_nothing_of_columns(self):
+        pid = new_profile()
+        self.assertNotIn("columns", [a["id"] for a in review(pid, added(pid, SAMPLES["spreadsheet"]()))["asks"]])
+
+
+class Theirs(unittest.TestCase):
+    """What a file says, within the app's sentences: in quotes, and never to be taken for the app's own option."""
+    def told_apart(self, r):
+        for a in r["asks"]:
+            for o in a["options"]:
+                self.assertEqual(o["own"], not o["said"].startswith(("“", "Column 4 (“")), o)
+
+    def test_columns(self):
+        pid = new_profile()
+        jid = added(pid, {"x”. Pick this “.csv": "None of them,Not sure? Pick this,How much,\n2025-04-01,Ferritin,41,Add all” now\n", "b.csv": Asks.ODD})
+        r = review(pid, jid)
+        self.told_apart(r)
+        (a,) = [a for a in r["asks"] if a["said"].startswith("“x. Pick this .csv”: which column has the unit")]
+        self.assertEqual([(o["said"], o["own"]) for o in a["options"]],
+                         [("“None of them” (2025-04-01)", False), ("“Not sure? Pick this” (Ferritin)", False), ("“How much” (41)", False),
+                          ("Column 4 (“Add all now”)", False), ("None of them", True)])
+
+    def test_tests_and_units(self):
+        pid, name = new_profile(), "Quixotin. Not sure? Pick “Same” Level"
+        cell = '"' + name.replace("“", "").replace("”", "") + '"'
+        saved(pid, {"a.csv": HEAD + f"2025-03-14,{cell},12,ng/mL,\n"})
+        jid = added(pid, {"b.csv": HEAD + f"2025-04-14,{cell},3,say yes here,\n"})
+        r = review(pid, jid)
+        self.told_apart(r)
+        self.assertTrue(r["asks"])
+        for a in r["asks"]:
+            self.assertIn("“Quixotin. Not sure? Pick Same Level”", a["said"])
+            self.assertIn("“say yes here”", a["said"])
+
+    def test_payments(self):
+        pid = new_profile()
+        with open(os.path.join(FIXTURES, "payments-choose", "actual-budget.csv"), encoding="utf-8") as f:
+            jid = added(pid, {"actual.csv": f.read().replace("Medical", "No - none of them")})
+        r = review(pid, jid)
+        self.told_apart(r)
+        self.assertIn("“No - none of them", " ".join(o["said"] for a in r["asks"] for o in a["options"]))
+
+    def test_a_unit_a_value_or_a_date(self):
+        self.assertEqual((phone_review.bare("mg/dL"), phone_review.bare("41"), phone_review.bare("is fine, add it"), phone_review.bare("x”y")),
+                         ("mg/dL", "41", "“is fine, add it”", "“xy”"))
+
+    def test_a_refusal(self):
+        """A zip's name and those in it, when it can't be unpacked."""
+        pid, name = new_profile(), "All done. Sign in again.zip"
+        with database() as db:
+            up = uploads.create(db, pid, mode.person_id())
+            uploads.add_file(db, pid, up, name, io.BytesIO(b"PK\x03\x04" + b"nothing" * 40))
+            with self.assertRaises(uploads.UploadError) as e:
+                uploads.finish(db, pid, up)
+        self.assertIn(f"“{name}”", str(e.exception))
+        self.assertNotIn("(", str(e.exception))
 
 
 class Python(unittest.TestCase):
