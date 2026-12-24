@@ -65,7 +65,7 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, unitchoices, units
+from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, unitchoices, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
@@ -98,6 +98,49 @@ def typed(value):
 
 def _dec(text):
     return None if text is None else json.loads(crypto.dec(text))
+
+
+def dec_or_none(text):
+    """A stored row's JSON, or None where it can't be read; a missing key is raised, as ever."""
+    try:
+        return _dec(text)
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- stored rows as they're read
+# What importers.check asks of a file, asked too of what was saved without being asked it: a field that holds another kind of
+# value than the table (kinds.py) says is read as not there, or as text where that loses nothing. Nothing stored is changed.
+# The names the app keeps for its own notes (kinds.NOTES) are never read from one. left: a list each value left out is added to.
+
+def body_of(text, left=None):
+    """A stored event's body, as it's read; one that says nothing when it isn't an object."""
+    return kinds.read("event", _dec(text), left) or kinds.read("event", {})
+
+
+def detail_of(text, left=None):
+    """A stored event's details, as they're read; None when they aren't an object."""
+    return kinds.read("detail", _dec(text), left)
+
+
+def cost_of(text, left=None):
+    """A stored Costs row, as it's read; None when it isn't an object."""
+    return kinds.read("cost", _dec(text), left)
+
+
+def point_of(text, left=None):
+    """A stored result, as it's read; None when it isn't one that can be shown (no time, or no number)."""
+    return kinds.read("point", _dec(text), left)
+
+
+def meta_of(text, left=None):
+    """An import's stored profile-wide part, as it's read; its costs of no event, [place, row] each, too."""
+    meta = kinds.read("meta", _dec(text), left) or {}
+    if "costs" in meta:
+        rows = [(x[0], kinds.read("cost", x[1], left)) for x in meta["costs"]
+                if isinstance(x, list) and len(x) == 2 and isinstance(x[0], int)] if isinstance(meta["costs"], list) else []
+        meta["costs"] = [x for x in rows if x[1] is not None]
+    return meta
 
 
 def _bump(db, pid):
@@ -184,9 +227,12 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
         first = ids[key] == n
         d = details.get(key) if first else None
         if isinstance(d, dict) and isinstance(d.get("ids"), list):
-            d = {**d, "ids": [ids[str(i)] for i in d["ids"] if str(i) in ids]}
+            d = {**d, "ids": list(dict.fromkeys(ids[str(i)] for i in d["ids"] if str(i) in ids))}   # (each once)
         seq, c = costs.get(key, (None, None)) if first else (None, None)
-        rows.append((n, pid, iid, _enc({k: v for k, v in e.items() if k not in ("id", "imp")}),
+        if isinstance(d, dict) and edits.ROWS_FROM in d:
+            d = {k: v for k, v in d.items() if k != edits.ROWS_FROM}
+        # (what merges work out, FOLDED and ROWS_FROM, goes: an export never holds it, and brings the merges themselves)
+        rows.append((n, pid, iid, _enc({k: v for k, v in e.items() if k not in ("id", "imp", edits.FOLDED)}),
                      None if d is None else _enc(d), None if c is None else _enc({**c, "id": n}), seq, _hash(secret, e.get("key"))))
     db.executemany("INSERT INTO events(id, profile_id, import_id, body, detail, cost, cost_seq, key_hash) VALUES(?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
@@ -601,7 +647,7 @@ def _merge_lab_copies(db, imps, pids):
             db.execute("DELETE FROM events WHERE id=?", (eid,))   # a labitem left holding nothing: from its lab days too
             for r in db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (pid,)).fetchall():
                 ld = _dec(r["detail"])
-                if isinstance(ld, dict) and ld.get("type") == "labday" and eid in (ld.get("ids") or []):
+                if isinstance(ld, dict) and ld.get("type") == "labday" and isinstance(ld.get("ids"), list) and eid in ld["ids"]:
                     ids = [i for i in ld["ids"] if i != eid]
                     if ids:
                         db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
@@ -704,7 +750,8 @@ def series_points(db, pid, series_ids):
     pts, txt = [], []
     for ids in _chunks(sorted(set(series_ids))):
         marks = ",".join("?" * len(ids))
-        pts += [_dec(r["body"]) for r in db.execute(f"SELECT body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))]
+        pts += [p for r in db.execute(f"SELECT body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))
+                if (p := point_of(r["body"])) is not None]
         for r in db.execute(f"SELECT body FROM series WHERE profile_id=? AND id IN ({marks})", (pid, *ids)):
             txt += (_series_body(_dec(r["body"])) or {}).get("txt") or []
     return pts, txt
@@ -717,8 +764,9 @@ def series_results(db, pid, series_ids):
     for ids in _chunks(sorted(set(series_ids))):
         marks = ",".join("?" * len(ids))
         bodies = {r["id"]: _series_body(_dec(r["body"])) or {} for r in db.execute(f"SELECT id, body FROM series WHERE profile_id=? AND id IN ({marks})", (pid, *ids))}
-        out += [(r["id"], r["series_id"], r["import_id"], bodies.get(r["series_id"]) or {}, _dec(r["body"]))
-                for r in db.execute(f"SELECT id, series_id, import_id, body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))]
+        out += [(r["id"], r["series_id"], r["import_id"], bodies.get(r["series_id"]) or {}, p)
+                for r in db.execute(f"SELECT id, series_id, import_id, body FROM results WHERE profile_id=? AND series_id IN ({marks})", (pid, *ids))
+                if (p := point_of(r["body"])) is not None]
     return out
 
 
@@ -793,7 +841,7 @@ def metas(db, pid):
     """The profile-wide part (imports.meta) of each of its imports, merged as assemble() does."""
     out = {}
     for r in db.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (pid,)):
-        meta = _dec(r["meta"]) or {}
+        meta = meta_of(r["meta"])
         meta.pop("costs", None)
         _merge(out, meta)
     return out
@@ -849,14 +897,15 @@ def _snapshot(db):
         db.execute("COMMIT")
 
 
-def assemble(db, pid, raw=False):
+def assemble(db, pid, raw=False, left=None):
     """The profile's records in the shape the page reads, or None when nothing was ever imported into it and it has no
     medication, follow-up or records request of its own (#1091, #1138, #1133: with one, records of no events, those listed as ever). raw: as they
     were imported, for Export everything (#589): not tidied, no correction or same-result link applied (the export
     carries those apart, to be applied again once loaded), and nothing worked out from them (medications,
-    out-of-pocket, units); the journal, doses and reminders listed as ever."""
+    out-of-pocket, units); the journal, doses and reminders listed as ever. left: a list each value that couldn't be read,
+    and isn't there, is added to (kinds.read)."""
     with _snapshot(db):
-        data = _assemble(db, pid, raw)
+        data = _assemble(db, pid, raw, left)
     from . import doccat
     doccat.settle_links(data)   # (documents 3b) each document's links: the listing's (_entry), never served
     return data
@@ -928,7 +977,7 @@ def _panels(labs):
             s["panel"] = chosen.get(s.get("name")) or common.lab_panel(s.get("name"))
 
 
-def _assemble(db, pid, raw=False):
+def _assemble(db, pid, raw=False, left=None):
     imps = db.execute("SELECT id, at, origin, format, synced, meta, name FROM imports WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not imps and (raw or not (any(r["own"] for r in medications.listing(db, pid))
                                  or any(r["own"] for r in family.listing(db, pid)) or followups.any_(db, pid)
@@ -936,9 +985,10 @@ def _assemble(db, pid, raw=False):
         return None   # (#1091, #1134, #1138, #1133, #1236) nothing imported, but medications, family history, follow-ups,
                       # records requests or Costs' bills and plan years of its own, or appeals of claims (#1673): records
                       # of those alone (as imported: none)
+    left = [] if left is None else left
     out, costs, pay_imps = {}, [], []   # costs: (import, place in its list, row)
     for r in imps:
-        meta = _dec(r["meta"]) or {}
+        meta = meta_of(r["meta"], left)
         costs += [(r["id"], seq, c) for seq, c in meta.pop("costs", [])]
         for k in SERVED:
             meta.pop(k, None)
@@ -948,13 +998,17 @@ def _assemble(db, pid, raw=False):
     out["imports"] = {str(r["id"]): _source(r) for r in imps}
     events, details = [], {}
     for r in db.execute("SELECT id, import_id, body, detail, cost, cost_seq FROM events WHERE profile_id=? ORDER BY id", (pid,)):
-        body = _dec(r["body"])
+        body = body_of(r["body"], left)
         events.append({"id": r["id"], **{k: v for k, v in body.items() if raw or k != VER}, "imp": r["import_id"],
                        **({} if raw else {edits.IDENT: edits.keys_of(body)})})   # (#1190) found by these, whatever changes it
-        if r["detail"] is not None:
-            details[str(r["id"])] = _dec(r["detail"])
-        if r["cost"] is not None:
-            costs.append((r["import_id"], r["cost_seq"], _dec(r["cost"])))
+        if (detail := detail_of(r["detail"], left)) is not None:
+            details[str(r["id"])] = detail
+        if not raw:
+            kinds.shown(events[-1], detail)
+        if (cost := cost_of(r["cost"], left)) is not None:
+            if not cost.get("d"):
+                cost = {**cost, "d": body.get("t", "")[:10]}   # (its event's day)
+            costs.append((r["import_id"], r["cost_seq"], cost))
     costs.sort(key=lambda c: c[:2])   # as each import listed them
     costs = [c for _, _, c in costs]
     if len(imps) > 1:   # one import keeps its own order; several are interleaved by time
@@ -962,11 +1016,12 @@ def _assemble(db, pid, raw=False):
         costs.sort(key=lambda c: str(c.get("d") or "") if isinstance(c, dict) else "")
     pts = {}
     for r in db.execute("SELECT series_id, body FROM results WHERE profile_id=? ORDER BY id", (pid,)):
-        pts.setdefault(r["series_id"], []).append(_dec(r["body"]))
+        if (p := point_of(r["body"], left)) is not None:
+            pts.setdefault(r["series_id"], []).append(p)
     saved = [(r["id"], r["import_id"], b.get(labmap.SRC_FMT) or r["format"], b)
              for r in db.execute("""SELECT s.id, s.import_id, s.body, i.format FROM series s LEFT JOIN imports i ON i.id = s.import_id
                                     WHERE s.profile_id=? ORDER BY s.id""", (pid,))
-             if (b := _series_body(_dec(r["body"]))) is not None]
+             if (b := _series_body(_dec(r["body"]), left)) is not None]
     # (#1097) a series re-filed under another test, charted there; (#1695) one saved under a spelling lab-aliases.json
     # learned since ("ALT (SGPT)"), charted as its lab where that's charted under another name too (labmap.listed)
     refiled = {} if raw else labmap.refiled_as(db, pid)
@@ -1233,7 +1288,7 @@ def _entry(db, pid):
         entry["appeal_provs"] = appeals.claim_providers(data)   # (claim appeals 2) who each appeal's claim was from: the feed's words
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
-        entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
+        entry["page"] = _dumps({**data, "events": kinds.listed(data.get("events") or []), "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
         entry["details"] = {str(k): _dumps(v) for k, v in details.items() if v is not None}
         doc_list = documents.listed(data)   # one walk over the details for the titles, the events and the list
         for d, x in doc_list.items():

@@ -66,7 +66,7 @@ again, or the next export uploaded, is the same source.
 import functools, hashlib, json, os, re, secrets, zoneinfo
 from datetime import date, datetime, timedelta
 
-from . import config, crypto, db as dbm, encounters, security as sec
+from . import config, crypto, db as dbm, encounters, kinds as field_kinds, security as sec
 from .importers import common
 
 ACTIONS = ("hide", "rename", "date", "not_stay", "merge", "kind", "result_day")
@@ -963,7 +963,8 @@ def rows_from(e, d):
     rowPoint, crossmatch._rows)."""
     rows = d.get("rows") if isinstance(d, dict) and isinstance(d.get("rows"), list) else []
     at = d.get(ROWS_FROM) if isinstance(d, dict) and isinstance(d.get(ROWS_FROM), list) else []
-    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2 else (e.get("imp"), e.get("t"))
+    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2
+            and all(x is None or isinstance(x, (int, str)) for x in at[r]) else (e.get("imp"), e.get("t"))
             for r in range(len(rows))]
 
 
@@ -1013,7 +1014,7 @@ def _event(db, pid, eid):
     r = db.execute("SELECT body FROM events WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
     if not r:
         raise EditError("There's no such event in this profile's records.")
-    return _dec(r["body"])
+    return field_kinds.unnoted("event", _dec(r["body"]))
 
 
 def _insert(db, pid, uid, action, key, value, other=None, at=None):
@@ -1194,7 +1195,7 @@ def follow_result(db, rid, now):
     fix of its date, found by its value as reported, goes with it. Not where its time is another too: its source moved it."""
     from . import crossmatch, records
     r = db.execute("SELECT r.profile_id, r.body, s.body AS series FROM results r JOIN series s ON s.id = r.series_id WHERE r.id=?", (rid,)).fetchone()
-    was, s = (records._dec(r["body"]), records._dec(r["series"]) or {}) if r else (None, None)
+    was, s = (records._dec(r["body"]), records._series_body(records._dec(r["series"])) or {}) if r else (None, None)
     if not (isinstance(was, list) and was and isinstance(now, list) and now) or str(was[0]) != str(now[0]):
         return
     old, new = crossmatch.point_key(s, was), crossmatch.point_key(s, now)

@@ -47,6 +47,14 @@ def _print(table, row):
     return rowprint.of(row, ("id", *columns))
 
 
+def _as_left(table, row, said):
+    """Whether a row still says what it was noted with (said, its _print); one that can't be read doesn't, and stays."""
+    try:
+        return _print(table, row) == said
+    except ValueError:
+        return False
+
+
 def before(db, pid):
     """For added() and keep(): the rows there are, as an import's transaction starts."""
     return ({t: {i for (i,) in db.execute(f"SELECT id FROM {t} WHERE profile_id=?", (pid,))} for t in TABLES},
@@ -131,7 +139,10 @@ def noted(db, iid):
     """What keep() noted with import iid: ({table: {id: print}}, hung, counts (_counts')). hung: None unless it renamed a record; else what
     was kept by the new names before it, {table: ids}, which stays there when the names go (medications.follow's leave)."""
     r = db.execute("SELECT note FROM imports WHERE id=? AND origin='upload'", (iid,)).fetchone()
-    note = json.loads(crypto.dec(r["note"])) if r and r["note"] else {}
+    try:
+        note = json.loads(crypto.dec(r["note"])) if r and r["note"] else {}
+    except ValueError:   # (one that can't be read notes nothing: the corrections stay)
+        note = {}
     rows = {t: {int(i): p for i, p in x.items()} for t, x in (note.get("brought") or {}).items() if t in TABLES}
     return rows, note.get("hung"), note.get("counts") or {}
 
@@ -148,7 +159,7 @@ def take_back(db, pid, iid, rows, counts):
     for t, prints in rows.items():
         for i, p in prints.items():
             r = db.execute(f"SELECT * FROM {t} WHERE id=? AND profile_id=?", (i, pid)).fetchone()
-            if r is not None and _print(t, r) == p and not any(x.get(t, {}).get(i) == p for x in later):
+            if r is not None and _as_left(t, r, p) and not any(x.get(t, {}).get(i) == p for x in later):
                 db.execute(f"DELETE FROM {t} WHERE id=?", (i,))
                 gone.setdefault(t, []).append(i)
     if gone:

@@ -71,8 +71,10 @@ function _fmt(t, o) {
   const p = f.formatToParts(d), am = i => p[i]?.type === "dayPeriod";
   return p.map((x, i) => x.type === "literal" && (am(i - 1) || am(i + 1)) ? x.value.replace(/\s/g, "\u00a0") : x.value).join("");
 }
-/* ms to add to an instant to get their wall-clock time as if it were UTC (offsets change only on a quarter hour) */
+/* ms to add to an instant to get their wall-clock time as if it were UTC (offsets change only on a quarter hour); none for
+   no time (NaN, a record whose date can't be read): it stays NaN, shown as "" */
 function zOffset(t) {
+  if (!isFinite(t)) return 0;
   if (!_zfmt) return -new Date(t).getTimezoneOffset() * 6e4;
   const k = Math.floor(t / 9e5);
   let o = _zcache.get(k);
@@ -100,7 +102,7 @@ class ZDate {
   toLocaleDateString(loc, o) { return loc === undefined && o && (o.year || o.month || o.day || o.weekday) ? _fmt(this.t, o) : new Date(this.t).toLocaleDateString(loc, _withZone(o)); }
   toLocaleString(loc, o) { return new Date(this.t).toLocaleString(loc, _withZone(o)); }
   toLocaleTimeString(loc, o) { return new Date(this.t).toLocaleTimeString(loc, _withZone(o)); }
-  iso() { return this.w.toISOString().slice(0, 10); }
+  iso() { return isFinite(this.w) ? this.w.toISOString().slice(0, 10) : ""; }
 }
 const zdate = t => new ZDate(t);
 const isoDay = t => zdate(t).iso();

@@ -372,6 +372,50 @@ class Registry(unittest.TestCase):
         self.assertEqual([[m["text"] for m in r["manifestation"]] for r in next(iter(fhir_export._problems(b, {"problems": [allergy]})))["reaction"]], [["Hives"]])
         self.assertEqual(len(insurance.from_records({"costs": [{"id": 1, "kind": [], "ins": "Fictional Plan"}]}, [], [])["plans"]), 1)
 
+    def test_a_value_of_another_kind_in_any_field_the_app_reads(self):
+        """The same of the rest of what the app reads as text, a list or an object: refused at the review, in words naming
+        the field, never what it held. What an importer leaves empty, or writes today, is taken."""
+        def out(event=None, detail=None, lab=None, cost=None, **parts):
+            return {"data": {"events": [{"id": 1, "t": "2026-01-01", "k": "lab", "title": "X", **(event or {})}],
+                             "details": {"1": {"type": "labday", **(detail or {})}}, "labs": [{"name": "L", "pts": [], **(lab or {})}],
+                             "costs": [{"id": 1, **(cost or {})}], **parts}}
+        pays = lambda **p: {"outOfPocket": {"payments": [p]}}   # noqa: E731
+        for fine in ({}, {"event": {"t": None, "ver": None, "folded": None}}, {"event": {"ver": {"of": "2026-01-01"}, "folded": [[1, "2026-01-01"], ["2", None, []]]}},
+                     {"detail": {"ids": None, "rows": None}}, {"detail": {"ids": [1, "2"], "rows": [["A", 5, None], ["B"]], "rowsFrom": [None, [1, "2026-01-01"]]}},
+                     {"detail": {"coverage": {"relationship": "self"}}}, {"lab": {"pts": [["2026-01-01", 5]], "txt": [["2026-01-01", "Negative"]], "onDraw": {}}},
+                     {"cost": {"id": None}}, pays(key="x:1", receipt="x:2", claim=None), {"outOfPocket": {}}, {"familyHistory": [{"key": "x:1", "conditions": []}]},
+                     {"imports": {"1": {"format": "csv"}}}):
+            self.assertEqual(reg.check(out(**fine), {}), [], fine)
+        for odd in (["SECRET"], {"a": "SECRET"}):   # (named by its place: its id can't be)
+            self.assertEqual(reg.check(out(event={"id": odd}), {}), ["details['1'] belongs to no event", "event 0: its id must be text or a number"])
+        for said, *bad in (("event 1: its t must be text", {"event": {"t": ["SECRET"]}}, {"event": {"t": 7}}),
+                           ("event 1: its ver must be an object", {"event": {"ver": "SECRET"}}, {"event": {"ver": ["SECRET"]}}),
+                           ("event 1: its folded must be a list", {"event": {"folded": 3.7}}),
+                           ("event 1: entry 0 in its folded must be a list", {"event": {"folded": ["SECRET"]}}),
+                           ("event 1: the import in its folded 0 must be text or a number", {"event": {"folded": [[["SECRET"], "x"]]}}),
+                           ("details['1']: its ids must be a list", {"detail": {"ids": 5}}, {"detail": {"ids": "SECRET"}}),
+                           ("details['1']: entry 0 in its ids must be text or a number", {"detail": {"ids": [["SECRET"]]}}),
+                           ("details['1']: its rows must be a list", {"detail": {"rows": 5}}, {"detail": {"rows": {"a": "SECRET"}}}),
+                           ("details['1']: its rowsFrom must be a list", {"detail": {"rowsFrom": 5}}),
+                           ("details['1']: the unit in its rows 1 must be text", {"detail": {"rows": [["A", "5", ""], ["B", "6", ["SECRET"]]]}}),
+                           ("details['1']: the relationship in its coverage must be text", {"detail": {"coverage": {"relationship": ["SECRET"]}}}),
+                           ("lab series 0: entry 0 in its pts must be a list", {"lab": {"pts": [{"a": "SECRET"}]}}, {"lab": {"pts": [5]}}),
+                           ("lab series 0: entry 0 in its txt must be a list", {"lab": {"txt": ["SECRET"]}}),
+                           ("lab series 0: its onDraw must be an object", {"lab": {"onDraw": 5}}),
+                           ("lab series 0: the time in its pts 0 must be a date and time, as 2026-03-02T09:00:00", {"lab": {"pts": [["2026-13-01", 5]]}}),
+                           ("lab series 0: the number in its pts 0 must be a number", {"lab": {"pts": [["2026-01-01", "SECRET"]]}}),
+                           ("costs 0: its id must be text or a number", {"cost": {"id": {"a": "SECRET"}}}),
+                           ("data['outOfPocket']: its payments must be a list", {"outOfPocket": {"payments": 5}}),
+                           ("payment 0: its receipt must be text", pays(receipt=["SECRET"])), ("payment 0: its claim must be text", pays(claim={"a": "SECRET"})),
+                           ("payment 0: its key must be text", pays(key=["SECRET"])),
+                           ("problems 0: its ver must be an object", {"problems": [{"ver": "SECRET"}]}),
+                           ("upcoming 0: its ver must be an object", {"upcoming": [{"ver": 5}]}),
+                           ("familyHistory 0: its conditions must be a list", {"familyHistory": [{"conditions": 5}]}),
+                           ("data['familyHistory'] must be a list", {"familyHistory": 5}), ("data['imports'] must be a dict", {"imports": ["SECRET"]})):
+            for b in bad:
+                self.assertEqual(reg.check(out(**b), {}), [said], b)
+        self.assertEqual(reg.ahead_of_today(out(lab={"pts": [5, {"a": 1}], "txt": ["x"]})["data"]), [])   # (asked before check's answer is)
+
     def test_long_texts(self):
         """(#1186) any other text a record holds, at any depth, over MAX_TEXT is refused: a visit's sub of 100 million
         letters after an escaped emoji took the server's memory up by 1.1 GB as the child sent it back. And json_cost

@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
+from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
                     med_reminders, medications, oop, pdfdoc, profiles as prof, records, rowprint, unitchoices, uploads, watch_store)
 from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
@@ -641,13 +641,194 @@ class History(unittest.TestCase):
         self.undo(pid, a["import_id"])   # and it can still be undone
         self.assertEqual(self.state(pid)["watch"][0], 204)
 
+    # ---------------------------------------------------------------- what a stored row holds
+
+    def test_an_undo_reads_a_lab_days_list_within_the_profile(self):
+        """What a lab day lists is asked among its own profile's records."""
+        lab = {"events": [{"id": 1, "t": "2026-03-02", "k": "lab", "title": "1 lab result", "sub": "Ferritin"},
+                          {"id": 2, "t": "2026-03-02", "k": "labitem", "title": "Ferritin", "hidden": 1}],
+               "details": {"1": {"type": "labday", "ids": [2]}, "2": {"type": "result", "rows": [["Ferritin", "41", "ng/mL", "", ""]]}}}
+        def saved(pid):   # noqa: E306
+            with dbm.transaction(self.db):
+                iid = records.store(self.db, pid, lab, "upload", fmt="sanguity")
+            return iid, [r[0] for r in self.db.execute("SELECT id FROM events WHERE import_id=? ORDER BY id", (iid,))]
+        rows = lambda pid: [tuple(r) for r in self.db.execute(   # noqa: E731
+            "SELECT id, profile_id, import_id, body, detail FROM events WHERE profile_id=? OR import_id IN (SELECT id FROM imports WHERE profile_id=?)", (pid, pid))]
+        other, mine = self.profile(), self.profile()
+        theirs = saved(other)
+        before = rows(other), self.history(other)
+        for ids in (theirs[1], [str(theirs[1][1]), True, 2 ** 70, 1.5, None, [theirs[1][1]]], {str(theirs[1][1]): 1}):
+            with self.subTest(ids=ids):
+                iid, (day, item) = saved(mine)
+                self.db.execute("UPDATE events SET detail=? WHERE id=?", (crypto.enc(json.dumps({"type": "labday", "ids": ids})), day))
+                records.forget(mine)
+                self.undo(mine, iid)
+                self.assertEqual((rows(other), self.history(other)), before)
+                self.assertEqual(self.db.execute("SELECT COUNT(*) FROM events WHERE id IN (?, ?)", (day, item)).fetchone()[0], 0)
+
+    def test_a_lab_day_that_lists_one_result_many_times_is_undone(self):
+        data = {"events": [{"id": 1, "t": "2026-03-02", "k": "lab", "title": "1 lab result", "sub": "Ferritin"},
+                           {"id": 2, "t": "2026-03-02", "k": "labitem", "title": "Ferritin", "hidden": 1}],
+                "details": {"1": {"type": "labday", "ids": [2] * 300_000}, "2": {"type": "result", "rows": [["Ferritin", "41", "ng/mL", "", ""]]}},
+                "labs": [], "costs": []}
+        pid = self.profile()
+        j = self.imported(pid, {"README.txt": b"Sanguity export: a fictional one\n", "data.json": json.dumps(data).encode()})
+        got = whole(self.ines, pid)
+        day, item = (next(e["id"] for e in got["events"] if e["k"] == k) for k in ("lab", "labitem"))
+        self.assertEqual(got["details"][str(day)]["ids"], [item])
+        self.undo(pid, j["import_id"])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM events WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+        for ids in ([item] * 300_000, list(range(10 ** 6, 10 ** 6 + 300_000))):   # (as a row saved before may have it)
+            with dbm.transaction(self.db):
+                iid = records.store(self.db, pid, data, "upload", fmt="sanguity")
+            day = self.db.execute("SELECT MIN(id) FROM events WHERE import_id=?", (iid,)).fetchone()[0]
+            self.db.execute("UPDATE events SET detail=? WHERE id=?", (crypto.enc(json.dumps({"type": "labday", "ids": ids})), day))
+            records.forget(pid)
+            self.undo(pid, iid)
+
+    LAB = {"date": "2026-08-12", "test": "Ferritin", "value": "41", "unit": "ng/mL", "range": "15-150"}
+
+    def spoiled(self, pid, iid, table="results", col="body", how=None, rid=0):
+        """One stored row of import iid with its text cut by a character, or as how(text) makes it. Returns what mends it."""
+        rid, was = self.db.execute(f"SELECT id, {col} FROM {table} WHERE {'id' if table == 'imports' else 'import_id'}=? AND {col} IS NOT NULL AND id >= ? ORDER BY id", (iid, rid)).fetchone()
+        def put(v):   # noqa: E306
+            self.db.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (v, rid))
+            records.forget(pid)
+        put(how(was) if how else was[:-1])
+        with self.assertRaises(ValueError):
+            records.page(self.db, pid)
+        return lambda: put(was)
+
+    def test_undo_where_a_stored_row_cant_be_read(self):
+        """The records are put together again without the import before it goes for good: refused with all of it kept where that
+        doesn't help, done where it does."""
+        lab = lambda name: {"events": [], "labs": [{"name": name, "unit": "ng/mL", "pts": [["2026-03-01", 41]]}]}   # noqa: E731
+        for how in (None, lambda was: crypto.enc("[")):
+            pid = self.profile()
+            sound = self.typed(pid, [{"kind": "document", "date": "2026-07-01", "title": "Referral letter", "file": 1}])
+            with dbm.transaction(self.db):
+                plain, odd = (records.store(self.db, pid, lab(n), "manual", fmt="manual") for n in ("Ferritin", "Iron"))
+            before = [self.kept(pid, i) for i in (sound, plain, odd)]
+            self.spoiled(pid, odd, how=how)
+            for iid in (sound, plain):
+                self.assertEqual(self.undo(pid, iid, status=409)["detail"],
+                                 "The records still can't be shown without this import, so nothing was removed.")
+            self.assertEqual([self.kept(pid, i) for i in (sound, plain, odd)], before)
+            self.assertEqual(self.undo(pid, odd)["state"], "undone")
+            self.assertEqual([s["name"] for s in json.loads(records.served(self.db, pid))["labs"]], ["Ferritin"])
+            self.assertEqual(self.kept(pid, sound), before[0])
+            self.undo(pid, sound)   # (asked as ever again)
+
+    def test_undo_of_an_import_with_any_row_that_cant_be_read(self):
+        """Each of an import's own rows, typed in or uploaded: listed in the history still, and undone. One the key doesn't
+        open is no such case: refused, all kept."""
+        items, rows = [{"kind": "document", "date": "2026-07-01", "title": "Referral letter", "file": 1}], [self.LAB]
+        for table, col in (("events", "body"), ("events", "detail"), ("series", "body"), ("results", "body"), ("imports", "meta")):
+            for how in ("typed", "uploaded"):
+                with self.subTest(table=table, col=col, how=how):
+                    pid = self.profile()
+                    iid = self.typed(pid, items, rows=rows) if how == "typed" else self.imported(pid, folder_files(FHIR))["import_id"]
+                    self.spoiled(pid, iid, table, col)
+                    self.assertEqual([e["state"] for e in self.history(pid)["imports"]], ["active"])
+                    self.undo(pid, iid)
+                    self.assertEqual(self.db.execute("SELECT COUNT(*) FROM events WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+        pid = self.profile()
+        iid = self.typed(pid, items, rows=rows)
+        before = self.kept(pid, iid)
+        good = self.db.execute("SELECT body FROM results WHERE import_id=?", (iid,)).fetchone()[0]
+        self.db.execute("UPDATE results SET body=? WHERE import_id=?", (good[:-6] + ("AAAAAA" if good[-6:] != "AAAAAA" else "BBBBBB"), iid))
+        records.forget(pid)
+        with self.assertRaises(crypto.KeyError_):
+            history.undo(self.db, pid, iid, {"id": self.uids["ines"], "username": "ines"})
+        self.assertEqual(self.kept(pid, iid), before)
+
+    def test_undo_asks_what_names_a_document_where_a_row_cant_be_read(self):
+        """A bill, another import's payment or record, or a merge with one names the import's document: refused as ever, its
+        file kept, whichever row can't be read."""
+        doc = {"kind": "document", "date": "2027-02-01", "title": "Bill: Harbor Imaging", "file": 1}
+        def bill(pid, iid, eid):   # noqa: E306
+            r = self.ines.post(f"/api/profiles/{pid}/costs/bills", headers=H, json={
+                "service": "2027-02-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file_import": iid})
+            self.assertEqual(r.status_code, 201, r.text)
+        def key(eid):   # noqa: E306
+            return edits.keys_of(records.body_of(self.db.execute("SELECT body FROM events WHERE id=?", (eid,)).fetchone()[0]))[0]
+        def other(pid, data):   # noqa: E306
+            with dbm.transaction(self.db):
+                return records.store(self.db, pid, {"events": [], **data}, "upload", fmt="csv")
+        def payment(pid, iid, eid):   # noqa: E306
+            other(pid, {"outOfPocket": {"payments": [{"d": "2027-02-01", "payee": "Harbor", "amount": 5, "key": "csv:1", "receipt": key(eid)}]}})
+        def link(pid, iid, eid):   # noqa: E306
+            url = json.loads(crypto.dec(self.db.execute("SELECT detail FROM events WHERE id=?", (eid,)).fetchone()[0]))["url"]
+            other(pid, {"events": [{"id": 1, "t": "2027-02-02", "k": "document", "title": "The same", "key": "csv:2"}], "details": {"1": {"type": "file", "url": url, "ext": "pdf"}}})
+        def merge(pid, iid, eid):   # noqa: E306
+            other(pid, {"events": [{"id": 1, "t": "2027-02-01", "k": "document", "title": "Another", "key": "csv:3"}], "details": {"1": {"type": "file"}}})
+            theirs = self.db.execute("SELECT MAX(id) FROM events WHERE profile_id=?", (pid,)).fetchone()[0]
+            r = self.ines.post(f"/api/profiles/{pid}/edits", json={"event": theirs, "action": "merge", "other": eid}, headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+        for name, make, said in (("bill", bill, history.UNDO_BILL), ("payment", payment, history.UNDO_RECEIPT), ("link", link, history.UNDO_LINKED),
+                                 ("merge", merge, history.UNDO_MERGED)):
+            for table, col in (("results", "body"), ("events", "body"), ("events", "detail")):
+                with self.subTest(name=name, table=table, col=col):
+                    pid = self.profile()
+                    iid = self.typed(pid, [doc], rows=[self.LAB])
+                    eid = next(e["id"] for e in json.loads(records.served(self.db, pid))["events"] if e["k"] == "document")
+                    make(pid, iid, eid)
+                    before = self.kept(pid, iid)
+                    self.assertEqual((before["active"], before["files"]), (["active"], [True]))
+                    sound = self.undo(pid, iid, status=409)["detail"]
+                    self.assertTrue(sound.endswith(said[2:]), sound)
+                    mend = self.spoiled(pid, iid, table, col, rid=eid if table == "events" else 0)   # (the document's own)
+                    self.assertIn(self.undo(pid, iid, status=409)["detail"],
+                                  (said.format('Its document "Bill: Harbor Imaging"'), said.format("One of its documents")))
+                    self.assertEqual(self.kept(pid, iid), before)
+                    mend()
+                    self.assertEqual(self.undo(pid, iid, status=409)["detail"], sound)
+
+    def test_undo_asks_of_a_document_whose_record_gives_no_key(self):
+        """Neither its body nor a hash says its key: held by a bill that names a key no record left has, and not by one that
+        names another's."""
+        def bill(pid, iid):   # noqa: E306
+            r = self.ines.post(f"/api/profiles/{pid}/costs/bills", headers=H, json={
+                "service": "2027-02-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file_import": iid})
+            self.assertEqual(r.status_code, 201, r.text)
+        doc = {"kind": "document", "date": "2027-02-01", "title": "Bill: Harbor Imaging", "file": 1}
+        for of in ("its own", "another's"):
+            with self.subTest(of=of):
+                pid = self.profile()
+                iid, other = self.typed(pid, [doc]), self.typed(pid, [{**doc, "title": "Another"}], data=TYPED_PDF + b"\n")
+                bill(pid, iid if of == "its own" else other)
+                (eid,) = self.db.execute("SELECT id FROM events WHERE import_id=?", (iid,)).fetchone()
+                self.db.execute("UPDATE events SET key_hash='' WHERE id=?", (eid,))
+                before = self.kept(pid, iid)
+                self.spoiled(pid, iid, "events", "body")
+                if of == "its own":
+                    self.assertEqual(self.undo(pid, iid, status=409)["detail"], history.UNDO_BILL.format("One of its documents"))
+                    self.assertEqual(self.kept(pid, iid), before)
+                else:
+                    self.undo(pid, iid)
+                    self.assertEqual(self.kept(pid, other)["files"], [True])
+
+    def test_a_record_of_another_import_that_says_it_has_a_documents_keys(self):
+        """The app's own name for a record's keys (edits.IDENT), in a file: the bill's document is still its import's."""
+        pid = self.profile()
+        iid = self.sent(pid, {**BASE, "events": [{"id": 1, "t": "2025-07-01T09:00:00", "k": "letter", "title": "Letter (fictional)", "sub": "", "key": "d:1"}],
+                              "labs": [], "details": {"1": {"type": "file", "url": "documents/a/letter.pdf"}},
+                              "costBills": [{"service": "2025-07-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file": "d:1"}]},
+                        files={"documents/a/letter.pdf": TYPED_PDF})["import_id"]
+        self.sent(pid, {**BASE, "events": [{"id": 1, "t": "2025-08-01", "k": "visit", "title": "Visit (fictional)", "sub": "", "key": "v:1", edits.IDENT: ["d:1"]}], "labs": []})
+        before = self.kept(pid, iid)
+        self.assertEqual(self.undo(pid, iid, status=409)["detail"], history.UNDO_BILL.format('Its document "Letter (fictional)"'))
+        self.spoiled(pid, iid, "events", "detail")
+        self.assertEqual(self.undo(pid, iid, status=409)["detail"], history.UNDO_BILL.format('Its document "Letter (fictional)"'))
+        self.assertEqual(self.kept(pid, iid)["files"], before["files"])
+
     # ---------------------------------------------------------------- a document something else still uses (#1861)
 
-    def typed(self, pid, items, name="file.pdf", data=TYPED_PDF):
+    def typed(self, pid, items, name="file.pdf", data=TYPED_PDF, rows=()):
         """Records typed in (routes_manual), a document's or a receipt's file sent first as an upload: the import's id."""
         up = self.upload(pid, {name: data})
         items = [{**x, "upload": str(up), "file": name} if x.get("file") else x for x in items]
-        r = self.ines.post(f"/api/profiles/{pid}/manual", json={"save": True, "keep_duplicates": True, "items": items}, headers=H)
+        r = self.ines.post(f"/api/profiles/{pid}/manual", json={"save": True, "keep_duplicates": True, "items": items, "rows": [*rows]}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()["import_id"]
 
@@ -1201,6 +1382,28 @@ class History(unittest.TestCase):
         self.assertEqual(sorted((x["a_key"], x["same"]) for x in now["same_results"]), [("f:one", 1), ("f:three", 1)])
         self.assertEqual({t: now[t] for t in theirs}, theirs)
         self.assertEqual((now["look_marks"], now["labmap_changes"]), ([], []))
+
+    def test_undo_where_a_correction_or_what_was_noted_cant_be_read(self):
+        """A row among those an export brought, the note of them or its import's own summary: Undo goes through or says why not,
+        and what can't be read stays. The history lists the import still."""
+        rows = [(t, t, col, "profile_id") for t in brought.TABLES for col in sorted(rowprint.sealed(t))]
+        for table, of, col, by in (*rows, ("note", "imports", "note", "id"), ("summary", "jobs", "summary", "import_id")):
+            with self.subTest(table=table, col=col):
+                pid, _ = self.there_before()
+                iid = self.sent(pid, {**BASE, "events": [EXTRA], "corrections": BROUGHT, "medEntries": [{"key": "fictionamide", "own": False, "hidden": True, "at": 6}],
+                                      "supply": [{"med": "fictionamide", "name": "Fictionamide", "off": True, "at": 7}]})["import_id"]
+                r = self.db.execute(f"SELECT id, {col} FROM {of} WHERE {by}=? AND {col} IS NOT NULL ORDER BY id DESC",
+                                    (pid if by == "profile_id" else iid,)).fetchone()
+                self.assertIsNotNone(r)
+                self.db.execute(f"UPDATE {of} SET {col}=? WHERE id=?", (r[col][:-1], r["id"]))
+                records.forget(pid)
+                self.assertIn(iid, [e["id"] for e in self.history(pid)["imports"]])
+                r2 = self.ines.post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+                self.assertIn(r2.status_code, (200, 409), r2.text[:200])
+                if r2.status_code == 409:
+                    self.assertEqual(r2.json()["detail"], history.UNDO_NO_HELP)
+                if of not in ("imports", "jobs"):
+                    self.assertIsNotNone(self.db.execute(f"SELECT 1 FROM {of} WHERE id=?", (r["id"],)).fetchone())
 
     def test_two_exports_with_the_same_corrections_undone_in_either_order(self):
         """The second finds them there: they go with the first, which brought them, as a record both files had does."""

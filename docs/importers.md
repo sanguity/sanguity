@@ -120,6 +120,10 @@ Returns `{"data": <records>, "warnings": [str, ...]}`.
 
 `server.importers.run(files)` picks the importer, calls `parse`, checks the result with `check()` and refuses
 records the app couldn't load, so a mistake in an importer doesn't reach anyone's profile.
+It refuses a field that holds another kind of value than the app reads there (`t` text, `ver` an object, a lab day's
+`ids` a list, a row's unit text, a point's time a date ...), naming the field; a field left out or `None` is fine, and one the
+app doesn't know is left alone. The kinds are one table, `server/kinds.py`: a new field the app reads goes in there. What the
+app works out itself isn't kept from a file.
 
 ## The records (`data`)
 

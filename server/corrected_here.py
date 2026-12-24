@@ -11,7 +11,7 @@ entries it moves.
 """
 import collections, json
 
-from . import bidi, crypto, crossmatch, edits, export, labmap, med_supply, medications, oop, unitchoices, units
+from . import bidi, crypto, crossmatch, edits, export, kinds, labmap, med_supply, medications, oop, unitchoices, units
 
 NAMED = 5            # as many as the review names; the rest are counted
 TITLE_MAX = 120      # of a title in the review's line
@@ -221,7 +221,7 @@ def _units(db, pid, data, got, now):
 def _edits(db, pid, data, sent, here, raw, now, shown):
     if not sent:
         return []
-    file, out, seen = _Events(data), [], set()
+    file, out, seen = _Events({**data, "events": [kinds.unnoted("event", e) for e in data.get("events") or []]}), [], set()
     mine = _points(raw.get("labs")) if any(x[1][0] == "result_day" for x in sent) else {}
     have = collections.defaultdict(list)   # the profile's own, as export.restore compares them
     for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):

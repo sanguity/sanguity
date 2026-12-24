@@ -522,7 +522,7 @@ def from_records(data, plans, years):
         for k in ("start", "end"):
             if _DAY.match(v := _plain(cov.get(k), 10)):
                 s.setdefault(k, v)
-        if cov.get("relationship") in _RELATION:
+        if isinstance(cov.get("relationship"), str) and cov["relationship"] in _RELATION:
             s.setdefault("relation", _RELATION[cov["relationship"]])
     members = {p["member"].lower() for p in plans if p["member"]}
     named = {p["name"].lower() for p in plans} | {x.lower() for p in plans for x in p.get("payers") or []}

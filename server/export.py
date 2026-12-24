@@ -78,10 +78,11 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
             e["detail"].pop("key", None)
     # (visit-prep 8) every prep with its shared items, and the reader's own Only me ones apart; not records, nor FHIR's
     prep, prep_own = ([], []) if shown else visitprep.for_export(db, pid, reader)
+    left = []   # each value of the records that can't be read: not in the export, which says how many
     if shown:
         data = json.loads(records.served(db, pid) or b"null")   # a copy of what the page reads, its own to change
     else:
-        data = records.assemble(db, pid, raw=True)   # as imported: what loading the export stores again (#589)
+        data = records.assemble(db, pid, raw=True, left=left)   # as imported: what loading the export stores again (#589)
     rules = docrules.for_export(db, pid) if not shown else None   # (documents 4) read once: docRules and the rows' places
     if data is None and not shown:   # nothing imported, but what people wrote or decided still goes (#589)
         own = {k: v for k, v in (("journal", journal.listing(db, pid)), ("reminders", med_reminders.listing(db, pid)),
@@ -110,7 +111,7 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
         data["prep"] = prep
     from . import jobs   # (jobs imports this module)
     held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
-    watch =watch_store.load(db, pid)   # the merged summary (receiver + imports), or None
+    watch = watch_store.load(db, pid, left)   # the merged summary (receiver + imports), or None
     waves = {}   # ECG samples (#225): file name -> where they are, for each recording the summary lists
     for e in (watch or {}).get("ecg") or []:
         name = ecg.file_name(e.get("key")) if isinstance(e, dict) else None
@@ -118,7 +119,7 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
         if path:
             waves[name[:-8]] = path
     return {"pid": pid, "name": p["name"], "docs": docs, "names": _doc_names(db, pid, data, docs), "activity": log,
-            "data": data, "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held],
+            "data": data, "left": len(left), "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held],
             "settings": settings.to_file(db, pid), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161
@@ -407,7 +408,9 @@ no longer need.
 {len(missing)} document link(s) pointed at files that are no longer on the server and are left out.
 ''' if missing else ''}{f'''
 {" and ".join(f"{n} {what}" for what, n in gone.items() if n)} are no longer on the server and are left out.
-''' if any(gone.values()) else ''}
+''' if any(gone.values()) else ''}{f'''
+{p['left']:,} value{'s' if p['left'] != 1 else ''} couldn't be read and {'aren' if p['left'] != 1 else 'isn'}'t in this export.
+''' if p.get('left') else ''}
 To load it into a Sanguity install (into an empty profile, or replacing one's records):
   python -m server.manage create-profile "Name" USERNAME      (prints the new profile's number)
   python -m server.manage import PROFILE_NUMBER /path/to/this.zip
@@ -753,7 +756,7 @@ def _checked_parts(data):
                         raise ValueError("it isn't a mark the Costs tab makes")
                     out[name].append((x, (_str(x.get("key"), KEY_MAX, "key"), value)))
                 else:
-                    if name == "journal":
+                    if name == "journal" and x is not None:
                         _list(x, "photos")
                         if len(x.get("photos") or []) > journal_photos.MAX_PER_ENTRY:
                             raise ValueError(f"it has more than {journal_photos.MAX_PER_ENTRY} photos")

@@ -169,9 +169,9 @@ def parse(files):
             s[SRC_FMT] = fmt   # (checked as it's saved: records.store)
 
     base, warnings, missing, outside = posixpath.dirname(rel), [], 0, 0
-    for d in data["details"].values():
-        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url"):
-            continue
+    for d in data["details"].values() if isinstance(data["details"], dict) else []:
+        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url") or not isinstance(d["url"], str):
+            continue   # (one that isn't text: importers.check refuses it)
         url, _, frag = d["url"].partition("#")
         if "://" in url or url.startswith(("/", "records/", "api/")):
             outside += 1      # build.py's records/... links and the app's own links point outside the upload
@@ -185,7 +185,9 @@ def parse(files):
         d["url"] = inside + ("#" + frag if frag else "")
     # an export's corrections, journal, medication log and reminders (#589): checked now, put back when it's saved
     # (export.restore); each journal photo names its file in the upload
-    from .. import export, one_import
+    from .. import export, kinds, one_import
+    if problems := kinds.wrong({"events": [], "details": {}, "labs": [], "costs": [], **{k: data[k] for k in kinds.KEPT if isinstance(data.get(k), list)}}):
+        raise ValueError(f"{rel} can't be loaded: " + "; ".join(problems[:5]) + ".")   # (before their own checks, which count on these kinds)
     export.check_parts(data)
     one_import.join(data)   # (#2041) before the records' imports go
     _numbered(data)
