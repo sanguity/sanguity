@@ -43372,8 +43372,10 @@ def main():
             js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
             page.wait_for_function(f"!/^Ready to import/.test({last_card}.textContent)", timeout=10000)
             # and one whose correction is of a record this profile has and the file hasn't: the review names it before Save
-            had = js("fetch('api/profiles/2/data').then(r => r.json()).then(d => d.events.find(e => e.key && e.title && e.title === e.title.trim() && !/ {2}/.test(e.title) "
-                     "&& e.title.length < 100 && ['visit', 'procedure', 'imaging'].includes(e.k)) || null)")
+            typed589 = js("""fetch('api/profiles/2/manual', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+                body: JSON.stringify({items: [{kind: 'visit', date: '2026-03-04', title: 'Fictional visit here 589'}], save: true})})
+                .then(r => r.json()).then(j => j.import_id ?? null)""")
+            had = js("fetch('api/profiles/2/data').then(r => r.json()).then(d => d.events.find(e => e.title === 'Fictional visit here 589') || null)")
             buf589 = io.BytesIO()
             with zipfile.ZipFile(buf589, "w", zipfile.ZIP_DEFLATED) as z:
                 z.writestr("README.txt", "Sanguity export: fictional\n")
@@ -43391,6 +43393,7 @@ def main():
                   had and line589 == f"1 of the corrections changes a record you have already: renames “{had['title']}” to “<b>Renamed</b> 589”.", [had, line589])
             js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
             page.wait_for_function(f"!/^Ready to import/.test({last_card}.textContent)", timeout=10000)
+            js(f"fetch('api/profiles/2/imports/{typed589}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
             # (#530) with cycle tracking on, the export again: its review counts the cycle records; turned off under Phone
             # and watch, the review left open in Upload files is read again, as after a save: no cycle tile, and its count
             # drops them (it kept both, and Add saved without them); cancelled, tracking left off as it was. In a tab of its
