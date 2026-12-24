@@ -484,6 +484,11 @@ def listed_on(s):
     return s.get("seen") or s["from"]
 
 
+def _pool(spans, s):
+    """The spans current beside s, after it: the one current the longest first, of those alike the latest."""
+    return [s, *sorted((x for x in reversed(spans) if x is not s and till(x)), key=till, reverse=True)]
+
+
 def _known(m, s, was=None):
     """Medication m known by its span s: marked, where it isn't the latest, and m's name is its title (was: the title of
     the span it was known by, which m's name is for: kept while that's the title still); the spans that are s's or
@@ -496,7 +501,7 @@ def _known(m, s, was=None):
         s["lead"] = True
     if s["title"] != was:
         m["name"] = s["title"]
-    pool = [s, *sorted((x for x in reversed(spans) if x is not s and till(x)), key=lambda x: (till(x), "together" in x), reverse=True)]
+    pool = _pool(spans, s)
     if len(pool) > 1:
         ones = {id(x) for x in one_each(pool)}
         for x in pool:
@@ -667,8 +672,13 @@ def _together(listings):
                 x["together"] = n
 
 
+def _by_number(eid):
+    """A record's place among those of one day: by its number (100 is after 99), before one with none."""
+    return (0, eid, "") if isinstance(eid, int) else (1, 0, str(eid))
+
+
 def _lay_out(key, g):
-    listings = sorted(g["listings"], key=lambda x: (x["t"], not last_listed(x["status"]), str(x["id"])))
+    listings = sorted(g["listings"], key=lambda x: (x["t"], not last_listed(x["status"]), _by_number(x["id"])))
     merged, alike = [], {}   # the same day, title and instructions from two sources: one listing
     for x in listings:
         if x["end"] and x["end"] > (last_listed(x["status"]) or _NO_END):
@@ -748,17 +758,19 @@ def _lay_out(key, g):
             changes.append({"t": span["from"], "from": _said(prev), "to": _said(span), "id": span["ids"][0]})
         spans.append(span)
 
-    fills = sorted(g["fills"], key=lambda f: (f["t"], str(f["id"])))
+    fills = sorted(g["fills"], key=lambda f: (f["t"], _by_number(f["id"])))
     starts = [s["from"] for s in spans] + [f["t"] for f in fills]
     m = {"name": fills[-1]["title"] if fills else key, "key": key, "rxnorm": sorted({s["rxnorm"] for s in spans if s["rxnorm"]}),
          "spans": spans, "changes": changes, "fills": fills, "start": min(starts) if starts else None, "stop": None}
     if spans:
         s = _longest(spans)
-        if till(s) and s["dose"] and s["sources"] and "together" not in s:   # (another source's words, that day: listed with those it lists together, not for them)
-            pair = next((x for x in reversed(spans) if "together" in x and x["sources"] and not set(x["sources"]) & set(s["sources"])
-                         and till(x) and listed_on(x) == listed_on(s) and not apart(_strengths(x["title"]), _strengths(s["title"]))), None)
-            if pair:
-                s["together"] = pair["together"]
+        for x in one_each(_pool(spans, s)):   # (each strength's: another source's words, that day, are listed with those it lists together, not for them)
+            if till(x) and x["dose"] and x["sources"] and "together" not in x:
+                mine = _strengths(x["title"])
+                before = next((y for y in reversed(spans) if y is not x and y["sources"] and not set(y["sources"]) & set(x["sources"]) and till(y)
+                               and listed_on(y) == listed_on(x) and bool(_strengths(y["title"])) == bool(mine) and not apart(_strengths(y["title"]), mine)), {})
+                if "together" in before:
+                    x["together"] = before["together"]
         _known(m, s)
     return m
 
