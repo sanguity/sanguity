@@ -56,7 +56,7 @@ Written as it's sent, a resource at a time, like Export everything (export.py).
 """
 import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
 
-from . import clock, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
+from . import clock, crossmatch, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
 from .importers import common
 
 # what can be ticked, in the order the page lists them (www/js/sharing.js asks for them: GET .../export/fhir)
@@ -564,11 +564,11 @@ def _copy(s, i):
     """(#947) Which result a series' point is, as the page shows results once (same.js joinSeries, isCopy): its series'
     name and unit, its time, number and value as given, range, flag and edge, and which of its time's results it is
     where they're more than one (crossmatch.copies' "apart"). Copies from several imports not linked as the same
-    result are one: records.served gave each the one result's range and flag (#825)."""
+    result are one: records.served gave each the one result's range and flag (#825), read as its report's ("HH" is "H")."""
     p = s["pts"][i] + [None] * (8 - len(s["pts"][i]))
     apart = s.get("apart").get(str(i)) if isinstance(s.get("apart"), dict) else None
-    return (str(s.get("name")), s.get("unit") or "", str(p[0]), p[1], str(p[5] if p[5] is not None else "").strip(), p[2], p[3],
-            p[4] or "", p[7] or "", apart)
+    return (str(s.get("name")), s.get("unit") or "", str(p[0]), p[1], str(p[5] if p[5] is not None else "").strip(),
+            *crossmatch.said(p), apart)
 
 
 def _labs(b, data, used):
@@ -578,6 +578,8 @@ def _labs(b, data, used):
     (series, by_day), row_number, held = _series_index(data), _row_number(data), _text_index(data)
     details = data.get("details") or {}
     sent = {}   # (#947) a result's copy (_copy) -> its Observation, once sent
+    critical = {_copy(s, i): p[4] for s in data.get("labs") or [] if isinstance(s, dict) for i, p in enumerate(s.get("pts") or [])
+                if isinstance(p, list) and len(p) > 4 and common.flag_code(p[4]) in ("HH", "LL", "AA")}   # one copy's report says so: the one sent does
     for e in data.get("events") or []:
         d = details.get(str(e.get("id")))
         if e.get("k") not in ("labitem", "lab") or not isinstance(d, dict) or d.get("type") != "result" or not d.get("rows"):
@@ -606,20 +608,21 @@ def _labs(b, data, used):
                 ((s, i) for s, i in by_day.get(str(at)[:10], []) if imp is None or s.get("imp") in (None, imp)),
                 key=lambda x: _apart(x[0]["pts"][x[1]][0], at)))
             s, p = (hit[0], hit[0]["pts"][hit[1]]) if hit else (None, None)
+            copy = _copy(s, hit[1]) if hit else None
             if hit:
                 used.add((id(s), hit[1]))
-                if (copy := _copy(s, hit[1])) in sent:   # (#947) its copy from another source, sent already
+                if copy in sent:   # (#947) its copy from another source, sent already
                     results.append(sent[copy])
                     continue
             num = p[1] if p else row_number(str(at)[:16], name, row[1])   # the number it was imported as (#870)
             # at its result's own time where it has one, as the importers read an Observation's (the report's is the event's)
             own = s or held(at, name, row[1], imp)   # (#1954) a text result's row: its series', for its code
             o = _lab_obs(b, (b.keyed(e), "row", n), name, _loinc(own, name), b.t(p[0]) or t if p else t, row[1], num, row[2] or (s or {}).get("unit"),
-                         p[2] if p and len(p) > 2 else None, p[3] if p and len(p) > 3 else None, row[3], row[4], False,
+                         p[2] if p and len(p) > 2 else None, p[3] if p and len(p) > 3 else None, row[3], critical.get(copy, row[4]), False,
                          [x for x in (lab,) if x], d.get("status"), _edge(p), imported=p is not None)
             results.append(o)
             if hit:
-                sent[_copy(s, hit[1])] = o
+                sent[copy] = o
             yield o
         report = [x for x in d.get("report") or [] if isinstance(x, list) and len(x) >= 2 and _text(x[1])]
         yield _clean({"resourceType": "DiagnosticReport", "id": b.rid("DiagnosticReport", b.keyed(e)),
@@ -648,7 +651,7 @@ def _labs(b, data, used):
             src = p[6] if len(p) > 6 else None
             sent[copy] = o = _lab_obs(b, ("series", s.get("key") or name, p[0], p[5] if len(p) > 5 else p[1]), name, loinc, t,
                                       p[5] if len(p) > 5 and _text(p[5]) else p[1], p[1], unit, p[2] if len(p) > 2 else None,
-                                      p[3] if len(p) > 3 else None, None, p[4] if len(p) > 4 else "", vital, _performer(b, src), edge=_edge(p))
+                                      p[3] if len(p) > 3 else None, None, critical.get(copy, p[4] if len(p) > 4 else ""), vital, _performer(b, src), edge=_edge(p))
             yield o
     yield from _clinic_bp(b, data, used)
     for w in data.get("clinicWeights") or []:

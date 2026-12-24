@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from datetime import date
 
 from . import common
-from .common import comparator, number_text, range_edge, range_text, report_flag, series_name, value_number
+from .common import comparator, kept_flag, number_text, range_edge, range_text, series_name, value_number
 
 NAME = "ccda"
 LABEL = "C-CDA health summary (XML)"
@@ -513,10 +513,10 @@ def _range(doc, obs):
 
 
 def _flag(obs, x, lo, hi, raw="", edge=""):
-    """The result's flag from its interpretation codes by the one rule (common.report_flag, #817): H or L as the lab
-    flagged it; "A" or "AA" (abnormal, no way) by the range, else kept "A"; unflagged, against the range ("<0.5"
+    """The result's flag from its interpretation codes by the one rule (common.kept_flag, #817): H or L as the lab
+    flagged it ("HH" or "LL" critically); "A" or "AA" (abnormal, no way) by the range, else kept so; unflagged, against the range ("<0.5"
     against a low of 0.5 is low, #752; 5 against "<5" high, #780)."""
-    return report_flag([ic.get("code") for ic in _all(obs, "h:interpretationCode")], x, lo, hi, comparator(raw), edge)
+    return kept_flag([ic.get("code") for ic in _all(obs, "h:interpretationCode")], x, lo, hi, comparator(raw), edge)
 
 
 def _told_apart(name, code):

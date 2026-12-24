@@ -116,13 +116,13 @@ class Parse(unittest.TestCase):
             for p in s["pts"]:
                 self.assertEqual(len(p), 7)
                 self.assertIsInstance(p[1], (int, float))
-                self.assertIn(p[4], ("", "H", "L", "A"))
+                self.assertIn(p[4], ("", "H", "L", "LL", "A"))   # (owner OK pending)
 
     def test_second_portal_style(self):
         na = self.labs["Sodium, Blood"]                # "SODIUM" as reported, under lab-aliases.json's name
         self.assertEqual(na["loinc"], "2951-2")
         self.assertEqual(na["unit"], "mmol/L")         # only in the range text
-        self.assertEqual(na["pts"][0][1:6], [128, 135.0, 145.0, "L", "128"])   # interpretation LL
+        self.assertEqual(na["pts"][0][1:6], [128, 135.0, 145.0, "LL", "128"])   # interpretation LL (owner OK pending)
         self.assertEqual(self.labs["TROPONIN I"]["pts"][0][5], "<0.01")     # as reported kept
         self.assertEqual(self.labs["Color of Urine"]["txt"], [["2026-03-02T08:10:00-05:00", "Yellow"]])
         chem = next(e for e in self.kind("labitem") if e["title"] == "BASIC CHEMISTRY")   # panel name from the narrative
@@ -459,7 +459,7 @@ class Keys(unittest.TestCase):
             wbc = next(x for x in d["labs"] if x["name"] == "WBC")["pts"][0]
             row = next(r for e in d["details"].values() if isinstance(e, dict) for r in e.get("rows") or [] if r[0] == "WBC")
             got.append([wbc[4], row[4]])
-        self.assertEqual(got, [["A", "A"], ["A", "A"], ["H", "H"], ["L", "L"], ["", ""]])
+        self.assertEqual(got, [["A", "A"], ["AA", "AA"], ["H", "H"], ["LL", "LL"], ["", ""]])   # (owner OK pending)
 
     def test_positive_and_detected_are_a_text_results_text(self):
         """#842: HL7's interpretation codes POS (positive) and DET (detected) on a result with no value of its own were

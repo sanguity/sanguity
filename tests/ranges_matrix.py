@@ -556,8 +556,8 @@ def records(today=None):
 
 
 # (owner OK 2026-12-24) two notes the pages add to a result, worked out here from the results themselves: "critical on its
-# report" beside one whose flag as stored says critical (Calcium's "HH", "LL" and "AA"; a spreadsheet's "Critical" and
-# "AA" are stored as "A" by its importer, ALT's, so they aren't), and in a lab day's sentence how many are given as a
+# report" beside one whose flag as stored says critical (Calcium's "HH", "LL" and "AA"; ALT's "Critical" and "AA",
+# which its spreadsheet's importer keeps as "AA"), and in a lab day's sentence how many are given as a
 # bound that may be in or out of their range
 CRITICAL_NOTE = "critical on its report"   # (owner OK 2026-12-24)
 

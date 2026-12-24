@@ -9,7 +9,7 @@ Fictional data only.
 
   python3 tests/test_preview.py
 """
-import io, json, os, re, shutil, sys, tempfile, threading, time, unittest
+import copy, io, json, os, re, shutil, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2014,6 +2014,54 @@ class Preview(unittest.TestCase):
                 j, _ = self.previewed(pid, {name: text})
                 self.assertEqual((j["new"], j["counts"]["results"], j["duplicates"]["results"], j["duplicates"]["copies"], j["duplicates"]["updates"]),
                                  (False, 0, pts, 0, 0), j["duplicates"])
+                self.assertEqual(self.save(pid, j)["state"], "discarded", "nothing to add")
+                self.assertEqual(count(pid), n, "nothing added")
+
+    def test_a_file_read_again_once_critical_is_kept(self):
+        """A file imported before its results' "critical" was kept ("HH" as "H", "AA" as "A"), uploaded again: each is
+        already here, none asked about as changed, and its save adds nothing."""
+        t = "2025-08-01T08:00:00"
+        row = lambda i, v, code: {"resourceType": "Observation", "id": f"crit{i}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],   # noqa: E731
+                                  "code": {"text": f"Zorblatt {i} (fictional)"}, "effectiveDateTime": t, "valueQuantity": {"value": v, "unit": "U/L"},
+                                  "referenceRange": [{"low": {"value": 10}, "high": {"value": 20}}], "interpretation": [{"coding": [{"code": code}]}]}
+        flags = [(1, 30, "HH"), (2, 5, "LL"), (3, 15, "AA"), (4, 30, "AA")]
+        path = lambda *p: os.path.join(ROOT, "tests", "fixtures", "importers", *p)   # noqa: E731
+        with open(path("ccda", "riverbend-visit", "riverbend-visit.xml"), "rb") as f:
+            riverbend = f.read()
+        cares = {}
+        for d, _, names in os.walk(path("carespace", "full")):
+            for n in names:
+                with open(os.path.join(d, n), "rb") as f:
+                    cares[os.path.relpath(os.path.join(d, n), path("carespace")).replace(os.sep, "/")] = f.read()
+        plain = lambda f: {"HH": "H", "LL": "L", "AA": "A"}.get(f, f)   # noqa: E731
+        for fmt, files, want in (("fhir", portal(*(row(*x) for x in flags)), {"HH", "LL", "AA"}), ("ccda", {"visit.xml": riverbend}, {"LL"}),
+                                 ("carespace", cares, {"HH"}),
+                                 ("csv", {"labs.csv": "Date,Test,Value,Unit,Range,Flag\n" + "".join(
+                                     f"2025-08-01,Zorblatt {i},{v},U/L,10-20,{w}\n" for (i, v, _), w in zip(flags, ("Critical", "AA", "Panic", "HH")))}, {"HH", "LL", "AA"})):
+            with self.subTest(fmt=fmt):
+                pid, src = self.profile(f"Critical again, {fmt}"), tempfile.mkdtemp(dir=TMP)
+                for n, body in files.items():
+                    os.makedirs(os.path.dirname(os.path.join(src, n)), exist_ok=True)
+                    with open(os.path.join(src, n), "wb") as f:
+                        f.write(body if isinstance(body, bytes) else body.encode())
+                data = reg.get(fmt).parse(reg.files_in(src))["data"]
+                self.assertEqual({p[4] for s in data["labs"] for p in s["pts"]} & {"HH", "LL", "AA"}, want)
+                old = copy.deepcopy(data)
+                for s in old["labs"]:
+                    s["pts"] = [[*p[:4], plain(p[4]), *p[5:]] for p in s["pts"]]
+                for d in old["details"].values():
+                    if isinstance(d, dict) and d.get("type") == "result":
+                        d["rows"] = [[*r[:4], plain(r[4])] for r in d["rows"]]
+                db = dbm.connect()
+                try:
+                    with dbm.transaction(db):
+                        records.store(db, pid, old, "upload", fmt=fmt)
+                finally:
+                    db.close()
+                n = count(pid)
+                j, _ = self.previewed(pid, files)
+                self.assertEqual((j["new"], j["counts"]["results"], j["duplicates"]["copies"], j["duplicates"]["updates"], j["duplicates"]["updated"],
+                                  j["duplicates"]["older"]), (False, 0, 0, 0, [], []), j["duplicates"])
                 self.assertEqual(self.save(pid, j)["state"], "discarded", "nothing to add")
                 self.assertEqual(count(pid), n, "nothing added")
 

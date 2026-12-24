@@ -385,7 +385,7 @@ class FhirExport(unittest.TestCase):
         _, _, got = self.round_trip(pid, blob)
         back = {s["name"]: s["pts"][0][4] for s in got["data"]["labs"]}
         rows = {r[0]: r[4] for e in got["data"]["details"].values() if isinstance(e, dict) and e.get("type") == "result" for r in e["rows"]}
-        want = [common.report_flag(p, v, lo, hi) for p, v, lo, hi in cases]
+        want = [common.kept_flag(p, v, lo, hi) for p, v, lo, hi in cases]   # (owner OK pending)
         self.assertEqual([back.get(name(i)) for i in range(len(cases))], want, "each point's flag back")
         self.assertEqual([rows.get(name(i)) for i in range(len(cases))], want, "each row's flag back, by the one rule")
         profiles.delete_profile(self.db, pid)
@@ -520,6 +520,20 @@ class FhirExport(unittest.TestCase):
         reports = [r for r in res if r["resourceType"] == "DiagnosticReport"]
         self.assertEqual(sorted(x["code"]["text"] for x in reports), ["BMP", "Basic metabolic panel"])
         self.assertEqual([[x["reference"] for x in r["result"]] for r in reports], [[f"urn:uuid:{obs[0]['id']}"]] * 2, "in each report")
+        profiles.delete_profile(self.db, pid)
+
+    def test_a_result_one_copys_report_calls_critical_goes_once(self):
+        """Two sources' copies of one result, the second's report calling it critical: one Observation, "HH"."""
+        t = "2026-06-02T08:30:00"
+        pid = profiles.create_profile(self.db, "Critical copy (fictional)", owner_id=self.uids["robin"])
+        with dbm.transaction(self.db):
+            for n, flag in enumerate(("H", "HH")):
+                records.store(self.db, pid, {"events": [], "details": {}, "costs": [], "labs": [
+                    {"name": "Potassium", "unit": "mmol/L", "loinc": "2823-3", "key": f"c{n}:k", "panel": "", "pts": [[t, 6.9, 3.5, 5.1, flag, "6.9"]]}]},
+                    "upload", fmt=("csv", "fhir")[n])
+        said = [e["resource"]["interpretation"][0]["coding"][0]["code"] for e in self.bundle(self.export(pid, {"labs"}))[0]["entry"]
+                if e["resource"]["resourceType"] == "Observation"]
+        self.assertEqual(said, ["HH"])
         profiles.delete_profile(self.db, pid)
 
     # ---------------------------------------------------------------- the bundle itself

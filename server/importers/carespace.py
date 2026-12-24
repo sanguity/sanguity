@@ -29,8 +29,8 @@ import collections, hashlib, json, posixpath, re
 
 from . import ccda
 from .common import text_results, under
-from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, lab_day_sub, lab_day_title, loinc_of, number_text,
-                     pounds, range_edge, range_text, real, report_flag, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
+from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, kept_flag, lab_day_sub, lab_day_title, loinc_of, number_text,
+                     pounds, range_edge, range_text, real, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
                      value_number, ymd)
 
 NAME = "carespace"
@@ -235,9 +235,9 @@ def parse(files, org=None, tag=None):
             lo, hi, _ = range_text(r.get("referenceRangeDisplay"))
         edge = range_edge(r.get("referenceRangeDisplay"), lo, hi)   # its limits as displayed: "<5" leaves 5 out (#780)
         x = value_number(v.get("value"))   # "4.1", "<0.5", "4,5": the one reader of a number (#870)
-        # by the one rule (common.report_flag, #817): H or L as coded; "A" or "AA" by the range, else kept "A"; uncoded,
+        # by the one rule (common.kept_flag, #817): H or L as coded; "A" or "AA" by the range, else kept so; uncoded,
         # against the range ("<0.5" against a low of 0.5 is low, #752)
-        flag = report_flag(r.get("interpretationCode"), x, lo, hi, comparator(v.get("value")), edge)
+        flag = kept_flag(r.get("interpretationCode"), x, lo, hi, comparator(v.get("value")), edge)
         unit = v.get("unit") or ref.get("unit") or ""
         pan = (panels.get(r.get("labPanelRecordId")) or {}).get("testName") or "Lab panel"
         by_day[t[:10]][pan].append([r["name"], v.get("value"), unit, r.get("referenceRangeDisplay") or "", flag])
