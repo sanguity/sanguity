@@ -299,6 +299,7 @@ function shBar(secs) {
   const bar = $("#shareBar");
   bar.replaceChildren(el("div", {class: "share-chips"}, ...secs.map(s => el("button", {class: "chip", type: "button", "data-for": "share-" + s.id, text: s.label, onclick: () => {
     const h = document.querySelector(`#share-${s.id} h2`);
+    h.closest("section").querySelector('.share-unfold[aria-expanded="false"]')?.click();
     shPick = "share-" + s.id;   // marked, though the page's foot may stop it short of the bar
     h.tabIndex = -1;
     h.focus({preventScroll: true});
@@ -432,6 +433,19 @@ function shFind(d) {
   return out;
 }
 
+/* the page's order: what a clinician looks for first, then the rest as the server lists them */
+const SH_FIRST = ["medications", "results"];
+const shOrder = secs => [...SH_FIRST.flatMap(id => secs.filter(s => s.id === id)), ...secs.filter(s => !SH_FIRST.includes(s.id))];
+/* the claims, shut until asked for (their count a button; the bar's chip opens them too): there on paper either way
+   (share.css's .share-fold hides them on a screen alone) */
+function shFold(part, n) {
+  const body = el("div", {class: "share-fold", id: "shareFold"}, part);
+  const btn = el("button", {class: "btn small share-unfold", type: "button", "aria-expanded": "false", "aria-controls": body.id,
+    onclick: () => { const on = btn.getAttribute("aria-expanded") !== "true"; btn.setAttribute("aria-expanded", String(on)); body.classList.toggle("open", on); }},
+    icon("chevron-down"), `${n.toLocaleString("en-US")} claim${n === 1 ? "" : "s"}`);
+  return el("div", {}, btn, body);
+}
+
 async function shLoad() {
   const token = location.hash.slice(1) || history.state?.shareToken || "";
   if (location.hash) try { history.replaceState({shareToken: token}, "", location.pathname + location.search); } catch (e) {}   // (#1555)
@@ -466,10 +480,13 @@ async function shLoad() {
     el("p", {class: "hint"}, keepDates(`Records ${range}, shared read-only through a link by an owner of this profile. ` +
       `The link stops working on ${fmtDT(d.expires * 1000)}, or earlier if it's revoked. Each time it's opened, the profile's owners see that in its activity log.`)));
   // #161: the journal's photos are shown with their entries, not as a section of their own
-  const secs = d.sections.filter(s => s.id !== "journal_photos");
+  const secs = shOrder(d.sections.filter(s => s.id !== "journal_photos"));
+  const drawn = s => {
+    const part = SH_DRAW[s.id] ? SH_DRAW[s.id](d[s.id] || []) : shBlock(d[s.id] || {}, s.id);   // a measure's block (#225)
+    return s.id === "costs" && d.costs?.length ? shFold(part, SH_CUT.costs || d.costs.length) : part;
+  };
   $("#shareBody").replaceChildren(...secs.map(s => el("section", {class: "card", id: "share-" + s.id},
-    el("h2", {text: s.label}), el("p", {class: "hint", text: s.what}), shAsOn(s.id, d.to),
-    SH_DRAW[s.id] ? SH_DRAW[s.id](d[s.id] || []) : shBlock(d[s.id] || {}, s.id))));   // a measure's block (#225)
+    el("h2", {text: s.label}), el("p", {class: "hint", text: s.what}), shAsOn(s.id, d.to), drawn(s))));
   shBar(secs);
   shSpy();
 }

@@ -1217,6 +1217,7 @@ def sharing_port_links_check(browser, base, cookies, check):
         got["through"] = hp.evaluate("[location.origin, [...document.querySelectorAll('#shareBody > section')].map(s => s.id), document.cookie]")
         rows = "document.querySelectorAll('#share-costs tbody tr').length"
         before = hp.evaluate(rows)
+        hp.click("#share-costs .share-unfold")   # the claims are folded
         hp.locator("#share-costs .share-more button", has_text="Show all").click()
         until(hp, f"{rows} > {before}")
         got["all"] = [before, hp.evaluate(rows)]
@@ -20848,7 +20849,7 @@ def share_lines_1375_check(check, browser, base, cookies):
               [bad, {w: got[w][0] for w in got}])
         check("share links (#1375): …and the page was sent none of the form's long lines; printed, each short line is shown",
               sent and not any(longs[s] in t for s in secs for t in sent)
-              and len(printed) == 3 and all(ok and p == got[1400][0][s] for (p, ok), s in zip(printed, secs)),
+              and len(printed) == 3 and all(ok and p == got[1400][0][s] for (p, ok), s in zip(printed, ("medications", "results", "visits"))),   # (owner OK pending)
               [len(sent), printed])
     finally:
         if made and made.get("link"):
@@ -27643,7 +27644,7 @@ def main():
             check("share links: the page is sent with the pages' CSP", "script-src 'self'" in (r.headers.get("content-security-policy") or ""))
             hp.wait_for_selector("#share-visits", timeout=10000)
             shown = hp.evaluate("[...document.querySelectorAll('#shareBody > section')].map(s => s.id)")
-            check("share links: only the chosen sections", shown == ["share-visits", "share-results"], shown)
+            check("share links: only the chosen sections", shown == ["share-results", "share-visits"], shown)   # (owner OK pending)
             labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
           .map(r => r.textContent)""")   # #289: its row, and its history (under the profile's name for it, the report's in the history)
             check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
@@ -27779,15 +27780,15 @@ def main():
             hp.goto("about:blank")
             hp.goto(share_url)
             hp.wait_for_selector("#share-visits", timeout=10000)
-            back1555 = [secs_now(hp, "visits results")]
+            back1555 = [secs_now(hp, "results visits")]   # (owner OK pending)
             hp.evaluate("t => { location.hash = t; }", made289["path"].split("#")[1])
-            back1555.append(secs_now(hp, "visits results medications"))
+            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK pending)
             hp.go_back()
-            back1555.append(secs_now(hp, "visits results"))
+            back1555.append(secs_now(hp, "results visits"))   # (owner OK pending)
             hp.go_forward()
-            back1555.append(secs_now(hp, "visits results medications"))
+            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK pending)
             check("share links: two links opened in one tab: Back shows the first again, Forward the second, the address holding neither token (#1555)",
-                  back1555 == [[w, base + "/share.html"] for w in ("visits results", "visits results medications") * 2], back1555)
+                  back1555 == [[w, base + "/share.html"] for w in ("results visits", "medications results visits") * 2], back1555)   # (owner OK pending)
             hp.set_viewport_size({"width": 1400, "height": 900})
             hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
             hp.goto(base + "/" + made289["path"])
@@ -27890,8 +27891,8 @@ def main():
             hp.emulate_media(forced_colors="none")
             check("…the sections' bar: a chip each, sticky under the header, the first marked; Lab results scrolls there, its heading "
                   "just under the bar with focus, marked (pressed, in forced colours too), the address as it was (no token in it, #1555)",
-                  bar_at["chips"] == ["Visits and hospital stays", "Lab results", "Medications"] and bar_at["sticky"] == "sticky"
-                  and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Visits and hospital stays"
+                  bar_at["chips"] == ["Medications", "Lab results", "Visits and hospital stays"] and bar_at["sticky"] == "sticky"   # (owner OK pending)
+                  and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Medications"   # (owner OK pending)
                   and bar_went["focus"] == "H2 Lab results" and bar_went["in"] == "share-results" and bar_went["bottom"] <= bar_went["h2"] < bar_went["bottom"] + 60
                   and bar_went["current"] == "Lab results" and bar_went["hash"] == bar_at["hash"] == len(base + "/share.html") and bar_went["marked"] and bar_forced is True, [bar_at, bar_went, bar_forced])
             hp.set_viewport_size({"width": 760, "height": 1000})   # about a letter page's width
@@ -27953,6 +27954,7 @@ def main():
             with hp.expect_response(lambda x: x.url.endswith("/api/share/view")) as first498:
                 hp.goto(base + "/" + made491["path"])
             hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            hp.click("#share-costs .share-unfold")   # the claims are folded: open for all that's measured below
             # #498: the view sends a long section's latest 20 rows and how many it has, the rest only on Show all
             sent498 = first498.value.json()
             long498 = {k: len(v["rows"] if isinstance(v, dict) else v) for k, v in sent498.items()

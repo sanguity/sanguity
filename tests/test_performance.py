@@ -1320,6 +1320,7 @@ class PageBudgets(unittest.TestCase):
             with page.expect_response(lambda x: x.url.endswith("/api/share/view")) as first:
                 page.goto(f"{BASE}/{r.json()['path']}")
             sent = first.value.json()   # #498: the view sends a long section's latest rows, with how many it has
+            page.locator("#share-costs .share-unfold").click(timeout=60000)   # the claims are folded
             page.wait_for_selector("#share-costs .share-more", timeout=60000)
             page.wait_for_timeout(300)
             height = measure("share_page_px", page.evaluate("document.documentElement.scrollHeight"))
