@@ -2350,7 +2350,7 @@ plain on purpose (`AtRest`).
   a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
   `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
   is refused the same way.
-- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and the six
+- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and those named
   below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
 - **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
@@ -2378,6 +2378,29 @@ plain on purpose (`AtRest`).
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
+- **Medications:** four more of its own (`routes_phone_meds.py`): `GET /api/profiles/{pid}/phone/medications` and
+  `…/medications/{key}`, `POST …/phone/doses` and `DELETE …/phone/doses/{did}`. Each asks for the person's role on the
+  profile: a viewer to read, an editor to log a dose or take one back. A medication is named by a hash of its name, so no
+  path holds one. A refusal never repeats what was sent, and the activity log keeps what was done, not the medication.
+- **A medication's schedule:** five more (`phone_schedule.py`): `GET` and `POST …/phone/medications/{key}/schedule`, and `PUT`,
+  `PATCH` and `DELETE …/schedule/{rid}`: a viewer to read, an editor to change. A line is checked by the self-hosted app's own
+  rules (`med_reminders.check`, `stale.check`) and found only by its own profile and medication; one changed since is refused.
+  The activity log keeps what was done and how many times a day.
+- **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
+  person's own profiles, and a backup's, for the phone's own notifications. Each says what a server's notification says: the
+  profile's name, never a medication. Its id is a keyed hash. On a phone a schedule's times are the phone's own clock,
+  whatever zone a line was saved with, for reminders as on Today. A profile or a line that can't be read costs only its own
+  reminders: the answer names the profile, and the log holds the profile's number and the error's type.
+- **The Timeline's routes:** two of the phone app's own that only read, `GET /api/profiles/{pid}/phone/timeline` and
+  `/phone/records/{event}` (`phone_timeline.py`), and four of a server's that change what's shown, never what was imported:
+  `POST` and `DELETE` of `/edits` and of `/same`. Each asks for the role on the profile as on a server, finds a record or an
+  edit only in that profile, and has its undo. `/edits` takes a rename, a date and a hide of one record there
+  (`routes_edits.PHONE_EDITS`); any other correction is a 404. An answer holds plain words: a letter's or message's HTML
+  is read for its text (`plainwords.py`), with no address, picture or script left. A search is logged nowhere.
+- **Labs:** two more of its own (`routes_phone_labs.py`): `GET /api/profiles/{pid}/phone/labs` and `…/labs/{key}`; and
+  `PUT /api/profiles/{pid}/latest/seen`, the web page's, which marks the results as looked at. Each asks for the person's
+  role on the profile, a viewer's. A lab is named by a hash of its name, code, unit and source, so no path holds one. A
+  choice there isn't is refused without repeating it.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
@@ -2497,6 +2520,40 @@ plain on purpose (`AtRest`).
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
   are read by the reader (`journal_photos.stripping`).
+- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and eight that every import has: its jobs, their
+  `confirm`, `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
+  the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
+  `POST /api/phone/reading/stop` ends the reading there is.
+- **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
+  named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
+  files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
+  measured and again when it's opened.
+- **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
+  part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
+  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged.
+- **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of
+  it: they're taken before anything of the request is looked at, so a profile that isn't one, or a phone too full for its
+  database, leaves none either (507, in words). A refusal, a full phone, a file that can't be read or a person who stops
+  it leaves no upload: in phone mode nothing is set aside to offer as a document (`jobs._sets_aside`). A file nothing
+  could be read from, beside one that was, stays sealed in the import's upload and goes with its undo. A process ended at
+  any moment leaves at most those copies and sealed files: the next start removes the first before anything can stop it
+  (`phone_add.clear`), then the upload it was making (`phone_add.sweep`, by a note in `meta` that's there until its import
+  is queued), and marks a job that was being read as failed, with nothing saved. One that was being saved is back at its
+  review.
+- **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
+  memory together.
+- **Undo:** an export can bring corrections, same-result decisions and marks, also for records that were there before it.
+  What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
+  back what the person had there, in the undo's own transaction (`phone_undo.py`), each row only while it's still as the import
+  left it, whatever its id: what the person has changed since stays. Where a later import has replaced it, what the person had
+  goes to that import's note, so undoing them in any order ends the same. One the
+  person removed and a later import brought again goes with the later. A match or choice made at a review stays while an import
+  that made it or was read with it does, and none is put back once those are undone. The note is read as data: its tables are a fixed
+  list, its columns only those the table has, and whatever isn't as the app writes it is passed over.
+- **What undo leaves:** the rest an export can bring, its journal, reminders, logged doses, the person's own medications, bills
+  and plans, visit notes and document tags among it. Every import that brought any has its entry in the history, which says so by
+  kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on. The words say what was
+  brought, so they're true whatever the person has deleted since.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
@@ -2504,7 +2561,8 @@ plain on purpose (`AtRest`).
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
-  `tests/test_phone_restore.py`, `tests/test_phone_reader.py`.
+  `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
+  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

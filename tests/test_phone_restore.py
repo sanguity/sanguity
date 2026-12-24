@@ -535,6 +535,13 @@ with open(os.path.join(phone_backup.RESTORING, "sanguity.db"), "rb") as f:
         self.assertEqual(run(home, restoring(home))["stopped"], None)
         self.opened(home, [A], before, None)
 
+    def test_nothing_is_newer_than_the_backup_just_restored(self):   # though its files' paths follow the new folder
+        home = phone_like("newer", None)
+        asks = "\nout['newer'] = phone_backup._newer(db, phone_backup._saved(db))"
+        said = run(home, restoring(home, then="phone_backup.before_start(keys)\n" + opening([A], asks)))
+        self.assertEqual((said["stopped"], said.get("newer")), (None, False), said)
+        self.assertIs(run(home, opening([A], asks))["newer"], False)
+
     def test_an_index_thats_wrong_is_made_again(self):   # the phone it came from opens with it, and makes backups
         def index(where):
             return ("PRAGMA writable_schema=ON", "UPDATE sqlite_master SET sql='CREATE INDEX documents_profile ON "
@@ -682,19 +689,19 @@ os.fsync, os.open, fcntl.fcntl = fsync, opened, full
     def test_the_app_starts_again_in_the_same_process(self):   # nothing it knew of the other data is used, or kept
         home = phone_like("same-process", THEIRS)
         said = run(home, f"""
-from server import look, records, settings
+from server import look, once, records, settings
 with engine([{B!r}]) as db:
     phone_backup.make(db)
     records.page(db, 1)
-    look._cache[1] = settings._vw_kept[1] = 1
+    look._cache[1] = settings._vw_kept[1] = once._done["a dose logged"] = 1
     out["before"] = [len(records._cache), phone_backup._offered is not None]
 """ + restoring(home, then="""
 phone_backup.before_start(keys)
-out["after"] = [len(x) for x in (records._cache, look._cache, settings._vw_kept)] + [phone_backup._offered]
+out["after"] = [len(x) for x in (records._cache, look._cache, settings._vw_kept, once._done)] + [phone_backup._offered]
 with engine() as db:
     out["name"] = db.execute("SELECT name FROM profiles").fetchone()[0]"""))
         self.assertIsNone(said["stopped"], said)
-        self.assertEqual((said["before"], said["after"], said["name"]), ([1, True], [0, 0, 0, None], "Robin Fairweather"))
+        self.assertEqual((said["before"], said["after"], said["name"]), ([1, True], [0, 0, 0, 0, None], "Robin Fairweather"))
 
 
 class Refused(Case):

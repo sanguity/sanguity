@@ -866,6 +866,7 @@ def apply(db, pid, data):
     members = collections.defaultdict(list)
     for x in list(groups.up):
         members[groups.find(x)].append(x)
+    into = collections.defaultdict(set)   # a series with hidden points -> those they show in
     hidden, same = set(), collections.defaultdict(list)   # same: kept point -> [{imp, link}] of the others
     merged = {}   # kept point -> it, with any range and flag the others have (#781)
     for pts in members.values():
@@ -878,6 +879,7 @@ def apply(db, pid, data):
         for q in rest:
             s, p = labs[q[0]], labs[q[0]]["pts"][q[1]]
             hidden.add(q)
+            into[q[0]].add(keep[0])
             link = next((l for l in links[q] if l in links[keep]), links[q][0])
             same[keep].append({"imp": s.get("imp"), "link": link})
             merged[keep] = _carry(merged.get(keep, kp), ks, p, s)
@@ -902,6 +904,10 @@ def apply(db, pid, data):
             break
 
     if hidden or same:
+        for i, to in into.items():   # a series left out below: those that show its results are found by its names too
+            if not labs[i].get("txt") and all((i, n) in hidden for n in range(len(labs[i]["pts"]))):
+                for k in to:
+                    labs[k] = {**labs[k], units.IDENTS: [*(labs[k].get(units.IDENTS) or []), *(labs[i].get(units.IDENTS) or [])]}
         out = []
         for i, s in enumerate(labs):
             if not isinstance(s, dict) or not any((i, n) in hidden or (i, n) in same for n in range(len(s.get("pts") or []))):

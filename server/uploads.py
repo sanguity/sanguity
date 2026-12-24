@@ -364,6 +364,10 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
         raise UploadError(f"{zname} can't be unpacked ({e}).") from None
 
 
+PHONE_FULL_SAID = ("There isn't enough room on this phone to unpack this: it needs more than {} free. Nothing was saved. "
+                   "Make some room, then add it again.")
+
+
 class _Arriving:
     """A zip's files as they're unpacked (take: what _unpacked gives), each sealed into dest under a random name and
     appended to out once it's whole; size: their bytes so far. An error leaves out no half-written one."""
@@ -402,6 +406,8 @@ class _Arriving:
             self.w.abort()
         # what it holds is written into the data folder, sealed (finish removes any of it)
         if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+            if config.PHONE:   # how much it needs in all, nobody knows yet: more than what was free
+                raise UploadError(PHONE_FULL_SAID.format(_size(self.size + shutil.disk_usage(self.dest).free)), 507) from None
             raise UploadError("There isn't room in the data folder to unpack this upload. Nothing was saved: free "
                               "some space there, then finish the upload again.", 507) from None
         if kind is None:
@@ -673,6 +679,9 @@ def _size_of(path):
 
 def no_room(need, free):
     """Why an upload couldn't be read (#592): no room for its decrypted copy in the app's temporary folder."""
+    if config.PHONE:
+        return (f"There isn't enough room on this phone to read this: it needs about {_size(need)} free, and there's "
+                f"{_size(free)}. Nothing was saved. Make some room, then add it again.")
     return (f"There isn't room to read this upload: it needs about {_size(need)} of temporary space, and the app's "
             f"temporary folder ({tempfile.gettempdir()}) has {_size(free)} free. Nothing was saved. In the TrueNAS app, "
             "raise Sanguity's memory limit (its temporary folder is half of it); elsewhere, give the app's /tmp more room "
@@ -1097,8 +1106,12 @@ def cleanup(db, now=None):
     received, or written again by rewrite, before it took its name). Returns how many uploads still receiving were
     removed. Only the first is safe while the app runs (sweep_stale, hourly too): the rest assumes nothing writes."""
     now = now or dbm.now()
+    if config.PHONE:   # first: what a stop left of files being added
+        from . import phone_add
+        phone_add.sweep(db)
     stale = sweep_stale(db, now)
-    for r in orphaned(db, now):
+    from . import phone
+    for r in phone.clean_up(lambda: orphaned(db, now)) or ():   # one that can't be told leaves the rest below to do
         db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (r,))
         db.execute("DELETE FROM upload_files WHERE upload_id=?", (r,))
     live = {(r["profile_id"], r["id"]) for r in db.execute("SELECT id, profile_id FROM uploads WHERE state != 'discarded'")}

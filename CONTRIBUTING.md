@@ -134,8 +134,13 @@ python tests/test_phone_mode.py        # phone mode, the engine inside the phone
 python tests/test_phone_key.py         # phone mode's key, handed over by the app: no key file, a missing or wrong one stops the start; the copy before an update
 python tests/test_phone_backup.py      # the phone app's backup: one encrypted file that opens on its own or with its password, whole or not there; when it's asked for
 python tests/test_phone_restore.py     # the phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path
+python tests/test_phone_meds.py        # the phone app's Medications: the same rows, words and today's doses as the page's own code gives; a dose logged once, taken back
+python tests/test_series.py            # one person's lab series, ready to show: the same as the page's own code gives, on every sample and ten years
 python tests/test_handed.py            # a file handed over open, as the phone app's reader has it: every importer reads it as it reads a path, and none opens a path itself
 python tests/test_phone_reader.py      # the phone app's file reader: the same records as the self-hosted app's, nothing of the app's given to it, and nothing it says taken as it is
+python tests/test_phone_timeline.py    # the phone app's Timeline and one record in words: the same as the page's own code gives; its search, and the corrections made there
+python tests/test_phone_labs.py        # the phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives
+python tests/test_phone_add.py         # files added in the phone app: one import, nothing left of it whatever stops it, one read at a time; its undo takes back its records and corrections, and says what stays
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
