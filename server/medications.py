@@ -1486,6 +1486,20 @@ def gaps(m):
     return [(_shift(a[1], 1), _shift(b[0], -1)) for a, b in zip(ps, ps[1:]) if a[1] is not None]
 
 
+def restarts(m):
+    """The times the person started medication m again after a stop, for what says its first day: [{"stopped": the last day
+    before, "again": the day}], "stopped" only where someone gave that day, the person or its record (_stops' "dated"): a
+    stop with no day of its own is kept as its record's."""
+    row = m.get("own") or m.get("change") or {}
+    starts = {a.get("from") for a in row.get("again") or []}
+    if not starts:
+        return []
+    said = {row.get("stop"), *(a.get("to") for a in row["again"])}
+    said |= {s["to"] for s in m.get("spans") or [] if s.get("to") and (s["to"] > listed_on(s) or s.get("until") == s["to"] or s.get("one_day"))}
+    ps = periods(m)
+    return [{**({"stopped": a[1]} if a[1] in said else {}), "again": b[0]} for a, b in zip(ps, ps[1:]) if a[1] is not None and b[0] in starts]
+
+
 def check_again(v):
     """(#1161) Started again's periods as kept ([{from, to, reason}], in order, none before the one before it ended),
     or EntryError."""

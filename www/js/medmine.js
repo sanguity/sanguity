@@ -92,16 +92,16 @@ function medHiddenCard() {
    Edit, Put back as listed and Remove for owners and editors */
 function medMineSection(m) {
   // (its status is of the time before, once it's started again: "Stopped" isn't said of one taken now)
-  const out = [], changed = mmChanged(m), past = k => k === "status" && mrCurrent(m) && !!m.spans.at(-1)?.again;
+  const out = [], changed = mmChanged(m), past = k => k === "status" && mrStarted(m) && m.spans.some(s => s.again), shown = changed.filter(([k]) => !past(k));
   if (m.own) {
     out.push(el("div", {class: "sect", text: "Your own entry"}),
       drawerFacts([...MM_FIELDS.filter(([k]) => !["name", "start", "stop", "reason"].includes(k) && !past(k)).map(([k, l]) => [l, m.own[k] || ""]), ["Added by", m.own.by || ""]]));
-  } else if (changed.length) {
+  } else if (shown.length) {
     const was = mmListed(m);
     out.push(el("div", {class: "sect", text: "Your change"}),
       scrollBox({class: "tablewrap", "aria-label": "Your change and what the records list"}, el("table", {class: "data"},
         el("thead", {}, el("tr", {}, ["", "Your change", "As listed"].map(h => el("th", {text: h})))),
-        el("tbody", {}, changed.filter(([k]) => !past(k)).map(([k, l]) => el("tr", {}, el("th", {scope: "row", text: l}), el("td", {text: mmSays(k, m.change[k])}), el("td", {text: mmSays(k, was[k])})))))),
+        el("tbody", {}, shown.map(([k, l]) => el("tr", {}, el("th", {scope: "row", text: l}), el("td", {text: mmSays(k, m.change[k])}), el("td", {text: mmSays(k, was[k])})))))),
       el("p", {class: "hint", text: `By ${m.change.changed_by || m.change.by}. The records stay as they are, and a later pull doesn't undo it.`}));
   }
   const again = m.spans.filter(s => s.again);   // (#1161) the times it was started again, each after the time before
