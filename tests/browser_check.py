@@ -12704,11 +12704,12 @@ def change993(said, cur, prev):
     return None
 
 
-def latest993(got):
+def latest993(got, critical=()):   # (owner OK 2026-12-24)
     """What's wrong with Labs' Latest (LATEST993_JS's) against each lab's chart (#993): every lab with a result in the
     period listed once, with none none; each the results at its chart's latest time (the top of its table, two at one
     time both, in any order), each its value and unit, flag and range as the table gives them, and its day; and each
-    one's change from the result before that time, the next row of the table (#995, change993: those say "change of")"""
+    one's change from the result before that time, the next row of the table (#995, change993: those say "change of");
+    critical: the (lab, day) whose result its report flags critical, its value there said so, no other's (owner OK 2026-12-24)"""
     bad, rows = [] if got["charts"] else ["no chart to hold it against"], {(n, u): r for n, u, *r in got["latest"]}
     if len(rows) != len(got["latest"]):
         bad.append(f"a lab listed twice: {[r[:2] for r in got['latest']]}")
@@ -12723,7 +12724,8 @@ def latest993(got):
         if len(ranges) == 1:   # (one said once for two at one time that have it, #1027)
             ranges = [ranges[0].replace("no range on their reports", "no range on its report")] * len(r[0])
         got_t = sorted([v, f, g, c] for (v, f), g, c in zip(r[0], ranges, said))
-        want_t = sorted([t[1].split(" (reported ")[0], re.sub(r"[▲▼◆]\s*", "", t[3]).strip(), "ref " + t[2].split(" · ")[0] if t[2].split(" · ")[0] else "no range on its report", t[1]] for t in at)
+        note = ", critical on its report" if any(n == lab and trs[0][0].startswith(day + ",") for lab, day in critical) else ""   # (owner OK 2026-12-24)
+        want_t = sorted([t[1].split(" (reported ")[0] + note, re.sub(r"[▲▼◆]\s*", "", t[3]).strip(), "ref " + t[2].split(" · ")[0] if t[2].split(" · ")[0] else "no range on its report", t[1]] for t in at)   # (owner OK 2026-12-24)
         if len(ranges) != len(r[0]) or len(said) != len(r[0]) or [x[:3] for x in got_t] != [x[:3] for x in want_t] or not any(trs[0][0].startswith(p) for p in r[1].split(" · ")[1:]):
             bad.append(f"{n} ({u}): {r[0]} {r[1]!r}, its chart's latest {[x[:3] for x in want_t]} on {trs[0][0]}")
         elif r[2] is not None:
@@ -53353,17 +53355,18 @@ def main():
             words752 = M752.words   # "30–110", "< 5", "≤ 5", "> 60", "≥ 60" (#780)
             FLAG752 = {"H": "▲ High", "L": "▼ Low", "A": "◆ Flagged", "": ""}   # Labs', the drawer's, the Overview's
             SAID752 = FLAG752   # the summary's and a share link's too (summary.out_of_range, M752.SAID: one word for ◆, #819)
-            def find1295(flags, n, bare=0):
+            def find1295(flags, n, bare=0, unplaced=0):   # (owner OK 2026-12-24)
                 """a lab day's finding in the drawer (#1295, lab-ledger.js drawFinding), its start and its end (its day between
                 them), for its n results flagged so ("" for none): ▲ and ▼ outside their range, a ◆ flagged on its report;
-                bare of them with no range to be within"""
+                bare of them with no range to be within, unplaced of them a bound that may be in or out of its range (owner OK 2026-12-24)"""
                 out, dia, res = sum(f in ("H", "L") for f in flags), sum(f == "A" for f in flags), f"result{'' if n == 1 else 's'}"
                 if bare == n and not dia:
                     return f"{n} {res} from ", ", none with a reference range."
                 return (f"{out} of {n} {res} from " if out else "Nothing from ",
                         (f" {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range" if out else " is outside its reference range")
                         + (f"; {dia} {'is' if dia == 1 else 'are'} flagged on {'its' if dia == 1 else 'their'} report" if dia else "")
-                        + (f"; {bare} of {n} {res} came with no reference range" if bare else "") + ".")
+                        + (f"; {bare} of {n} {res} came with no reference range" if bare else "")   # (owner OK 2026-12-24)
+                        + (f"; {unplaced} given only as above or below a number may be in or out of {'its' if unplaced == 1 else 'their'} range" if unplaced else "") + ".")   # (owner OK 2026-12-24)
             # a chart's marks in order, each [x, flagged, under a band step], and its band's words (Labs, the share page, the summary)
             CHART752 = r"""s => { const bands = [...s.querySelectorAll('rect.refband')].map(r => [+r.getAttribute('x'), +r.getAttribute('x') + +r.getAttribute('width')]);
               return {marks: [...s.querySelectorAll('circle.pt, path.pt.abn')].map(m => { const x = m.tagName === 'circle' ? +m.getAttribute('cx') : +/^M(-?[\d.]+)/.exec(m.getAttribute('d'))[1];
@@ -53379,6 +53382,8 @@ def main():
                     bad.append(f"band said {got['ref']}, its steps {sorted(said)}")
                 return bad
             bad752, bad819 = [], []   # (#819: flagged results said one way, checked with these and at the end)
+            crit752 = M752.critical()   # {lab: whether each result is critical on its report} (owner OK 2026-12-24)
+            crit993 = {(n, dt1751.date.fromisoformat(M752.day(M752.CASES[n][i][0])[:10]).strftime("%b %-d, %Y")) for n, cs in crit752.items() for i, c in enumerate(cs) if c}   # (owner OK 2026-12-24)
             bad993m = []   # (#993: Labs' Latest against each lab's chart, on the matrix's profiles; checked after #904's)
             page.goto(base + f"/?profile={mpid}")
             page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
@@ -53399,9 +53404,9 @@ def main():
                         for (f, lo, hi, src), e in zip(j, M752.edges(n))][::-1]
                 if [[r[0].split(" · ")[0], r[1]] for r in rows] != want:
                     bad752.append(f"Labs' {n} table: {rows} not {want}")
-            bad993m += [f"the matrix, every result: {b}" for b in latest993(js(LATEST993_JS))]
+            bad993m += [f"the matrix, every result: {b}" for b in latest993(js(LATEST993_JS), crit993)]   # (owner OK 2026-12-24)
             js("([a, b]) => { state.preset = 'custom'; state.from = zParse(a); state.to = zParse(b); }", [M752.day(95), M752.day(35)])   # (the latest in it not the lab's latest)
-            bad993m += [f"the matrix, 95 to 35 days back: {b}" for b in latest993(js(LATEST993_JS))]
+            bad993m += [f"the matrix, 95 to 35 days back: {b}" for b in latest993(js(LATEST993_JS), crit993)]   # (owner OK 2026-12-24)
             js("applyPreset('all')")
             # #1027: and at 320 px with 200% text no word of its rows past its card (eGFR's “<60 mL/min/1.73m2 ▼ Low” and
             # “change not worked out” ran 18 px past it), light and dark
@@ -53537,11 +53542,12 @@ def main():
                 # (#1335) each row by its series' name as Labs shows it ("CHLORIDE" in Chloride, Blood: "Chloride"), the
                 # report's own name muted beside it where it reads otherwise (" · CREAT"), not for letter case alone
                 loose782 = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())
-                rows = [[M752.SHOWN.get(n, n), FLAG752[f], f"(settings range {words752(lo, hi)})" if src == "settings" and (lo is not None or hi is not None) else "", True,
+                crit = [crit752[n][j] for n, j in M752.day_results(d)]   # (owner OK 2026-12-24)
+                rows = [[M752.SHOWN.get(n, n), FLAG752[f] + (M752.CRITICAL_NOTE if c else ""), f"(settings range {words752(lo, hi)})" if src == "settings" and (lo is not None or hi is not None) else "", True,   # (owner OK 2026-12-24)
                          "" if loose782(M752.ROW_NAMES.get(n, n)) == loose782(M752.SHOWN.get(n, n)) else " · " + M752.ROW_NAMES.get(n, n)]
-                        for n, f, lo, hi, src in judged]
+                        for (n, f, lo, hi, src), c in zip(judged, crit)]   # (owner OK 2026-12-24)
                 bare = sum(1 for _, f, lo, hi, _ in judged if lo is None and hi is None and not f)
-                want, head, tail = [str(len(out782[k])) if out782[k] else None, rows], *find1295(fl782[k], len(rows), bare)
+                want, head, tail = [str(len(out782[k])) if out782[k] else None, rows], *find1295(fl782[k], len(rows), bare, M752.day_in_or_out(d))   # (owner OK 2026-12-24)
                 if not got or [got[1], [[r[0], *r[2:]] for r in got[2]]] != want or not (got[0] or "").startswith(head) or not got[0].endswith(tail):
                     bad782.append(f"the drawer's {k}: {got} not {want}, “{head}…{tail}”")
                 # #819: its finding (above) and its result's badge say a ◆ is among them where one is
@@ -53559,7 +53565,7 @@ def main():
                 page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
                 si782 = js("Object.fromEntries(SERIES.filter(s => s.uc).map(s => [s.name, s.pts.map(p => ucOrig(s, p))]))")
                 js("applyPreset('all')")
-                bad993m += [f"the matrix in SI units: {b}" for b in latest993(js(LATEST993_JS))]
+                bad993m += [f"the matrix in SI units: {b}" for b in latest993(js(LATEST993_JS), crit993)]   # (owner OK 2026-12-24)
                 want782 = {n: [f"{v} {u}" + (f", ref {w}" if w else "") for v, w in pts] for n, (u, pts) in said782.items() if n in si782}
                 if si782 != want782 or "Creatinine" not in si782:
                     bad782.append(f"“Reported … ref” in SI units: {si782} not {want782}")
@@ -53596,7 +53602,7 @@ def main():
                 j = M752.share_judged(n)
                 hist = js(f"""(() => {{ const b = [...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent === {json.dumps(M752.SHOWN.get(n, n))}), h = document.getElementById(b.getAttribute('aria-controls'));
                   return [[...h.querySelector('table').tBodies[0].rows].map(r => [r.cells[1].querySelector('.share-flag')?.textContent || '', r.cells[2].textContent]).reverse(), h.querySelector('svg.ck-solo') && ({CHART752})(h.querySelector('svg.ck-solo'))]; }})()""")
-                if hist[0] != [[SAID752[f], words752(lo, hi, e)] for (f, lo, hi, _), e in zip(j, M752.edges(n))]:
+                if hist[0] != [[SAID752[f] + (f", {M752.CRITICAL_NOTE}" if c else ""), words752(lo, hi, e)] for (f, lo, hi, _), e, c in zip(j, M752.edges(n), crit752[n])]:   # (owner OK 2026-12-24)
                     bad752.append(f"the share page's {n}: {hist[0]}")
                 steps = [s for s in M752.STEPS[n] if s[1].endswith("on report")]
                 if not hist[1]:
@@ -53874,10 +53880,11 @@ def main():
               return (await r.json()).path.split('#')[1]; }""", [cpid, M752.COPIES_LABS])
             SUM781 = {"Low": "▼ Low", "High": "▲ High", "Flagged": "◆ Flagged"}   # (#819: ALT's and AST's ◆, #825 with #817)
 
-            def views781(when, seen, once, trends, out, days, pid=cpid, tok=tok781, labs=M752.COPIES_LABS, every=M752.COPIES_OUT, bare=None):
+            def views781(when, seen, once, trends, out, days, pid=cpid, tok=tok781, labs=M752.COPIES_LABS, every=M752.COPIES_OUT, bare=None, unplaced=None):   # (owner OK 2026-12-24)
                 """what's wrong in Labs (seen: its results), a share link's page (tok), the summary's preview and its PDF
                 (once), and the Timeline and the drawer (days: each import's lab days, M752.COPIES_DAYS; bare: each one's
-                rows with no range and no flag, M752.COPIES_DAYS_BARE), of profile pid (its key labs labs; every: each
+                rows with no range and no flag, M752.COPIES_DAYS_BARE; unplaced: each one's bounds that may be in or out of their
+                range, M752.RESENT_IN_OR_OUT, owner OK 2026-12-24), of profile pid (its key labs labs; every: each
                 out-of-range row any of its views has); each unit as the pages say it (#1103)"""
                 bad = []
                 seen, once, trends, out, every = (said_keys(x) for x in (seen, once, trends, out, every))
@@ -53910,7 +53917,7 @@ def main():
                 # (a ◆ among a day's flags: its badge "… out of range or flagged", its finding "…; 1 is flagged on its report", #819, #1295;
                 # a day whose rows have no range to be within, "… none with a reference range", #1316)
                 want = {f"{i} {d}": [f"{k} {M752.flagged([f for _, f in rows], 'short')}" if k else None,
-                                     find1295([f for _, f in rows], len(rows), (bare or {}).get((i, d), 0)), [[M752.SHOWN.get(n, n), FLAG752[f]] for n, f in rows]]   # (#1335)
+                                     find1295([f for _, f in rows], len(rows), (bare or {}).get((i, d), 0), (unplaced or {}).get((i, d), 0)), [[M752.SHOWN.get(n, n), FLAG752[f]] for n, f in rows]]   # (#1335) (owner OK 2026-12-24)
                         for (i, d), rows in days.items() for k in [sum(1 for _, f in rows if f)]}
                 got = {k: [v[0], want[k][1] if k in want and (v[1] or "").startswith(want[k][1][0]) and v[1].endswith(want[k][1][1]) else v[1], v[2]] for k, v in got.items()}   # (its day between)
                 if got != want:
@@ -54278,7 +54285,7 @@ def main():
               const r = await fetch(`api/profiles/${pid}/links`, {method: 'POST', headers: h, body: JSON.stringify({sections: ['results']})});
               return (await r.json()).path.split('#')[1]; }""", [rpid869, M752.RESENT_LABS])
             bad869 += views781("sent again", M752.RESENT_SEEN, M752.RESENT_SEEN, M752.RESENT_TRENDS, M752.RESENT_OUT, M752.RESENT_DAYS,
-                               pid=rpid869, tok=tok869, labs=M752.RESENT_LABS, every=M752.RESENT_OUT)
+                               pid=rpid869, tok=tok869, labs=M752.RESENT_LABS, every=M752.RESENT_OUT, unplaced=M752.RESENT_IN_OR_OUT)   # (owner OK 2026-12-24)
             page.goto(base + f"/?profile={rpid869}")   # the lab day's rows: each its range as printed now
             page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {rpid869}", timeout=20000)
             # (#1295: each row's range is its result's in Labs' words, the one its strip is drawn on; the report's as printed
