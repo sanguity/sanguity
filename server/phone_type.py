@@ -1,7 +1,7 @@
 """Results and a visit typed in on the phone (phone mode only; its routes are routes_phone_type.py's): what was typed is said
 back in words before anything is saved, as it will be kept. routes_manual.py reads it and saves it, as it does for the web
 page's Type them in: the same records, ranges and flags. This refuses more than that does, as nobody may see its notes:
-a comma in a number (it could be a decimal comma or thousands), a day or time that hasn't come yet, a day not sent as ISO.
+a comma in a number that could be for thousands ("1,250"; "11,4" is read as 11.4), a day or time that hasn't come yet, a day not sent as ISO.
 
   form(db, pid, uid)                  -> {"today", "yours": [{"name", "unit", "hint"}], "labs", "units"}
   typed(db, pid, who, body, ip)       -> (the answer below, whether it was saved). Raises Refused
@@ -86,7 +86,30 @@ def _text(sent, field):
     if field in ("dx", "note", "reason"):
         return "\n".join(_payments.clean(x, len(x)) for x in v.splitlines()).strip()
     v = _payments.clean(v, len(v))
-    return "".join(map(_figure, v)) if field in ("value", "low", "high") else v
+    if field not in ("value", "low", "high"):
+        return v
+    n = "".join(map(_figure, v))
+    return n if "\u066c" in v or len(n) > MOST[field] else _with_point(n)   # (that one's never for decimals: it groups thousands)
+
+
+def _with_point(v):
+    """A value or a limit with a point where its number, or either of a span's, has a comma for the decimals: one comma, no point, and
+    after it figures, but not three, which could be thousands, then nothing or its unit and flag. Any other comma stays, for _comma_said or a result in words."""
+    m = _FIRST.fullmatch(v) if "," in v else None
+    if not m:
+        return v
+    first, to, second, rest = m[2], m[3] or "", m[4] or "", m[5]
+    numbers = [n for n in (first, second) if n]
+    if any("." in n or "," in n and not _DECIMALS.fullmatch(n) for n in numbers):
+        return v
+    if rest.strip() and not _measure(rest):   # ("6,11 detected": a list, two types on a paper)
+        return v
+    return m[1] + to.join(re.sub("^,", "0,", n).replace(",", ".") for n in numbers) + rest
+
+
+def _measure(rest):
+    """Whether what follows a number is its unit and flag and nothing else."""
+    return bool(csv_labs._after_number(rest.strip(), "", not rest[0].isspace()))
 
 
 def _figure(ch):
@@ -145,7 +168,11 @@ _NAMED = re.compile(rf"\D*[^\W\d_]{{2,}}\D*{_NUMBER}")   # "Hb-7.1", "about 7.1"
 # laboratory marks as verified or repeated is often a critical one, and kept as words it's never flagged in Labs.
 COUNTED = frozenset("seen detected present found observed weeks days".split())   # after it, one at least
 JOINING = frozenset("or and a in per of to about not cells copies colonies organisms".split())   # among those: "5 cells seen". "1200 cells" is a count and its unit
-_UP_TO = re.compile(rf"(?:none|no|rare|few|occasional|trace|negative){_TO}{_NUMBER}", re.ASCII | re.I)   # before it: "none to 2"
+_FEW = rf"(?:none|no|rare|few|occasional|trace|negative){_TO}"
+_UP_TO = re.compile(rf"{_FEW}{_NUMBER}", re.ASCII | re.I)   # before it: "none to 2"
+_DECIMALS = re.compile(r"\d*,(?!\d{3}$)\d+", re.ASCII)   # "11,4", ",5"; never "1,250"
+_FIRST = re.compile(rf"([<>=≤≥]*\s*[-+]?|{_FEW})([\d.,]*\d)(?:({_TO})([\d.,]*\d))?((?![\d.,]).*)", re.ASCII | re.I)   # what's before, a number, a span's other, the rest
+
 
 def _unit_apart(r):
     """A row's fields r with the unit and flag typed after its number put where they go: "11.4 g/dL H" is 11.4 H, in g/dL."""
@@ -186,8 +213,8 @@ def _figures_said(r, numbers):
     return ALONE if said or _NAMED.fullmatch(v) else NOT_A_NUMBER
 
 
-def _comma_said(text):
-    """How to write a number with a comma in it, or None for a text with none."""
+def _comma_said(text, lists=None):
+    """How to write a number with a comma in it, or None for a text with none. lists: for a value, whether its row takes a list."""
     m = _COMMA.search(text)
     if not m:
         return None
@@ -197,6 +224,10 @@ def _comma_said(text):
         return f"Write it without the comma: {n.replace(',', '')}{either}."
     if n.count(",") == 1 and "." not in n:
         whole, part = n.split(",")
+        before, after = text[:m.start()], text[m.end():]
+        beside = re.search(r"[^\W\d_]", before) or re.match(r"\s*\(?[^\W\d_]", after) and not _measure(after)
+        if lists is not None and beside and re.fullmatch(r"[1-9]\d*", whole) and before[-1:] not in tuple("<>=≤≥"):   # (a list, maybe, as papers have types)
+            return f"Is this a list, or one number? Write {whole}.{part} for a number{f', or {whole} and {part} for a list' if lists else ''}."
         return f"Write it with a point, not a comma: {whole if re.search('[0-9]', whole) else whole + '0'}.{part}."
     return NOT_A_NUMBER
 
@@ -209,7 +240,7 @@ def _row_problems(r, got, numbers):
         if not r[f]:
             bad[f] = why
     if "value" not in bad:
-        why = _comma_said(r["value"])
+        why = _comma_said(r["value"], not (r["unit"] or r["low"] or r["high"] or numbers))
         if why is None and got and got["x"] is None:
             why = _figures_said(r, numbers) or (NOT_A_NUMBER if any(part == "value" for part, _ in got["unread"]) else None)
         if why:
@@ -744,9 +775,9 @@ def typed(db, pid, who, sent, ip=None):
 
 # ---------------------------------------------------------------- a medication of their own
 
-def own_medication(db, uid, sent):
+def own_medication(db, uid, sent, held=None):
     """What's sent of a medication of their own, as a server's own route takes it: its texts as every one typed here is, and a
-    start that can't be one refused (Refused), but not as one taken away is put back ("key")."""
+    start that can't be one refused (Refused), but not as one taken away is put back ("key"), or the one it has (held)."""
     if not isinstance(sent, dict):
         raise Refused(400, UNREAD)
     out = {k: _text(sent, k) if k in medications.FIELDS else v for k, v in sent.items() if k not in medications.FIELDS or v is not None}
@@ -756,8 +787,10 @@ def own_medication(db, uid, sent):
         start = datetime.date.fromisoformat(out.get("start") or "")
     except ValueError:   # (medications.check says it)
         return out
-    if out.get("key") is None and start.year < 1900:
+    if out.get("key") is not None or out["start"] == held:
+        return out
+    if start.year < 1900:
         raise Refused(400, START_OLD)
-    if out.get("key") is None and (start - settings.local_now(db, uid).date()).days > 366:
+    if (start - settings.local_now(db, uid).date()).days > 366:
         raise Refused(400, START_FAR)
     return out

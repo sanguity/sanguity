@@ -2635,9 +2635,11 @@ plain on purpose (`AtRest`).
   as text alone, a hundred results at most, each field with a limit and without control characters and direction controls, and
   saved only with the mark of the answer that said them, so what's said back is what's kept. An answer to a question counts
   only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
-  own (`routes_phone_own.py`), which cleans its texts the same way, hands it to the server's and answers
-  its id alone. The text of a body that can't
-  be read isn't repeated in the refusal, on either.
+  own (`routes_phone_own.py`, `phone_own.py`), which cleans its texts the same way, hands it to the server's and answers its id
+  and its page's key alone. A change needs the version its page gave; a refusal names the field, never what was typed. Removing
+  one takes its schedule, supply settings and links to documents in the same transaction, and is refused, with nothing written,
+  while a dose or a journal entry of the person's hangs on it, or when a file brought it and the person hasn't changed it. The
+  text of a body that can't be read isn't repeated in the refusal, on either.
 - **Scanned pages:** `POST /api/profiles/{pid}/phone/scan`, an editor's (`phone_add.scan`): the JPEGs the app left in `scan/` of
   its temporary folder, `0`, `1`, …, become one document of that profile, an import of its own with its undo. The request holds
   how many pages there are, a title (200 characters, controls and direction marks taken out) and the paper's day, tomorrow at the

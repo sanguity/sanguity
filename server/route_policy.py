@@ -392,7 +392,7 @@ PHONE: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW, ("POST", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW,
     ("PUT", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW, ("PATCH", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
     ("DELETE", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
-    # a medication of their own, added, changed (routes_phone_own.py, over routes_meds.py's) and removed (routes_meds.py)
+    # a medication of their own, added, changed and removed (routes_phone_own.py, before routes_meds.py's)
     ("POST", "/api/profiles/{pid}/medications/own"): ALLOW, ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
     # results and visits typed in (phone_type.py); taken away by the import's undo
