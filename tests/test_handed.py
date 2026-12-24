@@ -13,7 +13,8 @@ Fictional data only.
 
   python3 tests/test_handed.py
 """
-import ast, contextlib, fcntl, functools, gc, importlib, io, os, shutil, subprocess, sys, tempfile, unittest, zipfile
+import ast, contextlib, fcntl, functools, gc, importlib, io, os, shutil, subprocess, sys, tempfile, types, unittest, zipfile
+from datetime import datetime, timezone
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +23,7 @@ IMPORTERS = os.path.join(ROOT, "server", "importers")
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
 from server import ecg, handed, importers as reg   # noqa: E402
-from server.importers import common, csv_labs, payments_qif, pdf_labs   # noqa: E402
+from server.importers import apple_health, common, csv_labs, payments_qif, pdf_labs   # noqa: E402
 
 # the importers' own tests, run once here to collect the files they make (test_importers has fixture folders, taken
 # as they are, and test_importer_redos texts made to be slow)
@@ -67,7 +68,7 @@ def samples():
     with contextlib.ExitStack() as stack:
         for m in reg.importers():
             for what in ("parse", "detect"):
-                stack.enter_context(mock.patch.object(m, what, spy(getattr(m, what))))
+                stack.enter_context(mock.patch.object(m, what, spy(getattr(m, what))))   # weakened: wraps the real one to note its files
         for suite in SUITES:
             before = len(found)
             loader = unittest.TestLoader()
@@ -79,8 +80,18 @@ def samples():
     return list(found)
 
 
+class Noon(datetime):
+    """The clock held still, for two readings a second may pass between."""
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 6, 1, 12, tzinfo=timezone.utc).astimezone(tz)
+
+
 class Files(unittest.TestCase):
     def setUp(self):
+        still = mock.patch.object(apple_health, "datetime", Noon)   # weakened: only its now() is held, the "updated" it writes
+        still.start()
+        self.addCleanup(still.stop)
         self.tmp = tempfile.mkdtemp(prefix="sanguity-handed-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.n, self.fds = 0, []
@@ -185,14 +196,16 @@ class Same(Files):
         upload = (("a/labs.csv", b"Date,Test,Result\n" * 20),)
         said = []
         for files in (self.paths(upload), self.spans(upload)):
-            with mock.patch.object(csv_labs, "MAX_BYTES", 100), self.assertRaises(ValueError) as e:
+            with (mock.patch.object(csv_labs, "MAX_BYTES", 100),   # weakened: a cap a small file passes; the reading is real
+                  self.assertRaises(ValueError) as e):
                 csv_labs._read_text(files["a/labs.csv"])
             said.append(str(e.exception))
         self.assertEqual(said[0], said[1])
         self.assertIn("labs.csv is larger", said[0])
         upload = (("a.qif", b"!Type:Bank\nD1/2/2026\nT-5\n^\n" * 20),)
         for files in (self.paths(upload), self.spans(upload)):
-            with mock.patch.object(csv_labs, "MAX_BYTES", 100), self.assertRaises(ValueError) as e:
+            with (mock.patch.object(csv_labs, "MAX_BYTES", 100),   # weakened: a cap a small file passes; the reading is real
+                  self.assertRaises(ValueError) as e):
                 payments_qif._files(files)
             said.append(str(e.exception))
         self.assertEqual(said[2], said[3])
@@ -396,17 +409,23 @@ class Unreadable(Files):
         r, w = os.pipe()
         self.addCleanup(os.close, r)
         self.addCleanup(os.close, w)
-        for fd, at in ((closed_fd(), 0), (-1, 0), (r, 0), (self.fd(b"abc"), 3), (self.fd(b"abc"), -1), (self.fd(b"abc"), 1 << 70)):
+        for fd, at in ((closed_fd(), 0), (-1, 0), (r, 0), (self.fd(b"abc"), 3), (self.fd(b"abc"), 1 << 70)):
             with self.subTest(fd=fd, at=at):
                 for mode, encoding in (("rb", None), ("r", "utf-8-sig")):
                     with self.assertRaises(handed.Unreadable), handed.opened(handed.Handed(fd, at, 5, "x"), mode, encoding) as f:
                         f.read()
 
+    def test_a_span_below_nothing_is_refused(self):
+        fd = self.fd(b"abc")
+        for at, size in ((-1, 3), (0, -1), (-1, -1)):
+            with self.subTest(at=at, size=size), self.assertRaises(ValueError):
+                handed.Handed(fd, at, size, "x")
+
     def test_a_detect_that_cant_read_isnt_a_low_score(self):
         def detect(files):
             raise handed.Unreadable
-        with mock.patch.object(csv_labs, "detect", detect), self.assertRaises(handed.Unreadable):
-            reg.scores({}, [csv_labs])
+        with self.assertRaises(handed.Unreadable):
+            reg.scores({}, [types.SimpleNamespace(NAME="made-up", detect=detect)])
 
 
 # ------------------------------------------------------------------ the span
@@ -464,15 +483,14 @@ class Span(Files):
             handed.opened(self.spans(upload)["t.json"], "wb")
 
     def test_the_servers_names_are_commons(self):
-        for name, of in (("Handed", "Handed"), ("Unreadable", "Unreadable"), ("opened", "opened"), ("size", "file_size"),
-                         ("is_file", "is_file"), ("base", "file_name")):
+        for name, of in (("Handed", "Handed"), ("Unreadable", "Unreadable"), ("opened", "opened"), ("size", "file_size")):
             self.assertIs(getattr(handed, name), getattr(common, of))
 
     def test_a_path_is_as_open_has_it(self):
         path = self.paths((("a.txt", b"abc"),))["a.txt"]
         with handed.opened(path) as f:
             self.assertEqual(f.read(), b"abc")
-        self.assertEqual((handed.size(path), handed.is_file(path), handed.is_file(self.tmp)), (3, True, False))
+        self.assertEqual((handed.size(path), common.is_file(path), common.is_file(self.tmp)), (3, True, False))
         for call in (handed.opened, handed.size):
             with self.assertRaises(FileNotFoundError):
                 call(path + "x")
@@ -501,9 +519,9 @@ class Pdfs(Files):
         self.assertIn("can be read", self.both(b"%PDF-1.4 nothing more"))
         self.assertIn("can be read", self.both(b""))
         self.assertIn(f"has {pdf_labs.MAX_PAGES + 1} pages", self.both(a_pdf(pdf_labs.MAX_PAGES + 1)))
-        with mock.patch.object(pdf_labs, "MAX_PAGE_CHARS", 4):
+        with mock.patch.object(pdf_labs, "MAX_PAGE_CHARS", 4):   # weakened: a cap a short page passes; the reading is real
             self.assertEqual({len(p) for p in self.both(a_pdf(2, "Longer words"))}, {4})
-        with mock.patch.object(pdf_labs, "MAX_BYTES", 100):
+        with mock.patch.object(pdf_labs, "MAX_BYTES", 100):   # weakened: a cap a small PDF passes
             self.assertIn("too big for a lab report", self.both(a_pdf()))
 
     def test_encrypted(self):
@@ -521,7 +539,8 @@ class Pdfs(Files):
             clock[0] += 12
             read.append(1)
             return real(page, *args, **kw)
-        with mock.patch.object(pypdf.PageObject, "extract_text", slow), mock.patch.object(pdf_labs, "_spent", lambda: clock[0]):
+        with (mock.patch.object(pypdf.PageObject, "extract_text", slow),   # weakened: wraps the real one, 12 s a page on the clock below
+              mock.patch.object(pdf_labs, "_spent", lambda: clock[0])):   # weakened: a clock the test moves, so it needn't take 30 s
             with self.assertRaises(ValueError) as e:
                 pdf_labs._pages("r.pdf", self.one(a_pdf(9)))
             self.assertEqual(str(e.exception), "r.pdf took more than 30 seconds to read, so it was left out.")

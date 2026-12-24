@@ -12,8 +12,8 @@ portal's documents folder) is left to that export's importer.
 
 PDFs are hostile input: each is read by pypdf in a separate Python process, with a byte and page cap, a time limit,
 and (where the system allows) a memory limit. Nothing is rendered and nothing in the file is run. One handed over as a
-span of an open file (common.Handed) is read in this process, with the same caps, its time looked at between pages: what
-hands files over reads them apart from the app already.
+span of an open file (common.Handed) is read in this process, with the same caps but for memory, which is its reader's to
+limit, and its time looked at between pages.
 
 Records: per report, one `document` event with the PDF itself (left out when built for a scanned read, whose lab
 details carry `"scan": {"doc": <the document's id>}` instead); one hidden `labitem` per panel (or lone test) with
@@ -164,9 +164,9 @@ def _read_here(rel, raw, read, timeout):
                 break
             try:
                 pages.append((r.pages[i].extract_text(extraction_mode="layout") or "")[:MAX_PAGE_CHARS])
-            except Exception:
+            except Exception:   # weakened: as in _READER, a page pypdf can't read is said by its number and the others kept
                 pages.append(None)
-    except Exception:
+    except Exception:   # weakened: as in _READER, whatever pypdf raises on a damaged or crafted PDF, the file is refused
         return {"error": "unreadable"}
     if _spent() > end:
         raise _too_slow(rel, timeout)

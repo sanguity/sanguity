@@ -1,7 +1,7 @@
 """Helpers shared by build.py and the importers: opening files, dates, numbers, lab names and units, hospital stays.
 
 Standard library only: build.py imports this module and must keep running on a bare Python 3.
-Everything here is a plain function of its arguments, so an importer can use any piece of it on its own.
+Each piece stands on its own, so an importer can use any of them without the others.
 """
 import collections, contextlib, contextvars, errno, functools, html, io, json, math, os, re
 from datetime import datetime
@@ -23,9 +23,12 @@ class Unreadable(Exception):
 
 
 class Handed:
-    """size bytes from `at` of the open file fd, which stays its owner's to close; name: what the file is called."""
+    """size bytes from `at` of the open file fd, which stays its owner's to close; name: what the file is called.
+    ValueError when it's made with an `at` or a size below 0: a size below 0 would read as an empty file."""
 
     def __init__(self, fd: int, at: int, size: int, name: str) -> None:
+        if at < 0 or size < 0:
+            raise ValueError("a span of a file can't start before it or be shorter than nothing")
         self.fd, self.at, self.size, self.name = fd, at, size, name
 
     def open(self) -> io.BufferedReader:

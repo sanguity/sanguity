@@ -467,9 +467,9 @@ def _holds_nothing(held):
 
 def aside_candidates(files):
     """The files of an upload a read may set aside, as documents to offer (#1863, the design's owner answer 2: the
-    generic rule), from {path in the upload: plain path or handed.Handed}: those at its top level (no "/") whose bytes are a PDF, a JPEG
-    or a PNG (doc_add.kind_of on the first 1024, never the name), of 0 < size <= doc_add.max_bytes(), sorted by path,
-    the first doc_add.MAX_FILES of them."""
+    generic rule), from {path in the upload: plain path or handed.Handed}: those at its top level (no "/") whose bytes
+    are a PDF, a JPEG or a PNG (doc_add.kind_of on the first 1024, never the name), of 0 < size <= doc_add.max_bytes(),
+    sorted by path, the first doc_add.MAX_FILES of them."""
     out = []
     for name in sorted(files):
         if "/" in name:

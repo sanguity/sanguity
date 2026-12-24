@@ -76,8 +76,8 @@ the phone app the value is a `common.Handed`, a span of a file that's already op
 `common.file_size` and `common.is_file` stand in for `os.path`'s, and `zipfile.ZipFile` takes what `opened` gives. A
 span that can't be read raises `common.Unreadable`, which isn't an `OSError`: let it through, so the import stops.
 `tests/test_handed.py` fails for an importer that opens a path itself. Never open anything that isn't in `files`.
-`server.importers.files_in(folder)` builds the dict
-for a folder, which is handy in tests and when trying an importer by hand.
+`server.importers.files_in(folder)` builds the dict for a folder, which is handy in tests and when trying an importer
+by hand.
 
 ### `detect(files)`
 
