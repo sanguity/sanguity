@@ -377,8 +377,8 @@ def strength_current(m, title, day):
             now += [_strengths(t) for t in {s["title"], s.get("said") or s["title"]}]
         elif s["stopped"]:
             gone.append(_strengths(s.get("said") or s["title"]))
-    gone = [x for x in gone if all(not y or apart(x, y) for y in now)]   # (stopped once, current again: current)
-    return any(not apart(mine, x) for x in now) and all(apart(mine, x) for x in gone)
+    gone = {str(x): x for x in gone if not apart(mine, x)}   # (its own, each once: with thousands of listings, all with all takes long)
+    return any(not apart(mine, x) for x in now) and all(any(y and not apart(x, y) for y in now) for x in gone.values())   # (stopped once, current again: current)
 
 
 def current(m, day):
