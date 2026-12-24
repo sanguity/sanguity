@@ -54,10 +54,12 @@ NOT_A_TIME, TIME_AHEAD = "Write the time like 08:30.", "This time hasn't come ye
 NO_TEST, NO_VALUE = "Write the name of the test.", "Write the result."
 NOT_A_NUMBER, NO_LIMIT = "This can't be read as a number. Write it like 11.4.", "Write this as a number, like 11.7."
 OWN_FIELD = "The unit has its own field."
+SPAN_TURNED, SPAN_LONG = "The first number is above the second. Write the lower one first.", "Write one number, or two like 2-5."
 TURNED = "The low end of the range is above its high end."
 NO_VISIT = "Write what the visit was for, or who it was with."
 NEW_LAB = "A new name: check that it's written right."
 IN_WORDS = "given in words, so not judged"
+NOT_COMPARED = "kept as words, so not compared with the range"
 ONE, MANY = "Saved again, it's kept beside the first, which stays as it is.", "Saved again, they're kept beside the first ones, which stay as they are."
 START_FAR, START_OLD = "That start is more than a year away. Check the year.", "That start is before 1900. Check the year."
 FIELD_NAME = {"test": "name", "value": "result", "low": "low end", "high": "high end", "who": "name", "dx": "diagnosis"}
@@ -130,8 +132,14 @@ def _when(day, time, now):
 _COMMA = re.compile(r"[-+]?[\d.]*\s*,\s*\d[\d.,]*", re.ASCII)
 _ALMOST = re.compile(r"(?=.*\d)[-–+<>=≤≥]*[\dOoIl\s.·٫'’]+", re.ASCII)   # "1O.2", "11 4", "11..4": a number written wrong, never a word
 _LETTERS = re.compile(r"[OoIl|]+")            # letters that look like figures, and nothing else
-_STEPS = re.compile(r"[1-4]\+|1:\d+", re.ASCII)   # "2+", "1:80": a step or a titer, which no number slips into
-
+_NUMBER, _TO = r"\d+(?:\.\d+)?", r"\s*(?:[-–—]|\bto\b)\s*"
+_STEP = re.compile(r"[1-4]\+|[<>=≤≥]*\s*1\s*:\s*\d+", re.ASCII)   # "2+", "<1:80": a step, a titer
+_SPAN = re.compile(rf"({_NUMBER}){_TO}({_NUMBER})(?![\d.:])(.*)", re.ASCII)   # "2-5", "2 to 5 seen"
+_LONG = re.compile(rf"{_NUMBER}(?:(?:{_TO}|\s*:\s*){_NUMBER}){{2,}}", re.ASCII)   # "2-5-7"
+_SOME = re.compile(rf"[<>=≤≥]*\s*[-+]?{_NUMBER}(\D.*)", re.ASCII)   # a number and what's after it
+_UP_TO = re.compile(rf"[^\W\d_]{{2,}}{_TO}\d+(?:\.\d+)?")   # "none to 2"
+_PLAIN = re.compile(r"(?:\s+\(?(?:a|[^\W\d_]{2,}(?:[-'’][^\W\d_]+)*)[.,;:)]*)+")   # words, and nothing like a figure or a unit's sign
+_NOT_UNITS = {"in", "cells", "copies"}      # units by themselves, plain words before others: "5 cells seen"
 
 def _unit_apart(r):
     """A row's fields r with the unit and flag typed after its number put where they go: "11.4 g/dL H" is 11.4 H, in g/dL."""
@@ -144,16 +152,29 @@ def _unit_apart(r):
 
 
 def _figures_said(r, numbers):
-    """What's wrong with a value that wasn't read as a number, or None for one that's words. A row with a unit or a range, or
-    of a lab with numbers here (numbers), has a number or plain words: anything with a figure in it was meant as one."""
-    v, measured = r["value"], bool(r["unit"] or r["low"] or r["high"])
+    """What's wrong with a value that wasn't read as a number, or None for one that's words. In a row with a unit or a range, or
+    of a lab with numbers here (numbers), one with a figure in it is a number written wrong, but for what papers have in words:
+    a span, a titer, a step, a number with plain words after it."""
+    v = r["value"]
     if _ALMOST.fullmatch(v):
         return NOT_A_NUMBER
-    if not (measured or numbers) or not (any(ch.isdigit() for ch in v) or _LETTERS.fullmatch(v)) or not measured and _STEPS.fullmatch(v):
+    if _LONG.fullmatch(v):
+        return SPAN_LONG
+    span = _SPAN.fullmatch(v)
+    if span and float(span[1]) > float(span[2]):
+        return SPAN_TURNED
+    if not (r["unit"] or r["low"] or r["high"] or numbers) or not (any(ch.isdigit() for ch in v) or _LETTERS.fullmatch(v)):
         return None
-    m = csv_labs._VALUE_RE.match(v)
-    read = m and m[3] and csv_labs._after_number(m[3], "", not v[m.start(3) - 1].isspace(), r["test"])
-    return OWN_FIELD if read and read[0] and not (len(read[0]) == 1 and read[0].isalpha()) else NOT_A_NUMBER   # ("1S": as likely 15)
+    if _STEP.fullmatch(v) or _UP_TO.fullmatch(v) or span and not span[3]:
+        return None
+    m = _SOME.fullmatch(v)
+    rest = span[3] if span else m[1] if m else ""
+    words, touching = rest.split(), not rest[:1].isspace()
+    for some in (rest, words[0] if len(words) > 1 and words[0].lower() not in _NOT_UNITS else ""):
+        read = some.strip() and csv_labs._after_number(some.strip(), "", touching, r["test"])
+        if read and read[0] and not (len(read[0]) == 1 and read[0].isalpha()):   # ("1S": as likely 15)
+            return OWN_FIELD
+    return None if _PLAIN.fullmatch(rest) else NOT_A_NUMBER
 
 
 def _comma_said(text):
@@ -357,7 +378,8 @@ def _flag(p):
 def _result(name, r, s, labs):
     """(a result's name and value with its unit, its range and flag), as it'll be kept. s: the lab it's on, r: read_row's."""
     if r["x"] is None:
-        return f"{name} {phone_review.quoted(r['reported'])}", IN_WORDS + (f", range {r['range']}" if r["range"] else "")
+        of = series._range_words({"lo": r["lo"], "hi": r["hi"], "edge": r["edge"]})
+        return " ".join(x for x in (name, phone_review.quoted(r["reported"]), units.said(r["unit"])) if x), f"{NOT_COMPARED} {of}" if of else IN_WORDS
     p = series._judged(s, [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]], labs.rcfg)
     series._apart(p)   # ("80 H" is said 80, as Labs does)
     return f"{name} {' '.join(x for x in (p['text'], units.said(r['unit'])) if x)}", _range_said(p)

@@ -198,18 +198,45 @@ class Slips(unittest.TestCase):
     def test_a_value_with_a_figure_is_a_number_where_numbers_are(self):
         for v in ("114 g/L", "11.4 mg/dL", "11.4 mmol/L", "11.4%", "11.4 g/L H"):
             self.assertEqual(self.value(value=v), [("value", phone_type.OWN_FIELD)], v)
-        odd = ("O", "l", "1S", "S1", "11.4e", "11.4*", "11_4", "–11.4", "1+", "1:80", "A1", "11²", "2-5")
+        odd = ("O", "l", "1S", "S1", "11.4e", "11.4*", "11_4", "–11.4", "A1", "11²")
         for v in odd:
             self.assertEqual(self.value(value=v), [("value", phone_type.NOT_A_NUMBER)], v)
             if v != "1S":   # (with no unit of its own that's a second, and said so)
                 self.assertEqual(self.value(value=v, unit="", low=""), [("value", phone_type.NOT_A_NUMBER)], v)   # (a range alone)
-            if v not in ("1S", "1+", "1:80"):
+            if v != "1S":
                 self.assertEqual(self.value(value=v, unit="", low="", high=""), [("value", phone_type.NOT_A_NUMBER)], v)   # (its lab has numbers)
         for v in ("1+", "4+", "1:80", "Positive", "Non-reactive"):
             self.assertEqual(ask(self.pid, [HB | {"value": v, "unit": "", "low": "", "high": ""}])["problems"], [], v)
         for v in ("O", "A1", "1+", "1:80", "Type 2"):
             self.assertEqual(ask(self.pid, [{"test": "Blood group", "value": v}])["said"][1], f"Blood group “{v}”, given in words, so not judged. {phone_type.NEW_LAB}")
         self.assertEqual(ask(self.pid, [HB | {"value": "Positive"}])["problems"], [])
+
+    SHAPES = ("2-5", "2 – 5", "2 to 5", "0.5-1.5", "1:80", "<1:80", "≥ 1:80", "1+", "4+", "<20 detected", "5 seen", "5 cells seen", "-5 not sure", "2-5 seen", "none to 2")
+
+    def test_words_with_figures_as_papers_have_them(self):
+        """A span, a titer, a step, a number with plain words after it: kept as words with a unit, a range and a lab of numbers, never a point."""
+        for v in self.SHAPES:
+            pid = profile("Shapes", [lab("Urine WBC", "/hpf", [["2026-02-01T08:00:00", 3, 0, 5, "", "3"]])])
+            for n, (sent, said) in enumerate((({"unit": "/hpf", "low": "0", "high": "5"}, f"“{v}” /hpf, kept as words, so not compared with the range 0–5"),
+                                              ({"high": "5"}, f"“{v}”, kept as words, so not compared with the range ≤ 5"), ({"unit": "/hpf"}, f"“{v}” /hpf, given in words, so not judged"),
+                                              ({}, f"“{v}”, given in words, so not judged"))):
+                day = f"2026-10-0{n + 1}"
+                got = save(pid, [{"test": "Urine WBC", "value": v, **sent}], day=day)
+                self.assertEqual([got["problems"], got["asks"], got["said"][1]], [[], [], f"Urine WBC {said}"], (v, sent))
+                self.assertEqual([(t.said, t.flag, s.unit) for s in ready(pid) for t in s.texts if t.day == day], [(v, None, sent.get("unit", ""))])
+            self.assertEqual([p.day for s in ready(pid) for p in s.points], ["2026-02-01"])   # (no point on the chart)
+            row = [x["value"] for g in phone_labs.labs(made.DB, pid, made.UID)["groups"] if g["name"] == phone_labs.IN_WORDS for x in g["labs"]]
+            self.assertIn((v, None), [(x["said"], x["flag"]) for x in row])
+
+    def test_what_is_still_a_number_written_wrong(self):
+        for v, why in (("114 g/L approx", phone_type.OWN_FIELD), ("2-5 mg/dL", phone_type.OWN_FIELD), ("2-5%", phone_type.OWN_FIELD), ("11.4e", phone_type.NOT_A_NUMBER), ("5seen", phone_type.NOT_A_NUMBER),
+                       ("2-S", phone_type.NOT_A_NUMBER), ("1:8O", phone_type.NOT_A_NUMBER), ("11:4", phone_type.NOT_A_NUMBER), ("--5 seen", phone_type.NOT_A_NUMBER), ("2--5", phone_type.NOT_A_NUMBER),
+                       ("5+", phone_type.NOT_A_NUMBER), ("about 11.4", phone_type.NOT_A_NUMBER), ("5 seen 3", phone_type.NOT_A_NUMBER), ("5.1.2 seen", phone_type.NOT_A_NUMBER),
+                       ("2,5-3", "Write it with a point, not a comma: 2.5."), ("5-2", phone_type.SPAN_TURNED), ("5 to 2 seen", phone_type.SPAN_TURNED),
+                       ("2-5-7", phone_type.SPAN_LONG), ("2 to 5 to 7", phone_type.SPAN_LONG), ("1:80:2", phone_type.SPAN_LONG)):
+            self.assertEqual(self.value(value=v), [("value", why)], v)
+            if why in (phone_type.SPAN_TURNED, phone_type.SPAN_LONG):   # (whatever the row)
+                self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [why], v)
 
     def test_other_keyboards_figures(self):
         line = lambda **r: ask(self.pid, [HB | r])["said"][1]   # noqa: E731
