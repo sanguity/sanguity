@@ -328,14 +328,18 @@ class Edges(unittest.TestCase):
         self.assertEqual([p[:2] for p in hb["pts"]], [["2026-03-02T08:30:00-06:00", 11.2], ["2026-03-02T19:00:00-06:00", 11.2], ["2026-04-01T07:45:00-05:00", 12.4]])
 
     def test_a_medicine_without_a_date_is_said(self):
-        """One listed with no date (or words for one) was dropped without a word. It's named, with what to do; one marked as
+        """One listed with no date, or with one Sanguity can't read, was dropped without a word. It's named, with what to do; one marked as
         entered in error isn't, nor one whose date isn't on the calendar, which has a note of its own."""
         cream = "<td>Fictional undated cream</td><td>Apply twice daily</td><td></td><td>Active</td>"
         row = lambda name, date, status="Active": f"<td>{name}</td><td>Apply twice daily</td><td>{date}</td><td>{status}</td>"   # noqa: E731
         out = self.edited(ccd=lambda x: x.replace(cream, "</tr><tr>".join((row("Placebex", ""), row("Fictorin", "Unknown"), row("Examplo", "", "Entered in error"), row("", "")))))
-        self.assertEqual(out["warnings"], [UNDATED.replace("Fictional undated cream: it has", "Placebex, Fictorin, Apply twice daily: they have")
-                                           .replace("Add it", "Add them").replace("it was started, to keep it", "each was started, to keep them")])
+        self.assertEqual(out["warnings"], [UNDATED.replace("Fictional undated cream: it has", "Placebex, Apply twice daily: they have")
+                                           .replace("Add it", "Add them").replace("it was started, to keep it", "each was started, to keep them"),
+                                           UNDATED.replace("Fictional undated cream", "Fictorin").replace("no start date", "no start date Sanguity can read")])
         self.assertEqual([e["title"] for e in by_kind(out["data"], "med")], ["Ondansetron 8 mg tablet", "Dexamethasone 4 mg tablet"])
+        note, = self.edited(ccd=lambda x: x.replace(cream, "</tr><tr>".join(row(f"Placebex {n}" + "x" * 200 * (n == 1), "") for n in range(500))))["warnings"]
+        self.assertIn(f"left out Placebex 0, Placebex 1{'x' * 139}…, Placebex 2, ", note)
+        self.assertIn("Placebex 19 and 480 more: they have no start date.", note)
         out = self.edited(ccd=lambda x: x.replace(cream, row("Placebex", "2026-02-30")))
         self.assertEqual((len(out["warnings"]), "exist on the calendar" in out["warnings"][0]), (1, True), out["warnings"])
 

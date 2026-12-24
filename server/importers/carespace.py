@@ -333,7 +333,7 @@ def parse(files, org=None, tag=None):
             add(iso(d), "visit", title, " · ".join(x for x in [r.get("Performer"), org] if x),
                 {"type": "visit", "where": where, "who": r.get("Performer", ""), "dx": dx, "procs": procs, "src": org,
                  "note": CHART_NOTE if title == "Chart review" else ""}, key=key)
-        undated = []
+        undated, unread_date = [], []
         for r in _table(ccd, "MEDICATIONS"):
             if ccda._in_error(r.get("Status")):
                 continue
@@ -343,9 +343,10 @@ def parse(files, org=None, tag=None):
                     {"type": "med", "instructions": r.get("Instructions"), "status": r.get("Status"), "src": org},
                     key=hkey("med", d, r.get("Medications"), r.get("Instructions"), r.get("Status")))
             elif (name := r.get("Medications") or r.get("Instructions")) and not says_a_date(r.get("Date")):   # (one not on the calendar is said by the parse's own warning)
-                undated.append(name)
-        if undated:
-            warnings.append(ccda.undated_said(ccd_rel, undated))
+                (unread_date if (r.get("Date") or "").strip() else undated).append(name)
+        for names, unread in ((undated, False), (unread_date, True)):
+            if names:
+                warnings.append(ccda.undated_said(ccd_rel, names, unread))
         doc, coded = ccda.Doc(ccd_rel, ccd), ccda._Out()   # allergies, vaccines and family history: where they have entries
         doc.org = doc.src = org
         for read in (ccda._allergies, ccda._immunizations, ccda._family):
