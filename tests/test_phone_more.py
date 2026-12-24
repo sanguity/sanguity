@@ -1099,13 +1099,13 @@ class WaysOut(Made):
         pid = profile(NAME, CLINIC)
         self.spoil("events", "body", pid)
         busy, full = sqlite3.OperationalError("database is locked"), sqlite3.OperationalError("database or disk is full")
-        busy.sqlite_errorcode, full.sqlite_errorcode = sqlite3.SQLITE_BUSY, sqlite3.SQLITE_FULL
+        busy.sqlite_errorcode, full.sqlite_errorcode, full.sqlite_errorname = sqlite3.SQLITE_BUSY, sqlite3.SQLITE_FULL, "SQLITE_FULL"
         for e in (busy, full, OSError(28, "No space left on device"), MemoryError()):
             for on, path in ((pt, "timeline"), (phone_more, "profile"), (phone_more, "also"), (phone_more, "changes")):
                 name = {"timeline": "_ready", "profile": "_fields", "also": "_also", "changes": "_changes"}[path]
                 with mock.patch.object(on, name, side_effect=e):   # weakened: a phone in that state as it's asked
                     r = inside("GET", f"/api/profiles/{pid}/phone/{path}")
-                    self.assertEqual(r.status_code, 503 if e is busy else 500, (e, path))   # (busy: main.read_only_database's)
+                    self.assertEqual(r.status_code, 503 if e is busy else 500 if isinstance(e, MemoryError) else 507, (e, path))   # (main.read_only_database's, full_phone's)
                     self.assertNotIn(b'"damaged"', r.body)
 
     def test_what_was_saved_is_answered_as_saved(self):
