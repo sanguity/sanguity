@@ -20,7 +20,7 @@ from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, cycle_tracking, db as dbm, edits, encounters, export, family, jobs, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, jobs, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
@@ -91,6 +91,15 @@ def review(pid, jid):
     r = inside("GET", path(pid, jid))
     assert r.status_code == 200, (r.status_code, r.body)
     return r.json()
+
+
+def option(r, i, words):
+    """The value of question i's option that starts with words, as r has it."""
+    (v,) = [o["value"] for a in r["asks"] if a["id"] == i for o in a["options"] if o["said"].startswith(words)]
+    return v
+
+
+APART = "Keep them as their own chart"
 
 
 def answer(pid, jid, answers):
@@ -254,12 +263,13 @@ class Asks(unittest.TestCase):
         self.assertEqual(a["id"], "unit:0")
         refused = pressed(pid, jid)
         self.assertEqual((refused.status_code, refused.json()["detail"]), (409, phone_review.OPEN))
-        r = answer(pid, jid, {a["id"]: "apart"}).json()
-        self.assertEqual((r["asks"][0]["picked"], r["can_add"]), ("apart", True))
+        apart = option(r, a["id"], APART)
+        r = answer(pid, jid, {a["id"]: apart}).json()
+        self.assertEqual((r["asks"][0]["picked"], r["can_add"]), (apart, True))
         self.assertEqual(review(pid, jid), r)   # kept
         r = answer(pid, jid, {a["id"]: None}).json()
         self.assertEqual((r["asks"][0]["picked"], r["can_add"]), (None, False))
-        answer(pid, jid, {a["id"]: "apart"})
+        answer(pid, jid, {a["id"]: apart})
         self.assertEqual(add(pid, jid)["state"], "saved")
         with database() as db:
             names = {s["name"] for s in records.assemble(db, pid)["labs"]}
@@ -270,7 +280,7 @@ class Asks(unittest.TestCase):
         pid = new_profile()
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
-        self.assertTrue(answer(pid, jid, {"unit:0": "apart"}).json()["can_add"])
+        self.assertTrue(answer(pid, jid, {"unit:0": option(review(pid, jid), "unit:0", APART)}).json()["can_add"])
         saved(pid, {"c.csv": HEAD + "2025-06-01,Plumbine,1,mmol/L,\n"})   # another test in that unit: one more it could be
         r = review(pid, jid)
         self.assertEqual((r["asks"][0]["picked"], r["can_add"]), (None, False))
@@ -279,18 +289,20 @@ class Asks(unittest.TestCase):
         pid = new_profile()
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
-        answer(pid, jid, {"unit:0": "apart"})
+        apart = option(review(pid, jid), "unit:0", APART)
+        answer(pid, jid, {"unit:0": apart})
         saved(pid, an_export([visit(1, "Office visit")]))
-        self.assertEqual(review(pid, jid)["asks"][0]["picked"], "apart")
+        self.assertEqual(review(pid, jid)["asks"][0]["picked"], apart)
 
     def test_answers_that_cant_be(self):
         pid = new_profile()
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
         before = review(pid, jid)
-        for body in (None, [], {}, {"answers": None}, {"answers": []}, {"answers": {"unit:0": "SECRETWORD"}}, {"answers": {"unit:0": ["apart"]}},
-                     {"answers": {"SECRETWORD": "apart"}}, {"answers": {"unit:0": 1}}, {"answers": {"unit:0": {"a": 1}}},
-                     {"answers": {f"unit:{i}": "apart" for i in range(5000)}}):
+        apart = option(before, "unit:0", APART)
+        for body in (None, [], {}, {"answers": None}, {"answers": []}, {"answers": {"unit:0": "SECRETWORD"}}, {"answers": {"unit:0": [apart]}},
+                     {"answers": {"SECRETWORD": apart}}, {"answers": {"unit:0": "apart"}}, {"answers": {"unit:0": "0"}}, {"answers": {"unit:0": 1}}, {"answers": {"unit:0": {"a": 1}}},
+                     {"answers": {f"unit:{i}": apart for i in range(5000)}}):
             r = inside("POST", path(pid, jid), body)
             self.assertEqual(r.status_code, 400, body)
             self.assertNotIn(b"SECRETWORD", r.body)
@@ -301,7 +313,7 @@ class Asks(unittest.TestCase):
         saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin Level,12,ng/mL,\n"})
         jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
         (a,) = review(pid, jid)["asks"]
-        self.assertEqual((a["id"], a["must"], a["picked"]), ("name:0", False, "0"))
+        self.assertEqual((a["id"], a["must"], a["picked"]), ("name:0", False, a["options"][0]["value"]))
         self.assertEqual([o["said"] for o in a["options"]], ["“Quixotin Level”", "Keep it as a test of its own"])
         add(pid, jid)
         with database() as db:
@@ -353,11 +365,11 @@ class Asks(unittest.TestCase):
         jid = added(pid, {"b.csv": HEAD + "".join(f"2025-04-14,{w},3,mmol/L,\n" for w in rows)})
         r = review(pid, jid)
         self.assertEqual((len(r["asks"]), r["can_add"], said(r)[0]), (40, False, "10 more questions come after these."))
-        r = answer(pid, jid, {a["id"]: "apart" for a in r["asks"]}).json()
+        r = answer(pid, jid, {a["id"]: option(r, a["id"], APART) for a in r["asks"]}).json()
         left = [a["id"] for a in r["asks"] if a["picked"] is None]
         self.assertEqual((len(left), r["can_add"], "come after" in " ".join(said(r))), (10, False, False))
         self.assertEqual(pressed(pid, jid).status_code, 409)
-        self.assertTrue(answer(pid, jid, {i: "apart" for i in left}).json()["can_add"])
+        self.assertTrue(answer(pid, jid, {i: option(r, i, APART) for i in left}).json()["can_add"])
 
     def test_rows_have_the_name_theyre_saved_under(self):
         pid = new_profile()
@@ -369,7 +381,100 @@ class Asks(unittest.TestCase):
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
         self.assertEqual(review(pid, jid)["groups"][0]["rows"][0]["what"], "Quixotin")
-        self.assertEqual(answer(pid, jid, {"unit:0": "apart"}).json()["groups"][0]["rows"][0]["what"], "Quixotin (mmol/L)")
+        self.assertEqual(answer(pid, jid, {"unit:0": option(review(pid, jid), "unit:0", APART)}).json()["groups"][0]["rows"][0]["what"], "Quixotin (mmol/L)")
+
+    def test_an_answer_lands_on_what_it_said(self):
+        """Another import saves a like-named test between the drawing and the answer: the list is another by then."""
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin Serum,12,ng/mL,\n"})
+        jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
+        drawn = review(pid, jid)
+        serum = option(drawn, "name:0", "“Quixotin Serum”")
+        level = saved(pid, {"c.csv": HEAD + "2025-03-14,Quixotin Level,12,ng/mL,\n"})["import"]
+        now = answer(pid, jid, {"name:0": serum}).json()
+        self.assertEqual([o["said"] for o in now["asks"][0]["options"]][:2], ["“Quixotin Level”", "“Quixotin Serum”"])
+        self.assertEqual((now["asks"][0]["picked"], option(now, "name:0", "“Quixotin Serum”"), now["groups"][0]["rows"][0]["what"]), (serum, serum, "Quixotin Serum"))
+        self.assertNotIn("Quixotin", serum)
+        gone = option(now, "name:0", "“Quixotin Level”")
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{level}/undo").status_code, 200)
+        self.assertEqual([answer(pid, jid, {"name:0": v}).status_code for v in (gone, "0", serum)], [400, 400, 200])
+
+    def test_an_answer_of_another_test_lands_on_what_it_said(self):
+        pid = new_profile()
+        saved(pid, {"a.csv": self.TWO + "2025-03-14,Plumbine,1,mmol/L,\n"})
+        jid = added(pid, {"b.csv": self.OTHER})
+        other = "They're another test: “Plumbine” (mmol/L)"
+        v = option(drawn := review(pid, jid), "unit:0", other)
+        saved(pid, {"c.csv": HEAD + "2025-03-14,Aurumine,1,mmol/L,\n"})
+        now = answer(pid, jid, {"unit:0": v}).json()
+        self.assertNotEqual([o["said"] for o in now["asks"][0]["options"]], [o["said"] for o in drawn["asks"][0]["options"]])
+        self.assertEqual((option(now, "unit:0", other), now["asks"][0]["picked"], now["groups"][0]["rows"][0]["what"]), (v, v, "Plumbine"))
+
+    def test_values_go_by_what_they_mean(self):
+        def values(asks):
+            return {o["said"]: o["value"] for a in asks for o in a["ask"]["options"]}
+
+        def name(*targets, of="Quixotin", sure=False):
+            return phone_review._name_asks([{"ref": "s:0", "name": of, "unit": "", "suggestions": [{"name": t, "sure": sure, "reason": "same LOINC code"} for t in targets]}])
+        one, two = values(name("A", "B")), values(name("C", "B", "A"))
+        self.assertEqual(one, {k: two[k] for k in one})
+        self.assertNotEqual(one["“A”"], values(name("A", of="Another"))["“A”"])   # another question by then
+        long = [x["value"] for x in name("x" * 900 + "1", "x" * 900 + "2")[0]["ask"]["options"]]   # the same words, cut
+        self.assertEqual(len(set(long)), 3)
+        self.assertEqual(name("A", sure=True)[0]["ask"]["why"], "Sanguity's pick, as the codes match.")
+
+        def unit(test, to, *targets):
+            return phone_review._unit_asks([{"ref": "u:0", "of": [0], "kind": "split", "test": test, "name": "Quixotin", "unit": "mmol/L", "to_unit": to, "exact": False, "sure": False,
+                                             "may_alias": True, "apart": "Quixotin (mmol/L)", "targets": [{"name": t, "unit": "g"} for t in targets], "same": "profile"}])
+        one, two = values(unit("Quixotin", "ng/mL", "A")), values(unit("Quixotin", "ng/mL", "B", "A"))
+        self.assertEqual(one, {k: two[k] for k in one})
+        self.assertFalse(set(one.values()) & set(values(unit("Other", "ng/mL")).values()))   # whose chart it is has changed
+
+        def pay(items, mine=()):
+            return phone_review._payment_asks({"choices": {"lists": [{"key": "categories", "label": "c", "items": [{"name": n, "label": w, "n": 1} for n, w in items]}],
+                                                           "words": {"suggested": [{"word": "clinic", "n": 2}]}}, "choice": {"applied": {"words": list(mine), "categories": ["b"]}}}, None)
+        one, two = pay([("a", "Same"), ("b", "Same")], ["clinic", "dentist"]), pay([("b", "Same"), ("c", "Same"), ("a", "Same")], ["aid", "dentist"])
+        self.assertEqual(one[0]["ask"]["picked"], two[0]["ask"]["picked"])
+        self.assertEqual((len(set(one[0]["send"])), {v: two[0]["send"][v] for v in one[0]["send"]}), (2, one[0]["send"]))
+        self.assertEqual(one[1]["send"], {v: two[1]["send"][v] for v in one[1]["send"]})
+
+    def test_a_guess_says_so_until_its_the_persons(self):
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin Level,12,ng/mL,\n"})
+        jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
+        (a,) = review(pid, jid)["asks"]
+        self.assertEqual(a["why"], "Sanguity's pick, as the names match.")
+        for v in (a["picked"], "own"):
+            (b,) = answer(pid, jid, {"name:0": v}).json()["asks"]
+            self.assertEqual((b["picked"], b["why"]), (v, None))
+        self.assertEqual(answer(pid, jid, {"name:0": None}).json()["asks"], [a])
+
+    def test_an_answer_kept_from_before(self):
+        """A job that waits with an answer by its place, as they were kept: it's dropped."""
+        pid = new_profile()
+        saved(pid, {"a.csv": self.TWO + "2025-03-14,Plumbine,1,mmol/L,\n"})
+        jid = added(pid, {"b.csv": self.OTHER})
+        before = review(pid, jid)
+        (a,) = before["asks"]
+        old = {**a, "options": [{**o, "value": v} for o, v in zip(a["options"], ("apart", "other:0"), strict=True)]}
+        with database() as db:
+            s = json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()[0]))
+            s["answers"] = {"unit:0": [phone_review._mark(old), "other:0"]}
+            db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(s)), jid))
+        self.assertEqual(review(pid, jid), before)
+
+    def test_a_column_that_has_to_be_picked(self):
+        """Picked before or not, the file isn't read without one of the columns it needs."""
+        x = {"headers": ["When", "What", "How much"], "sample": [], "guess": {"0": {"field": "date"}, "1": {"field": "test"}}}
+        asks = {q["field"]: q["ask"] for q in phone_review._column_asks({"a.csv": x}, True)}
+        self.assertEqual({f: (a["must"], a["picked"]) for f, a in asks.items()}, {"date": (False, "0"), "test": (False, "1"), "value": (True, None), "unit": (False, "none")})
+        self.assertEqual({f: a["why"] for f, a in asks.items()}, {"date": "As you picked before.", "test": "As you picked before.", "value": None, "unit": "As you picked before."})
+        pid = new_profile()
+        jid = added(pid, {"a.csv": self.ODD})
+        every = {"column:0:date": "0", "column:0:test": "1", "column:0:value": "2", "column:0:unit": "3"}
+        self.assertTrue(answer(pid, jid, every).json()["can_add"])
+        r = answer(pid, jid, {"column:0:value": None}).json()
+        self.assertEqual((r["can_add"], pressed(pid, jid).json()["detail"]), (False, phone_review.OPEN))
 
     def test_a_payments_file(self):
         pid = new_profile()
@@ -425,7 +530,7 @@ class Asks(unittest.TestCase):
         dates = r["asks"][0]
         self.assertEqual((dates["many"], dates["must"], dates["picked"], [o["said"] for o in dates["options"]]),
                          (False, True, None, ["1 April 2026, month first", "4 January 2026, day first"]))
-        self.assertTrue(answer(pid, jid, {dates["id"]: "1", **{a["id"]: ["0"] for a in r["asks"][1:]}}).json()["can_add"])
+        self.assertTrue(answer(pid, jid, {dates["id"]: dates["options"][1]["value"], **{a["id"]: [a["options"][0]["value"]] for a in r["asks"][1:]}}).json()["can_add"])
         self.assertEqual(add(pid, jid)["from"][5:7], "01")
 
     def test_a_spreadsheet_with_unknown_columns(self):
@@ -470,6 +575,11 @@ class Asks(unittest.TestCase):
         self.assertEqual((r["state"], r["headline"], r["button"], imports(pid)), ("review", "Pick the columns again", "Read the spreadsheet", 1))
         self.assertEqual({a["id"]: a["picked"] for a in r["asks"]}, {"column:0:date": "0", "column:0:test": "1", "column:0:value": "2", "column:0:unit": "none"})
         self.assertTrue(all([o["value"] for o in a["options"]][:4] == ["0", "1", "2", "3"] for a in r["asks"]))
+        self.assertEqual({(a["must"], a["why"]) for a in r["asks"]}, {(False, "As you picked before.")})   # nobody answered them for this file
+        mark = r["mark"]
+        r = answer(pid, jid, {"column:0:unit": "3", "column:0:date": "0"}).json()
+        self.assertEqual([(a["picked"], a["why"]) for a in r["asks"]], [("0", None), ("1", "As you picked before."), ("2", "As you picked before."), ("3", "A number says little without its unit.")])
+        self.assertEqual(answer(pid, jid, {"column:0:unit": None, "column:0:date": None}).json()["mark"], mark)
         r = self.columns(pid, jid)
         self.assertEqual(r["groups"][0]["rows"][0]["value"], "43 ng/mL")
         self.assertEqual(add(pid, jid)["state"], "saved")
@@ -650,10 +760,11 @@ class Mark(unittest.TestCase):
         saved(pid, {"a.csv": Asks.TWO})
         jid = added(pid, {"b.csv": Asks.OTHER})
         before = review(pid, jid)["mark"]
-        apart = answer(pid, jid, {"unit:0": "apart"}).json()["mark"]
+        value = option(review(pid, jid), "unit:0", APART)
+        apart = answer(pid, jid, {"unit:0": value}).json()["mark"]
         self.assertNotEqual(before, apart)
         now = self.turned_away(pid, jid, before)
-        self.assertEqual((now["mark"], now["asks"][0]["picked"]), (apart, "apart"))
+        self.assertEqual((now["mark"], now["asks"][0]["picked"]), (apart, value))
 
     def test_what_happens_in_between(self):
         """The same file saved from another review, that import undone again, and a correction made to what it updates."""

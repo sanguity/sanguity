@@ -2521,6 +2521,9 @@ plain on purpose (`AtRest`).
 - **While an import is saved** other writes wait, on a phone for up to 30 seconds (`db.PHONE_WAIT`): it's one transaction,
   and its pages are built from what it wrote before that's kept. One that still can't get in answers 503 with
   `"busy": true` and a sentence, and can be asked again.
+- **An answer lands on what it said:** an option made of the records' or the file's names has a value that stands for what
+  it means, hashed with the app's key (`phone_review._values`), never for its place in the list. Where another import
+  changed the list meanwhile, an answer goes to the option it was given for, or answers 400 where that's gone.
 - **Agreed to as it was seen:** each review has a mark, a digest of what it shows and asks and of what's picked
   (`phone_review._marked`). `add` has to send it back: without it, or with one that isn't the review's any more, it answers 409
   with the review as it is, and saves nothing. So a second tap never saves what a first one had read again. It's looked at once

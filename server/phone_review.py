@@ -19,12 +19,12 @@ by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_
 "stays": once it's saved, what undoing it leaves, as the person has changed it since (phone_undo.left), else null.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. An option with "own" is the app's words; the others are the file's or the records',
-their names in quotes, whatever they say. Nothing is saved while one with "must" has nothing picked. An answer is kept
+their names in quotes, whatever they say. "why" says of a pick nobody made for this file where it's from, until it's theirs. Nothing is saved while one with "must" has nothing picked. An answer is kept
 with what its question said (_mark) and counts only while it still says that: records saved meanwhile can change it.
 
 Everything in a job came out of a reader that isn't trusted (sandbox.py). So each text is one plain line of at most LINE
 or NOTE characters, rows, notes and asks are capped with the rest counted, a value or key of the job is never passed on
-(options go by their place), and a correction in an export is named by the record it finds here or in the file, never by
+(an option goes by what it means, hashed: _values), and a correction in an export is named by the record it finds here or in the file, never by
 what the export says that record is.
 
 A note with "read" is what was noticed while the files were read, in the reader's words; the others are the app's own.
@@ -962,12 +962,25 @@ def _refiled(lines, db, pid, data, dups, here):
 
 # ---------------------------------------------------------------- what's asked
 
-def _ask(i, said, options, must, sure=None, why=None, many=False, theirs=(), **own):
-    """One question: options [(value, words)]; sure: what's picked before anyone answers; theirs: the values of the options that
-    are the file's or the records' names, not the app's words. own: what an answer to it does."""
-    a = {"id": i, "said": line(said, NOTE), "why": line(why, NOTE) if why else None, "must": must, "many": many,
+def _ask(i, said, options, must, sure=None, why=None, many=False, theirs=(), because=None, **own):
+    """One question: options [(value, words)]; sure: what's picked before anyone answers; because: where that's from, said in
+    place of why until the person has picked; theirs: the values of the options that are the file's or the records' names, not
+    the app's words. own: what an answer to it does."""
+    a = {"id": i, "said": line(said, NOTE), "why": line(because or why, NOTE) if because or why else None, "must": must, "many": many,
          "options": [{"value": v, "said": line(w), "own": v not in theirs} for v, w in options], "picked": sure}
-    return {"ask": a, "sure": sure, "mark": _mark(a), **own}
+    return {"ask": a, "sure": sure, "why": line(why, NOTE) if why else None, "mark": _mark(a), **own}
+
+
+def _values(of, meanings):
+    """The value of each option of a question about of (a list): what it means (as JSON has it), hashed with the app's key, as it
+    can be a name of the person's. Never its place: a plan made anew, with another test saved meanwhile, can have another
+    there, and an answer to the review as it was then lands on what it said or on nothing."""
+    key, seen, out = crypto.keyed_name("a review's options"), collections.Counter(), []
+    for m in meanings:
+        text = json.dumps([key, of, m])
+        out.append(hashlib.sha256(json.dumps([text, seen[text]]).encode()).hexdigest()[:16])
+        seen[text] += 1   # (the same twice does the same)
+    return out
 
 
 def _mark(a):
@@ -991,22 +1004,24 @@ def _unit_asks(asked):
         test, unit, to = quoted(e["test"]), bare(units.said(line(e["unit"], 40))), bare(units.said(line(e["to_unit"], 40)))
         n, where = _n(e.get("n") or 0, "result", "results"), "This file has it" if e["kind"] == "split" and e.get("same") != "profile" else "Your chart of it is"
         said = f"{test}: {n} in {unit}. {where} in {to} too." if where.startswith("This") else f"{test}: {n} in {unit}. {where} in {to}."
-        options, send = [], {}
+        words, does = [], []
         for c in unitreview.offers(e):
             if c == "other":
-                for i, t in enumerate(e["targets"]):
-                    options.append((f"other:{i}", f"They're another test: {quoted(t['name'], 70)}" + (f" ({bare(units.said(line(t['unit'], 30)))})" if t.get("unit") else "")))
-                    send[f"other:{i}"] = {"choice": "other", "target": t["name"]}
+                for t in e["targets"]:
+                    words.append(f"They're another test: {quoted(t['name'], 70)}" + (f" ({bare(units.said(line(t['unit'], 30)))})" if t.get("unit") else ""))
+                    does.append(({"choice": "other", "target": t["name"]}, t.get("unit")))
                 continue
-            options.append((c, {"together": f"Show them together with {test}", "apart": f"Keep them as their own chart, {quoted(e.get('apart') or test)}",
-                                "alias": f"It's the same unit as {to}, written another way"}[c]))
-            send[c] = {"choice": c}
+            words.append({"together": f"Show them together with {test}", "apart": f"Keep them as their own chart, {quoted(e.get('apart') or test)}",
+                                "alias": f"It's the same unit as {to}, written another way"}[c])
+            does.append(({"choice": c}, [e["test"], e["to_unit"], e.get("apart")]))   # (whose chart it is can change too)
+        values = _values([e["test"], e.get("name"), e["unit"]], does)
+        options, send = list(zip(values, words)), {v: d for v, (d, _) in zip(values, does)}
         why = [] if e["exact"] else ["Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers."]
         if e["exact"] and not e["sure"]:
             a, b = e.get("panels") or ("", "")
             why += [f"These are from {quoted(a, 60)}, the others from {quoted(b, 60)}." if a and b else ""] + (["Their source gives the two different codes."] if e.get("codes") else []) \
                 + (["Their names differ in capital letters."] if e.get("cased") else []) + ["They may be two tests."]
-        sure = "together" if e["exact"] and e["sure"] else None
+        sure = next((v for v, d in send.items() if d["choice"] == "together"), None) if e["exact"] and e["sure"] else None
         out.append(_ask("unit:" + e["ref"][2:], said, options, sure is None, sure, " ".join(x for x in why if x), kind="unit", ref=e["ref"], send=send))
     return out
 
@@ -1022,13 +1037,15 @@ def _name_asks(listed):
         # (one saved meanwhile goes to the test of its name, or stays as it was said to)
         if not names or e.get("asked") or e.get("kept_apart") or e.get("own_chart") or e.get("same") == e.get("name"):
             continue
-        sure = next((s["name"] for s in e.get("suggestions") or [] if s.get("sure")), None)
+        sure, how = next(((s["name"], str(s.get("reason"))) for s in e.get("suggestions") or [] if s.get("sure")), (None, ""))
         picked = (before["target"] if before["target"] else "own") if before else sure
-        picked = "own" if picked == "own" and before else str(names.index(picked)) if picked else None
+        send = dict(zip(_values([e["name"], e.get("unit")], names), names))
+        picked = "own" if picked == "own" and before else next(v for v, n in send.items() if n == picked) if picked else None
         out.append(_ask("name:" + e["ref"][2:], f"{quoted(e['name'])}: which of your tests is it?",
-                        [(str(i), quoted(n, LINE - 2)) for i, n in enumerate(names)] + [("own", "Keep it as a test of its own")], False, picked,
-                        "As you chose before." if before else None if sure else "The names are alike. With no answer it's kept as a test of its own.",
-                        theirs={str(i) for i in range(len(names))}, kind="name", ref=e["ref"], name=e["name"], send={**{str(i): n for i, n in enumerate(names)}, "own": None}, before=before is not None))
+                        [(v, quoted(n, LINE - 2)) for v, n in send.items()] + [("own", "Keep it as a test of its own")], False, picked,
+                        None if before or sure else "The names are alike. With no answer it's kept as a test of its own.",
+                        because="As you chose before." if before else f"Sanguity's pick, as the {'codes' if how.startswith('same LOINC code') else 'names'} match." if sure else None,
+                        theirs=set(send), kind="name", ref=e["ref"], name=e["name"], send={**send, "own": None}, before=before is not None))
     return out
 
 
@@ -1058,20 +1075,21 @@ def _payment_asks(summary, mod):
             "yes" if had.get(f["key"]) else "no")
     for i, x in enumerate(c.get("lists") or []):
         names, mine = [it["name"] for it in x["items"]], had.get(x["key"]) or []
-        send = {str(n): name for n, name in enumerate(names)}
+        send = dict(zip(_values([x["key"]], names), names))
         if x["key"] == "dates":   # (a QIF file's: month or day first, which nothing in it tells)
             words = [it.get("label") or it["name"] for it in x["items"]]
             put(f"pay:{i}", "dates", (line(x["label"], 100) if _DATES.fullmatch(x["label"]) else quoted(x["label"], 100)) + ":",
-                [(str(n), w if _READS.fullmatch(w) else quoted(w)) for n, w in enumerate(words)], send,
-                next((n for n, name in send.items() if name in mine), None), theirs={str(n) for n, w in enumerate(words) if not _READS.fullmatch(w)}, why="The file doesn't say, and a wrong guess would change the days.")
+                [(v, w if _READS.fullmatch(w) else quoted(w)) for v, w in zip(send, words)], send,
+                next((n for n, name in send.items() if name in mine), None), theirs={v for v, w in zip(send, words) if not _READS.fullmatch(w)}, why="The file doesn't say, and a wrong guess would change the days.")
             continue
         put(f"pay:{i}", x["key"], _WHICH.get(x["key"]) or quoted(x["label"], 100) + ": which are for care?",
-            [(str(n), f"{quoted(it.get('label') or it['name'])} ({it['n']:,})") for n, it in enumerate(x["items"])], send,
+            [(v, f"{quoted(it.get('label') or it['name'])} ({it['n']:,})") for v, it in zip(send, x["items"])], send,
             [n for n, name in send.items() if name in mine], many=True, theirs=set(send),
             why="Only payments you choose are kept." + (f" {x['more']:,} more aren't listed." if x.get("more") else ""))
     if c.get("words"):
         mine, found = had.get("words") or [], {w["word"]: w["n"] for w in c["words"].get("suggested") or []}
-        send = {str(n): w for n, w in enumerate([*found, *(w for w in mine if w not in found)])}
+        words = [*found, *(w for w in mine if w not in found)]
+        send = dict(zip(_values(["words"], words), words))
         if send:
             put("words:0", "words", "Keep payees with which of these words?", [(n, quoted(w, 60) + (f" ({found[w]:,})" if w in found else "")) for n, w in send.items()],
                 send, [n for n, w in send.items() if w in mine], many=True, theirs=set(send))
@@ -1128,9 +1146,12 @@ def _column_asks(columns, again):
             need = f in csv_labs.REQUIRED or f == "unit"
             if f in sure or not (need or f in maybe):
                 continue
+            offered = free + ([] if f in csv_labs.REQUIRED else [("none", "None of them")])   # (by the column's number in the file)
+            had = was.get(f, "none") if was else None
+            had = had if had in dict(offered) else None
             q = f"which column has {_COLUMN[f]}?"
-            out.append(_ask(f"column:{n}:{f}", file + q if file else q[0].upper() + q[1:], free + ([] if f in csv_labs.REQUIRED else [("none", "None of them")]), need, was.get(f, "none") if was else None,
-                            "A number says little without its unit." if f == "unit" else None, theirs={v for v, _ in free}, kind="column", rel=rel, field=f,
+            out.append(_ask(f"column:{n}:{f}", file + q if file else q[0].upper() + q[1:], offered, need and had is None, had,
+                            "A number says little without its unit." if f == "unit" else None, because="As you picked before." if had else None, theirs={v for v, _ in free}, kind="column", rel=rel, field=f,
                             send={**{v: int(v) for v, _ in free}, "none": None}))
     return out
 
@@ -1140,7 +1161,7 @@ def _kept(asks, answers):
     for q in asks:
         had = (answers or {}).get(q["ask"]["id"])
         if isinstance(had, list) and len(had) == 2 and had[0] == q["mark"] and _fits(q, had[1]):
-            q["ask"]["picked"], q["answered"] = had[1], True
+            q["ask"]["picked"], q["ask"]["why"], q["answered"] = had[1], q["why"], True
     if any(q["kind"] == "columns" and q["ask"]["picked"] == "yes" for q in asks):   # read again first: what else is asked may go
         for q in asks:
             q["ask"]["must"] = False
@@ -1478,7 +1499,7 @@ def answer(db, pid, jid, uid, answers):
             if q is None or not (v is None or _fits(q, v)):
                 raise jobs.Refused(NOT_ASKED, 400)
             kept.pop(i, None)
-            v = sorted(v, key=int) if isinstance(v, list) else v
+            v = [o["value"] for o in q["ask"]["options"] if o["value"] in v] if isinstance(v, list) else v
             if v is not None:
                 kept[i] = [q["mark"], v]
         summary["answers"] = kept
