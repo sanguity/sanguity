@@ -2363,7 +2363,8 @@ plain on purpose (`AtRest`).
   path opens (`atrest.key_opens`): one damaged value isn't a lost key. `phone.holds_records` tells the app, without the
   key, whether the folder holds a profile, and counts a database it can't read as holding some, so no new key is made
   over records. So does an empty or missing database with SQLite's log, the copy below or a profile's files beside it,
-  and a start then stops before it opens anything (`phone.check_install`).
+  and a start then stops before it opens anything (`phone.check_install`). A journal beside one counts too, but for
+  that of a new database's very first write, which says that nothing was there before it (`phone._first_write`).
 - **Updates:** a database a newer version wrote stops the start (`phone.Newer`), unchanged. An older one is copied to
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
