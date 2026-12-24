@@ -555,6 +555,23 @@
     return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, ${n ? "and" : "so"} undoing this import ${undo}.`
       : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import ${undo}.`});
   }
+  // which of them change records that are here and not in the file (server/corrected_here.py): the first few in words, "to"
+  // what the record becomes (a title, a day, a category), and how many more
+  const CATEGORY = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
+    message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};
+  const CORRECTS = {hide: (x, it) => `hides ${it}${x.t ? `, ${day(x.t)}` : ""}`, merge: (x, it) => `merges ${it} into “${x.to}”`,
+    same: (x, it) => `shows ${it} once, as the same result as another`, date: (x, it) => `changes the date of ${it}${x.t ? ` from ${day(x.t)}` : ""} to ${day(x.to)}`,
+    result_day: (x, it) => `moves the result of ${it} from ${day(x.t)} to ${day(x.to)}`,
+    kind_rule: (x, it) => `moves ${plural(x.n || 1, ["entry", "entries"])} named ${it} to ${CATEGORY[x.to] || x.to}`,
+    kind: (x, it) => `moves ${it} to ${CATEGORY[x.to] || x.to}`, not_stay: (x, it) => `marks ${it} as not a hospital stay`,
+    rename: (x, it) => `renames ${it} to “${x.to}”`, refiled: (x, it) => `charts ${it} under “${x.to}”`, mark: (x, it) => `changes how Costs counts ${it}`};
+  function correctsLine(c) {
+    const items = (c?.items || []).filter(x => Object.hasOwn(CORRECTS, x.do));
+    if (!items.length) return null;
+    const said = items.map(x => CORRECTS[x.do](x, `“${x.title || "Untitled"}”`)), more = c.n - items.length;
+    return node("p", {class: "hint imp-corrects", text: `${c.n.toLocaleString("en-US")} of the corrections ${c.n === 1 ? "changes a record" : "change records"} you have already: `
+      + said.join("; ") + (more > 0 ? `, and ${more.toLocaleString("en-US")} more.` : ".")});
+  }
   // (visit-prep 8) the uploader's own Only me questions and notes put back, which only they are told of, and what of
   // them couldn't be read (prepOwnNote): theirs, not the profile's, so said apart from restoredLine's
   function ownLine(j) {
@@ -1103,7 +1120,7 @@
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores, j.prepMost),
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), correctsLine(j.corrects), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
           labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},

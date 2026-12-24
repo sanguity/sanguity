@@ -59,7 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments, _people
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, person, preview, profiles as prof, records, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, person, preview, profiles as prof, records, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -531,6 +531,8 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None):
         report["new"] = report["new"] or any(fresh.values())
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
+        if (reach := corrected_here.found(db, pid, data) if back.get("corrections") else None):   # those of records that aren't in the file
+            report["corrects"] = reach
         report["new"] = True
     if people:
         called = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
@@ -2216,6 +2218,8 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("restores", "restored", "links_dropped", "takes_back"):   # (takes_back: the corrections its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
+    if summary.get("corrects") and r["state"] == "preview":   # which of them change records only the profile has
+        out["corrects"] = summary["corrects"]
     if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it
         out["prepMost"] = visitprep.ALL_ITEMS_MOST
     if uid is not None and uid == summary.get("ownFor") and r["state"] == "preview":   # (visit-prep 8, re-review concern 1)

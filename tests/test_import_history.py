@@ -854,7 +854,7 @@ class History(unittest.TestCase):
         with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
             js = f.read()
         cut = lambda a, b: js[js.index(a):js.index(b, js.index(a))]   # noqa: E731
-        return page_js(expr, [], "var node = (t, a) => a.text, EXTRA = [], importCounts = () => 'No records';"
+        return page_js(expr, [], "var node = (t, a) => a.text, EXTRA = [], importCounts = () => 'No records', day = t => t.slice(0, 10);"
                        + cut("  const plural = ", "  // a time's day") + cut("  const RESTORED = ", "  // (visit-prep 8) the uploader's own")
                        + cut("  function undoAsks(e) {", "  /* an import saved or undone"))
 
@@ -871,6 +871,71 @@ class History(unittest.TestCase):
         self.assertIn(" The 3 corrections it brought go too, but for any changed since.", asks[0])
         self.assertIn(" The correction it brought goes too, unless it was changed since.", asks[1])
         self.assertNotIn("correction", asks[2])
+
+    def review(self, pid, data):
+        """The review's report of an export's data.json, not saved."""
+        up = self.upload(pid, {"data.json": json.dumps(data).encode()})
+        jid = self.ines.post(f"/api/profiles/{pid}/uploads/{up}/import", json={}, headers=H).json()["id"]
+        end = time.time() + 30
+        while time.time() < end:
+            j = self.ines.get(f"/api/profiles/{pid}/jobs/{jid}").json()
+            if j["state"] in ("preview", "failed"):
+                self.assertEqual(j["state"], "preview", j)
+                self.assertEqual(self.ines.post(f"/api/profiles/{pid}/jobs/{jid}/discard", headers=H).status_code, 200)
+                return j
+            time.sleep(0.05)
+        self.fail(f"job {jid} wasn't ready")
+
+    def test_the_review_names_the_records_an_exports_corrections_change(self):
+        """Those the profile has and the file hasn't: not one the file holds too, nor one the profile corrected itself."""
+        pid, _ = self.there_before()
+        self.assertNotIn("corrects", self.review(pid, {**BASE, "corrections": BROUGHT}), "the file holds them all")
+        got = self.review(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": BROUGHT})["corrects"]
+        self.assertEqual(got, {"n": 5, "items": [
+            {"do": "hide", "title": "Annual physical (fictional)", "t": "2025-04-01T09:00:00"},
+            {"do": "merge", "title": "Second desk (fictional)", "t": "2025-04-13T10:00:00", "to": "First desk (fictional)"},
+            {"do": "date", "title": "Clinic visit (fictional)", "t": "2025-04-12T09:05:00", "to": "2020-01-01T09:00:00"},
+            {"do": "rename", "title": "Fictionamide 10 mg tablet", "t": "2025-04-20", "to": "Otheramide 5 mg tablet"},
+            {"do": "refiled", "title": "HGB-X", "to": "Hemoglobin"}]})
+        half = self.review(pid, {**BASE, "events": [EXTRA, BASE["events"][0]], "corrections": BROUGHT})["corrects"]
+        self.assertEqual([x["do"] for x in half["items"]], ["merge", "date", "rename"], "the hidden visit and the labs are in the file")
+        self.sent(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": BROUGHT})
+        self.assertNotIn("corrects", self.review(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": BROUGHT}), "all here now")
+
+    def test_the_review_names_the_results_marks_and_rules_that_reach_the_profile(self):
+        pid, _ = self.there_before()
+        raw = records.assemble(self.db, pid, raw=True)
+        hgb, hgbx = (crossmatch.point_key(s, s["pts"][0]) for s in sorted(raw["labs"], key=lambda s: s["key"]))
+        imp = next(iter(raw["imports"].values()))
+        rule = {"k": "contact", "from": "letter", "title": "results letter (fictional)", "source": edits.source_of(imp), "label": "Fictional"}
+        far = {"was": {"t": "2025-04-01T09:00:00", "name": "Hemoglobin"}, "day": "2025-04-03", "days": 2, "mins": 0}
+        got = self.review(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {
+            "edits": [{"action": "kind_rule", "key": "rule:own", "value": rule, "at": 1}, {"action": "result_day", "key": hgb, "value": far, "at": 2},
+                      {"action": "hide", "key": "f:nowhere", "value": {}, "at": 3}],
+            "same": [{"a": hgb, "b": hgbx, "same": True, "at": 4}], "marks": [{"key": "f:v3", "value": {"hsa": "HSA"}, "at": 5}]}})["corrects"]
+        self.assertEqual(got, {"n": 4, "items": [
+            {"do": "same", "title": "HGB-X", "t": "2025-05-01T09:00:00"},
+            {"do": "result_day", "title": "Hemoglobin", "t": "2025-04-01T09:00:00", "to": "2025-04-03T09:00:00"},
+            {"do": "kind_rule", "title": "results letter (fictional)", "to": "contact", "n": 1},
+            {"do": "mark", "title": "Clinic visit (fictional)", "t": "2025-04-12T09:05:00"}]})
+
+    def test_the_review_counts_what_it_doesnt_name_and_tidies_a_files_text(self):
+        pid, _ = self.there_before(own=False)
+        sent = [{"action": "rename", "key": e["key"], "value": {"title": "\u202eA\n\tb " + "x" * 200}, "at": 1} for e in BASE["events"]]
+        got = self.review(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {"edits": sent}})["corrects"]
+        self.assertEqual((got["n"], len(got["items"])), (7, 5))
+        to = got["items"][0]["to"]
+        self.assertTrue(to.startswith("A b xxx") and to.endswith("x…") and len(to) == 120, to)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: the page's own words, in node; skipped only off CI
+    def test_the_page_names_the_records_the_corrections_change(self):
+        items = [{"do": "hide", "title": "Office visit", "t": "2025-03-04"}, {"do": "rename", "title": "X-ray", "t": "2025-03-05", "to": "X-ray of the hand"}]
+        two, one, more, none, unknown = self.page("[%s, null, {n: 1, items: [{do: 'constructor'}]}].map(correctsLine)" % ", ".join(
+            json.dumps(x) for x in ({"n": 2, "items": items}, {"n": 1, "items": [{"do": "kind_rule", "title": "Letter", "to": "contact", "n": 3}]}, {"n": 5, "items": items})))
+        self.assertEqual(two, "2 of the corrections change records you have already: hides “Office visit”, 2025-03-04; renames “X-ray” to “X-ray of the hand”.")
+        self.assertEqual(one, "1 of the corrections changes a record you have already: moves 3 entries named “Letter” to Chart activity.")
+        self.assertTrue(more.endswith("“X-ray of the hand”, and 3 more."), more)
+        self.assertEqual((none, unknown), (None, None))
 
     def test_what_the_person_corrected_since_stays(self):
         pid, ids = self.there_before()

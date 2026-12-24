@@ -43371,6 +43371,26 @@ def main():
                   "1 logged dose." in card589 and "undoing the import keeps them" in card589, card589[:600])
             js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
             page.wait_for_function(f"!/^Ready to import/.test({last_card}.textContent)", timeout=10000)
+            # and one whose correction is of a record this profile has and the file hasn't: the review names it before Save
+            had = js("fetch('api/profiles/2/data').then(r => r.json()).then(d => d.events.find(e => e.key && e.title && e.title === e.title.trim() && !/ {2}/.test(e.title) "
+                     "&& e.title.length < 100 && ['visit', 'procedure', 'imaging'].includes(e.k)) || null)")
+            buf589 = io.BytesIO()
+            with zipfile.ZipFile(buf589, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("README.txt", "Sanguity export: fictional\n")
+                z.writestr("data.json", json.dumps({
+                    "events": [{"id": 1, "t": "2026-03-02T09:00:00", "k": "visit", "title": "Fictional check-up 589", "sub": "", "key": "bc589:v1"}],
+                    "details": {}, "labs": [], "costs": [],
+                    "corrections": {"edits": [{"action": "rename", "key": (had or {}).get("key") or "none", "value": {"title": "<b>Renamed</b> 589"},
+                                               "at": 1790000000, "by": "demo"}]}}))
+            cards = js("document.querySelectorAll('.import-job').length")
+            page.set_input_files("#pickFiles", files=[{"name": "sanguity-export.zip", "mimeType": "application/zip", "buffer": buf589.getvalue()}])
+            page.wait_for_function(f"document.querySelectorAll('.import-job').length > {cards} && "
+                                   f"/^(Ready to import|All duplicates|Not imported)/.test({last_card}.textContent)", timeout=30000)
+            line589 = js(f"{last_card}.querySelector('.imp-corrects')?.textContent ?? null")
+            check("an uploaded Sanguity export's review names the record its correction changes, the file's words as text (#589)",
+                  had and line589 == f"1 of the corrections changes a record you have already: renames “{had['title']}” to “<b>Renamed</b> 589”.", [had, line589])
+            js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
+            page.wait_for_function(f"!/^Ready to import/.test({last_card}.textContent)", timeout=10000)
             # (#530) with cycle tracking on, the export again: its review counts the cycle records; turned off under Phone
             # and watch, the review left open in Upload files is read again, as after a save: no cycle tile, and its count
             # drops them (it kept both, and Add saved without them); cancelled, tracking left off as it was. In a tab of its
