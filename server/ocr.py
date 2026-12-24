@@ -57,7 +57,7 @@ PURPOSE = "Text recognition language"   # outside_contacts' purpose
 
 TYPES = ("pdf", "png", "jpg", "jpeg", "gif", "tif", "tiff", "webp", "bmp")
 MAX_PAGES = 100 if config.PHONE else 20   # pages read of one document (a phone reads its own person's alone, as many as a scan may have)
-MAX_SECONDS = 900 if config.PHONE else 300   # time spent on one document (a phone's: over all the times it's read on, and it gives way to all else)
+MAX_SECONDS = 300            # time spent on one document (a phone's: phone_words.SECONDS)
 RUN_TIMEOUT = 120            # one Tesseract run (a page)
 WORDS_SECONDS = 60           # the phone app's `words` stops after these, and says what it had by then
 MAX_BYTES = 200 * config.MB  # a document bigger than this isn't read
@@ -602,7 +602,8 @@ class _NoWords(Exception):
 def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, chars=MAX_CHARS):
     """In the phone app's reader: what a document says, by `words` and `picture_of`, each page sent as soon as it's read, from page
     `first` (from 0): {"page", "of": "pages" as below, "text", "seen": whether it was read off a picture, "whole": False where its words, or
-    the last of them, couldn't be read; True for a page that has none}. Then {"state": "read", "pages": as read() has it,
+    the last of them, couldn't be read; True for a page that has none}, and before the first, of a kind that can have more than one,
+    {"of"} alone, so that's known whatever that page does. Then {"state": "read", "pages": as read() has it,
     "capped"}, or why not as read() says it. phone_words.py puts read()'s answer together, over as many goes as it takes.
     seconds, chars: what's left of the time and the text one document may have. The rules are read()'s: a PDF page with words of
     its own is read from those. A page whose picture isn't a JPEG on its own is drawn. {"state": "off"} from the first page that
@@ -612,6 +613,8 @@ def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, c
     if isinstance(got, dict):
         return got
     count, said, page = got
+    if ext in ("pdf", "tif", "tiff"):
+        send({"of": said})
     capped = None
     for i in range(first, min(count, MAX_PAGES)):
         try:
@@ -922,7 +925,10 @@ _TYPES_SQL = ", ".join("?" * len(TYPES))
 
 
 def recover(db):
-    """At start-up: a document whose reading was begun TRIES times without an end is marked failed, never tried again."""
+    """At start-up: a document whose reading was begun TRIES times without an end is marked failed, never tried again.
+    Not in phone mode: there it's the page that's given up (phone_words.py)."""
+    if config.PHONE:
+        return
     db.execute("UPDATE document_text SET state='failed', why='stopped' WHERE state='reading' AND tries >= ?", (TRIES,))
 
 

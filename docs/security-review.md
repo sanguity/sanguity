@@ -2578,7 +2578,7 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
-  | A document's words | `phone_words._Partly.page`, `_ended`: each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
+  | A document's words | `phone_words._Partly.page`, `_ended`: how many pages there are, once, before the first; each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
@@ -2675,7 +2675,7 @@ plain on purpose (`AtRest`).
   holds nothing up. On an iPhone one long call goes on to its end, unheard, and the next reading starts after 2 s at most. A
   document that ends its reader goes behind the others and is tried again after ten minutes of the app being open, or 20 seconds after
   it's next opened. A page that does so three times is given up and counted as one that couldn't be read, and the next one is read;
-  after three such pages the document is done with, and its page says what isn't all there. One with which the whole app ends is
+  after three such pages, or where the reader never got as far as opening it, the document is done with, and its page says what isn't all there. One with which the whole app ends is
   tried once more, as nobody knows its page the first time. Each time one died, the reader is
   given an empty page of the app's own first (`phone_words._reads_its_own`): the try counts only where it gets through that, so each document's tries
   come to an end whatever the others do, and a fault of the phone uses up none. The pages read of one that was
@@ -2683,7 +2683,7 @@ plain on purpose (`AtRest`).
   pages or ten seconds. They're gone on with only where the document's file still holds what they were read from (its SHA-256 is
   sealed with them), so no document gets another's, whatever was removed, undone or restored in between; anything else there is
   passed over, and it's read from its first page. A search looks in none of it until the whole is read. The memory's go once it's read, or it or its profile is removed, and at a restore
-  and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 900 seconds in all, over all the times it's read on. How many of them
+  and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 900 seconds in all, over all the times it's read on (`phone_words.SECONDS`; a server's 300 stay). How many of them
   couldn't all be read is kept with its words (`document_text.why`) and said on its page and its row, as a number alone. The words are kept sealed as on a server, used to find the
   document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
   which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many

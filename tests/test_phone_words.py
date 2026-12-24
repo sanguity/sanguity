@@ -173,6 +173,19 @@ def by_width(said):
     return lambda picture: said.get(picture.width, "")
 
 
+@contextlib.contextmanager
+def ended():
+    """The app ended, and opened again by its own start (main.lifespan); in between, what the database is made to hold."""
+    mode.client.__exit__(None, None, None)
+    db = dbm.connect()
+    try:
+        yield db
+    finally:
+        db.close()
+        mode.client.__enter__()
+        phone_words.pause()
+
+
 class Forgetful(unittest.TestCase):
     """Each test's documents gone after it: the next test's are the only ones to read."""
     def tearDown(self):
@@ -531,9 +544,8 @@ class Words(Forgetful):
 
         def opened(ends=()):
             """The app opened anew for a minute; ends: those being read as it ended, one after another."""
-            phone_words.stop()
-            phone_words.start()
-            phone_words.pause()
+            with ended():
+                pass
             asked.clear()
             with reading(words):
                 until(idle)
@@ -641,7 +653,7 @@ class Words(Forgetful):
                 docs.update(brought(pid, {f"{title}.pdf": pdfdoc.from_jpegs([(page(n), 0) for n in widths])}))
                 until(lambda: self.open_for(phone_words.AGAIN) or judged() and state(docs[title]) not in ("reading", None))
         self.assertEqual({t: tuple(text(d)[k] for k in ("state", "why", "pages", "read")) for t, d in docs.items()},
-                         {"Last": ("found", "unread:1", 3, 3), "First": ("found", "unread:1", 3, 3), "Alone": ("none", "unread:1", 1, 1), "Wound and it": ("none", "unread:1", 2, 2)})
+                         {"Last": ("found", "unread:1", 3, 3), "First": ("found", "unread:1", 3, 3), "Alone": ("failed", "error", None, None), "Wound and it": ("none", "unread:1", 2, 2)})
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{docs['Alone']}").json()["words_said"],
                          "The words in this document couldn't be read, so search finds it by its title and details only.")
 
@@ -890,7 +902,7 @@ class Words(Forgetful):
                     until(lambda: idle() and said(pid) is None)
                     phone_words.go_on()
                     time.sleep(0.05)
-        self.assertEqual(text(doc), [])
+        self.assertEqual((text(doc)["state"], text(doc)["tries"], text(doc)["body"]), ("reading", 0, None))
         with reading(lambda p: "read at last"):
             until(lambda: state(doc) == "found")
 
@@ -941,15 +953,11 @@ class Ended(Forgetful):
             phone_words.pause()
             go.set()
             until(idle)
-        phone_words.stop()
-        if ends:
-            db = dbm.connect()
-            db.execute("DELETE FROM document_text WHERE doc_id=?", (doc,))
-            for x in left:
-                db.execute(f"INSERT INTO document_text({', '.join(x)}) VALUES({', '.join('?' * len(x))})", tuple(x.values()))
-            db.close()
-        phone_words.start()
-        phone_words.pause()
+        with ended() as db:
+            if ends:
+                db.execute("DELETE FROM document_text WHERE doc_id=?", (doc,))
+                for x in left:
+                    db.execute(f"INSERT INTO document_text({', '.join(x)}) VALUES({', '.join('?' * len(x))})", tuple(x.values()))
         return False
 
     def scan(self, n, first=1001):
@@ -981,7 +989,8 @@ class Ended(Forgetful):
         self.assertEqual((text(doc)["read"], text(doc)["body"].count("the words of page")), (9, 9))
 
     def test_the_time_it_may_take_in_all(self):
-        """Fifteen minutes over all its openings: one that has had less is read on, and one that has had them is done with, its pages kept."""
+        """Fifteen minutes over all its openings, a server's five elsewhere (in its answers too): one that has had less is read on, and one that has had them is done with, its pages kept."""
+        self.assertEqual((ocr.MAX_SECONDS, phone_words.SECONDS), (300, 900))
         for spent, read, capped in ((850, 9, None), (900, 7, "time")):
             with self.subTest(spent):
                 self.pid = new_profile()
@@ -1008,6 +1017,64 @@ class Ended(Forgetful):
         while not self.opening(photo, {1500}):
             self.assertLess(len(self.asked), 4)
         self.assertEqual((len(self.asked), state(photo)), (3, "failed"))
+
+    def test_a_first_page_the_app_ends_with_each_time(self):
+        """How many pages there are is known by then, so the others are read."""
+        doc = brought(self.pid, {"Four.pdf": self.scan(4)})["Four"]
+        while not self.opening(doc, {1001}):
+            self.assertLess(len(self.asked), 6)
+        self.assertEqual((self.asked, text(doc)["state"], text(doc)["read"], text(doc)["why"]), ([1001] * 3 + [1002, 1003, 1004], "found", 4, "unread:1"))
+
+    def test_one_that_ends_it_as_its_opened(self):
+        """Before a page of it is known: done with after three times, whether the reader dies or the whole app ends."""
+        opened, real = [], ocr._handed_pdf
+
+        def dies(*args):
+            opened.append(1)
+            raise RuntimeError("as if it died")
+        with mock.patch.object(ocr, "_handed_pdf", dies):   # weakened: no made-up PDF does this in every version of pypdf
+            doc = brought(self.pid, {"Reader.pdf": self.scan(1)})["Reader"]
+            with reading(lambda picture: ""):
+                until(lambda: Words.open_for(self, phone_words.AGAIN) or state(doc) == "failed")
+        self.assertEqual(len(opened), 3)
+        there, go = threading.Event(), threading.Event()
+        self.addCleanup(go.set)
+
+        def ends(*args):
+            opened.append(1)
+            there.set()
+            go.wait(20)
+            return real(*args)
+        opened.clear()
+        with mock.patch.object(ocr, "_handed_pdf", ends):   # weakened: the same, of the whole app
+            doc = brought(self.pid, {"App.pdf": self.scan(2)})["App"]
+            for n in (1, 2, 3):
+                with reading(lambda picture: ""):
+                    Words.open_for(self, phone_words.SOON)
+                    until(there.is_set)
+                    left = rows("SELECT tries FROM document_text WHERE doc_id=?", doc)[0]["tries"]
+                    phone_words.pause()
+                    go.set()
+                    until(idle)
+                self.assertEqual(left, n)
+                there.clear(), go.clear()
+                with ended() as db:
+                    db.execute("UPDATE document_text SET tries=? WHERE doc_id=?", (left, doc))
+            with reading(lambda picture: ""):
+                Words.open_for(self, phone_words.SOON)
+                until(lambda: state(doc) == "failed")
+        self.assertEqual((len(opened), text(doc)["why"]), (3, "error"))
+
+    def test_a_page_no_opening_is_long_enough_for(self):
+        """It's cut off each time, and holds no other up: the next opening begins with one that had no turn, or whose turn is the longest ago."""
+        docs = brought(self.pid, {"Oldest.jpg": page(1501), "Older.jpg": page(1502), "Slow.jpg": page(1503)})
+        for doc, at, asked in (("Slow", 1503, [1503]), ("Older", 1502, [1502]), ("Oldest", 1501, [1501]), ("Slow", 1503, [1503])):
+            self.asked.clear()
+            self.assertFalse(self.opening(docs[doc], {at}, ends=False))
+            self.assertEqual((self.asked, text(docs[doc])["tries"]), (asked, 0))
+        self.asked.clear()
+        self.assertFalse(self.opening(docs["Slow"], {1503}, ends=False))
+        self.assertEqual((self.asked, state(docs["Older"]), state(docs["Oldest"])), ([1502, 1501, 1503], "found", "found"))
 
     def other_file(self, doc, raw):
         """The document's file is another from here on."""
@@ -1187,9 +1254,8 @@ class GivesWay(Forgetful):
                 elif end == "restore":
                     phone_backup._forget()
                 else:
-                    phone_words.stop()
-                    phone_words.start()
-                    phone_words.pause()
+                    with ended():
+                        pass
                 self.assertEqual(phone_words._partly, {})
 
     def test_forgotten_while_its_read(self):
@@ -1222,7 +1288,7 @@ class GivesWay(Forgetful):
         with reading(self.slow):
             self.being_read()
             phone_words.pause()
-            until(lambda: idle() and text(self.doc) == [])
+            until(lambda: idle() and text(self.doc)["tries"] == 0)
             time.sleep(0.2)
             self.assertEqual((self.slow.asked, said(self.pid)), (1, None))
             phone_words.go_on()
@@ -1243,7 +1309,7 @@ class GivesWay(Forgetful):
             phone_words.stop()
             self.addCleanup(lambda: (phone_words.start(), phone_words.pause()))
             self.assertFalse(thread.is_alive())
-            self.assertEqual(text(self.doc), [])
+            self.assertEqual((text(self.doc)["tries"], text(self.doc)["body"]), (0, None))
 
     def test_undone_while_its_read(self):
         with reading(self.slow):
@@ -1273,6 +1339,19 @@ class Untrusted(Forgetful):
         its.began = time.monotonic()
         its.texts += texts
         return its
+
+    def test_how_many_pages_first(self):
+        """Said once, before the first page of a reading, and it's no page: the tries of the one it's at stay."""
+        its = self.its("a page of before")
+        its.tries = 2
+        self.assertTrue(its.page({"of": 3}))
+        self.assertEqual((its.of, its.texts, its.tries), (3, ["a page of before"], 2))
+        for got in ({"of": 3}, {"of": 4}):
+            with self.assertRaises(ValueError):
+                its.page(got)
+        for of in (0, 1, -1, True, "6", 10**9):
+            with self.subTest(of), self.assertRaises(ValueError):
+                self.its("a page", "and another").page({"of": of})
 
     def test_only_the_next_page(self):
         for got, its in ((self.PAGE, self.its()), ({**self.PAGE, "page": 99, "text": "", "seen": False, "whole": False}, self.its(*[""] * 99)), ({**self.PAGE, "text": "x" * ocr.MAX_CHARS}, self.its())):
