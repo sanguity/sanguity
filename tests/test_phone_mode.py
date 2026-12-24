@@ -78,10 +78,11 @@ class Inside:
 
     def __call__(self, method, path, body=None, headers=None):
         sent, data = [], b"" if body is None else json.dumps(body).encode()
+        path, _, query = path.partition("?")
         heads = {"host": "localhost", "x-sanguity": "1", "content-type": "application/json",
                  "content-length": str(len(data)), **(headers or {})}
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "http", "method": method,
-                 "path": path, "raw_path": path.encode(), "root_path": "", "query_string": b"", "client": None,
+                 "path": path, "raw_path": path.encode(), "root_path": "", "query_string": query.encode(), "client": None,
                  "server": None, "headers": [(k.lower().encode(), v.encode()) for k, v in heads.items()],
                  rp.LISTENER: self.mark}
         parts = [{"type": "http.request", "body": data, "more_body": False}]
@@ -186,7 +187,10 @@ class Routes(unittest.TestCase):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
                          {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
                           ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
-                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password")})
+                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"),
+                          ("GET", "/api/profiles/{pid}/phone/timeline"), ("GET", "/api/profiles/{pid}/phone/records/{event}"),
+                          ("POST", "/api/profiles/{pid}/edits"), ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"),
+                          ("POST", "/api/profiles/{pid}/same"), ("DELETE", "/api/profiles/{pid}/same/{rid}")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 

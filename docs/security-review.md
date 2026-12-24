@@ -2350,8 +2350,8 @@ plain on purpose (`AtRest`).
   a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
   `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
   is refused the same way.
-- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and the six
-  below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
+- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles`, the backup's
+  six and the Timeline's six below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
 - **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
   a setup code waiting or any profile, as a server's install has before its first account (`phone.check_install`, before
@@ -2378,6 +2378,12 @@ plain on purpose (`AtRest`).
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
+- **The Timeline's routes:** two of the phone app's own that only read, `GET /api/profiles/{pid}/phone/timeline` and
+  `/phone/records/{event}` (`phone_timeline.py`), and four of a server's that change what's shown, never what was imported:
+  `POST` and `DELETE` of `/edits` and of `/same`. Each asks for the role on the profile as on a server, finds a record or an
+  edit only in that profile, and has its undo. `/edits` takes a rename, a date and a hide of one record there
+  (`routes_edits.PHONE_EDITS`); any other correction is a 404. An answer holds plain words: a letter's or message's HTML
+  is read for its text (`phone_timeline._read_html`), with no address, picture or script left. A search is logged nowhere.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as

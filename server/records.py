@@ -1214,7 +1214,7 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}, "doc_keys": {},
-             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}}
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}, "made": {}}
     if data is not None:
         from . import doccat
         made, entry["doc_keys"] = {}, data.get(doccat.KEYS) or {}
@@ -1343,6 +1343,19 @@ def page(db, pid):
     revision, which changes whenever they do), or None when the profile has no records (#217)."""
     e = _entry(db, pid)
     return None if not e or e["page"] is None else (e["page"], e["rev"])
+
+
+def made(db, pid, what, stamp, make):
+    """What a reader works out of the records page's data, make(page()'s bytes), kept with the records, so it goes when
+    they change or are forgotten; made again when stamp, all else it depends on, isn't what it was made with. what names
+    it and whose it is. None when the profile has no records."""
+    e = _entry(db, pid)
+    if not e or e["page"] is None:
+        return None
+    hit = e["made"].get(what)
+    if hit is None or hit[0] != stamp:
+        hit = e["made"][what] = (stamp, make(e["page"]))
+    return hit[1]
 
 
 def journal_page(db, pid, watch=False):
