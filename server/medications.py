@@ -45,7 +45,8 @@ How listings become spans, as plainly as the records allow:
   - listings of one strength that one source starts on one day, none of them stopped, each with its own instructions, may
     all be how it's taken (10 units every morning, 22 units at bedtime) or not (one changed, or said twice): the records
     don't say, so each is listed, as two strengths are. Their spans have the same number as "together", and none of
-    them is a "twin" of another
+    them is a "twin" of another. Of two such lists, the newer is the one listed; a newer listing of another source's
+    alone is listed with them, and one of the same source's takes their place
 
 A rename (edits.py) groups a record as it's shown: under its new name's key it joins a medication of that name, or
 leaves one it shared a key with. What hangs on a medication's key goes with it (#954, follow(), in the rename's own
@@ -642,9 +643,11 @@ def _from(x):
 def _together(listings):
     """Marks the listings (_lay_out()'s, each day's same words one already) that may be how one medicine is taken: of one import
     of one source, on one day, of one strength, none stopped, with different instructions (of two in the same words, the
-    one that runs the longest). Each gets the same number."""
-    groups, near = {}, {}
-    for x in listings:
+    one that runs the longest). Each gets the same number; one in two imports' lists is with the newer's, the one with the
+    latest listing."""
+    groups, near, place = {}, {}, {}
+    for i, x in enumerate(listings):
+        place[id(x)] = i
         if not x["dose"] or _stopped(x["status"]) or last_listed(x["status"]):
             continue
         mine = _strengths(x["title"])
@@ -655,7 +658,7 @@ def _together(listings):
             if first is None:
                 known.add(first := mine)
             groups.setdefault((at, id(first)), []).append(x)
-    for n, group in enumerate(groups.values(), 1):
+    for n, group in enumerate(sorted(groups.values(), key=lambda g: place[id(g[-1])], reverse=True), 1):
         each = {}
         for x in sorted((x for x in group if "together" not in x), key=lambda x: x["end"] or _NO_END):
             each[x["dose"].lower()] = x
@@ -751,9 +754,11 @@ def _lay_out(key, g):
          "spans": spans, "changes": changes, "fills": fills, "start": min(starts) if starts else None, "stop": None}
     if spans:
         s = _longest(spans)
-        if till(s) and "together" not in s:   # (another source's words for one of those listed together: by theirs, beside which the others are listed)
-            s = next((x for x in reversed(spans) if "together" in x and (listed_on(x), till(x)) == (listed_on(s), till(s))
-                      and not apart(_strengths(x["title"]), _strengths(s["title"]))), s)
+        if till(s) and s["dose"] and s["sources"] and "together" not in s:   # (another source's words, that day: listed with those it lists together, not for them)
+            pair = next((x for x in reversed(spans) if "together" in x and x["sources"] and not set(x["sources"]) & set(s["sources"])
+                         and till(x) and listed_on(x) == listed_on(s) and not apart(_strengths(x["title"]), _strengths(s["title"]))), None)
+            if pair:
+                s["together"] = pair["together"]
         _known(m, s)
     return m
 
