@@ -681,7 +681,8 @@ transaction, the import's records and documents (they cascade from its `imports`
 another import still uses them, and its watch data. Each import's `watch` is kept as its own sealed file
 (`<profile>/watch/imports/<import id>.json`) and the merged file is rebuilt from those, so undoing one takes away
 exactly the days and workouts it brought. The corrections an uploaded Sanguity export brought go too, but for those
-changed since (`server/brought.py`); the rest of what it put back stays. Anything an importer writes outside its `parse()` result can't be undone:
+changed since (`server/brought.py`). The rest of what it put back stays, a bill too: one that names a document of
+the import holds the undo until its file is taken off it, as any bill does. Anything an importer writes outside its `parse()` result can't be undone:
 don't. Records typed in on the Sources page (`server/routes_manual.py`, origin `manual`) are one import per save, built in
 the same shape as an importer's output and undone the same way, with the uploads that hold their attached files.
 

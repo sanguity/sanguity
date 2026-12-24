@@ -767,6 +767,7 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   `csv_mapper_1383_check`.
 - Undoing an import takes back the corrections, same-result decisions, Costs marks and the like that an uploaded
   Sanguity export brought, on records there before it too, but for one changed or decided again since (`server/brought.py`;
+  how many is logged with the undo, no names;
   `tests/test_import_history.py`). The rest of what an export puts back (journal, doses, reminders, bills) stays, and so do the corrections of one loaded
   with `server.manage import`.
 - An uploaded export's review names the corrections that change records the profile has and the file hasn't, before Save

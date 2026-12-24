@@ -775,10 +775,10 @@ class History(unittest.TestCase):
 
     TABLES = ("edits", "same_results", "cost_marks", "look_marks", "labmaps", "labmap_changes", "csv_maps", "unit_choices")
 
-    def sent(self, pid, data, c=None):
+    def sent(self, pid, data, c=None, files=None):
         """An export's data.json uploaded and saved as the page's Save does, what the profile has already left out."""
         c = c or self.ines
-        up = self.upload(pid, {"data.json": json.dumps(data).encode()})
+        up = self.upload(pid, {"data.json": json.dumps(data).encode(), **(files or {})})
         jid = c.post(f"/api/profiles/{pid}/uploads/{up}/import", json={}, headers=H).json()["id"]
         end = time.time() + 30
         while time.time() < end:
@@ -1027,6 +1027,69 @@ class History(unittest.TestCase):
         self.undo(pid, j["import_id"])
         self.assertEqual({t: self.corrected(pid)[t] for t in self.TABLES}, rows)
         self.assertNotIn("New visit (fictional)", self.titles(pid))
+
+    def letter(self, pid, *edits_, **more):
+        """An export with a new letter, its file, a hide of a record there before, and these edits. -> its import"""
+        new = {"id": 90, "t": "2025-07-01T09:00:00", "k": "letter", "title": "New letter (fictional)", "sub": "", "key": "f:d9"}
+        return self.sent(pid, {**BASE, "events": [new], "labs": [], "details": {"90": {"type": "file", "url": "documents/a/letter.pdf"}},
+                               "corrections": {"edits": [BROUGHT["edits"][0], *edits_]}, **more}, files={"documents/a/letter.pdf": TYPED_PDF})["import_id"]
+
+    MERGE = {"action": "merge", "key": "f:l1", "other": "f:d9", "value": {"was": was("f:l1")}, "at": 1700000003}
+
+    def test_a_merge_an_export_brought_doesnt_hold_its_own_undo(self):
+        """Its letter merged into one there before, which shows its file then: taken back before the undo asks who has it."""
+        pid, _ = self.there_before()
+        before = self.corrected(pid)
+        iid = self.letter(pid, self.MERGE)
+        self.assertNotIn("New letter (fictional)", self.titles(pid), "merged")
+        self.undo(pid, iid)
+        self.assertEqual(self.corrected(pid), before)
+
+    def test_a_merge_the_person_made_holds_the_undo_and_says_the_way_out(self):
+        """The refusal, asked once the corrections are taken back, leaves them; the merge undone, the undo goes through."""
+        pid, ids = self.there_before()
+        before = self.corrected(pid)
+        iid = self.letter(pid)
+        (new,) = [r["id"] for r in self.db.execute("SELECT id FROM events WHERE import_id=?", (iid,))]
+        with dbm.transaction(self.db):
+            edits.add(self.db, pid, self.uids["ines"], "merge", ids["f:l1"], other_id=new)
+        then, kept = self.corrected(pid), self.kept(pid, iid)
+        self.assertEqual(self.undo(pid, iid, status=409)["detail"],
+                         'Its document "Results letter (fictional)" is also shown on a record that came another way, which one of this import '
+                         "was merged into, so this import can't be undone. Undo that merge under All edits first.")
+        self.assertEqual((self.corrected(pid), self.kept(pid, iid)), (then, kept))
+        (mine,) = [e["id"] for e in then["edits"] if e["action"] == "merge"]
+        with dbm.transaction(self.db):
+            edits.remove(self.db, pid, mine)
+        self.undo(pid, iid)
+        self.assertEqual(self.corrected(pid), before)
+
+    def test_a_bill_an_export_brought_with_its_file_holds_the_undo(self):
+        """The bill stays the profile's, as all it typed in on Costs: its file is taken off it first, as for any bill."""
+        pid, _ = self.there_before()
+        iid = self.letter(pid, costBills=[{"service": "2025-07-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file": "f:d9"}])
+        then = self.corrected(pid)
+        self.assertEqual(self.undo(pid, iid, status=409)["detail"], 'Its document "New letter (fictional)" is the file of a bill on Costs, so this '
+                         "import can't be undone. Take the file off that bill on Costs first.")
+        self.assertEqual(self.corrected(pid), then, "the corrections with it")
+        bill = self.ines.get(f"/api/profiles/{pid}/data").json()["oop"]["bills"][0]
+        r = self.ines.put(f"/api/profiles/{pid}/costs/bills/{bill['id']}", headers=H, json={
+            "service": "2025-07-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "drop_file": True, "was": bill["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.undo(pid, iid)
+        self.assertIn("Annual physical (fictional)", self.titles(pid))
+
+    def test_the_undos_log_entry_counts_the_corrections_taken_back(self):
+        """A rule with the entries it moved is one; none said for an import that brought none; no name in it."""
+        pid, _ = self.there_before()
+        j = self.sent(pid, {**BASE, "corrections": BROUGHT})
+        self.undo(pid, j["import_id"])
+        (base,) = [e["id"] for e in self.history(pid)["imports"] if e["state"] == "active"]
+        self.undo(pid, base)
+        last, first = [json.loads(crypto.dec(r["detail"])) for r in self.db.execute(
+            "SELECT detail FROM activity WHERE profile_id=? AND action='undo' ORDER BY id DESC", (pid,))]
+        self.assertEqual((first["corrections"], "corrections" in last), (j["restored"]["corrections"] + 1, False), "and the lab re-filed")
+        self.assertNotIn("fictional)", json.dumps(first))
 
     def test_what_hangs_on_a_medication_a_correction_renamed_goes_back_with_it(self):
         """What was added under the brought name; what was kept by that name before the import stays there."""

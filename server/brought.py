@@ -14,7 +14,7 @@ their undo leaves the corrections as they are.
 """
 import json
 
-from . import crypto, rowprint
+from . import crypto, edits, rowprint
 
 # the tables, each with what the app changes by itself in a row: its columns, and the parts of its sealed value
 TABLES = {"edits": (("target", "target_key", "other", "other_key"), ("was", "holds", "other_holds")),   # (edits.follow_rebuild, follow_result)
@@ -94,18 +94,23 @@ def noted(db, iid):
 
 def take_back(db, pid, iid, rows):
     """In import iid's Undo: delete the rows (noted()'s) that are still as it left them. One a later import still here
-    noted too is that one's: removed by the person since and brought again, under an id given again (a Costs mark's)."""
+    noted too is that one's: removed by the person since and brought again, under an id given again (a Costs mark's).
+    -> how many went, a category rule with the entries it moved as one (as export.restore counts them)."""
     if not rows:
-        return
+        return 0
     later = [noted(db, i)[0] for (i,) in db.execute("SELECT id FROM imports WHERE profile_id=? AND id>? AND origin='upload' AND note IS NOT NULL",
                                                     (pid, iid)).fetchall()]
-    gone = set()
+    gone, rules, moved = [], set(), []
     for t, prints in rows.items():
         for i, p in prints.items():
             r = db.execute(f"SELECT * FROM {t} WHERE id=? AND profile_id=?", (i, pid)).fetchone()
             if r is not None and _print(t, r) == p and not any(x.get(t, {}).get(i) == p for x in later):
                 db.execute(f"DELETE FROM {t} WHERE id=?", (i,))
-                gone.add(t)
+                gone.append(t)
+                if t == "edits" and r["action"] in ("kind", edits.RULE):
+                    batch = json.loads(crypto.dec(r["value"])).get("batch")
+                    rules.add(batch) if r["action"] == edits.RULE else moved.append(batch)
     if gone:
         from . import labmap
         labmap._settled(db, pid)   # the records as charted changed, and a review waiting plans its lab names again
+    return len(gone) - sum(b is not None and b in rules for b in moved)
