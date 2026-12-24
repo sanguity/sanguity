@@ -3355,7 +3355,7 @@ def signin_forgot_check(check, browser, base, cookies):
     check("sign-in: under the password, a forgotten one is asked of whoever set up Sanguity, and that person is given the "
           "reset command; not on an install that signs in only with its provider (#1685)",
           got == {"text": "Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run this on "
-                          "the server, with your username: docker compose exec app python -m server.manage reset-password NAME. Not with Docker "
+                          "the server, in Sanguity's folder, with your username: docker compose exec app python -m server.manage reset-password NAME. Not with Docker "
                           "Compose? See README → Running a command on each kind of install.",   # (owner OK pending)
                   "shown": True, "code": "docker compose exec app python -m server.manage reset-password NAME", "oidc only": False}, got)   # (owner OK pending)
     return errs
@@ -15213,7 +15213,7 @@ def explain_check(check, browser, base, cookies):
             page.emulate_media(color_scheme="light")
             page.wait_for_timeout(200)
         tk_desk_back = js("(() => { const tk = document.getElementById('tlKindsInfo'); return !!tk && tk.nextElementSibling?.id === 'chips' && document.getElementById('qBox').previousElementSibling?.id === 'chips'; })()")
-        check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels (and inside Filters sheet at 390 px), list each place's terms with the Sanguity credit, claim lists Plan paid and Your share, denied claim reads provider-denied note from explanations.json, Escape/close returns focus, and axe finds nothing serious",
+        check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels (and inside Filters sheet at 390 px), list each place's terms with the Sanguity credit, claim lists Paid by insurance and Your share, denied claim reads provider-denied note from explanations.json, Escape/close returns focus, and axe finds nothing serious",
               all(s10_ok.values()) and all(s10_esc.values()) and denied_ok.get("found") and denied_ok.get("hasNote")
               and where10_bad == [] and tk_phone_ok and tk_desk_back and not axe10,
               [s10_ok, s10_esc, denied_ok, where10_bad, tk_phone_ok, tk_desk_back, axe10[:6], want10])
