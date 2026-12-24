@@ -121,17 +121,19 @@ def _hidden(b, clock):
     """what(a lab, a result of it): whether it was hidden by hand with the report it's from. Not where the report of a result decided
     the same still shows it, which the records' own mark (crossmatch.unlisted) doesn't say. None where it may have been: a report
     of its day was, and those that stand have fewer rows of its name and value than the lab has results of it that day. Of
-    those the last are taken to stand where they're flagged, else the first, so none in range covers a flagged one."""
+    those the flagged are taken to stand, the last first, then the others, the first first, so none in range covers a flagged one."""
     days, labs = {crossmatch._day(was.get("t")) for _, was in _corrections(b, "hide")}, b.data.get("labs") or []
     if not days:
         return lambda s, p: False
     rows = functools.cache(lambda: crossmatch._rows(b.data))
     shown = lambda lab, x, imp: len(crossmatch._rows_of(rows(), {**lab, "imp": imp}, x)[0])   # noqa: E731
 
-    def before(lab, x, field, p):
-        """how many of the results like it that day are taken to stand before it"""
-        times = (clock.instant(y[0]) for y in lab[field] if isinstance(y, list) and len(y) > 1 and crossmatch._day(y[0]) == crossmatch._day(x[0]) and y[1] == x[1])
-        return sum(t > p.t if p.flag else t < p.t for t in times if t is not None)
+    def before(lab, x, field, s, p):
+        """how many of the results like it that day are taken to stand before it (like it as rows are told: "<0.5" isn't 0.5, "5.0" is 5)"""
+        like = lambda y: crossmatch._day(y[0]) == crossmatch._day(x[0]) and (y[1] == x[1] if field == "txt" else crossmatch._value(y) == crossmatch._value(x))   # noqa: E731
+        times = [t for y in lab[field] if isinstance(y, list) and len(y) > 1 and like(y) and (t := clock.instant(y[0])) is not None]
+        red = {q.t for q in (*s.points, *s.texts) if q.flag and q.said == p.said}
+        return sum(t in red and t > p.t if p.flag else t in red or t < p.t for t in times)
 
     def what(s, p):
         if isinstance(p, series.Text):
@@ -142,7 +144,7 @@ def _hidden(b, clock):
         if p.hidden:
             return not any(shown(lab, x, other["imp"]) for lab, x, _, same in of for other in same)
         asked = any(crossmatch._day(x[0]) in days for _, x, _, _ in of)
-        return None if asked and all(shown(lab, x, lab.get("imp")) <= before(lab, x, field, p) for lab, x, field, _ in of) else False
+        return None if asked and all(shown(lab, x, lab.get("imp")) <= before(lab, x, field, s, p) for lab, x, field, _ in of) else False
     return what
 
 
@@ -161,9 +163,9 @@ def _from(b, clock, s, draw, end, hidden):
 
 def _against(b, clock, ss, draw, counted):
     """Whether any flagged result stands near the latest draw but those counted: [(a lab, its result)] whose report flags it and
-    says neither way. Near is dated, or with its draw put on a day, from two days before the draw up to today, two days after it, or two
-    days either side of when anything a correction by hand put on the draw's day was taken. All that the list and Labs show are these labs' results,
-    and a draw's reports hold those of one day, as one zone or another has it. So nothing they show as flagged from then on,
+    says neither way. Near is dated, or with its draw put on a day, from two days before the draw up to today, two days after it, or
+    two days either side of a report that a draw of its day lists, or of when anything a correction by hand put there was taken.
+    All that the list and Labs show are these labs' results. So nothing they show as flagged from then on,
     nor any flagged result of the draw's own, is left out, whichever import, copy or day it's told by."""
     nth = lambda day: datetime.date.fromisoformat(day).toordinal()   # noqa: E731
     on, moves = lambda t: None if (t := clock.instant(t)) is None else nth(clock.day(t)), []   # moves: [(the day put on, the day it was taken)]
@@ -173,7 +175,9 @@ def _against(b, clock, ss, draw, counted):
         to, came = (value, [was]) if e["action"] == "date" else (was, [other, known])
         moves += [(on(to.get("t")), day) for x in came if (day := on(x.get("t"))) is not None]
     first = nth(clock.day(draw))
-    days = {first}
+    listed = [i for e in b.events.values() if e.get("k") == "lab" and on(e.get("t")) == first
+              for i in _list(((b.data.get("details") or {}).get(str(e["id"])) or {}).get("ids")) if isinstance(i, int)]
+    days = {first, *(day for i in listed if (day := on(b.events.get(i, {}).get("t"))) is not None)}
     while more := {day for to, day in moves if to in days} - days:   # (one put on a day that was itself put there)
         days |= more
     near = lambda day: first <= day <= b.today.toordinal() or any(abs(day - d) <= NEAR for d in days)   # noqa: E731
@@ -184,7 +188,8 @@ def _against(b, clock, ss, draw, counted):
 
 def _counted_by(r):
     """The flagged result a lab's row counts by, or None."""
-    return next((p for p in (*r.last, r.words) if p and _reds(r) and phone_labs._red(p) == _reds(r)), None)
+    red = lambda p: min(phone_labs._red(p), 1) if isinstance(p, series.Text) else phone_labs._red(p)   # noqa: E731  (words count as 1, High or not)
+    return next((p for p in (*r.last, r.words) if p and _reds(r) and red(p) == _reds(r)), None)
 
 
 def _finding(b, clock, rows, draw, against):

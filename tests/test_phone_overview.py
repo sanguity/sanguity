@@ -680,6 +680,64 @@ class Headline(Same):
             got = ask(pid)
             self.assertEqual((plain(got["headline"]), [r["said"] for r in got["outside"]]), ("1 of 1 results from the Nov 19 draw is outside its reference range", ["High on Nov 19, 2026"]))
 
+    def day_of(self, *draws):
+        """A profile of these draws, one import: [(when, [(a lab, its value, its report's flag, its range or None, when it was taken where
+        that's not the draw's time)])]; a value that isn't a number is words."""
+        events, details, labs = [], {}, {}
+        for t, rows in draws:
+            first = len(events) + 1
+            events.append({"id": first, "t": t, "k": "lab", "title": "Labs"})
+            details[str(first)] = {"type": "labday", "ids": [*range(first + 1, first + 1 + len(rows))]}
+            for i, (name, v, flag, rng, *when) in enumerate(rows, first + 1):
+                at_, number = when[0] if when else t, re.fullmatch(r"<?([\d.]+)", v)
+                events.append({"id": i, "t": at_, "k": "labitem", "title": name})
+                details[str(i)] = {"type": "result", "rows": [[name, v, "mg/L" if number else "", "1-9" if rng else "", flag]]}
+                pts, txt = labs.setdefault(name, ([], []))
+                pts.append([at_, float(number[1]), *(rng or (None, None)), flag, v]) if number else txt.append([at_, v])
+        return profile("Day", {"events": events, "details": details, "labs": [lab(name, "mg/L", sorted(p, key=lambda x: x[0]), txt=sorted(x)) for name, (p, x) in labs.items()]})
+
+    def test_words_flagged_high_are_named(self):
+        """"Positive" its report flags H, passed over on Labs by a number of a draw that was hidden: counted as flagged, and in the list."""
+        am, pm, rng = "2026-11-19T08:00:00", "2026-11-19T17:00:00", (1, 9)
+        for flag, said in (("H", "High"), ("L", "Low"), ("A", "Flagged")):
+            for iron, head, listed in (("6", "Nothing from the Nov 19 draw is outside its reference range; 1 is flagged on its report", []),
+                                       ("12", "1 of 1 results from the Nov 19 draw is outside its reference range; 1 is flagged on its report", [("Iron", "12", "High on Nov 19, 2026")])):
+                with self.subTest(flag=flag, iron=iron):
+                    pid = self.day_of((am, [("Zinc", "Positive", flag, None), ("Iron", iron, "", rng)]), (pm, [("Zinc", "4", "", rng)]))
+                    self.edited(pid, pm, "hide")
+                    seen_as()
+                    got = ask(pid)
+                    self.assertEqual(plain(got["headline"]), head)
+                    self.assertEqual(sorted((x["name"], x["value"]["said"], x["said"]) for x in got["outside"]), sorted([*listed, ("Zinc", "Positive", f"{said} on Nov 19, 2026")]))
+
+    def test_a_like_result_hidden_that_day(self):
+        """What stands isn't taken for the hidden one: "<0.5" isn't 0.5; of two of one value the flagged one stands; "5.0" is 5, as the
+        report's rows are told, so it can't be told which of the two was hidden, and the 12 between them counts."""
+        am, noon, pm, rng = "2026-11-19T08:00:00", "2026-11-19T12:30:00", "2026-11-19T17:00:00", (1, 9)
+        seen_as()
+        pid = self.day_of((am, [("Zinc", "0.5", "L", rng), ("Iron", "12", "", rng)]), (pm, [("Zinc", "<0.5", "", rng)]))
+        self.edited(pid, pm, "hide")
+        # (the list has the hidden "<0.5", as Labs does, and not the 0.5 the draw's sentence would count, so it's Labs' sentence)
+        got = ask(pid)
+        self.assertEqual((plain(got["headline"]), sorted(x["value"]["said"] for x in got["outside"])), ("2 of 2 labs are outside their reference range at their latest results", ["12", "<0.5"]))
+        for flagged, other in ((am, pm), (pm, am)):
+            pid = self.day_of(*sorted([(flagged, [("Zinc", "12", "", rng), ("Iron", "12", "", rng)]), (other, [("Zinc", "12", "", None)])]))
+            self.edited(pid, other, "hide")
+            self.assertEqual(plain(ask(pid)["headline"]), "2 of 2 results from the Nov 19 draw are outside their reference range", (flagged, other))
+        pid = self.day_of((am, [("Zinc", "5", "", rng)]), (noon, [("Zinc", "12", "", rng)]), (pm, [("Zinc", "5.0", "", rng)]))
+        self.edited(pid, pm, "hide")
+        self.assertEqual(plain(ask(pid)["headline"]), "1 of 1 results from the Nov 19 draw is outside its reference range")
+
+    def test_a_report_dated_far_from_its_draw(self):
+        """The draw lists a High of Nov 16, 23:59: more than two days off, but its own, so it isn't said that it has nothing outside."""
+        far, am, rng = "2026-11-16T23:59:00", "2026-11-19T08:00:00", (1, 9)
+        for later, head, listed in (([], "1 of 2 labs is outside its reference range at its latest result", ["Zinc"]),
+                                    ([("Zinc", "5", "", rng)], "None of the 2 labs is outside its reference range at its latest result", [])):
+            pid = self.day_of((am, [("Zinc", "12", "H", rng, far), ("Iron", "6", "", rng), *later]))
+            seen_as()
+            got = ask(pid)
+            self.assertEqual((plain(got["headline"]), [x["name"] for x in got["outside"]]), (head, listed))
+
     def test_a_hidden_report_of_no_draw(self):
         """Zinc's report is listed by no draw: hidden, it's still Labs', so its sentence says it."""
         t = "2026-11-19T08:00:00"
@@ -845,7 +903,7 @@ class Headline(Same):
 class Walk(Same):
     """The two rules of phone_overview's own words, over random records: whatever was corrected, linked, brought by several imports or
     crosses midnight."""
-    VALUES = [("5", ""), ("4", ""), ("6", ""), ("5", ""), ("12", ""), ("12", "H"), ("0.5", "L"), ("5", "A"), ("<5", ""), ("Seen", "A"), ("See note", ""), ("None", "")]
+    VALUES = [("5", ""), ("4", ""), ("6", ""), ("5", ""), ("12", ""), ("12", "H"), ("0.5", "L"), ("5", "A"), ("<5", ""), ("Seen", "A"), ("Seen", "H"), ("Seen", "L"), ("See note", ""), ("None", "")]
 
     def records(self, r):
         """A profile of one to four draws, each a lab event that lists a report for each result, in one import or one each."""
