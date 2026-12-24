@@ -1136,8 +1136,8 @@ class Notify(unittest.TestCase):
         med_reminders.add(db, pid, {"id": self.uid["kim"], "username": "kim"}, r, active=True)
         self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 2)
         real = notify._dose_times
-        with mock.patch.object(notify, "_dose_times", side_effect=lambda db, p, *a: 1 / 0 if p == self.pid else real(db, p, *a)), \
-                self.assertLogs(notify.log, "ERROR") as said:   # weakened: stands in for records that can't be worked out; the other profile's dose is what's tested
+        broken = mock.patch.object(notify, "_dose_times", side_effect=lambda db, p, *a: 1 / 0 if p == self.pid else real(db, p, *a))   # weakened: stands in for records that can't be worked out; the other profile's dose is what's tested
+        with broken, self.assertLogs(notify.log, "ERROR") as said:
             self.assertEqual(notify.due_doses(db, now=self.at("20:01")), 1)
         self.assertIn("ZeroDivisionError", said.output[0])
         self.assertNotIn("Laterol", str(said.output))
