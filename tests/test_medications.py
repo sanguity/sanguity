@@ -1596,6 +1596,33 @@ class InTheRecords(unittest.TestCase):
                 e = supply.count(m(*f), [line], [], first, {"remind": True, "counts": [{"day": iso(-25), "amount": 20, "unit": "tablet"}]})
                 self.assertEqual((e["basis"], bool(e.get("waits"))), ("count", want))
 
+    def test_a_supply_reminder_of_a_strength_stopped_by_its_own_record(self):
+        """A fill's strength stopped since by its own record, dated before the fill: its count waits. With no end there, or
+        one to come, nobody can tell it stopped after the fill, which is said; not once the schedule is set since."""
+        from server import clock, med_reminders, supply
+        first = clock.today()
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        one = lambda t, mg, status, end=None, w="tablet": med(f"r{t}-{mg}{w}", iso(t), f"Fictorin {mg} mg {w}", instructions=f"{mg} daily", status=status, **({} if end is None else {"end": iso(end)}))   # noqa: E731
+        five, held, unsure, goes = one(-300, 5, "Active"), (True, False), (True, True), (False, False)
+        line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS), "from": iso(-90), "until": None, "asneeded": False}
+        for name, rows, title, want in (
+                ("no end", [five, one(-60, 10, "Stopped")], "10MG", unsure),
+                ("from two sources", [five, one(-60, 10, "Stopped"), one(-60, 10, "Stopped", w="tab")], "10MG", unsure),
+                ("an end since the fill", [five, one(-60, 10, "Stopped", -10)], "10MG", held),
+                ("an end before it", [five, one(-60, 10, "Stopped", -30)], "10MG", goes),
+                ("an end to come", [five, one(-60, 10, "Stopped", 10)], "10MG", unsure),
+                ("stopped by a record of its own", [five, one(-60, 10, "Active"), one(-30, 10, "Stopped")], "10MG", goes),
+                ("the strength taken still", [five, one(-60, 10, "Stopped")], "5MG", goes),
+                ("no strength said", [five, one(-60, 10, "Stopped")], "TAB", goes),
+                ("beside another stopped before", [five, one(-60, 20, "Stopped", -10), one(-30, 10, "Stopped")], "20MG", held),
+                ("the same, with no end", [five, one(-60, 20, "Stopped"), one(-30, 10, "Stopped")], "20MG", unsure)):
+            (m,) = medications.history(records_of(*rows, rx=[fill("f", iso(-20), "FICTORIN " + title, sub="25-day supply")]))
+            for how, line_, then in (("set before", line, want), ("set since", med_reminders.turned_on(line, m, iso(0)), goes), ("none", None, want)):
+                with self.subTest(name, how=how):
+                    e = supply.count(m, [line_] if line_ else [], [], first, {"remind": True})
+                    self.assertEqual((e["end"], (bool(e.get("waits")), bool(e.get("unsure")))), (iso(5), then))
+                    self.assertEqual(supply.remind_day(e, first), None if then[0] else first)
+
     def test_a_schedule_after_stopped_taking_and_started_again(self):
         """Turned on after one strength stopped, then Stopped taking, Started again, paused and resumed: a later record's stop ends it;
         one known when it was resumed doesn't."""
