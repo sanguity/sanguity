@@ -66,9 +66,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # shards 1-3 about 10-16 minutes each; shard 4 the performance budgets, about 10-17 on a full run
+    timeout-minutes: 25   # shards 1-3 about 17-21 minutes each; shard 4 the performance budgets, about 10-17 on a full run
     # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
-    # connected sources and the import preview, 2 the importers, the slower import tests and off-site backups, 3 the
+    # connected sources, the import preview and an export loaded elsewhere, 2 the importers, the slower import tests and off-site backups, 3 the
     # rest, 4 on a full run the performance budgets (in shard 1 they took it past its 20 minutes; on other runs shard 4
     # only sets up). A step with no `if:` runs in every shard, so one added without it is run (four times), never left out.
     strategy:
@@ -338,7 +338,7 @@ jobs:
         run: python tests/test_journal.py
 
       - name: "Export everything loaded elsewhere (#589; corrections, same-result decisions, the journal and its photos, doses and reminders back and undoable, by the command line and by upload; the activity log only in an owner's)"
-        if: matrix.shard == 3
+        if: matrix.shard == 1
         run: python tests/test_export.py
 
       - name: "Export as FHIR (#205; the same records read back over the demo and every FHIR fixture, valid against the FHIR R4 schema, stable ids, parts and cycle records as ticked)"
@@ -488,7 +488,7 @@ jobs:
         run: python tests/test_app_test_accounts.py
 
       - name: A new spelling or code in lab-aliases.json (a remembered choice still applied, a file uploaded again still all here)
-        if: matrix.shard == 3
+        if: matrix.shard == 1
         run: python tests/test_lab_aliases_change.py
 
       - name: Settings (every key round-trips, defaults and precedence, roles by scope, reset, settings.json moved in once, export, encryption)
