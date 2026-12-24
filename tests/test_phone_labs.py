@@ -605,11 +605,18 @@ class Labs(Same):
                 ("flagged 08, unjudged 10, in 18", "in 18", "flagged 08", f"{NONE}; {UNJUDGED}"),
                 ("high 08, in 10, unjudged 18", "in 10", "high 08", f"{NOT_LATEST}; {UNJUDGED}"),
                 ("high 08, flagged 10, in 18, unjudged 08", "in 18", "flagged 10", f"{NOT_LATEST}; {UNJUDGED}"),
-                ("high 08, in 10, plain 18", "in 10", "high 08", f"{FINE}."),
+                ("high 08, in 10, plain 18", "in 10", "high 08", f"{FINE} with a range."),
+                ("high 08, in 10, bare 18", "in 10", "high 08", f"{FINE} with a range."),
+                ("high 08, in 10, bare 18, unjudged 18", "in 10", "high 08", f"{NOT_LATEST.replace('number', 'number with a range')}; {UNJUDGED}"),
+                # what's beside a flagged one is what would lead without it: a flagged number or flagged words, though others are later by time
+                ("high 08, in, flagged 10", "flagged 10", "high 08", f"{MARKED}."), ("high 08, bare 09, flagged 10", "flagged 10", "high 08", f"{MARKED}."),
+                ("high 08, in 09, flagged 10", "flagged 10", "in 09", f"{MARKED}."), ("flagged 08, unjudged 10, high 18", "high 18", "flagged 08", f"{MARKED}; {UNJUDGED}"),
+                ("high 08, flagged 08, unjudged 18", "high 08", "flagged 08", f"{MARKED} with a range; {UNJUDGED}"),
+                ("high 08, flagged 08, plain 18", "high 08", "flagged 08", f"{MARKED} with a range."),
                 ("flagged 08, unjudged 10, unjudged 18", "flagged 08", "unjudged 18", f"{MARKED} that can be judged; {UNJUDGED}"),
                 # two numbers: one with its day alone, or no range, isn't known to be later or within it
                 ("high 08, in", "high 08", "in", f"{HIGH}."), ("high, in 18", "high", "in 18", f"{HIGH}."), ("high 08, in 18", "in 18", "high 08", f"{FINE}."),
-                ("low 08, bare 18", "low 08", "bare 18", f"{HIGH} with a range."), ("high 08, low 10, in", "low 10", "in", f"{HIGH}."),
+                ("low 08, bare 18", "low 08", "bare 18", f"{HIGH} with a range."), ("high 08, low 10, in", "low 10", "high 08", f"{HIGH}."),
                 # midnight is a day alone too, as some sources write it
                 ("high 00, in 08", "high 00", "in 08", f"{HIGH}."), ("flagged 00, in 08", "flagged 00", "in 08", f"{MARKED}."), ("in 00, plain 08", "in 00", "plain 08", f"{FINE}."),
                 ("high 00, unjudged 08", "high 00", "unjudged 08", f"{HIGH}; {UNJUDGED}"), ("high 08, in 00", "high 08", "in 00", f"{HIGH}."),
@@ -642,19 +649,24 @@ class Labs(Same):
             # the page goes by the time alone, a day alone at its noon, and lists a lab's number and flagged words not before it
             "high 08, in": (["5.00"], f"{FINE}."), "high, in 18": (["5.18"], f"{FINE}."), "high 08, low 10, in": (["5.00"], f"{FINE}."), "low 08, bare 18": (["6.18"], f"{FINE}."),
             "high 00, in 08": (["5.08"], f"{FINE}."), "flagged 00, in 08": (["5.08"], f"{FINE}."), "flagged 08, bare 18": (["6.18"], f"{FINE}."),
+            "high 08, in, flagged 10": (["5.00"], f"{FINE}."), "high 08, bare 09, flagged 10": (["6.09", "Detected 10"], f"{MARKED}."),
+            "high 08, in 10, bare 18": (["6.18"], f"{FINE}."), "high 08, in 10, bare 18, unjudged 18": (["6.18"], f"{NONE}; {UNJUDGED}"),
             "flagged 08, unjudged 10, unjudged 18": (["Hemolyzed 18"], f"{NONE}; {UNJUDGED}"), "in 08 -1, flagged 08, unjudged 10": (["5.081"], f"{NONE}; {UNJUDGED}"),
             "high 08 -1, in -1, plain 08": (["5.001"], f"{FINE}."),
             # it says nothing of the words where they're before the number, or before others
             "flagged 08, unjudged 10, in 18": (["5.18"], f"{FINE}."), "in 18, unjudged 08": (["5.18"], f"{FINE}."), "high 18, unjudged 08": (["15.18"], f"{HIGH}."),
             "bare 18, unjudged 08": (["6.18"], f"{FINE}."), "plain 18, unjudged 08": (["Negative 18"], f"{FINE}."), "flagged 08, high 18": (["15.18"], f"{HIGH}."),
+            "flagged 08, unjudged 10, high 18": (["15.18"], f"{HIGH}."),
             # nor that words beside a High number are flagged
             "high 08, flagged 08": (["15.08", "Detected 8"], f"{HIGH}."),
+            "high 08, flagged 08, unjudged 18": (["15.08"], f"{HIGH}; {UNJUDGED}"), "high 08, flagged 08, plain 18": (["15.08"], f"{HIGH}."),
             # its sentence doesn't tell of a High number earlier that day
             "high 08, in 10, unjudged 18": (["5.10"], f"{NONE}; {UNJUDGED}"), "high 08, flagged 10, in 18, unjudged 08": (["5.18"], f"{FINE}."),
             # and calls a number its latest result though words or a later day's are known
             "high 08, unjudged 18": (["15.08"], f"{HIGH}; {UNJUDGED}"), "high 08, plain 18": (["15.08"], f"{HIGH}."),
+            "high 08, in 10, plain 18": (["5.10"], f"{FINE}."),
             "high 08 -1, plain 08": (["15.081"], f"{HIGH}."), "high 08 -1, unjudged 08": (["15.081"], f"{HIGH}; {UNJUDGED}")},
-            word_for_word=("high 08, in 10, plain 18", "in 00, plain 08", "high 08, in 00"))
+            word_for_word=("in 00, plain 08", "high 08, in 00"))
         # flagged words beside a flagged number have a row, beside one in range none, as that lab isn't counted
         self.assertEqual([[r["value"]["said"] for r in rows(labs(pids[x], show))] for x in ("high 08, flagged 08", "flagged 08, high 18", "flagged 08, in 10, unjudged 18")
                           for show in ("all", "outside")], [["15.08", "Detected 8"]] * 2 + [["15.18", "Detected 8"]] * 2 + [["5.10"], []])
@@ -665,6 +677,14 @@ class Labs(Same):
         self.assertEqual(labs(days("Mixed", both))["said"], "No lab's latest number with a range is outside its reference range; A: given in words, not judged here. 1 more has no reference range.")
         pid = profile("No range", [lab(name, "mg/L", [["2026-05-09T08:00:00", 5, None, None, "H", "5"]], txt=[["2026-05-10T08:00:00", "Hemolyzed"]])])
         self.assertEqual(labs(pid)["said"], f"{HIGH} in numbers; {UNJUDGED}")
+        # what's later on the flagged number's own day counts as well: another number, or a bound with a range
+        for first, later in ((["2026-05-09T08:00:00", 5, None, None, "H", "5"], ["2026-05-09T18:00:00", 6, None, None, "", "6"]),
+                             (["2026-05-09T08:00:00", 15, 3, 10, "", "15"], ["2026-05-09T18:00:00", 8, 3, 10, "", "<8"])):
+            pid = profile("Its own day", [lab(name, "mg/L", [first, later], txt=[["2026-05-10T08:00:00", "Hemolyzed"]])])
+            self.assertEqual(labs(pid)["said"], f"{HIGH} that can be judged; {UNJUDGED}")
+        # of several labs, those in range at a result that isn't their latest
+        self.assertEqual(labs(days("Mixed", {"A": "in 08", "B": "high 08, in 10, bare 18"}))["said"],
+                         "None of the 2 labs is outside its reference range at its latest result or its latest with a range.")
         # a bound that may lie past the range isn't known to be within it
         for said, value, leads in (("<8", 8, False), ("<=8", 8, False), (">4", 4, False), ("less than 8", 8, False), ("⩽8", 8, False), ("8", 8, True), ("8,0", 8, True), ("0,008E3", 8, True)):
             pid = profile("Bound", [lab(name, "mg/L", [["2026-05-10T08:00:00", 15, 3, 10, "", "15"], ["2026-05-10T18:00:00", value, 3, 10, "", said]])])
@@ -687,7 +707,9 @@ class Labs(Same):
                 # the latest of the day before, where the one before may not be so
                 ("in 08 -1, high 08, in", None, ("↑ 9.999", "2026-05-09")), ("in 08 -1, high, in 08", None, ("↑ 9.919", "2026-05-09")),
                 ("in 08 -1, high 00, in 08", None, ("↑ 9.919", "2026-05-09")), ("in 08 -1, in 10, high 18", None, ("↑ 10.08", "2026-05-10")),
-                ("in 08 -1, high 08", None, ("↑ 9.999", "2026-05-09"))):
+                ("in 08 -1, high 08", None, ("↑ 9.999", "2026-05-09")),
+                # and of an earlier day, what led it
+                ("high 08 -1, in -1, in 08", None, ("↓ 10.001", "2026-05-09")), ("high 08 -1, in 10 -1, in 08", None, ("↓ 0.021", "2026-05-09"))):
             with self.subTest(results):
                 pid = days("Order", {"Virus": results})
                 page = one(pid, ready(pid)[0].key)
@@ -743,7 +765,8 @@ class Labs(Same):
 
         def besides(day, lead):
             red, rest = [x for x in day if flagged(x)], [x for x in day if x != lead]
-            return latest((red if not flagged(lead) else []) or [x for x in rest if words(x) != words(lead)] or rest) if rest else {None}
+            others = [x for x in rest if words(x) != words(lead)] or rest
+            return {None} if not rest else leads(others) if flagged(lead) else latest(red or others)
         zone = mock.patch.object(series, "_machine", return_value=series._machine())   # (its own answer, asked once and not for each of the labs)
         zone.start()
         self.addCleanup(zone.stop)
@@ -770,6 +793,13 @@ class Labs(Same):
                 self.assertEqual(shown[-1 if words(lead) else 0], value, day)
                 self.assertEqual(any(v["flag"] and not v["unit"] for v in shown), flagged(lead) and (words(lead) or beside in map(said_of, filter(words, filter(flagged, day)))), day)
                 self.assertEqual(s.name in red, flagged(lead), day)
+                # whatever the rule: no flagged number and no flagged words are missing from both Labs and the page's top, but for a number in range known to be
+                # later than them there. Of several flagged numbers, or several flagged words, one may stand for the rest, the lab counted as outside
+                there = {v["said"] for x in (page, page["beside"], *listed[s.name]) if x for v in (x["value"], *x["also"])}
+                stands = [x for x in day if said_of(x) in there]
+                for x in filter(flagged, day):
+                    self.assertTrue(x in stands or any(y.startswith("in") and later(y, [x]) for y in stands)
+                                    or s.name in red and any(flagged(y) and words(y) == words(x) for y in stands), (day, x, there))
 
     def test_dated_ahead(self):
         """After today in the person's zone: never the latest nor what a change is from, but kept, and marked."""
