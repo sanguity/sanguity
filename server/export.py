@@ -831,7 +831,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
         return True
 
     # (#954) as a person's rename of a medication does: what hangs on it by its key follows it
-    meds = medications.of_records(db, pid) if any(e[0] == "rename" for _, e in got["edits"]) else None
+    meds = medications.whole(db, pid)[0] if any(e[0] == "rename" for _, e in got["edits"]) else None
     last = db.execute("SELECT IFNULL(MAX(id), 0) FROM edits").fetchone()[0]
     for x, (action, key, other, value, moved) in got["edits"]:
         if action == "rename":   # (what it took along there: rows of the other install)
@@ -1096,13 +1096,14 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
 
 
 def _follow(db, pid, meds, last):
-    """What hung on the medications that corrections put back since (ids after last) rename (meds: medications.of_records before
-    them) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
+    """What hung on the medications that corrections put back since (ids after last) rename (meds: medications.whole's before
+    them, the hidden ones too) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
     takes back what it took along."""
-    moved = medications.follow(db, pid, meds)
+    after, fixes, _ = medications.whole(db, pid)
+    moved = medications.follow(db, pid, meds, after=after)
     if not moved:
         return
-    by = {i: x["id"] for x in (records.assemble(db, pid) or {}).get("edits") or [] if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
+    by = {i: x["id"] for x in fixes if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
     for m in meds:
         if (eid := by.get(medications._newest(m))) is not None:
             edits.moved(db, pid, eid, {k: own for k, xs in moved.items()

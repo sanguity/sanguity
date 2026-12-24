@@ -220,8 +220,8 @@ class Undo(adding.Adding):
     def dosed(self, pid, name, day=NEW):
         """A dose logged by hand of the medication of that name."""
         with mode.database() as db, dbm.transaction(db):
-            return db.execute("INSERT INTO med_doses(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)",
-                              (pid, records._enc({"med": medications.med_key(name), "name": name, "t": f"{day}T08:00", "status": "taken"}))).lastrowid
+            return db.execute("INSERT INTO med_doses(profile_id, body, created_name, created) VALUES(?, ?, 'me', ?)",
+                              (pid, records._enc({"med": medications.med_key(name), "name": name, "t": f"{day}T08:00", "status": "taken"}), dbm.now())).lastrowid
 
     def rename(self, pid, name, title):
         """The person's own rename of the newest listing of the medication of that name. -> the correction's id"""
@@ -705,16 +705,84 @@ class Medications(Undo):
         self.assertIsNone(self.undo(pid, two))
         self.assertEqual(rows_of(pid, "med_reminders"), {})
 
+    def test_set_on_a_name_a_hidden_medication_has(self):
+        """An import gives another that name: what's set since goes with the one it was set on, and what hung on the hidden one stays."""
+        for hidden_after in (False, True):
+            with self.subTest(hidden_after=hidden_after):
+                pid, other = new_profile(), record(4, "Otheramide 5 mg", NEW, "med")
+                self.added(pid, an_export([self.WAS, other]))
+                old = self.dosed(pid, "Otheramide")
+                if not hidden_after:
+                    self.hide(pid, "Otheramide 5 mg")
+                iid = self.added(pid, an_export(corrections=self.NAMED))
+                self.scheduled(pid, self.medications(pid)[0]["key"])
+                new, n = self.dosed(pid, "Otheramide"), self.reminders(pid)
+                self.assertGreater(n, 0)
+                if hidden_after:   # (set while both were seen as one: whose it is can't be told)
+                    with mode.database() as db:
+                        i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == "f:4")
+                    self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}).status_code, 201)
+                    with mode.database() as db, dbm.transaction(db):
+                        db.execute("UPDATE edits SET at=at+60 WHERE profile_id=? AND action='hide'", (pid,))
+                then = self.told(pid, iid)
+                said = self.undo(pid, iid)
+                self.assertEqual(self.hangs(pid)["med_reminders"], ["fictionamide"])
+                self.assertEqual({i: json.loads(r["body"])["med"] for i, r in rows_of(pid, "med_doses").items()}, {old: "otheramide", new: "fictionamide"})
+                if hidden_after:
+                    self.assertIn("will be paused until", then[0])
+                    self.assertIn("is paused until", said)
+                    self.assertEqual(self.reminders(pid), 0)
+                else:
+                    self.assertEqual((then, said, self.reminders(pid)), ((None, None), None, n))
+
+    def test_an_export_renames_a_hidden_medication(self):
+        """What hangs on it goes along, there as it's shown again, and back at Undo; not to one that's shown, where it would remind."""
+        for shown in (False, True):
+            with self.subTest(shown=shown):
+                pid = new_profile()
+                n = self.mine(pid)
+                if shown:
+                    self.added(pid, an_export([record(4, "Otheramide 5 mg", NEW, "med")]))
+                hidden = self.hide(pid, "Fictionamide 5 mg")
+                self.assertEqual(self.reminders(pid), 0)
+                iid = self.added(pid, an_export(corrections=self.NAMED))
+                self.assertEqual((self.hangs(pid), self.reminders(pid)), (self.THEN if shown else self.NOW, 0))
+                if not shown:
+                    for i in hidden:
+                        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{i}").status_code, 200)
+                    self.assertEqual(([m["name"] for m in self.medications(pid)], self.reminders(pid)), (["Otheramide 5 mg"], n))
+                self.assertIsNone(self.undo(pid, iid))
+                self.assertEqual(self.hangs(pid), self.THEN)
+
+    def test_one_listing_of_two_hidden(self):
+        """The one that's shown says where what hangs on it goes, though the hidden one is newer."""
+        pid, newer = new_profile(), record(2, "Fictionamide 5 mg", NEW, "med")
+        n = self.mine(pid)
+        self.added(pid, an_export([newer]))
+        with mode.database() as db:
+            i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == "f:2")
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}).status_code, 201)
+        iid = self.added(pid, an_export(corrections=self.NAMED))
+        self.assertEqual((self.hangs(pid), self.reminders(pid)), (self.NOW, n))
+        self.dosed(pid, "Otheramide")
+        self.assertIsNone(self.undo(pid, iid))
+        self.assertEqual((self.hangs(pid)["med_doses"], self.reminders(pid)), (["fictionamide"] * 2, n))
+
     def test_the_copy_for_the_save_sheet_goes(self):
-        """The document it's of may have gone with the import."""
+        """With its document, and not with another import."""
         from server import phone_documents
-        pid = new_profile()
-        iid = self.added(pid, an_export([record(9, "Office visit")]))
-        kept, was = [], phone_documents.done
-        self.addCleanup(setattr, phone_documents, "done", was)
-        phone_documents.done = lambda *a: kept.append(a) or was(*a)
-        self.undo(pid, iid)
-        self.assertEqual(kept, [(pid,)])
+        pid, visit = new_profile(), record(9, "Office visit")
+        with_file = an_export([record(1, "A letter", k="doc")], {"1": {"type": "file", "url": "documents/a.pdf"}}, files={"documents/a.pdf": PDF})
+        kept, other = self.added(pid, with_file), self.added(pid, an_export([visit]))
+        doc = inside("GET", f"/api/profiles/{pid}/phone/documents").json()["rows"][0]["id"]
+        r = inside("POST", f"/api/profiles/{pid}/phone/documents/{doc}/copy")
+        self.assertEqual(r.status_code, 200, r.body)
+        folder = phone_documents._folder()
+        self.assertEqual(len(os.listdir(folder)), 1)
+        self.undo(pid, other)
+        self.assertEqual(len(os.listdir(folder)), 1, "its document is still listed")
+        self.undo(pid, kept)
+        self.assertFalse(os.path.exists(folder))
 
     def test_a_name_only_the_import_gives_is_said_to_go_with_it(self):
         """A medication here takes the name of a newer one the import brought: what's set on it since is that one's."""

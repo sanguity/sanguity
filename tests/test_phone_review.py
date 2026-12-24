@@ -752,7 +752,7 @@ class Python(unittest.TestCase):
         pid = new_profile()
         r = review(pid, added(pid, {"a.csv": HEAD + "2025-03-14," + "x" * 140_000 + ",12,ng/mL,\n"}))
         self.assertEqual((r["state"], r["said"]), ("failed", "“a.csv” couldn't be read as a spreadsheet near line 2. Nothing was saved."))
-        with mock.patch.object(csv_labs, "parse", lambda *a, **k: int("a name of the file's")):
+        with mock.patch.object(csv_labs, "parse", lambda *a, **k: int("a name of the file's")):  # weakened: stands in for an importer that fails with the file's words in its error
             r = review(pid, added(pid, SAMPLES["spreadsheet"]()))
         self.assertEqual((r["state"], r["said"]), ("failed", "Something went wrong while reading these files. Nothing was saved."))
 

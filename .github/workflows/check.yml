@@ -66,12 +66,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # shards 1-3 about 10-17 minutes each; shard 4 about 6, with the performance budgets of a full run 16-22
+    timeout-minutes: 25   # shards 1-3 about 17-20 minutes each; shard 4 about 6, with the performance budgets of a full run 16-22
     # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
-    # connected sources, the import preview and phone mode's, 2 the importers, the slower import tests and off-site
-    # backups, 3 the rest, 4 the phone app's restore, Timeline and Labs, and on a full run the performance budgets (in shard 1 they took it
-    # past its 20 minutes). A step with no `if:` runs in every shard, so one added without it is run (four times), never
-    # left out.
+    # connected sources, the import preview and phone mode's, 2 the importers, the slower import tests, off-site backups
+    # and the phone app's restore, 3 the rest, with the phone app's screens, 4 its reader and reminders, and on a full run
+    # the performance budgets (in shard 1 they took it past its 20 minutes). A step with no `if:` runs in every shard, so
+    # one added without it is run (four times), never left out.
     strategy:
       fail-fast: false
       matrix:
@@ -227,7 +227,7 @@ jobs:
         run: python tests/test_phone_backup.py
 
       - name: "The phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path"
-        if: matrix.shard == 4
+        if: matrix.shard == 2
         run: python tests/test_phone_restore.py
 
       - name: "The phone app's Medications: the same rows, words and today's doses as the page's own code gives; a dose logged once, taken back"
@@ -239,11 +239,11 @@ jobs:
         run: python tests/test_phone_reminders.py
 
       - name: "The phone app's schedules: what its form is filled in with and refuses as the page's own code does; a line added once, changed, paused, removed"
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         run: python tests/test_phone_schedule.py
 
       - name: "The phone app's Timeline and one record in words: the same rows, lines and results as the page's own code gives; its search and corrections"
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         run: python tests/test_phone_timeline.py
 
       - name: "One person's lab series, ready to show: the same names, units, values, ranges, flags and places as the page's own code gives"
@@ -270,23 +270,23 @@ jobs:
         run: python tests/test_phone_file.py
 
       - name: "The phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives"
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         run: python tests/test_phone_labs.py
 
       - name: "The phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with"
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         run: python tests/test_phone_documents.py
 
       - name: "The phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so"
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         run: python tests/test_phone_overview.py
 
       - name: "Files added in the phone app: one import, and nothing left of it whatever stops it; its corrections and choices undone in any order"
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         run: python tests/test_phone_add.py
 
       - name: "Undo in the phone app: every table and file as before the import, but for what the person changed since; never stuck"
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         run: python tests/test_phone_undo.py
 
       - name: "The phone app's More: what was changed and its undo, what has no screen, the profile and its removal, its export, whole or as far as it can be read"
