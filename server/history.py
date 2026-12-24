@@ -18,7 +18,7 @@ Undo removes everything the import added, and only that, in one transaction:
   - the spreadsheet columns its review matched by hand and the unit choices it made (look.forget: csvmap.py,
     unitchoices.py, #1671, #1648), unless another import has been read with them since
 In phone mode, also what it changed of the corrections, same-result decisions and marks (phone_undo.py), and its entry says
-what else it brought that stays (phone_undo.stays).
+what else it brought, which stays (phone_undo.stays).
 It never touches anything else stored apart from the import's rows: settings, other imports, corrections (#33); but what a
 medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes back with it.
 

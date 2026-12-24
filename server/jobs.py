@@ -868,8 +868,10 @@ def _save(db, j):
             unitchoices.used(db, (held.get("units") or {}).get("ids"))   # ...unless another import used them since
             if picks["n"]:
                 summary["unit_choices"] = picks["n"]
+            maps = []
             if held.get("csv_map_used"):   # (#1383) a remembered map read this upload: Undo of its creator keeps it
-                csvmap.used(db, [m["id"] for m in held["csv_map_used"].values() if isinstance(m, dict) and m.get("id")])
+                maps += [m["id"] for m in held["csv_map_used"].values() if isinstance(m, dict) and m.get("id")]
+                csvmap.used(db, maps)
             if held.get("csv_columns"):   # (#1383) user-matched columns remembered for this profile, undone with this import
                 for info in held["csv_columns"].values():
                     if not (isinstance(info, dict) and info.get("headers") and info.get("columns")):
@@ -882,10 +884,12 @@ def _save(db, j):
                             chosen_cols = csvmap.check_columns(info["headers"], info["columns"])
                             if kept["headers"] == info["headers"] and {int(i): f for i, f in kept["columns"].items()} == chosen_cols:
                                 csvmap.used(db, [mid])
+                                maps.append(mid)
                                 continue
                     csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
             if marks is not None and iid is not None:   # once the last of them is written
-                phone_undo.keep(db, pid, iid, marks)
+                phone_undo.keep(db, pid, iid, marks, {"labmaps": labmap.applied(held.get("labs"), sent), "csv_maps": maps,
+                                                     "unit_choices": (held.get("units") or {}).get("ids") or ()})
             matched = sum(1 for t in labmap.choices(held.get("labs"), sent).values() if t)
             summary["lab_names"] = {"matched": matched, "remembered": remembered}
             activity.log(db, "import", who, pid, {"importer": name, "counts": summary["counts"], "job": jid,

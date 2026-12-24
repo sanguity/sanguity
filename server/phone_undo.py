@@ -6,7 +6,8 @@ import (imports.note, sealed, gone with it): each row it brought, by its print, 
 another in place of, whole. take_back(), as it's undone, deletes the first and puts back the second, each only while it's
 still as the import left it: what the person has changed or decided again since is theirs, and stays. Where a later import
 has replaced it in turn, what was there before goes to that import's note, for its own undo, so any order ends the same.
-The matches and choices made at the review itself note their import, and are forgotten as ever (labmap.forget, look.forget).
+One the person removed and a later import brought again is the later one's. A match or choice made at a review stays while an
+import that made it or was read with it does: keep() notes those it was read with too, and the first's undo hands it to one.
 """
 import hashlib, json, sqlite3
 
@@ -50,26 +51,28 @@ def _print(opened):
     return hashlib.sha256(json.dumps(said, sort_keys=True).encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def keep(db, pid, iid, was):
-    """In import iid's own transaction, once all of it is saved: note what it changed since was (before())."""
-    (was, tops), brought, replaced, renamed = was, {}, [], set()
+def keep(db, pid, iid, was, used=None):
+    """In import iid's own transaction, once all of it is saved: note what it changed since was (before()), and the choices
+    made before it that it was read with (used: {table: ids})."""
+    (was, tops), brought, made, read, replaced, renamed = was, {}, {}, {}, [], set()
     for t, now in rows(db, pid).items():
         one = TABLES[t]
         had = {r[one or "id"]: r for r in was[t].values()}
         for r in now.values():
             old = had.get(r[one or "id"])
+            if r["id"] in (used or {}).get(t, ()) and r["import_id"] != iid:
+                read.setdefault(t, []).append(_print(_opened(t, r)))
             if old is not None and {**old, "used": None} == {**r, "used": None}:
                 continue
             new = _opened(t, r)
             if old is None:
-                if not (t in AT_REVIEW and r["import_id"] == iid):
-                    brought.setdefault(t, []).append(_print(new))
-                    if t == "edits" and r["action"] == "rename":
-                        renamed.add(json.loads(new["value"])["title"])
+                (made if t in AT_REVIEW and r["import_id"] == iid else brought).setdefault(t, []).append(_print(new))
+                if t == "edits" and r["action"] == "rename":
+                    renamed.add(json.loads(new["value"])["title"])
             elif one and _print(old := _opened(t, old)) != _print(new):
                 replaced.append([t, old, _print(new)])
-    if brought or replaced:
-        note = {"brought": brought, "replaced": replaced, **({"hung": _hung(db, pid, renamed, tops)} if renamed else {})}
+    if brought or made or read or replaced:
+        note = {"brought": brought, "made": made, "used": read, "replaced": replaced, **({"hung": _hung(db, pid, renamed, tops)} if renamed else {})}
         db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc(note), iid))
 
 
@@ -94,8 +97,10 @@ def _note(db, iid):
     except (ValueError, RecursionError, crypto.KeyError_):
         note = None
     note = note if isinstance(note, dict) else {}
-    part = {k: v if isinstance(v := note.get(k), kind) else kind() for k, kind in (("brought", dict), ("replaced", list), ("hung", dict))}
-    return {"brought": {t: [p for p in v if isinstance(p, str)] for t, v in part["brought"].items() if t in TABLES and isinstance(v, list)},
+    part = {k: v if isinstance(v := note.get(k), kind) else kind()
+            for k, kind in (("brought", dict), ("made", dict), ("used", dict), ("replaced", list), ("hung", dict))}
+    return {**{k: {t: [p for p in v if isinstance(p, str)] for t, v in part[k].items() if t in of and isinstance(v, list)}
+               for k, of in (("brought", TABLES), ("made", AT_REVIEW), ("used", AT_REVIEW))},
             "replaced": [x for x in part["replaced"] if isinstance(x, list) and len(x) == 3 and isinstance(x[0], str) and TABLES.get(x[0])
                          and isinstance(x[1], dict) and isinstance(x[2], str)],
             "hung": {t: v for t, v in part["hung"].items() if isinstance(v, list)} if "hung" in note else None}
@@ -111,7 +116,7 @@ def take_back(db, pid, iid):
     """In import iid's Undo, before its rows go and its review's choices are forgotten."""
     note, now, moved = _note(db, iid), {}, set()
     others = {i: _note(db, i) for (i,) in db.execute(
-        "SELECT id FROM imports WHERE profile_id=? AND id<>? AND note IS NOT NULL AND origin='upload'", (pid, iid)).fetchall()}
+        "SELECT id FROM imports WHERE profile_id=? AND id<>? AND note IS NOT NULL AND origin='upload' ORDER BY id", (pid, iid)).fetchall()}
 
     def there(t, left):
         """The id of a row of t that's still as import iid left it, each told once, or None."""
@@ -121,33 +126,35 @@ def take_back(db, pid, iid):
                 now[t].setdefault(_print(_opened(t, dict(r))), []).append(r["id"])
         return now[t][left].pop() if now[t].get(left) else None
 
-    def hand_on(t, is_it, row):
-        """What a later import replaced, where it's import iid's: row in its place, or nothing (None)."""
-        for i, other in others.items():
-            for x in [x for x in other["replaced"] if x[0] == t and is_it(x[1])]:
-                if row is None:
-                    other["replaced"].remove(x)
-                    other["brought"].setdefault(t, []).append(x[2])
-                else:
-                    x[1] = row
-                moved.add(i)
-
-    for t, row, left in note["replaced"]:
-        if (i := there(t, left)) is not None:
-            _put(db, pid, t, row, i)
+    def give(i, t, row, left):
+        """Note with import i, for its own undo, that it left the row printed left, in place of row (None: of nothing)."""
+        if row is None:
+            others[i]["made" if t in AT_REVIEW else "brought"].setdefault(t, []).append(left)
         else:
-            hand_on(t, lambda held: _print(held) == left, row)
-    for t, lefts in note["brought"].items():
-        for left in lefts:
-            if (i := there(t, left)) is not None:
-                db.execute(f"DELETE FROM {t} WHERE id=?", (i,))
+            others[i]["replaced"].append([t, row, left])
+        moved.add(i)
+
+    for t, row, left in [*note["replaced"], *((t, None, p) for part in ("brought", "made") for t, ps in note[part].items() for p in ps)]:
+        if any(i > iid and left in other["brought"].get(t, ()) for i, other in others.items()):
+            continue   # removed since, and brought again by that one: its own
+        if t in AT_REVIEW and left not in note["brought"].get(t, ()):   # a review's choice stays while an import that used it does
+            if (i := next((i for i, other in others.items() if left in other["used"].get(t, ())), None)) is not None:
+                give(i, t, row, left)
+                continue
+        # replaced by a later import: what was there before is that one's to put back. Asked first, as a yet later one may have
+        # made the very same choice within the second
+        held = next(((i, x) for i, other in others.items() if i > iid for x in other["replaced"] if x[0] == t and _print(x[1]) == left), None)
+        if held:
+            others[held[0]]["replaced"].remove(held[1])
+            give(held[0], t, row, held[1][2])
+        elif (at := there(t, left)) is not None:
+            if row is None:
+                db.execute(f"DELETE FROM {t} WHERE id=?", (at,))
             else:
-                hand_on(t, lambda held: _print(held) == left, None)
-    for t in AT_REVIEW:   # what labmap.forget and look.forget would, were it there
-        hand_on(t, lambda held: held.get("import_id") == iid and not held.get("used") and not (t == "labmaps" and held.get("changed")), None)
+                _put(db, pid, t, row, at)
     for i in moved:
         db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({k: v for k, v in others[i].items() if v is not None}), i))
-    if note["brought"] or note["replaced"]:
+    if any(note[k] for k in ("brought", "made", "replaced")):
         labmap._settled(db, pid)
 
 
@@ -171,7 +178,7 @@ def _put(db, pid, table, row, instead):
     db.execute("RELEASE put_back")
 
 
-# ---------------------------------------------------------------- what it leaves, in words
+# ---------------------------------------------------------------- what else it brought, in words
 
 STAYING = (("reminders", "medication reminder", "medication reminders"), ("journal", "journal entry", "journal entries"),   # reminders
            ("photos", "photo", "photos"), ("doses", "logged dose", "logged doses"),                       # first: one left rings on
@@ -189,12 +196,15 @@ STAYING = (("reminders", "medication reminder", "medication reminders"), ("journ
 
 
 def stays(summary):
-    """What undoing an import leaves of what it brought (its job's summary), in words; None when nothing."""
+    """What an import brought that its undo leaves (its job's summary), in words that are as true once some of it is deleted;
+    None when nothing. The person's own Only me items are counted: right on a phone, with one person. A server mustn't take
+    that over as it is, as every member of a profile sees its history."""
     n = dict(summary.get("restored") or {})
     n["prep"] = n.get("prep", 0) + (summary.get("prepOwn") or {}).get("n", 0)
     said = [f"{n[k]:,} {one if n[k] == 1 else more}" for k, one, more in STAYING if n.get(k)]
     if not said:
         return None
     listed = ", ".join(said[:-1]) + " and " + said[-1] if len(said) > 1 else said[0]
-    verb = "stays" if sum(n.get(k, 0) for k, _, _ in STAYING) == 1 and not (n.get("supply") or n.get("docCatalog")) else "stay"
-    return f"Undo takes back this import's records and corrections. The {listed} it brought {verb}."
+    one = len(said) == 1 and said[0].startswith("1 ") and not (n.get("supply") or n.get("docCatalog"))   # (settings, details)
+    return f"This import also brought {listed}. Undo doesn't remove " + ("it: delete it if you don't want it." if one else
+                                                                        "those: delete any you don't want.")

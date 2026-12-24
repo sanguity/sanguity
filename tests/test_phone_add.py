@@ -919,6 +919,146 @@ class Undo(Adding):
                             steps = [x for x in steps if x[1] != iids[k]]
                             self.assertEqual(there(pid), [[steps[-1][0]] if steps else []] * 4)
 
+    def test_brought_again_after_the_person_removed_it(self):
+        """The same corrections brought by each of two or three imports, removed by the person in between: they're the last
+        one's that's there, and go with it alone, whatever the order."""
+        stamped = {k: [{**x, "at": 1700000000 + n} for n, x in enumerate(v)] for k, v in CORRECTIONS.items()}
+        for order in (*itertools.permutations(range(2)), *itertools.permutations(range(3))):
+            with self.subTest(order=order):
+                pid, _ = self.there_before()
+                own = state(pid)["marks"]
+                ids, brought = [], []
+                with mock.patch.object(dbm, "now", lambda at=dbm.now(): at):   # weakened: all in one second, so each brings the very same rows
+                    for n in range(len(order)):
+                        if n:
+                            with mode.database() as db, dbm.transaction(db):
+                                for t in phone_undo.TABLES:
+                                    db.executemany(f"DELETE FROM {t} WHERE id=?", [(i,) for i in rows_of(pid, t) if i not in own[t]])
+                        data = {**FILE, "events": [*FILE["events"], {**EXTRA, "id": 20 + n, "key": f"f:v{20 + n}", "t": f"2025-07-0{n + 1}"}], "corrections": stamped}
+                        ids.append(self.added(pid, {"export.zip": zipped({"data.json": json.dumps(data)})})["import_id"])
+                        brought.append(self.prints(pid))
+                self.assertEqual(brought, brought[:1] * len(order), "the very same")
+                for t in phone_undo.TABLES:
+                    self.assertGreater(len(brought[0][t]), len(own[t]), t)
+                left = set(range(len(order)))
+                for k in order:
+                    last = max(left) == k
+                    self.undo(pid, {"import_id": ids[k]})
+                    left.discard(k)
+                    if last:
+                        break
+                    self.assertEqual(self.prints(pid), brought[0], "the last one's still")
+                self.assertEqual(state(pid)["marks"], own)
+                for k in left:
+                    self.undo(pid, {"import_id": ids[k]})
+                self.assertEqual(state(pid)["marks"], own)
+
+    def prints(self, pid):
+        with mode.database() as db:
+            return {t: sorted(phone_undo._print(phone_undo._opened(t, r)) for r in rows.values()) for t, rows in phone_undo.rows(db, pid).items()}
+
+    COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value", "panel"), ("date", "test", "value", "lab"))]
+
+    def matched(self, pid, n, columns=None):
+        """A spreadsheet of the same headers, its nth, added through the routes: its columns matched as COLUMNS[columns] at
+        its review, or read as they were matched before (None). -> its import"""
+        at = lambda j: f"/api/profiles/{pid}/jobs/{j['id']}/reread"   # noqa: E731
+        j = self.reviewed(pid, {"odd.csv": f"When,What,How much,Of\n2025-0{n + 1}-01,Ferritin,4{n},ng/mL\n".encode()})
+        if columns is not None:
+            if not j["columns"]:
+                self.assertEqual(inside("POST", at(j), {"match_again": True}).status_code, 202)
+                j = ended(pid, j["id"], "preview")
+            self.assertEqual(inside("POST", at(j), {"columns": {"odd.csv": self.COLUMNS[columns]}}).status_code, 202)
+            j = ended(pid, j["id"], "preview")
+        self.assertFalse(j["columns"], j)
+        j = saved(pid, j["id"])
+        self.assertEqual(j["state"], "done", j)
+        return j["import_id"]
+
+    def match(self, pid):
+        """Which of COLUMNS is remembered, or None."""
+        got = [json.loads(crypto.dec(r["mapping"]))["columns"] for r in rows_of(pid, "csv_maps").values()]
+        self.assertLessEqual(len(got), 1)
+        return self.COLUMNS.index(got[0]) if got else None
+
+    def test_a_choice_stays_while_an_import_that_made_or_used_it_does(self):
+        """Through the routes. steps: each import's own match, or None where it was read with the one there was; theirs: the
+        person's own, before them all. What's there is the last whose maker or one of its users still is."""
+        for theirs in (None, 2):
+            for steps in ((0, None), (0, None, 1), (0, None, None), (0, None, 1, None)):
+                orders = list(itertools.permutations(range(len(steps))))
+                for order in orders if len(steps) < 4 else orders[::5]:
+                    with self.subTest(theirs=theirs, steps=steps, order=order):
+                        pid = new_profile()
+                        if theirs is not None:
+                            with mode.database() as db, dbm.transaction(db):
+                                csvmap.remember(db, pid, None, ["When", "What", "How much", "Of"], {int(i): f for i, f in self.COLUMNS[theirs].items()}, None)
+                        ids, of = [], []   # of: which match each import made or used
+                        for n, c in enumerate(steps):
+                            ids.append(self.matched(pid, n, c))
+                            of.append(c if c is not None else of[-1])
+                        left = dict(enumerate(of))
+                        self.assertEqual(self.match(pid), of[-1])
+                        for k in order:
+                            self.undo(pid, {"import_id": ids[k]})
+                            del left[k]
+                            self.assertEqual(self.match(pid), max(left.values(), default=theirs))
+
+    def test_a_used_choice_of_each_kind(self):
+        """As the columns above, a unit choice and a lab name match, as a save notes them; and the person's own, used and never
+        made at a review, stays."""
+        for made in (True, False):
+            for order in ((0, 1), (1, 0)):
+                with self.subTest(made=made, order=order), mode.database() as db:
+                    pid, me = new_profile(), db.execute("SELECT * FROM users").fetchone()
+                    iids = []
+                    for n in range(2):
+                        with dbm.transaction(db):
+                            was = phone_undo.before(db, pid) if made or n else None
+                            iid = records.store(db, pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload", fmt="csv")
+                            if n == 0:
+                                unitchoices.write(db, pid, me, "HGB-X", None, "g/dL", "apart", "g/L", import_id=iid if made else None)
+                                labmap.keep_review(db, pid, "csv", {"labs": [{"name": "HGB-Z", "unit": "g/dL"}]}, {"s:0": "Hemoglobin"}, me,
+                                                   import_id=iid if made else None)
+                                was = was or phone_undo.before(db, pid)
+                                used = {}
+                            else:
+                                used = {t: list(rows_of(pid, t)) for t in ("unit_choices", "labmaps")}
+                                unitchoices.used(db, used["unit_choices"])
+                                labmap.used(db, used["labmaps"])
+                            phone_undo.keep(db, pid, iid, was, used)
+                            iids.append(iid)
+                    for n, k in enumerate(order):
+                        history.undo(db, pid, iids[k], me)
+                        self.assertEqual([len(rows_of(pid, t)) for t in ("unit_choices", "labmaps")], [int(not made or n == 0)] * 2)
+
+    def test_three_imports_saved_and_undone_each_way(self):
+        """The same choice replaced at three reviews in turn, through the routes and jobs._save."""
+        for theirs in (2, None):
+            for order in ((0, 1, 2), (2, 1, 0)):
+                with self.subTest(theirs=theirs, order=order):
+                    pid, picked = new_profile(), (0, 1, 0)
+                    if theirs is not None:
+                        with mode.database() as db, dbm.transaction(db):
+                            csvmap.remember(db, pid, None, ["When", "What", "How much", "Of"], {int(i): f for i, f in self.COLUMNS[theirs].items()}, None)
+                    ids = [self.matched(pid, n, c) for n, c in enumerate(picked)]
+                    left = [0, 1, 2]
+                    for k in order:
+                        self.undo(pid, {"import_id": ids[k]})
+                        left.remove(k)
+                        self.assertEqual(self.match(pid), picked[left[-1]] if left else theirs)
+
+    def test_records_two_imports_hold_go_with_the_first(self):
+        """An import saves only what's new, so what an earlier one brought goes with that one, records and corrections alike."""
+        pid = new_profile()
+        data = {**FILE, "corrections": CORRECTIONS}
+        first = self.added(pid, {"data.json": json.dumps(data).encode()})
+        self.added(pid, {"data.json": json.dumps({**data, "events": [*FILE["events"], EXTRA]}).encode()})
+        self.undo(pid, first)
+        now = state(pid)
+        self.assertEqual([e["title"] for e in now["records"]["events"]], [EXTRA["title"]])
+        self.assertEqual(now["marks"], {t: {} for t in phone_undo.TABLES})
+
     def test_what_stays_is_said(self):
         """What an export brings that undo leaves is said in the history and in undo's answer, reminders first; and what
         was written has an import to undo, though it's nothing else."""
@@ -929,21 +1069,23 @@ class Undo(Adding):
         item = {"kind": "question", "text": "Is it a fictional question?"}
         own = {"README.txt": b"Sanguity export: a fictional one\n", export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [item]}]).encode()}
         for brought, beside, said in (
-                ({k: more[k] for k in ("journal", "reminders")}, {}, "The 2 medication reminders and 3 journal entries it brought stay."),
-                (more, {}, "The 2 medication reminders, 3 journal entries and 1 logged dose it brought stay."),
-                ({"reminders": more["reminders"]}, {}, "The 2 medication reminders it brought stay."),
-                ({"journal": more["journal"][:1]}, {}, "The 1 journal entry it brought stays."),
-                ({"doses": more["doses"]}, {}, "The 1 logged dose it brought stays."),
-                ({}, own, "The 1 question or note for a visit it brought stays."),
+                ({k: more[k] for k in ("journal", "reminders")}, {}, "2 medication reminders and 3 journal entries. Undo doesn't remove those: delete any you don't want."),
+                (more, {}, "2 medication reminders, 3 journal entries and 1 logged dose. Undo doesn't remove those: delete any you don't want."),
+                ({"reminders": more["reminders"]}, {}, "2 medication reminders. Undo doesn't remove those: delete any you don't want."),
+                ({"journal": more["journal"][:1]}, {}, "1 journal entry. Undo doesn't remove it: delete it if you don't want it."),
+                ({"doses": more["doses"]}, {}, "1 logged dose. Undo doesn't remove it: delete it if you don't want it."),
+                ({}, own, "1 question or note for a visit. Undo doesn't remove it: delete it if you don't want it."),
                 ({"corrections": CORRECTIONS}, {}, None)):
             with self.subTest(said):
                 pid, _ = self.there_before()
                 before, kept = state(pid), len(held(pid))
                 j = self.added(pid, {"export.zip": zipped({"data.json": json.dumps({**FILE, **brought}), **beside})})
                 self.assertIsNotNone(j["import_id"], "something to undo")
-                note = f"Undo takes back this import's records and corrections. {said}" if said else None
+                note = f"This import also brought {said}" if said else None
                 entry = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"][0]
                 self.assertEqual((entry["id"], entry["note"]), (j["import_id"], note))
+                with mode.database() as db, dbm.transaction(db):   # true whatever the person has deleted since
+                    db.execute("DELETE FROM med_reminders WHERE profile_id=?", (pid,))
                 r = undone(pid, j["import_id"])
                 self.assertEqual((r.status_code, r.json()["note"]), (200, note), r.body)
                 self.assertEqual(inside("GET", f"/api/profiles/{pid}/imports").json()["imports"][0]["note"], note)
@@ -954,7 +1096,8 @@ class Undo(Adding):
         row = {"id": 10**30, "pair": "x", "same": 7, "value": [1], "created_by": 99, "at": None, "no_such": 1}
         for note in ("no JSON", "[]", "7", '{"brought": 1, "replaced": {}, "hung": []}', '{"brought": {"users": ["x"], "edits": 5, "look_marks": [[1, 2]]}}',
                      json.dumps({"replaced": [1, [], ["users", {}, "x"], ["edits", {}, "x"], [[], {}, "x"], ["same_results", [], "x"]]}),
-                     json.dumps({"hung": {"journal": [10**30, "x", None], "users": 5}}), "sealed", "[" * 5000, "its row"):
+                     json.dumps({"hung": {"journal": [10**30, "x", None], "users": 5}}), '{"made": 1, "used": {"labmaps": 5, "edits": ["x"], "csv_maps": [[1], null]}}',
+                     '{"made": {"edits": ["x"], "unit_choices": [7, "x"]}, "used": []}', "sealed", "[" * 5000, "its row"):
             with self.subTest(note[:60]):
                 pid, _ = self.there_before()
                 before = state(pid)

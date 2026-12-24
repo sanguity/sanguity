@@ -2517,11 +2517,14 @@ plain on purpose (`AtRest`).
   What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
   back what the person had there, in the undo's own transaction (`phone_undo.py`), each row only while it's still as the import
   left it, whatever its id: what the person has changed since stays. Where a later import has replaced it, what the person had
-  goes to that import's note, so undoing them in any order ends the same. The note is read as data: its tables are a fixed
+  goes to that import's note, so undoing them in any order ends the same. One the
+  person removed and a later import brought again goes with the later. A match or choice made at a review stays while an import
+  that made it or was read with it does, and none is put back once those are undone. The note is read as data: its tables are a fixed
   list, its columns only those the table has, and whatever isn't as the app writes it is passed over.
 - **What undo leaves:** the rest an export can bring, its journal, reminders, logged doses, the person's own medications, bills
   and plans, visit notes and document tags among it. Every import that brought any has its entry in the history, which says so by
-  kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on.
+  kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on. The words say what was
+  brought, so they're true whatever the person has deleted since.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
