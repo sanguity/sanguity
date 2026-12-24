@@ -2083,6 +2083,15 @@ class OverviewSaysTrue(unittest.TestCase):
           renamedOf = () => null, labOpener = (s, c) => el("button", {class: c, text: s.name}), renameButton = (k, n) => el("button", {text: "Rename " + n}), requestAnimationFrame = () => {}, renderCharts, drawChart;""")
         self.assertEqual(got, ["Hemoglobin"])
 
+    def test_a_labs_panel_counts_only_what_its_range_can_place_as_inside(self):
+        """"<60" and ">15" against 15 to 60 were counted inside it: either may be in or out."""
+        lipase = [[60, 15, 60, "", "<60"], [15, 15, 60, "", ">15"], [15, 15, 60, "L", "<15"], [60, 15, 60, "H", ">60"], [30, 15, 60, "", "30"], [70, None, None, "", "70"]]
+        got = page_js("""(() => { const at = r => Object.assign([null, ...r], {ts: 5}), L = %s.map(at);
+          return [L, L.slice(0, 1), L.slice(4), L.slice(5)].map(p => labStats(p)).map(st => [labInWords(st), st.lastIn && st.lastIn[5]]); })()""" % json.dumps(lipase),
+                      [*SAY_FILES, "lab-panel.js"], SAY_PAGE + "const drawer = {dataset: {}}, ckAt = (pts, ts) => pts.filter(p => p.ts === ts);")
+        self.assertEqual(got, [["1 of 3 (33%); 2 may be in or out of their range", "30"], ["None can be placed; 1 may be in or out of its range", None],
+                               ["1 of 1 (100%)", "30"], ["None has a range", None]])
+
     def test_the_range_column_is_named_one_way(self):
         """A share link's column was "Within its range", which reads as a finding, over results outside theirs."""
         for n in ("overview.js", "latest.js", "compare.js", "share.js"):

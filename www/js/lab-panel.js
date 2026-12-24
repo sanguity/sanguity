@@ -28,9 +28,13 @@ const labOpener = (s, cls, text = nice(s.name)) => el("button", {class: `cell-bt
    flag, as the table and the chart's marks show it (ranges.js FLAG_OF: its report's, else the one worked out against
    its range, applyRangeOverrides, #752), so a result with a range and no flag is inside it, and so is a ◆, a flag its
    report gives that says neither way, which is placed by its range where the range can place it (#817, #845: it was
-   counted as not inside; and a flagged result with no range as one with a range) */
+   counted as not inside; and a flagged result with no range as one with a range). One given as a bound its range can't
+   place (ranges.js rangeUnplaced: "<60" against 15–60) isn't: it may be either */
 const labRanged = p => p[2] != null || p[3] != null;
-const labIn = p => labRanged(p) && !flagOut(p[4]);
+const labIn = p => labRanged(p) && !flagOut(p[4]) && !rangeUnplaced(p);
+/* "Inside own range": of the results their ranges can place, "11 of 12 (92%)", and how many they can't */
+const labInWords = (st, k = st.ranged - st.unplaced) => !st.ranged ? "None has a range"
+  : (k ? `${st.inside} of ${k}${labPct(st.inside, k)}` : "None can be placed") + (st.unplaced ? `; ${st.unplaced} may be in or out of ${st.unplaced === 1 ? "its" : "their"} range` : "");
 /* the results' counts and positions, from the results the lab's table lists for the period (pts, oldest first) */
 function labStats(pts) {
   if (!pts.length) return null;
@@ -52,7 +56,7 @@ function labStats(pts) {
     ? {a, b, text: signed(d, labChgAmt(a, b)), pct: pct == null ? "" : ` (${signed(pct, Math.abs(pct))}%)`} : {a, b, text: "", pct: ""};
   const change = first.ts === last.ts ? null : ckAt(pts, first.ts).flatMap(a => ckAt(pts, last.ts).map(b => chg(a, b)));
   return {n, first, last, low: ext(Math.min), high: ext(Math.max), median, bounds: n - m, where, ranged: pts.filter(labRanged).length,
-    inside: pts.filter(labIn).length, flagged: pts.filter(p => FLAG_OF(p[4])).length, change,
+    inside: pts.filter(labIn).length, unplaced: pts.filter(rangeUnplaced).length, flagged: pts.filter(p => FLAG_OF(p[4])).length, change,
     lastIn: pts.findLast(labIn) || null, fromSettings: pts.filter(p => p.rs === "settings").length};
 }
 const labPct = (a, b) => b ? ` (${Math.round(a / b * 100)}%)` : "";
@@ -91,7 +95,7 @@ function openLab(s) {
     body.append(el("dl", {class: "facts lab-facts"}, ...[
       ["Results", String(st.n), "n"],
       ["Median", st.median == null ? `None: ${st.n > 1 ? `all ${st.n}` : "its one"} given as a bound` : `${st.median} ${u}` + (st.bounds ? ` (${st.bounds} given as a bound left out)` : ""), "median"],
-      ["Inside own range", st.ranged ? `${st.inside} of ${st.ranged}${labPct(st.inside, st.ranged)}` : "None has a range", "in"],
+      ["Inside own range", labInWords(st), "in"],
       ["First to latest", labChange(st, u, val), "change"],
     ].map(([k, v, key]) => el("div", {class: key === "change" && st.change?.length > 1 ? "wide" : null}, el("dt", {text: k}), el("dd", {"data-k": key, text: v})))));   // two changes: a row of their own (#982)
     body.append(drawerSect("Every result against its range"), labStrip(s, pts));
