@@ -340,6 +340,9 @@ const mrCurrent = m => m.spans.some(s => medRuns(s));
    current beside it (beside) */
 const medLead = m => m.spans.find(s => s.lead) || m.spans.at(-1);
 const medBeside = m => m.spans.filter(s => s !== medLead(m) && !s.twin && medRuns(s));
+/* the instructions to say for a listing: its own, and those listed together with it (server/medications.doses) */
+const medDoses = (m, s) => !s.together ? s.dose || "" : [...new Map(m.spans.filter(x => x === s || x.together === s.together && (x.to === s.to || medRuns(x) && medRuns(s)))
+  .filter(x => x.dose).reverse().map(x => [x.dose.toLowerCase(), x.dose])).values()].reverse().join("; ");
 /* the first day Stopped taking can be given: each strength taken now had begun (server/medications.mark_stopped) */
 const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zToday() && medRuns(s)).map(s => s.from)].sort().at(-1);
 /* said where more than one strength of a medication is listed as current (server/medications.SEVERAL), and the day of the
@@ -365,6 +368,7 @@ function mrStoppedOn(r, m) {
   if (!m.ended || !known) return m.ended || null;
   return (m.ended_by || [{day: m.ended, record: m.ended}]).filter(s => {
     const later = s.record > known.latest, taken = known.taken.filter(t => t.strength === s.strength);
+    if (!taken.length && r.from && s.dated && s.day < r.from) return false;
     return !(s.end && taken.some(t => t.end && (t.end === s.end || !later && t.end < s.end))) && (later || taken.some(t => s.record > (t.stopped || "")));
   }).map(s => s.day).sort()[0] || null;
 }

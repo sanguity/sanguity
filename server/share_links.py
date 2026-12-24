@@ -508,6 +508,7 @@ def _build(db, link, today, section):
         for m in then if scope["to"] else data.get("medications") or []:
             spans = [x for x in m.get("spans") or [] if isinstance(x, dict)]
             known = medications.lead(spans) if spans else None
+            words_of = lambda s: "; ".join(map(_text, medications.doses(s, spans, on)))   # noqa: E731, B023 (each set of instructions listed together; called in this turn)
             # (one only no longer listed goes to the day it last was, which its status says)
             start, stop = (spans[0].get("from") if spans else None), m.get("stop") or (known.get("to") if known and medications.unlisted(known) else None)
             if not start or (scope["to"] and start > scope["to"]) or (scope["from"] and stop and stop < scope["from"]):
@@ -518,9 +519,9 @@ def _build(db, link, today, section):
             # another strength current beside it: a row of its own, each from its own first day
             more = [s for s in medications.beside(spans) if medications.runs(s, on)]
             mine = [(known, {"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
-                             "instructions": _text(known.get("dose")),
+                             "instructions": words_of(known),
                              "since": known["from"] if more else start, "until": stop, "status": _text(known.get("status"), 40)})]
-            mine += [(s, {"name": _text(s.get("title") or "Medication", 200), "instructions": _text(s.get("dose")),
+            mine += [(s, {"name": _text(s.get("title") or "Medication", 200), "instructions": words_of(s),
                           "since": s["from"], "until": s.get("until"), "status": _text(s.get("status"), 40)}) for s in more]
             if unsure := medications.unsure(m, sum(medications.runs(s, on) for s, _ in mine), min(on, today)):
                 mine = [(s, {**r, "listed": medications.listed_on(s), "note": unsure} if medications.runs(s, on) else r) for s, r in mine]
