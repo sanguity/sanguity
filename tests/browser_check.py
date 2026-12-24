@@ -18596,6 +18596,86 @@ def res_reported_1994_check(check, browser, base, cookies):
     return errs
 
 
+def part_paid_check(check, browser, base, cookies):
+    """A claim's share paid in part. As the owner whose cookies are given: a profile of their own with a $250 share and an
+    unlinked $100 payment to its provider. Waiting for you asks about it (axe light and dark, 390 px); No is noted, listed
+    under Your answers and asked again; It paid no claim is undone; Yes, part of it links it: the claim's row on Costs, its editor, the payment's and the
+    claim's drawer all say $100.00 paid, $150.00 left. The profile goes in finally. Returns script errors."""
+    from server import db as dbm2, records as rec2
+    NAME, errs, pid = "Part paid (fictional)", [], None
+    sdb = dbm2.connect()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    send = """([path, body, method]) => fetch(path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(async r => [r.status, await r.json().catch(() => null)])"""
+    ROW = "#lookParts li[data-ref]"
+    ASK = f"[...document.querySelectorAll('{ROW}')].map(li => [li.querySelector('b').textContent, li.querySelector('p').textContent, ...[...li.querySelectorAll('button')].map(b => b.textContent)])"
+    try:
+        pg.goto(base + "/household.html")
+        pg.wait_for_selector("#hhList > section", timeout=20000)
+        pid = js(send, ["api/profiles", {"name": NAME}, "POST"])[1]["id"]
+        with dbm2.transaction(sdb):
+            rec2.store(sdb, pid, {"events": [{"id": 1, "t": "2026-03-10T12:00:00", "k": "claim", "title": "MRI (fictional)", "key": "claims-x:1"}], "labs": [],
+                                  "details": {"1": {"type": "claim", "status": "Paid", "billed": 900, "paid": 500, "owe": 250, "provider": "Harbor Imaging (fictional)"}},
+                                  "costs": [{"id": 1, "d": "2026-03-10", "billed": 900, "paid": 500, "owe": 250, "status": "Paid", "prov": "Harbor Imaging (fictional)", "title": "MRI (fictional)"}],
+                                  "outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Harbor Imaging (fictional)", "amount": 100, "group": "Medical bills", "key": "payments-csv:1"}]}}, "dataset")
+        pg.goto(base + f"/sources.html?profile={pid}#waiting")
+        pg.wait_for_selector(ROW, timeout=20000)
+        asked = js(ASK)
+        check("Waiting for you asks whether an unlinked payment paid part of a claim's share", len(asked) == 1 and asked[0][0].startswith("Payment $100.00 to Harbor Imaging (fictional), ")
+              and "Did it pay part of your share of “MRI (fictional)”" in asked[0][1] and "($250.00)?" in asked[0][1] and asked[0][2:] == ["Yes, part of it", "No", "It paid no claim"]
+              and js("[document.querySelector('#lookParts h2').textContent, document.getElementById('lookSame').hidden]") == ["Possibly part of a claim (1)", True], asked)
+        serious = axe_check(pg, "A payment for part of a share, light")[0]
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious += axe_check(pg, "A payment for part of a share, dark")[0]
+        js("delete document.documentElement.dataset.theme")
+        check("…axe, light and dark: no serious finding", not serious, serious)
+        pg.set_viewport_size({"width": 390, "height": 844})
+        check("…at 390 px nothing scrolls sideways", js("document.documentElement.scrollWidth - innerWidth") <= 0)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.click(f"{ROW} button:text-is('No')")
+        pg.wait_for_function("document.getElementById('lookParts').hidden && !document.getElementById('lookSaid').hidden", timeout=10000)
+        pg.click("#lookSaid summary")
+        said = js("document.querySelector('#lookSaid li').textContent")
+        check("…No is kept under Your answers, naming the claim and the payee", "MRI (fictional)" in said and "Said the payment of Apr 1, 2026 to Harbor Imaging (fictional) didn't pay part of it" in said and "$100" not in said, said)
+        pg.click("#lookSaid li button:text-is('Ask again')")
+        pg.wait_for_selector(ROW, timeout=10000)
+        pg.click(f"{ROW} button:text-is('It paid no claim')")
+        pg.wait_for_function("document.getElementById('lookParts').hidden", timeout=10000)
+        pg.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+        pg.wait_for_selector(ROW, timeout=10000)
+        pg.click(f"{ROW} button:text-is('Yes, part of it')")
+        pg.wait_for_function("document.getElementById('lookParts').hidden", timeout=10000)
+        toast = js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()")
+        check("…Yes says what's left", toast == "Noted: it paid part of the claim; $150.00 left.", toast)
+        pg.goto(base + f"/?profile={pid}#costs-paid")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && !!document.getElementById('oopOwed')", timeout=20000)
+        js("applyPreset('all')")
+        pg.wait_for_function("oopRows().some(r => r.type === 'claim')", timeout=5000)
+        got = js("[...document.querySelectorAll('#paidTable tbody tr[data-oop]')].map(r => r.textContent)")
+        figs = js("['oopTotal', 'oopOwed'].map(i => document.querySelector(`#${i} .val`).textContent).concat(document.querySelector('#oopOwed .delta').textContent)")
+        check("…Costs says $100.00 paid, $150.00 left on the claim's row, and its figures add up",
+              len(got) == 2 and any("$100.00 paid, $150.00 left" in r for r in got) and figs == ["$250", "$150", "claim shares and bills with no payment recorded, and what's left of shares paid in part"], [got, figs])
+        for kind, want in (("pay", "matched by hand; $150.00 of that share is still counted as not yet paid."), ("claim", "$100.00 paid, $150.00 left: the rest is counted")):
+            key = js(f"oopKey(oopRows().find(r => r.type === '{kind}'))")
+            pg.click(f"#paidTable tr[data-oop={key}] .cell-btn")
+            pg.wait_for_selector("#oopEdit", timeout=5000)
+            check(f"…the {kind}'s own words say it", want in pg.inner_text("#oopEdit"), pg.inner_text("#oopEdit")[:400])
+        pg.click("#oopEdit >> text=Close")
+        js("openEvent(EV.find(e => e.k === 'claim'))")
+        pg.wait_for_function("document.getElementById('dbody').textContent.includes('$150.00')", timeout=10000)
+        check("…and the claim's drawer", "Of your share, $100.00 paid, $150.00 left." in pg.inner_text("#dbody"), pg.inner_text("#dbody")[:400])
+    finally:
+        if pid and not pg.is_closed():
+            js(send, [f"{base}/api/profiles/{pid}", {"confirm_name": NAME}, "DELETE"])
+        ctx.close()
+        sdb.close()
+    return errs
+
+
 def household_look_check(check, browser, base, cookies):
     """(#1671) Household's Waiting for you line. As the owner whose cookies are given: a profile of their own, with none;
     then a day of lab results dated 2099 on it: "1 thing is waiting for you.", as GET …/look/count says; the keyboard
@@ -57395,6 +57475,8 @@ def main():
             check("…and no script fails there (#1994)", not errs1994, errs1994)
             errs1671h = household_look_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (Household's Waiting for you line, #1671)", not errs1671h, errs1671h)
+            errs_part = part_paid_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (a share paid in part)", not errs_part, errs_part)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked

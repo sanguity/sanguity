@@ -299,6 +299,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - The search box finds a document by its note, its From and its tags.
 - Household is in the sidebar's Manage and under More on a phone, for an account on two or more profiles.
 - Help answers "How do I share this with my doctor?" and "How do I add someone in my family?".
+- Waiting for you asks about a payment that may have paid part of a claim ($100 to the provider of a $250 share): "Yes, part of it" links it, so only what's left stays not yet paid; "No" is kept, isn't asked again, and can be taken back under Your answers; "It paid no claim" settles it for every claim at once. Costs counts both until you say.
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -1081,6 +1082,8 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Settings → Install → About no longer says a new server's settings were taken in by 0.2.0, and says the sign-in
   provider's secret and the notification token are set in Settings, or kept with the deployment.
 - The released image carries Leptonica's license beside Tesseract's and Sanguity's own, in `/app/licenses`.
+- Costs: a payment you link by hand to a claim for part of your share leaves the rest counted as not yet paid ($100 paid, $150 left), on the claim, in the year's figures and in the HSA and FSA totals; before, the whole share was taken as paid. Several linked payments add up, a claim whose bill asks less is paid once they reach the bill, and another payment that is exactly what's left settles it. A bill for only the balance doesn't hide what's still owed, and a refund you link is taken off what was paid.
+- Costs: a payment linked to a claim keeps its link when it turns out to be a copy of one already here.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that

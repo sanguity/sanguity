@@ -51,7 +51,11 @@ const unpaidWords = (owed, beyond) => (owed >= 0.5 ? `; ${usd(owed)} is not yet 
 /* its start: what was paid for care, or, more paid back than paid, by how much; any: whether a payment for care is recorded */
 const paidWords = (paid, any) => (say => paid <= -0.005 ? `Refunds came to ${say} more than what you paid for care`
   : any || paid >= 0.005 ? `You paid ${say} for care` : "No payment for care is recorded")((v => (v >= 0.005 && v < 1 ? usd2 : usd)(v))(Math.abs(paid)));
-const unpaidSub = (beyond, parts) => "claim shares and bills with no payment recorded" + (parts ? `; ${parts} payments matched as parts` : "") + (beyond >= 0.5 ? `; not the ${usd(beyond)} that bills ask beyond their claims' shares` : "");
+/* what a person's linked payments have paid of a claim's share still counted in part (oop.py: owe, less what's counted and
+   what a reversal took back), else 0; partPaid: whether any share of those days is */
+const sharePaid = s => s.counted >= 0.005 ? Math.max(0, s.owe - s.counted - (s.back ?? s.owe - s.counted)) : 0;
+const partPaid = has => { const day = new Map((DATA.costs || []).map(c => [c.id, c.d])); return ((DATA.oop || {}).claims || []).some(s => sharePaid(s) >= 0.005 && has(day.get(s.id) || "")); };
+const unpaidSub = (beyond, parts, some = false) => "claim shares and bills with no payment recorded" + (some ? ", and what's left of shares paid in part" : "") + (parts ? `; ${parts} payments matched as parts` : "") + (beyond >= 0.5 ? `; not the ${usd(beyond)} that bills ask beyond their claims' shares` : "");
 const costChg = (cur, prev, vs) => `${chgWords(cur - prev, usd(Math.abs(cur - prev)))} vs ${vs}`;
 const reachesBack = (rows, day) => rows.some(r => r.d && r.d.slice(0, 7) <= day.slice(0, 7));
 const sumIn = (rows, a, b, val) => rows.reduce((t, r) => t + (r.d >= a && r.d <= b ? val(r) || 0 : 0), 0);
@@ -400,7 +404,7 @@ function oopRows() {
     const c = claimOf.get(s.id);
     if (!c || !s.counted) continue;
     rows.push({type: "claim", d: c.d, who: c.prov || "", group: c.kind === "pharmacy" ? "Pharmacy" : "Medical bills", amount: s.counted, counted: s.counted,
-      src: "claim", back: s.owe - s.counted, hsa: s.hsa || null, claim: c, id: s.id, marked: s.marked, ins: c.ins || ""});
+      src: "claim", paid: sharePaid(s), back: s.back ?? s.owe - s.counted, hsa: s.hsa || null, claim: c, id: s.id, marked: s.marked, ins: c.ins || ""});
   }
   // (#1379) what's left of a bill with no claim, as the Summary's Not yet paid counts it (oop.py flows): owed, like a
   // claim's share with no payment, until the payments matched to it add up to it
@@ -417,7 +421,7 @@ function oopOf(rows) {
   return {care, prem, total: sum(care), premiums: sum(prem), paid: sum(care.filter(r => r.type === "pay")), shares: sum(care.filter(r => r.type === "claim")),
     bills: sum(care.filter(r => r.type === "bill"))};
 }
-const srcText = r => r.type === "claim" ? `Your share, per ${r.ins ? r.ins + "'s" : "the"} claim; no payment recorded${r.back >= 0.005 ? `, less ${usd2(r.back)} the insurer took back` : ""}`
+const srcText = r => r.type === "claim" ? `Your share, per ${r.ins ? r.ins + "'s" : "the"} claim; ${r.paid >= 0.005 ? `${usd2(r.paid)} paid, ${usd2(r.counted)} left` : "no payment recorded"}${r.back >= 0.005 ? `, less ${usd2(r.back)} the insurer took back` : ""}`
   : r.type === "bill" ? (r.paid ? `A bill you typed in; ${usd2(r.paid)} of ${usd2(r.amount)} paid` : "A bill you typed in; no payment recorded")
   : (OOP_SRC[r.src] || OOP_SRC.records) + (r.est ? " (estimated)" : "");
 const oopKey = r => r.type === "claim" ? "c" + r.id : r.type === "bill" ? "b" + r.id : "p" + r.i;
@@ -444,6 +448,8 @@ async function sendMark(body, msg, key) {
 /* how a payment was matched to its claim: by the share, by the amount of the claim's bill, or with others that add up to either */
 function claimHow(r) {
   const s = ((DATA.oop || {}).claims || []).find(x => x.id === r.claim.id), n = s ? s.by.length - 1 : 0, share = Math.abs((s ? s.paid : r.amount) - r.claim.owe) < 0.005;
+  const hand = n && !share ? ((DATA.oop || {}).payments || []).filter(p => s.by.includes(p.i) && p.match !== "auto").length : 0;
+  if (hand) return `matched by amount, date and provider, beside ${hand} payment${hand === 1 ? "" : "s"} linked by hand`;   // (what they come to is neither's amount)
   return n > 0 ? `with ${n} other payment${n === 1 ? "" : "s"} to that provider that add up to ${share ? "it" : "its bill"}`
     : `matched by ${share ? "" : "its bill's "}amount, date and provider`;
 }
@@ -463,7 +469,8 @@ function oopEditor(r) {
       const o = oopRows().find(x => x.type === "pay" && x.i === r.twin);
       if (o) lines.push(`Counted as its own payment. The payment of ${fmtD(dayTs(o.d))} is the same amount to the same payee; if it's this one, say so.`);
     }
-    if (r.claim) lines.push(`Paid the claim “${r.claim.title}” of ${fmtD(dayTs(r.claim.d))} (your share ${usd2(r.claim.owe)}), ${r.match === "auto" ? claimHow(r) : "matched by hand"}; that share isn't counted again.`);
+    const left = r.claim && ((DATA.oop || {}).claims || []).find(x => x.id === r.claim.id)?.counted || 0;
+    if (r.claim) lines.push(`Paid ${left >= 0.005 ? "part of " : ""}the claim “${r.claim.title}” of ${fmtD(dayTs(r.claim.d))} (your share ${usd2(r.claim.owe)}), ${r.match === "auto" ? claimHow(r) : "matched by hand"}; ${left >= 0.005 ? `${usd2(left)} of that share is still counted as not yet paid` : "that share isn't counted again"}.`);
     else if (r.bill != null) {   // a bill with no claim, paid by this one, or by it and others (#1193, #1355)
       const b = ((DATA.oop || {}).bills || []).find(x => x.id === r.bill);
       lines.push(b ? `Paid the bill from ${b.provider} of ${fmtD(dayTs(b.service))} (${usd2(b.amount)}), ${b.payments.length > 1 ? `with ${b.payments.length - 1} other payment${b.payments.length > 2 ? "s" : ""} to that provider that add up to it`
@@ -473,7 +480,7 @@ function oopEditor(r) {
   } else if (r.type === "bill") {   // (#1379) a bill with no claim, owed until its payments add up to it
     lines.push(`Where the number came from: the bill you typed in, ${usd2(r.amount)}${r.paid ? `, less ${usd2(r.paid)} paid in the payment${r.bill.payments.length === 1 ? "" : "s"} matched to it` : ""}. It's counted as not yet paid until the payments matched to it add up to it.`,
       "If you paid a different amount, change the bill's amount under Bills.");
-  } else lines.push(`Where the number came from: the claim's patient responsibility${r.ins ? ", as " + r.ins + " reported it" : ""}. It's counted until a payment is matched to the claim.${r.back >= 0.005 ? ` ${usd2(r.back)} of the claim's ${usd2(r.amount + r.back)} isn't counted: another claim of that day takes it back.` : ""}`);
+  } else lines.push(`Where the number came from: the claim's patient responsibility${r.ins ? ", as " + r.ins + " reported it" : ""}. ${r.paid >= 0.005 ? `${usd2(r.paid)} paid, ${usd2(r.counted)} left: the rest is counted until the payments linked to the claim add up to its share.` : "It's counted until a payment is matched to the claim."}${r.back >= 0.005 ? ` ${usd2(r.back)} of the claim's ${usd2(r.claim.owe)} isn't counted: another claim of that day takes it back.` : ""}`);
   for (const l of lines) box.append(el("p", {class: "hint", style: {margin: "2px 0"}, text: l}));
   const btns = el("div", {class: "btns my-2"});
   if (r.receipt != null && byId.get(r.receipt)) btns.append(el("button", {class: "btn", type: "button", text: "Open receipt", onclick: () => openEvent(byId.get(r.receipt))}));
@@ -534,7 +541,7 @@ function renderPaid(box, claimRows) {
     : ways.length > 2 && w[3] || ways.length > 1 && w[2] || w[0])) + ".";
   // the view's heading, its figures under it in their card (#448); its hint one line, where the amounts came from, and
   // the rest behind its ⓘ: how each amount is counted (#280, #465)
-  const top = [head1, aboutWords({name: "what you paid"}, from(true), "A payment that arrived two ways is counted once, a claim's share only until a payment is matched to it, and a bill with no claim until the payments matched to it add up to it. Click a row below to see where its number came from."),
+  const top = [head1, aboutWords({name: "what you paid"}, from(true), "A payment that arrived two ways is counted once, a claim's share only until a payment is matched to it (what's left of it where a payment you linked pays part), and a bill with no claim until the payments matched to it add up to it. Click a row below to see where its number came from."),
     el("p", {class: "hint", text: from(false)})];
   const tile = statTile, o = oopOf(counted), forCare = o.care.filter(r => r.type === "pay"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const typed = sum(forCare.filter(r => r.src === "typed")), file = sum(forCare.filter(r => OOP_FILES.has(r.src))), imp = sum(forCare.filter(r => r.src === "records"));
@@ -546,7 +553,7 @@ function renderPaid(box, claimRows) {
   const head = [tile("Total out of pocket", usd(o.total), `${usd(o.paid)} paid for care${shares.length || owed.length ? ` + ${usd(o.shares + o.bills)} not yet paid` : ""}; premiums not included`, "oopTotal"),
     tile("Paid for care", usd(o.paid), [forCare.length && n(forCare.length, "payment"), typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
     // (#1379) what's not yet paid, as the Summary counts it: claim shares and bills with no payment recorded
-    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(costInDates), partsIn(costInDates)), "oopOwed") : hsaTile];
+    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(costInDates), partsIn(costInDates), partPaid(costInDates)), "oopOwed") : hsaTile];
   const tiles = [];
   if (o.prem.length) tiles.push(tile("Premiums paid", usd(o.premiums), (o.prem.some(r => r.est) ? "includes estimated months; " : "") + "insurance premiums, apart from out of pocket", "oopPrem"));
   if (claims) tiles.push(tile("Payments matched to claims", matched.toLocaleString("en-US"), dups ? `${dups} that arrived twice, counted once` : "by amount, date and provider, or by hand"), hsaTile);
@@ -834,7 +841,7 @@ function renderSummary(box) {
   // its head the year it sums (#1301), the words on how behind its ⓘ
   const card = el("div", {class: "card ov-card cost-figs", id: "sumCard"}, costHead(y ? yearName(y) : "The year's figures"),
     aboutWords({name: "the summary"}, "Your insurer's claims and the payments recorded, for one plan or calendar year, picked beside the views.",
-      "Out of pocket is what care cost you: your share of the claims with no payment recorded, and the payments for care, each counted once. Premiums are never in it.",
+      "Out of pocket is what care cost you: your share of the claims with no payment recorded, or what's left of it, and the payments for care, each counted once. Premiums are never in it.",
       "What went to the deductible is only known where your claims say it."));
   if (!y) { card.append(el("p", {class: "hint", text: "No claims or payments yet: they're summed here by plan or calendar year."})); box.append(card, planCard(null)); return; }
   // each figure's months as a sparkline (#1302), the year's to today; and in the line under it the change from the
@@ -855,7 +862,7 @@ function renderSummary(box) {
     : `Claims and payments of ${y.start.slice(0, 4)} in no plan year typed in.`}),
     fourFigures([statTile("Your share of claims", usd(y.share), chg.owe || `from ${n(y.claimCount, "claim")}`, "sumShare", spark(claims, r => r.owe)),
       statTile("You paid for care", usd(y.paid), chg.pay || "payments recorded; premiums not included", "sumPaid", spark(pays, r => r.counted)),
-      statTile("Not yet paid", usd(y.notPaid), unpaidSub(billsBeyond(d => inYear(y, d)), partsIn(d => inYear(y, d))), "sumOwed"),   // no months of its own (#1302)
+      statTile("Not yet paid", usd(y.notPaid), unpaidSub(billsBeyond(d => inYear(y, d)), partsIn(d => inYear(y, d)), partPaid(d => inYear(y, d))), "sumOwed"),   // no months of its own (#1302)
       statTile("Insurance paid", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
   { const apl = aplSumLine(DATA.appeals, claims.filter(r => inYear(y, r.d || "")), y, (DATA.oop?.bills || []).filter(b => inYear(y, b.service || ""))); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
   // the plan meters next, on a phone's first screen; then premiums, the HSA and the FSA, each a line of its own

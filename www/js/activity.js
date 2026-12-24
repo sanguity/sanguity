@@ -62,6 +62,7 @@ const WHAT = {
       "hsa" in d && (d.hsa ? ` as paid with an ${d.hsa}` : d.hsa === "" ? " as paid with neither an HSA nor an FSA" : " to be tagged from what it says"),
       "claim" in d && ({claim: " as paying a claim", none: " as paying no claim"}[d.claim] || " to be matched again"),
       "same" in d && (d.same === false ? " as a payment of its own" : d.same === true ? " as the same payment as another" : " to be checked for duplicates again")].filter(Boolean).join(",") :
+    d.action === "not_same_visit" && d.of === "payment" ? (d.undone ? "undid saying" : "said") + ` a payment didn't pay part of “${d.title || "a claim"}”` :
     d.action === "not_same_visit" ? (d.undone ? "undid saying" : "said") + ` two records titled “${d.title || "a visit"}” from different sources aren't the same` :   // needs-a-look 3 (#1671)
     d.action === "unit" ? (d.undone ? `asked again about results of “${d.title || "a test"}” in ${d.unit || "another unit"}`
       : d.choice === "alias" ? `said ${d.unit || "another unit"} is the same unit as ${d.to || "its chart's"} for “${d.title || "a test"}”`
