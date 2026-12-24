@@ -550,7 +550,7 @@ class File(unittest.TestCase):
         self.assertIn('text: "In range"', ranges_src)
         self.assertEqual(by_id["range-from-settings"]["term"], r_from)
         self.assertIn(r_from, r_note)
-        for key in ("Profile", "Labs and ranges", "coloured", "no range"):
+        for key in ("Profile", "Labs and ranges", "colored", "no range"):   # (owner OK pending)
             self.assertIn(key, r_note)
             self.assertIn(key, by_id["range-from-settings"]["text"])
         self.assertIn("(settings range)", drawer_src)
@@ -582,7 +582,7 @@ class File(unittest.TestCase):
 
     def test_ranges_from_settings_say_in_numbers(self):   # (#1520 slice 9 review) a report may print its range in words
         by_id = {e["id"]: e["text"] for e in explanations.load()["terms"]}
-        for tid, then in (("range-from-settings", "the result is coloured against"), ("settings-range", "this row uses")):
+        for tid, then in (("range-from-settings", "the result is colored against"), ("settings-range", "this row uses")):   # (owner OK pending)
             self.assertEqual(by_id[tid], f"The report printed no range in numbers, so {then} a range set in Profile, Labs and ranges.")
 
     def test_costs_and_records_terms_agree_with_page(self):   # (#1520 slice 10)
@@ -599,8 +599,8 @@ class File(unittest.TestCase):
         costs = {e["id"]: e for e in terms if e["group"] == "costs"}
         want_costs = {
             "billed": (["claim", "costs-claims"], "Billed"),
-            "plan-paid": (["claim"], "Plan paid"),
-            "insurance-paid": (["costs-claims"], "Insurance paid"),
+            "plan-paid": (["claim"], "Paid by insurance"),   # (owner OK pending)
+            "insurance-paid": (["costs-claims"], "Paid by insurance"),   # (owner OK pending)
             "your-share": (["claim", "costs-claims", "costs-plan"], "Your share"),
             "network": (["claim"], "Network"),
             "denied": (["claim", "costs-claims"], "Denied"),

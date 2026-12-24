@@ -1958,7 +1958,7 @@ table.fold td:nth-child(7){order:-2;color:var(--ink);font-weight:var(--fw-semibo
 .fold tbody tr::before{content:"";order:-1;flex-basis:100%}
 .fold td:is(:nth-child(5),:nth-child(6)){order:1}
 .fold td:nth-child(5)::before{content:"Billed "}
-.fold td:nth-child(6)::before{content:"· Insurance paid "}
+.fold td:nth-child(6)::before{content:"· Paid by insurance "}
 .fold tbody tr::after{content:"";flex-basis:100%}
 /* the records bar's one period (#171, its controls #191 below) */
 /* opaque: an open select's list can't show a see-through background, and drew white under light text in dark mode */

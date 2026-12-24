@@ -152,7 +152,7 @@ const SH_DRAW = {
     c.front || c.back ? el("div", {class: "share-pics"}, ...["front", "back"].filter(s => c[s]).map(s =>
       shPhoto({alt: `${s === "front" ? "Front" : "Back"} of the card for ${c.name}`}, "", {card: c.id, side: s}))) : null)))
     : el("p", {class: "muted", text: "No insurance plans."}),
-  costs: shList("costs", ["Date", "Service", "Provider", "Billed", "Insurance paid", "Your share"],
+  costs: shList("costs", ["Date", "Service", "Provider", "Billed", "Paid by insurance", "Your share"],
     c => [shDay(c.t), c.title, c.provider, shUsd(c.billed), shUsd(c.paid), shUsd(c.owe)], "No claims in this period.", "claims"),
 };
 

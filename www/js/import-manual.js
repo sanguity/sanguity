@@ -418,15 +418,15 @@
         msg.insertBefore(document.createTextNode(" " + f), first ? first.previousSibling : null);
         announce(f);
       });
-      // the toast names what it saved, so two saves' toasts aren't both "Saved 1 result." (#522): the tests as typed in
-      // the rows saved (j.rows, numbered as sent), and the kinds of the rest ("Saved 1 result: Sodium.", "Saved 1
-      // record: 1 payment.")
+      // the toast names what it saved, so two saves' toasts aren't alike (#522), and leaves how many to the line: the
+      // tests as typed in the rows saved (j.rows, numbered as sent), and the kinds of the rest ("Added: Sodium.",
+      // "Added: 1 payment.")
       const kept = JSON.parse(sent).keep_duplicates, tests = [...new Set((j.rows || []).filter(d => d.ok && d.name && (kept || !d.duplicate))
         .map(d => rs[d.row - 1] && valueOf(rs[d.row - 1]).test).filter(Boolean))];
       const rest = sanguityImport.importCounts({typed: Object.fromEntries(Object.entries(typed).filter(([k]) => k !== "labs"))});
       const named = [n ? (tests.length > 3 ? tests.slice(0, 3).join(", ") + ` and ${tests.length - 3} more` : tests.join(", ")) : "",
         others && rest !== "No records" ? rest : ""].filter(Boolean).join("; ");
-      const t = toast(named && what ? `Saved ${what}: ${named}.${skipped}` : said, {actions: [...links.slice(0, 1).map(a => ({text: a.textContent.replace(/^See them on /, "Open "), href: a.href,
+      const t = toast(named && what ? `Added: ${named}.` : said, {actions: [...links.slice(0, 1).map(a => ({text: a.textContent.replace(/^See them on /, "Open "), href: a.href,
           onClick: names.length ? () => openTrends(p, names) : null})),   // (the first link is Labs', when there are labs)
         // (asked as Import history and an upload's toast ask it, #508: import-jobs.js undoAsk; the page told, Import
         // history read again; focus on the line saying so, not on a toast)

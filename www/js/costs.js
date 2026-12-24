@@ -297,7 +297,7 @@ function drawCosts() {
   if (rows.length) mc.append(el("p", {class: "ov-feat-find", text: owed(peak[1].owe) ? (buckets.filter(b => owed(b[1].owe)).length > 1 ? `Your share peaked at ${cash(peak[1].owe)} in ${when(peak[0])}.`
     : `Your share was ${cash(peak[1].owe)}, all in ${when(peak[0])}.`) : "No share for you is listed on these claims."}));
   main.append(mc);
-  if (state.tables.has("#costBars")) mc.append(stacked(chartTable([by === "year" ? "Year" : "Month", "Insurance paid", "Your share", "Billed", "Claims"],
+  if (state.tables.has("#costBars")) mc.append(stacked(chartTable([by === "year" ? "Year" : "Month", "Paid by insurance", "Your share", "Billed", "Claims"],
     [...buckets].reverse().map(([k, m]) => [when(k),
       usd(m.paid), usd(m.owe), usd(m.billed), m.n.toLocaleString("en-US")]))));
   else {
@@ -312,7 +312,7 @@ function drawCosts() {
   const two = el("div", {class: "ov-cols"});
   const catCard = el("div", {class: "card ov-card"}, costHead("By type of care"), el("p", {class: "hint", text: "Grouped from billing codes on each claim."}),
     aboutWords("Click a row to list those claims."));   // the hint one line, the rest behind its ⓘ (#1301)
-  const provCard = el("div", {class: "card ov-card"}, costHead("Top providers"), el("p", {class: "hint", text: "Ranked by total cost (insurance paid + your share)."}));
+  const provCard = el("div", {class: "card ov-card"}, costHead("Top providers"), el("p", {class: "hint", text: "Ranked by total cost (paid by insurance + your share)."}));
   two.append(catCard, provCard); side.push(two);
   barList(catCard, groupCosts(rows, r => r.cat), k => { costState.cat = costState.cat === k ? "" : k; toClaims(); }, costState.cat);
   barList(provCard, groupCosts(rows, r => r.prov || "(unknown)").slice(0, 10), k => { costState.q = k; toClaims(); });
@@ -322,7 +322,7 @@ function drawCosts() {
     const g = groupCosts(rx, r => r.title.replace(/\s+\d.*$/, ""));
     const pc = el("div", {class: "card ov-card"}, costHead(`Prescriptions (${claimsWord(rx.length)})`));
     pc.append(scrollBox({class: "tablewrap", "aria-label": "Prescriptions, by drug"}, stacked(el("table", {class: "data"},   // in the page's scroll (#456)
-      el("thead", {}, el("tr", {}, ["Drug", "Claims", "First", "Last", "Insurance paid", "Your share"].map((h, i) => el("th", {class: i === 1 || i > 3 ? "num" : null, text: h})))),
+      el("thead", {}, el("tr", {}, ["Drug", "Claims", "First", "Last", "Paid by insurance", "Your share"].map((h, i) => el("th", {class: i === 1 || i > 3 ? "num" : null, text: h})))),
       el("tbody", {}, g.map(x => el("tr", {class: "link", onclick: () => { costState.q = x.key; costState.cat = "Pharmacy"; toClaims(); }},
         el("td", {}, el("button", {class: "cell-btn", type: "button", text: x.key})), el("td", {class: "num", text: x.n}), el("td", {text: fmtD(dayTs(x.first))}), el("td", {text: fmtD(dayTs(x.last))}),
         el("td", {class: "num", text: usd(x.paid)}), el("td", {class: "num", text: usd(x.owe)}))))))));
@@ -345,7 +345,7 @@ function drawCosts() {
     ...Object.entries(COST_SHOW_SAID).map(([k, t]) => el("option", {value: k, text: t, selected: k === costShowOf() || null})));
   // with filters on: what they keep, with Reset filters, and the totals for the claims shown (#190, filters.js)
   const on = !!(costState.q || costState.cat || costState.deniedOnly || costState.appealed);
-  const totals = `${on ? "For the claims shown: billed" : `${claimsWord(list.length)} · billed`} ${usd(sumOf(list, "billed"))} · insurance paid ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
+  const totals = `${on ? "For the claims shown: billed" : `${claimsWord(list.length)} · billed`} ${usd(sumOf(list, "billed"))} · paid by insurance ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
   const claimsInfo = explainTermsButton("costs-claims", "About these words");
   tc.append(costHead("Claims", {tabindex: -1}, claimsInfo), el("div", {class: "toolbar", style: {marginTop: "8px"}}, q, sel, show),
     filterLine(on ? [`Showing ${list.length.toLocaleString("en-US")} of ${claimsWord(rows.length.toLocaleString("en-US"))}`, costState.cat && `type of care: ${costState.cat}`,
@@ -863,7 +863,7 @@ function renderSummary(box) {
     fourFigures([statTile("Your share of claims", usd(y.share), chg.owe || `from ${n(y.claimCount, "claim")}`, "sumShare", spark(claims, r => r.owe)),
       statTile("You paid for care", usd(y.paid), chg.pay || "payments recorded; premiums not included", "sumPaid", spark(pays, r => r.counted)),
       statTile("Not yet paid", usd(y.notPaid), unpaidSub(billsBeyond(d => inYear(y, d)), partsIn(d => inYear(y, d)), partPaid(d => inYear(y, d))), "sumOwed"),   // no months of its own (#1302)
-      statTile("Insurance paid", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
+      statTile("Paid by insurance", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
   { const apl = aplSumLine(DATA.appeals, claims.filter(r => inYear(y, r.d || "")), y, (DATA.oop?.bills || []).filter(b => inYear(y, b.service || ""))); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
   // the plan meters next, on a phone's first screen; then premiums, the HSA and the FSA, each a line of its own
   // (#1304) in two columns the year's figures and the plan meters in the main one, premiums, HSA and FSA beside them
@@ -1169,7 +1169,7 @@ function barList(card, groups, onPick, active) {
     const w1 = g.paid / max * 100, w2 = g.owe / max * 100;
     card.append(el("div", {class: "ov-row", ...pressable(() => onPick(g.key)),   // picked, as What you paid's (#456)
       "aria-pressed": active === undefined ? null : active === g.key,   // a type of care picked filters the claims (#202)
-      "data-tip": `${g.key}: ${claimsWord(g.n)} · billed ${usd(g.billed)} · insurance paid ${usd(g.paid)} · your share ${usd(g.owe)}`},
+      "data-tip": `${g.key}: ${claimsWord(g.n)} · billed ${usd(g.billed)} · paid by insurance ${usd(g.paid)} · your share ${usd(g.owe)}`},
       el("span", {class: "n", text: g.key}),
       el("span", {class: "v", text: usd(g.paid + g.owe)}),
       // the bars across the row, on one scale for every row, and the note whole under them (#481: beside them, the
@@ -1225,7 +1225,7 @@ function drawCostBars(svg, rows, by = "month") {
     ckCrossAt(cross, mid(i));
     const m = months.get(keys[i]), rows = [el("div", {class: "v", text: say(i)}),
       el("div", {class: "s"}, el("span", {class: "k", style: {background: "var(--measure)"}}), `Your share ${usd(m.owe)}`),
-      el("div", {class: "s"}, el("span", {class: "k", style: {background: OTHER}}), `Insurance paid ${usd(m.paid)}`),
+      el("div", {class: "s"}, el("span", {class: "k", style: {background: OTHER}}), `Paid by insurance ${usd(m.paid)}`),
       el("div", {class: "s", text: `${claimsWord(m.n)} · billed ${usd(m.billed)}`}),
       ...ms.filter(([t]) => t >= ts[i] && t < ts[i + 1]).map(([t, n]) => el("div", {class: "s", text: `${n}, ${fmtD(t)}`}))];   // a milestone in it, named
     ckTip(svg, mid(i), rows);
