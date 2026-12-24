@@ -14,7 +14,7 @@ is left out, as it is on each page: else no fault of the file's could be told, n
 """
 import contextlib, json, sqlite3
 
-from . import db as dbm, export, labmap, phone_labs, phone_meds, phone_reminders, phone_timeline, preview, records
+from . import db as dbm, export, labmap, phone_labs, phone_meds, phone_reminders, phone_timeline, preview, records, steady
 from .labmap import WORKED_OUT
 
 CANT = "This file holds something Sanguity can't show, so nothing was saved."
@@ -156,11 +156,10 @@ def shown(db, pid, uid, since=None):
         phone_labs.labs(db, pid, uid)
         phone_meds.listing(db, pid, uid)
         phone_reminders.sound(db, pid, uid, lost)
-        data = json.loads(records.served(db, pid) or b"{}")
-        phone_timeline.sound(db, pid, uid, [e["id"] for e in data.get("events") or [] if since is None or e["id"] > since])
+        phone_timeline.sound(db, pid, uid, since)
         phone_labs.sound(db, pid, uid)
         phone_meds.sound(db, pid, uid)
-        return data
+        return steady.loads(records.served(db, pid) or b"{}")   # (last: a big file's would be held through all of it)
 
 
 def last_event(db):
@@ -177,7 +176,7 @@ def saved(db, pid, uid, since):
         if _was_sound(pid, uid):
             raise
     with _files_fault(), records.once(db):
-        return json.loads(records.served(db, pid) or b"{}")
+        return steady.loads(records.served(db, pid) or b"{}")
 
 
 def tried(db, pid, uid, name, data, dups, fill=None):

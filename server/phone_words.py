@@ -23,7 +23,7 @@ Whose turn it is (_next): one that hasn't had one, the newest first, then the on
 """
 import logging, os, sqlite3, threading, time
 
-from . import crypto, db as dbm, handed, ocr, phone_backup, sandbox
+from . import crypto, db as dbm, handed, ocr, phone_backup, sandbox, steady
 
 ENDS = 60                        # seconds past a document's own: the reader stops between two pages, this ends one that doesn't
 ANSWER_MOST = 2 * 1024 ** 2      # bytes: ocr.MAX_CHARS characters, whatever they are, and what's around them
@@ -99,6 +99,7 @@ def pause():
         _paused.set()
         _open.pause()
     sandbox.give_way()
+    steady.all()
 
 
 def go_on():

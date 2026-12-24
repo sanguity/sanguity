@@ -21,7 +21,7 @@ Nothing here logs a title, a name, a path or a search.
 import base64, codecs, collections, contextlib, json, logging, os, re, shutil, sqlite3, struct, threading, zlib
 
 from . import bidi, crypto, documents, handed, keydocs, ocr, phone_add, phone_backup, phone_damage, phone_timeline, records, sandbox, series
-from . import summary, uploads
+from . import steady, summary, uploads
 from .phone_backup import NoRoom, Refused
 from .phone_timeline import BadCursor, PAGE, PAGE_BYTES, QUERY_MOST, TITLE_MOST, _dict, _list
 from .plainwords import cut, line, plain
@@ -97,7 +97,7 @@ def _ready(db, pid, uid):
         tz = summary.time_zone(db, uid)
         listed = (records.document_list(db, pid) or (None, {}))[1]
         return series.made(db, pid, ("documents", uid), [str(tz)],
-                           lambda page, ids: _Ready(json.loads(page), listed, phone_timeline._Times(tz)))
+                           lambda page, ids: _Ready(steady.loads(page), listed, phone_timeline._Times(tz)))
 
 
 def _held(db, pid):

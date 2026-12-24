@@ -60,7 +60,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments, _people
 from .tracebacks import chain, said_by_the_app
-from . import activity, bidi, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, person, phone, preview, profiles as prof, records, sandbox, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, bidi, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, person, phone, preview, profiles as prof, records, sandbox, settings, steady, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -152,6 +152,7 @@ def start():
     """Start the worker (in the app's lifespan). A worker from an earlier start finishes its job and stops."""
     global _q, _thread
     _q = queue.Queue()
+    steady.start()
     _thread = threading.Thread(target=_work, args=(_q,), name="sanguity-jobs", daemon=True)
     _thread.start()
 
@@ -164,6 +165,7 @@ def stop(timeout=5):
     if _thread is not None:
         _thread.join(timeout)
     _q = _thread = None
+    steady.stop()
 
 
 def _asked(db):
@@ -223,6 +225,7 @@ def _work(q):
                 again[jid] = time.monotonic() + wait, wait
                 if _full(e):   # (it may not even have begun)
                     _held.setdefault(jid, _explain(e, None))
+        steady.all()
 
 
 # ---------------------------------------------------------------- one job
@@ -367,16 +370,16 @@ def _plans(db, pid, importer, data, keep=()):
 
 def _sealed(name, data, watch, names, labs, units, extra):
     """A read's preview file's text (ValueError for a number no JSON reads: NaN, Infinity)."""
-    return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
-                       "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
-                       **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
-                       **({"about": extra["about"]} if extra.get("about") else {}),   # (phone mode: phone_move.cleaned)
-                       **({"reported": extra["reported"]} if extra.get("reported") else {}),
-                       **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
-                       **({"people": extra["people"]} if extra.get("people") else {}),
-                       **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
-                       **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
-                       **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
+    return steady.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
+                         "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
+                         **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
+                         **({"about": extra["about"]} if extra.get("about") else {}),   # (phone mode: phone_move.cleaned)
+                         **({"reported": extra["reported"]} if extra.get("reported") else {}),
+                         **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
+                         **({"people": extra["people"]} if extra.get("people") else {}),
+                         **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
+                         **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
+                         **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
                       separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
@@ -771,7 +774,7 @@ def rewrite_preview(db, jid, path, held):
     while it's written, whose file mustn't come back (#521). Returns whether it's still waiting, written."""
     if _left(db, jid):
         return False
-    crypto.write_file(path, crypto.utf8(json.dumps(held, separators=(",", ":"), ensure_ascii=False)))
+    crypto.write_file(path, crypto.utf8(steady.dumps(held, separators=(",", ":"), ensure_ascii=False)))
     if _left(db, jid):
         _remove_preview(None, jid, path)
         return False
@@ -795,7 +798,7 @@ def _freshen(db, pid, jid, state="preview"):
         return
     path = preview_path(pid, jid)
     try:
-        held = json.loads(crypto.read_file(path))
+        held = steady.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked",
@@ -901,7 +904,7 @@ def _save(db, j, stamp=None, rev=None, tried=False):
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     path = preview_path(pid, jid)
     try:
-        held = json.loads(crypto.read_file(path))
+        held = steady.loads(crypto.read_file(path))
     except FileNotFoundError:
         raise Failed("The preview of this import is gone; start it again.") from None
     name = held["importer"]
@@ -1126,6 +1129,8 @@ def _save(db, j, stamp=None, rev=None, tried=False):
                                 continue
                     csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
             if config.PHONE:   # the records as they'd be from now on, built once before any of it is kept
+                if tried is None:   # (nothing here is asked for these again: a big file's would be held beside all its pages)
+                    before = held = raw = data = new = dups = None
                 try:
                     if not tried:
                         phone_try.saved(db, pid, person, since)
@@ -1678,7 +1683,7 @@ def decide(db, pid, jid, uid, body):
             raise Refused(NOT_A_SCAN, 409)
         path = preview_path(pid, jid)
         try:
-            held = json.loads(crypto.read_file(path))
+            held = steady.loads(crypto.read_file(path))
         except FileNotFoundError:
             raise Refused("The preview of this import is gone; start it again.", 409) from None
         if not isinstance(held.get("scan"), dict) or not isinstance(held["scan"].get("report"), dict):

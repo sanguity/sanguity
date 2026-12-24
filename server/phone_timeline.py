@@ -16,7 +16,7 @@ import json
 import re
 from typing import NamedTuple
 
-from . import edits, keydocs, ocr, ranges, records, series, settings, summary, units
+from . import edits, keydocs, ocr, ranges, records, series, settings, steady, summary, units
 from .importers import common
 from .plainwords import cut, line, plain
 
@@ -276,7 +276,7 @@ def _place(r):
 
 def _ready(db, pid, uid):
     def make(page, ids):
-        return _Ready(json.loads(page), cfg, _Times(tz), series.ready(db, pid, datetime.date.today(), uid))
+        return _Ready(steady.loads(page), cfg, _Times(tz), series.ready(db, pid, datetime.date.today(), uid))
     with records._snapshot(db):   # (the settings, the series and the records of one moment)
         cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
         uses = [cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz)]
@@ -611,12 +611,12 @@ def record(db, pid, uid, eid):
     return _record(db, pid, got, r, _doc_list(db, pid)) if r else None
 
 
-def sound(db, pid, uid, ids):
-    """Builds the page of each of these records there is: raises what one can't be built for (phone_try.py)."""
+def sound(db, pid, uid, since=None):
+    """Builds the page of each record, or of those with a higher event id than since: raises what one can't be built for (phone_try.py)."""
     if got := _ready(db, pid, uid):
         docs = _doc_list(db, pid)
-        for i in ids:
-            if r := got.by_id.get(i):
+        for i, r in got.by_id.items():
+            if since is None or i > since:
                 _record(db, pid, got, r, docs)
 
 

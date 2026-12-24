@@ -387,21 +387,43 @@ class _Rows(collections.defaultdict):
 class _ByValue:
     """The drawer rows of one import and day, by value, as printed and as a number, and then by name or unit."""
     def __init__(self, rows):
-        self.at, self.found = collections.defaultdict(list), {}
-        for k, (eid, r, row) in enumerate(rows):
+        self.rows, self.at, self.said, self.alike, self.found = rows, {}, set(), {}, {}   # (said: the units its rows are in, as printed)
+        for k, (_, _, row) in enumerate(rows):
             name = str(row[0] or "").strip()
             by = [("name", (common.canonical_lab(name) or name).lower())]
             if len(row) > 2:
-                by += [("unit", rule, _unit_for(rule, str(row[2] or ""))) for rule in units.UNIT_RULES]
+                by.append(("unit", str(row[2] or "")))
+                self.said.add(by[1][1])
             for v in {str(row[1]).strip(), _value([None, None, None, None, None, row[1]])} - {None}:
-                for x in by:
-                    self.at[(v, x)].append((k, (eid, r)))
+                for x in by:   # (its place alone where it's the only one, as nearly all are: a big file has very many)
+                    was = self.at.setdefault((v, *x), k)
+                    if isinstance(was, list):
+                        was.append(k)
+                    elif was != k:
+                        self.at[(v, *x)] = [was, k]
+
+    def _printed(self, rule, unit):
+        """The units its rows are in that this rule takes for unit."""
+        if rule not in self.alike:
+            self.alike[rule] = collections.defaultdict(list)
+            for x in self.said if rule in units.UNIT_RULES else ():
+                self.alike[rule][_unit_for(rule, x)].append(x)
+        return self.alike[rule].get(unit, ())
 
     def of(self, values, *by):
         """[(event id, row index)] of the rows with any of these values and any of these names or units, in order."""
-        if (values, by) not in self.found:
-            self.found[(values, by)] = [q for _, q in sorted({x for v in values for b in by for x in self.at.get((v, b)) or ()})]
-        return self.found[(values, by)]
+        if (values, by) in self.found:
+            return self.found[(values, by)]
+        at = set()
+        for v in values:
+            for what, *x in by:
+                for as_said in x if what == "name" else self._printed(*x):
+                    ks = self.at.get((v, what, as_said), ())
+                    at.update(ks if isinstance(ks, (list, tuple)) else (ks,))
+        out = [self.rows[k][:2] for k in sorted(at)]
+        if len(out) > 8:   # (worth keeping: each result with this value that day asks for them all)
+            self.found[(values, by)] = out
+        return out
 
 
 def _rows(data):
