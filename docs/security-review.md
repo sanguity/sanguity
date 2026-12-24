@@ -2562,6 +2562,8 @@ plain on purpose (`AtRest`).
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
   (`phone.quiet_start`). A backup that fails logs its error's kind alone.
+- **Who a profile is:** `GET /api/me` gives each a mark of its own (`made`), one way from its random `profiles.uid`, so the app
+  tells one renamed from another that has its number. It opens nothing.
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,

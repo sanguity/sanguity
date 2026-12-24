@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, hashlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -1393,12 +1393,16 @@ def logout(request: Request, response: Response, db=Depends(get_db)):
 
 def _profiles_for(db, uid):
     """Each profile shared with uid, by name; the demo profile (#1101: "demo": true) last, so a person's own is the
-    one shown first."""
+    one shown first. On a phone each has its "made" too: the same for as long as it's that profile, whatever it's called and in
+    a backup too, and another for another one that has its number, so the app never takes one person for another. It's made of
+    the profile's uid, which no page is given."""
     did = demo.profile_id(db)
     rows = [dict(r) for r in db.execute(
-        """SELECT p.id, p.name, m.role, (SELECT COUNT(*) FROM memberships x WHERE x.profile_id = p.id) AS members,
+        f"""SELECT p.id, p.name, m.role,{" p.uid AS made," if config.PHONE else ""} (SELECT COUNT(*) FROM memberships x WHERE x.profile_id = p.id) AS members,
                   EXISTS(SELECT 1 FROM series s WHERE s.profile_id = p.id) AS labs
            FROM memberships m JOIN profiles p ON p.id = m.profile_id WHERE m.user_id=? ORDER BY p.name COLLATE NOCASE, p.id""", (uid,))]
+    for r in rows if config.PHONE else ():
+        r["made"] = hashlib.sha256(b"sanguity profile\x00" + (r["made"] or "").encode()).hexdigest()[:16]
     # "empty": its records tabs with nothing in them, which give their place in a phone's bar to those with records on
     # every page (#1103, nav.js phoneSlots): Body and activity with no watch or scale data, Labs with no lab results
     return sorted(({**{k: v for k, v in r.items() if k != "labs"}, "demo": r["id"] == did,

@@ -10,6 +10,8 @@
 - One damaged row: a schedule line or a setting that can't be read costs itself, is said, and a line can be removed
   (server/med_reminders.py, server/phone_schedule.py, server/settings.py).
 
+- Who is who: a profile's own mark, the same under another name, another for another profile with its number (/api/me).
+
 Fictional data only.
 
   python3 tests/test_phone_steady.py
@@ -22,7 +24,7 @@ import test_phone_add as adding
 import test_phone_key as key
 import test_phone_meds as made
 
-from server import clock, config, crypto, db as dbm, history, jobs, journal_photos, manual_items, measures, med_reminders   # noqa: E402
+from server import clock, config, crypto, db as dbm, history, jobs, journal_photos, main, manual_items, measures, med_reminders   # noqa: E402
 from server import phone, phone_add, phone_backup, phone_meds, records, routes_meds, series, server_settings, settings, supply, uploads, watch_store   # noqa: E402
 
 inside, database = mode.inside, mode.database
@@ -508,6 +510,30 @@ class OneRow(unittest.TestCase):
         with database() as db:
             db.execute("INSERT INTO settings(key, user_id, sealed, changed) VALUES(?, ?, ?, 1)", (kept, mode.person_id(), SCRAP))
             self.assertEqual(settings.whole_of(db, kept, mode.person_id()), {})
+
+
+class Who(unittest.TestCase):
+    def marks(self):
+        return {p["id"]: p["made"] for p in inside("GET", "/api/me").json()["profiles"]}
+
+    def test_a_profiles_own_mark(self):
+        pid = made.profile("Ben")
+        was = self.marks()
+        self.assertRegex(was[pid], "^[0-9a-f]{16}$")
+        self.assertEqual(len(set(was.values())), len(was))
+        with database() as db:
+            db.execute("UPDATE profiles SET name='Another name' WHERE id=?", (pid,))
+            self.assertEqual(self.marks(), was)
+            uid = db.execute("SELECT uid FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+            self.assertNotIn(was[pid], uid, "the app is given no profile's uid")
+            db.execute("DELETE FROM profiles WHERE id=?", (pid,))
+            db.execute("INSERT INTO profiles(id, name, created) VALUES(?, 'Ben', 1)", (pid,))
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (mode.person_id(), pid))
+            self.assertNotEqual(self.marks()[pid], was[pid])
+
+    def test_a_server_says_none(self):
+        with mock.patch.object(config, "PHONE", False), database() as db:   # weakened: config.PHONE is the switch under test, read at call time
+            self.assertTrue(all("made" not in p for p in main._profiles_for(db, mode.person_id())))
 
 
 
