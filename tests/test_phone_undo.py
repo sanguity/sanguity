@@ -754,6 +754,76 @@ class Medications(Undo):
                 self.assertIsNone(self.undo(pid, iid))
                 self.assertEqual(self.hangs(pid), self.THEN)
 
+    HOLDS = {"med_reminders": "body", "med_doses": "body", "med_entries": "body", "med_supply": "body", "journal": "body", "followups": "body", "edits": "value", "events": "body"}
+
+    def beside(self, case, t=None):
+        """What's said and what's left of an import that renames a medication, beside a hidden one: "renamed" (it's the hidden one),
+        "named" (a hidden one has the name) or "after" (that one is hidden once the import is saved); and beside a value of t's no
+        key opens, of the person's own or a third import's. A schedule line is there before the file, any other once it's saved: a
+        file isn't added beside it."""
+        pid, visit = new_profile(), record(5, "Office visit")
+        third = self.added(pid, an_export([visit], corrections={"edits": [edit("rename", 5, visit, title="Check-up")]}))
+        if case == "renamed":
+            self.mine(pid)
+            self.hide(pid, "Fictionamide 5 mg")
+        else:
+            self.added(pid, an_export([self.WAS, record(4, "Otheramide 5 mg", NEW, "med")]))
+            self.dosed(pid, "Otheramide")
+        if case == "named":
+            self.hide(pid, "Otheramide 5 mg")
+
+        def spoil():
+            with mode.database() as db, dbm.transaction(db):
+                if t in ("edits", "events"):
+                    i = next(iter(phone_undo.noted(db, third)["brought"]["edits"])) if t == "edits" else db.execute("SELECT id FROM events WHERE import_id=?", (third,)).fetchone()[0]
+                    was = db.execute(f"SELECT {self.HOLDS[t]} FROM {t} WHERE id=?", (i,)).fetchone()[0]
+                    db.execute(f"UPDATE {t} SET {self.HOLDS[t]}=? WHERE id=?", (SCRAP, i))
+                else:
+                    i, was = db.execute(f"INSERT INTO {t}(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'me', 1)", (pid, SCRAP, mode.person_id())).lastrowid, None
+                records._bump(db, pid)
+            return i, was
+        spoilt = spoil() if t == "med_reminders" else None
+        j = self.reviewed(pid, an_export(corrections=self.NAMED))
+        review = inside("GET", f"/api/profiles/{pid}/jobs/{j['id']}/review").json()
+        iid = adding.saved(pid, j["id"])["import_id"]
+        if case != "renamed":
+            self.scheduled(pid, self.medications(pid)[0]["key"])
+            self.dosed(pid, "Otheramide")
+        if case == "after":
+            with mode.database() as db:
+                i = next(e["id"] for e in records.assemble(db, pid)["events"] if e["key"] == "f:4")
+            self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}).status_code, 201)
+            with mode.database() as db, dbm.transaction(db):
+                db.execute("UPDATE edits SET at=at+60 WHERE profile_id=? AND action='hide'", (pid,))
+        if t and not spoilt:
+            spoilt = spoil()
+        listed = {x["id"] - third: x["note"] for x in inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]}
+        told = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        if t:
+            with mode.database() as db, dbm.transaction(db):
+                if spoilt[1] is None:
+                    self.assertEqual(db.execute(f"DELETE FROM {t} WHERE id=? AND body=?", (spoilt[0], SCRAP)).rowcount, 1, "it stays as it is")
+                else:
+                    db.execute(f"UPDATE {t} SET {self.HOLDS[t]}=? WHERE id=?", (spoilt[1], spoilt[0]))
+                records._bump(db, pid)
+        return {"review": [review["groups"], review["notes"], review["headline"]], "listed": listed, "told": told, "said": said, "hangs": self.hangs(pid),
+                "reminds": self.reminders(pid) > 0, "listed since": sorted(m["name"] for m in self.medications(pid))}
+
+    def test_a_hidden_medication_beside_a_damaged_row(self):
+        """All of it as without the damage: the review, the list, the undo, what hangs on each and what reminds."""
+        for case in ("renamed", "named", "after"):
+            sound = self.beside(case)
+            self.assertEqual("paused until" in str(sound["said"]), case == "after")
+            self.assertEqual(sound["reminds"], case == "named")
+            for t in self.HOLDS:
+                with self.subTest(case, damaged=t):
+                    got = self.beside(case, t)
+                    if t == "edits":   # (its own row, of the third import)
+                        self.assertIn("1 correction can't be read, and goes with it", got["listed"].pop(0))
+                        got["listed"][0] = None
+                    self.assertEqual(got, sound)
+
     def test_one_listing_of_two_hidden(self):
         """The one that's shown says where what hangs on it goes, though the hidden one is newer."""
         pid, newer = new_profile(), record(2, "Fictionamide 5 mg", NEW, "med")

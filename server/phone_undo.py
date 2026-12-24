@@ -707,7 +707,7 @@ def _last_hidden(db, pid):
     """When a medication was last hidden, as far as it's kept."""
     from . import medications
     at = db.execute("SELECT max(at) FROM edits WHERE profile_id=? AND action='hide'", (pid,)).fetchone()[0] or 0
-    return max([at, *(r["changed"] or r["at"] or 0 for r in medications.listing(db, pid) if r.get("hidden"))])
+    return max([at, *(r["changed"] or r["created"] or 0 for r, b in medications._rows(db, pid, medications._kept) if b.get("hidden"))])
 
 
 def _pause(db, pid, ids):
@@ -740,7 +740,7 @@ def _hand_on(db, pid, homes):
     it, for its own undo."""
     from . import medications
     for k, other in (_others(db, pid, None) if homes else {}).items():
-        given = {medications.med_key(records._dec(v)["title"]) for i in other["brought"].get("edits", {})
+        given = {readable(lambda v=v: medications.med_key(records._dec(v)["title"])) for i in other["brought"].get("edits", {})
                  for (v,) in db.execute("SELECT value FROM edits WHERE id=? AND profile_id=? AND action='rename'", (i, pid))}
         new = {t: {i: [at, home] for i, (at, home, back) in x.items() if not back and _key(t, home) in given and i not in other["moved"].get(t, {})} for t, x in homes.items()}
         if any(new.values()):
