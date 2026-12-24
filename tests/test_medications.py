@@ -1327,7 +1327,7 @@ class InTheRecords(unittest.TestCase):
         self.assertIn(r.status_code, (200, 201), r.text)
 
     def test_a_schedule_goes_by_what_was_known_when_it_was_set(self):
-        """med_reminders.runs_on's rule, for a line never touched, turned on, changed, and a new one, with records that change
+        """med_reminders.stopped_on's rule, for a line never touched, turned on, changed, and a new one, with records that change
         or arrive on the way: 5 mg active, 10 mg stopped or with an end planned. What was known when the line was set doesn't
         end it, nor the planned end when it comes, nor a later end of the same record; a stop that came later does. The page the same."""
         from server import clock, household, med_reminders
@@ -1343,7 +1343,7 @@ class InTheRecords(unittest.TestCase):
             return med(f"r{t}-{mg}", iso(t), f"Fictorin {mg} mg tablet", instructions=f"{mg} mg daily", status=status, **({} if end is None else {"end": iso(end)}))
         five, stopped, planned = rec(-300, 5, "Active"), rec(-30, 10, "Stopped"), rec(-30, 10, "Active", 20)
 
-        def gives(how, *steps, on=0):   # steps: (from this day, the records then); on: the day it's pressed -> the days it gives its dose on
+        def gives(how, *steps, on=0):   # steps: (from this day, the records then); on: the day it's pressed, or days -> the days it gives its dose on
             clock.OFFSET, got = was, []
             pid = self.scheduled_med(db, *steps[0][1])
             (rid,) = [x["id"] for x in med_reminders.listing(db, pid)]
@@ -1355,8 +1355,9 @@ class InTheRecords(unittest.TestCase):
                         db.execute("DELETE FROM events WHERE profile_id=?", (pid,))
                         records.store(db, pid, records_of(*now), "connection:9", fmt="fhir")
                 records._cache.clear()
-                if how and n == on:
+                if how and n in (on if isinstance(on, tuple) else (on,)):
                     self.press(db, pid, rid, how)
+                    rid = max(x["id"] for x in med_reminders.listing(db, pid)) if how == "new" else rid
                 sent, listed, feed = self.doses_today(db, pid)
                 self.assertEqual((sent, listed), (1, 1) if sent else (0, 0), n)
                 self.assertTrue(feed or not sent, n)
@@ -1369,7 +1370,7 @@ class InTheRecords(unittest.TestCase):
 
         def upto(n, frm=0):
             return [d for d in days if frm <= d <= n]
-        every, new = days[-1], rec(10, 10, "Stopped")
+        every, new, twenty = days[-1], rec(10, 10, "Stopped"), rec(-60, 20, "Active")
         for name, steps, untouched, set_, on in (
                 ("1 stopped, its end ahead", [(0, [five, rec(-30, 10, "Stopped", 20)])], [], upto(every), 0),
                 ("1 its source moves that end", [(0, [five, rec(-30, 10, "Stopped", 20)]), (10, [five, rec(-30, 10, "Stopped", 35)])], [], upto(every), 0),
@@ -1397,7 +1398,36 @@ class InTheRecords(unittest.TestCase):
                 # set only once the planned end had come: its record's status, or a later end, says nothing more; another's stop does
                 ("set after its end", [(0, [five, planned])], upto(20), upto(20) + upto(every, 30), 30),
                 ("set after its end, then marked stopped", [(0, [five, planned]), (35, [five, stopped])], upto(20), upto(20) + upto(every, 30), 30),
-                ("set after its end, then another stops", [(0, [five, planned]), (35, [five, planned, rec(35, 10, "Stopped")])], upto(20) + [35], upto(20) + upto(35, 30), 30)):
+                ("set after its end, then another stops", [(0, [five, planned]), (35, [five, planned, rec(35, 10, "Stopped")])], upto(20) + [35], upto(20) + upto(35, 30), 30),
+                # three strengths, a later one stopped already: another that was taken stops too
+                ("8 an earlier one's own record stopped", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Stopped"), stopped])], [], upto(9), 0),
+                ("8 its end that day", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Stopped", 10), stopped])], [], upto(9), 0),
+                ("8 its end ahead", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Stopped", 35), stopped])], [], upto(9), 0),
+                ("8 an end planned for it", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Active", 15), stopped])], [], upto(15), 0),
+                ("8 by a new record", [(0, [five, twenty, stopped]), (10, [five, twenty, stopped, rec(10, 20, "Stopped")])], upto(10, 10), upto(10), 0),
+                ("8 by one that came late", [(0, [five, twenty, stopped]), (10, [five, twenty, stopped, rec(-40, 20, "Stopped")])], [], upto(9), 0),
+                ("8 while a later one is taken still", [(0, [five, twenty, planned]), (10, [five, rec(-60, 20, "Stopped"), planned])], upto(20), upto(20), 0),
+                ("8 the first of them", [(0, [five, twenty, stopped]), (10, [rec(-300, 5, "Stopped"), twenty, stopped])], [], upto(every), 0),
+                ("8 two of one day", [(0, [five, rec(-30, 20, "Active"), rec(-30, 40, "Stopped")]), (10, [five, rec(-30, 20, "Stopped"), rec(-30, 40, "Stopped")])], [], upto(9), 0),
+                ("8 and nothing more stops", [(0, [five, twenty, stopped]), (10, [five, twenty, rec(-30, 10, "Completed", 5)])], [], upto(every), 0),
+                # pressed again while its record said active: what was kept before is replaced
+                ("9 listed again, set, stopped again", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Active")]), (10, [five, stopped])], upto(9, 5), upto(9), (0, 9)),
+                ("9 the same in new records, and one before", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Active")]), (10, [five, stopped, rec(-45, 20, "Stopped")])], upto(9, 5), upto(9), (0, 9)),
+                # a record gone, and what's left was known
+                ("10 the latest stop's record gone", [(0, [five, rec(-60, 10, "Stopped"), rec(-30, 20, "Stopped")]), (10, [five, rec(-60, 10, "Stopped")])], [], upto(every), 0),
+                ("10 the record of one taken gone, stopped before", [(0, [five, rec(-60, 20, "Stopped"), rec(-30, 20, "Active")]), (10, [five, rec(-60, 20, "Stopped")])], upto(9), upto(every), 0),
+                ("10 the same, that one to have ended later", [(0, [five, rec(-60, 20, "Stopped", -20), rec(-30, 20, "Active")]), (10, [five, rec(-60, 20, "Stopped", -20)])], upto(9), upto(every), 0),
+                # the planned end came, and its record says so
+                ("11 then Completed", [(0, [five, planned]), (21, [five, rec(-30, 10, "Completed", 20)])], upto(20), upto(every), 0),
+                ("11 Completed, a later end", [(0, [five, planned]), (21, [five, rec(-30, 10, "Completed", 21)])], upto(20), upto(every), 0),
+                ("11 Completed before it, an earlier end", [(0, [five, planned]), (10, [five, rec(-30, 10, "Completed", 5)])], upto(9), upto(9), 0),
+                ("11 Completed, with no end", [(0, [five, planned]), (10, [five, rec(-30, 10, "Completed")])], upto(9), upto(9), 0),
+                ("11 one with no end planned", [(0, [five, rec(-30, 10, "Active")]), (10, [five, rec(-30, 10, "Completed", 10)])], upto(9), upto(9), 0),
+                ("11 of an earlier strength", [(0, [five, rec(-60, 20, "Active", 20), stopped]), (21, [five, rec(-60, 20, "Completed", 20), stopped])], [], upto(every), 0),
+                # an old record that comes late
+                ("12 before the stop known", [(0, [five, stopped]), (10, [five, stopped, rec(-60, 20, "Stopped")])], [], upto(every), 0),
+                ("12 before the one with an end planned", [(0, [five, planned]), (10, [five, planned, rec(-60, 20, "Stopped")])], upto(20), upto(every), 0),
+                ("12 after the only one", [(0, [five]), (10, [five, rec(-60, 20, "Stopped")])], upto(9), upto(9), 0)):
             for how in (None, "on", "changed", "new"):
                 with self.subTest(name, how=how):
                     self.assertEqual(gives(how, *steps, on=on), set_ if how else untouched)
@@ -1565,6 +1595,43 @@ class InTheRecords(unittest.TestCase):
             with self.subTest(fills=f):
                 e = supply.count(m(*f), [line], [], first, {"remind": True, "counts": [{"day": iso(-25), "amount": 20, "unit": "tablet"}]})
                 self.assertEqual((e["basis"], bool(e.get("waits"))), ("count", want))
+
+    def test_a_schedule_after_stopped_taking_and_started_again(self):
+        """Turned on after one strength stopped, then Stopped taking, Started again, paused and resumed: a later record's stop ends it;
+        one known when it was resumed doesn't."""
+        from server import clock, med_reminders
+        first, was = clock.today(), clock.OFFSET
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        self.addCleanup(setattr, clock, "OFFSET", was)
+        robin = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}
+        rec = lambda t, mg, status: med(f"r{t}-{mg}", iso(t), f"Fictorin {mg} mg tablet", instructions=f"{mg} mg daily", status=status)   # noqa: E731
+        pid = self.scheduled_med(db, rec(-300, 5, "Active"), rec(-30, 10, "Stopped"))
+        (rid,) = [x["id"] for x in med_reminders.listing(db, pid)]
+
+        def store(*rows):
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+
+        def by_hand(what, n):
+            with dbm.transaction(db):
+                what(db, pid, robin, "fictorin", iso(n))
+                records._bump(db, pid)
+
+        def switch(**how):
+            self.assertEqual(self.c.patch(f"/api/profiles/{pid}/medications/reminders/{rid}", headers=H, json=how).status_code, 200)
+        does = {0: lambda: self.press(db, pid, rid, "on"), 5: lambda: by_hand(medications.mark_stopped, 5), 10: lambda: by_hand(medications.started_again, 10),
+                15: lambda: store(rec(14, 20, "Stopped")), 20: lambda: switch(on=True, paused=False), 25: lambda: switch(paused=True),
+                26: lambda: store(rec(26, 40, "Stopped")), 30: lambda: switch(paused=False), 35: lambda: store(rec(35, 10, "Stopped"))}
+        got = []
+        for n in range(40):
+            clock.OFFSET = was + n * 86400
+            records._cache.clear()
+            does.get(n, lambda: None)()
+            got += [n] * bool(self.doses_today(db, pid)[1])
+        self.assertEqual(got, [*range(0, 5), *range(10, 15), *range(20, 25), *range(30, 36)])
 
     def test_one_the_records_stopped_has_no_doses_until_their_end(self):
         """A medicine its records have as stopped, on hold or completed, their end for it still to come: it stopped by the
@@ -1872,9 +1939,13 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual(export._reminder(line)["resumed"], [[iso(-50), iso(0)]])
         for bad in ("x", [["2026-01-01"]], [["<b>", None]], [[iso(-50), 5]], [[iso(-50), None, "x"]], [[iso(-50), None, iso(9), iso(9)]], {"a": 1}, [[iso(-50), None]] * 500):
             self.assertRaises(ValueError, export._reminder, {**line, "resumed": bad})
-        known = {"record": iso(-50), "end": iso(-50), "stopped": True}
+        taken = {"strength": "20mg", "stopped": None, "end": None}
+        known = {"latest": iso(-50), "taken": [taken]}
         self.assertEqual(export._reminder(line)["answered"], known)
-        for bad in ("x", [], {}, [known], {**known, "end": "<b>"}, {**known, "record": None}, {**known, "stopped": 1}, {**known, "more": 1}):
+        ends = {**known, "taken": [{**taken, "stopped": iso(-70), "end": "2031-02-30"}]}   # (a day as a record gives it, not on the calendar)
+        self.assertEqual(export._reminder({**line, "answered": ends})["answered"], ends)
+        for bad in ("x", [], {}, [known], {**known, "latest": "<b>"}, {**known, "latest": None}, {**known, "more": 1}, {**known, "taken": taken}, {**known, "taken": ["x"]}, {**known, "taken": [taken] * 21},
+                    *({**known, "taken": [{**taken, **x}]} for x in ({"end": "<b>"}, {"stopped": 1}, {"strength": None}, {"strength": "9" * 61}, {"strength": "1\n2"}, {"more": 1}))):
             self.assertRaises(ValueError, export._reminder, {**line, "answered": bad})
         # a new one, set with the records as they are, runs
         r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["20:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-1)})
