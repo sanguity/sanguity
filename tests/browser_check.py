@@ -55653,7 +55653,7 @@ def main():
                 settle(300)
                 panel780 = js("Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].map(d => [d.dataset.k, d.textContent]))")
                 js("closeDrawer()")
-                if [panel780.get(k) for k in ("in", "out", "range")] != ["4 of 8 (50%)", out780, f"{range780}: each result's own"]:
+                if [panel780.get(k) for k in ("in", "out", "range")] != ["3 of 7 (43%); 1 may be in or out of its range", out780, f"{range780}: each result's own"]:   # (owner OK 2026-12-24)
                     bad780.append(f"the lab panel's {n780}: {panel780}")
             for d780 in sorted({r[2][:10] for r in M752.printed()}):   # each lab day's rows in the drawer
                 js("d => { closeDrawer(); return openEvent(EV.find(e => e.k === 'lab' && isoDay(e.ts) === d)); }", d780)
