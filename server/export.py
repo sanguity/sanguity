@@ -794,7 +794,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
     the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none.
 
     until (phone mode): the person's wall-clock time, YYYY-MM-DDTHH:MM: a dose later than that is left out, as none can be
-    logged there before it's taken (med_log.ahead), and counted ("dosesAhead"). told (phone mode): a list for what a rename makes
+    logged there before it's taken (med_log.ahead), and counted ("dosesAhead"); and one for a time hours ahead comes beside the
+    schedule (med_log.beside). told (phone mode): a list for what a rename makes
     of the schedule and the doses here, in words (_follow)."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
@@ -944,6 +945,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None, tol
             if table == "med_doses" and until and med_log.ahead(body["t"], until):
                 n["dosesAhead"] += 1
                 continue
+            if table == "med_doses" and until:
+                body = med_log.beside(body, until)
             if table == "med_reminders":   # one turned off in an export from before #1094 (no "paused") is paused
                 old = "paused" not in x and x.get("on") is False
                 db.execute("""INSERT INTO med_reminders(profile_id, body, remind, paused, created_by, created_name, created,

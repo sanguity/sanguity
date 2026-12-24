@@ -757,17 +757,95 @@ class Hostile(unittest.TestCase):
         """They can stand for a dose of today, whose reminder then doesn't come: said while it's still that day, by the person's clock."""
         self.addCleanup(clock.start, rev.NOW)
         for times, words in ((["2026-12-23T23:59:00-06:00"], "This export also adds 1 dose a phone or watch logged."),
-                             (["2026-12-24T07:30:00+00:00"], "This export also adds 1 dose a phone or watch logged. It's from today, so a reminder of today may not come."),
-                             (["2026-12-23T08:00:00-06:00", "2026-12-24T01:00:00-06:00"], "This export also adds 2 doses a phone or watch logged. 1 of them is from today, so a reminder of today may not come."),
+                             (["2026-12-24T07:30:00+00:00"], "This export also adds 1 dose a phone or watch logged. The logged dose this export adds is from today, so a reminder of today may not come."),
+                             (["2026-12-23T08:00:00-06:00", "2026-12-24T01:00:00-06:00"], "This export also adds 2 doses a phone or watch logged. 1 of the logged doses this export adds is from today, so a reminder of today may not come."),
                              (["2026-12-23T08:00:00-06:00", "2026-12-24T08:00:00-06:00", "2026-12-24T11:00:00-06:00"],
-                              "This export also adds 3 doses a phone or watch logged. 2 of them are from today, so a reminder of today may not come.")):
+                              "This export also adds 3 doses a phone or watch logged. 2 of the logged doses this export adds are from today, so a reminder of today may not come.")):
             with self.subTest(times):
                 clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
                 pid = new_profile()
                 jid = added(pid, files_of(watch={**WATCH, "med_doses": [[t, *WATCH["med_doses"][0][1:]] for t in times]}))
-                self.assertEqual([x for x in said(review(pid, jid)) if "dose" in x], [words])
+                self.assertEqual(" ".join(x for x in said(review(pid, jid)) if "dose" in x), words)
                 clock.start("2026-12-25T18:00:00+00:00")
                 self.assertEqual([x for x in said(review(pid, jid)) if "dose" in x], [words.split(". ")[0].rstrip(".") + "."])
+
+    def typed(self, *doses):
+        """An export of Fictipril 10 mg with doses typed in, each {"t", "status", "slot"}, made one a second."""
+        med = {"id": 1, "t": "2026-12-01", "k": "med", "title": "Fictipril 10 mg", "sub": ""}
+        key = medications.med_key("Fictipril 10 mg")
+        return files_of(events=[med], details={"1": {"type": "med", "status": "Active"}},
+                        doses=[{"id": i, "med": key, "name": "Fictipril 10 mg", "note": "", "by": "robin", "at": 1766577600 + i, **d} for i, d in enumerate(doses)])
+
+    def due(self, pid):
+        """The times still to come of 24 December the profile is reminded of, in Chicago."""
+        with dbm.transaction(made.DB):   # (one answer has room for so many: the other tests' profiles aren't asked about)
+            made.DB.execute("DELETE FROM med_reminders WHERE profile_id<>?", (pid,))
+        at = [datetime.datetime.fromisoformat(x["at"]).astimezone(datetime.timezone(datetime.timedelta(hours=-6))) for x in inside("GET", "/api/phone/reminders").json()["reminders"]]
+        return [f"{t:%H:%M}" for t in at if t.day == 24]
+
+    def test_a_typed_dose_for_a_time_to_come(self):
+        """One an export says was taken now for a time over two hours ahead comes without that time: it's beside the schedule, and the reminder stays."""
+        self.addCleanup(clock.start, rev.NOW)
+        clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+        times, left = ("08:00", "13:30", "16:00", "20:00"), ["13:30", "16:00", "20:00"]
+        for t, slot, status, kept, due in (("12:00", "20:00", "taken", None, left), ("12:00", "16:00", "late", None, left), ("11:00", "14:01", "taken", None, left), ("12:00", "13:30", "taken", "13:30", left[1:]),
+                                           ("12:00", "14:00", "taken", "14:00", left), ("07:50", "08:00", "taken", "08:00", left), ("10:30", "08:00", "late", "08:00", left),
+                                           ("12:00", "20:00", "skipped", "20:00", left[:2])):   # (the app lets one of today be skipped at any time of it)
+            for here in (False, True):   # into a profile without records, and one with its own schedule
+                with self.subTest(t=t, slot=slot, status=status, here=here):
+                    pid = new_profile()
+                    if here:
+                        brought(pid, self.typed())
+                        scheduled(pid, times)
+                        self.assertEqual(self.due(pid), left)
+                    r, out = brought(pid, self.typed({"t": f"2026-12-24T{t}", "slot": slot, "status": status}))
+                    self.assertIn("The logged dose this export adds is from today, so a reminder of today may not come.", said(r))
+                    if not here:
+                        scheduled(pid, times)
+                    (d,) = med_log.listing(made.DB, pid)
+                    self.assertEqual((d["slot"], d["t"], d["status"], d["asneeded"]), (kept, f"2026-12-24T{t}", status, kept is None))
+                    self.assertEqual(self.due(pid), due)
+                    if here:
+                        undone(pid, out["import"])
+                        self.assertEqual((self.due(pid), med_log.listing(made.DB, pid)), (left, []))
+
+    def test_a_servers_restore_keeps_the_time(self):
+        """Loaded on a server, a dose keeps the time it was logged for, whatever the time is now."""
+        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(clock.start, rev.NOW)
+        data = json.loads(self.typed({"t": "2026-12-24T12:00", "slot": "20:00", "status": "taken"})["data.json"])
+        with a_server():
+            pid = prof.create_profile(made.DB, "On a server (fictional)", owner_id=made.UID)
+            with dbm.transaction(made.DB):
+                export.restore(made.DB, pid, data, lambda name: None, [])
+            self.assertEqual([(d["slot"], d["asneeded"]) for d in med_log.listing(made.DB, pid)], [("20:00", False)])
+
+    def test_a_typed_dose_here_already_stays(self):
+        """An export has one of the doses here with another time to stand for: the one here isn't changed."""
+        self.addCleanup(clock.start, rev.NOW)
+        clock.start("2026-12-24T18:00:00+00:00")
+        pid = new_profile()
+        brought(pid, self.typed({"t": "2026-12-24T08:00", "slot": "08:00", "status": "taken"}))
+        scheduled(pid)
+        was, due = med_log.listing(made.DB, pid), self.due(pid)
+        r, _ = brought(pid, self.typed({"t": "2026-12-24T12:00", "slot": "20:00", "status": "taken", "changed": 1766579400, "changed_by": "robin"}, {"t": "2026-12-23T08:00", "slot": "08:00", "status": "taken"}))
+        self.assertEqual([x for x in said(r) if "from today" in x], [])
+        self.assertEqual(([d for d in med_log.listing(made.DB, pid) if d["id"] == was[0]["id"]], self.due(pid)), (was, due))
+
+    def test_todays_doses_of_both_kinds(self):
+        """Typed ones and a watch's in one sentence, with records here (only typed ones come) and without."""
+        self.addCleanup(clock.start, rev.NOW)
+        clock.start("2026-12-24T18:00:00+00:00")
+        doses = [{"t": f"2026-12-{x}", "slot": None, "status": "taken"} for x in ("23T09:00", "24T09:00", "24T10:00")]
+        files = self.typed(*doses)
+        files["watch/daily.json"] = json.dumps({**WATCH, "med_doses": [["2026-12-24T08:00:00-06:00", *WATCH["med_doses"][0][1:]], *WATCH["med_doses"]]})
+        pid = new_profile()
+        r, _ = brought(pid, files)
+        self.assertEqual([x for x in said(r) if "from today" in x], ["3 of the logged doses this export adds are from today, so a reminder of today may not come."])
+        pid = new_profile()
+        brought(pid, files_of())
+        r, _ = brought(pid, files)
+        self.assertEqual([x for x in said(r) if "from today" in x], ["2 of the logged doses this export adds are from today, so a reminder of today may not come."])
 
     def test_more_doses_than_are_kept(self):
         """The pages and the reminders go through them each time: at most 100 a day and 50,000 in all, the newest, whoever says how many."""
@@ -817,7 +895,7 @@ class Hostile(unittest.TestCase):
                 pid = new_profile()
                 dose = ["2026-12-24T08:00:00-06:00", "Fictipril 10 mg", "taken", 1]
                 r, _ = brought(pid, files_of(events=[med], details={"1": {"type": "med", "status": "Active"}}, watch={**WATCH, "med_doses": [[*dose, unit, app, "more", "words"]]}))
-                self.assertIn("This export also adds 1 dose a phone or watch logged. It's from today, so a reminder of today may not come.", said(r))
+                self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))
                 self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], [[*dose, *kept]])
                 scheduled(pid)
                 got = inside("GET", f"/api/profiles/{pid}/phone/medications").json()

@@ -94,6 +94,15 @@ def ahead(t, now):
     return t > now
 
 
+def beside(dose, now):
+    """(phone mode) A typed dose of an export's, by the person's wall clock now (YYYY-MM-DDTHH:MM): one taken for a time of the
+    schedule more than WINDOW minutes after now comes without that time, as one As needed does, so it's beside the schedule (match)
+    and the reminder of that time stays. One skipped keeps it: the phone app takes that at any time of the dose's day."""
+    if not dose.get("slot") or dose["status"] == "skipped" or _at(f"{dose['t'][:10]}T{dose['slot']}") <= _at(now) + WINDOW:
+        return dose
+    return {**dose, "slot": None, "asneeded": True}
+
+
 def add(db, pid, who, dose):
     from . import db as dbm, records
     did = db.execute("INSERT INTO med_doses(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",

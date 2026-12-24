@@ -617,8 +617,8 @@ def group(db, pid, about):
             "rows": [{"what": what, "value": value, "day": None, "ahead": False} for what, value in about["rows"]]}
 
 
-def notes(about, today):
-    """[(open, words)] of told's, beside the group. today: the person's day now (ISO)."""
+def notes(about):
+    """[(open, words)] of told's, beside the group."""
     from .phone_review import _listed
     out, left, n, stays, unfit = [], about["left"], about["unknown"], about["stays"], about["unfit"]
     if about["becomes"]:
@@ -637,9 +637,7 @@ def notes(about, today):
     if about["everyone"]:
         out.append(EVERYONE)
     if about["doses"]:
-        (day, k), whose = about["today"], "It's" if about["doses"] == 1 else f"{about['today'][1]:,} of them {'is' if about['today'][1] == 1 else 'are'}"
-        out.append(f"This export also adds {_doses(about['doses'])}."   # (one of today can stand for a dose of the schedule)
-                   + (f" {whose} from today, so a reminder of today may not come." if k and day == today else ""))
+        out.append(f"This export also adds {_doses(about['doses'])}.")
     if about["doses_stay"]:
         out.append(f"{_doses(about['doses_stay'])} {'isn' if about['doses_stay'] == 1 else 'aren'}'t added: this profile has records of its own.")
     if left:
