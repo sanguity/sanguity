@@ -466,8 +466,8 @@ class Words(Forgetful):
         under = {r["title"]: r["under"].partition(", ")[2] for r in listed(pid)}
         none = "No words could be read in this scan, so search finds it by its title and details only."
         lost = "The words in this document couldn't be read, so search finds it by its title and details only."
-        for title, row, its in (("Two of five", "5 pages, the words of 2 couldn't be read", "The words of 2 of 5 pages couldn't be read, so the search can't find them."),
-                                ("One of two, no words", "2 pages, the words of 1 couldn't be read", "The words of 1 of 2 pages couldn't be read, so the search can't find them."),
+        for title, row, its in (("Two of five", "5 pages, not all the words of 2 could be read", "Not all the words of 2 of 5 pages could be read, so the search may not find them."),
+                                ("One of two, no words", "2 pages, not all the words of 1 could be read", "Not all the words of 1 of 2 pages could be read, so the search may not find them."),
                                 ("Wounds", "2 pages", none), ("Wound", "", none), ("Fine", "2 pages", None), ("Lost", "its words couldn't be read", lost),
                                 ("Lost alone", "1 page, its words couldn't be read", lost),
                                 ("Slow", "not all its words could be read", "Not all the words on this page could be read, so the search may not find it by them.")):
@@ -487,7 +487,30 @@ class Words(Forgetful):
         with mock.patch.object(ocr, "MAX_PAGES", 3), reading(words):   # weakened: a hundred pages take a while
             until(lambda: state(doc) == "found")
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
-                         "Only the words on its first 3 pages were read, so search doesn't find it by what's on the others. The words of 1 of those couldn't be read either.")
+                         "Only the words on its first 3 pages were read, so search doesn't find it by what's on the others. Not all the words of 1 of those could be read.")
+
+    def test_what_is_said_of_a_long_one(self):
+        """Of more than a hundred pages: those that weren't tried too, with words found or without, and with how many there are known or not (a TIFF's)."""
+        pid = new_profile()
+        doc = brought(pid, {"Long.pdf": pdfdoc.from_jpegs([(page(700), 0)])})["Long"]
+        lost = "The words in this document couldn't be read, so search finds it by its title and details only."
+        first = "Only the words on its first 100 pages were read, so search doesn't find it by what's on the others."
+        none = "No words were found on its first 100 pages, and the others weren't read, so search finds it by its title and details only."
+        some = "Not all the words of 2 of those could be read."
+        for state_, pages, unread, row, its in (
+                ("found", 150, 0, "", first), ("found", 150, 2, "not all the words of 2 could be read", f"{first} {some}"), ("none", 150, 0, "", none),
+                ("none", 150, 2, "not all the words of 2 could be read", f"{none} {some}"), ("none", 150, 100, "its words couldn't be read", lost),
+                ("found", None, 2, "not all the words of 2 could be read", f"{first} {some}"), ("none", None, 1, "not all the words of 1 could be read", none + " Not all the words of 1 of those could be read."),
+                ("none", None, 100, "its words couldn't be read", lost), ("found", 100, 0, "", None),
+                ("found", 100, 100, "not all the words of 100 could be read", "Not all the words of 100 of 100 pages could be read, so the search may not find them.")):
+            with self.subTest(state=state_, pages=pages, unread=unread):
+                db = dbm.connect()
+                db.execute("INSERT OR REPLACE INTO document_text(doc_id, state, tries, at, pages, read, why, body) VALUES(?, ?, 1, ?, ?, 100, ?, ?)",
+                           (doc, state_, dbm.now(), pages, f"unread:{unread}" if unread else None, crypto.enc("two words") if state_ == "found" else None))
+                db.close()
+                under = listed(pid)[0]["under"].partition(", ")[2]
+                self.assertEqual((under, inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"]),
+                                 (", ".join(x for x in (f"{pages} pages" if pages else "", row) if x), its))
 
     def test_a_page_whose_own_text_cant_be_taken_out(self):
         with mock.patch("pypdf.PageObject.extract_text", side_effect=KeyError("made up")):   # weakened: no made-up PDF opens and does this in every version of pypdf
@@ -602,7 +625,7 @@ class Words(Forgetful):
                          {"source": "ocr", "why": "unread:1", "pages": 6, "read": 6, "capped": None, "body": "\n\n".join(f"the words of page {n}" for n in (1, 2, 3, 4, 6))})
         self.assertEqual([x["id"] for x in listed(pid, "words")], [doc])
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
-                         "The words of 1 of 6 pages couldn't be read, so the search can't find them.")
+                         "Not all the words of 1 of 6 pages could be read, so the search may not find them.")
 
     def test_a_first_and_a_last_page_that_kill_it(self):
         pid = new_profile()

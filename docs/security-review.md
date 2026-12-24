@@ -2676,13 +2676,15 @@ plain on purpose (`AtRest`).
   document that ends its reader goes behind the others and is tried again after ten minutes of the app being open, or 20 seconds after
   it's next opened. A page that does so three times is given up and counted as one that couldn't be read, and the next one is read;
   after three such pages the document is done with, and its page says what isn't all there. One with which the whole app ends is
-  tried once more, as nobody knows its page the first time. Two different documents in a row are taken for the phone's fault, and count for neither. The pages read of one that was
+  tried once more, as nobody knows its page the first time. Each time one died, the reader is
+  given an empty page of the app's own first (`phone_words._reads_its_own`): the try counts only where it gets through that, so each document's tries
+  come to an end whatever the others do, and a fault of the phone uses up none. The pages read of one that was
   cut off are kept in memory, of 25 documents at most, and written down in its `document_text`, sealed: as it's cut off, and every five
   pages or ten seconds. They're gone on with only where the document's file still holds what they were read from (its SHA-256 is
   sealed with them), so no document gets another's, whatever was removed, undone or restored in between; anything else there is
   passed over, and it's read from its first page. A search looks in none of it until the whole is read. The memory's go once it's read, or it or its profile is removed, and at a restore
   and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 300 seconds in all. How many of them
-  couldn't be read is kept with its words (`document_text.why`) and said on its page and its row, as a number alone. The words are kept sealed as on a server, used to find the
+  couldn't all be read is kept with its words (`document_text.why`) and said on its page and its row, as a number alone. The words are kept sealed as on a server, used to find the
   document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
   which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
   of that profile's documents wait. The log holds the kind of an error alone.

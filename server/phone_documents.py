@@ -53,10 +53,11 @@ DAMAGED_SAID = "This document can't be read: its file is damaged or missing on t
 CUT_SAID = "This document is longer than what's shown here."
 NO_WORDS_SAID = "No words could be read in this scan, so search finds it by its title and details only."
 FAILED_SAID = "The words in this document couldn't be read, so search finds it by its title and details only."
-UNREAD_PAGES_SAID = "The words of {} of {} pages couldn't be read, so the search can't find them."
-UNREAD_OF_THOSE_SAID = "The words of {} of those couldn't be read either."
+UNREAD_PAGES_SAID = "Not all the words of {} of {} pages could be read, so the search may not find them."
+UNREAD_OF_THOSE_SAID = "Not all the words of {} of those could be read."
 CUT_WORDS_SAID = "Not all the words on this page could be read, so the search may not find it by them."
-PARTLY_SAID = "Only the words on its first {} read, so search doesn't find it by what's on the others."
+PARTLY_SAID = "Only the words on its first {} were read, so search doesn't find it by what's on the others."
+NONE_ON_THOSE_SAID = "No words were found on its first {}, and the others weren't read, so search finds it by its title and details only."
 UNREAD_SAID = "The words in this document haven't been read yet, so search finds it by its title and details only."
 DAMAGED_WORDS_SAID = "The words read in this document are damaged, so search finds it by its title and details only."
 SHARED_SAID = "Anyone with this file can read it."
@@ -106,7 +107,7 @@ def _ready(db, pid, uid):
 
 def _held(db, pid):
     """{document id: its row and what's known of its text}: a document of the list without a row isn't shown, as on the page."""
-    return {r["id"]: r for r in db.execute("""SELECT d.id, d.ext, t.pages, t.state, t.tries, t.why FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+    return {r["id"]: r for r in db.execute("""SELECT d.id, d.ext, t.pages, t.state, t.tries, t.read, t.why FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
                                               WHERE d.profile_id=?""", (pid,))}
 
 
@@ -137,27 +138,32 @@ def _unread(r):
     return ocr.text_state(r["ext"], r["state"], r["tries"]) in UNREAD
 
 
+def _lost(state, unread, read, pages):
+    """Whether there's no word of a document that was read as each page of it that was tried couldn't be. read: those tried, where it's known."""
+    return state == "failed" or state == "none" and unread >= (read or pages or 1)
+
+
 def _row_said(r):
     """What a document's row (its in _held) says of words that couldn't be read. A page with none on it is no such."""
-    state, n, pages = ocr.text_state(r["ext"], r["state"], r["tries"]), phone_words.unread(r["why"]), r["pages"] or 1
-    if state == "failed" or n and state == "none" and n >= pages:
+    state, n = ocr.text_state(r["ext"], r["state"], r["tries"]), phone_words.unread(r["why"])
+    if _lost(state, n, r["read"], r["pages"]):
         return ", its words couldn't be read"
-    return "" if not n else f", the words of {n:,} couldn't be read" if pages > 1 else ", not all its words could be read"
+    return "" if not n else f", not all the words of {n:,} could be read" if (r["pages"] or r["read"] or 1) > 1 else ", not all its words could be read"
 
 
 def _words_said(d):
     """Why a search may not find a document by all that's written in it, or None."""
     if d.text in UNREAD:
         return UNREAD_SAID
-    alone = (d.pages or d.read or 1) == 1
-    if d.text == "failed" or d.text == "none" and d.unread and (alone or d.unread >= (d.pages or 0) > 0):
+    if _lost(d.text, d.unread, d.read, d.pages):
         return FAILED_SAID
     if d.text == "found" and not phone_damage.opens(d.body):
         return DAMAGED_WORDS_SAID
-    if d.text in ("found", "none") and d.unread and alone:
+    if d.unread and (d.pages or d.read or 1) == 1:
         return CUT_WORDS_SAID
-    if d.read:
-        return PARTLY_SAID.format("page were" if d.read == 1 else f"{d.read} pages were") + (" " + UNREAD_OF_THOSE_SAID.format(f"{d.unread:,}") if d.unread else "")
+    if d.read and (d.pages is None or d.read < d.pages):   # only its first so many
+        said = (PARTLY_SAID if d.text == "found" else NONE_ON_THOSE_SAID).format("page" if d.read == 1 else f"{d.read:,} pages")
+        return said + (" " + UNREAD_OF_THOSE_SAID.format(f"{d.unread:,}") if d.unread else "")
     if d.unread and d.pages:
         return UNREAD_PAGES_SAID.format(f"{d.unread:,}", f"{d.pages:,}")
     return NO_WORDS_SAID if d.text == "none" else None
@@ -221,7 +227,7 @@ class _Doc:
         if not r:
             raise Refused(404, GONE)
         self.id, self.pid, self.got, self.ext = doc, pid, got, r["ext"]
-        self.read = r["read"] if r["state"] == "found" and r["read"] and (r["pages"] is None or r["read"] < r["pages"]) else None   # only its first so many
+        self.read = r["read"]   # how many of its pages were
         self.unread = phone_words.unread(r["why"])
         self.body = r["body"] if r["state"] == "found" else None   # its words, sealed
         self.text, self.pages = ocr.text_state(r["ext"], r["state"], r["tries"]), r["pages"] or (None if r["ext"] in MANY else 1)

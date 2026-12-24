@@ -349,7 +349,11 @@ def _judged(db, may):
     except sandbox.GaveWay:   # asked again before anything else is read
         return 0
     try:
-        _stuck = _counted(db, *_unsure) if well else _take_back(db, _unsure[0]) or True
+        if well:
+            _stuck = _counted(db, *_unsure)
+        else:
+            _take_back(db, _unsure[0])
+            _stuck = True
     finally:
         with _lock:
             _unsure = None
