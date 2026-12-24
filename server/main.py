@@ -483,8 +483,9 @@ async def guard(request: Request, call_next):
                 async with demo_limits.LIMITS.rendering() if preview else contextlib.nullcontext():
                     if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
                         # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
-                        # (nor in phone mode)
-                        token = None if mode in (route_policy.SHARING_MODE, route_policy.PHONE_MODE) else request.cookies.get(config.session_cookie(_secure(request))[0])
+                        # (nor in phone mode, whose one person has a fixed one)
+                        token = None if mode == route_policy.SHARING_MODE else once.PHONE if mode == route_policy.PHONE_MODE \
+                            else request.cookies.get(config.session_cookie(_secure(request))[0])
                         resp = await once.handle(request, call_next, token)
                     else:
                         resp = await call_next(request)
@@ -2654,6 +2655,7 @@ app.include_router(__import__("server.routes_household", fromlist=["router"]).ro
 app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)     # visit prep (#1668)
 if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone", fromlist=["router"]).router)   # its backup file and that file's password
+    app.include_router(__import__("server.routes_phone_meds", fromlist=["router"]).router)   # its Medications, today's doses
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

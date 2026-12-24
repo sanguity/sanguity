@@ -43,7 +43,7 @@ class Newer(SystemExit):
     why = "newer"
 
 
-def _person_id(db):
+def person_id(db):
     v = dbm.meta_get(db, PERSON_META)
     return int(v) if v and v.isdigit() else None
 
@@ -51,7 +51,7 @@ def _person_id(db):
 def _not_own(db):
     """Whether the data is anyone else's: an account that isn't the built-in person; or, while no person is recorded, a
     setup code waiting or any profile (a server's install whose first account isn't made yet)."""
-    uid = _person_id(db)
+    uid = person_id(db)
     if db.execute("SELECT 1 FROM users WHERE id IS NOT ? LIMIT 1", (uid,)).fetchone():
         return True
     return uid is None and bool(dbm.meta_get(db, "setup_code") or db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
@@ -456,7 +456,7 @@ def session(db):
         raise PhoneBroken(why)
     if not config.PHONE:
         broken("phone mode is off")
-    uid = _person_id(db)
+    uid = person_id(db)
     u = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid is not None else None
     if u is None:
         broken("no such account")

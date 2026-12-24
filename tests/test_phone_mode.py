@@ -77,11 +77,12 @@ class Inside:
         self.app, self.mark = app, mark
 
     def __call__(self, method, path, body=None, headers=None):
+        path, _, query = path.partition("?")
         sent, data = [], b"" if body is None else json.dumps(body).encode()
         heads = {"host": "localhost", "x-sanguity": "1", "content-type": "application/json",
                  "content-length": str(len(data)), **(headers or {})}
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "http", "method": method,
-                 "path": path, "raw_path": path.encode(), "root_path": "", "query_string": b"", "client": None,
+                 "path": path, "raw_path": path.encode(), "root_path": "", "query_string": query.encode(), "client": None,
                  "server": None, "headers": [(k.lower().encode(), v.encode()) for k, v in heads.items()],
                  rp.LISTENER: self.mark}
         parts = [{"type": "http.request", "body": data, "more_body": False}]
@@ -186,7 +187,9 @@ class Routes(unittest.TestCase):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
                          {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
                           ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
-                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password")})
+                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"),
+                          ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
+                          ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
