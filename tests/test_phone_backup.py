@@ -7,8 +7,10 @@ that opens on its own, or with a password if the person set one.
 - File: opened here by hand, following the layout written down: the archive is whole and sealed, and holds every profile and
   file but not the copy made before an update. With a password it says nothing without it, whatever older file is at hand.
 - Making: one at a time; too little room is said first; a full phone, a failure or a stop at any step leaves no file and
-  says nothing of paths; the finished file is read back before it's offered.
+  says nothing of paths; the finished file is read back before it's offered. None is made of records that are damaged, or that
+  a restore would refuse, and it says so.
 - Asking: with records and none saved, or 30 days after the last one if there are new ones. Not saved is never "saved".
+  New is a row written in any table a person's records, settings or files are in, never opening the app or reading.
 - Routes: in phone mode only.
 
 Fictional data only.
@@ -21,8 +23,12 @@ from unittest import mock
 import argon2
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+from test_phone_key import faulty, unmatched
 
 from server import atrest, backup, clock, config, crypto, db as dbm, doc_add, offsite, phone, phone_backup, profiles as prof, records, uploads   # noqa: E402
+from server import (appeals, calendar, costplan, crossmatch, csvmap, doccat, docrules, edits, family, followups, history, insurance,   # noqa: E402
+                    journal, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop, rec_requests,
+                    settings, share_links, unitchoices, visitprep)
 from server import route_policy as rp   # noqa: E402
 
 inside, database = mode.inside, mode.database
@@ -64,12 +70,18 @@ def read(p):
         return f.read()
 
 
-def picture():
+def picture(shade=0x80):
     """A small grey PNG: a scan, made here."""
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 40, 40, 8, 0, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress((b"\0" + b"\x80" * 40) * 40)) + chunk(b"IEND", b""))
+            + chunk(b"IDAT", zlib.compress((b"\0" + bytes([shade]) * 40) * 40)) + chunk(b"IEND", b""))
+
+
+LABS = {"events": [], "labs": [{"name": "Sodium", "unit": "mmol/L", "pts": [["2026-12-01", 140]]}]}   # made up
+# the tables a write to by its own function leaves records_rev as it was (some of an import's are moved with the rest of it)
+STILL = {"calendar_feeds", "csv_maps", "insurance_plans", "journal_photos", "journal_spots", "labmaps", "look_marks", "profiles",
+         "settings", "settings, the person's", "share_links", "unit_choices", "visit_prep_items"}
 
 
 class Case(unittest.TestCase):
@@ -89,7 +101,9 @@ class Case(unittest.TestCase):
         """A profile with records, a document and an upload; its id."""
         pid = inside("POST", "/api/profiles", {"name": name}).json()["id"]
         with database() as db:
-            prof.import_dataset(db, pid, FIXTURE)
+            unpacked = os.path.join(prof.imported_dir(pid), prof.UNPACKING + "1")   # as the app does, so its files are the profile's
+            shutil.copytree(FIXTURE, unpacked, copy_function=lambda a, b: crypto.write_file(b, read(a)))
+            prof.import_dataset(db, pid, unpacked, unpacked=True)
             for file, body in (("notes/visit.txt", NOTE * 4000), ("scan.png", picture())):
                 up = uploads.create(db, pid, mode.person_id())
                 uploads.add_file(db, pid, up, file, io.BytesIO(body))
@@ -326,7 +340,10 @@ class Making(Case):
                 f.write(tar.extractfile("sanguity.db").read())
         with contextlib.closing(sqlite3.connect(copy)) as was, database() as db:
             named = backup.named_files(was)
-            self.assertEqual((len(named), set(named) - set(manifest["files"])), (4, set()))
+            # each profile's upload and document, and its export's two, one of which that export itself has no file for
+            lacking = {f"profiles/{pid}/imported/{i}/documents/4/scan.png" for pid, i in was.execute(
+                "SELECT profile_id, id FROM imports WHERE origin='dataset'")}
+            self.assertEqual((len(named), len(lacking), set(named) - set(manifest["files"])), (8, 2, lacking))
             for sql in ("SELECT id, name FROM profiles ORDER BY id", "SELECT COUNT(*) FROM events", "SELECT id, path FROM documents ORDER BY id"):
                 rows = was.execute(sql).fetchall()
                 self.assertTrue(rows)
@@ -572,6 +589,82 @@ class Making(Case):
                 phone_backup._clear()   # one offered all the same isn't the next one's
         self.assertIsNone(inside("GET", WAS).json()["saved"])
 
+    def test_damaged_records_are_never_saved(self):
+        said, pid = "Some of the records on this phone are damaged, so a backup wasn't made.", self.fill()
+        with database() as db:   # a page of the events' overwritten, as failing memory does; kept to put back
+            root, size = db.execute("SELECT rootpage FROM sqlite_master WHERE name='events'").fetchone()[0], db.execute("PRAGMA page_size").fetchone()[0]
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        with open(config.DB_PATH, "r+b") as f:
+            f.seek((root - 1) * size)
+            page = f.read(size)
+            f.seek((root - 1) * size)
+            f.write(b"\xff" * size)
+        try:
+            self.refused(409, said)
+            self.assertIs(inside("GET", WAS).json()["ask"], True)   # it can't be told, and that isn't an error
+        finally:
+            with open(config.DB_PATH, "r+b") as f:
+                f.seek((root - 1) * size)
+                f.write(page)
+        # what SQLite's own check passes, but a restore of it wouldn't
+        with database() as db:
+            (event, body), pepper = db.execute("SELECT id, body FROM events").fetchone(), dbm.meta_get(db, "pepper")
+        write, keep = "UPDATE events SET body=? WHERE id=?", "UPDATE meta SET v=? WHERE k='pepper'"
+        for do, undo in (((write, (b"\xff\0", event)), (write, (body, event))),
+                         (("UPDATE events SET body=CAST(x'ff00ff' AS TEXT) WHERE id=?", (event,)), (write, (body, event))),
+                         (("UPDATE profiles SET created='yesterday'",), ("UPDATE profiles SET created=0",)),
+                         (("CREATE TABLE someone_elses(x)",), ("DROP TABLE someone_elses",)),
+                         (("INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES(?, '../x', 'png', 1, 0)", (pid,)),
+                          ("DELETE FROM journal_photos",)),
+                         ((keep, ("",)), (keep, (pepper,)))):
+            with self.subTest(do[0]):
+                with database() as db:
+                    db.execute(*do)
+                try:
+                    self.refused(409, said)
+                finally:
+                    with database() as db:
+                        db.execute(*undo)
+        self.make()
+
+    def test_a_check_that_fails_for_another_reason_isnt_called_damage(self):
+        self.fill()
+        full = sqlite3.OperationalError("database or disk is full")
+        full.sqlite_errorcode = sqlite3.SQLITE_FULL
+        with mock.patch.object(phone_backup, "_rows_fit", side_effect=full):   # weakened: SQLite's own error, with no phone to fill
+            self.refused(507, phone_backup.FULL_SAID)
+        for error in (MemoryError(), OSError(errno.EIO, "failed", config.DB_PATH)):
+            fails = mock.patch.object(phone_backup, "_rows_fit", side_effect=error)   # weakened: a phone's own faults, made up
+            with fails, self.assertLogs("sanguity", "ERROR") as heard:
+                self.refused(500, phone_backup.NOT_WHOLE_SAID)
+            self.assertNotIn(config.DATA_DIR, str(heard.output))
+        create = backup.create   # and a profile made meanwhile, whose files are in the archive but not its row
+
+        def meanwhile(**kw):
+            out = create(**kw)
+            self.fill("Olive")
+            return out
+        with mock.patch.object(backup, "create", meanwhile), self.assertLogs("sanguity", "ERROR"):
+            self.refused(500, phone_backup.NOT_WHOLE_SAID)
+        self.make()
+
+    def test_an_index_that_doesnt_match_stops_no_backup(self):   # a restore makes it again, as it holds nothing of its own
+        def put_right(sql):   # whatever fails here, or every test after it would meet the damage
+            with database() as db:
+                db.execute("PRAGMA writable_schema=ON")
+                db.execute("UPDATE sqlite_master SET sql=? WHERE name='profiles'", (sql,))
+                db.execute("PRAGMA writable_schema=RESET")
+                db.execute("REINDEX")
+        self.fill("Olive")
+        with database() as db:
+            self.addCleanup(put_right, db.execute("SELECT sql FROM sqlite_master WHERE name='profiles'").fetchone()[0])
+            unmatched(db)
+            unmatched(db, "events_profile")
+        self.make()
+        with database() as db:   # another fault does, though a newer SQLite names the indexes before it
+            faulty(db)
+        self.refused(409, "Some of the records on this phone are damaged, so a backup wasn't made.")
+
     def test_a_refusal_keeps_no_error_behind_it(self):   # its words can hold a path
         for code, status in ((errno.EIO, 500), (errno.ENOSPC, 507)):
             with database() as db, mock.patch.object(backup, "create", side_effect=OSError(code, "failed", config.DB_PATH)):
@@ -670,6 +763,151 @@ class Asking(Case):
         with self.on_day(0), mock.patch.object(backup, "create", create):
             inside("POST", f"{WAS}/done", {"name": self.make(), "saved": True})
         self.assertTrue(self.ask(31))
+
+    def saved(self):
+        """A backup saved on the first day, with nothing new a month on."""
+        with self.on_day(0):
+            inside("POST", f"{WAS}/done", {"name": self.make(), "saved": True})
+        self.assertFalse(self.ask(31))
+
+    def test_whatever_a_person_writes_is_new(self):
+        pid = self.fill()
+        with database() as db:
+            who, uid = phone.session(db), mode.person_id()
+            loaded = db.execute("SELECT id FROM imports WHERE origin='dataset'").fetchone()[0]
+        shades = iter(range(8))
+        bill = costplan.check_bill({"service": "2026-03-01", "provider": "A made-up clinic", "amount": 85})
+        plan = costplan.check_plan({"start": "2026-01-01", "deductible": 500, "oop": 2000})
+        listed = {"listed": [{"ref": "s:0", "name": "Glukose"}], "targets": []}
+
+        def undone(db):
+            history.undo(db, pid, loaded, who)
+
+        def added(db):
+            up = uploads.create(db, pid, uid)
+            uploads.add_file(db, pid, up, "letter.png", io.BytesIO(picture(next(shades))))
+            uploads.finish(db, pid, up)
+            doc_add.add(db, pid, who, up, ["letter.png"], title="A made-up letter")
+        body = {"text": "made up", "med": "made-up"}
+
+        def hidden(db):
+            edits.add(db, pid, uid, "hide", db.execute("SELECT MIN(id) FROM events WHERE profile_id=?", (pid,)).fetchone()[0])
+        # a write to each table by the app's own function
+        writes = {
+            "import_undos": undone,   # first, as it reads the rest
+            "documents": added, "events": added, "imports": added,
+            "insurance_plans": lambda db: insurance.add(db, pid, who, insurance.check({"name": "A made-up plan"})),
+            "claim_appeals": lambda db: appeals.add(db, pid, who, body),
+            "cost_bills": lambda db: costplan.save_bill(db, pid, who, bill),
+            "cost_plans": lambda db: costplan.save_plan(db, pid, who, plan),
+            "cost_marks": lambda db: oop.set_mark(db, pid, uid, "made-up", paid="yes"),
+            "csv_maps": lambda db: csvmap.remember(db, pid, who, ["Test", "Result", "Date"], {0: "test", 1: "value", 2: "date"}, None),
+            "doc_catalog": lambda db: doccat.put(db, pid, "made-up", {"title": "Made up"}, uid),
+            "doc_links": lambda db: doccat.link(db, pid, "made-up", {"type": "event", "key": "made-up"}, uid, False),
+            "doc_rules": lambda db: docrules.make(db, pid, {"words": "referral", "kind": "letter"}, uid),
+            "doc_tags": lambda db: doccat.make_tag(db, pid, "Made up", 1),
+            "edits": hidden,
+            "family_entries": lambda db: family._save(db, pid, who, body),
+            "followups": lambda db: followups.add(db, pid, who, body),
+            "journal": lambda db: journal.add(db, pid, who, {"kind": "note", "t": "2026-12-01", "note": "made up"}),
+            "journal_photos": lambda db: journal_photos.add(db, pid, uid, picture()),
+            "journal_spots": lambda db: journal_photos.spot_named(db, pid, "Left arm", uid),
+            "labmap_changes": lambda db: labmap._record(db, pid, who, [], {}),
+            "labmaps": lambda db: labmap.remember(db, pid, "made-up", listed, {"s:0": None}, {"labs": [{"name": "Glukose"}]}, who),
+            "look_marks": lambda db: lookmarks.write(db, pid, who, "date_ok", [("event", "made-up", None)], {"title": "made up"}),
+            "med_doses": lambda db: med_log.add(db, pid, who, body),
+            "med_entries": lambda db: medications._save(db, pid, who, body),
+            "med_reminders": lambda db: med_reminders.add(db, pid, who, body),
+            "med_supply": lambda db: med_supply.put(db, pid, who, body),
+            "records_requests": lambda db: rec_requests.add(db, pid, who, body),
+            "same_results": lambda db: crossmatch.decide(db, pid, uid, "made-up a", "made-up b", True, []),
+            "unit_choices": lambda db: unitchoices.write(db, pid, who, "Glucose", None, "mg/dl", "apart", "mmol/L"),
+            "visit_prep_items": lambda db: visitprep.add_item(db, pid, who, None, body, False),
+            "calendar_feeds": lambda db: calendar.create(db, pid, uid),
+            "share_links": lambda db: share_links.create(db, pid, who, "Made up", {"sections": []}, 24),
+            "settings": lambda db: settings.put(db, "trends.defaultLabs", ["Sodium"], pid=pid, by=uid),
+            "settings, the person's": lambda db: settings.put(db, "theme", "dark", uid=uid, by=uid),
+            "profiles": lambda db: db.execute("UPDATE profiles SET name='Olive' WHERE id=?", (pid,)),   # main.rename_profile's
+            "series": lambda db: records.store(db, pid, LABS, "upload"), "results": lambda db: records.store(db, pid, LABS, "upload"),
+        }
+        alone, moved = {"documents", "events", "imports", "journal_photos", "import_undos"}, set()
+
+        def state(db, table):
+            return (db.execute("SELECT records_rev FROM profiles WHERE id=?", (pid,)).fetchone()[0],
+                    [tuple(r) for r in db.execute(f"SELECT * FROM {table.split(',')[0]}")])
+        for table, write in writes.items():
+            with self.subTest(table), database() as db:
+                self.saved()
+                was = state(db, table)
+                with contextlib.nullcontext() if table in alone else dbm.transaction(db):
+                    write(db)
+                now = state(db, table)
+                self.assertNotEqual(was[1], now[1])   # it's this table that was written
+                if was[0] != now[0]:
+                    moved.add(table)
+                self.assertTrue(self.ask(31))
+        self.saved()   # with a row in every one of them, a backup is still made, by a restore's own checks
+        with database() as db:
+            tables = {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            counted = set(phone_backup._counted(db))
+        # those that records_rev, which the pages go by, says nothing of
+        self.assertEqual(set(writes) - moved, STILL)
+        # and the tables not written here, most of them for what a phone hasn't got: they count all the same
+        self.assertEqual(counted - {t.split(",")[0] for t in writes}, {
+            "connections", "document_text", "memberships", "notify_optins", "notify_topics", "oidc_identities", "passkeys",
+            "recovery_codes", "smart_clients", "sync_changes", "sync_removed", "sync_skipped", "users", "visit_preps"})
+        self.assertEqual(tables - counted, phone_backup.NOT_COUNTED & tables)
+
+    def test_a_table_added_later_counts(self):
+        pid = self.fill()
+        self.saved()
+        with database() as db:
+            self.addCleanup(self.forget_table)
+            db.execute("CREATE TABLE added_later(id INTEGER PRIMARY KEY, profile_id INTEGER, body TEXT)")
+            self.assertFalse(self.ask(31))   # empty, it's nothing new
+            db.execute("INSERT INTO added_later(profile_id, body) VALUES(?, 'made up')", (pid,))
+        self.assertTrue(self.ask(31))
+
+    def forget_table(self):
+        with database() as db:
+            db.execute("DROP TABLE added_later")
+
+    def test_records_that_records_rev_misses_are_asked_for(self):   # with none saved, and in a profile made since
+        for saved in (False, True):
+            if saved:
+                self.saved()
+            pid = inside("POST", "/api/profiles", {"name": NAME}).json()["id"]
+            self.assertFalse(self.ask(31))
+            with database() as db:
+                insurance.add(db, pid, phone.session(db), insurance.check({"name": "A made-up plan"}))
+            self.assertTrue(self.ask(31))
+
+    def test_a_new_profile_with_only_settings_is_new(self):
+        self.fill()
+        self.saved()
+        pid = inside("POST", "/api/profiles", {"name": "Olive"}).json()["id"]
+        self.assertFalse(self.ask(31))
+        with database() as db:
+            settings.put(db, "trends.defaultLabs", ["Sodium"], pid=pid, by=mode.person_id())
+        self.assertTrue(self.ask(31))
+
+    def test_reading_is_nothing_new(self):   # by every page's own route, of which a phone has few yet
+        pid = self.fill()
+        self.saved()
+        reads = [r for r in rp.api_pairs(mode.main.app) if r[0] == "GET" and set(re.findall(r"{(.*?)}", r[1])) <= {"pid"}]
+        with mock.patch.dict(rp.PHONE, {r: rp.ALLOW for r in reads}):
+            answers = [inside("GET", route.replace("{pid}", str(pid))).status_code for _, route in reads]
+        self.assertGreater(answers.count(200), 40)
+        self.assertFalse(self.ask(31))
+
+    def test_a_note_without_a_digest_asks_once_more(self):
+        self.fill()
+        self.saved()
+        with database() as db:
+            saved = json.loads(dbm.meta_get(db, phone_backup.SAVED_META))
+            del saved["held"]
+            dbm.meta_set(db, phone_backup.SAVED_META, json.dumps(saved))
+        self.assertEqual([self.ask(n) for n in (29, 31)], [False, True])
 
     def test_not_saved_means_not_saved(self):
         self.fill()

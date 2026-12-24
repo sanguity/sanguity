@@ -37,13 +37,12 @@ import errno
 import hashlib
 import html
 import json
-import os
 import re
 import types
 import zipfile
 
 from . import ccda
-from .common import text_results, under
+from .common import file_size, opened, text_results, under
 from .common import (TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, range_edge, range_text, read_member, report_flag, resolve_name, stay, strip_html, unit_split)
 
@@ -95,7 +94,7 @@ def reads(files):
 
 def _looks_json(path):
     try:
-        with open(path, "rb") as f:
+        with opened(path) as f:
             head = f.read(HEAD_BYTES)
     except OSError:   # still this export's file: read as one, so that _load_json stops the import
         return True
@@ -393,7 +392,7 @@ def _cda_files(out, files, root):
     for rel in sorted(k for k in files if k.startswith(pre)):
         low = rel.lower()
         if low.endswith(".xml"):
-            with open(files[rel], "rb") as f:
+            with opened(files[rel]) as f:
                 raw = f.read(MAX_VISIT_BYTES + 1)
             if len(raw) > MAX_VISIT_BYTES:
                 out.warnings.append(_too_large(rel))
@@ -401,8 +400,8 @@ def _cda_files(out, files, root):
             yield rel, raw
         elif low.endswith(".zip"):
             try:
-                with zipfile.ZipFile(files[rel]) as z:
-                    zsize = os.path.getsize(files[rel])
+                with opened(files[rel]) as f, zipfile.ZipFile(f) as z:
+                    zsize = file_size(files[rel])
                     for info in sorted(z.infolist(), key=lambda i: i.filename):
                         if info.is_dir() or not info.filename.lower().endswith(".xml"):
                             continue

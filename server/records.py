@@ -206,6 +206,7 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
     return iid
 
 
+LAB_IDS = "_labIds"   # each lab series' units.IDENTS, in the order of "labs": taken out before anything is served
 SERIES_WORKED_OUT = labmap.WORKED_OUT   # never kept from a file: worked out as the records are put together
 _series_body = labmap.series_body       # a stored series' body as it's read (0.3.0 security pass)
 
@@ -849,6 +850,8 @@ def assemble(db, pid, raw=False):
     with _snapshot(db):
         data = _assemble(db, pid, raw)
     from . import doccat
+    if data is not None:
+        data.pop(LAB_IDS, None)
     doccat.settle_links(data)   # (documents 3b) each document's links: the listing's (_entry), never served
     return data
 
@@ -964,9 +967,10 @@ def _assemble(db, pid, raw=False, lines=None):
     joined = {} if raw else labmap.listed(db, pid, refiled, saved)
     shown = {**refiled, **joined}   # (labmap.charted's)
     labs = [{**{k: v for k, v in b.items() if raw or k != labmap.SRC_FMT}, "imp": iid, "pts": pts.get(sid, []),
+             **({} if raw else {units.IDENTS: [[labmap._reported(b), units._loinc(b) or "", str(b.get("unit") or ""), str(fmt or "")]]}),
              **({"name": shown[sid], units.SAVED_AS: b["name"]} if sid in shown else {}),
              **({labmap.JOINED_FROM: str(refiled.get(sid, b["name"]))} if sid in joined else {})}   # (for a share link made before, #1695)
-            for sid, iid, _, b in saved]
+            for sid, iid, fmt, b in saved]
     if raw:   # #589: the rows as stored, for an export to load again exactly
         oop.stamp(out, pay_imps)   # (#1190) each payment with the import it came from, so an export's are still compared
         out = {**out, "events": events, "details": details, "labs": labs, "costs": costs}
@@ -984,6 +988,7 @@ def _assemble(db, pid, raw=False, lines=None):
         crossmatch.word_flags(out, hidden)   # (#1236) the results in words their own reports flag
         for s in out.get("labs") or []:
             s.pop(units.SAVED_AS, None)
+        out[LAB_IDS] = [s.pop(units.IDENTS, None) if isinstance(s, dict) else None for s in out.get("labs") or []]
         _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
@@ -1214,10 +1219,11 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {}, "doc_keys": {},
-             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}}
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}, "lab_ids": [], "made": {}}
     if data is not None:
         from . import doccat
         made, entry["doc_keys"] = {}, data.get(doccat.KEYS) or {}
+        entry["lab_ids"] = data.pop(LAB_IDS, None) or []   # (made's: never served)
         links = doccat.settle_links(data, made)   # (documents 3b) taken out before anything is served: the listing's only
         entry["doc_links"] = links
         entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
@@ -1351,6 +1357,19 @@ def page(db, pid):
     revision, which changes whenever they do), or None when the profile has no records (#217)."""
     e = _entry(db, pid)
     return None if not e or e["page"] is None else (e["page"], e["rev"])
+
+
+def made(db, pid, what, stamp, make):
+    """What a reader works out of the records page's data, make(page()'s bytes, LAB_IDS' list), kept with the records, so
+    it goes when they change or are forgotten; made again when stamp, all else it depends on, isn't what it was made
+    with. what names it and whose it is. None when the profile has no records."""
+    e = _entry(db, pid)
+    if not e or e["page"] is None:
+        return None
+    hit = e["made"].get(what)
+    if hit is None or hit[0] != stamp:
+        hit = e["made"][what] = (stamp, make(e["page"], e["lab_ids"]))
+    return hit[1]
 
 
 def journal_page(db, pid, watch=False):

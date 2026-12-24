@@ -80,7 +80,7 @@ def someone(name="Ben", *rows):
 def saved(wall):
     """A backup saved then, of what's here now."""
     with database() as db, dbm.transaction(db):
-        dbm.meta_set(db, phone_backup.SAVED_META, json.dumps({"at": made.at(wall), "revs": phone_backup._revs(db)}))
+        dbm.meta_set(db, phone_backup.SAVED_META, json.dumps({"at": made.at(wall), "revs": phone_backup._revs(db), "held": phone_backup._held(db)}))
 
 
 class Case(unittest.TestCase):
