@@ -9,7 +9,7 @@
 "use strict";
 const FAM_RELATIONS = ["Mother", "Father", "Sister", "Brother", "Daughter", "Son", "Maternal grandmother", "Maternal grandfather",
   "Paternal grandmother", "Paternal grandfather", "Aunt", "Uncle", "Cousin", "Half-sister", "Half-brother", "Niece", "Nephew"];
-const famOf = x => [x.relation, x.name, x.apart].map(v => String(v || "").trim().toLowerCase()).join("|");
+const famOf = x => [x.relation, x.name, ...(x.apart ? [x.apart] : [])].map(v => String(v || "").trim().toLowerCase()).join("|");
 const famNow = x => (DATA.familyHistory || []).find(y => y.key === x.key) || x;   // the entry as the records have it now
 const famWho = x => x.name ? `${x.relation} (${x.name})` : x.relation;
 const famCond = c => c.name + [c.onset ? `onset age ${c.onset}` : "", c.death ? "contributed to death" : ""].filter(Boolean).map(w => ` (${w})`).join("");
