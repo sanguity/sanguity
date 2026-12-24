@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
+from .tracebacks import places, quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
 from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
@@ -31,14 +31,15 @@ class QuietTracebacks(logging.Filter):
     """Logs a record's exception with quiet_traceback instead of the full one (ASVS 7.1.2): on the "sanguity" loggers
     (failed imports, pulls and backups) and on uvicorn's error log (an error in a request). Before that, an error is
     noted in the diagnostic report's recent errors (#1118, diagnostic.ERRORS, memory only): its class, route template
-    or thread and server/ frames, never its message."""
+    or thread and server/ frames, never its message. On a phone it's tracebacks.places, which holds no path of it."""
     def filter(self, record):
         try:
             diagnostic.note_error(record)
         except Exception:   # weakened: by design (#1118): a filter that raises loses the log line it was handling; the error is only not noted
             pass
         if record.exc_info and record.exc_info[1] is not None:
-            record.exc_text, record.exc_info = quiet_traceback(record.exc_info[1]), None
+            said = places if config.PHONE else quiet_traceback
+            record.exc_text, record.exc_info = said(record.exc_info[1]), None
         return True
 
 

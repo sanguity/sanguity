@@ -12,11 +12,13 @@
 
 - Who is who: a profile's own mark, the same under another name, another for another profile with its number (/api/me).
 
+- What's logged of an error: its kind and where in the engine, no path of the phone (server/tracebacks.py).
+
 Fictional data only.
 
   python3 tests/test_phone_steady.py
 """
-import datetime, json, os, shutil, sqlite3, tempfile, time, unittest
+import datetime, json, logging, os, shutil, sqlite3, sys, tempfile, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -535,6 +537,23 @@ class Who(unittest.TestCase):
         with mock.patch.object(config, "PHONE", False), database() as db:   # weakened: config.PHONE is the switch under test, read at call time
             self.assertTrue(all("made" not in p for p in main._profiles_for(db, mode.person_id())))
 
+
+class Logged(unittest.TestCase):
+    def test_an_error_is_its_kind_and_where_and_no_path(self):
+        try:
+            try:
+                uploads.folder(None, None)
+            except TypeError as e:
+                raise ValueError(f"/data/user/0/{adding.__file__}: Maya's sodium") from e
+        except ValueError:
+            record = jobs.log.makeRecord(jobs.log.name, logging.ERROR, __file__, 1, "import job %s", (7,), sys.exc_info())
+        self.assertTrue(main.QuietTracebacks().filter(record))
+        said = logging.Formatter("%(message)s").format(record)
+        self.assertRegex(said, r"^import job 7\n")
+        for part in ("TypeError", "ValueError", "server/uploads.py:"):
+            self.assertIn(part, said)
+        for part in ("Maya", "/data/", os.path.dirname(os.path.dirname(os.path.abspath(uploads.__file__))), "/lib/", "tests/", "return ", "def "):
+            self.assertNotIn(part, said)
 
 
 if __name__ == "__main__":
