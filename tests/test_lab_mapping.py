@@ -2328,14 +2328,20 @@ class LabMapping(unittest.TestCase):
         self.assertEqual({s["name"] for s in self.data(pid)["labs"]}, {"Hemoglobin"})
         self.assertEqual(len(self.points(pid, "Hemoglobin")), 4)
         # by the same rule as any exact pair: from another panel, nothing is picked
-        j = self.previewed(pid, self.paneled(*[(*r[:3], r[3].replace("-06-", "-07-"), "Urinalysis") for r in rows[:2]],
-                                             ("Hemoglobin", 13.4, "G/DL", "2025-07-03", "Urinalysis")))
+        j = self.previewed(pid, self.paneled(*[(*r[:3], r[3].replace("-06-", "-07-"), "Hematology") for r in rows[:2]],   # (owner OK pending)
+                                             ("Hemoglobin", 13.4, "G/DL", "2025-07-03", "Hematology")))   # (owner OK pending)
         self.assertEqual([(q["before"] or {}).get("target") for q in j["labs"]], ["Hemoglobin"], "answered before, used for later imports")
         pid = self.profile("Own unit panels")
         self.save(pid, self.previewed(pid, self.paneled(*chart)))
-        j = self.previewed(pid, self.paneled(*[(*r[:4], "Urinalysis") for r in rows]))
+        j = self.previewed(pid, self.paneled(*[(*r[:4], "Hematology") for r in rows]))   # (owner OK pending)
         self.assertEqual([(q["kind"], q["sure"], q["panels"]) for q in j["units"]],
-                         [("split", False, ["Urinalysis", "CBC"]), ("chart", False, ["Urinalysis", "CBC"])])
+                         [("split", False, ["Hematology", "CBC"]), ("chart", False, ["Hematology", "CBC"])])   # (owner OK pending)
+        # a urinalysis's is another test: a chart of its own, nothing asked of the blood one's
+        j = self.previewed(pid, self.paneled(*[(*r[:4], "Urinalysis") for r in rows]))
+        self.assertEqual([q for q in j["units"] if q["test"] == "Hemoglobin"], [])
+        self.add_untouched(pid, j)
+        self.assertEqual(len(self.points(pid, "Hemoglobin")), 1)
+        self.assertEqual({s["name"].split(" (g")[0] for s in self.data(pid)["labs"]}, {"Hemoglobin", "Hemoglobin (urine)"})
         # one unit written two ways in one file, no chart yet
         j = self.previewed(self.profile("Own unit two ways"), self.as_csv(("Fictocytes", 5, "K/uL", "2025-06-01"), ("Fictocytes", 6, "K/uL", "2025-06-02"),
                                                                        ("Fictocytes", 7, "10*3/uL", "2025-06-03")))

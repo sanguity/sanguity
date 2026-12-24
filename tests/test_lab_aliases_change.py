@@ -525,9 +525,10 @@ class AliasChange(unittest.TestCase):
             return csv_labs.parse({"urine.csv": path})["data"]
         old = (["2026-03-02", "Glucose", "95", "mg/dL", "", "", "CMP", ""], ["2026-03-02", "Glucose", "250", "mg/dL", "", "", "Urinalysis", ""],
                ["2026-03-02", "WBC", "12", "/HPF", "", "", "Urinalysis", ""], ["2026-03-02", "WBC", "6.1", "K/uL", "", "", "CBC", ""],
-               ["2026-03-02", "Bilirubin, Total", "Negative", "", "", "", "Urinalysis", ""])
+               ["2026-03-02", "Bilirubin, Total", "Negative", "", "", "", "Urinalysis", ""],
+               ["2026-03-02", "Hemoglobin", "13.9", "g/dL", "", "", "CBC", ""], ["2026-03-02", "Hemoglobin", "0.03", "mg/dL", "", "", "Urinalysis", ""])
         new = (["2026-04-02", "Glucose", "Negative", "", "Negative", "", "Urinalysis", ""], ["2026-04-02", "WBC", "5", "/HPF", "0-5", "", "Urinalysis", ""],
-               ["2026-04-02", "RBC", "5", "/HPF", "0-2", "H", "Urinalysis", ""])
+               ["2026-04-02", "RBC", "5", "/HPF", "0-2", "H", "Urinalysis", ""], ["2026-04-02", "Hemoglobin", "Negative", "", "Negative", "", "Urinalysis", ""])
         pid = self.profile("Urine before")
         db = dbm.connect()
         try:
@@ -543,7 +544,7 @@ class AliasChange(unittest.TestCase):
                 return kept, sum(len(s.get("pts") or []) + len(s.get("txt") or []) for s in kept["labs"])
             self.assertEqual(fresh(parsed(*old))[1], 0)
             kept, n = fresh(parsed(*new))
-            self.assertEqual(n, 3)
+            self.assertEqual(n, 4)
             records.store(db, pid, kept, "upload", "csv")
             self.assertEqual(fresh(parsed(*old))[1], 0, "after the new chart's key is known too")
             self.assertEqual(fresh(parsed(*new))[1], 0)
@@ -554,9 +555,11 @@ class AliasChange(unittest.TestCase):
         labs = {(s["name"], s["unit"]): s for s in data["labs"]}
         self.assertEqual(len(labs[("Glucose, Blood", "mg/dL")]["pts"]), 2, "what was saved stays where it was")
         self.assertEqual([t[1] for t in labs[("Glucose (urine)", "")]["txt"]], ["Negative"])
+        self.assertEqual([[t[1] for t in s["txt"]] for (n, _), s in labs.items() if n == "Hemoglobin (urine)"], [["Negative"]])
+        self.assertEqual([p[1] for (n, _), s in labs.items() if n.startswith("Hemoglobin") for p in s["pts"]], [13.9, 0.03])
         rows = {r[0]: n for e in data["events"] if e["k"] == "labitem" and e["t"].startswith("2026-04-02")
                 for r, n in zip(data["details"][str(e["id"])]["rows"], data["details"][str(e["id"])].get("series") or [None])}
-        self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)"})
+        self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)", "Hemoglobin": None})
 
     def test_a_pdf_or_a_fhir_file_saved_before_is_found_as_here(self):
         """The same of a PDF holding a blood panel and a urinalysis whose glucose is words alone, and of FHIR records that
