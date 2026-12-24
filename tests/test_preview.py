@@ -27,6 +27,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, settings, summary, uploads   # noqa: E402
 from server.importers import common   # noqa: E402
+from server.importers._claims import hkey   # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 import visit_records as V   # noqa: E402
@@ -218,8 +219,15 @@ class Preview(unittest.TestCase):
             with self.subTest(name):
                 pid = self.profile(name)
                 here = lambda: read(self.robin.get(f"/api/profiles/{pid}/data").json())   # noqa: B023, E731
-                with mock.patch("server.importers._payments.masked", lambda text: text):   # (as 0.3 kept a memo and made its key)
-                    self.save(pid, self.previewed(pid, {"june.csv": before})[0])
+                first = self.save(pid, self.previewed(pid, {"june.csv": before})[0])["import_id"]
+                if name == "payments":   # (as 0.3 kept a memo and made its key: the importer runs in a process of its own)
+                    with dbm.connect() as db:
+                        meta = records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (first,)).fetchone()["meta"])
+                        for p in meta["outOfPocket"]["payments"]:
+                            p["memo"] = "Visit 123456789012"
+                            p["key"] = hkey("payments-csv", p["d"], p["payee"], f"{p['amount']:.2f}", p["account"], p["memo"])
+                        db.execute("UPDATE imports SET meta=? WHERE id=?", (records._enc(meta), first))
+                        records._bump(db, pid)
                 self.assertEqual(here(), was)
                 j, _ = self.previewed(pid, {"june.csv": now})
                 changed = j["duplicates"]["changed"]
@@ -273,6 +281,26 @@ class Preview(unittest.TestCase):
         was = here()
         self.save(pid, self.previewed(pid, {"old.csv": pays.format("1.250", "Pharmacy")})[0])
         self.assertEqual(here(), {**was, "amount": 1250.0})
+
+    def test_a_voided_claim_saved_with_its_amounts_is_left_as_it_is(self):
+        """An earlier release saved a voided claim with its amounts, 8.400 read as 8.40: an older file that has it live
+        corrects none of them, so its share never goes up."""
+        text = "Date of service;Provider;Description;Billed;Plan paid;You owe;Status\n2026-06-01;Harbor Lab;Panel;1,50;1,00;0,50;Processed\n2026-06-09;Harbor Surgery;Knee;{}\n"
+        pid = self.profile("voided with its amounts")
+        self.save(pid, self.previewed(pid, {"new.csv": text.format("8,40;6,00;2,40;Processed")})[0])
+        with dbm.connect() as db:   # (the importer runs in a process of its own: what it saved then is written here)
+            for r in db.execute("SELECT id, detail, cost FROM events WHERE profile_id=?", (pid,)).fetchall():
+                d, c = records._dec(r["detail"]), records._dec(r["cost"])
+                if c["billed"] == 8.4:
+                    db.execute("UPDATE events SET detail=?, cost=? WHERE id=?", (*(records._enc({**x, "status": "Voided"}) for x in (d, c)), r["id"]))
+            records._bump(db, pid)
+        costs = lambda: sorted((c["billed"], c["paid"], c["owe"], c["status"]) for c in self.robin.get(f"/api/profiles/{pid}/data").json()["costs"])   # noqa: E731
+        was = costs()
+        self.assertEqual(was[1], (8.4, 6.0, 2.4, "Voided"))
+        j, _ = self.previewed(pid, {"old.csv": text.format("8.400;6.000;2.400;Processed")})
+        self.assertEqual((j["duplicates"]["changed"]["n"], j["new"]), (0, False))
+        self.save(pid, j)
+        self.assertEqual(costs(), was)
 
     def test_undo_counts_every_kind_a_later_file_had_too(self):
         """Allergies, problems, text results, and records the later file updated in place are counted too."""

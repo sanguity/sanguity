@@ -125,7 +125,7 @@ var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "
                       "Backups made before now stay as well.", said)
 
     def test_once_deleted_it_says_the_page_shows_another(self):
-        got = page_js("""(async () => { let box; dangerZone = o => { box = o; return {node: null}; }; profileGone = async () => {};
+        got = page_js("""(async () => { let box; dangerZone = o => { box = o; return {node: null}; }; profileGone = async () => {}; fresh = f => f();
               profileDelete({id: 2, name: "Sam"}); const say = async () => { await box.run("Sam"); runTimers(); return document.getElementById("sgStatus").textContent; };
               const more = await say(); ME.profiles = [{id: 2}]; return [more, await say()]; })()""",
                       ["util.js", "dates.js", "util-app.js", "profile-card.js"],

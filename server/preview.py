@@ -64,6 +64,7 @@ from datetime import datetime, timezone
 
 from . import crossmatch, edits, oop, ranges, records
 from .importers import common
+from .importers._claims import stage
 from .importers._payments import BEFORE, REREAD
 
 ROWS = records.ROWS
@@ -764,6 +765,8 @@ def _changed(db, pid, data, dups):
             if not _same_source(k, body, old_b, bases.get(r["import_id"]), details.get(i), old_d, made.get(r["import_id"])) or was is None and _older(body, old_b):
                 continue
             if was is not None:
+                if stage(str((old_c or old_d or {}).get("status") or "")) == 2:   # voided here: its amounts count for nothing, never raised
+                    continue
                 b, d, c = old_b, _amounts(old_d, details.get(i), was), _amounts(old_c, costs.get(i), was)
             else:
                 b, d = _kept(old_b, body, FLAGS), _kept(old_d, details.get(i))

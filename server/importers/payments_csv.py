@@ -438,7 +438,8 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             d, payee, amount, account, memo, group, hsa, settled, _, chosen, masked, _, was = r
             amount = round(-amount if flip and not settled else amount, 2)
             shown = (masked[0], pay.masked_account(account), masked[1])
-            was = f"{-was if amount < 0 else was:.2f}"
+            read_as = round(-was if amount < 0 else was, 2)   # (as a version before this one read it)
+            was = f"{read_as:.2f}"
             key, old = keys(d, shown[0], was, *shown[1:]), olds(d, payee, was, account, memo)
             if abs(amount) < 0.005:   # (finance 7) a split's own row in Actual Budget, a $0 line: never a payment
                 zero += chosen
@@ -464,7 +465,7 @@ def parse(files, mapping=None, money_out=None, choose=None, hints=()):
             if old != key:
                 p[pay.BEFORE] = old
             if was != f"{amount:.2f}":
-                p[pay.REREAD] = {"amount": float(was)}
+                p[pay.REREAD] = {"amount": read_as}
             tag = re.search(r"\b(HSA|FSA)\b", hsa, re.I) if hsa else None
             if tag:
                 p["hsa"] = tag.group(1).upper()
