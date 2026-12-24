@@ -226,6 +226,16 @@ def _personal(body, said, added=()):
     return out
 
 
+def _unchosen(was, said):
+    """was, a row's body, as a change saying said files it: the Kind Other a document added on Documents waits in the
+    Inbox with (doc_add) goes when it's filed with no Kind chosen, so it isn't taken for a person's and a rule may still
+    set one (docrules.run); it's shown as the Kind its record gives, mostly Other. One a rule set stays."""
+    if was.get("filed") is not False or was.get("kind") != "other" or "kind" in said or said.get("filed") is not True \
+            or "kind" in (was.get("ruled") or {}):
+        return was
+    return {k: v for k, v in was.items() if k != "kind"}
+
+
 def change(db, pid, key, change, by):
     """The row of the record key changed: change(was) gives the change (clean()'s keys) from the row's body now ({}
     when none), cleaned over it and kept (put). A document becoming a key document is refused past keydocs.MOST of
@@ -236,7 +246,7 @@ def change(db, pid, key, change, by):
     known = {t["id"] for t in tags(db, pid)}
     said = dict(change(was))
     add, _ = _tag_moves(said, was, known)   # (#1398) ticked and unticked tags, applied to the row as it is now
-    body = clean(said, known, was)
+    body = clean(said, known, _unchosen(was, said))
     from . import docrules
     ruled, have = was.get("ruled") if isinstance(was.get("ruled"), dict) else {}, set(was.get("tags") or [])
     same = {f for f in ("kind", "from") if f in said and docrules._held(ruled.get(f)) and body.get(f) == ruled[f][1]}
@@ -841,7 +851,7 @@ def bulk(db, pid, docs, change, by):
         if add or drop:
             held = was.get("tags") or []
             step["tags"] = [t for t in held + [t for t in add if t not in held] if t not in drop]
-        made[h] = (key, _personal(clean(step, known, was), step, add))
+        made[h] = (key, _personal(clean(step, known, _unchosen(was, step)), step, add))
     for key, body in made.values():
         put(db, pid, key, body, by)
     return {"changed": len(docs) - len(missing), "missing": missing,
