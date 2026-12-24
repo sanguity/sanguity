@@ -254,9 +254,9 @@ class Slips(unittest.TestCase):
                   "<20 confirmed", "Hb-7.1", "HGB - 7.1", "approx - 7.1", "up to 5", "Hb 7.1", "seen to 5"):
             for more in ({}, {"unit": "", "low": ""}, {"unit": "", "low": "", "high": ""}):   # (a unit and a range, a limit alone, a lab with numbers)
                 self.assertEqual(self.value(value=v, **more), [("value", phone_type.ALONE)], (v, more))
-        for v in ("7.1 of", "7.1 to a"):   # (words that only join)
+        for v in ("7.1 of", "7.1 to a", "7.1 not"):   # (words that only join)
             self.assertEqual(self.value(value=v), [("value", phone_type.ALONE)], v)
-        for v in ("none to 2", "No - 1", "few–5", "occasional to 3", "Trace - 1", "negative to 1", "5 cells or colonies found", "5 cells", "20 weeks", "7.1 detected (present)"):
+        for v in ("none to 2", "No - 1", "few–5", "occasional to 3", "Trace - 1", "negative to 1", "5 cells or colonies found", "5 cells", "20 weeks", "7.1 detected (present)", "<20 not detected"):
             self.assertEqual(ask(self.pid, [HB | {"value": v}])["problems"], [], v)
 
     def test_a_flag_of_words_is_said_as_labs_has_it(self):
