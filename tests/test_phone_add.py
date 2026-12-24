@@ -214,6 +214,20 @@ class Add(Adding):
         self.assertGreater(n, 5, "both files' copies, and what the zip held")
         self.assertEqual(ended(pid, r.json()["id"], "preview")["state"], "preview")
 
+    def test_a_folder_that_cant_be_taken(self):
+        """Its rename fails, with the folder there: what's in it is removed where it stands, and the phone is said to be full."""
+        pid, real = new_profile(), os.rename
+        for code in (errno.ENOSPC, errno.EIO, errno.EACCES):
+            def full(a, b, *more, **k):
+                if str(a).endswith("adding"):
+                    raise OSError(code, os.strerror(code))
+                return real(a, b, *more, **k)
+            with self.subTest(code), mock.patch.object(os, "rename", full):   # weakened: the real one, but for this folder's
+                r = sent(pid, {"a.csv": CSV, "b.csv": CSV_B})
+            self.assertEqual((r.status_code, r.json()["detail"]), (507, phone_add.FULL_SAID), code)
+            self.nothing_left(pid)
+        self.assertEqual(self.reviewed(pid, {"a.csv": CSV})["title"], "a.csv")
+
     def test_no_room_said_before_it_starts(self):
         pid = new_profile()
         with mock.patch.object(phone_add, "_free", lambda: 10):   # weakened: a phone with 10 bytes left
@@ -306,7 +320,7 @@ class Add(Adding):
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/add").status_code, 409)   # nothing to add: only turned down
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
         j = job(pid, j["id"])
-        self.assertEqual((j["state"], j["import_id"], j["title"]), ("discarded", None, "labs again.csv"), j)
+        self.assertEqual((j["state"], j["import_id"], "title" in j), ("discarded", None, False), j)
         with mode.database() as db:
             self.assertEqual(records.served(db, pid), before)
         self.assertEqual(len(inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]), 1)
@@ -321,7 +335,10 @@ class Add(Adding):
         pid = new_profile()
         j = self.reviewed(pid, {"labs.csv": CSV})
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
-        self.assertEqual((held(pid), sealed_files(pid), job(pid, j["id"])["title"]), ([], [], "labs.csv"))
+        self.assertEqual((held(pid), sealed_files(pid), job(pid, j["id"]).get("title")), ([], [], None))
+        with mode.database() as db:   # nor anywhere in the job's row
+            row = phone_undo._opened("jobs", dict(db.execute("SELECT * FROM jobs WHERE id=?", (j["id"],)).fetchone()))
+        self.assertNotIn("labs.csv", json.dumps(row))
 
     def test_columns_matched_keep_the_title(self):
         pid = new_profile()
