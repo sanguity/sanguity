@@ -576,7 +576,7 @@ def _nearest(x, times, late):
 
 def _stands_for(d, x, z, times):
     """The moment of times (_logged_for's) that a dose typed in, taken at x on the clock z, is surely for, or None. The phone app
-    asks it too, of a dose logged in another time zone (phone_zones.py)."""
+    asks it too, of a dose logged in another time zone for no time of the schedule (phone_zones.py)."""
     from . import med_log
     said = [t for t in (d.get("at"), d.get("changed")) if t is not None]   # when it was logged, and last put right
     if d.get("asneeded") or said and x > max(said) + DOSE_AHEAD:

@@ -17,7 +17,7 @@ import test_phone_mode as mode   # sets phone mode's environment, before the app
 import test_phone_meds as made
 import test_phone_reminders as rem
 
-from server import crypto, db as dbm, export, med_log, med_reminders, notify, phone, phone_meds, phone_reminders, phone_zones, records, watch_store   # noqa: E402
+from server import crypto, db as dbm, export, med_log, notify, phone, phone_meds, phone_reminders, phone_zones, records, watch_store   # noqa: E402
 
 database, now, line, simple, tap, meds_of, page_of = mode.database, made.now, made.line, made.simple, made.tap, made.meds_of, made.page_of
 NY, TOKYO, LONDON, KEY, ONE = made.NY, "Asia/Tokyo", "Europe/London", "fictionamide", made.ONE
@@ -96,23 +96,32 @@ class Flights(Case):
         """(where and when it was logged, its status and time of the schedule; where the phone is then; today's rows, what's beside
         them, the next reminder and those that came)."""
         for what, times, (t, tz, status, slot), (wall, zone), want in (
-                ("east", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-11T07:00", TOKYO), ([("08:00", None)], [], "12-11 08:00", [])),
-                ("an hour west", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T09:00", "America/Chicago"),
+                ("east", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-11T07:00", TOKYO),
+                 ([("08:00", "Taken · yesterday 10:00 PM (8:00 AM New York time) · 1 tablet")], [], "12-12 08:00", [])),
+                ("an hour west", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T07:30", "America/Chicago"),
                  ([("08:00", "Taken · 7:00 AM (8:00 AM New York time) · 1 tablet")], [], "12-11 08:00", [])),
                 ("an hour east", ("08:00",), ("2026-12-10T08:00", "America/Chicago", "taken", "08:00"), ("2026-12-10T10:00", NY),
                  ([("08:00", "Taken · 9:00 AM (8:00 AM Chicago time) · 1 tablet")], [], "12-11 08:00", [])),
-                ("three hours west: more than two hours early", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T07:00", "America/Los_Angeles"),
-                 ([("08:00", None)], ["Taken · 5:00 AM (8:00 AM New York time) · 1 tablet"], "12-10 08:00", [])),
+                ("three hours west", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T07:00", "America/Los_Angeles"),
+                 ([("08:00", "Taken · 5:00 AM (8:00 AM New York time) · 1 tablet")], [], "12-11 08:00", [])),
+                ("three hours back", ("08:00",), ("2026-12-10T08:00", "America/Los_Angeles", "taken", "08:00"), ("2026-12-10T18:00", NY),
+                 ([("08:00", "Taken · 11:00 AM (8:00 AM Los Angeles time) · 1 tablet")], [], "12-11 08:00", [])),
+                ("five hours west", ("08:00",), ("2026-12-10T08:00", LONDON, "taken", "08:00"), ("2026-12-10T13:00", NY),
+                 ([("08:00", "Taken · 3:00 AM (8:00 AM London time) · 1 tablet")], [], "12-11 08:00", [])),
                 ("a half hour", ("08:00",), ("2026-12-10T08:00", "Asia/Kolkata", "taken", "08:00"), ("2026-12-10T12:00", LONDON),
-                 ([("08:00", None)], ["Taken · 2:30 AM (8:00 AM Kolkata time) · 1 tablet"], "12-11 08:00", ["12-10 08:00"])),
-                ("three quarters", ("08:00",), ("2026-12-10T08:10", "Asia/Kathmandu", "late", "08:00"), ("2026-12-10T09:00", "Asia/Kolkata"),
-                 ([("08:00", None)], ["Taken late · 7:55 AM (8:10 AM Kathmandu time) · 1 tablet"], "12-11 08:00", ["12-10 08:00"])),
-                ("twice a day: the evening's isn't tonight's", ("08:00", "20:00"), ("2026-12-10T20:00", TOKYO, "taken", "20:00"), ("2026-12-10T07:00", NY),
-                 ([("08:00", None), ("20:00", None)], ["Taken · 6:00 AM (8:00 PM Tokyo time) · 1 tablet"], "12-10 08:00", ["12-09 20:00"])),
-                ("late", ("08:00",), ("2026-12-11T09:30", TOKYO, "late", "08:00"), ("2026-12-10T21:00", NY),
-                 ([("08:00", "Taken late · 7:30 PM (9:30 AM Tokyo time) · 1 tablet")], [], "12-11 08:00", [])),
-                ("skipped", ("08:00",), ("2026-12-11T08:00", TOKYO, "skipped", "08:00"), ("2026-12-10T21:00", NY),
-                 ([("08:00", "Skipped · 6:00 PM (8:00 AM Tokyo time) · 1 tablet")], [], "12-11 08:00", [])),
+                 ([("08:00", "Taken · 2:30 AM (8:00 AM Kolkata time) · 1 tablet")], [], "12-11 08:00", [])),
+                ("three quarters, late", ("08:00",), ("2026-12-10T08:10", "Asia/Kathmandu", "late", "08:00"), ("2026-12-10T09:00", "Asia/Kolkata"),
+                 ([("08:00", "Taken late · 7:55 AM (8:10 AM Kathmandu time) · 1 tablet")], [], "12-11 08:00", [])),
+                ("twice a day: the evening's is the morning's", ("08:00", "20:00"), ("2026-12-10T20:00", TOKYO, "taken", "20:00"), ("2026-12-10T07:00", NY),
+                 ([("08:00", "Taken · 6:00 AM (8:00 PM Tokyo time) · 1 tablet"), ("20:00", None)], [], "12-10 20:00", ["12-09 20:00"])),
+                ("skipped, long after: by the time it was for", ("08:00",), ("2026-12-11T23:30", TOKYO, "skipped", "08:00"), ("2026-12-11T10:00", NY),
+                 ([("08:00", None)], ["Skipped · 9:30 AM (11:30 PM Tokyo time) · 1 tablet · for yesterday's 8:00 AM"], "12-12 08:00", ["12-11 08:00"])),
+                ("taken, long after: by when it was", ("08:00",), ("2026-12-11T23:30", TOKYO, "late", "08:00"), ("2026-12-11T10:00", NY),
+                 ([("08:00", "Taken late · 9:30 AM (11:30 PM Tokyo time) · 1 tablet")], [], "12-12 08:00", [])),
+                ("halfway round: the earlier", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T21:00", "Asia/Bangkok"),
+                 ([("08:00", "Taken · 8:00 PM (8:00 AM New York time) · 1 tablet")], [], "12-11 08:00", [])),
+                ("equally near: the one of its own label", ("08:00", "14:00", "20:00"), ("2026-12-10T08:00", LONDON, "taken", "08:00"), ("2026-12-10T12:00", "Asia/Dubai"),
+                 ([("08:00", None), ("14:00", "Taken · 12:00 PM (8:00 AM London time) · 1 tablet"), ("20:00", None)], [], "12-10 20:00", ["12-10 08:00"])),
                 ("for no time, near one", ("08:00", "18:30"), ("2026-12-11T08:00", TOKYO, "taken", None), ("2026-12-10T21:00", NY),
                  ([("08:00", None), ("18:30", "Taken · 6:00 PM (8:00 AM Tokyo time) · 1 tablet")], [], "12-11 08:00", [])),
                 ("for no time, near none", ("08:00",), ("2026-12-11T08:00", TOKYO, "taken", None), ("2026-12-10T19:00", NY),
@@ -120,7 +129,7 @@ class Flights(Case):
                 ("across midnight", ("23:50",), ("2026-12-11T14:05", TOKYO, "taken", None), ("2026-12-11T00:10", NY),
                  ([("23:50", None)], ["Taken · 12:05 AM (2:05 PM Tokyo time) · 1 tablet · for yesterday's 11:50 PM"], "12-11 23:50", [])),
                 ("the furthest apart", ("08:00",), ("2026-12-12T08:00", "Pacific/Kiritimati", "taken", "08:00"), ("2026-12-11T08:00", "Pacific/Pago_Pago"),
-                 ([("08:00", "Taken · 7:00 AM (8:00 AM Kiritimati time) · 1 tablet")], [], "12-12 08:00", [])),   # (25 hours: an hour off, on the day before)
+                 ([("08:00", "Taken · 7:00 AM (8:00 AM Kiritimati time) · 1 tablet")], [], "12-12 08:00", [])),
                 ("the hour the clocks go back", ("08:00",), ("2026-10-31T08:00", NY, "taken", "08:00"), ("2026-10-31T13:00", LONDON),
                  ([("08:00", "Taken · 12:00 PM (8:00 AM New York time) · 1 tablet")], [], "11-01 08:00", []))):
             with self.subTest(what):
@@ -129,6 +138,73 @@ class Flights(Case):
                 dose(pid, t, tz, status, slot)
                 got, _, coming, came = self.seen(pid, wall, zone)
                 self.assertEqual((rows(got), beside(got), coming, came), want)
+
+    def test_one_weekday(self):
+        """A week's dose counts for that week's, however far the flight: 14 hours before it's scheduled here, or after."""
+        for (t, tz), (wall, zone), said in ((("2026-12-07T08:00", TOKYO), ("2026-12-07T08:05", NY), "Taken · yesterday 6:00 PM (8:00 AM Tokyo time) · 1 tablet"),
+                                            (("2026-12-07T08:00", NY), ("2026-12-07T23:00", TOKYO), "Taken · 10:00 PM (8:00 AM New York time) · 1 tablet"),
+                                            (("2026-12-07T01:00", "Pacific/Kiritimati"), ("2026-12-07T08:05", "Pacific/Pago_Pago"), "Taken · yesterday 12:00 AM (1:00 AM Kiritimati time) · 1 tablet")):
+            with self.subTest(tz=tz):
+                self.setUp()
+                pid = simple(("08:00",), days=["mo"], start="2026-11-02")
+                dose(pid, t, tz, slot="08:00")
+                got, _, coming, came = self.seen(pid, wall, zone)
+                self.assertEqual((rows(got), coming, came), ([("08:00", said)], "12-14 08:00", []))
+                self.assertIn("1 of 1", got["week_said"])
+
+    def test_two_close_together(self):
+        """8:00 and 9:00, both taken before the flight: both count, in their order, and nothing after them is silent."""
+        for (tz, day), (wall, zone), coming in (((NY, "2026-12-10"), ("2026-12-11T10:00", TOKYO), "12-12 08:00"), ((TOKYO, "2026-12-11"), ("2026-12-10T21:00", NY), "12-11 08:00")):
+            with self.subTest(tz):
+                self.setUp()
+                pid = simple(("08:00", "09:00"))
+                ids = [dose(pid, f"{day}T{hm}", tz, slot=hm) for hm in ("08:00", "09:00")]
+                got, _, next_, came = self.seen(pid, wall, zone)
+                self.assertEqual(([r["logged_id"] for r in got["today"]], next_, came), (ids, coming, []))
+
+    def test_logged_twice_for_one_time(self):
+        """Two logged elsewhere for the same time there count for one here; for a time with two doses, for both."""
+        for times in (("08:00",), ("08:00", "08:00")):
+            with self.subTest(times):
+                self.setUp()
+                pid = simple(times)
+                for _ in range(3):
+                    dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")
+                got, _, coming, _ = self.seen(pid, "2026-12-10T21:00", NY)
+                self.assertEqual((sum(bool(r["state"]) for r in got["today"]), len(beside(got)), coming), (len(times), 3 - len(times), "12-11 08:00"))
+
+    def test_the_first_and_the_last_day(self):
+        """Taken before the first day here, or after the last: it silences none that's nearer to no dose."""
+        pid = simple(("08:00",), start="2026-12-11")
+        dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")
+        got, _, coming, _ = self.seen(pid, "2026-12-10T21:00", NY)
+        self.assertEqual(coming, "12-11 08:00")
+        self.assertIn("6:00 PM", plain(json.dumps(got, ensure_ascii=False)))
+        self.setUp()
+        pid = simple(("08:00",), start="2026-12-10", until="2026-12-10")
+        line(pid, KEY, ["09:30"], [ONE], start="2026-12-14")
+        dose(pid, "2026-12-10T08:00", NY, slot="08:00")
+        got, _, coming, _ = self.seen(pid, "2026-12-13T07:00", TOKYO)
+        self.assertEqual(coming, "12-14 09:30")
+
+    def test_an_open_row_says_the_dose_before_it(self):
+        """The reminder names nothing: the row it leads to does, on Today and on yesterday's of its page."""
+        pid = simple(("08:00",))
+        dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")
+        for wall, want in (("2026-12-10T21:00", None), ("2026-12-11T08:05", "You logged one yesterday at 6:00 PM (8:00 AM Tokyo time).")):
+            got, _, _, _ = self.seen(pid, wall, NY)
+            self.assertEqual(plain(got["today"][0]["before_said"]), want)
+        _, page, _, _ = self.seen(pid, "2026-12-12T07:00", NY)
+        self.assertEqual([plain(r["before_said"]) for r in page["log"]["yesterday"]["open"]], ["You logged one on Dec 10, 2026 at 6:00 PM (8:00 AM Tokyo time)."])
+        pid = simple(("08:00", "20:00"))
+        dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00", status="skipped")
+        got, _, _, _ = self.seen(pid, "2026-12-10T19:00", NY)
+        self.assertEqual([(r["state"], plain(r["before_said"])) for r in got["today"]], [(None, None), ("skipped", None)])
+        dose(pid, "2026-12-11T01:00", TOKYO)   # 11:00 AM: for no time
+        rem.phone_in(TOKYO)
+        dose(pid, "2026-12-10T20:00", TOKYO, slot="20:00")
+        got, _, _, _ = self.seen(pid, "2026-12-11T07:00", NY)
+        self.assertEqual([plain(r["before_said"]) for r in got["today"]], [None, None])
 
     def test_as_needed(self):
         """One logged As needed is for no time of the schedule, wherever it was."""
@@ -139,14 +215,15 @@ class Flights(Case):
         self.assertEqual((rows(got), beside(got), came), ([("18:00", None)], ["Taken · 6:00 PM (8:00 AM Tokyo time) · 1 tablet"], ["12-10 18:00"]))
 
     def test_never_for_two(self):
-        """Two that both stand for one time: one has the row, the other is shown beside it, and the time after is still open. The phone's
-        own is matched first."""
+        """The phone's own have their times first. One logged elsewhere whose nearest is taken is shown beside them, and the time after
+        is still open."""
         pid = simple(("08:00", "20:00"))
         dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")   # 6:00 PM
-        dose(pid, "2026-12-10T08:30", NY, slot="08:00")
-        got, page, coming, _ = self.seen(pid, "2026-12-10T18:30", NY)
-        self.assertEqual((rows(got), beside(got), coming), ([("08:00", "Taken · 8:30 AM · 1 tablet"), ("20:00", None)], ["Taken · 6:00 PM (8:00 AM Tokyo time) · 1 tablet"], "12-10 20:00"))
-        self.assertEqual(len(page["log"]["rows"]), 2)
+        for hm in ("08:00", "20:00"):
+            dose(pid, f"2026-12-10T{hm}", NY, slot=hm)
+        got, page, coming, _ = self.seen(pid, "2026-12-10T21:00", NY)
+        self.assertEqual((rows(got), beside(got), coming), ([("08:00", "Taken · 8:00 AM · 1 tablet"), ("20:00", "Taken · 8:00 PM · 1 tablet")], ["Taken · 6:00 PM (8:00 AM Tokyo time) · 1 tablet"], "12-11 08:00"))
+        self.assertEqual(len(page["log"]["rows"]), 3)
 
     def test_a_watchs_of_the_same_dose(self):
         """A watch's of the same moment as one typed in stands for no other time; one of another moment does, as ever."""
@@ -157,7 +234,7 @@ class Flights(Case):
                 dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")
                 with mock.patch.object(watch_store, "load", lambda db, p: {"med_doses": [[at, "Fictionamide 10 mg tablet", "taken", None, "", "Apple Health"]]}):   # weakened: a watch's file with one dose
                     got, page, _, _ = self.seen(pid, "2026-12-10T18:50", NY)
-                self.assertEqual(rows(got), [("08:00", "Taken · 6:00 PM (8:00 AM Tokyo time) · 1 tablet"), ("19:00", evening)])
+                self.assertEqual(rows(got), [("08:00", None), ("19:00", evening or "Taken · 6:00 PM (8:00 AM Tokyo time) · 1 tablet")])
                 self.assertEqual(len(page["log"]["rows"]), 2)
 
     def test_the_week(self):
@@ -252,69 +329,149 @@ class Unchanged(Case):
         self.assertEqual([made.page_js(f"zonePlace({json.dumps(n)})", ["dates.js"], made.PRE) for n in ("America/Argentina/Buenos_Aires", "Etc/GMT+5", "Etc/GMT")], ["Buenos Aires time", "Etc/GMT+5", "UTC"])
 
 
-class Walk(Case):
-    """Doses and flights in any order: at every step Today, yesterday, the week and the reminders say the same."""
-    ZONES = (NY, TOKYO, LONDON, "America/Los_Angeles", "America/Chicago", "Asia/Kolkata", "Asia/Kathmandu", "Australia/Lord_Howe", "Pacific/Kiritimati", "Pacific/Pago_Pago", "UTC")
+class OneFlight(unittest.TestCase):
+    """Every dose taken at its time in one zone, then the phone in another, right after one: for every two zones and each dose."""
+    PLANS = {"daily": (("08:00",), made.DAILY), "two a day": (("08:00", "20:00"), made.DAILY), "three uneven": (("08:00", "13:00", "21:30"), made.DAILY),
+             "every other day": (("09:00",), ["mo", "we", "fr", "su"]), "one weekday": (("08:00",), ["we"])}
 
-    def step(self, pid, times, t, zone, ids):
+    def test_what_is_asked_for_next(self):
+        """Never sooner after the last dose than half the time to the one before it; a daily one 12 to 36 hours after, and a week's never
+        again for that week, nor silent for the next. Each dose taken has a time here."""
+        hour, last = 3600, datetime.date(2026, 11, 25)   # (a Wednesday)
+        for name, (hms, week) in self.PLANS.items():
+            lines = [{"times": list(hms), "days": week, "from": "2026-01-01", "until": None, "amounts": []}]
+            for there in Walk.ZONES:
+                for here in Walk.ZONES:
+                    zone = ZoneInfo(here)
+                    for back in range(3 if "other" in name else 1):
+                        for hm in hms:
+                            day, doses = last - datetime.timedelta(days=back), []
+                            if made.DAILY[day.weekday()] not in week:
+                                continue
+                            for n in range(9, -1, -1):
+                                d = day - datetime.timedelta(days=n)
+                                doses += [{"t": f"{d}T{x}", "slot": x, "status": "taken", "tz": there} for x in hms if made.DAILY[d.weekday()] in week and (n or x <= hm)]
+                            doses = phone_zones.read(doses, zone, here)
+                            if "moment" not in doses[-1]:
+                                continue
+                            x = doses[-1]["moment"]
+                            today = datetime.datetime.fromtimestamp(x, zone).date()
+                            phone_zones.stand(doses, lines, med_log.scheduled, today, zone)
+                            times = [(phone_zones._moment(at, zone), at) for n in range(-8, 16) for d in [today + datetime.timedelta(days=n)]
+                                     for at in [f"{d}T{y}" for y, _ in med_log.scheduled(lines, d)]]
+                            i = next(i for i, (t, at) in enumerate(times) if t > x and at not in {d["stands"] for d in doses})
+                            since, way = times[i][0] - x, times[i][0] - times[i - 1][0]
+                            with self.subTest(plan=name, there=there, here=here, hm=hm, day=day):
+                                self.assertIsNotNone(doses[-1]["stands"])
+                                self.assertGreaterEqual(since, way / 2)
+                                if name == "daily":
+                                    self.assertTrue(12 * hour <= since <= 36 * hour, since / hour)
+                                if name == "one weekday":
+                                    self.assertTrue(3.5 * 24 * hour <= since <= 10.5 * 24 * hour, since / hour)
+
+
+class Walk(Case):
+    """Doses and flights in any order: at every step Today, the week and the reminders say the same, and what a flight asks for next is
+    neither too soon after the last dose nor too long."""
+    ZONES = (NY, TOKYO, LONDON, "America/Los_Angeles", "America/Chicago", "Asia/Kolkata", "Asia/Kathmandu", "Asia/Bangkok", "Australia/Lord_Howe", "Pacific/Kiritimati", "Pacific/Pago_Pago", "UTC")
+    PLANS = {"daily": (("08:00",), made.DAILY), "two a day": (("08:00", "20:00"), made.DAILY), "three uneven": (("08:00", "13:00", "21:30"), made.DAILY),
+             "every other day": (("09:00",), ["mo", "we", "fr", "su"]), "one weekday": (("08:00",), ["we"]), "two close": (("08:00", "09:00"), made.DAILY),
+             "ends": (("08:00",), made.DAILY), "changes": (("08:00",), made.DAILY)}
+
+    def plan(self, name, day0):
+        """(the profile, its times over the walk as (day, "HH:MM"))."""
+        times, days = self.PLANS[name]
+        turn = (day0 + datetime.timedelta(days=5)).isoformat()
+        pid = simple(times, "2026-01-01", start="2026-01-01", days=days, until=turn if name in ("ends", "changes") else None)
+        if name == "changes":
+            line(pid, KEY, ["11:30"], [ONE], start=(day0 + datetime.timedelta(days=6)).isoformat())
+        return pid
+
+    def step(self, name, pid, t, zone, ids):
         z = ZoneInfo(zone)
-        wall = datetime.datetime.fromtimestamp(t, z)
+        today = datetime.datetime.fromtimestamp(t, z).date()
         rem.phone_in(zone)
         with mock.patch.object(made.clock, "time", lambda: t):
             got, told = meds_of(pid), rem.whole()
             with database() as db:
-                b, typed = phone_meds._Book(db, pid, mode.person_id()), med_log.listing(db, pid)
+                b = phone_meds._Book(db, pid, mode.person_id())
                 m = b.med(REF)
-                days = {n: (wall.date() + datetime.timedelta(days=n)) for n in range(-8, 3)}
+                days = {n: (today + datetime.timedelta(days=n)) for n in range(-8, 9)}
                 by_day = {n: phone_meds._scheduled(b, m, d.isoformat()) for n, d in days.items()}
-                line_ = med_reminders.listing(db, pid)[0]
-                logged = med_reminders.logged_today(db, pid, {**line_, "tz": ""}, b.today, med_reminders.current(db, pid), b.sent, b.read, b.match)
         self.assertEqual([(r["at"], r["state"]) for r in got["today"]], [(r["at"], r["state"]) for r in by_day[0][0]])
         # the reminders are the open rows of these days
-        mine = {phone_reminders._moment(days[n], r["at"], z) for n in (-1, 0, 1) for r in by_day[n][0] if not r["state"]}
+        every = [(phone_reminders._moment(days[n], r["at"], z), r) for n in sorted(days) for r in by_day[n][0]]
         said = {int(datetime.datetime.fromisoformat(r["at"]).timestamp()) for r in told["due"] + told["reminders"] if r["profile"] is not None}
-        last = notify._at(days[2], "00:00", z)
-        self.assertEqual({x for x in said if x < last}, {x for x in mine if x >= t - phone_reminders.DUE_FOR})
-        # each row is logged where a server's notifications say it is, asked of the same doses
-        sched = [(notify._at(d, hm, z), hm, d, z, zone) for d in days.values() for hm in times]
-        for n in range(-7, 2):
-            for r in by_day[n][0]:
-                self.assertEqual(bool(r["state"]), notify._logged_for(typed, [], sched, notify._at(days[n], r["at"], z), z), (days[n], r["at"]))
-        # none stands for two times, and none is gone
-        stand = [r["logged_id"] for n in range(-7, 2) for r in by_day[n][0] if r["logged_id"]]
+        last = notify._at(days[8], "00:00", z)
+        self.assertEqual({x for x in said if x < last}, {x for x, r in every if not r["state"] and t - phone_reminders.DUE_FOR <= x < last})
+        # none counts for two times, and none is gone
+        stand = [r["logged_id"] for _, r in every if r["logged_id"]]
         self.assertEqual(len(stand), len(set(stand)))
-        shown = {i for n in range(-8, 3) for i in [r["logged_id"] for r in by_day[n][0]] + [x["id"] for x in by_day[n][1]]}
-        self.assertEqual(ids - shown, set())
-        rows_ = [r for d in range(wall.weekday() + 1) for r in by_day[-d][0] if r["state"] or d or r["at"] <= f"{wall:%H:%M}"]
-        taken = sum(r["state"] in ("taken", "late") for r in rows_)
-        self.assertEqual([int(x) for x in re.search(r"(\d+) of (\d+)", got["week_said"]).groups()] if rows_ else None, [taken, len(rows_)] if rows_ else None)
-        self.assertEqual(logged, any(r["state"] for r in by_day[0][0]) or any(plain(x["said"]).count("for ") == 0 for x in by_day[0][1]))
+        shown = {*stand, *(x["id"] for n in days for x in by_day[n][1])}
+        typed = {d["id"]: d for d in b.doses.get(m["key"], [])}
+        self.assertEqual({i for i in ids if t - typed_at(typed[i], z) < 6 * 86400} - shown, set())
+        far = [d for d in typed.values() if "moment" in d]
+        week = [r for d in range(today.weekday() + 1) for x, r in every if x <= t or r["state"] if r in by_day[-d][0]]
+        if week:
+            self.assertEqual([int(x) for x in re.search(r"(\d+) of (\d+)", got["week_said"]).groups()], [sum(r["state"] in ("taken", "late") for r in week), len(week)])
+        if far:
+            self.apart(name, t, z, every, typed, far, said)
         return got
+
+    def apart(self, name, t, z, every, typed, far, said):
+        """What a flight has to keep: gap by gap."""
+        info = [(f"{datetime.datetime.fromtimestamp(x, z):%d %H:%M}", r["state"] and (typed[r["logged_id"]].get("there") or "here", f"{datetime.datetime.fromtimestamp(typed_at(typed[r['logged_id']], z), z):%d %H:%M}")) for x, r in every if abs(x - t) < 5 * 86400]
+        beside_ = [(d["t"], d.get("there")) for d in typed.values() if d["id"] not in {r["logged_id"] for _, r in every}]
+        doses, times = sorted(typed_at(d, z) for d in typed.values()), [x for x, _ in every]
+        newest = max(far, key=lambda d: d["moment"])
+        hour = 3600
+        if typed_at(newest, z) == doses[-1]:   # the last dose was logged elsewhere
+            ahead = min((x for x, r in every if x > doses[-1] and not r["state"]), default=None)
+            if ahead is not None and ahead in times[1:]:
+                since, gap = ahead - doses[-1], ahead - times[times.index(ahead) - 1]
+                self.assertGreaterEqual(since, gap / 2 - hour, ("too soon", info, beside_))
+                if name == "daily":
+                    self.assertTrue(11 * hour <= since <= 37 * hour, (since / hour, info, beside_))
+                if name == "one weekday":
+                    self.assertGreaterEqual(since, 3.5 * 24 * hour - hour, "asked again for the same week")
+                    self.assertLessEqual(since, 10.5 * 24 * hour + hour, "silent for the next")
+        ways = [b - a for a, b in zip(times, times[1:])]
+        for i, (x, r) in enumerate(every):   # none is silent for a dose further than half the way to the time beside it
+            d = typed.get(r["logged_id"])
+            if d and "moment" in d and 0 < i < len(every) - 1 and x > t - 7 * 24 * hour:
+                way, off = x - times[i - 1] if d["moment"] < x else times[i + 1] - x, abs(d["moment"] - x)
+                if off > min(abs(d["moment"] - y) for y in times):   # its nearest was another's: no further than another's is
+                    way = max(24 * hour, *ways)
+                self.assertLessEqual(off, way / 2 + hour, ("silent", f"{datetime.datetime.fromtimestamp(x, z):%d %H:%M}", info, beside_))
 
     def test_any_walk(self):
         rnd, flown = random.Random(1211), 0
-        for start in ("2026-03-05T06:00", "2026-10-22T06:00", "2026-11-28T06:00"):
-            for _ in range(5):
-                self.setUp()
-                times = sorted(rnd.sample(("00:30", "07:45", "08:00", "12:00", "18:10", "20:00", "23:30"), rnd.randint(1, 3)))
-                pid, zone, ids = simple(times, "2026-01-01", start="2026-01-01"), rnd.choice(self.ZONES), set()
-                t = int(datetime.datetime.fromisoformat(start).replace(tzinfo=datetime.timezone.utc).timestamp())
-                for _ in range(22):
-                    with self.subTest(start=start, times=times, zone=zone, t=t):
-                        got = self.step(pid, times, t, zone, ids)
-                        for r in [r for r in got["today"] if not r["state"]]:
-                            status = rnd.choice(("taken", "taken", "late", "skipped"))
+        for start in ("2026-03-04T06:00", "2026-10-28T06:00", "2026-11-28T06:00"):
+            for name in self.PLANS:
+                for _ in range(3):
+                    self.setUp()
+                    zone, ids = rnd.choice(self.ZONES), set()
+                    day0 = datetime.date.fromisoformat(start[:10])
+                    pid = self.plan(name, day0)
+                    t = int(datetime.datetime.fromisoformat(start).replace(tzinfo=datetime.timezone.utc).timestamp())
+                    for _ in range(26):
+                        with self.subTest(start=start, plan=name, zone=zone, t=t):
+                            got = self.step(name, pid, t, zone, ids)
                             hm = f"{datetime.datetime.fromtimestamp(t, ZoneInfo(zone)):%H:%M}"
-                            if r["at"] <= hm and rnd.random() < .8:
+                            for r in [r for r in got["today"] if not r["state"] and r["at"] <= hm]:
                                 with mock.patch.object(made.clock, "time", lambda: t):
-                                    done = tap(pid, r["id"], status)
+                                    done = tap(pid, r["id"])   # (at its own time)
                                 self.assertEqual(done.status_code, 201, done.body)
                                 ids.add(done.json()["logged_id"])
-                        self.step(pid, times, t, zone, ids)
-                    if rnd.random() < .35:
-                        zone, flown = rnd.choice(self.ZONES), flown + 1
-                    t += rnd.randint(1, 11) * 3600 + rnd.randint(0, 59) * 60
-        self.assertGreater(flown, 50)
+                            self.step(name, pid, t, zone, ids)
+                        if rnd.random() < .3:
+                            zone, flown = rnd.choice(self.ZONES), flown + 1
+                        t += rnd.randint(2, 9) * 3600 + rnd.randint(0, 59) * 60
+        self.assertGreater(flown, 100)
+
+
+def typed_at(d, z):
+    return d["moment"] if "moment" in d else phone_zones._moment(d["t"], z)
 
 
 if __name__ == "__main__":

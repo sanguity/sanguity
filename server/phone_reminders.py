@@ -11,7 +11,7 @@ on Today and in the log. (A server's notifications and the calendar feed keep th
 the moment they change, when Today counts it as come; one that comes twice is at its first (_moment).
 
 One reminder for a profile and a moment, however many doses are due then; none once each of them is logged, as Today matches
-what's logged (phone_meds._scheduled), one logged in another time zone by its moment (phone_zones.py). Where a medication has
+what's logged (phone_meds._scheduled), one logged in another time zone for the nearest time (phone_zones.py). Where a medication has
 several doses at one time and not all are logged, it stays.
 
 A backup's is at the first BACKUP_AT from the moment the app itself asks for one (phone_backup.asks_from). It counts among
@@ -81,7 +81,7 @@ class _Line:
     """A schedule line that reminds, with its profile's book and its medication as Today (m) and as the records (listed) have it."""
     def __init__(self, pid, b, r, m, listed):
         self.pid, self.b, self.r, self.m, self.listed = pid, b, r, m, listed
-        self.logged = {d["t"][:10] for d in b.doses.get(m["key"], [])}
+        self.logged = {x[:10] for d in b.doses.get(m["key"], []) for x in (d["t"], d.get("stands")) if x}
 
     def on(self, day):
         """The times of its doses on the day; none on hold by the person's word (medications.held)."""
@@ -95,7 +95,7 @@ class _Line:
 
     def _open(self, day, hm):
         """Whether Today has a dose at hm on the day that isn't logged. One logged is matched to its own day's or a day's beside
-        it, so any other day's are all open."""
+        it, or has the day it counts for (phone_zones.stand), so any other day's are all open."""
         if not self.logged & {(day + timedelta(days=n)).isoformat() for n in (-1, 0, 1)}:
             return True
         rows = [r for r in phone_meds._scheduled(self.b, self.m, day.isoformat())[0] if r["at"] == hm]
