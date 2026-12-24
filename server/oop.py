@@ -76,7 +76,7 @@ before):
             payments, premiums and what's not yet paid (costplan.years, flows())
 Never stored from an import (records.SERVED): an export's data.json has it, worked out again when loaded.
 """
-import bisect, hashlib, heapq, json, math, re
+import bisect, functools, hashlib, heapq, json, math, re
 from datetime import date
 
 from . import costplan, crypto, db as dbm, edits, security as sec
@@ -233,7 +233,13 @@ def _rounds():
     named; then, where one of the two has no word that tells it apart ("Pharmacy" typed for CVS Pharmacy), by the kind of
     place both say. Two that each have one (Walgreens, CVS) are never compared by it."""
     plain, telling = (lambda n: set() if words(n) else kinds(n)), (lambda n: kinds(n) if words(n) else set())
-    return [(named, named), (plain, kinds), (telling, plain)]
+    return [tuple(map(_once, how)) for how in ((named, named), (plain, kinds), (telling, plain))]
+
+
+def _once(f):
+    """f(name), each name's worked out once as long as this is kept: thousands of payments may go to one payee."""
+    got = functools.lru_cache(maxsize=None)(f)
+    return lambda name: got(str(name or "")[:MAX_NAME])   # (all that's read of one)
 
 
 def _alike(a, b):
@@ -389,10 +395,10 @@ def _same_payments(out_p):
     cands, refs = [], _refs(out_p)
     # by amount, in date order: each looks at those of its amount up to DUP_DAYS days after it, at most MAX_SAME, not
     # every other payment (3,000 took seconds on every read of the profile)
-    by_amt = {}
+    by_amt, payee = {}, _once(lambda name: (words(name), words(name, _WORDS_IGNORED)))
     for a_n, a in enumerate(out_p):
         if a["_m"].get("same") is not False and a["_day"] is not None:
-            by_amt.setdefault(_cents(a["_amt"]), []).append((a["_day"], a_n, a, (words(a["_p"].get("payee")), words(a["_p"].get("payee"), _WORDS_IGNORED)), _came(a)))
+            by_amt.setdefault(_cents(a["_amt"]), []).append((a["_day"], a_n, a, payee(a["_p"].get("payee")), _came(a)))
     for row in by_amt.values():
         row.sort(key=lambda t: t[:2])
         for k, (day, a_n, a, wa, ca) in enumerate(row):
