@@ -2708,22 +2708,23 @@ plain on purpose (`AtRest`).
 - **An undo beside another import's damage** puts what the person has set on a medication back by what can be read
   (`phone_undo.medicines`). Where the import's own note can't be read either, it's refused, in the note's words, and changes
   nothing.
-- **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
-  so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
-  reminders stop. The notes of the imports here say what each was set on, by that medication's
-  records (`phone_undo._set_on`): undo takes it back there (`phone_undo.settle`), after a rename of the
-  person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
-  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What
-  hangs on a hidden medication stays with it, which the review says, and goes along as it's shown again (`phone_undo.shown`). Where a
-  file's own records or renames show a hidden name again, the review says that its schedule reminds again (`phone_review._again`). Where
-  an export parts two that an earlier import made one, each goes with its own, and what was set on both as below
-  (`phone_undo.parted`). The person's own rename of one of two that are one goes by the same, and so does taking a rename back; its
-  answer says it (`phone_undo.renamed`), and a line it paused runs again as the two are one again. A note from before the notes said it is completed from where that import moved things from
-  (`phone_undo._known`). What was set while imports had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
-  the person resumes it (`phone_undo._mixed`). Where the medication goes with the import, it stays and is said
-  by the medication's name. Beside a record or a correction that can't be read (`phone_undo.unsure`), what was set on it stays by the name
-  it was set on; where that's another's by then, or only some of what it was set on can be read, it's said to be "possibly another"'s too,
-  and its schedule is paused the same way.
+- **A medication that gets another name** takes its schedule, logged doses, side effects and the rest along: by an export
+  (`export._follow`), by an import's undo (`phone_undo.settle`) or by the person's own rename, and as that's taken back
+  (`phone_undo.corrected`). The notes of the imports here say what each was set on, by that medication's records
+  (`phone_undo._set_on`): where one is made of two, or two of one, each goes with its own (`phone_undo.parted`). What hangs on a
+  hidden medication stays with it, and goes along as it's shown again (`phone_undo.shown`). A note from before the notes said it
+  is completed from where that import moved things from (`phone_undo._known`). Beside a record or a correction that can't be read
+  (`phone_undo.unsure`), what was set on it stays by the name it was set on.
+- **Whether a schedule line may remind there** is decided in one place (`phone_lines.told`), after a file's import, its undo, a
+  correction of the person's and its taking back, and a stop of their own medication: how things are is compared with how they
+  were, whatever moved the line. It's paused until the person resumes it where it reminds and didn't before, where none of the
+  medication's records is one it was set on, where those are two medications by now, and where that can't be read; so a rename of
+  the person's own beside a damaged record pauses it too. Records that came in under one name are one medication. Only what
+  a change had itself stopped or paused runs again as that change is taken back, with the medication made of the same records as
+  before. Each line that's paused, stops or runs again is said, and so is what's under another name than it was, before (in the review and the
+  history) and after; not where the person renamed all of a medication, or an undo gives it its name back. The answers have it as a list
+  of sentences, the paused ones first, at most 20 and one that counts the rest. A line the person resumes, or saves with changes, is set
+  anew on the medication it's under (`phone_lines.set_anew`).
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
   is read as data: its tables are those noted, its columns only those the table has. Where not even what can be read of the

@@ -939,7 +939,8 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
   for the history's label and counts. In phone mode an upload's: the id and a print of each row it wrote outside its records
   (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each row it changed or took out, and what
-  a rename it brought moved (`"moved"`), for its undo.
+  a rename it brought moved (`"moved"`), what each schedule line, dose and side effect was set on (`"of"`), the lines it stopped or paused
+  (`"stopped"`) and the names its records' medications had before it (`"named"`), for its undo.
 
 ```mermaid
 erDiagram
