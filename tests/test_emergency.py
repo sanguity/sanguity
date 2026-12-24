@@ -884,7 +884,7 @@ class Problems(unittest.TestCase):
             return left == ["0" * 16]
         for text in ("Penicillin (Hives), moderate", "penicillin, severe", "Penicillin", "Penicillin: hives as a child"):
             self.assertFalse(gone(text), text)
-        for text in ("Penicillin V (Hives)", "Latex", "Hives with Penicillin"):
+        for text in ("Penicillin V (Hives)", "Penicillin-benzathine", "Penicillin / tazobactam", "Latex", "Hives with Penicillin"):
             self.assertTrue(gone(text), text)
         self.assertTrue(gone("Penicillin", "medications"), "another section's line isn't the allergy")
 
