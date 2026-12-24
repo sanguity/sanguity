@@ -303,7 +303,7 @@ class Which(Case):
         line(pid, "strengthol", ["15:30"])
         bring(pid, listed(med("Strengthol 20 mg", "2026-03-01", end="2026-12-14")))
         with now("2026-12-11T12:00"):
-            with database() as db, mock.patch.object(dbm, "now", lambda: int(made.at("2026-12-11T12:00"))):   # on hold, and Stopped taking pressed, today
+            with database() as db, mock.patch.object(dbm, "now", lambda: int(made.at("2026-12-11T12:00"))):   # weakened: the clock alone; on hold, and Stopped taking pressed, today
                 s = made.phone.session(db)
                 was = made.medications.record_listed(db, pid, "onholdol")
                 made.medications.set_change(db, pid, s, "onholdol", was, fields=made.medications.check({"name": "Onholdol", "status": "On hold", "stop": "2026-12-11"}, False))
