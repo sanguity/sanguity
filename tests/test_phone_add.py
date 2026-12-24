@@ -103,9 +103,10 @@ def ended(pid, jid, *states):
     return j
 
 
-def saved(pid, jid, **body):
-    r = inside("POST", f"/api/profiles/{pid}/jobs/{jid}/confirm", body)
-    assert r.status_code == 202, r.body
+def saved(pid, jid):
+    """Add pressed at the review, with no question open."""
+    r = inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add")
+    assert r.status_code == 200, r.body
     return ended(pid, jid)
 
 
@@ -137,8 +138,8 @@ class Adding(unittest.TestCase):
         self.assertEqual(j["state"], "preview", j)
         return j
 
-    def added(self, pid, files, **body):
-        j = saved(pid, self.reviewed(pid, files)["id"], **body)
+    def added(self, pid, files):
+        j = saved(pid, self.reviewed(pid, files)["id"])
         self.assertEqual(j["state"], "done", j)
         return j
 
@@ -302,7 +303,9 @@ class Add(Adding):
             before = records.served(db, pid)
         j = self.reviewed(pid, {"labs again.csv": CSV})
         self.assertEqual((j["new"], j["duplicates"]["results"]), (False, 2), j)
-        j = saved(pid, j["id"])
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/add").status_code, 409)   # nothing to add: only turned down
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
+        j = job(pid, j["id"])
         self.assertEqual((j["state"], j["import_id"], j["title"]), ("discarded", None, "labs again.csv"), j)
         with mode.database() as db:
             self.assertEqual(records.served(db, pid), before)
@@ -580,7 +583,7 @@ class Stopped(unittest.TestCase):
 {point}
     jid = add(pid, "MyChart.zip")
     until(pid, jid, "preview")
-    inside("POST", f"/api/profiles/{{pid}}/jobs/{{jid}}/confirm")
+    inside("POST", f"/api/profiles/{{pid}}/jobs/{{jid}}/add")
     return until(pid, jid)""")
         self.assertIsNone(got, "the process wasn't ended where it was meant to be")
         return tmp, plain
@@ -797,7 +800,9 @@ class Undo(Adding):
             kb = crossmatch.point_key(held, held["pts"][0])
             crossmatch.decide(db, pid, mode.person_id(), ka, kb, False, [])
         before = state(pid)["marks"]["same_results"]
-        j = saved(pid, j["id"], same=[match["ref"]])
+        with mode.database() as db:   # (the engine's own: the phone app links two results on their record, not here)
+            jobs.confirm(db, pid, j["id"], mode.person_id(), same=[match["ref"]])
+        j = ended(pid, j["id"])
         self.assertEqual((j["state"], j["linked"]), ("done", 1), j)
         now = state(pid)["marks"]["same_results"]
         self.assertEqual(sorted(x["same"] for x in now.values()), [1, 1], "the decision was changed")

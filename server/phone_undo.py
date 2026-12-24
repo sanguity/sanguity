@@ -190,6 +190,7 @@ STAYING = (("reminders", "medication reminder", "medication reminders"), ("journ
            ("requests", "records request", "records requests"),
            ("appeals", "appeal of a claim or dispute of a bill", "appeals of claims and disputes of bills"),
            ("prep", "question or note for a visit", "questions and notes for visits"),
+           ("prepBare", "appointment's visit prep with no items", "appointments' visit preps with no items"),
            ("docCatalog", "document's details", "documents' details"), ("docTags", "document tag", "document tags"),
            ("docLinks", "link between a document and a record", "links between documents and records"),
            ("docRules", "document rule", "document rules"))

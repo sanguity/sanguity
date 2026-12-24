@@ -2520,10 +2520,11 @@ plain on purpose (`AtRest`).
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
   are read by the reader (`journal_photos.stripping`).
-- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and eight that every import has: its jobs, their
-  `confirm`, `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
+- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and seven that every import has: its jobs, their
+  `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
-  `POST /api/phone/reading/stop` ends the reading there is.
+  `POST /api/phone/reading/stop` ends the reading there is. An import is saved by its review's `add` alone, which refuses
+  while something is still asked; `confirm`, the web page's, isn't open.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2562,7 +2563,8 @@ plain on purpose (`AtRest`).
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
-  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`.
+  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
+  `tests/test_phone_review.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

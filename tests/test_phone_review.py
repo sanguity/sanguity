@@ -766,6 +766,74 @@ class Promise(unittest.TestCase):
         r = self.kept(new := new_profile(), an_export([visit(1, "Office visit")], prep=more["prep"]))   # nothing beside it: not put back, nor said
         self.assertEqual((r["later"], rows_of(new)["visit_preps"]), (None, {}))
 
+    def test_what_undo_leaves_is_said_once_its_saved(self):
+        """Each part of an export by itself, and an item of the person's own: what undoing its import leaves is said, and nothing it takes back."""
+        by, appt = {"at": 1770000000, "by": "rosalind"}, {"ident": "k:fict:appt:1", "title": "Eye exam", "t": "2026-12-30T10:00:00"}
+        one, item = "Undo doesn't remove it: delete it if you don't want it.", {"kind": "question", "text": "One?", **by}
+        note = {"id": 1, "kind": "note", "t": "2026-01-01T10:00", "title": "Kept", "note": "Fictional", **by}
+        those = "Undo doesn't remove those: delete any you don't want."
+        for more, beside, words in (
+                ({"journal": [note]}, {}, f"1 journal entry. {one}"),
+                ({"followups": [{"id": 1, "text": "Call back", **by}], "prep": [{"appt": appt, "items": []}]}, {}, f"1 follow-up and 1 appointment's visit prep with no items. {those}"),
+                ({"prep": [{"appt": appt, "items": [item]}]}, {}, f"1 question or note for a visit. {one}"),
+                ({"docRules": [{"match": "any", "field": "text", "words": "retina", "tags": ["Eyes"]}]}, {}, f"1 document tag and 1 document rule. {those}"),
+                ({}, {export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [item]}])}, f"1 question or note for a visit. {one}"),
+                ({"corrections": {"edits": [{"action": "hide", "key": "fict:visit:3", "value": {}, **by}]}}, {}, None),
+                ({}, {}, None)):
+            with self.subTest(words):
+                pid = self.one_here()
+                before = rows_of(pid)
+                jid = added(pid, {**an_export([visit(50, "New visit")], **more), **beside})
+                self.assertIsNone(review(pid, jid)["stays"], "it isn't saved yet")
+                r = add(pid, jid)
+                self.assertEqual(r["stays"], words and f"This import also brought {words}")
+                self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{r['import']}/undo").status_code, 200)
+                kept = {t for t, rows in rows_of(pid).items() if set(rows) - set(before[t])} - {"jobs", "uploads", "activity", "import_undos"}
+                self.assertEqual(bool(kept), words is not None, kept)
+
+    def test_own_notes_alone_have_an_import_to_undo(self):
+        pid = new_profile()
+        r = add(pid, added(pid, self.own("One?", "Two?")))
+        self.assertEqual((r["state"], r["stays"]), ("saved", "This import also brought 2 questions and notes for visits. Undo doesn't remove those: delete any you don't want."))
+        (entry,) = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]
+        self.assertEqual((entry["id"], entry["note"]), (r["import"], r["stays"]))
+        undone = inside("POST", f"/api/profiles/{pid}/imports/{r['import']}/undo")
+        self.assertEqual((undone.status_code, undone.json()["note"]), (200, r["stays"]))
+        now = rows_of(pid)
+        self.assertEqual((len(now["visit_prep_items"]), now["imports"]), (2, {}))
+
+    def test_an_empty_prep_beside_what_is_here(self):
+        """An export whose one new part is an appointment's visit prep with no items: said, saved, and with an import to undo."""
+        pid = new_profile()
+        more = {"followups": [{"id": 1, "text": "Call back", "at": 1770000000, "by": "rosalind"}]}
+        saved(pid, an_export([visit(1, "Office visit")], **more))
+        prep = [{"appt": {"ident": "k:fict:appt:1", "title": "Eye exam", "t": "2026-12-30T10:00:00"}, "items": []}]
+        r = add(pid, added(pid, an_export([visit(1, "Office visit")], prep=prep, **more)))
+        self.assertEqual((r["state"], r["later"]), ("saved", "Saved, but not shown in this version: 1 appointment's visit prep with no items"))
+        self.assertIsNotNone(r["import"])
+
+    def test_one_joined_as_chosen_before(self):
+        """A merge the profile has already joins what a file adds with another record, of the file or here: that's said too."""
+        merge = lambda a, b: {"action": "merge", "key": f"fict:visit:{a}", "other": f"fict:visit:{b}", "value": {}, "at": 1, "by": "r"}   # noqa: E731
+        both, day = [visit(40, "Office visit", "2026-05-01"), visit(41, "Office visit", "2026-05-02")], "2026-05-03"
+        for name, here, new, want in (("two of the file's", [], [*both, visit(42, "Eye exam", day)], "1 of these will be joined with another record, as you chose before."),
+                                      ("into one here", both[:1], [both[1], visit(42, "Eye exam", day)], "1 of these will be joined with another record, as you chose before."),
+                                      ("one here into it", both[1:], [both[0], visit(42, "Eye exam", day)], "1 of these will be joined with another record, as you chose before."),
+                                      ("neither", both, [visit(42, "Eye exam", day)], None)):
+            with self.subTest(name):
+                pid = new_profile()
+                saved(pid, an_export([visit(1, "Infusion"), *here], {"edits": [merge(40, 41), merge(1, 99)]}))
+                shown = lambda: len(self.shown(pid))   # noqa: E731
+                before, jid = shown(), added(pid, an_export(new))
+                r = review(pid, jid)
+                self.assertEqual((r["headline"], [x for x in said(r) if "as you chose" in x]), (f"{len(new)} new record" + "s" * (len(new) > 1), [want] if want else []))
+                add(pid, jid)
+                self.assertEqual(shown() - before, len(new) - bool(want))
+
+    def shown(self, pid):
+        with database() as db:
+            return records.assemble(db, pid)["events"]
+
     def test_only_a_refusal_of_restores_own_is_said(self):
         # weakened: no file is known to make restore fail otherwise than by a refusal, so the failure is put there by hand
         for error, state, words in ((ValueError("invalid literal for int(): 'Ann Fictional'"), "failed", "Something went wrong while reading these files. Nothing was saved."),

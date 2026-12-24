@@ -199,7 +199,7 @@ class Routes(unittest.TestCase):
                           ("PUT", "/api/profiles/{pid}/latest/seen"),
                           ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
                           ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
-                          ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"), ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"),
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"),
                           ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),
                           ("POST", "/api/profiles/{pid}/imports/{iid}/undo"),
                           ("GET", "/api/profiles/{pid}/jobs/{jid}/review"), ("POST", "/api/profiles/{pid}/jobs/{jid}/review"),

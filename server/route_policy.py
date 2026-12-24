@@ -404,7 +404,8 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
     ("GET", "/api/uploads/limits"): ALLOW,
     ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
-    ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): ALLOW,
+    # (saved by /add alone, which refuses while something is still asked: never by /confirm)
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): ALLOW,
     ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
     ("GET", "/api/profiles/{pid}/imports"): ALLOW, ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): ALLOW,
 }

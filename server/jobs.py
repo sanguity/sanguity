@@ -810,8 +810,11 @@ def _save(db, j):
             # (visit-prep 8) its uploader's own Only me visit prep items, for them alone: their account asked here, under the
             # write lock (_prep_owner: still a member)
             owner = _prep_owner(db, pid, upload_id) if own_rels else None
+            preps = phone_review.last_prep(db) if config.PHONE else None
             back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner) \
                 if export.brings(data) or (owner and own) else None
+            if config.PHONE and back:
+                back["prepBare"] = phone_review.bare_preps(db, pid, preps)
             restored = {k: v for k, v in (back or {}).items()
                         if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn_left", "prepOwn_room",
                                            *(() if config.PHONE else ("prepOwn",)))}   # (on a phone there's one person)

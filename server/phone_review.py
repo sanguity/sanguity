@@ -12,7 +12,7 @@ work: this puts its job in words, keeps the answers and hands them over.
    "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said"}], "picked"}], "button", "can_add",
    "said", "stays", "import"}
 
-"stays": what undoing it would leave, once there are words for that (null until then).
+"stays": once it's saved, what undoing it leaves (phone_undo.stays), else null.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. Nothing is saved while one with "must" has nothing picked. An answer is kept
 with what its question said (_mark) and counts only while it still says that: records saved meanwhile can change it.
@@ -34,7 +34,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, medications, preview, records, settings, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone_undo, preview, records, settings, unitreview, units, uploads)
 from .importers import _payments, common, csv_labs
 
 ROWS = 3            # of each group
@@ -85,7 +85,7 @@ BRINGS = {"doses": ("logged dose", "logged doses", True), "reminders": ("medicat
           "followups": ("follow-up", "follow-ups", False), "requests": ("records request", "records requests", False),
           "appeals": ("appeal", "appeals", False), "prep": ("visit prep item", "visit prep items", False),
           "prepOwn": ("visit prep note of your own", "visit prep notes of your own", False),
-          "prepBare": ("appointment's visit prep with no items", "appointments' visit preps with no items", False)}   # (never restore's: _found)
+          "prepBare": ("appointment's visit prep with no items", "appointments' visit preps with no items", False)}   # (bare_preps)
 TITLES = {"epic-mychart": "MyChart export", "sanguity": "Sanguity export", "ccda": "Health summary", "fhir": "Health records",
           "apple-health": "Apple Health export", "carespace": "CareSpace export", "csv": "Lab results spreadsheet", "pdf-labs": "Lab report",
           "scan-labs": "Scanned lab report", "bcbs": "Blue Cross Blue Shield claims", "uhc": "UnitedHealthcare claims",
@@ -513,7 +513,7 @@ def _found(db, pid, data, dups, groups, names, out):
     """_put_back's. Nothing else can write while it's tried, so only what's gone after that is fetched then, and it's all
     put in words once it's undone."""
     rec, had = _Records(db, pid, data), []
-    last = {t: db.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in (*_CHANGES, "visit_preps")}
+    last, preps = {t: db.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in _CHANGES}, last_prep(db)
     refiled = labmap.refiled_as(db, pid)
 
     def photo(name):   # whether it came along; nothing of it is read
@@ -523,8 +523,7 @@ def _found(db, pid, data, dups, groups, names, out):
         rows = {t: db.execute(f"SELECT * FROM {t} WHERE profile_id=? AND id>? ORDER BY id", (pid, last[t])).fetchall() for t in _CHANGES}
         every = edits._rows(db, pid) if rows["edits"] else []
         shown_as = labmap.refiled_as(db, pid)
-        bare = db.execute("""SELECT COUNT(*) FROM visit_preps WHERE profile_id=? AND id>?
-                             AND id NOT IN (SELECT prep_id FROM visit_prep_items WHERE prep_id IS NOT NULL)""", (pid, last["visit_preps"])).fetchone()[0]
+        bare = bare_preps(db, pid, preps)
     lines = _Lines()
     _changes(lines, rec, data, rows, *([_hits(_corrected(every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
     _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
@@ -533,6 +532,17 @@ def _found(db, pid, data, dups, groups, names, out):
     left = {"prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     return {**out, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["left"])}}
+
+
+def last_prep(db):
+    """For bare_preps, before an export is put back."""
+    return db.execute("SELECT IFNULL(MAX(id), 0) FROM visit_preps").fetchone()[0]
+
+
+def bare_preps(db, pid, last):
+    """How many appointments' visit preps since last hold no items: export.restore makes them and counts only items."""
+    return db.execute("""SELECT COUNT(*) FROM visit_preps WHERE profile_id=? AND id>?
+                         AND id NOT IN (SELECT prep_id FROM visit_prep_items WHERE prep_id IS NOT NULL)""", (pid, last)).fetchone()[0]
 
 
 class _Lines:
@@ -576,32 +586,58 @@ def _hits(data):
 
 
 def _as_chosen(db, pid, name, data, dups):
-    """[[kind, where it goes (None: hidden), n]]: the file's new events that corrections and rules the profile has already
-    hide or move once they're saved. name: the importer's."""
+    """[[kind, where it goes (None: hidden, JOINED: into one with another), n]]: the file's new events that corrections and
+    rules the profile has already hide, join or move once they're saved. name: the importer's."""
     rows = edits._rows(db, pid)
     if not (rows and data.get("events")):
         return []
-    was, out = _corrected(rows, _brought(data, dups, {"origin": "upload", "format": name}))
+    new = _brought(data, dups, {"origin": "upload", "format": name})
+    if any(r["action"] == "merge" for r in rows):   # with a record here, it may be
+        new = _beside(records.assemble(db, pid, raw=True) or {}, new)
+    mine = {e["id"] for e in new["events"] if e["imp"] == "new"}
+    was, out = _corrected(rows, new)
+    left = [e for e in out["events"] if e["id"] in mine]
     hidden = {i for x in out["edits"] if x["action"] == "hide" for i in x["ids"]}
-    n = collections.Counter((was[i], None) for i in hidden)
-    n.update((was[e["id"]], e["k"]) for e in out["events"] if e["id"] in was and _GROUP.get(e.get("k")) != _GROUP.get(was[e["id"]]))
-    return [[*k, v] for k, v in n.items()]
+    n = collections.Counter((was[i], None if i in hidden or was[i] in edits.LAB_KINDS else JOINED) for i in mine - {e["id"] for e in left})   # (a lab day goes with its results)
+    for e in left:
+        if _GROUP.get(e.get("k")) != _GROUP.get(was[e["id"]]):
+            n[was[e["id"]], e["k"]] += 1
+    for i in {i for x in out["edits"] if x["action"] == "merge" and x["found"] for i in x["ids"]} & {e["id"] for e in left}:
+        said = (new["details"] or {}).get(str(i))   # one here that goes into it: the records are one fewer all the same
+        had = len(said.get("merged") or []) if isinstance(said, dict) else 0
+        n[was[i], JOINED] += sum(x["imp"] != "new" for x in out["details"][str(i)]["merged"][had:])
+    return [[*k, v] for k, v in n.items() if v]
+
+
+JOINED = "joined"   # (no kind is called that)
+
+
+def _beside(here, new):
+    """The records here with a file's (_brought's) among them in the order they'll have, under ids of their own."""
+    top = max((e["id"] for e in here.get("events") or []), default=0)
+    ids = {e["id"]: top + n for n, e in enumerate(new["events"], 1)}
+    details = dict(here.get("details") or {})
+    for was, i in ids.items():
+        if (d := (new["details"] or {}).get(str(was))) is not None:
+            details[str(i)] = {**d, "ids": [ids[x] for x in d["ids"] if isinstance(x, int) and x in ids]} if isinstance(d, dict) and isinstance(d.get("ids"), list) else d
+    return {"events": sorted([*(here.get("events") or []), *({**e, "id": ids[e["id"]]} for e in new["events"])], key=lambda e: str(e.get("t") or "")),
+            "details": details, "imports": {**(here.get("imports") or {}), **new["imports"]}}
 
 
 def _said_as_chosen(chosen, counts):
     """[(open, words)] of _as_chosen's, of the kinds the review counts."""
     n = collections.Counter()
     for k, to, v in chosen:
-        n[to and KIND.get(to, "another kind")] += v if k in counts else 0
-    return [(True, f"{v:,} of these " + ("will be hidden" if to is None else f"{'goes' if v == 1 else 'go'} to {to}") + ", as you chose before.")
+        n[to if to in (None, JOINED) else KIND.get(to, "another kind")] += v if k in counts else 0
+    return [(True, f"{v:,} of these " + ("will be hidden" if to is None else f"will be joined with {'another record' if v == 1 else 'other records'}" if to == JOINED
+                                         else f"{'goes' if v == 1 else 'go'} to {to}") + ", as you chose before.")
             for to, v in n.items() if v]
 
 
 def brings(phone_):
-    """Whether an export's own parts (prepared's) change or add anything, or say why they can't. (A visit prep with no
-    items is put back only beside something else: export.brings.)"""
+    """Whether an export's own parts (prepared's) change or add anything, or say why they can't."""
     back = phone_["back"] or {}
-    return bool(back and (set(back["adds"]) - {"prepBare"} or back["fix"]["said"] or back["cant"]))
+    return bool(back and (back["adds"] or back["fix"]["said"] or back["cant"]))
 
 
 def _open_row(sealed):
@@ -949,7 +985,7 @@ def _worded(db, pid, r, summary, job):
     if state == "saved":
         n = shown or s["later"]
         out["headline"] = _n(n, "record", "records") + " added" if n else "Your records are updated"
-        return {**out, "import": r["import_id"], "later": _later(counts, job.get("restored") or {}),
+        return {**out, "import": r["import_id"], "stays": phone_undo.stays(summary), "later": _later(counts, job.get("restored") or {}),
                 "notes": _capped(_said_after(job), _said_by_import(job, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))
