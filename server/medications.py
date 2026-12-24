@@ -286,8 +286,8 @@ def raw(db, pid):
 def whole(db, pid, but=(), given=None, lost=None):
     """(of_records' medications and those whose every record a correction hides, as what hangs on one is there again as it's
     shown again; the corrections, but for those, as edits.apply lists them; {record's id: the correction that hides it}). A
-    medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"); one that isn't shown says what hides it
-    ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
+    medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"), and its
+    "stop" is as the first have it; one that isn't shown says what hides it ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
     out; given: kept()'s, where it's at hand; lost: a set that the records in doubt go in (phone_undo.in_doubt), where not all can be
     read. On a phone without what only hangs on them, as of_records, and of the records that can
     be read where not all can be: a damaged one is no reason to leave what the person has set on a medication behind."""
@@ -319,9 +319,11 @@ def _whole(db, pid, but=(), given=None):
     rows = [r for r in rows if r["id"] not in but]
     data = edits.apply(None, None, copy.deepcopy(came), rows) if came else records.assemble(db, pid, marks=not config.PHONE) or {}
     hides = {i: x["id"] for x in data.get("edits") or [] if x["action"] == "hide" for i in x["ids"]}
+    listed = [{**r, "hidden": False} for r in entries]
+    ends = {m["key"]: m.get("stop") for m in with_entries(history(data), listed)[0]} if hides else {}   # (as the records shown say)
     if hides:
         data = edits.apply(None, None, copy.deepcopy(came) if came else raw(db, pid), [r for r in rows if r["action"] != "hide"])
-    meds, entry = with_entries(history(data), [{**r, "hidden": False} for r in entries])[0], {r["key"] for r in entries if r.get("hidden")}
+    meds, entry = with_entries(history(data), listed)[0], {r["key"] for r in entries if r.get("hidden")}
     for m in meds:
         ids = ids_of(m)
         shown = [i for i in ids if i not in hides]
@@ -330,7 +332,7 @@ def _whole(db, pid, but=(), given=None):
         elif m["key"] in entry:
             m["hidden"] = "entry"
         if len(shown) < len(ids):
-            m["shown"], m["away"] = shown, [i for i in ids if i in hides]
+            m["shown"], m["away"], m["stop"] = shown, [i for i in ids if i in hides], ends.get(m["key"], m.get("stop"))
     return meds, data.get("edits") or [], hides
 
 

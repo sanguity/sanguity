@@ -1449,6 +1449,30 @@ class Rings(Undo):
         self.assertEqual(len([x for x in notes if "will be paused until you resume it" in x]), 1, notes)
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
 
+    def test_a_listing_that_ends_it_is_hidden(self):
+        """A schedule has ended where the records shown say so, whatever a hidden one says: the listing that stops the medication is hidden, and it's
+        paused; or the one that has it taken still is, and it stops, till that's shown again."""
+        for ended, day in ((self.NEWER, NEW), (self.F, OLD)):
+            with self.subTest(ended["id"]):
+                pid, detail = new_profile(), {str(ended["id"]): {"type": "med", "end": day}}
+                if ended is self.F:
+                    self.added(pid, an_export([self.F, self.NEWER], detail))
+                    i = self.line(pid, "Fictionamide 5 mg")
+                else:
+                    self.added(pid, an_export([self.F]))
+                    i = self.line(pid, "Fictionamide 5 mg")
+                    self.added(pid, an_export([self.NEWER], detail))
+                self.assertEqual((self.lines(pid)[i][1], bool(self.reminders(pid))), (0, ended is self.F))
+                with mode.database() as db:
+                    event = next(e["id"] for e in medications.raw(db, pid)["events"] if e["key"] == self.NEWER["key"])
+                r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": event}).json()
+                said = " ".join(x["said"] for x in r.get("notes", ()))
+                self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (int(ended is self.NEWER), 0), said)
+                self.assertIn(self.ONCE if ended is self.NEWER else "The schedule of “Fictionamide 5 mg” and its reminders have stopped", said)
+                said = self.back(pid, r["id"])
+                self.assertEqual(bool(self.reminders(pid)), ended is self.F, said)
+                self.assertEqual("runs again" in (said or ""), ended is self.F)
+
     def test_the_same_file_again(self):
         """What was left behind is on the very same medication again: paused, and said, as it gave no reminders before the file."""
         pid, i = self.left_behind()
