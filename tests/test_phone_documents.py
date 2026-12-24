@@ -927,7 +927,7 @@ class Copies(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()), (409, {"detail": pd.COPYING_SAID}))
 
     def test_a_full_phone_or_a_failure(self):
-        with mock.patch.object(phone_backup, "_free", return_value=3):
+        with mock.patch.object(phone_backup, "_free", return_value=3):   # weakened: a phone with 3 bytes left
             r = inside("POST", at(self.pid, self.scan, "/copy"))
         self.assertEqual(r.status_code, 507)
         self.assertIn("there's 3 bytes", r.json()["detail"])
