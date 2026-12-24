@@ -2753,8 +2753,8 @@ class PageWords(unittest.TestCase):
 
     def test_a_place_is_written_one_way(self):
         """Settings → You → Display: arrows, and the part (You or Install) named, on every page and in the server's words."""
-        # meds.js's link "Settings → Display", which browser_check compares whole, is as it was
-        known = {"meds.js": 1}
+        # meds.js's link "Settings → Display" and health.js's "(Settings → Display → Units)", which browser_check compares, are as they were
+        known = {"meds.js": 1, "health.js": 1}
         bad = {}
         for folder, ext in (("www", ".html"), (os.path.join("www", "js"), ".js"), ("server", ".py")):
             for name in sorted(os.listdir(os.path.join(ROOT, folder))):
