@@ -1539,14 +1539,15 @@ class InTheRecords(unittest.TestCase):
     def test_two_sets_of_directions_are_each_listed(self):
         """One source lists one strength twice from one day, in the morning and at bedtime, or its dose changed: the records don't
         say which, so every place lists each by itself, with the day and a sentence, never one instruction made of two, and
-        counts one medication. One of them ended or stopped, the same words twice, two sources' words for one prescription, or a
-        newer file's of the same day: one row and no sentence, as it was."""
+        counts one medication. A newer file's words are never hidden behind an older one's two: its own two are the ones listed, or
+        its one; another source's one is listed with them. One of them ended or stopped, the same words twice, two sources' words
+        for one prescription, or a newer file's of the same day: one row and no sentence, as it was."""
         from server import clock
         iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
         db = dbm.connect()
         self.addCleanup(db.close)
         name = "Insulin fictargine 100 unit/mL"
-        am, noon, pm = "10 units every morning", "5 units at noon", "22 units at bedtime"
+        am, noon, pm, more = "10 units every morning", "5 units at noon", "22 units at bedtime", "28 units at bedtime"
 
         def one(i, dose, t=-30, src="Maple Grove Clinic", title=name, **k):
             return med(i, iso(t), title, instructions=dose, src=src, **{"status": "Active", **k})
@@ -1559,7 +1560,14 @@ class InTheRecords(unittest.TestCase):
                 ("one of them twice", [[one("a", pm), one("b", am), one("c", pm.upper(), title=name + " pen")]], [am, pm.upper()]),
                 ("one with an end to come", [[one("a", am, **ahead), one("b", pm)]], [am, pm]),
                 ("both with one", [[one("a", am, **ahead), one("b", pm, end=iso(12))]], [am, pm]),
-                ("another source has one of them in its own words", [[one("a", am), one("b", pm)], [one("c", "22 u qhs", src="Hospital B")]], [am, pm]),
+                ("another source has one of them in its own words", [[one("a", am), one("b", pm)], [one("c", "22 u qhs", src="Hospital B")]], [am, pm, "22 u qhs"]),
+                ("another source's newer dose of one of them", [[one("a", am), one("b", pm)], [one("c", more, src="Hospital B")]], [am, pm, more]),
+                ("a newer file with one of them changed", [[one("a", am), one("b", pm)], [one("c", am), one("d", more)]], [am, more]),
+                ("the same, the changed one first", [[one("a", am), one("b", pm)], [one("c", more), one("d", am)]], [am, more]),
+                ("the same, another source's", [[one("a", am), one("b", pm)], [one("c", am, src="Hospital B"), one("d", more, src="Hospital B")]], [am, more]),
+                ("a newer file with both changed", [[one("a", am), one("b", pm)], [one("c", "12 units every morning"), one("d", more)]], ["12 units every morning", more]),
+                ("a newer file with one alone", [[one("a", am), one("b", pm)], [one("c", more)]], [more]),
+                ("the same, no source named", [[one("a", am, src=None), one("b", pm, src=None)], [one("c", more, src=None)]], [more]),
                 ("one ended", [[one("a", am, end=iso(-3)), one("b", pm)]], [pm]),
                 ("one stopped", [[one("a", am), one("b", pm, status="Stopped")]], [am]),
                 ("one on hold", [[one("a", am, status="On hold"), one("b", pm)]], [pm]),
