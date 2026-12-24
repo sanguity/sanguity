@@ -1604,10 +1604,35 @@ class InTheRecords(unittest.TestCase):
                 self.assertEqual(got["notes"], {medications.BOTH})
                 if got["page"]:
                     self.assertEqual(got["page"][0][3], medications.BOTH)
+        # nor is a newer listing of a strength hidden behind an older two of it where another strength leads
+        five, one_mg, evening = "Fictarin 5 mg tablet", "Fictarin 1 mg tablet", "1 tablet every evening"
+        pair = [one("a", "1 tablet on Mon and Fri", title=five), one("b", "2 tablets on other days", title=five)]
+        with_it = (one_mg, "1 tablet with the 5 mg")
+        for case, src, rows, say in (("the same source", "Maple Grove Clinic", [with_it, (five, evening)], medications.SEVERAL),
+                                     ("another source", "Hospital B", [with_it, (five, "1 tablet on Mon and Fri"), (five, "2 tablets on other days"), (five, evening)], medications.BOTH)):
+            with self.subTest("another strength leads, a newer listing of " + case):
+                got = self.said_everywhere(db, self.stored(db, pair, [one("c", evening, title=five, src=src), one("d", with_it[1], title=one_mg, src=src)]))
+                for place in ("summary", "share", "then"):
+                    self.assertEqual(got[place], rows, place)
+                self.assertEqual(got["notes"], {say})
+                if got["page"]:
+                    self.assertEqual(got["page"][0][3], say)
+        # a listing with a strength isn't one of two that give none
+        (m,) = medications.history(records_of(*[med(n, iso(-30), title, instructions=dose, src=src, status="Active") for n, title, dose, src in (
+            (1, "Fictarin", am, "Hospital B"), (2, "Fictarin", pm, "Hospital B"), (3, five, evening, "Maple Grove Clinic"))]))
+        self.assertEqual([bool(s.get("together")) for s in m["spans"]], [True, True, False])
         # another medication's rows and sentence aren't touched
         got = self.said_everywhere(db, self.stored(db, [one("a", am), one("b", pm), one("c", noon, title="Placebex 5 mg tablet")]))
         self.assertEqual((got["summary"], got["card"][2]), ([(name, am), (name, pm), ("Placebex 5 mg tablet", noon)], "Placebex 5 mg tablet: " + noon))
         self.assertIn("Current medications (2)", got["pdf"])
+
+    def test_the_newest_of_one_day_is_by_the_records_number(self):
+        """Of two listings of one day, the later record's is the newest, 100 after 99 too (not as text)."""
+        for first in (9, 99, 9999):
+            events = [{"id": first + n, "k": "med", "t": "2026-05-01", "title": "Fictorin 5 mg tablet", "imp": n} for n in (1, 0)]
+            details = {str(first + n): {"instructions": dose, "status": "Active", "src": "Maple Grove Clinic"} for n, dose in enumerate(("Take 1 daily", "Take 2 daily"))}
+            (m,) = medications.history({"events": events, "details": details})
+            self.assertEqual(medications.lead(m["spans"])["dose"], "Take 2 daily", first)
 
     def test_directions_from_real_files_are_never_joined(self):
         """Through the importers: one C-CDA document with a morning and a bedtime entry; two documents of one clinic in one upload,

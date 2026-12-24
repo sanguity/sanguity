@@ -598,7 +598,7 @@ def _medications(data, now):
         known = medications.lead(spans) if spans else None
         taken = [s for s in reversed(spans) if str(s.get("from") or "") <= now and _taken(s, now) and _said_taken(s)]
         # (first the one it's known by, then the others, the longest current first: one of each strength)
-        listed = medications.newest_first(medications.one_each(sorted(taken, key=lambda s: (s is known, medications.till(s), "together" in s), reverse=True)), spans)
+        listed = medications.newest_first(medications.one_each(sorted(taken, key=lambda s: (s is known, medications.till(s)), reverse=True)), spans)
         for s in listed:
             # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
             # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
