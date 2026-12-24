@@ -22554,7 +22554,7 @@ DOC_LINKS_ROWS = "[...document.querySelectorAll('#docLinks li')].map(li => [li.q
 def doc_links_drawer_check(check, browser, base, cookies):
     """(documents 3b, #1766) A document's drawer: Linked records, as the owner whose cookies are given, on a new profile
     of their own (deleted after) with two fictional PDFs added, a follow-up and a bill typed in. The letter's drawer lists
-    its own record, "From the import" and "This record", with Unlink. + Link a record opens "Link a record" (a labelled
+    its own record, "This record", with Unlink. + Link a record opens "Link a record" (a labelled
     search, the results a radio group): a follow-up chosen with the pointer (focus to Link), linked, "Linked." with Undo,
     which takes it off. By keyboard alone: Enter on + Link a record, focus in the search, typing, ArrowDown twice, Enter:
     the second result linked, focus back on + Link a record. Unlink: "Unlinked.", Undo brings the row back with focus
@@ -22591,10 +22591,10 @@ def doc_links_drawer_check(check, browser, base, cookies):
         page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
         open_letter(page)
         first = [js("document.getElementById('docLinksHead').textContent"), rows()]
-        check("Documents 3b (#1766), a document's drawer: “Linked records” lists the record it came with, “From the import” and "
-              "“This record”, with Unlink",
+        check("Documents 3b (#1766), a document's drawer: “Linked records” lists the record it came with, “This record”, with Unlink "
+              "(added on Documents, so not “From the import”)",
               made == [201, 201] and first[0] == "Linked records" and len(first[1]) == 1 and first[1][0][0].startswith(titles[0])
-              and first[1][0][1] == ["From the import", "This record"] and first[1][0][2], [made, first])
+              and first[1][0][1] == ["This record"] and first[1][0][2], [made, first])   # (owner OK pending)
 
         # ---- Link with the pointer, then Undo
         page.click("#docLinkAdd")

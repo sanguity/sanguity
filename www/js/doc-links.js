@@ -2,7 +2,7 @@
    of documents. A link names a record: an event (a Timeline record, by its served id), or one Sanguity keeps itself (a
    bill, a plan year, a follow-up, a records request, a medication of the person's own, a journal entry, by its row's
    id). The links Sanguity made (the records holding the file, the results read from it, a typed bill whose file it is)
-   come marked "From the import" (from: "import"); a person's own come without; one whose record is no longer here is
+   come with from: "import", said as "From the import" where an import brought the record (linkImported); a person's own come without; one whose record is no longer here is
    "gone"; one whose record is hidden on the Timeline is "hidden" (#1905), still a link. Each carries its record's keyed hash (h), which Unlink's address names, never a title.
 
    Where the page reads them: the documents listing (GET …/documents, documents.js docLoad), each document's `links`,
@@ -35,6 +35,10 @@ storeOn(["events"], () => {
 const LINK_KINDS = {followup: "Follow-up", request: "Records request", journal: "Journal entry", med: "Medication", bill: "Bill", plan: "Plan year",
   appeal: "Appeal"};
 const linkSame = (a, b) => !!a && !!b && a.type === b.type && a.id === b.id;
+
+/* whether a link is one an import brought: made by Sanguity (from: "import"), and its record neither added on Documents
+   nor typed in, both of origin "manual" (a typed bill has no import at all) */
+const linkImported = x => x.from === "import" && x.type === "event" && sourceOf(byId.get(x.id)?.imp)?.origin !== "manual";
 
 /* a link, or a record reference {type, id}, as the page shows it: {type, id, title, ts, who, k, kind, open()}, or
    null when the page hasn't the record (gone, hidden, or not loaded) */
@@ -349,7 +353,7 @@ async function docPicker({day = "", exclude = []} = {}) {
 
 /* ---------------------------------------------------------------- a document's drawer: Linked records
    (documents 3b) under its Details: each linked record a row, its kind's icon, its title and date as a button opening
-   its own drawer (asked first, words typed in this one: drawerGuard), "From the import" on the links Sanguity made,
+   its own drawer (asked first, words typed in this one: drawerGuard), "From the import" on the links an import brought,
    "This record" on the one the drawer is open on (its title not a button), "A record hidden on the Timeline" for one
    hidden there (#1905), "A record that's no longer here" where the page hasn't it otherwise (neither a button). Owners and editors: Unlink on each (named by its record's title, aria-describedby),
    with Undo in a toast (none for a gone one), and + Link a record (recPicker, the document's day and From or source
@@ -408,7 +412,7 @@ function docLinksPart(e, d, asked = false) {
       toast("Unlinked.", {action: "Undo", onAction: () => docLinkSend(doc, "POST", {rec: back, pid: pidNow}, reopen(focusH(x.h)))});
     };
     return el("li", {class: "link-row", "data-h": x.h}, kindIcon(r ? r.k : "document"), name,
-      x.from === "import" ? el("span", {class: "link-from", text: "From the import"}) : null,
+      linkImported(x) ? el("span", {class: "link-from", text: "From the import"}) : null,
       own ? el("span", {class: "link-here", text: "This record"}) : null, un);
   });
   sect.append(rows.length ? el("ul", {"aria-labelledby": "docLinksHead"}, ...rows) : el("p", {class: "hint", text: "Not linked to any record"}));
@@ -456,8 +460,8 @@ function docLinksPart(e, d, asked = false) {
    (documents 3b) every record's drawer but a document's own (an event's, a follow-up's, a records request's, a journal
    entry's, a medication of the person's own): the documents linked to it (ref, {type, id}; a lab day's also its
    results', opts.also), the newest first, each a row of its first record's icon and its title · Kind · date, a button
-   opening the document's drawer (asked first, words typed in this one: drawerGuard), "From the import" where Sanguity
-   made the link. Owners and editors: Unlink on each (named by its title, aria-describedby; every link of the document
+   opening the document's drawer (asked first, words typed in this one: drawerGuard), "From the import" where an
+   import brought it. Owners and editors: Unlink on each (named by its title, aria-describedby; every link of the document
    to the record or its results), with Undo in a toast, and + Attach a document (docPicker, the record's day first):
    one already here linked (POST …/documents/{doc}/links, Undo its DELETE), or Add a new one (doc-add.js docAddOpen,
    the Add linking it: recDocsAdded). None: nothing drawn for a viewer, only + Attach a document for an editor. While
@@ -521,7 +525,7 @@ function recDocsPart(ref, opts = {}, asked = false) {
       }});
     };
     return el("li", {class: "link-row", "data-doc": x.doc}, kindIcon(x.event.k), name,
-      x.links.some(l => l.from === "import") ? el("span", {class: "link-from", text: "From the import"}) : null, un);
+      x.links.some(linkImported) ? el("span", {class: "link-from", text: "From the import"}) : null, un);
   });
   if (rows.length) sect.append(el("ul", {"aria-labelledby": "recDocsHead"}, ...rows));
   if (add) {
