@@ -1147,6 +1147,11 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Import history: Undo of an import works in more cases, and says when it can't help (#2105).
 - A medication started again after a stop: a share link says when it was stopped and started again, not its first day alone,
   and its page here no longer lists its status as Stopped.
+- Medications → Today and the Overview: a medication whose schedule gives no dose today (one taken only on Mondays, on
+  the other days; one that starts later) says "Not today". It used to say "Any time" with Mark taken, as one with no
+  schedule does.
+- Medications' list says from when a schedule line counts when it hasn't begun, and until when one with an end does: on
+  the day a schedule was changed, the old times and the new ones read as if both were to be taken every day.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
