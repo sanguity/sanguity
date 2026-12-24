@@ -563,10 +563,15 @@ def counted(send, file):
 
 
 def drawn(send, file, page, width):
-    """In the phone app's reader: a page as picture_of draws it, sent as it is (phone_documents.py checks it)."""
+    """In the phone app's reader: a page as picture_of draws it, sent as it is (phone_documents.py checks it). A ValueError of
+    its own says that it can't draw this one; said again here without its words, as only the engine's own errors are passed
+    on as said (reader._serve)."""
     if picture_of is None:
         raise ValueError("there's nothing here to draw a page with")
-    png = picture_of(file, page, width)
+    try:
+        png = picture_of(file, page, width)
+    except ValueError:
+        raise ValueError("this can't be drawn") from None
     if not isinstance(png, (bytes, bytearray, memoryview)):
         raise TypeError("a page's picture is bytes")
     send(png)
