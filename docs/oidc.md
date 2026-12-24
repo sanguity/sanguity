@@ -11,7 +11,7 @@ contacted until it's set up.
 2. In Sanguity, give the **issuer** (exactly as the provider shows it), the **client ID** and the **client secret**,
    and press **Test connection**. The secret is kept encrypted and never shown again. Or keep the provider in the
    environment on purpose (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` or `OIDC_CLIENT_SECRET_FILE`...: see
-   [The server's settings](../README.md#the-servers-settings)), which then wins, shown locked.
+   [The server's settings](server-settings.md)), which then wins, shown locked.
 3. Each person links their identity under **Settings → You → Sign-in and security → Sign-in provider** (with their
    password, as for adding a passkey), or an admin links one for an account under **Settings → Install →
    Accounts and sign-in**, by its subject (the provider's ID for the person, the `sub` of its ID tokens). No account is made
