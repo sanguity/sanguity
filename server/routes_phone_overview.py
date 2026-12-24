@@ -1,0 +1,36 @@
+"""The phone app's Overview, added to the app in phone mode only (main.py). What it says is phone_overview.py's. Asked as the
+built-in person (phone.session), let through by route_policy.PHONE; it asks for their role on the profile.
+
+  GET /api/profiles/{pid}/phone/overview   {"day": today, "notices": [{id, said}]: what the app has to tell, over the rest,
+             "headline": the latest draw in a sentence, or what there is in place of one, "under": the day of that draw
+             and, where the sentence isn't about it, that it has no results here; what will be here; or null,
+             "empty": true where the profile holds nothing at all yet, which the headline says then, else false,
+             "outside": [{id, key, name, value, said}]: the labs outside their range, 14 rows at most, those the headline counts
+             among them though a later result has passed one over; one with a flagged number and flagged words has a row for each,
+             "outside_said": their heading, with how many labs that is, or null,
+             "outside_notes": [what the list leaves out or can't judge, a sentence each],
+             "doses": {day, today, any_time, week_said, more, more_said, none_said}, "new": {said, under, import} or null,
+             "next": {said, day, record} or null, "backup": {said, asks}}
+
+value, key and id are Labs' (routes_phone_labs.py). doses' day, today, any_time and week_said are Medications' own
+(routes_phone_meds.py): a dose is logged and taken back by the same requests, whose answer has them as they are then. On a day
+of very many, only those still open are here: more is how many rows Medications has beside them, more_said that in words.
+none_said: why there are none, where there are medications.
+
+next's record is for the id by which GET …/phone/records/{event} (routes_phone.py) opens the appointment. It's always null now: the
+Timeline has no page for one that's still to come.
+
+new stays until PUT /api/profiles/{pid}/news/seen {"import": new's} (routes_news.py), sent as the person has seen it.
+"""
+from fastapi import APIRouter, Depends, Response
+
+from . import phone_overview, records
+from .main import get_db, need, user
+
+router = APIRouter()
+
+
+@router.get("/api/profiles/{pid}/phone/overview")
+def overview(pid: int, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    return Response(records._dumps(phone_overview.overview(db, pid, s["id"])), media_type="application/json")

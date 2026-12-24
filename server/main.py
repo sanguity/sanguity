@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -123,6 +123,9 @@ def background_workers() -> list:
 async def lifespan(app):
     sound = True   # on a server nothing asks
     if config.PHONE:
+        phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
+        from . import phone_documents   # and the plain copy of a document that was made for the save sheet
+        phone_documents.clear()
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
         phone.copy_before_update()   # an older database, before its schema steps
         sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything
@@ -255,6 +258,8 @@ async def lifespan(app):
         finally:
             for w in reversed(workers):
                 w.stop()
+            if config.PHONE:
+                phone_documents.forget()   # the pages of documents kept in memory
 
 
 app = FastAPI(title="Sanguity", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -402,7 +407,10 @@ async def too_large(request: Request, exc: OverflowError):
 @app.exception_handler(sqlite3.OperationalError)
 async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     """(#1176) The demo's second wall: its connections are query_only (get_db), so a write the route table let through
-    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. Anything else is a bug."""
+    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. (Phone mode) One that couldn't get in
+    while an import is saved can be asked again, and says so. Anything else is a bug."""
+    if config.PHONE and getattr(exc, "sqlite_errorcode", 0) & 0xff == sqlite3.SQLITE_BUSY:
+        return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
     if not (config.DEMO and "attempt to write a readonly database" in str(exc)):
         raise exc
     log.error("demo: a write reached the database: %s %s", request.method,
@@ -435,6 +443,35 @@ def _policy(request: Request, mode: str) -> Optional[Response]:
     return route_policy.not_found(mode)
 
 
+JSON_DEEPEST = 32   # levels in a body: a form's have three
+
+
+async def _json_kept(request: Request):
+    """(phone mode) Whether a change's JSON body, where it has one, is one the app can keep and answer with: NaN, a number past any
+    float's or levels without end would be read, and then fail wherever the value is written. One that isn't JSON at all, or has
+    a whole number out of range, is left to the route's own answer."""
+    kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if kind and not (kind == "application/json" or kind.endswith("+json")):
+        return True
+
+    def number(text):
+        if not math.isfinite(n := float(text)):
+            raise ValueError("not a number a float has")
+        return n
+
+    def constant(_):
+        raise ValueError("not a number JSON has")
+    try:
+        body = [json.loads(await request.body() or b"null", parse_float=number, parse_constant=constant)]
+        for _ in range(JSON_DEEPEST):
+            body = [y for x in body if isinstance(x, (dict, list)) for y in (x.values() if isinstance(x, dict) else x)]
+        return not any(isinstance(x, (dict, list)) for x in body)
+    except json.JSONDecodeError:
+        return True
+    except (ValueError, RecursionError):
+        return False
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
@@ -465,6 +502,8 @@ async def guard(request: Request, call_next):
                 # comes, and there's no session there to protect
                 _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
+        if mode == route_policy.PHONE_MODE and refused is None and not await _json_kept(request):
+            refused = JSONResponse({"detail": "That can't be read."}, status_code=400)
     # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
     # that starts once the freeze is on is refused as the freeze refuses it. In mode "updating" only UPDATING's ALLOW
     # get here, and on the sharing listener its mark wins: both let through.
@@ -2006,6 +2045,9 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
     gone = prof.delete_profile(db, pid)
+    if config.PHONE:   # a document's pages kept in memory, and its plain copy
+        from . import phone_documents
+        phone_documents.forget(pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
                                                   **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
@@ -2642,6 +2684,8 @@ app.include_router(__import__("server.routes_offsite", fromlist=["router"]).rout
 app.include_router(__import__("server.routes_person", fromlist=["router"]).router)    # about this person: birth date, sex, height (#194)
 app.include_router(__import__("server.routes_cycle", fromlist=["router"]).router)     # menstrual cycle tracking, opt-in (#183)
 app.include_router(__import__("server.routes_family", fromlist=["router"]).router)    # family history (#1134)
+if config.PHONE:   # before the server's of the same paths
+    app.include_router(__import__("server.routes_phone_own", fromlist=["router"]).router)   # a medication of their own, typed on the phone
 app.include_router(__import__("server.routes_meds", fromlist=["router"]).router)      # medication reminders (#162) and log (#235)
 app.include_router(__import__("server.routes_notify", fromlist=["router"]).router)    # notifications to the install's own server (#1130)
 app.include_router(__import__("server.routes_insurance", fromlist=["router"]).router)  # insurance cards (#1137)
@@ -2655,8 +2699,14 @@ app.include_router(__import__("server.routes_household", fromlist=["router"]).ro
 app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)     # visit prep (#1668)
 if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone", fromlist=["router"]).router)   # its backup file and that file's password
+    app.include_router(__import__("server.routes_phone_review", fromlist=["router"]).router)   # an import's review, in words
     app.include_router(__import__("server.routes_phone_meds", fromlist=["router"]).router)   # its Medications, today's doses
     app.include_router(__import__("server.routes_phone_reminders", fromlist=["router"]).router)   # when its notifications come
+    app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
+    app.include_router(__import__("server.routes_phone_overview", fromlist=["router"]).router)   # its Overview
+    app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
+    app.include_router(__import__("server.routes_phone_documents", fromlist=["router"]).router)   # its Documents, one, its pages
+    app.include_router(__import__("server.routes_phone_type", fromlist=["router"]).router)   # results and visits typed in
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

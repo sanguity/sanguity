@@ -963,7 +963,7 @@ def _nobodys():
     """Whether the data folder has a database with no profile, that the keys handed over don't open, and no records."""
     if phone.may_hold() or not phone._size(config.DB_PATH):   # first: opening an empty one would delete its log
         return False
-    with phone._opened("ro") as db:
+    with phone._looked_at(config.DB_PATH) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
             return False
         sealed = dbm.meta_get(db, "pepper")

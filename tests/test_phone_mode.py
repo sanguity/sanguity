@@ -78,7 +78,7 @@ class Inside:
 
     def __call__(self, method, path, body=None, headers=None):
         path, _, query = path.partition("?")
-        sent, data = [], b"" if body is None else json.dumps(body).encode()
+        sent, data = [], b"" if body is None else body if isinstance(body, bytes) else json.dumps(body).encode()
         heads = {"host": "localhost", "x-sanguity": "1", "content-type": "application/json",
                  "content-length": str(len(data)), **(headers or {})}
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "http", "method": method,
@@ -189,7 +189,27 @@ class Routes(unittest.TestCase):
                           ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
                           ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"), ("GET", "/api/phone/reminders"),
                           ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
-                          ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}")})
+                          ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"),
+                          *((m, "/api/profiles/{pid}/phone/medications/{key}/schedule") for m in ("GET", "POST")),
+                          *((m, "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}") for m in ("PUT", "PATCH", "DELETE")),
+                          ("POST", "/api/profiles/{pid}/medications/own"),
+                          *((m, "/api/profiles/{pid}/medications/own/{eid}") for m in ("PUT", "DELETE")),
+                          *((m, "/api/profiles/{pid}/phone/type") for m in ("GET", "POST")),
+                          ("GET", "/api/profiles/{pid}/phone/timeline"), ("GET", "/api/profiles/{pid}/phone/records/{event}"),
+                          ("POST", "/api/profiles/{pid}/edits"), ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"),
+                          ("POST", "/api/profiles/{pid}/same"), ("DELETE", "/api/profiles/{pid}/same/{rid}"),
+                          ("GET", "/api/profiles/{pid}/phone/labs"), ("GET", "/api/profiles/{pid}/phone/labs/{key}"),
+                          ("PUT", "/api/profiles/{pid}/latest/seen"),
+                          ("GET", "/api/profiles/{pid}/phone/overview"), ("PUT", "/api/profiles/{pid}/news/seen"),
+                          ("GET", "/api/profiles/{pid}/phone/documents"), ("GET", "/api/profiles/{pid}/phone/documents/{doc}"),
+                          ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages"), ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"),
+                          *(("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy" + end) for end in ("", "/done")),
+                          ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
+                          ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),
+                          ("POST", "/api/profiles/{pid}/imports/{iid}/undo"),
+                          ("GET", "/api/profiles/{pid}/jobs/{jid}/review"), ("POST", "/api/profiles/{pid}/jobs/{jid}/review"),
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/add")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 
@@ -207,6 +227,28 @@ class Routes(unittest.TestCase):
 
     def test_a_write_still_needs_the_apps_header(self):
         self.assertEqual(inside("POST", "/api/profiles", {"name": "Ben"}, {"x-sanguity": ""}).status_code, 403)
+
+    def test_json_the_app_cant_keep(self):
+        """NaN, a number too big to be read and levels without end: a 400 wherever a body goes, and nothing of it kept."""
+        pid = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
+        at = f"/api/profiles/{pid}"
+        paths = (("POST", f"{at}/edits"), ("POST", f"{at}/same"), ("PUT", f"{at}/latest/seen"), ("POST", f"{at}/phone/add"), ("POST", f"{at}/phone/doses"),
+                 ("POST", f"{at}/jobs/1/review"), ("POST", f"{at}/jobs/1/add"), ("POST", "/api/profiles"))
+        bad = (b"NaN", b"-Infinity", b"1e400", b"-1e400", b"9" * 5000, b"[" * 40 + b"]" * 40, b"[" * 100_000, b'{"x":' * 200 + b"1" + b"}" * 200)
+        for method, path in paths:
+            for value in bad:
+                for body in (value, b'{"name": "x", "patch": {"value": %s}}' % value):
+                    with self.subTest(path=path, body=body[:60]):
+                        r = inside(method, path, body)
+                        self.assertEqual((r.status_code, r.json()), (400, {"detail": "That can't be read."}))
+        self.assertEqual(inside("POST", f"{at}/edits", b"[1e400]", {"content-type": "application/vnd.x+json; charset=utf-8"}).status_code, 400)
+
+    def test_other_bodies_go_to_their_route(self):
+        """One that isn't JSON is the route's to refuse, as ever; one with the most an app sends goes through."""
+        self.assertEqual(inside("POST", "/api/profiles", b"{").status_code, 422)
+        self.assertEqual(inside("POST", "/api/profiles", b"").status_code, 422)
+        self.assertEqual(inside("POST", "/api/profiles", b"NaN", {"content-type": "text/plain"}).status_code, 422)
+        self.assertEqual(inside("POST", "/api/profiles", {"name": "Rosalind Fictional", "x": [1, -2.5, 1e300, {"y": [None, True]}]}).status_code, 200)
 
     def test_a_profile_made_is_the_persons_own(self):
         pid = inside("POST", "/api/profiles", {"name": "Ben"}).json()["id"]

@@ -669,11 +669,14 @@ def _rd_entry(r, value, hits, found):
             "was": (value or {}).get("was"), "by": r["username"] or (value or {}).get("by"), "at": r["at"]}
 
 
-def apply(db, pid, data):
+def apply(db, pid, data, rows=None):
     """Apply the profile's edits to its assembled records (the page's shape, see records.py) and list them under
     data["edits"]: [{id, action, found, ids (events it changed), value, was, by, at}]. Returns data, unchanged (no
-    "edits" either) when the profile has none, so records nobody corrected are served exactly as imported."""
-    rows = _rows(db, pid)
+    "edits" either) when the profile has none, so records nobody corrected are served exactly as imported. rows: the
+    edits to apply, as _rows gives them, for who has them already (phone_review.py): a merge then says which event went
+    into the first too ("other_id")."""
+    given = rows is not None
+    rows = rows if given else _rows(db, pid)
     listed = []
     data.pop("edits", None)   # never one an import brought along (an export's data.json)
     data.pop(HIDDEN, None)   # (#1905) nor its hidden keys: only this apply sets them
@@ -726,7 +729,8 @@ def apply(db, pid, data):
             _merge(first, second, details)
             days.add(str(first["id"]))
             folded[second["id"]] = first["id"]
-            listed.append({**entry(r, value, [first], True), "ids": [first["id"]], "other": _was(second)})
+            listed.append({**entry(r, value, [first], True), "ids": [first["id"]], "other": _was(second),
+                           **({"other_id": second["id"]} if given else {})})
             return
         for e in hits:
             if a == "hide":
@@ -760,11 +764,15 @@ def apply(db, pid, data):
             listed.append(entry(r, value, [], False))
 
     sources = {str(i): source_of(x) for i, x in (data.get("imports") or {}).items() if isinstance(x, dict)}
+    alike = {}   # the events a rule can move by their source and title, so many rules don't each look at every event
+    for e in events if rules else ():
+        if e["id"] not in hidden and e["id"] not in folded and e["id"] not in kind_set:
+            alike.setdefault((sources.get(str(e.get("imp"))), str(e.get("title") or "").strip().casefold()), []).append(e)
     for r, value in rules:   # after the entries' own edits, so they match what the page shows
         title = str(value.get("title") or "").strip().casefold()
-        hits = [e for e in events if e["id"] not in hidden and e["id"] not in folded and e["id"] not in kind_set
-                and e.get("k") == value.get("from") and str(e.get("title") or "").strip().casefold() == title
-                and sources.get(str(e.get("imp"))) == value.get("source") and value.get("k") in MOVABLE]
+        source = value.get("source")
+        hits = [e for e in (alike.get((source, title), ()) if source is None or isinstance(source, str) else ())
+                if e.get("k") == value.get("from") and value.get("k") in MOVABLE]
         for e in hits:
             e["k"] = value["k"]
         listed.append({**entry(r, value, hits, bool(hits)), "was": {"k": value.get("from"), "title": value.get("title")}})
@@ -859,13 +867,29 @@ FOLDED = "folded"        # (#972) an event: [[import, time]] of the lab events m
 #                          the series their results are in, records._row_series)
 
 
+def _plain(x):
+    return x is None or isinstance(x, (str, int, float))
+
+
+def folded(e):
+    """An event's FOLDED, whatever a file has there: [[import, time, more...]], () for none."""
+    x = e.get(FOLDED)
+    return [f for f in x if isinstance(f, list) and len(f) > 1 and _plain(f[0]) and _plain(f[1])] if isinstance(x, list) else ()
+
+
+def listed(d):
+    """The ids of the lab events a lab day's details list, each once, whatever a file has there."""
+    ids = d.get("ids") if isinstance(d, dict) else None
+    return list(dict.fromkeys(i for i in ids if isinstance(i, str) or type(i) is int and abs(i) < 2 ** 63)) if isinstance(ids, list) else []
+
+
 def rows_from(e, d):
     """(#972) Where each of a result's rows came in, (import, time): the lab event's own, else the one merged into it
     whose row it is (its details' ROWS_FROM). The drawer finds a row's result in that import on that day (drawer.js
     rowPoint, crossmatch._rows)."""
     rows = d.get("rows") if isinstance(d, dict) and isinstance(d.get("rows"), list) else []
     at = d.get(ROWS_FROM) if isinstance(d, dict) and isinstance(d.get(ROWS_FROM), list) else []
-    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2 else (e.get("imp"), e.get("t"))
+    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2 and _plain(at[r][0]) and _plain(at[r][1]) else (e.get("imp"), e.get("t"))
             for r in range(len(rows))]
 
 
@@ -895,7 +919,7 @@ def _merge(first, second, details):
             d["rows"] = mine + theirs
             # and the event the times and imports of the lab events it holds rows of, for its lab day's badge
             # (crossmatch._draws, util-app.js labDraws): their results are its lab day's
-            first[FOLDED] = [*(first.get(FOLDED) or []), [second.get("imp"), second.get("t")], *(second.get(FOLDED) or [])]
+            first[FOLDED] = [*folded(first), [second.get("imp"), second.get("t")], *folded(second)]
             if all(isinstance(n, int) and not isinstance(n, bool) for n in counted):   # its flagged rows, both's
                 first["abn"] = counted[0] + counted[1]
     d["merged"] = (d.get("merged") or []) + [{**_was(second), "imp": second.get("imp")}]   # imp: its source (#100)

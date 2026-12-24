@@ -1,0 +1,31 @@
+{
+ "state": "review",
+ "title": "Blue Cross Blue Shield claims",
+ "from": "2026-04-11",
+ "to": "2026-08-20",
+ "headline": "1 new record",
+ "already": null,
+ "groups": [
+  {
+   "name": "Pharmacy fills",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Metformin Hcl Er 500 Mg Tablet",
+     "value": null,
+     "day": "2026-07-14",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  }
+ ],
+ "later": "Saved, but not shown in this version: 4 claims",
+ "notes": [],
+ "asks": [],
+ "button": "Add 1 record",
+ "can_add": true,
+ "said": null,
+ "stays": null,
+ "import": null
+}

@@ -1,0 +1,313 @@
+"""The phone app's schedule of a medication: its lines and what the form shows, and a line added, changed, paused, reminded of
+or removed (routes_phone_meds.py). The rules are med_reminders.check's and the stale guard's (stale.py), as the self-hosted
+app's (routes_meds.py). What only the page's form has (meds.js mrFields) is here: how a new line starts, and what it refuses
+before it sends, in its words. tests/test_phone_schedule.py runs that form beside it.
+
+A line starts at 08:00 with no amount, every day, from today or from the medication's own start when that's later, with Remind
+me off. Nothing is read from the medication's directions: what to put is the person's.
+
+A line set or changed on a phone is saved with the phone's own zone, or with none where the app doesn't know it by name: its
+times are the phone's clock whichever (phone_reminders.py).
+
+A dose logged goes with the time it was logged for, so with that time changed Today asks for the new one, as on the web page.
+A phone reminds of it too, so the answer then says which dose is logged, and what to do if it's the same one (_asks_again).
+
+A line whose medication isn't listed any more (its import undone, or hidden) is found by the same name as before, and can only be
+removed: it gives no doses until the medication is there again.
+"""
+import math, re
+from collections import Counter
+from datetime import date
+
+from fastapi import HTTPException
+
+from . import activity, db as dbm, household, med_reminders as mr, phone_meds, settings, stale
+from .importers.common import number_text
+
+NO_LINE = "No such reminder."   # as routes_meds
+GONE = "This medication isn't listed now: no doses on Today and no reminders until it is"
+CHANGED = "This was changed meanwhile. Here it is as it's saved."
+NOT_CURRENT, OVER = "It gives no doses while this medication isn't current.", "It gives no doses, as it has ended."
+SAVED, REMOVED = "Schedule saved.", "Removed from the schedule."   # meds.js mrSend, with those of switch()
+UNITS = [many for _, many in phone_meds.UNITS.values() if many]
+WEEK = [{"id": d, "said": mr.DAY_NAMES[d]} for d in mr.DAYS]
+_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_last = None   # the last line changed: (profile, line, its version since, the day, what was said), for the same sent again
+
+
+def _refuse(said, field=None):
+    return phone_meds.Refused(400, said, field=field)
+
+
+# ---------------------------------------------------------------- the lines, and what the form shows
+
+class _Schedule:
+    """The schedule of the medication the phone names (phone_meds.ref), as saved now. m: the medication, or None when only its
+    lines are left."""
+    def __init__(self, db, pid, uid, name):
+        self.b = phone_meds._Book(db, pid, uid)
+        self.m = self.b.med(name)
+        self.lines = [r for r in mr.listing(db, pid) if isinstance(r["med"], str) and phone_meds.ref(r["med"]) == name]
+        if self.m is None and not self.lines:
+            raise phone_meds.Refused(404, phone_meds.NO_MED, field=None, **phone_meds._today(self.b))
+        self.key = self.m["key"] if self.m else self.lines[0]["med"]
+
+    def said(self):
+        new = _new(self.b, self.m) if self.m and phone_meds._current(self.m) else None
+        return {"lines": [self._line(r) for r in self.lines], "new": new, "units": UNITS, "days": WEEK}
+
+    def now(self):
+        """What a change answers with, or a refusal of one for what's no longer there."""
+        return {**self.said(), **phone_meds._today(self.b)}
+
+    def _line(self, r):
+        out = phone_meds._line(self.b, self.m or {}, r)
+        ended = out["state"] == "ended"
+        can = ["edit"] if not ended or mr.ends(r, self.m)[1] == "until" else []   # the page's buttons (meds.js medReminderSection)
+        can += [] if ended else ["pause"] if r["asneeded"] or r["paused"] else ["remind", "pause"]
+        if self.m is None:
+            can = []
+            if not ended:
+                out.update(state="unlisted", state_said=GONE)
+        return {"id": r["id"], "said": out["said"], "state": out["state"], "state_said": out["state_said"], "from_said": out["from_said"], "can": [*can, "remove"],
+                "times": [{"at": at, **_amount(a)} for at, a in zip(r["times"], r["amounts"])], "days": r["days"], "from": r["from"],
+                "until": r["until"], "asneeded": r["asneeded"], "usual": _amount(r["dose"]) if r["dose"] else None, "on": r["on"], "paused": r["paused"],
+                "was": r["rev"]}
+
+
+def _amount(a):
+    n = (a or {}).get("amount")
+    return {"amount": int(n) if n is not None and float(n).is_integer() else n, "unit": (a or {}).get("unit") or ""}
+
+
+def _new(b, m):
+    """A new line's fields as mrFields fills them in; from is None where the medication's start is a day there isn't, as the
+    page's date field is then empty."""
+    start = max(m.get("start") or "", b.iso)
+    try:
+        date.fromisoformat(start)
+    except ValueError:
+        start = None
+    return {"times": [{"at": "08:00", "amount": None, "unit": ""}], "days": list(mr.DAYS), "from": start, "until": None, "asneeded": False,
+            "usual": None, "on": False, "paused": False}
+
+
+def lines(db, pid, uid, name):
+    """The medication's schedule for person uid; Refused 404 for none so named. Whether they may is the caller's to check
+    (main.need)."""
+    return _Schedule(db, pid, uid, name).said()
+
+
+# ---------------------------------------------------------------- the line sent
+
+def _number(v, what):
+    """mrNum: an amount as typed, "1,5", or a number; None for none. what: names it in a refusal, as the page does. Here one
+    that would be kept as 0 isn't above 0 either, and one too big is said to be."""
+    if v is None or isinstance(v, str) and not v.strip():
+        return None
+    n = number_text(v) if isinstance(v, str) else v
+    if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf:
+        raise _refuse(f"{what} isn't a number above 0.", "amount")
+    if n > mr.AMOUNT_MAX:
+        raise _refuse(f"{what} is too big. Give an amount of {mr.AMOUNT_MAX:,} or less.", "amount")
+    if not mr.amount({"amount": n})["amount"]:
+        raise _refuse(f"{what} isn't a number above 0.", "amount")
+    return n
+
+
+def _flag(v):
+    if v is not None and not isinstance(v, bool):
+        raise _refuse("Send As needed and Remind me as true or false.")
+    return bool(v)
+
+
+def _zone(b):
+    try:
+        return settings.time_zone(b.zone_name)
+    except settings.SettingError:   # a name this system hasn't: none, and its times are the phone's clock all the same
+        return ""
+
+
+def _checked(db, pid, sch, sent, keep=None):
+    """(the line as med_reminders.check gives it, its Remind me) of what the form sent: first what the page's form refuses
+    itself (mrFields' read), then the engine's rules."""
+    need, on = _flag(sent.asneeded), _flag(sent.on)
+    times, amounts, usual = [], [], None
+    if need:
+        given = sent.usual if isinstance(sent.usual, dict) else {}
+        usual = {"amount": _number(given.get("amount"), "The usual amount"), "unit": given.get("unit")}
+    else:
+        rows = [(i, t) for i, t in enumerate(sent.times if isinstance(sent.times, list) else [], 1) if not isinstance(t, dict) or t.get("at")]
+        if not rows:   # (one left empty is passed over, as on the page)
+            raise _refuse("Give at least one time of day.", "times")
+        for i, t in rows:
+            t = t if isinstance(t, dict) else {}
+            at = t.get("at")
+            times.append(at if isinstance(at, str) and phone_meds._HM.fullmatch(at) else "")   # ("": check says how to give one)
+            amounts.append({"amount": _number(t.get("amount"), f"Amount at time {i}"), "unit": t.get("unit")})
+    if not sent.days:
+        raise _refuse("Pick at least one day.", "days")
+    if not (isinstance(sent.start, str) and _DAY.fullmatch(sent.start)):
+        raise _refuse("Pick the date it starts from.", "from")
+    try:
+        if sent.until is not None and not isinstance(sent.until, str):   # (check takes 0 or false for none)
+            mr._date(sent.until, "until")
+        r = mr.check(db, pid, sch.key, times, sent.days, sent.start, sent.until, _zone(sch.b), keep, amounts, need, usual)
+    except mr.ReminderError as e:
+        raise _refuse(str(e), e.field) from None
+    return r, on and not need
+
+
+# ---------------------------------------------------------------- a change
+
+def _log(db, s, pid, ip, change_, r=None):
+    activity.log(db, "medication", s, pid, mr.log_detail(change_, r), ip)
+
+
+def _times(times):
+    """"8:00 AM and 9:00 PM", each once."""
+    return phone_meds._and([phone_meds._hm_said(t) for t in sorted(set(times))])
+
+
+def _on_today(sch):
+    """(the times today's rows have, those of the ones still open, the doses taken today that have a row there, those taken
+    today that have none on any day), each a Counter, a dose as (id, when, the time it was logged for or None)."""
+    b, m = sch.b, sch.m
+    if m is None or not household.started(m, b.iso):   # none of it is on Today
+        return Counter(), Counter(), Counter(), Counter()
+    sched, got, other = phone_meds._matched(b, m, b.iso)
+    rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
+    taken = lambda ds: Counter((d["id"], d["t"], d.get("slot")) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
+    return Counter(at for at, _ in rows), Counter(at for at, d in rows if d is None), taken(d for _, d in rows), taken(other)
+
+
+def _asks_again(before, after):
+    """What's said once a line is changed, resumed or added, when that put an open row on Today at a time there wasn't one and a
+    dose taken today has no row there. One that has its row is never named, nor one just after midnight that is yesterday's.
+    Whether the new row is that dose moved or another can't be told from here, so the words hold for both, and never have more
+    marked than were logged: one marked too many is a dose missed, one too few a dose taken twice. before, after: the _Schedule
+    then and now."""
+    (was, _, rowed, _), (rows, still, there, loose) = _on_today(before), _on_today(after)
+    more, had = (rows - was) & still, list(((rowed - there) | loose).elements())
+    if not more or not had:
+        return ""
+    timed, extra, at = [slot for _, _, slot in had if slot], [t[11:16] for _, t, slot in had if not slot], _times(more)
+    said = [f"the {_times(timed)} {'dose' if len(timed) == 1 else 'doses'}"] if timed else []
+    said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {_times(extra)}"] if extra else []
+    one, n, here = more.total() == 1, len(had), sum(still[t] for t in more)   # (here: all open at those times, the ones there before too)
+    if one and (n == 1 or here == 1):
+        do = f"If that's {'the same dose' if n == 1 else 'one of the same doses'} at a new time, mark {at if here == 1 else f'only one of the {at} doses'} Skipped. " \
+            "If it's another dose, don't mark it Skipped."
+    elif n == 1:
+        do = f"If one of these is the same dose at a new time, mark {'that one' if here == len(more) else 'only one dose at that time'} Skipped. Don't mark the others Skipped."
+    else:
+        do = f"Mark each {f'{at} dose' if one else 'one'} that's the same dose at a new time Skipped{f', but no more than {n} doses' if here > n else ''}. Don't mark the others Skipped."
+    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {at}. {do}"
+
+
+def _saved(db, pid, s, name, before):
+    """The answer once a line is added or changed."""
+    after = _Schedule(db, pid, s["id"], name)
+    return {**after.now(), "done_said": SAVED + _asks_again(before, after)}
+
+
+def _done(db, pid, s, name, said, was):
+    """The answer after another change: the schedule and today as they are now. said: what was done, or what gives it of the
+    schedule now. was: the schedule before it, for the medication whose last line went and that isn't listed."""
+    try:
+        sch = _Schedule(db, pid, s["id"], name)
+        return {**sch.now(), "done_said": said(sch) if callable(said) else said}
+    except phone_meds.Refused:
+        was.lines = []
+        return {**was.now(), "done_said": said}
+
+
+def _none(db, pid, s, name):
+    """Refused 404: a line that isn't there, or is another medication's."""
+    return phone_meds.Refused(404, NO_LINE, field=None, **_Schedule(db, pid, s["id"], name).now())
+
+
+def _found(db, pid, s, name, rid):
+    sch = _Schedule(db, pid, s["id"], name)
+    if not any(r["id"] == rid for r in sch.lines):
+        raise _none(db, pid, s, name)
+    return sch
+
+
+def add(db, pid, s, ip, name, sent):
+    """A line added by session s's person."""
+    sch = _Schedule(db, pid, s["id"], name)
+    r, on = _checked(db, pid, sch, sent)
+    with dbm.transaction(db):
+        mr.add(db, pid, s, r, on)
+        _log(db, s, pid, ip, "reminder.add", r)
+    return _saved(db, pid, s, name, sch)
+
+
+def _as_saved(db, pid, rid, r, on):
+    """Whether line rid is saved as r, Remind me as on, whatever zone it has."""
+    was = mr.get(db, pid, rid)
+    return was is not None and was["on"] == on and all(was.get(k) == r[k] for k in ("times", "amounts", "days", "from", "until", "asneeded", "dose"))
+
+
+def change(db, pid, s, ip, name, rid, sent):
+    """Line rid replaced by the one sent, whose "was" is the line's as it was shown; saved since, it's refused with what's
+    there now, unless that's the very line sent: one sent again, its answer lost, is answered as saved."""
+    global _last
+    sch = _found(db, pid, s, name, rid)
+    r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None)
+    try:
+        with dbm.transaction(db):
+            stale.check(db, "med_reminders", pid, rid, sent.was, mr.REV)
+            there = mr.change(db, pid, rid, s, r, on) is not None
+            if there:
+                _log(db, s, pid, ip, "reminder.change", r)
+    except HTTPException as e:
+        if e.status_code != 409:
+            raise
+        now = _Schedule(db, pid, s["id"], name)
+        if not _as_saved(db, pid, rid, r, on):
+            raise phone_meds.Refused(409, CHANGED, field=None, **now.now()) from None
+        it = pid, rid, next((x["rev"] for x in now.lines if x["id"] == rid), None), now.b.iso
+        return {**now.now(), "done_said": _last[4] if _last and _last[:4] == it else SAVED}
+    if not there:
+        raise _none(db, pid, s, name)
+    out = _saved(db, pid, s, name, sch)
+    _last = pid, rid, next((x["was"] for x in out["lines"] if x["id"] == rid), None), out["day"], out["done_said"]
+    return out
+
+
+def switch(db, pid, s, ip, name, rid, on, paused):
+    """Line rid's Remind me turned on or off, or the line paused or resumed."""
+    if on is None and paused is None or not all(x is None or isinstance(x, bool) for x in (on, paused)):
+        raise _refuse("Say on or paused.")
+    sch = _found(db, pid, s, name, rid)
+    with dbm.transaction(db):
+        there = mr.change(db, pid, rid, s, active=on, paused=paused) is not None
+        if there and on is not None:
+            _log(db, s, pid, ip, "reminder.on" if on else "reminder.off")
+        if there and paused is not None:
+            _log(db, s, pid, ip, "reminder.pause" if paused else "reminder.resume")
+    if not there:
+        raise _none(db, pid, s, name)
+
+    def said(now):
+        done = ("Remind me on" if on else "Remind me off") if paused is None else "Paused" if paused else "Resumed"
+        if now.m is None or not phone_meds._current(now.m):
+            return f"{done}. {NOT_CURRENT}"
+        if any(r["id"] == rid and now._line(r)["state"] == "ended" for r in now.lines):
+            return f"{done}. {OVER}"
+        return done + ("." if paused is None else ": its doses leave Today and the counts." if paused else ": its doses are on Today again.") + _asks_again(sch, now)
+    return _done(db, pid, s, name, said, sch)
+
+
+def remove(db, pid, s, ip, name, rid):
+    """Line rid removed; the doses logged stay."""
+    sch = _found(db, pid, s, name, rid)
+    with dbm.transaction(db):
+        there = mr.remove(db, pid, rid) is not None
+        if there:
+            _log(db, s, pid, ip, "reminder.delete")
+    if not there:
+        raise _none(db, pid, s, name)
+    return _done(db, pid, s, name, REMOVED, sch)

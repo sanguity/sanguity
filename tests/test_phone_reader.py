@@ -417,6 +417,10 @@ class Same(Reading):
         with the_same_database(), phone(start):
             for i, (u, there) in enumerate(zip(uploads_, server)):
                 with self.subTest(i=i, files=list(u)[:5]):
+                    if there == ["bad.zip can't be unpacked (File is not a zip file)."]:   # the one a phone says otherwise: the name in quotes, none of Python's words
+                        there = ["“bad.zip” can't be unpacked."]
+                    there = [{**x, "message": x["message"].replace("This export.xml declares", "This “export.xml” declares")} if isinstance(x, dict) and x.get("message") else x for x in there]   # (a reader's own reason: the same)
+                    there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
                     self.assertEqual(as_seen(life(u)), as_seen(there))
         return server
 
@@ -496,10 +500,10 @@ class Walled(Reading):
                                  [3, len(pypdf.PdfReader(io.BytesIO(report)).pages), "encrypted", "unreadable"])
                 pid = new_profile()
                 job = read(pid, sent(pid, {"labs.csv": CSV, "letter.pdf": three}))
-                self.assertEqual((job["state"], job["aside"]["files"]), ("preview", ["letter.pdf"]), job)
+                self.assertEqual((job["state"], job["aside"]), ("preview", None), job)   # (nothing's set aside on a phone)
                 with database() as db:
                     who = db.execute("SELECT * FROM users WHERE id=?", (PERSON,)).fetchone()
-                    self.assertEqual(len(doc_add.add(db, pid, who, job["aside"]["upload"], ["letter.pdf"])["added"]), 1)
+                    self.assertEqual(len(doc_add.add(db, pid, who, sent(pid, {"letter.pdf": three}), ["letter.pdf"])["added"]), 1)
                     up = sent(pid, {"locked.pdf": locked.getvalue(), "damaged.pdf": damaged, "own.pdf": test_handed.a_pdf(2, "Own")})
                     said = []
                     for one in ("locked.pdf", "damaged.pdf"):
@@ -912,7 +916,7 @@ class Hostile(Reading):
             for ctx in (contextlib.nullcontext(), phone(), phone(in_process)):
                 with ctx, self.assertRaises(uploads.UploadError) as e:
                     sent(new_profile(), files)
-                words.append((str(e.exception), e.exception.status))
+                words.append((re.sub("[“”]", "", str(e.exception)), e.exception.status))   # (a phone has a file's name in quotes)
             self.assertIn(said, words[0][0])
             self.assertEqual(words, words[:1] * 3)
 

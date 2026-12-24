@@ -602,7 +602,7 @@ def _merge_lab_copies(db, imps, pids):
             db.execute("DELETE FROM events WHERE id=?", (eid,))   # a labitem left holding nothing: from its lab days too
             for r in db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (pid,)).fetchall():
                 ld = _dec(r["detail"])
-                if isinstance(ld, dict) and ld.get("type") == "labday" and eid in (ld.get("ids") or []):
+                if isinstance(ld, dict) and ld.get("type") == "labday" and eid in edits.listed(ld):
                     ids = [i for i in ld["ids"] if i != eid]
                     if ids:
                         db.execute("UPDATE events SET body=?, detail=? WHERE id=?",
@@ -1159,20 +1159,19 @@ def _row_series(data):
             for r, (imp, t) in enumerate(at):
                 if by[e["id"]].get(r):
                     names[(imp, t)].add(by[e["id"]][r])
-            e[edits.FOLDED] = [[imp, t, sorted(names[(imp, t)])] for imp, t, *_ in e[edits.FOLDED]]
+            e[edits.FOLDED] = [[imp, t, sorted(names[(imp, t)])] for imp, t, *_ in edits.folded(e)]
     # (#2041) and of two lab days with lab events of one import and day (an export's, one of them corrected, so not made
     # one as it was loaded: one_import.py), each lab event the same way: its results are the lab day's that lists it
     at, own = {str(e["id"]): e for e in data.get("events") or [] if isinstance(e, dict) and e.get("k") == "labitem"}, collections.defaultdict(dict)
     for e in data.get("events") or []:
         if isinstance(e, dict) and e.get("k") == "lab":
-            ids = (details.get(str(e["id"])) or {}).get("ids")
-            for x in (at[str(i)] for i in ids if str(i) in at) if isinstance(ids, list) else ():
+            for x in (at[str(i)] for i in edits.listed(details.get(str(e["id"]))) if str(i) in at):
                 own[(x.get("imp"), str(x.get("t") or "")[:10])].setdefault(e["id"], []).append(x)
     for e in (x for of in own.values() if len(of) > 1 for xs in of.values() for x in xs):
         came = edits.rows_from(e, details.get(str(e["id"])))
         names = {n for r, n in by[e["id"]].items() if n and r < len(came) and came[r] == (e.get("imp"), e.get("t"))}
         if names:
-            e[edits.FOLDED] = [*(e.get(edits.FOLDED) or []), [e.get("imp"), e.get("t"), sorted(names)]]
+            e[edits.FOLDED] = [*edits.folded(e), [e.get("imp"), e.get("t"), sorted(names)]]
 
 
 # the page asks for a profile's records on every load; putting them together decrypts every row, so the result
@@ -1204,6 +1203,20 @@ def _dumps(obj):
     return crypto.utf8(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))   # (#1892)
 
 
+_held = {}   # {id(connection): {profile id: its entry}} while once() lasts
+
+
+@contextmanager
+def once(db):
+    """Inside, a profile's records are put together once for this connection however often they're asked for, though they're
+    those of its open transaction, which _entry doesn't keep (phone_try.py)."""
+    _held[id(db)] = {}
+    try:
+        yield
+    finally:
+        del _held[id(db)]
+
+
 def _entry(db, pid):
     """What's kept for the profile: {key, rev, body, page, details: {event id: its details as JSON}}, or None when
     there's no such profile; body and page are None when nothing was ever imported into it."""
@@ -1212,6 +1225,9 @@ def _entry(db, pid):
         if not r:
             return None
         key = (r["records_rev"], r["created"])   # created: a new profile may be given a deleted one's id
+        held = _held.get(id(db))
+        if held and pid in held and held[pid]["key"] == key:
+            return held[pid]
         with _cache_lock:
             hit = _cache.get(pid)
             if hit and hit["key"] == key:
@@ -1243,6 +1259,8 @@ def _entry(db, pid):
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
         entry["bill_events"] = frozenset(documents._bills(data))   # (documents 2) whatever Kind a document is shown as
+    if held is not None:
+        held[pid] = entry
     from . import db as dbm
     moved = dbm._bumped.get(id(db))
     if moved is not None:   # (#1909) read after this connection's open transaction moved the rev: served, not kept

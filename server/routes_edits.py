@@ -8,15 +8,22 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, crossmatch, db as dbm, edits, look, medications, records, units
+from . import activity, config, crossmatch, db as dbm, edits, look, medications, phone_timeline, phone_undo, records, units
 from .importers import common
 from .main import _client_ip, get_db, need, user
+from .route_policy import NOT_FOUND_SAID
 
 router = APIRouter()
+PHONE_EDITS = ("rename", "date", "hide")   # the corrections the phone app's screens make; any other is no route there
 
 
 def with_records(db, pid, reply, status=200):
-    """The reply with the records as the page loads them (#271)."""
+    """The reply with the records as the page loads them (#271). In phone mode the reply alone: the app holds no records, and
+    asks again for what it shows."""
+    if config.PHONE:
+        r = Response(records._dumps(reply), status_code=status, media_type="application/json")
+        records.stamp(r, db, pid)
+        return r
     body, rev = records.page_reply(db, pid, reply)
     return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
 
@@ -62,6 +69,10 @@ def similar_entries(pid: int, event: int, s=Depends(user), db=Depends(get_db)):
 @router.post("/api/profiles/{pid}/edits", status_code=201)
 def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
+    if config.PHONE and (body.action not in PHONE_EDITS or body.also or body.rule):
+        raise HTTPException(404, NOT_FOUND_SAID)
+    if config.PHONE and body.action == "date":   # a day alone keeps the record's own time there
+        body.t = phone_timeline.day_moved(db, pid, s["id"], body.event, body.t)
     try:
         with dbm.transaction(db):
             # (#954) a medication renamed: what hangs on it by its key follows it (medications.follow)
@@ -174,7 +185,7 @@ def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=De
         if gone is None:
             raise HTTPException(404, "No such edit.")
         if meds is not None:   # (#954) what the rename moved goes back; what hangs on a medication gone with it follows
-            medications.back(db, pid, gone["moved"])
+            medications.back(db, pid, phone_undo.still(db, pid, gone["moved"]) if config.PHONE else gone["moved"])
             medications.follow(db, pid, meds, gone_only=True)
         if gone["action"] == "result_day":
             activity.log(db, "edit", s, pid, {"action": "result_day", "undone": True, "n": gone["n"]}, _client_ip(request))

@@ -17,7 +17,13 @@ A backup's is at the first BACKUP_AT from the moment the app itself asks for one
 MOST, the most an iPhone keeps. The answer goes on until there are that many, or DAYS_MOST days ahead. When more are due after
 its last, that one says to open Sanguity too, so an id's words can change: the app sets each one again from every answer.
 
-A profile, or a line, that can't be read costs only its own reminders, and the answer's notices say so.
+What has come is no longer among them, but may be shown, or be on its way: a phone can be late. So the answer also says which
+of the last DUE_FOR still stand, as they were told before: each with a dose that isn't logged, and the backup's while the app
+asks for one. Any other the phone takes away. In another time zone a dose has another moment, so one of these may be new to the
+phone: a flight east can pass over the 8:00 it was to remind of.
+
+A profile, or a line, that can't be read costs only its own reminders, and the answer's notices say so. Which of its reminders
+still stand can't be told then, so the answer has its number in "unsure", and the phone keeps those of that profile's that have come.
 """
 import hashlib, hmac, logging, sqlite3
 from datetime import date, datetime, timedelta, timezone
@@ -26,6 +32,7 @@ from . import calendar, clock, med_reminders, medications, notify, phone_backup,
 
 MOST = 64
 DAYS_MOST = 400   # so a weekly line has its year
+DUE_FOR = 12 * 3600   # later than that it's another day's, and the phone shows none so late
 BACKUP_AT = "10:00"
 BACKUP_SAID = "Sanguity: it's time to save a backup"
 OPEN_SAID = "{}. Open Sanguity to keep reminders coming."
@@ -131,8 +138,8 @@ def _lines(db, pid, uid, failed):
 
 def _doses(db, uid, pids, now, failed):
     """({(profile, moment) of a dose due after now}, a day's all or none, until there are more than MOST or DAYS_MOST days are
-    through; whether more are due after those)."""
-    lines, out = [], set()
+    through; whether more are due after those; the same of those that came in the last DUE_FOR)."""
+    lines, out, come = [], set(), set()
     for pid in pids:
         try:
             lines += _lines(db, pid, uid, failed)
@@ -147,14 +154,27 @@ def _doses(db, uid, pids, now, failed):
                 lines.remove(x)
                 failed("a reminder", x.pid, e)
     if not lines:
-        return out, False
-    day = datetime.fromtimestamp(now, lines[0].b.dates.zone).date()   # (one person's, so the same in each)
+        return out, False, come
+    zone = lines[0].b.dates.zone   # (one person's, so the same in each)
+    day, since = datetime.fromtimestamp(now, zone).date(), now - DUE_FOR
+    for d in {datetime.fromtimestamp(since, zone).date(), day}:
+        come |= {(x.pid, at) for x, due in each(lambda x: x.due(d)) for at in due if since <= at <= now}
     for _ in range(DAYS_MOST + 1):
         out |= {(x.pid, at) for x, due in each(lambda x: x.due(day)) for at in due if at > now}
         day += timedelta(days=1)
         if len(out) > MOST:
-            return out, True
-    return out, any([more for _, more in each(lambda x: x.goes_on(day))])
+            return out, True, come
+    return out, any([more for _, more in each(lambda x: x.goes_on(day))]), come
+
+
+def sound(db, pid, uid):
+    """Works out the profile's reminders for today: raises what they can't be worked out for (phone_try.py)."""
+    def failed(what, pid, e):
+        raise e
+    day = clock.today()
+    for x in _lines(db, pid, uid, failed):
+        x.due(day)
+        x.goes_on(day)
 
 
 def _backup(db, now):
@@ -167,22 +187,41 @@ def _backup(db, now):
     return at if at > now and at >= asks else _moment(day + timedelta(days=1), BACKUP_AT)
 
 
+def _backup_due(db, now):
+    """The moment of the backup's reminder that came in the last DUE_FOR, or None: with none, or where no backup is asked for now."""
+    asks = phone_backup.asks_from(db)
+    if asks is None or asks > clock.time():
+        return None
+    day = datetime.fromtimestamp(now).date()
+    return next((at for d in (day, day - timedelta(days=1)) if now - DUE_FOR <= (at := _moment(d, BACKUP_AT)) <= now), None)
+
+
 def coming(db, uid):
-    """{"reminders": [{"id", "at", "said"}] in order of time, then id, at most MOST; "notices": what couldn't be worked out, in
-    words}. id: a keyed hash of what it's for and its moment, the same each time and nothing to read."""
+    """{"reminders": [{"id", "at", "said", "profile"}] in order of time, then id, at most MOST; "due": those that came in
+    the last DUE_FOR and still stand, as they were told, in the same order; "notices": what couldn't be worked out, in
+    words; "unsure": the numbers of the profiles that's of, of whose reminders due says nothing for sure}. id: a keyed hash of
+    what it's for and its moment, the same each time and nothing to read. profile: the number of the
+    profile whose dose it is, so that a tap opens that one's Today; None for a backup's."""
     now, secret, failed = clock.time(), calendar._uid_secret(db), _Failed()
     names = {p["id"]: p["name"] for p in db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
                                                        WHERE m.user_id=? ORDER BY p.id""", (uid,))}
 
-    def one(what, at, said):
-        tag = hmac.new(secret, f"phone reminder:{what}:{at}".encode(), hashlib.sha256).hexdigest()[:16]
-        return {"id": tag, "at": f"{datetime.fromtimestamp(at, timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "said": said}
-    due, more = _doses(db, uid, names, now, failed)
-    out = [one(pid, at, notify.message("doses", names[pid])) for pid, at in due]
+    def tag(what, at):
+        return hmac.new(secret, f"phone reminder:{what}:{at}".encode(), hashlib.sha256).hexdigest()[:16]
+
+    def one(what, at, said, pid=None):
+        return {"id": tag(what, at), "at": f"{datetime.fromtimestamp(at, timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "said": said, "profile": pid}
+    ahead, more, come = _doses(db, uid, names, now, failed)
+    out = [one(pid, at, notify.message("doses", names[pid]), pid) for pid, at in ahead]
+    due = [one(pid, at, notify.message("doses", names[pid]), pid) for pid, at in come]
     if (at := _backup(db, now)) is not None:
         out.append(one("backup", at, BACKUP_SAID))
-    out.sort(key=lambda r: (r["at"], r["id"]))
+    if (at := _backup_due(db, now)) is not None:
+        due.append(one("backup", at, BACKUP_SAID))
+    for told in (out, due):
+        told.sort(key=lambda r: (r["at"], r["id"]))
     more, out = more or len(out) > MOST, out[:MOST]
     if more and out:
         out[-1]["said"] = OPEN_SAID.format(out[-1]["said"])
-    return {"reminders": out, "notices": [NOTICE.format(notify.name_said(names[pid])) for pid in sorted(failed.pids)]}
+    unsure = sorted(failed.pids)
+    return {"reminders": out, "due": due, "notices": [NOTICE.format(notify.name_said(names[pid])) for pid in unsure], "unsure": unsure}

@@ -717,7 +717,7 @@ def lab_faults(data, day=None):
 def _folded(e):
     """(#972) Each lab event merged into event e, whose rows it holds (edits.FOLDED, named by records._row_series):
     [(import, day, the series its rows' results are in)]."""
-    return [(x[0], _day(x[1]), x[2]) for x in e.get(edits.FOLDED) or () if isinstance(x, list) and len(x) == 3 and isinstance(x[2], list)]
+    return [(x[0], _day(x[1]), x[2]) for x in edits.folded(e) if len(x) == 3 and isinstance(x[2], list) and all(isinstance(n, str) for n in x[2])]
 
 
 def _draws(events, details, days, labs):
@@ -732,7 +732,7 @@ def _draws(events, details, days, labs):
         except ValueError:
             return None
         return (x if x.tzinfo else x.replace(tzinfo=timezone.utc)).timestamp()
-    items = {e["id"]: [events[i] for i in (details.get(str(e["id"])) or {}).get("ids") or [] if i in events and when(events[i].get("t")) is not None]
+    items = {e["id"]: [events[i] for i in edits.listed(details.get(str(e["id"]))) if i in events and when(events[i].get("t")) is not None]
              for e in days}
     by, held, fold = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
     for e in days:

@@ -1,6 +1,18 @@
 """Tracebacks as the app logs them (#203): where, never what. Imported by main.py's log filter and by the child
 process an upload is read in (sandbox.py), which sends its own to the server this way."""
-import traceback
+import dis, traceback
+
+
+def said_by_the_app(exc):
+    """Whether an error was raised by a line of the app's own code (a `raise`), so its message is in the app's words: Python's
+    own ("not enough values to unpack") comes from a line that raises nothing itself, or from a library's."""
+    tb = exc.__traceback__
+    if tb is None:
+        return False
+    while tb.tb_next:
+        tb = tb.tb_next
+    return tb.tb_frame.f_globals.get("__name__", "").split(".")[0] == __name__.split(".")[0] and \
+        dis.opname[tb.tb_frame.f_code.co_code[tb.tb_lasti]] == "RAISE_VARARGS"
 
 
 def quiet_traceback(exc):

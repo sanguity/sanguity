@@ -29,7 +29,7 @@ file unpacked from a zip may be bigger than it was compressed.
 """
 import contextlib, errno, json, os, queue, re, secrets, shutil, sqlite3, stat, tempfile, threading, unicodedata, zipfile, zlib
 
-from . import config, crypto, db as dbm, handed, profiles as prof
+from . import bidi, config, crypto, db as dbm, handed, profiles as prof
 from .importers import common
 
 try:
@@ -202,7 +202,7 @@ def fits(files):
     if sum(n for _, n in files) > max_total():
         raise too_big(False)
     if (clash := _conflict(paths)):
-        raise UploadError(f"{clash} clashes with another file in this upload (the same name, or a file named like a "
+        raise UploadError(f"{_named(clash)} clashes with another file in this upload (the same name, or a file named like a "
                           "folder).", 409)
 
 
@@ -220,7 +220,7 @@ def add_file(db, pid, upload_id, relpath, stream):
         raise UploadError(f"An upload can hold at most {config.setting('UPLOAD_MAX_FILES')} files.", 413)
     key, dest = _key(upload_id, rel), folder(pid, upload_id)
     if db.execute("SELECT 1 FROM upload_files WHERE upload_id=? AND name=?", (upload_id, key)).fetchone():
-        raise UploadError(f"{rel} is in this upload already.", 409)
+        raise UploadError(f"{_named(rel)} is in this upload already.", 409)
     room = max_total() - r["bytes"]
     limit = min(max_file(), room)
     name = _new_file()
@@ -242,7 +242,7 @@ def add_file(db, pid, upload_id, relpath, stream):
                 db.execute("INSERT INTO upload_files(upload_id, name, file, path, bytes) VALUES(?, ?, ?, ?, ?)",
                            (upload_id, key, name, crypto.enc(rel), w.size))
             except sqlite3.IntegrityError:
-                raise UploadError(f"{rel} is in this upload already.", 409) from None
+                raise UploadError(f"{_named(rel)} is in this upload already.", 409) from None
             db.execute("UPDATE uploads SET files=files+1, bytes=bytes+? WHERE id=?", (w.size, upload_id))
     except BaseException:
         _remove(path)
@@ -318,6 +318,11 @@ def _unzip(upload_id, dest, entry, prefix, files_left, bytes_left, out):
         return bytes_left - arriving.size
 
 
+def _named(name):
+    """A file's name within a refusal; on a phone told from the app's own words, as anyone may have written it."""
+    return bidi.quoted(name) if config.PHONE else name
+
+
 def _unpacked(file, zname, prefix, files_left, bytes_left):
     """What a zip (a path, or a handed.Handed) holds, as it's unpacked: how many files; then each one's path in the
     upload, and its bytes a piece at a time.
@@ -325,6 +330,7 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
     an entry that unpacks to more than UPLOAD_MAX_ZIP_RATIO times its compressed size, counting what is actually
     unpacked, not the size its header claims (common.unpacks_too_far, the one rule for every zip). Zips inside are kept as
     files: an importer that opens one holds it to the same rule (common.read_member, #1186)."""
+    zname = _named(zname)
     try:
         zsize = handed.size(file)
         entries, listed = zip_listing(file)
@@ -339,7 +345,7 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
             yield len(infos)
             for i in infos:
                 if stat.S_ISLNK(i.external_attr >> 16):
-                    raise UploadError(f"{zname} holds a symbolic link ({i.filename[:200]}), which isn't allowed.")
+                    raise UploadError(f"{zname} holds a symbolic link ({_named(i.filename[:200])}), which isn't allowed.")
                 if i.compress_type not in OPENED_PACKINGS:
                     raise UploadError(f"{zname} is packed in a way Sanguity doesn't open: make it again as an ordinary zip.")
                 if i.flag_bits & 0x1:
@@ -356,12 +362,16 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
                         if n > limit:
                             raise too_big(max_file() <= bytes_left)
                         if common.unpacks_too_far(n, i, zsize, config.setting("UPLOAD_MAX_ZIP_RATIO")):
-                            raise UploadError(f"{zname} unpacks to far more than its size (at {i.filename[:200]}): "
+                            raise UploadError(f"{zname} unpacks to far more than its size (at {_named(i.filename[:200])}): "
                                               "it looks like a zip bomb, so it was refused.", 413)
                         yield piece
                 bytes_left -= n
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
-        raise UploadError(f"{zname} can't be unpacked ({e}).") from None
+        raise UploadError(f"{zname} can't be unpacked{'' if config.PHONE else f' ({e})'}.") from None
+
+
+PHONE_FULL_SAID = ("There isn't enough room on this phone to unpack this: it needs more than {} free. Nothing was saved. "
+                   "Make some room, then add it again.")
 
 
 class _Arriving:
@@ -402,6 +412,8 @@ class _Arriving:
             self.w.abort()
         # what it holds is written into the data folder, sealed (finish removes any of it)
         if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+            if config.PHONE:   # how much it needs in all, nobody knows yet: more than what was free
+                raise UploadError(PHONE_FULL_SAID.format(_size(self.size + shutil.disk_usage(self.dest).free)), 507) from None
             raise UploadError("There isn't room in the data folder to unpack this upload. Nothing was saved: free "
                               "some space there, then finish the upload again.", 507) from None
         if kind is None:
@@ -445,7 +457,7 @@ def _unzip_apart(span, zname, prefix, files_left, bytes_left, arriving):
     except ValueError as e:   # (Refused among them)
         raise UploadError(str(e), 422) from e
     except sandbox.Crashed as e:
-        raise UploadError(f"{zname} can't be unpacked.", 422) from e
+        raise UploadError(f"{_named(zname)} can't be unpacked.", 422) from e
 
 
 def unpacking(send, file, zname, prefix, files_left, bytes_left):
@@ -472,7 +484,7 @@ def finish(db, pid, upload_id, unzip=True):
             if _is_zip(os.path.join(dest, e["f"])):
                 zips.append(e)
             elif e["n"]:   # (#1503) not an empty file (said to be empty, below): refused before anything is read
-                raise UploadError(f"{e['p']} isn't a zip file, or it's damaged: it can't be unpacked. Download it again, "
+                raise UploadError(f"{_named(e['p'])} isn't a zip file, or it's damaged: it can't be unpacked. Download it again, "
                                   "or upload the files that were in it.")
     zipped = {e["f"] for e in zips}
     unpacked = []
@@ -499,7 +511,7 @@ def finish(db, pid, upload_id, unzip=True):
             if total > max_total():
                 raise too_big(False)
             if (clash := _conflict([e["p"] for e in final])):
-                raise UploadError(f"{clash} clashes with another file in this upload (the same name, or a file "
+                raise UploadError(f"{_named(clash)} clashes with another file in this upload (the same name, or a file "
                                   "named like a folder).", 409)
             db.execute("UPDATE uploads SET state='ready', files=?, bytes=?, manifest=? WHERE id=?",
                        (len(final), total, crypto.enc(json.dumps(final, separators=(",", ":"))), upload_id))
@@ -552,7 +564,9 @@ def open_plain(db, pid, upload_id):
     """Decrypted copies of a ready upload's files in a private temporary folder (mode 700, under
     tempfile.gettempdir(): in Docker, the container's tmpfs /tmp), as {relpath: absolute path}. The folder is
     removed when the block ends, also on an error. What is stored stays encrypted. In phone mode: as {relative path:
-    handed.Handed}, spans of one open file without a name (plain_spans), as the phone app's reader opens no path."""
+    handed.Handed}, spans of one open file without a name (plain_spans), as the phone app's reader opens no path; what's
+    read in the block is this upload's, for a stop (sandbox.named)."""
+    from . import sandbox
     r, entries = _entries(db, pid, upload_id)
     if r["state"] != "ready":
         raise UploadError("This upload isn't finished." if r["state"] == "receiving" else "This upload was discarded.", 409)
@@ -564,7 +578,7 @@ def open_plain(db, pid, upload_id):
     if need > free:
         raise UploadError(no_room(need, free), 507)
     if config.PHONE:
-        with contextlib.ExitStack() as stack:
+        with sandbox.named(("upload", upload_id)), contextlib.ExitStack() as stack:
             try:
                 spans = stack.enter_context(plain_spans([(e["p"], os.path.join(src, e["f"])) for e in entries]))
             except OSError as x:
@@ -673,6 +687,9 @@ def _size_of(path):
 
 def no_room(need, free):
     """Why an upload couldn't be read (#592): no room for its decrypted copy in the app's temporary folder."""
+    if config.PHONE:
+        return (f"There isn't enough room on this phone to read this: it needs about {_size(need)} free, and there's "
+                f"{_size(free)}. Nothing was saved. Make some room, then add it again.")
     return (f"There isn't room to read this upload: it needs about {_size(need)} of temporary space, and the app's "
             f"temporary folder ({tempfile.gettempdir()}) has {_size(free)} free. Nothing was saved. In the TrueNAS app, "
             "raise Sanguity's memory limit (its temporary folder is half of it); elsewhere, give the app's /tmp more room "
@@ -1097,6 +1114,9 @@ def cleanup(db, now=None):
     received, or written again by rewrite, before it took its name). Returns how many uploads still receiving were
     removed. Only the first is safe while the app runs (sweep_stale, hourly too): the rest assumes nothing writes."""
     now = now or dbm.now()
+    if config.PHONE:   # first: what a stop left of files being added
+        from . import phone_add
+        phone_add.sweep(db)
     stale = sweep_stale(db, now)
     from . import phone
     for r in phone.clean_up(lambda: orphaned(db, now)) or ():   # one that can't be told leaves the rest below to do

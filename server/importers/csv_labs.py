@@ -33,7 +33,7 @@ import re
 import unicodedata
 from datetime import datetime
 
-from .common import file_name, is_file, opened, text_results
+from .common import column, file_name, is_file, opened, text_results
 from .common import (BOUNDS, Check, NUMBER, NotRead, canonical_lab, comparator, flag_known, flag_word, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
                      range_part, range_text, report_flag, series_name)
 
@@ -458,13 +458,13 @@ def _either(said):
     return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " or " + said[-1]
 
 
-def _named(cells):
+def _named(cells, as_=str):
     """The columns found, for a person: each name trimmed, at most SAID_CHARS long ("…" where cut), empty ones left out,
-    the first SAID_COLUMNS, then how many more."""
+    the first SAID_COLUMNS, then how many more. as_: how each is written."""
     names = [n for n in (_shown(c) for c in cells) if n]
     said = [n if len(n) <= SAID_CHARS else n[:SAID_CHARS - 1] + "…" for n in names[:SAID_COLUMNS]]
     more = len(names) - len(said)
-    return ", ".join(said) + (f", and {more} more" if more else "")
+    return ", ".join(map(as_, said)) + (f", and {more} more" if more else "")
 
 
 def refusal(files):
@@ -495,7 +495,7 @@ def refusal(files):
                         f"spreadsheet.")
         else:
             said.append(f"{_file(rel)} has no column for {_either(lacks)}, so it can't be read as a lab spreadsheet. "
-                        f"Columns found: {_named(h.cells)}.")
+                        f"Columns found: {_named(h.cells, column)}.")
     if not said:   # (only when detect failed on a file this reads whole: today's words, not NEEDS alone)
         return None
     if more:
@@ -853,7 +853,7 @@ def _missing_message(rel, h, cols):
     missing = [f for f in REQUIRED if f not in cols]
     names = " and ".join(DESCRIBE[f] for f in missing)
     examples = "; ".join(f"{DESCRIBE[f]}: " + ", ".join(repr(s.title()) for s in FIELDS[f][:3]) for f in missing)
-    found = ", ".join(c.strip() for c in h.cells if c.strip()) or "nothing"
+    found = ", ".join(column(c.strip()) for c in h.cells if c.strip()) or "nothing"
     alone = ", or upload it on its own to choose its columns by hand" if len(h.cells) >= MIN_COLS and not h.unnamed else ""
     return (f"{rel} has no column for {names}. Name the column{'s' if len(missing) > 1 else ''} with a header "
             f"such as {examples}{alone}. Columns found: {found}.")

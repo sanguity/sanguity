@@ -133,7 +133,7 @@ erDiagram
 
 `meta` (`k`, `v`) holds install-wide values: the pepper for password hashes (encrypted), the setup code's hash, and
 one-off migration markers. In public demo mode (#1176) `demo_visitor` and `demo_owner` name the two built-in
-accounts (`server/demo.py`), neither of which can sign in. `demo_built` holds the day the demo's records end on (the generator's `--end`), which demo mode's nightly reset (`server/demo_reset.py`) compares with today. `phone_person` is the id of phone mode's built-in account (`server/phone.py`), and `phone.saved`, plain, is JSON `{"at", "revs", "held"}`: when the phone app's last saved backup was made, and then each profile's `records_rev` and a SHA-256 of its rows as they're stored, by which anything newer is told (`server/phone_backup.py`); `phone.password`, sealed, is the password for its backups, with no row while there's none. One that can't be read stays as it is, and stops a backup, not the start. `phone_folder`, plain, is a JSON list: phone mode's data folder at its last start, by its real path and, where that's another, the one it's set by; when the folder is elsewhere the start rewrites the full paths in it, `documents.path` and `profiles.watch_file` (`phone.follow_folder`). Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
+accounts (`server/demo.py`), neither of which can sign in. `demo_built` holds the day the demo's records end on (the generator's `--end`), which demo mode's nightly reset (`server/demo_reset.py`) compares with today. `phone_person` is the id of phone mode's built-in account (`server/phone.py`), and `phone.saved`, plain, is JSON `{"at", "revs", "held"}`: when the phone app's last saved backup was made, and then each profile's `records_rev` and a SHA-256 of its rows as they're stored, by which anything newer is told (`server/phone_backup.py`); `phone.password`, sealed, is the password for its backups, with no row while there's none. One that can't be read stays as it is, and stops a backup, not the start. `phone_folder`, plain, is a JSON list: phone mode's data folder at its last start, by its real path and, where that's another, the one it's set by; when the folder is elsewhere the start rewrites the full paths in it, `documents.path` and `profiles.watch_file` (`phone.follow_folder`). `phone_adding:<upload>`, plain, is the profile's id, there from the moment the phone app starts adding files until their import is queued: a start clears the upload of one still there (`phone_add.sweep`). Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
 before #885 have no `keys` (each row's own record), which the rows and results don't say and which are encrypted, so
 `sync.backfill_keys` gives them theirs at start-up from the connection's store of what it has read, then clears it;
 a pull gives those of the days it reads theirs as it goes (`sync._give_keys`, #909). Schema version 39 sets
@@ -374,6 +374,7 @@ erDiagram
         int synced "last sync of a live connection (#91), else NULL"
         text meta "🔒 JSON: source, built, problems, upcoming visits, payments..."
         text name "🔒 what the person calls it (#38), else NULL"
+        text note "🔒 JSON: what a sync or a typed-in save did, for the history; in phone mode, what an upload wrote besides its records, for its undo; else NULL"
         int created_by FK "the account that typed it in (#325), else NULL"
     }
     events {
@@ -936,7 +937,9 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
   row keeps its `sync_changes` (what pulls kept of it for Undo, which go with it) and, for a lab event, the lab days it
   was taken out of as they were (#914), so it goes back in them, or in one made again.
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
-  for the history's label and counts.
+  for the history's label and counts. In phone mode an upload's: the id and a print of each row it wrote outside its records
+  (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each row it changed or took out, and what
+  a rename it brought moved (`"moved"`), for its undo.
 
 ```mermaid
 erDiagram

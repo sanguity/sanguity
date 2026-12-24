@@ -53,6 +53,11 @@ class Point(NamedTuple):
     place: float | None       # 0 to 1 on a strip whose middle half is the range; None without a low and a high
     source: str               # the imports that brought it
     new: bool                 # it came since the person last left Latest
+    decimals: int             # the places it's printed to, for a change from it or to it
+    reported: str | None      # what its report gave, where that's shown in another unit: "6.2 mmol/L, ref 3.9–5.5"
+    hidden: bool = False      # by hand, with the draw it's from: on this chart all the same, but no draw's (crossmatch.unlisted)
+    moved: str | None = None  # the day its draw was put on by hand, where that's another than its own
+    copies: tuple = ()        # the results it stands for, (place in the records' "labs", place in its "pts"): the engine's own, in no answer
 
 
 class Text(NamedTuple):
@@ -66,6 +71,8 @@ class Text(NamedTuple):
     other: bool               # its report expects other words
     source: str
     new: bool
+    hidden: bool = False      # as Point's
+    moved: str | None = None
 
 
 class Series(NamedTuple):
@@ -76,6 +83,9 @@ class Series(NamedTuple):
     points: tuple[Point, ...]   # oldest first; of two at one time from two imports, a flagged one last
     texts: tuple[Text, ...]
     keys: tuple[str, ...]     # of every lab, as its import holds it, whose results are on it, sorted (_key)
+    recorded: str             # its name in the records, whatever it's shown by
+    code: str                 # its first lab's code as its source gave it (a LOINC code, mostly), "" with none
+    labs: tuple = ()          # the records' "labs" on it, by their places there, the first first: the engine's own, in no answer
 
 
 def ready(db, pid, today, uid=None):
@@ -96,16 +106,22 @@ def ready(db, pid, today, uid=None):
     return list(records.made(db, pid, ("series", uid), stamp, lambda page, ids: _make(json.loads(page), cfg, new, _Zone(tz), ids)) or ())
 
 
+def zone(db, uid):
+    """The clock ready() read person uid's days by: its day(ms), and from_wall()."""
+    return _Zone(summary.time_zone(db, uid))
+
+
 def find(ready, key):
     """The series of ready's list that key opens, or None: the one whose own key it is, else the first that holds it, else
     the first with that test, code and unit from another importer (once the import key was made from is removed). So a
     key handed out once opens the chart its results are on for as long as they're there, however they're joined,
-    converted or named meanwhile.
+    converted or named meanwhile, but for a tie.
 
-    Two series hold one key, and it opens the first where neither has it as its own or both do, when nothing in the
-    records that lasts tells them apart: one importer's same test, code and unit, put in another test as one import was
-    added and not as the next was; and a lab on no chart of its own, as each of its results was said to be the same as
-    one of two others' (crossmatch.apply)."""
+    A tie: two series hold one key, when nothing in the records that lasts tells them apart: one importer's same test,
+    code and unit, put in another test as one import was added and not as the next was; and a lab on no chart of its
+    own, as each of its results was said to be the same as one of two others' (crossmatch.apply). The key then opens the
+    one that has it as its own, and the first where neither or both do. So an import added later can move a key handed
+    out before to the other of the two, though its results are still where they were."""
     return next((s for s in ready if s.key == key), None) or next((s for s in ready if key in s.keys), None) or \
         next((s for s in ready if any(k[:TEST] == key[:TEST] for k in s.keys)), None)
 
@@ -168,6 +184,25 @@ def _read(text):
     rest = text[m.end():] if m else text
     digits = re.sub(r"[^0-9]", "", re.split("[eE]", rest)[0]).lstrip("0")
     return (m.group(1) + rest[:len(rest) - len(rest.lstrip())] if m else ""), float(x), max(1, len(digits))
+
+
+def _decimals(text):
+    """ranges.js numberRead's dec: the places a value is printed to ("4,5" 1, "0.50" 2, "1.2E-3" 4), None for no number."""
+    if common.value_number(text) is None:
+        return None
+    m = common.BOUND.match(text)
+    whole, _, exp = (text[m.end():] if m else text).lower().partition("e")
+    frac = re.split("[.,]", whole)[1:]   # (more than one mark: the last is the decimal one, or it isn't read)
+    return int(min(100, max(0, len(re.sub("[^0-9]", "", frac[-1] if frac else "")) - float(exp or 0))))   # (toFixed's most: 100)
+
+
+_SHAPED = re.compile(r"[-+]?(?:[\d.,]*\d(?:e[-+]?\d+)?|[\d.,]*[.,]\d+)", re.ASCII | re.I)
+
+
+def _shaped(text):
+    """ranges.js numberShaped: whether it's printed as a number, though it may not be read ("1,250")."""
+    m = common.BOUND.match(text)
+    return bool(_SHAPED.fullmatch(re.sub("[\u00a0\u202f']", "", (text[m.end():] if m else text).strip())))
 
 
 def _num(v):
@@ -266,7 +301,7 @@ def _judged(s, p, rcfg):
         ranges.find(rcfg, units.test_of(s), s.get("unit"), str(p[0] or "")[:10])
     lo, hi, flag, rs = ranges.judge(v, lo, hi, p[4], text, own, p[7])
     return {"at": p[0], "v": v, "lo": _num(lo), "hi": _num(hi), "flag": flag, "text": text, "rs": rs,
-            "edge": str(p[7] or "") if rs == ranges.REPORT else ""}
+            "edge": str(p[7] or "") if rs == ranges.REPORT else "", "was": None, "orig": None}
 
 
 def _apart(p):
@@ -274,16 +309,23 @@ def _apart(p):
     m = summary.OWN_UNIT.fullmatch(p["text"].strip())
     r = _read(m.group(1)) if m and p["v"] is not None and common.value_number(p["text"]) is None else None
     if r:
+        if r[1] != p["v"]:
+            p["was"] = f"{m.group(1)} {units.said(m.group(2))}"
         p["text"] = m.group(1) if r[1] == p["v"] else r[0] + _short(p["v"]) if r[0] else ""
 
 
 def _convert(s, to, a, b):
     """units.js ucSeries: a series put in another unit, in place, the value in it being value x a + b."""
     as_is = bool(s["alias"]) and a == 1 and not b   # the person said it's that unit written another way
+    came, alias = units.said(s["unit"]) or "", f"; you said it's the same unit as {s['alias']}" if s["alias"] else ""
     s.update(unit=to, uk=None, converted=True)
     for p in s["pts"]:
         shown = p["text"] or ("" if p["v"] is None else _short(p["v"]))
         r = _read(shown) if p["text"] else None
+        # (ucOrig: one with a unit of its own, or that's no number, is said without the series' unit after it)
+        own = p["was"] or p["text"] and not r and not (p["v"] is not None and _shaped(shown))
+        ref = _range_words(p) if p["rs"] != ranges.SOURCE else None
+        p["orig"] = (p["was"] or shown) + ("" if own else f" {came}") + (f", ref {ref}" if ref else "") + alias
         if p["v"] is not None:
             p["v"] = p["v"] * a + b
         for k in ("lo", "hi"):
@@ -317,6 +359,12 @@ def _in_units(labs, prefs):
             _convert(s, to["unit"], float(join[1]), 0.0)
 
 
+def _standing(copies):
+    """Whether a result that came twice is hidden, or its draw put on another day: only where that's so of every copy."""
+    p = min(copies, key=lambda p: (p["hidden"], p["moved"] is not None))
+    return {"hidden": p["hidden"], "moved": p["moved"]}
+
+
 def _joined(labs):
     """same.js joinSeries: the series of one test and unit put together, a result that came twice shown once. The first
     of each keeps its panel."""
@@ -329,7 +377,7 @@ def _joined(labs):
             by[k] = {**s, "imports": 1}
             continue
         have["pts"], have["txt"], have["imports"] = have["pts"] + s["pts"], have["txt"] + s["txt"], have["imports"] + 1
-        have["own"], have["more"] = have["own"] + s["own"], have["more"] + s["more"]
+        have["own"], have["more"], have["labs"] = have["own"] + s["own"], have["more"] + s["more"], have["labs"] + s["labs"]
     for s in by.values():
         # (one import's keep the order it gave two at one time)
         s["pts"].sort(key=lambda p: (p["t"], s["imports"] > 1 and bool(p["flag"])))
@@ -339,6 +387,8 @@ def _joined(labs):
             k = (p["at"], p["v"], p["text"].strip(), p["lo"], p["hi"], p["flag"], p["edge"], p["rs"], p["apart"])
             if k in kept:
                 kept[k]["also"].append(p["imp"])
+                kept[k].update(_standing([kept[k], p]))
+                kept[k]["of"] += p["of"]
             else:
                 kept[k] = p
         s["pts"] = list(kept.values())
@@ -353,49 +403,95 @@ def _words(labs):
         for p in s["txt"]:
             copies.setdefault((s["test"], p["at"], " ".join(p["said"].split())), []).append(p)
     for ps in copies.values():
+        stands = _standing(ps)
+        for p in ps:
+            p.update(stands)
         other = not any(p["flag"] for p in ps) and any(p["other"] for p in ps)
         if other or any(p["flag"] for p in ps):
             for p in ps:
                 p["unknown"] = p["other"] = other
 
 
-def _prepared(data, rcfg, zone, ids=()):
-    """The records' lab series as steps 1 and 2 leave them, each result with its instant and import."""
+def _put_elsewhere(data, zone):
+    """what(import, a series' name, an instant): the day the draw of that result was put on by hand (an edit of its date, or a
+    merge into another day's), None where that's the result's own day or nobody did. A draw's results keep their day; which
+    are its is told as a lab day's badge tells it (util-app.js labDraws): by the lab events it lists."""
+    edited = {i for e in data.get("edits") or [] if e.get("found") and e.get("action") in ("date", "merge") for i in e.get("ids") or []}
+    events, details = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}, data.get("details") or {}
+    at, put = {}, False   # at: {(import, day): [(a lab event's instant, the series known to be in it, its lab day's day)]}
+    for e in (events.values() if edited else ()):
+        ids, on = (details.get(str(e.get("id"))) or {}).get("ids"), zone.instant(e.get("t"))
+        if e.get("k") != "lab" or on is None or not isinstance(ids, list):
+            continue
+        on = zone.day(on)
+        for x in (events[i] for i in ids if isinstance(i, int) and i in events):
+            folded = [f for f in x.get("folded") or [] if isinstance(f, list) and len(f) == 3 and isinstance(f[2], list)]
+            for imp, t, names in [(x.get("imp"), x.get("t"), []), *folded]:
+                if (t := zone.instant(t)) is not None:
+                    day = zone.day(t)
+                    at.setdefault((imp, day), []).append((t, names, on))
+                    put = put or on != day and e["id"] in edited
+
+    def what(imp, name, t):
+        day = zone.day(t)
+        have = at.get((imp, day)) or []
+        have = [x for x in have if name in x[1]] or have
+        on = min(have, key=lambda x: (abs(x[0] - t), x[2] != day))[2] if have else day
+        return on if on != day else None
+    return what if put else lambda *_: None
+
+
+def _prepared(data, rcfg, zone, ids):
+    """The records' lab series as steps 1 and 2 leave them, each result with its instant and import. ids: records.LAB_IDS'
+    list, what each series' labs were saved as."""
     marks = lambda s, k: s[k] if isinstance(s.get(k), dict) else {}   # noqa: E731
     text = lambda s, k: s[k] if isinstance(s.get(k), str) else None   # noqa: E731
-    out = []
+
+    def code(s):
+        m = re.match(r"loinc:([\w-]+)", text(s, "key") or "", re.ASCII)
+        return str(s.get("loinc") or (m[1] if m else "")).strip()
+    out, elsewhere = [], _put_elsewhere(data, zone)
     for i, s in enumerate(data.get("labs") or []):
         if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str):
             continue
         same, apart, flags, imp = marks(s, "same"), marks(s, "apart"), marks(s, "txtFlags"), s.get("imp")
+        hidden = marks(s, "unlisted")
         pts, txt = [], []
         for n, p in enumerate(s.get("pts") or []):
             t = zone.instant(p[0]) if isinstance(p, list) and p else None
             if t is not None:
                 q = _judged(s, p, rcfg)
                 _apart(q)
-                pts.append({**q, "t": t, "imp": imp, "also": [], "same": same.get(str(n)) or [], "apart": apart.get(str(n))})
+                pts.append({**q, "t": t, "imp": imp, "also": [], "of": [(i, n)], "same": same.get(str(n)) or [], "apart": apart.get(str(n)),
+                            "hidden": bool(hidden.get(str(n))), "moved": elsewhere(imp, s["name"], t)})
         for n, p in enumerate(s.get("txt") or []):
             t = zone.instant(p[0]) if isinstance(p, list) and len(p) > 1 else None
             said = str(p[1]).strip() if t is not None and p[1] is not None else ""
             if said:
                 f = marks(flags, str(n))
                 txt.append({"at": p[0], "t": t, "said": said, "flag": str(f.get("flag") or ""), "range": str(f.get("range") or ""),
-                            "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp})
-        keys = [_key(*x) for x in (ids[i] if i < len(ids) else None) or [[s["name"], units._loinc(s) or "", text(s, "unit") or "", ""]]]
-        out.append({"test": s["name"], "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"), "own": keys[:1], "more": keys[1:],
-                    "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False, "pts": pts, "txt": txt})
+                            "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp, "hidden": bool(hidden.get(f"t{n}")),
+                            "moved": elsewhere(imp, s["name"], t)})
+        keys = [_key(*x) for x in ids[i]]
+        out.append({"labs": [i], "test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
+                    "own": keys[:1], "more": keys[1:], "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False,
+                    "pts": pts, "txt": txt})
     return out
 
 
-def _range_said(p):
-    """ranges.js refWords: a limit that leaves its edge out as printed, "< 5"."""
+def _range_words(p):
+    """ranges.js rangeWords: a limit that leaves its edge out as printed, "< 5"."""
     lo, hi, edge = p["lo"], p["hi"], p["edge"]
     if lo is None and hi is None:
         return None
-    w = f"{_js(lo)}–{_js(hi)}" if lo is not None and hi is not None else \
+    return f"{_js(lo)}–{_js(hi)}" if lo is not None and hi is not None else \
         f"{'<' if '<' in edge else '≤'} {_js(hi)}" if hi is not None else f"{'>' if '>' in edge else '≥'} {_js(lo)}"
-    return w + (FROM_SETTINGS if p["rs"] == ranges.SOURCE else "")
+
+
+def _range_said(p):
+    """ranges.js refWords"""
+    w = _range_words(p)
+    return w and w + (FROM_SETTINGS if p["rs"] == ranges.SOURCE else "")
 
 
 def _place(p):
@@ -418,9 +514,10 @@ def _panels(series):
 
 
 def _key(test, code, unit, importer):
-    """The key of a lab as an import holds it: made from its test as its report names it, its code, its unit and its
-    importer alone, so never from what the person chooses (a name, a unit, the test it's filed under) nor from what else
-    is there or came first. Hashed only to be short and safe in a path: a lab's name can be found from it by trying names."""
+    """The key of a lab as an import holds it: made from its test by the name its importer saved it under (a CSV's "HGB"
+    and "Hemoglobin" are both saved as "Hemoglobin"), its code, its unit and its importer alone, so never from what the
+    person chooses (a name, a unit, the test it's filed under) nor from what else is there or came first. Hashed only to
+    be short and safe in a path: a lab's name can be found from it by trying names."""
     def said(*of):
         return hashlib.sha256(json.dumps(of).encode()).hexdigest()
     return said(test, code, common.unit_key(unit))[:TEST] + said(importer)[:8]
@@ -432,7 +529,7 @@ def _own_keys(series):
     return [next((k for k in sorted(s["own"]) if held[k] == 1), min(s["own"])) for s in series]
 
 
-def _make(data, cfg, new, zone, ids=()):
+def _make(data, cfg, new, zone, ids):
     labs = _prepared(data, ranges.config(cfg), zone, ids)
     _in_units(labs, cfg.get("units") or {})
     for s in labs:
@@ -453,11 +550,16 @@ def _make(data, cfg, new, zone, ids=()):
 
     def flag(f):
         return FLAGS.get(f[:1].upper(), "flagged") if f.strip() else None
+
+    def places(p):    # lab-ledger.js labDec
+        n = _decimals(p["text"])
+        return n if n is not None else 0 if p["v"] is None else _decimals(_js(p["v"])) or 0
     out = []
     for s, key in zip(series, _own_keys(series)):
         out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
             Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
-                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new) for p in s["pts"]), tuple(
+                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"], p["moved"], tuple(p["of"]))
+            for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]}))))
+                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"])))
     return tuple(out)
