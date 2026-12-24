@@ -484,10 +484,30 @@ class Allergies(Case):
         self.assertEqual((got["said"], [(x["kind"], x["n"]) for x in got["kinds"]]), (phone_more.ALSO_SAID, [("taken_back", 2)]))
 
     def test_what_counts_as_a_record_of_none(self):
-        for want, *rows in ((": 1 allergy.", allergy("No known drug allergies except penicillin")), (": 1 allergy.", allergy("No known drug allergies except penicillin", status="Resolved")),
+        for want, *rows in ((": 1 allergy.", allergy("Dust", code="716186003")),   # (a substance, whatever its code)
                             (": 1 record of no known allergies.", condition("No known allergies")), (": 1 record of no known allergies.", allergy("NKFA"))):
             pid = profile(NAME, {"events": [], "problems": rows})
             self.assertIn(want, self.ok("GET", f"/api/profiles/{pid}/phone/profile")["removing"]["said"], rows)
+
+    def test_none_known_in_other_words_is_a_note(self):
+        """Neither an allergy nor a record of just that: counted as a note, in the headline, in what's removed and where the names can't be told."""
+        words = ("No Known Active Allergies", "No known allergies.", "No Known Allergies (NKA)", "No allergies on file", "NKDA - no known drug allergies", "No known allergy (situation)",
+                 "No known drug allergies except penicillin")
+        nameless = {"type": "Allergy", "code": "716186003", "status": "Active"}
+        for want, *rows in (*(("1 note about allergies", allergy(w)) for w in words), ("1 note about allergies", allergy(words[-1], status="Resolved")), ("1 note about allergies", nameless),
+                            ("1 note about allergies", allergy(words[-1], code="716186003")), ("7 notes about allergies", *map(allergy, words)),
+                            ("1 allergy, 1 record of no known allergies and 2 notes about allergies", allergy("Latex"), allergy("NKDA"), allergy(words[0]), allergy(words[1])),
+                            ("1 allergy or condition taken back or without a name", allergy(words[0], status="Refuted"))):
+            with self.subTest(want, n=len(rows), name=rows[0].get("name")):
+                pid = profile(NAME, {"events": [], "problems": rows})
+                self.assertEqual(self.ok("GET", f"/api/profiles/{pid}/phone/overview")["headline"], f"{want} so far")
+                self.assertIn(f": {want}.", self.ok("GET", f"/api/profiles/{pid}/phone/profile")["removing"]["said"])
+                self.assertEqual(sum(phone_more.problem_counts({"problems": rows}).values()), len(rows), "each in one count")
+        pid = profile(NAME, {"events": [], "problems": [allergy(words[0])]})
+        self.assertEqual(self.ok("GET", f"/api/profiles/{pid}/phone/also")["kinds"], [], "said in its own words beside it")
+        gone = {"allergies": None, "allergies_said": None, "allergies_none": False, "conditions": [], "conditions_said": None}
+        with mock.patch.object(phone_more, "_named", lambda *a: (gone, True)):   # weakened: names that can't be told where the counts can
+            self.assertEqual([x["said"] for x in self.ok("GET", f"/api/profiles/{pid}/phone/also")["kinds"]], ["1 note about allergies"])
 
     def test_no_limit_and_none_hidden(self):
         many = [allergy(f"Substance {i:03d}") for i in range(400)]
