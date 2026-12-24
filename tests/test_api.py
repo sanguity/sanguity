@@ -3047,7 +3047,7 @@ class Api(unittest.TestCase):
             sec.throttle._fails.clear()
             got = [client().post("/api/login", json={"username": s(name), "password": "surely a wrong one"}, headers=H) for s in [first] * 5 + [then] * 2]
             return [(r.status_code, "retry-after" in r.headers, r.status_code == 401 and r.text) for r in got]
-        with mock.patch.object(sec, "verify_password", lambda *a: False):   # (each is wrong: only the counting is looked at)
+        with mock.patch.object(sec, "verify_password", lambda *a: False):   # weakened: each is wrong: only the counting is looked at
             for there, nobody in (("kaj\u200csa", "maj\u200cna"), ("eri\u200cka", "eli\u200cna"), ("nils\u200b", "lars\u200b"), ("marta3", "petra3"), ("ingrid3", "sigrid3")):
                 for i, first in enumerate(spell):
                     for j, then in enumerate(spell):

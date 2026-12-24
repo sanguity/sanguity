@@ -337,7 +337,7 @@ def _zone(r, value, zone_of):
     if isinstance(name := value.get("tz"), str):
         try:
             return zoneinfo.ZoneInfo(name)
-        except Exception:   # (an export's: a name this system doesn't have, or none)
+        except (KeyError, ValueError, OSError):   # (an export's: a name this system doesn't have, or none)
             pass
     return zone_of(r["created_by"])
 

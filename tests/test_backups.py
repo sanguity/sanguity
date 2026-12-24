@@ -437,7 +437,8 @@ class Backups(unittest.TestCase):
         run = self.check(name)
         self.assertEqual(run["made"], next(b["at"] for b in self.status()["backups"] if b["name"] == name))
         for why, store in (("none", STORE), ("unseen", os.path.join(TMP, "no-such-store")), ("unseen", "")):
-            with mock.patch.object(config, "WATCH_STORE", store), mock.patch.object(backup, "_watch_slots", return_value={}), \
+            nothing = mock.patch.object(backup, "_watch_slots", return_value={})   # weakened: a folder with nothing kept in it
+            with mock.patch.object(config, "WATCH_STORE", store), nothing, \
                     mock.patch.object(backup, "_store_visible", side_effect=lambda s: s == STORE):   # weakened: a mount can't be made here
                 path = backup.create(os.path.join(TMP, "backups-2b"))
                 self.assertEqual((backup.check(path)["watch"], backup.check(path)["no_watch"]), (None, why))
@@ -685,7 +686,7 @@ class Backups(unittest.TestCase):
         """A backup that failed as a file of the records couldn't be read says so, with the folder it's in (its own name may
         be a document's), not the backups folder."""
         if os.geteuid() == 0:
-            self.skipTest("root reads any file")
+            self.skipTest("root reads any file")   # weakened: only as root, which no mode keeps out; CI does not run as root
         path = os.path.join(DATA, "profiles", str(self.pid), "unreadable-6c")
         with open(path, "w") as f:
             f.write("fictional")
@@ -741,7 +742,7 @@ class Backups(unittest.TestCase):
             return db
         journal = f"/api/profiles/{self.pid}/journal"
         entry = {"kind": "note", "note": "Zq7 fictional " * 350, "t": "2026-01-02"}
-        with mock.patch.object(dbm, "connect", side_effect=full), self.assertLogs("sanguity", "ERROR") as logged:
+        with mock.patch.object(dbm, "connect", side_effect=full), self.assertLogs("sanguity", "ERROR") as logged:   # weakened: the real connection, with room for few pages: a full disk
             for _ in range(100):   # (until the database's own free pages are used up)
                 r = self.robin.post(journal, json=entry, headers=H)
                 if r.status_code != 201:
@@ -754,7 +755,7 @@ class Backups(unittest.TestCase):
         self.addCleanup(holder.close)
         holder.execute("BEGIN IMMEDIATE")
         try:
-            with mock.patch.object(dbm, "connect", side_effect=quick):
+            with mock.patch.object(dbm, "connect", side_effect=quick):   # weakened: the real connection, with a short wait
                 r = self.robin.post(journal, json=entry, headers=H)
         finally:
             holder.execute("ROLLBACK")
@@ -2254,8 +2255,8 @@ class Backups(unittest.TestCase):
         con = sqlite3.connect(path, isolation_level=None)
         self.addCleanup(con.close)
         before = schema(con)
-        with mock.patch.object(dbm, "SCHEMA", [*dbm.SCHEMA[:60], "CREATE TABLE zq7(a); INSERT INTO zq7 VALUES(1); SELECT nothing FROM nowhere;"]), \
-                self.assertRaises(sqlite3.OperationalError):
+        broken = [*dbm.SCHEMA[:60], "CREATE TABLE zq7(a); INSERT INTO zq7 VALUES(1); SELECT nothing FROM nowhere;"]
+        with mock.patch.object(dbm, "SCHEMA", broken), self.assertRaises(sqlite3.OperationalError):   # weakened: a step that fails, which no real one does
             dbm.upgrade(con)
         self.assertEqual((schema(con), con.execute("PRAGMA user_version").fetchone()[0]), (before, 60))
 
@@ -3917,8 +3918,9 @@ class Backups(unittest.TestCase):
         def full(tar, m, target, manifest):
             raise OSError(errno.ENOSPC, "No space left on device")
         before = live_state()
-        with mock.patch.object(backup, "_app_is_running", return_value=False), mock.patch.object(backup, "_extract_checked", full), \
-                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
+        stopped = mock.patch.object(backup, "_app_is_running", return_value=False)   # weakened: these tests' own app runs; a restore needs it stopped
+        no_room = mock.patch.object(backup, "_extract_checked", full)   # weakened: a full disk, which can't be made here
+        with stopped, no_room, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
             manage.run(["restore", path, "--yes"])
         self.assertEqual(str(cm.exception.code), "The restore couldn't be started (No space left on device): nothing was changed. "
                                                  "Free some space if the disk is full, then restore again.")
@@ -4018,9 +4020,9 @@ class Backups(unittest.TestCase):
         move = shutil.move
         with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), \
                 mock.patch.multiple(backup, LOCK_FILE=os.path.join(folder, "app.lock")):
+            killed = mock.patch.object(backup, "_put_back", side_effect=Killed)   # weakened: a kill runs none of _put_back
             with mock.patch.object(os, "rename", refused), mock.patch.object(shutil, "move", lambda a, b: move(a, b, copy_function=stopped)), \
-                    mock.patch.object(backup, "_put_back", side_effect=Killed), contextlib.redirect_stdout(io.StringIO()), \
-                    self.assertRaises(Killed):   # (a kill runs none of _put_back)
+                    killed, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(Killed):
                 manage.run(["restore", path, "--yes"])
             aside = os.path.join(folder, backup.unfinished()["aside"], "profiles", "1")
             self.assertEqual(len(os.listdir(aside)), 2, "part of it")
