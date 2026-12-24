@@ -1125,7 +1125,7 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - A lab's panel: "Inside own range" no longer counts a result given only as above or below a number that may be in or out of its range, and says how many there are; "Latest inside its range" says "None for certain" where only such results could be.
 - A draw with one result, outside its range, is "The one result from the … draw", not "1 of 1 results".
 - Labs, Compare: the table, readouts and chart say "over 100%" or "under 0%" for a result just past its limit, not 100% or 0%, as the line above them does.
-- Importing a file again adds no second copy of a urine, stool or fluid result added before those had charts of their own, also once that test was matched to another; and a new result with the same time and value as one of another specimen is added, not left out.
+- Importing a file again adds no second copy of a urine, stool or fluid result added before those had charts of their own, also once that test was matched to another (but one whose name alone doesn't say it, a plain "Creatinine" with a urine code, is added once more on its own chart: undo its import first, as the upgrade notes say); and a new result with the same time and value as one of another specimen is added, not left out.
 - A request, health link, sign-in answer or uploaded file nested too deeply is refused in words. JSON sent to the
   server is held to the same size at every address; photos and uploads keep their own limits.
 - A request with NaN or Infinity where another value belongs is refused as any wrong value is. Settings: a value of
