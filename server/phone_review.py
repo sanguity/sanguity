@@ -1511,6 +1511,7 @@ def _left(job, back, told):
     some = bool((back.get("left") or {}).get("own"))
     for w in [*(job.get("warnings") or []), *told]:
         if isinstance(w, str):
+            w = w[:2000]   # (as _said_by_import)
             k = common.cant_add(w)
             n, some = n + (k or 0), some or k is None and bool(_LOST.search(re.sub(_IN_QUOTES, "", w)))
     return "Some things can't be added. See below." if some else f"{_n(n, 'thing', 'things')} can't be added. See below." if n else None

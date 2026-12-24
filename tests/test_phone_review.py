@@ -929,7 +929,7 @@ class Mark(unittest.TestCase):
             sandbox.reader = reader.in_thread
         got = [review(pid, settled(pid, jid)) for jid in (slow, first, second, third)]
         self.assertEqual([r["state"] for r in got], ["review", "saved", "nothing", "saved"])
-        self.assertEqual((imports(pid), got[2]["said"]), (2, "All of this is here already."))
+        self.assertEqual((imports(pid), got[2]["said"]), (2, "Everything that can be added is here already."))
 
 
 class Corrections(unittest.TestCase):
