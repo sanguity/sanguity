@@ -358,6 +358,9 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         finish_watch(True)
     for u in discard:
         uploads._rmtree(uploads.folder(pid, u))
+    if config.PHONE:
+        from . import phone_words
+        phone_words.forget(docs)
     if sources:
         from . import profiles as prof
         prof.remove(sources)

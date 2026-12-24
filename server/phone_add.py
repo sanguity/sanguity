@@ -16,7 +16,7 @@ Undo. Those stay when it fails, as the paper may be out of reach by then, until 
 """
 import contextlib, datetime, logging, os, re, secrets, shutil, sqlite3, stat, tempfile, threading, unicodedata
 
-from . import activity, bidi, config, crypto, cycle_tracking, db as dbm, doc_add, export, jobs, phone_backup, sandbox, uploads
+from . import activity, bidi, clock, config, crypto, cycle_tracking, db as dbm, doc_add, export, jobs, phone_backup, sandbox, uploads
 
 FOLDER = "adding"             # what the app fills, in the temporary folder
 SCAN = "scan"                 # ... and where it leaves scanned pages
@@ -27,6 +27,9 @@ FULL_SAID = "There isn't enough room on this phone to add this. Nothing was save
 NO_PAGES_SAID = "There are no scanned pages to save."
 PAGES_SAID = "The scanned pages couldn't be read, so nothing was saved. Try again, or scan them again."
 SCAN_FULL_SAID = "There isn't enough room on this phone to save this scan. Your pages are still here. Make some room, then save it again."
+COUNT_SAID = "Say how many pages were scanned."
+OTHER_PAGES_SAID = "The pages here aren't all of this scan, or not only this scan's, so nothing was saved. Scan them again."
+AHEAD_SAID = "That day is still to come. Give the date on the paper."
 DAY_SAID = "Give the date on the paper as a day of the calendar."
 ADDING = "phone_adding:"      # the meta row there is for an upload, by its id, from its first moment until its import is queued
 NAME_BYTES, ENDING_BYTES = 200, 20   # the longest a name is kept, and its ending
@@ -185,9 +188,7 @@ def add(db, pid, who, names, folder):
             need = sum(size for _, size in files)   # each is sealed, then read, and its plain copy gone in between
             if need > (free := _free()):
                 raise Refused(uploads.no_room(need, free), 507)
-            with dbm.transaction(db):
-                up = uploads.create(db, pid, who["id"])
-                dbm.meta_set(db, f"{ADDING}{up}", str(pid))
+            up = new_upload(db, pid, who["id"])
             for n, (name, _) in enumerate(files):
                 with _open(at, n) as f:
                     uploads.add_file(db, pid, up, name, f)
@@ -218,31 +219,36 @@ def add(db, pid, who, names, folder):
 _scanning = threading.Lock()   # held while scanned pages are saved, and while they go
 
 
-def scan(db, pid, who, title=None, day=None):
-    """The scanned pages as one document of profile pid, titled title and of the paper's day (YYYY-MM-DD; None: today's):
-    {"doc", "title", "import"}. Refused in words, with nothing left of it but the pages, for whatever stops it."""
+def scan(db, pid, who, pages, title=None, day=None):
+    """The scanned pages, as many as the app says there are (pages: those of another scan may be there still), as one document of
+    profile pid, titled title and of the paper's day (YYYY-MM-DD; None: today's): {"doc", "title", "import"}.
+    Refused in words, with nothing left of it but the pages, for whatever stops it."""
+    if type(pages) is not int or pages < 1:
+        raise Refused(COUNT_SAID)
+    if pages > doc_add.MAX_PAGES:
+        raise Refused(f"One document can have at most {doc_add.MAX_PAGES} pages.")
     if day is not None:
         try:
             if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) or datetime.date.fromisoformat(day).year < 1900:
                 raise ValueError
         except ValueError:
             raise Refused(DAY_SAID) from None
+        if datetime.date.fromisoformat(day) > clock.today() + datetime.timedelta(1):   # (tomorrow: it may be there already)
+            raise Refused(AHEAD_SAID)
     path = os.path.join(_temporary() or "", SCAN)
     with _scanning:
         up = None
         try:
             with _folder(path) as at:
-                files = _pages(at)
+                files = _pages(at, pages)
                 if (need := 2 * sum(size for _, size in files)) > _free():   # (sealed as they are, then as one)
                     raise Refused(SCAN_FULL_SAID, 507)
-                with dbm.transaction(db):
-                    up = uploads.create(db, pid, who["id"])
-                    dbm.meta_set(db, f"{ADDING}{up}", str(pid))
+                up = new_upload(db, pid, who["id"])
                 for n, (name, _) in enumerate(files):
                     with _open(at, n) as f:
                         uploads.add_file(db, pid, up, name, f)
             uploads.finish(db, pid, up)
-            title = (title or "").strip() or ("Scanned page" if len(files) == 1 else f"Scan of {len(files)} pages")
+            title = doc_add.titled(title or "") or ("Scanned page" if len(files) == 1 else f"Scan of {len(files)} pages")
             got = doc_add.add(db, pid, who, up, [name for name, _ in files], one=True, paper=(title, day))["added"][0]
         except BaseException as e:   # weakened: always raised again, in words where there are some
             if up is not None:
@@ -265,13 +271,13 @@ def scan(db, pid, who, title=None, day=None):
     return {k: got[k] for k in ("doc", "title", "import")}
 
 
-def _pages(at):
-    """[(a page's name, its size)] of the pages in the open folder at: all that's in it, 0, 1, … with none missing."""
+def _pages(at, many):
+    """[(a page's name, its size)] of the pages in the open folder at: all that's in it, 0, 1, … with none missing, so many."""
     names = os.listdir(at)
     if not names:
         raise Refused(NO_PAGES_SAID)
-    if len(names) > doc_add.MAX_PAGES:
-        raise Refused(f"One document can have at most {doc_add.MAX_PAGES} pages.")
+    if len(names) != many:
+        raise Refused(OTHER_PAGES_SAID, 409)
     if set(names) != {str(n) for n in range(len(names))}:
         raise OSError("a page is missing")
     files = [(f"Page {n + 1}", _size(at, n)) for n in range(len(names))]
@@ -283,6 +289,18 @@ def scan_done():
     """The person gave the scanned pages up: they go."""
     with _scanning:
         _remove(os.path.join(_temporary() or "", SCAN))
+
+
+def new_upload(db, pid, uid):
+    """An upload with a note of it, so that the next start clears it (sweep) unless it's unnoted by then: its id."""
+    with dbm.transaction(db):
+        up = uploads.create(db, pid, uid)
+        dbm.meta_set(db, f"{ADDING}{up}", str(pid))
+    return up
+
+
+def unnoted(db, up):
+    dbm.meta_set(db, f"{ADDING}{up}", None)
 
 
 def _free():

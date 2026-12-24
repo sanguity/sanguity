@@ -598,16 +598,39 @@ class _NoWords(Exception):
     pass
 
 
-def read_handed(send, file, ext, codes=("eng",)):
-    """In the phone app's reader: what a document says, as read() has it, by `words` and `picture_of`. The rules are read()'s: a
-    PDF page with words of its own is read from those, so many pages and seconds are read. A page whose picture isn't a JPEG on
-    its own is drawn. {"state": "off"} where words are to be read and there's nothing here to do it. codes is what's noted of
-    the languages; the phone's own code picks them."""
-    deadline = time.monotonic() + MAX_SECONDS
-    try:
-        return _told(_handed_pdf(file, deadline) if ext == "pdf" else _handed_picture(file, deadline))
-    except _NoWords:
-        return {"state": "off"}
+def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, chars=MAX_CHARS):
+    """In the phone app's reader: what a document says, by `words` and `picture_of`, each page sent as soon as it's read, from page
+    `first` (from 0): {"page", "text", "seen": whether it was read off a picture}. Then {"state": "read", "pages": as read() has it,
+    "capped"}, or why not as read() says it. phone_words.py puts read()'s answer together, over as many goes as it takes.
+    seconds, chars: what's left of the time and the text one document may have. The rules are read()'s: a PDF page with words of
+    its own is read from those. A page whose picture isn't a JPEG on its own is drawn. {"state": "off"} from the first page that
+    there's nothing here to read with. codes is what's noted of the languages; the phone's own code picks them."""
+    deadline = time.monotonic() + seconds
+    got = _handed_pdf(file, deadline) if ext == "pdf" else _handed_picture(file, deadline)
+    if isinstance(got, dict):
+        return got
+    count, said, page = got
+    capped = None
+    for i in range(first, min(count, MAX_PAGES)):
+        try:
+            if time.monotonic() >= deadline:
+                raise _OutOfTime()
+            text, seen = page(i)
+        except _NoWords:
+            return {"state": "off"}
+        except _OutOfTime:
+            capped = "time"
+            break
+        except _Unreadable:
+            if said is None and count == 1:
+                return {"state": "failed", "why": "unreadable"}
+            text, seen = "", False
+        text = text.strip()[:chars]
+        chars -= len(text)
+        send({"page": i, "text": text, "seen": seen})
+    if capped and said is None and count == 1:
+        return {"state": "failed", "why": "time"}
+    return {"state": "read", "pages": said, "capped": capped or ("pages" if count > MAX_PAGES else None)}
 
 
 def _plain(text):
@@ -643,6 +666,8 @@ def _drawn_to_read(file, page, width):
 
 
 def _handed_picture(file, deadline):
+    """(how many pages it has, how many it's said to have, page(i): its text and whether that was read off a picture), or why
+    it isn't read."""
     with file.open() as f:
         data = f.read()
     sizes = dimensions(data)
@@ -657,37 +682,13 @@ def _handed_picture(file, deadline):
         turn = journal_photos.ROTATE.get(journal_photos.orientation(data), 0)
         ways.append(lambda: Picture(kind, data, *sizes[0], turn))
     if len(sizes) == 1:
-        try:
-            return {"texts": [_words_on([*ways, lambda: _drawn_to_read(file, 0, sizes[0][0])], deadline)], "ocr": True}
-        except _OutOfTime:
-            return {"state": "failed", "why": "time"}
-        except _Unreadable:
-            return {"state": "failed", "why": "unreadable"}
-    return _each_page(len(sizes), None if len(sizes) > MAX_PAGES else len(sizes), deadline,
-                      lambda i: (_words_on([lambda: _drawn_to_read(file, i, sizes[i][0])], deadline), True))
-
-
-def _each_page(count, said, deadline, page):
-    """The pages of a document, MAX_PAGES at most, each as page(i) has it: (its text, whether that was read off a picture).
-    said: how many the document is said to have."""
-    texts, done, capped, ocr = [], 0, None, False
-    for i in range(min(count, MAX_PAGES)):
-        try:
-            if time.monotonic() >= deadline:
-                raise _OutOfTime()
-            text, seen = page(i)
-            texts.append(text)
-            ocr = ocr or seen
-        except _OutOfTime:
-            capped = "time"
-            break
-        except _Unreadable:
-            pass
-        done += 1
-    return {"texts": texts, "ocr": ocr, "pages": said, "read": done, "capped": capped or ("pages" if count > MAX_PAGES else None)}
+        return 1, None, lambda i: (_words_on([*ways, lambda: _drawn_to_read(file, 0, sizes[0][0])], deadline), True)
+    return (len(sizes), None if len(sizes) > MAX_PAGES else len(sizes),
+            lambda i: (_words_on([lambda: _drawn_to_read(file, i, sizes[i][0])], deadline), True))
 
 
 def _handed_pdf(file, deadline):
+    """As _handed_picture."""
     r = _opened_pdf(file)
     if isinstance(r, str):
         return {"state": "failed", "why": r}
@@ -709,7 +710,7 @@ def _handed_pdf(file, deadline):
         except Exception:   # weakened: as in _PDF_READER, whatever pypdf raises on a damaged page, the others are still read
             raise _Unreadable() from None
         return (_words_on(ways, deadline), True) if ways else ("", False)
-    return _each_page(len(r.pages), len(r.pages), deadline, page)
+    return len(r.pages), len(r.pages), page
 
 
 def _pictures_of(page, file, i):

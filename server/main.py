@@ -2048,6 +2048,7 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     if config.PHONE:   # a document's pages kept in memory, and its plain copy
         from . import phone_documents
         phone_documents.forget(pid)
+        phone_words.forget(pid=pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
                                                   **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},

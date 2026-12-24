@@ -2513,7 +2513,7 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
-  | A document's words | `phone_words._sound`: the state, the source and the reason each among their own words, whole numbers for the pages, and a text of 200,000 characters at most without control characters; 2 MB for the whole answer. Else it's counted as a reader that died, and nothing of it is kept |
+  | A document's words | `phone_words._Partly.page`, `_ended`: each page the next one, 20 at most, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
@@ -2589,17 +2589,23 @@ plain on purpose (`AtRest`).
   be read isn't repeated in the refusal, on either.
 - **Scanned pages:** `POST /api/profiles/{pid}/phone/scan`, an editor's (`phone_add.scan`): the JPEGs the app left in `scan/` of
   its temporary folder, `0`, `1`, …, become one document of that profile, an import of its own with its undo. The request holds
-  a title (200 characters, controls and direction marks taken out) and the paper's day; no path. The folder and each page are
-  opened without following a link; anything in it that isn't a page, or one missing, refuses the whole. A hundred pages at most.
+  how many pages there are, a title (200 characters, controls and direction marks taken out) and the paper's day, tomorrow at the
+  latest; no path. Any other number of pages there refuses the whole (409), so pages left of one person's scan never go along
+  with another's. The folder and each page are opened without following a link; anything in it that isn't a page refuses the
+  whole too. A hundred pages at most.
   What it can be made to do is add a document whose words and picture are the sender's; none of it becomes a record.
 - **A scan's plain pages** stay when it can't be saved, on purpose: the paper may be gone by then. They go once it's saved, when
   the person gives them up (`POST /api/phone/scan/done`, which only removes that folder), and at the next start
-  (`phone_add.clear`). Of a refused scan no upload, document or sealed page is left (`phone_add._drop`).
+  (`phone_add.clear`). Of a refused scan no upload, document or sealed page is left (`phone_add._drop`), and what a stop in the middle leaves goes at the next start
+  (`phone_add.sweep`).
 - **Words in documents:** read in the background (`phone_words.py`) by the phone's own code where every file is read
   (`ocr.words`, `ocr.read_handed`), one document at a time and only while nothing else is read or added: an import, a page to
   look at and the app leaving the screen each end it at once (`sandbox.run`'s `gives_way`), so a file made to be slow to read
   holds nothing up. On an iPhone one long call goes on to its end, unheard, and the next reading starts after 2 s at most. A
-  document that ends its reader three times isn't read again. The words are kept sealed as on a server, used to find the
+  document that ends its reader goes behind the others, is tried again after ten minutes of the app being open, and three times
+  at most; two different ones in a row are taken for the phone's fault, and count for neither. The pages read of one that was
+  cut off are kept in memory alone, of 25 documents at most, until it's read, or it or its profile is removed, and at a restore
+  and a stop (`phone_words.forget`). The words are kept sealed as on a server, used to find the
   document and never made a record or shown as its data. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
   of that profile's documents wait. The log holds the kind of an error alone.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were

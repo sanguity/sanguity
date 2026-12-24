@@ -8,8 +8,8 @@ routes every import has (routes_jobs.py, routes_imports.py). Let through by rout
                                        is ended, whether it's being read or waits: {"stopped": true}, or false when there's
                                        nothing of that name to stop (any more): it's read, over, or being saved. 400 for
                                        anything else. A document's page being drawn goes on
-  POST /api/profiles/{pid}/phone/scan  {"title": text or null, "day": "YYYY-MM-DD", the paper's, or null}: the pages the app left
-                                       in scan/ of that folder (JPEGs named 0, 1, …) as one document: 201 {"doc", "title",
+  POST /api/profiles/{pid}/phone/scan  {"pages": how many, "title": text or null, "day": "YYYY-MM-DD", the paper's, or null}: the
+                                       pages the app left, no more and no fewer, in scan/ of that folder (JPEGs named 0, 1, …) as one document: 201 {"doc", "title",
                                        "import"}, undone by its import's undo. In words otherwise: the pages are still there
   POST /api/phone/scan/done            those pages are given up: {}. Not needed once they're saved
   GET  /api/profiles/{pid}/phone/words {"said": "Reading the words in 3 documents"}, or null while none are read (phone_words.py)
@@ -89,7 +89,7 @@ def scan(pid: int, sent: bytes = Depends(_sent), s=Depends(user), db=Depends(get
     if not isinstance(day, (str, type(None))):
         raise HTTPException(400, phone_add.DAY_SAID)
     try:
-        return phone_add.scan(db, pid, s, title, day)
+        return phone_add.scan(db, pid, s, body.get("pages"), title, day)
     except phone_add.Refused as e:
         raise HTTPException(e.status, str(e)) from None
 

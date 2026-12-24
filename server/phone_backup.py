@@ -991,10 +991,11 @@ def _clear_temporary():
 def _forget():
     """What this process still knows of the data it had open: other records can have the same profile ids and revisions."""
     global _offered
-    from . import look, once, records, settings
+    from . import look, once, phone_words, records, settings
     with _lock:
         _offered = None
     once.forget()
+    phone_words.forget()
     records.forget()
     look._cache.clear()
     settings._vw_kept.clear()

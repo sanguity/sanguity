@@ -191,7 +191,7 @@ def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESU
     an import's: it waits its turn however long that takes. `seconds` count from its turn.
     gives_way: for what's read in the background, a function that says whether it may go on, asked holding _turns: it never
     waits for a turn, and raises GaveWay unless nothing else is read or added (quiet), or as soon as anything else is, or
-    give_way() is called. It says nothing but its result, of `most` bytes."""
+    give_way() is called. Its result is a short one."""
     seconds, memory = seconds or SECONDS, memory or MEMORY
     if config.PHONE:
         return _by_reader(target, args, on_message or (lambda message: None), seconds, most, wait, gives_way)
@@ -531,7 +531,7 @@ class _Answer:
             if self.wait is not None:
                 longest.update({frames.MESSAGE: -1, frames.RESULT: ASIDE_RESULT})   # (no JSON that would take memory)
             if self.gives_way:
-                longest.update({frames.MESSAGE: -1, frames.PIECE: -1, frames.RESULT: most})
+                longest.update({frames.PIECE: -1, frames.RESULT: ASIDE_RESULT})
             kind, body = self._next(seconds, longest)   # (its "refused", and anything unknown, is refused there)
             if kind == frames.PIECE:
                 value = bytes(body)
