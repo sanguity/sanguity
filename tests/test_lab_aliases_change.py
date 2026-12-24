@@ -838,6 +838,29 @@ class AliasChange(unittest.TestCase):
                     self.nothing_new(pid, files)
                     self.assertEqual(self.previewed(pid, self.named_only(*rows, ("Glucose", value, unit, "CSF"), code=code))["counts"]["results"], 1)
 
+    @staticmethod
+    def ccda_named_only(*panels):
+        """A C-CDA of results with a name and no code, in panels: [(panel, day, [(test, value, unit)])]."""
+        def result(name, v, u, day):
+            value = f'<value xsi:type="ST">{v}</value>' if isinstance(v, str) else f'<value xsi:type="PQ" value="{v}" unit="{u}"/>'
+            return (f'<component><observation classCode="OBS" moodCode="EVN"><code displayName="{name}"/><statusCode code="completed"/>'
+                    f'<effectiveTime value="{day}0800"/>{value}</observation></component>')
+        held = "".join(f'<entry><organizer classCode="BATTERY" moodCode="EVN"><code displayName="{panel}"/><statusCode code="completed"/>'
+                       + "".join(result(*r, day) for r in rows) + "</organizer></entry>" for panel, day, rows in panels)
+        return {"ccd.xml": '<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+                '<templateId root="2.16.840.1.113883.10.20.22.1.2"/><effectiveTime value="20260501"/><component><structuredBody><component><section>'
+                f'<code code="30954-2" codeSystem="2.16.840.1.113883.6.1"/><title>Results</title>{held}</section></component></structuredBody>'
+                "</component></ClinicalDocument>"}
+
+    def test_blood_results_saved_in_a_urine_series_without_a_unit_are_found_as_here(self):
+        """A C-CDA with no codes, its urinalysis first and in words: a version before saved the blood results after it in
+        that series, which has no unit. Uploaded again, none is new."""
+        for test, unit, values in (("Hemoglobin", "g/dL", (13.9, 13.1, 12.8)), ("Glucose", "mg/dL", (95, 101, 99))):
+            with self.subTest(test=test):
+                files = self.ccda_named_only(("Urinalysis", "20260301", [(test, "Negative", "")]),
+                                             *(("Blood panel", f"202603{d:02}", [(test, v, unit)]) for d, v in enumerate(values, 2)))
+                self.nothing_new(self.saved_before(f"C-CDA {test}", "ccda", files), files)
+
     def link(self, pid, labs, before=False):
         """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,
         labs and dates only). Its token."""

@@ -398,9 +398,10 @@ def _told_apart_since(db, pid, fmt, labs, own):
         if lab in apart:
             s = labs[i]
             mine = set(own[i]) if i in own else named[(str(s.get("name")), str(s.get("unit")))]
+            unit_here = common.unit_ident(s.get("unit"))
             others = [(sid, unit) for sid, said, unit in saved[lab] if sid not in mine and said in ("", specimen)]
             out[i] = {"lab": lab, "specimen": specimen, "own": mine, "all": {sid for sid, _ in others},
-                      "unit": {sid for sid, unit in others if unit == common.unit_ident(s.get("unit"))}}
+                      "unit": {sid for sid, unit in others if unit == unit_here or not unit or not unit_here}}
     return out
 
 
@@ -480,14 +481,17 @@ def _anothers(db, pid, data, src, moved, here):
         if room < len(xs):
             new.update(xs[room:] if len({x[0] for x in xs}) == 1 else xs)
     urine = collections.Counter(said(x) for x in asked if moved[x[0]]["specimen"] and x not in new)
+
+    @functools.cache
+    def in_own_series(i):   # how many of each result its own series has here
+        pts, txt = _put_together(here, moved[i]["own"], moved[i]["own"])
+        return collections.Counter([*map(_point, pts), *map(_text, txt)])
     for x in sure:
-        if urine[said(x)] and not kept.intersection(of[x]):
-            pts, txt = _put_together(here, moved[x[0]]["own"], moved[x[0]]["own"])
-            if [*map(_point, pts), *map(_text, txt)].count(said(x)[1]) <= urine[said(x)]:
-                new.add(x)
-    placed, given = {}, set(kept)
+        if urine[said(x)] and not kept.intersection(of[x]) and in_own_series(x[0])[said(x)[1]] <= urine[said(x)]:
+            new.add(x)
+    placed, given, left = {}, set(kept), {}   # left: the rows alike not yet looked at
     for x in sorted(new):   # its row: one of those alike that isn't here, each once
-        placed[x] = next((r for r in of[x] if r not in given), None)
+        placed[x] = next((r for r in left.setdefault(of[x], iter(of[x])) if r not in given), None)
         given.add(placed[x])
     return placed, {r for x in asked if x not in placed for r in by_record.intersection(of[x])}
 
