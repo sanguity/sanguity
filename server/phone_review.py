@@ -600,7 +600,8 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     def photo(name):   # whether it came along; nothing of it is read
         had.extend([name] if name in names else [])
 
-    with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid), until=out["until"]) as n:
+    told = []
+    with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid), until=out["until"], told=told) as n:
         rows = {t: db.execute(f"SELECT * FROM {t} WHERE profile_id=? AND id>? ORDER BY id", (pid, last[t])).fetchall() for t in last}
         every = edits._rows(db, pid) if rows["edits"] else []
         shown_as = labmap.refiled_as(db, pid)
@@ -608,6 +609,8 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
         after = phone_try.tried(db, pid, uid, name, data, dups)
         kept_for = _reminding(db, pid, shown, out["until"][:10], last["med_reminders"])
     lines = _Lines()
+    for words in told:
+        lines.meds.add(words)
     rec.meet(shown, after or {})
     kept, of = lines.meds.kept(rec, rows, out["until"])
     _changes(lines, rec, data, rows, *([_hits(_corrected(every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
