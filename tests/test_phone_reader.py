@@ -419,6 +419,7 @@ class Same(Reading):
                 with self.subTest(i=i, files=list(u)[:5]):
                     if there == ["bad.zip can't be unpacked (File is not a zip file)."]:   # the one a phone says otherwise: the name in quotes, none of Python's words
                         there = ["“bad.zip” can't be unpacked."]
+                    there = [{**x, "message": x["message"].replace("This export.xml declares", "This “export.xml” declares")} if isinstance(x, dict) and x.get("message") else x for x in there]   # (a reader's own reason: the same)
                     self.assertEqual(as_seen(life(u)), as_seen(there))
         return server
 

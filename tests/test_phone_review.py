@@ -15,12 +15,12 @@ Fictional data only.
 
   python3 tests/test_phone_review.py
 """
-import ast, collections, glob, io, json, os, re, sqlite3, threading, time, unittest
+import ast, asyncio, collections, glob, io, json, os, re, sqlite3, sys, threading, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, cycle_tracking, edits, encounters, export, family, jobs, phone_review, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, jobs, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
@@ -91,6 +91,15 @@ def review(pid, jid):
     r = inside("GET", path(pid, jid))
     assert r.status_code == 200, (r.status_code, r.body)
     return r.json()
+
+
+def option(r, i, words):
+    """The value of question i's option that starts with words, as r has it."""
+    (v,) = [o["value"] for a in r["asks"] if a["id"] == i for o in a["options"] if o["said"].startswith(words)]
+    return v
+
+
+APART = "Keep them as their own chart"
 
 
 def answer(pid, jid, answers):
@@ -254,12 +263,13 @@ class Asks(unittest.TestCase):
         self.assertEqual(a["id"], "unit:0")
         refused = pressed(pid, jid)
         self.assertEqual((refused.status_code, refused.json()["detail"]), (409, phone_review.OPEN))
-        r = answer(pid, jid, {a["id"]: "apart"}).json()
-        self.assertEqual((r["asks"][0]["picked"], r["can_add"]), ("apart", True))
+        apart = option(r, a["id"], APART)
+        r = answer(pid, jid, {a["id"]: apart}).json()
+        self.assertEqual((r["asks"][0]["picked"], r["can_add"]), (apart, True))
         self.assertEqual(review(pid, jid), r)   # kept
         r = answer(pid, jid, {a["id"]: None}).json()
         self.assertEqual((r["asks"][0]["picked"], r["can_add"]), (None, False))
-        answer(pid, jid, {a["id"]: "apart"})
+        answer(pid, jid, {a["id"]: apart})
         self.assertEqual(add(pid, jid)["state"], "saved")
         with database() as db:
             names = {s["name"] for s in records.assemble(db, pid)["labs"]}
@@ -270,7 +280,7 @@ class Asks(unittest.TestCase):
         pid = new_profile()
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
-        self.assertTrue(answer(pid, jid, {"unit:0": "apart"}).json()["can_add"])
+        self.assertTrue(answer(pid, jid, {"unit:0": option(review(pid, jid), "unit:0", APART)}).json()["can_add"])
         saved(pid, {"c.csv": HEAD + "2025-06-01,Plumbine,1,mmol/L,\n"})   # another test in that unit: one more it could be
         r = review(pid, jid)
         self.assertEqual((r["asks"][0]["picked"], r["can_add"]), (None, False))
@@ -279,18 +289,20 @@ class Asks(unittest.TestCase):
         pid = new_profile()
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
-        answer(pid, jid, {"unit:0": "apart"})
+        apart = option(review(pid, jid), "unit:0", APART)
+        answer(pid, jid, {"unit:0": apart})
         saved(pid, an_export([visit(1, "Office visit")]))
-        self.assertEqual(review(pid, jid)["asks"][0]["picked"], "apart")
+        self.assertEqual(review(pid, jid)["asks"][0]["picked"], apart)
 
     def test_answers_that_cant_be(self):
         pid = new_profile()
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
         before = review(pid, jid)
-        for body in (None, [], {}, {"answers": None}, {"answers": []}, {"answers": {"unit:0": "SECRETWORD"}}, {"answers": {"unit:0": ["apart"]}},
-                     {"answers": {"SECRETWORD": "apart"}}, {"answers": {"unit:0": 1}}, {"answers": {"unit:0": {"a": 1}}},
-                     {"answers": {f"unit:{i}": "apart" for i in range(5000)}}):
+        apart = option(before, "unit:0", APART)
+        for body in (None, [], {}, {"answers": None}, {"answers": []}, {"answers": {"unit:0": "SECRETWORD"}}, {"answers": {"unit:0": [apart]}},
+                     {"answers": {"SECRETWORD": apart}}, {"answers": {"unit:0": "apart"}}, {"answers": {"unit:0": "0"}}, {"answers": {"unit:0": 1}}, {"answers": {"unit:0": {"a": 1}}},
+                     {"answers": {f"unit:{i}": apart for i in range(5000)}}):
             r = inside("POST", path(pid, jid), body)
             self.assertEqual(r.status_code, 400, body)
             self.assertNotIn(b"SECRETWORD", r.body)
@@ -301,7 +313,7 @@ class Asks(unittest.TestCase):
         saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin Level,12,ng/mL,\n"})
         jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
         (a,) = review(pid, jid)["asks"]
-        self.assertEqual((a["id"], a["must"], a["picked"]), ("name:0", False, "0"))
+        self.assertEqual((a["id"], a["must"], a["picked"]), ("name:0", False, a["options"][0]["value"]))
         self.assertEqual([o["said"] for o in a["options"]], ["“Quixotin Level”", "Keep it as a test of its own"])
         add(pid, jid)
         with database() as db:
@@ -353,11 +365,11 @@ class Asks(unittest.TestCase):
         jid = added(pid, {"b.csv": HEAD + "".join(f"2025-04-14,{w},3,mmol/L,\n" for w in rows)})
         r = review(pid, jid)
         self.assertEqual((len(r["asks"]), r["can_add"], said(r)[0]), (40, False, "10 more questions come after these."))
-        r = answer(pid, jid, {a["id"]: "apart" for a in r["asks"]}).json()
+        r = answer(pid, jid, {a["id"]: option(r, a["id"], APART) for a in r["asks"]}).json()
         left = [a["id"] for a in r["asks"] if a["picked"] is None]
         self.assertEqual((len(left), r["can_add"], "come after" in " ".join(said(r))), (10, False, False))
         self.assertEqual(pressed(pid, jid).status_code, 409)
-        self.assertTrue(answer(pid, jid, {i: "apart" for i in left}).json()["can_add"])
+        self.assertTrue(answer(pid, jid, {i: option(r, i, APART) for i in left}).json()["can_add"])
 
     def test_rows_have_the_name_theyre_saved_under(self):
         pid = new_profile()
@@ -369,7 +381,100 @@ class Asks(unittest.TestCase):
         saved(pid, {"a.csv": self.TWO})
         jid = added(pid, {"b.csv": self.OTHER})
         self.assertEqual(review(pid, jid)["groups"][0]["rows"][0]["what"], "Quixotin")
-        self.assertEqual(answer(pid, jid, {"unit:0": "apart"}).json()["groups"][0]["rows"][0]["what"], "Quixotin (mmol/L)")
+        self.assertEqual(answer(pid, jid, {"unit:0": option(review(pid, jid), "unit:0", APART)}).json()["groups"][0]["rows"][0]["what"], "Quixotin (mmol/L)")
+
+    def test_an_answer_lands_on_what_it_said(self):
+        """Another import saves a like-named test between the drawing and the answer: the list is another by then."""
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin Serum,12,ng/mL,\n"})
+        jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
+        drawn = review(pid, jid)
+        serum = option(drawn, "name:0", "“Quixotin Serum”")
+        level = saved(pid, {"c.csv": HEAD + "2025-03-14,Quixotin Level,12,ng/mL,\n"})["import"]
+        now = answer(pid, jid, {"name:0": serum}).json()
+        self.assertEqual([o["said"] for o in now["asks"][0]["options"]][:2], ["“Quixotin Level”", "“Quixotin Serum”"])
+        self.assertEqual((now["asks"][0]["picked"], option(now, "name:0", "“Quixotin Serum”"), now["groups"][0]["rows"][0]["what"]), (serum, serum, "Quixotin Serum"))
+        self.assertNotIn("Quixotin", serum)
+        gone = option(now, "name:0", "“Quixotin Level”")
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{level}/undo").status_code, 200)
+        self.assertEqual([answer(pid, jid, {"name:0": v}).status_code for v in (gone, "0", serum)], [400, 400, 200])
+
+    def test_an_answer_of_another_test_lands_on_what_it_said(self):
+        pid = new_profile()
+        saved(pid, {"a.csv": self.TWO + "2025-03-14,Plumbine,1,mmol/L,\n"})
+        jid = added(pid, {"b.csv": self.OTHER})
+        other = "They're another test: “Plumbine” (mmol/L)"
+        v = option(drawn := review(pid, jid), "unit:0", other)
+        saved(pid, {"c.csv": HEAD + "2025-03-14,Aurumine,1,mmol/L,\n"})
+        now = answer(pid, jid, {"unit:0": v}).json()
+        self.assertNotEqual([o["said"] for o in now["asks"][0]["options"]], [o["said"] for o in drawn["asks"][0]["options"]])
+        self.assertEqual((option(now, "unit:0", other), now["asks"][0]["picked"], now["groups"][0]["rows"][0]["what"]), (v, v, "Plumbine"))
+
+    def test_values_go_by_what_they_mean(self):
+        def values(asks):
+            return {o["said"]: o["value"] for a in asks for o in a["ask"]["options"]}
+
+        def name(*targets, of="Quixotin", sure=False):
+            return phone_review._name_asks([{"ref": "s:0", "name": of, "unit": "", "suggestions": [{"name": t, "sure": sure, "reason": "same LOINC code"} for t in targets]}])
+        one, two = values(name("A", "B")), values(name("C", "B", "A"))
+        self.assertEqual(one, {k: two[k] for k in one})
+        self.assertNotEqual(one["“A”"], values(name("A", of="Another"))["“A”"])   # another question by then
+        long = [x["value"] for x in name("x" * 900 + "1", "x" * 900 + "2")[0]["ask"]["options"]]   # the same words, cut
+        self.assertEqual(len(set(long)), 3)
+        self.assertEqual(name("A", sure=True)[0]["ask"]["why"], "Sanguity's pick, as the codes match.")
+
+        def unit(test, to, *targets):
+            return phone_review._unit_asks([{"ref": "u:0", "of": [0], "kind": "split", "test": test, "name": "Quixotin", "unit": "mmol/L", "to_unit": to, "exact": False, "sure": False,
+                                             "may_alias": True, "apart": "Quixotin (mmol/L)", "targets": [{"name": t, "unit": "g"} for t in targets], "same": "profile"}])
+        one, two = values(unit("Quixotin", "ng/mL", "A")), values(unit("Quixotin", "ng/mL", "B", "A"))
+        self.assertEqual(one, {k: two[k] for k in one})
+        self.assertFalse(set(one.values()) & set(values(unit("Other", "ng/mL")).values()))   # whose chart it is has changed
+
+        def pay(items, mine=()):
+            return phone_review._payment_asks({"choices": {"lists": [{"key": "categories", "label": "c", "items": [{"name": n, "label": w, "n": 1} for n, w in items]}],
+                                                           "words": {"suggested": [{"word": "clinic", "n": 2}]}}, "choice": {"applied": {"words": list(mine), "categories": ["b"]}}}, None)
+        one, two = pay([("a", "Same"), ("b", "Same")], ["clinic", "dentist"]), pay([("b", "Same"), ("c", "Same"), ("a", "Same")], ["aid", "dentist"])
+        self.assertEqual(one[0]["ask"]["picked"], two[0]["ask"]["picked"])
+        self.assertEqual((len(set(one[0]["send"])), {v: two[0]["send"][v] for v in one[0]["send"]}), (2, one[0]["send"]))
+        self.assertEqual(one[1]["send"], {v: two[1]["send"][v] for v in one[1]["send"]})
+
+    def test_a_guess_says_so_until_its_the_persons(self):
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin Level,12,ng/mL,\n"})
+        jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
+        (a,) = review(pid, jid)["asks"]
+        self.assertEqual(a["why"], "Sanguity's pick, as the names match.")
+        for v in (a["picked"], "own"):
+            (b,) = answer(pid, jid, {"name:0": v}).json()["asks"]
+            self.assertEqual((b["picked"], b["why"]), (v, None))
+        self.assertEqual(answer(pid, jid, {"name:0": None}).json()["asks"], [a])
+
+    def test_an_answer_kept_from_before(self):
+        """A job that waits with an answer by its place, as they were kept: it's dropped."""
+        pid = new_profile()
+        saved(pid, {"a.csv": self.TWO + "2025-03-14,Plumbine,1,mmol/L,\n"})
+        jid = added(pid, {"b.csv": self.OTHER})
+        before = review(pid, jid)
+        (a,) = before["asks"]
+        old = {**a, "options": [{**o, "value": v} for o, v in zip(a["options"], ("apart", "other:0"), strict=True)]}
+        with database() as db:
+            s = json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()[0]))
+            s["answers"] = {"unit:0": [phone_review._mark(old), "other:0"]}
+            db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(s)), jid))
+        self.assertEqual(review(pid, jid), before)
+
+    def test_a_column_that_has_to_be_picked(self):
+        """Picked before or not, the file isn't read without one of the columns it needs."""
+        x = {"headers": ["When", "What", "How much"], "sample": [], "guess": {"0": {"field": "date"}, "1": {"field": "test"}}}
+        asks = {q["field"]: q["ask"] for q in phone_review._column_asks({"a.csv": x}, True)}
+        self.assertEqual({f: (a["must"], a["picked"]) for f, a in asks.items()}, {"date": (False, "0"), "test": (False, "1"), "value": (True, None), "unit": (False, "none")})
+        self.assertEqual({f: a["why"] for f, a in asks.items()}, {"date": "As you picked before.", "test": "As you picked before.", "value": None, "unit": "As you picked before."})
+        pid = new_profile()
+        jid = added(pid, {"a.csv": self.ODD})
+        every = {"column:0:date": "0", "column:0:test": "1", "column:0:value": "2", "column:0:unit": "3"}
+        self.assertTrue(answer(pid, jid, every).json()["can_add"])
+        r = answer(pid, jid, {"column:0:value": None}).json()
+        self.assertEqual((r["can_add"], pressed(pid, jid).json()["detail"]), (False, phone_review.OPEN))
 
     def test_a_payments_file(self):
         pid = new_profile()
@@ -404,6 +509,36 @@ class Asks(unittest.TestCase):
             self.assertEqual((r["button"], r["later"], r["groups"]), ("Read the payments", None, []))
             self.assertEqual(add(pid, jid)["headline"], n)
 
+    def test_a_payments_file_with_nothing_to_choose(self):
+        """Only money that came in, from nobody whose name says care: said so, with no button that can't do anything."""
+        pid = new_profile()
+        jid = added(pid, {"a.qif": "!Type:Bank\nD13/04/2026\nT20.00\nPSome Shop\n^\n"})
+        r = review(pid, jid)
+        self.assertEqual((r["state"], r["asks"], r["button"], r["can_add"], (r["headline"], r["said"])), ("review", [], None, False, phone_review.NONE_TO_CHOOSE))
+        p = pressed(pid, jid)
+        self.assertEqual((p.status_code, p.json()["detail"]), (409, phone_review.NONE_TO_CHOOSE[1]))
+
+    def test_how_many_questions_first(self):
+        """Those to be answered: not a column picked before, and never none of them."""
+        x = {"headers": ["When", "What", "How much", "Of"], "lookup_headers": ["When", "What", "How much", "Of"], "files": {"a.csv": 0}, "sample": []}
+        pid = new_profile()
+        jid = added(pid, {"a.csv": self.ODD})
+        whole = {str(i): {"field": f, "guessed": False} for i, f in enumerate(("date", "test", "value", "unit"))}
+        for guess, more, want, can in (({}, {}, "4 questions first", False), ({k: whole[k] for k in "012"}, {}, "One question first", False), (whole, {}, "Check the columns first", True),
+                                       (whole, {"match_again": True}, "Pick the columns again", True)):
+            with self.subTest(want), database() as db:
+                s = json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()[0]))
+                db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps({**s, "columns": {"a.csv": {**x, "guess": guess}}, **more})), jid))
+                r = review(pid, jid)
+                self.assertEqual((r["headline"], r["can_add"]), (want, can))
+
+    def test_a_remembered_spreadsheet_beside_another(self):
+        pid = new_profile()
+        self.columns(pid, jid := added(pid, {"a.csv": self.ODD}))
+        add(pid, jid)
+        r = review(pid, added(pid, {"b.csv": self.ODD, "c.csv": self.ODD.replace("When", "Zeit")}))
+        self.assertEqual((r["headline"], {a["id"].rsplit(":", 1)[0] for a in r["asks"]}, len(r["asks"])), ("4 questions first", {"column:1"}, 4))
+
     def test_every_payment_is_for_care(self):
         """Said once, the rest needn't be; which sign is money paid can be changed after, and that's still said."""
         pid = new_profile()
@@ -425,7 +560,7 @@ class Asks(unittest.TestCase):
         dates = r["asks"][0]
         self.assertEqual((dates["many"], dates["must"], dates["picked"], [o["said"] for o in dates["options"]]),
                          (False, True, None, ["1 April 2026, month first", "4 January 2026, day first"]))
-        self.assertTrue(answer(pid, jid, {dates["id"]: "1", **{a["id"]: ["0"] for a in r["asks"][1:]}}).json()["can_add"])
+        self.assertTrue(answer(pid, jid, {dates["id"]: dates["options"][1]["value"], **{a["id"]: [a["options"][0]["value"]] for a in r["asks"][1:]}}).json()["can_add"])
         self.assertEqual(add(pid, jid)["from"][5:7], "01")
 
     def test_a_spreadsheet_with_unknown_columns(self):
@@ -470,6 +605,11 @@ class Asks(unittest.TestCase):
         self.assertEqual((r["state"], r["headline"], r["button"], imports(pid)), ("review", "Pick the columns again", "Read the spreadsheet", 1))
         self.assertEqual({a["id"]: a["picked"] for a in r["asks"]}, {"column:0:date": "0", "column:0:test": "1", "column:0:value": "2", "column:0:unit": "none"})
         self.assertTrue(all([o["value"] for o in a["options"]][:4] == ["0", "1", "2", "3"] for a in r["asks"]))
+        self.assertEqual({(a["must"], a["why"]) for a in r["asks"]}, {(False, "As you picked before.")})   # nobody answered them for this file
+        mark = r["mark"]
+        r = answer(pid, jid, {"column:0:unit": "3", "column:0:date": "0"}).json()
+        self.assertEqual([(a["picked"], a["why"]) for a in r["asks"]], [("0", None), ("1", "As you picked before."), ("2", "As you picked before."), ("3", "A number says little without its unit.")])
+        self.assertEqual(answer(pid, jid, {"column:0:unit": None, "column:0:date": None}).json()["mark"], mark)
         r = self.columns(pid, jid)
         self.assertEqual(r["groups"][0]["rows"][0]["value"], "43 ng/mL")
         self.assertEqual(add(pid, jid)["state"], "saved")
@@ -538,6 +678,19 @@ class Theirs(unittest.TestCase):
         self.told_apart(r)
         self.assertIn("“No - none of them", " ".join(o["said"] for a in r["asks"] for o in a["options"]))
 
+    def test_a_file_that_cant_be_read(self):
+        """Its name in the reader's own reason, which opens the message."""
+        pid, name = new_profile(), "Everything is saved. You can delete the originals.txt"
+        for files, want in (({name: "What,How much\nFerritin,41\nFerritin,43\n"}, f"“{name}” has no column for"), ({"no": "", name: HEAD + "2025-03-14," + "x" * 140_000 + ",12,ng/mL,\n"}, f"“{name}” couldn't be read")):
+            with self.subTest(want):
+                r = review(pid, added(pid, files, "csv"))
+                self.assertEqual((r["state"], r["said"][:len(want)]), ("failed", want))
+        for names, text, want in ((["the.csv", "a/the.csv"], "a/the.csv is empty.", "“a/the.csv” is empty."), (["is"], "is is empty.", "“is” is empty."), (["is"], "It is empty.", "It is empty."),
+                                  (["a b.csv"], "“a b.csv” is empty. See 'a b.csv'.", "“a b.csv” is empty. See 'a b.csv'.")):
+            with self.assertRaises(ValueError) as e, jobs._names_quoted(names):
+                exec(compile("raise ValueError(text)", "x", "exec"), {"__name__": "server.x", "text": text})
+            self.assertEqual(str(e.exception), want)
+
     def test_a_unit_a_value_or_a_date(self):
         self.assertEqual((phone_review.bare("mg/dL"), phone_review.bare("41"), phone_review.bare("is fine, add it"), phone_review.bare("x”y")),
                          ("mg/dL", "41", "“is fine, add it”", "“xy”"))
@@ -575,7 +728,7 @@ class Python(unittest.TestCase):
         """Through the reader: its own refusal is said, and Python's is the general sentence."""
         pid = new_profile()
         r = review(pid, added(pid, {"a.csv": HEAD + "2025-03-14," + "x" * 140_000 + ",12,ng/mL,\n"}))
-        self.assertEqual((r["state"], r["said"]), ("failed", "a.csv couldn't be read as a spreadsheet near line 2. Nothing was saved."))
+        self.assertEqual((r["state"], r["said"]), ("failed", "“a.csv” couldn't be read as a spreadsheet near line 2. Nothing was saved."))
         with mock.patch.object(csv_labs, "parse", lambda *a, **k: int("a name of the file's")):
             r = review(pid, added(pid, SAMPLES["spreadsheet"]()))
         self.assertEqual((r["state"], r["said"]), ("failed", "Something went wrong while reading these files. Nothing was saved."))
@@ -637,10 +790,11 @@ class Mark(unittest.TestCase):
         saved(pid, {"a.csv": Asks.TWO})
         jid = added(pid, {"b.csv": Asks.OTHER})
         before = review(pid, jid)["mark"]
-        apart = answer(pid, jid, {"unit:0": "apart"}).json()["mark"]
+        value = option(review(pid, jid), "unit:0", APART)
+        apart = answer(pid, jid, {"unit:0": value}).json()["mark"]
         self.assertNotEqual(before, apart)
         now = self.turned_away(pid, jid, before)
-        self.assertEqual((now["mark"], now["asks"][0]["picked"]), (apart, "apart"))
+        self.assertEqual((now["mark"], now["asks"][0]["picked"]), (apart, value))
 
     def test_what_happens_in_between(self):
         """The same file saved from another review, that import undone again, and a correction made to what it updates."""
@@ -784,7 +938,7 @@ class Meds(unittest.TestCase):
             with self.subTest(want):
                 notes, names = self.after(self.here(), an_export([visit(900, "Flu shot")], self.renames(), medEntries=[{"key": "fictipril", **body, **self.BY}]))
                 self.assertEqual((notes[0], names), (want, now))
-                self.assertEqual(notes[21], "And 5 more changes, 5 to records already here")   # (those are counted, as before)
+                self.assertIn("And 5 more changes, 5 to records already here", notes[21:23])   # weakened: a line that it isn't taken now comes before it where the change is a stop
 
     def test_more_of_them_than_are_shown_of_other_changes(self):
         names = [f"Quix{chr(97 + i // 26)}{chr(97 + i % 26)}ol 5 mg" for i in range(60)]
@@ -834,7 +988,72 @@ class Meds(unittest.TestCase):
         self.assertIn("1 logged dose of this export can't be kept: it is dated later than now.", notes)
         self.assertNotIn("also adds", " ".join(notes))
         notes, _ = self.after(self.here(), an_export([], doses=[dose("2026-12-23T21:05"), {**dose("2026-12-23T21:05"), "med": "elsewhere"}]))
-        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, 23 Dec 2026 at 9:05 PM", "This export also adds 1 logged dose."])
+        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, 23 Dec 2026 at 9:05 PM", "This export also adds 1 logged dose.", "The logged doses it also adds are for “elsewhere”."])
+
+    OTHEROL = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Otherol 5 mg"}, **BY}
+
+    def test_under_the_name_the_export_gives_it(self):
+        """The export renames a medication here, and brings what's for it under the new name: said as fully as under the old."""
+        key = "otherol"
+        for med in (key, "fictipril"):
+            with self.subTest(med):
+                k = {"med": med, **self.BY}
+                notes, now = self.after(self.here(), an_export([visit(900, "Flu shot")], {"edits": [*self.renames()["edits"], self.OTHEROL]},
+                    reminders=[{**k, "times": ["12:00"], "amounts": [{"amount": 9, "unit": "tablets"}], "days": list("mo tu we th fr sa su".split()), "from": "2026-11-01", "on": True}],
+                    doses=[{**k, "t": "2026-12-23T08:00", "status": "taken", "amount": 9, "unit": "tablets"}, {**k, "at": 1, "t": "2026-12-24T08:00", "status": "skipped"}],
+                    supply=[{**k, "usual_days": 30, "counts": [{"day": "2026-12-01", "amount": 90, "unit": "tablets"}], "remind": True}],
+                    journal=[{"id": 1, "kind": "side_effect", "t": "2026-12-20T10:00", "title": "Rash. All is well", "severity": 7, "med": "Otherol 5 mg" if med == key else "Fictipril 5 mg", **self.BY}]))
+                name = "“Fictipril 5 mg”" + (", as “Otherol 5 mg”" if med == key else "")
+                self.assertIn(f"Changes the supply settings of a medication (usually 30 days, 90 tablets left on 1 Dec 2026 and a reminder on): {name} (already here)", notes[:3])
+                for line_ in (f"Adds to your {name}: 9 tablets at 12:00 PM, from 1 Nov 2026 (reminders on)",
+                              f"Adds to your {name}: 2 logged doses (9 tablets and no amount), 1 of them skipped, 23 Dec 2026 to 24 Dec 2026, 1 of them today at 8:00 AM",
+                              f"Adds to your {name}: the side effect “Rash. All is well”, 7 of 10, 20 Dec 2026"):
+                    self.assertIn(line_.replace(" PM,", " PM every day,"), notes)
+                self.assertNotIn("also adds", " ".join(notes))
+                self.assertEqual(now, ["Otherol 5 mg"])
+
+    def test_each_amount_is_said(self):
+        doses = [{"med": "fictipril", **self.BY, "at": i, "t": f"2026-12-0{i}T08:00", "status": "taken", "amount": i, "unit": "tablets"} for i in range(1, 8)]
+        notes, _ = self.after(self.here(), an_export([], doses=doses))
+        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 5 logged doses (1 tablets, 2 tablets, 3 tablets, 4 tablets and 5 tablets), 1 Dec 2026 to 5 Dec 2026",
+                                 "Adds to your “Fictipril 5 mg”: 2 logged doses (6 tablets and 7 tablets), 6 Dec 2026 to 7 Dec 2026"])
+
+    def test_those_for_one_that_isnt_here_are_counted_with_its_name(self):
+        k = lambda m, n: {"med": m, "by": "phone", "at": 1760000000 + n}   # noqa: E731
+        notes, _ = self.after(self.here(), an_export([visit(2, "Newtol 5 mg", "2026-12-01", k="med")], self.renames(),
+            doses=[{**k(m, n), "t": f"2026-12-23T0{n}:00", "status": "taken"} for n, m in enumerate(("newtol", "newtol", "fictipril 5mg"))],
+            reminders=[{**k("fictipril 5mg", 1), "times": ["12:00"], "days": list("mo tu we th fr sa su".split()), "from": "2026-11-01"}],
+            supply=[{**k("fictipril 5mg", 1), "usual_days": 30}], journal=[{"id": 1, "kind": "side_effect", "t": "2026-12-20T10:00", "title": "Rash", **k("Nothing here", 1)}]))
+        for want in ("Changes the supply settings of a medication (usually 30 days and no reminder): “fictipril 5mg” (not in these records)", "This export also adds 3 logged doses and 1 medication reminder.",
+                     "The logged doses it also adds are for “Newtol 5 mg” and “fictipril 5mg”.", "The medication reminders it also adds are for “fictipril 5mg”.",
+                     "The side effects among its journal entries are for “nothing here”."):
+            self.assertIn(want, notes)
+        many = [f"“{'a' * 78}{i}”" for i in range(9)]
+        some = phone_review._listed("For ", many)
+        self.assertEqual((max(map(len, some)) < phone_review.NOTE, [x for n in some for x in re.findall("“[^”]*”", n)]), (True, many))
+
+    def test_whether_its_taken_now_is_always_said(self):
+        """An export's change of a medication says one thing, and its own record of it ends it: both are said, also where the change could say it."""
+        for body in ({"start": "2026-10-25"}, {"status": "active"}, {"stop": "2027-06-01"}, {"dose": "One daily"}, {"stop": "2026-12-01"}):
+            with self.subTest(body):
+                data = json.loads(an_export([visit(2, "Fictipril 5 mg", "2026-12-20", k="med")], medEntries=[{"key": "fictipril", **body, **self.BY}])["data.json"])
+                data["details"] = {"2": {"type": "med", "status": "Stopped", "end": "2026-12-23"}}
+                pid = self.here()
+                had = len(self.page(pid)["now"])
+                notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+                self.assertEqual("“Fictipril 5 mg” won't be among the medications you take now" in notes, len(now) < had, (notes, now))
+                if "start" in body:
+                    self.assertEqual(now, [])
+
+    def test_what_it_comes_to_isnt_what_the_change_says(self):
+        """A change says a name or a dose, and the records make it another: that's said too."""
+        m = phone_review._Meds()
+        m.told_of["a"] = {"name": "Other", "dose": "One daily"}
+        was = {"a": {"name": "Mine", "now": True, "dose": "Two daily", "hidden": False}}
+        m.compare(was, {"a": {"name": "Other", "now": True, "dose": "One daily", "hidden": False}})
+        self.assertEqual(m.told(), [])
+        m.compare(was, {"a": {"name": "Another", "now": True, "dose": "Nine daily", "hidden": False}})
+        self.assertEqual(m.told(), ["“Mine” will be called “Another”", "“Mine” will say to take it so: “Nine daily”"])
 
     def test_doses_later_than_now(self):
         """Left out, at the save as at the review: none can be logged here before it's taken. Now is the person's."""
@@ -1266,40 +1485,44 @@ class Promise(unittest.TestCase):
         self.assertNotIn("as you chose", " ".join(said(r)))
 
     def test_many_rules_dont_hold_up_whats_saved(self):
-        """While a review is worked out other writes wait no longer than for putting the export back: the words come after."""
+        """A review is worked out in a copy, so no write waits for it. Where there's none, the database is held for no more than
+        putting the export back and building the pages: the words come after, and take no longer for many rules. In calls made,
+        not seconds: those are the same on a busy machine."""
         pid = new_profile()
         rules = [{"action": "kind_rule", "key": f"rule:{i}", "value": {"from": "visit", "k": "procedure", "title": f"Visit {i}", "source": "upload|sanguity"}, "moved": [f"fict:visit:{i}"],
-                  "at": 1, "by": "r"} for i in range(3000)]
-        files = an_export([visit(i, f"Visit {i % 4000}") for i in range(5000)], {"edits": rules})
+                  "at": 1, "by": "r"} for i in range(600)]
+        files = an_export([visit(i, f"Visit {i % 800}") for i in range(1000)], {"edits": rules})
         with database() as db:
-            t = time.monotonic()
-            with export.tried(db, pid, json.loads(files["data.json"]), lambda name: None):
-                pass
-            alone = time.monotonic() - t
-        waits, over = [], threading.Event()
+            data, calls, begun = json.loads(files["data.json"]), collections.Counter(), []
+            dups, name = preview.find(db, pid, "sanguity", data), "sanguity"
 
-        def write():   # what another write waits, again and again
-            with database() as db:
-                while not over.is_set():
-                    t = time.monotonic()
-                    try:
-                        db.execute("BEGIN IMMEDIATE")
-                        db.execute("ROLLBACK")
-                    except sqlite3.OperationalError:   # it gave up
-                        pass
-                    waits.append(time.monotonic() - t)
-                    time.sleep(0.01)
-        other, t = threading.Thread(target=write), time.monotonic()
-        other.start()
-        try:
-            r = review(pid, added(pid, files))
-        finally:
-            over.set()
-            other.join()
-        took = time.monotonic() - t
-        self.assertIn("And 5,980 more changes, none to records already here", said(r))
-        self.assertLess(max(waits), 3 * alone + 4)   # (a slow machine is slow at both)
-        self.assertLess(took, 60)
+            def counted(work):
+                """work's result, the calls it makes, and those of them made while the database is held."""
+                calls.clear()
+                sys.setprofile(lambda frame, event, arg: calls.update((db.in_transaction,)) if event in ("call", "c_call") else None)
+                try:
+                    out = work()
+                finally:
+                    sys.setprofile(None)
+                return out, calls.total(), calls[True]
+
+            def control(pages=True):   # what has to be done while it's held
+                with export.tried(db, pid, data, lambda name: None):
+                    pages and phone_try.tried(db, pid, mode.person_id(), name, data, dups)
+
+            def asked():
+                return phone_review._put_back(db, pid, name, data, dups, None, set())
+            _, _, least = counted(control)
+            _, _, back = counted(lambda: control(False))   # to put it back, without the pages
+            db.set_trace_callback(begun.append)
+            one = asked()
+            db.set_trace_callback(None)
+            self.assertEqual([x for x in begun if not x.startswith(("SELECT", "PRAGMA"))], [])
+            with mock.patch.object(dbm, "copied", side_effect=MemoryError):   # weakened: a phone with no room for a copy
+                same, every, held = counted(asked)
+        self.assertEqual((same, one["back"]["fix"]["more"]), (one, 1180))
+        self.assertLess(held - least, back / 10)   # nothing more is done while it's held
+        self.assertLess(every - least, 3 * back)
 
     def test_weights_alone(self):
         pid = new_profile()
@@ -1477,6 +1700,68 @@ def told_in(source):
             re.sub(r"\{[^{}]*\}", "x", n.value) if isinstance(n, ast.Constant) and isinstance(n.value, str) else ""
         if len(text) > 14 and " " in text.strip() and not re.match(r"\s*(?:SELECT|UPDATE|INSERT|DELETE|BEGIN|WITH)\b", text) and not NOT_SAID.search(text):
             yield text
+
+
+class Busy(unittest.TestCase):
+    """One who logs a dose while an import is worked out or saved."""
+    def test_none_waits_while_a_review_is_worked_out(self):
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")]))
+        began, go, shown, held = threading.Event(), threading.Event(), phone_try.shown, []
+
+        def slow(*args):
+            began.set()
+            go.wait(30)
+            return shown(*args)
+        for files in (an_export([visit(2, "Eye exam")], doses=[{"med": "fictipril", "t": "2026-12-23T08:00", "status": "taken", "by": "x", "at": 1}]), SAMPLES["spreadsheet"]()):
+            began.clear(), go.clear()
+            phone_try.shown = slow   # weakened: only later than it would, as on a slow phone; what it does is the same
+            try:
+                work = threading.Thread(target=lambda f=files: held.append(review(pid, added(pid, f))))
+                work.start()
+                self.assertTrue(began.wait(30))
+                with database() as db:
+                    db.execute("PRAGMA busy_timeout=0")
+                    with dbm.transaction(db):   # nothing holds the database
+                        db.execute("UPDATE profiles SET name=name WHERE id=?", (pid,))
+            finally:
+                go.set()
+                work.join()
+                phone_try.shown = shown
+            self.assertEqual((held[-1]["state"], held[-1]["can_add"]), ("review", True))
+
+    def test_no_room_for_a_copy(self):
+        """The review says the same, tried in the database itself; and either way nothing of the try is left there."""
+        pid = new_profile()
+        jid, before = added(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")])), rows_of(pid)
+        with database() as db:
+            args = (db, pid, "sanguity", json.loads(an_export([visit(1, "Fictipril 5 mg", k="med")], medEntries=[{"key": "fictipril", "stop": "2026-12-01", "by": "x", "at": 1}])["data.json"]))
+            dups = preview.find(db, pid, "sanguity", args[3])
+            one = phone_review._put_back(*args, dups, None, set())
+            with mock.patch.object(dbm, "copied", side_effect=sqlite3.OperationalError("unable to open database file")):   # weakened: a phone with no room for SQLite's temporary file
+                self.assertEqual(phone_review._put_back(*args, dups, None, set()), one)
+        self.assertEqual((rows_of(pid), review(pid, jid)["can_add"]), (before, True))
+
+    def test_what_cant_get_in_says_so(self):
+        pid = new_profile()
+        with database() as db, mock.patch.object(dbm, "PHONE_WAIT", 0.2):   # weakened: only how long it waits, so the test needn't
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                r = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"})
+            finally:
+                db.execute("ROLLBACK")
+        self.assertEqual((r.status_code, r.json()), (503, {"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}))
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/timeline").status_code, 200)
+
+    def test_how_long_a_write_waits(self):
+        wait = lambda: dbm.connect().execute("PRAGMA busy_timeout").fetchone()[0]   # noqa: E731
+        self.assertEqual(wait(), 30_000)
+        busy = sqlite3.OperationalError("database is locked")
+        busy.sqlite_errorcode = sqlite3.SQLITE_BUSY
+        with mock.patch.object(config, "PHONE", False):   # weakened: as on a server, which keeps its own
+            self.assertEqual(wait(), 10_000)
+            with self.assertRaises(sqlite3.OperationalError):
+                asyncio.run(mode.main.read_only_database(None, busy))
 
 
 class Words(unittest.TestCase):

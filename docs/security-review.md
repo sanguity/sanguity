@@ -2526,15 +2526,27 @@ plain on purpose (`AtRest`).
   other parts would change is found by putting them back as a save does (`export.restore`) in a transaction that's
   undone (`export.tried`), and told from the rows that wrote (`phone_review._put_back`): each change to a record names
   it as it is here, the file's names in quotes with none inside them, twenty at most and the rest counted. What changes
-  a medication already here comes first and is never only counted (`phone_review._Meds`): its own changes, and each
-  schedule line and the doses the file adds to it, with their amounts and times; an export with more of them than can be
-  shown can't be added. A dose later than now is left out, and said (`med_log.ahead`). A dose or a schedule line that
-  came from a file says so where it's shown, whoever the file says wrote it (`med_log.filed`). Only what's gone after
-  the try is fetched in it, and the words are worked out once it's undone, so a file of many corrections doesn't keep
-  other writes waiting. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
+  a medication already here comes first and is never only counted (`phone_review._Meds`): its own changes, its
+  supply settings, and each schedule line, the doses and the side effects the file adds to it, with their amounts and
+  times, whether the export has it under the name it has here or the one it has once the export is in
+  (`phone_review._Records.whose`). Those for a medication that isn't here are counted, and it's named. Whether one is among
+  those taken now is always said where that changes (`compare`). An export with more of these than can be shown can't be
+  added. A dose later than now is left out, and said (`med_log.ahead`). A dose or a schedule line that
+  came from a file says so where it's shown, whoever the file says wrote it (`med_log.filed`). The try is in
+  a copy of the database (`phone_try.aside`): SQLite's own temporary one, gone as it's closed, its values sealed as they
+  are, in memory or past 64 MB in a file without a name. No other write waits for it. Where there's no room for a copy
+  it's in the database itself, and only what's gone after the try is fetched in it: the words are worked out once it's
+  undone. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
   the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
-  words stand in quotes in the app's sentences and among the choices, and each choice says whether it's the app's own
+  words stand in quotes in the app's sentences, a reader's own reason for refusing the file (`jobs._names_quoted`)
+  included, and among the choices, and each choice says whether it's the app's own
   (`"own"`).
+- **While an import is saved** other writes wait, on a phone for up to 30 seconds (`db.PHONE_WAIT`): it's one transaction,
+  and its pages are built from what it wrote before that's kept. One that still can't get in answers 503 with
+  `"busy": true` and a sentence, and can be asked again.
+- **An answer lands on what it said:** an option made of the records' or the file's names has a value that stands for what
+  it means, hashed with the app's key (`phone_review._values`), never for its place in the list. Where another import
+  changed the list meanwhile, an answer goes to the option it was given for, or answers 400 where that's gone.
 - **Agreed to as it was seen:** each review has a mark, a digest of what it shows and asks and of what's picked
   (`phone_review._marked`). `add` has to send it back: without it, or with one that isn't the review's any more, it answers 409
   with the review as it is, and saves nothing. So a second tap never saves what a first one had read again. It's looked at once

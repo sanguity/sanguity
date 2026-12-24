@@ -4,6 +4,7 @@ phone_review.py ask). Two layers:
   tidy(data)              the shape of what the records and the pages take apart: a field worked out as the records are put
                           together is dropped, as every version works it out again, and one of another shape than an
                           importer gives refuses the file
+  aside(db)               where a review tries it: in a copy of the database
   shown(db, pid, uid)     and whatever that doesn't think of: the profile's records, its Timeline with each new record's
                           page, its Labs and its Medications with theirs, and its reminders are built once, as saved, before that's committed. What fails there refuses the file
 
@@ -112,6 +113,21 @@ def tidy(data):
 
 
 # ---------------------------------------------------------------- built once
+
+@contextlib.contextmanager
+def aside(db):
+    """The database to try a file in for its review: a copy, so that no one's write waits while the pages are built; db itself
+    where there's no room for one."""
+    try:
+        copy = dbm.copied(db)
+    except (sqlite3.OperationalError, MemoryError):
+        copy = None
+    try:
+        yield copy or db
+    finally:
+        if copy:
+            copy.close()
+
 
 @contextlib.contextmanager
 def _files_fault():

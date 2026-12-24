@@ -60,7 +60,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
 from .tracebacks import said_by_the_app
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, bidi, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -2255,6 +2255,24 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
         raise Failed(MADE_UP) from None
 
 
+@contextlib.contextmanager
+def _names_quoted(names):
+    """(phone mode) An importer's own reason for refusing the files, their names in it told from its words, as anyone may have
+    written them. One that's a word like any other is told only where it opens a sentence."""
+    try:
+        yield
+    except ValueError as e:
+        text = str(e)
+        if type(e) is not ValueError or not said_by_the_app(e):
+            raise
+        from .importers import csv_labs
+        there = sorted({x for n in names if isinstance(n, str) for x in (n, os.path.basename(n), _payments.masked_filename(n), csv_labs._file(n)) if x and x in text}, key=len, reverse=True)
+        if not there:
+            raise
+        rx = "|".join((r"" if re.search(r"[^\w-]", x) else r"(?:^|(?<=[.:] ))") + re.escape(x) for x in there)
+        raise ValueError(re.sub(rf"(?<![\w“\"'])(?:{rx})(?!\w)", lambda m: bidi.quoted(m[0], 200), text)) from None
+
+
 def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, offered=()):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
     holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
@@ -2295,10 +2313,11 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     maps = saved_maps
     if config.PHONE:   # (what goes to the phone app's reader is JSON, whose keys are text)
         maps = [{**m, "columns": {str(i): f for i, f in m["columns"].items()}} for m in saved_maps]
-    out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
-                            _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
-                            maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
-                            found=picked)
+    with _names_quoted([*files, *(zips or ())]) if config.PHONE else contextlib.nullcontext():
+        out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
+                                _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
+                                maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
+                                found=picked)
     if out is None:
         raise Failed(no_match_message())
     if config.PHONE:
