@@ -7,7 +7,8 @@
   read(part, value, left)   a stored value as it's read (records.py, watch_store.py): what the table's part allows as it is,
                             the rest left out, or kept as text or a number where that loses nothing, and what its readers
                             can't do without there, if empty. left: a list each value left out is added to (its field's name),
-                            for an export to say how many
+                            for an export to say how many. The app's own names (NOTES) are taken out first
+  unnoted(part, value)      a stored value without those names only, for what goes by a row as it was saved
 
 A part is one of PARTS: "event", "detail", "series", "point", "text point", "cost", "watch" or "meta", an import's
 profile-wide lists. A field a page or the server starts to read goes in here, with its kind, and both ends follow."""
@@ -52,6 +53,15 @@ class Said(Kind):
     """Text a file may give as a number too (a result's value): shown as text."""
     def wrong(self, v, at):
         return () if type(v) in NUMBERS else super().wrong(v, at)
+
+
+class Count(Kind):
+    """A number a file may give as true too: 1."""
+    def wrong(self, v, at):
+        return () if isinstance(v, bool) else super().wrong(v, at)
+
+    def read(self, v, left, at):
+        return int(v) if isinstance(v, bool) else super().read(v, left, at)
 
 
 class Key(Kind):
@@ -271,7 +281,10 @@ KEY, OWN_KEY = Key("text", (str,)), OwnKey("text", (str,))
 TEXT = Kind("text", (str,), _said)                 # words shown: a number there is kept, as text
 VALUE = Said("text", (str,), _said)
 NAME = Kind("text", (str,), as_text)               # words a record can't be shown without: anything there is kept, as text
+WHEN = Kind("text", (str,), lambda v: as_text(v) if isinstance(v, list) and v and all(isinstance(x, str) for x in v) else GONE)
+#                                                    an event's time: as it's written, and none where it isn't text
 NUMBER = Kind("a number", NUMBERS, _number)
+COUNT = Count("a number", NUMBERS, _number)
 MEASURE = Kind("a number or a list", (*NUMBERS, list))   # a day of a phone or watch: a glucose day is counts by level
 FLAG = Kind("true or false", (bool, int))
 SHOWN = Kind("text or a number", (str, *NUMBERS))  # shown as it is, or an id
@@ -290,7 +303,7 @@ VER = Fields(dict.fromkeys(("server", "source", "at", "of"), CODE))   # whose re
 # what merges work out (edits.FOLDED, edits.ROWS_FROM) and a file may name: each [import, time, ...]
 _CAME = Row(("import", SHOWN), ("time", CODE), least=2)
 
-EVENT = Fields({"id": SHOWN, "imp": SHOWN, "t": NAME, "end": END, "k": CODE, "title": NAME, "sub": TEXT, "sub_t": TEXT, "abn": NUMBER,
+EVENT = Fields({"id": SHOWN, "imp": SHOWN, "t": WHEN, "end": END, "k": CODE, "title": NAME, "sub": TEXT, "sub_t": TEXT, "abn": COUNT,
                 "hidden": FLAG, "src": TEXT, "key": OWN_KEY, "ver": VER, "folded": Items(_CAME)},
                {"t": str, "k": str, "title": str})
 
@@ -359,6 +372,7 @@ WATCH = Fields({
                          "key": KEY, "rate": NUMBER, "samples": NUMBER, "avg_hr": NUMBER, "wave": FLAG})),
     "bp_readings": _READING(("systolic", NUMBER), ("diastolic", NUMBER), ("pulse", NUMBER)),
     **dict.fromkeys(("temp_readings", "spo2_readings", "glucose_readings"), _READING(_MEASURED)),
+    "med_doses": Items(Row(("time", CODE), ("name", TEXT), ("status", CODE), ("dose", NUMBER), ("unit", TEXT), ("app", TEXT), least=3, must=(0, 2))),
     "heights": Items(Row(("day", DAY), ("height", NUMBER), ("source", TEXT), ("unit", TEXT), least=2, must=(0, 1)))})
 
 # the kinds of event a record may be (docs/importers.md; "contact", encounters.py's): the page's others are its own, made of
@@ -367,7 +381,15 @@ RECORDS = frozenset(("lab", "labitem", "imaging", "study", "procedure", "immuniz
                      "message", "appt_msg", "auto_msg", "claim", "rx", "contact"))
 
 # parts of an export that go to tables of their own, which check the rest of them (export.restore)
-_KEPT = {"journal": Items(OBJECT), "insurance": Items(Fields({"kind": TEXT, "relation": TEXT})), "requests": Items(Fields({"rule": TEXT}))}
+KEPT = {"journal": Items(OBJECT), "insurance": Items(Fields({"kind": TEXT, "relation": TEXT})), "requests": Items(Fields({"rule": TEXT}))}
+
+# Names the app keeps for its own notes while it puts the records together. A stored row that has one says nothing by it:
+#   any that starts with "_", in an event or a profile-wide part: the keys a record is found by (edits.IDENT), each document's
+#     links, key and what Sanguity made of it (doccat.LINKS, KEYS, MADE), what's hidden and which records hold a file
+#     (edits.UNLISTED, HIDDEN, FILES)
+#   an event's "keyDoc", a document's mark as a key one (doccat.annotate), and "folded", what merges put in it (edits.FOLDED)
+#   details' "same", what same-result decisions add (crossmatch.apply)
+NOTES = {"event": ("_", ("keyDoc", "folded")), "meta": ("_", ()), "detail": (None, ("same",))}
 
 PARTS = {"event": EVENT, "detail": DETAIL, "series": SERIES, "point": POINT, "text point": TEXT_POINT, "cost": COST, "watch": WATCH, "meta": META}
 
@@ -407,7 +429,7 @@ def _all(data):
             yield f"{what} {i}", items, x
     if data.get("watch") is not None:
         yield "the watch data", WATCH, data["watch"]
-    for part, kind in {**_LISTS, **_KEPT}.items():
+    for part, kind in {**_LISTS, **KEPT}.items():
         x = data.get(part)
         if x is None:
             continue
@@ -427,11 +449,21 @@ def wrong(data):
     return list(itertools.islice(said, SAID))
 
 
+def unnoted(part, value):
+    """A stored value of a part without the app's own names (NOTES)."""
+    if part not in NOTES or not isinstance(value, dict):
+        return value
+    start, names = NOTES[part]
+    ours = [k for k in value if k in names or start and k.startswith(start)]
+    return {k: x for k, x in value.items() if k not in ours} if ours else value
+
+
 def read(part, value, left=None):
     """See above. None when the value isn't what the part is at all (an event that isn't an object)."""
     if value is None:
         return None
     left = [] if left is None else left
+    value = unnoted(part, value)
     if part == "detail" and isinstance(value, dict):
         value = _rows_kept(value, left)
     got = PARTS[part].read(value, left, (part,))

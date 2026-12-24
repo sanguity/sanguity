@@ -66,7 +66,7 @@ again, or the next export uploaded, is the same source.
 import functools, hashlib, json, os, re, secrets, zoneinfo
 from datetime import date, datetime, timedelta
 
-from . import config, crypto, db as dbm, encounters, security as sec
+from . import config, crypto, db as dbm, encounters, kinds as field_kinds, security as sec
 from .importers import common
 
 ACTIONS = ("hide", "rename", "date", "not_stay", "merge", "kind", "result_day")
@@ -1014,7 +1014,7 @@ def _event(db, pid, eid):
     r = db.execute("SELECT body FROM events WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
     if not r:
         raise EditError("There's no such event in this profile's records.")
-    return _dec(r["body"])
+    return field_kinds.unnoted("event", _dec(r["body"]))
 
 
 def _insert(db, pid, uid, action, key, value, other=None, at=None):

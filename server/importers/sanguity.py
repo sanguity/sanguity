@@ -185,7 +185,9 @@ def parse(files):
         d["url"] = inside + ("#" + frag if frag else "")
     # an export's corrections, journal, medication log and reminders (#589): checked now, put back when it's saved
     # (export.restore); each journal photo names its file in the upload
-    from .. import export, one_import
+    from .. import export, kinds, one_import
+    if problems := kinds.wrong({"events": [], "details": {}, "labs": [], "costs": [], **{k: data[k] for k in kinds.KEPT if isinstance(data.get(k), list)}}):
+        raise ValueError(f"{rel} can't be loaded: " + "; ".join(problems[:5]) + ".")   # (before their own checks, which count on these kinds)
     export.check_parts(data)
     one_import.join(data)   # (#2041) before the records' imports go
     _numbered(data)

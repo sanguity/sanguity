@@ -756,7 +756,7 @@ def _checked_parts(data):
                         raise ValueError("it isn't a mark the Costs tab makes")
                     out[name].append((x, (_str(x.get("key"), KEY_MAX, "key"), value)))
                 else:
-                    if name == "journal":
+                    if name == "journal" and x is not None:
                         _list(x, "photos")
                         if len(x.get("photos") or []) > journal_photos.MAX_PER_ENTRY:
                             raise ValueError(f"it has more than {journal_photos.MAX_PER_ENTRY} photos")

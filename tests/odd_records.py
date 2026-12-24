@@ -35,7 +35,7 @@ def _filled(kind, name, n):
         return SAID[name]
     if isinstance(kind, kinds.Key):
         return f"test:{name}/{n}"
-    if isinstance(kind, kinds.Any) or kind in (kinds.NUMBER, kinds.MEASURE):
+    if isinstance(kind, kinds.Any) or kind in (kinds.NUMBER, kinds.COUNT, kinds.MEASURE):
         return 7
     return 0 if kind is kinds.FLAG else f"{name} text"
 

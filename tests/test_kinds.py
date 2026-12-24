@@ -5,7 +5,7 @@ value: the profile's pages, its summary and card as PDFs, a share link, its expo
 
   python3 tests/test_kinds.py
 """
-import io, json, os, random, shutil, sys, tempfile, time, unittest, zipfile
+import ast, glob, io, json, os, random, re, shutil, sys, tempfile, time, unittest, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-kinds-test-")
@@ -62,9 +62,9 @@ class Kinds(unittest.TestCase):
         uploads.finish(self.db, pid, up)
         return up
 
-    def stored(self, data):
+    def stored(self, data, pid=None):
         """(profile, import) of data saved as it is, not asked importers.check, as a row stored before may be."""
-        pid = self.profile()
+        pid = pid or self.profile()
         data = {**data, "labs": [{**s, "pts": []} if not isinstance(s.get("pts"), (list, type(None))) else s for s in data["labs"]]}
         with dbm.transaction(self.db):   # (a series' results are rows of their own)
             iid = records.store(self.db, pid, {k: v for k, v in data.items() if k != "watch"}, "upload", fmt="sanguity")
@@ -92,7 +92,7 @@ class Kinds(unittest.TestCase):
 
         def undone():
             history.undo(self.db, pid, iid, {"id": self.uid, "username": "ines"})
-            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM events WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM events WHERE profile_id=? AND import_id=?", (pid, iid)).fetchone()[0], 0)
         ids, bad = [r[0] for r in self.db.execute("SELECT id FROM events WHERE profile_id=?", (pid,))], []
         for what, do in (("page", lambda: records.page(self.db, pid)), ("details", lambda: records.details(self.db, pid, ids)),
                          ("export", taken_again), ("undo", undone)):
@@ -150,6 +150,58 @@ class Kinds(unittest.TestCase):
                 self.assertEqual(self.what_fails(pid, iid, again=name != "a text"), [])   # (a text is a key: one of them all)
 
     @staticmethod
+    def names_in_the_code():
+        """(the names the server's code gives what it notes in the records, starting with "_"; every other word in it that
+        could be a field's name and isn't one of the table's)."""
+        words = set()
+        for path in glob.glob(os.path.join(ROOT, "server", "**", "*.py"), recursive=True):
+            with open(path, encoding="utf-8") as f:
+                words |= {n.value for n in ast.walk(ast.parse(f.read())) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                          and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{1,30}", n.value)}
+        table = {k for part in (kinds.EVENT, kinds.DETAIL, kinds.SERIES, kinds.COST, kinds.META, kinds.META.fields["problems"].of) for k in part.fields}
+        words -= table | {"events", "details", "labs", "costs", "imports", "watch"}
+        return sorted(w for w in words if w.startswith("_")), sorted(w for w in words if not w.startswith("_"))
+
+    def test_the_apps_own_names_in_a_record_change_nothing(self):
+        """Every name the server's code uses that the table hasn't, in events, details, series, costs, problems and at the top,
+        with values of each shape, passed by the check and saved: every page is answered, a share link made before is too, and
+        the records are exported and undone; what the app notes under its own names is its own."""
+        own, rest = self.names_in_the_code()
+        self.assertLessEqual({"_docLinks", "_docKeys", "_docMade", "_unlisted", "_fileRecords", "_hiddenKeys", "_keys"}, set(own))
+        self.assertIn("keyDoc", rest)
+        sound = {"events": [{"id": 1, "t": "2026-01-02", "k": "visit", "title": "Visit (fictional)", "key": "test:sound"}], "details": {}, "labs": [], "costs": []}
+        for v in (5, "x", True, [1], ["x"], {"a": 1}, [{"a": 1}], [["a", "b"]]):
+            with self.subTest(v=v):
+                data = odd.whole()
+                for names in (own, rest):
+                    more = {k: v for k in names}
+                    n = max(e["id"] for e in data["events"])
+                    for e in [e for e in data["events"] if e["id"] <= len(odd.KINDS)]:
+                        n += 1
+                        data["events"].append({**e, **more, "id": n, "key": f"test:event/{n}"})
+                        data["details"][str(n)] = {**data["details"][str(e["id"])], **more}
+                    data["labs"].append({**data["labs"][0], **more, "key": f"test:lab/{n}", "name": f"Test {n}"})
+                    data["costs"].append({**data["costs"][0], **more, "id": None})
+                    data["problems"].append({**data["problems"][0], **more, "key": f"test:problem/{n}"})
+                    data.update({k: x for k, x in more.items() if k not in importers.OPTIONAL_KEYS and k not in kinds.KEPT})
+                self.assertEqual(importers.check({"data": data, "warnings": []}, None, True), [])
+                pid, _ = self.stored(sound)
+                r = self.ines.post(f"/api/profiles/{pid}/links", json={"sections": list(share_links.SECTION_IDS), "from": "2000-01-01"}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                token = r.json()["path"].split("#", 1)[1]
+                _, iid = self.stored(data, pid)
+                for path in READ:
+                    r = self.ines.get(f"/api/profiles/{pid}/{path}")
+                    self.assertIn(r.status_code, (200, 204), (path, r.text[:200]))
+                r = self.ines.post("/api/share/view", json={"token": token}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text[:200])
+                got = json.loads(records.served(self.db, pid))
+                self.assertEqual([k for x in (got, *got["events"]) for k in own if k in x], [])
+                self.assertEqual([e["id"] for e in got["events"] if e.get("keyDoc") == v], [])
+                self.assertEqual(len(got["events"]), len(data["events"]) + 1)
+                self.assertEqual(self.what_fails(pid, iid), [])
+
+    @staticmethod
     def wrong_kinds(got):
         """kinds.wrong of what's served, but for what the app adds of its own."""
         ev = [{k: v for k, v in e.items() if k in kinds.EVENT.fields} for e in got["events"]]
@@ -186,6 +238,32 @@ class Kinds(unittest.TestCase):
         e = next(e for e in got["events"] if e["title"] == "labitem title 2")
         self.assertEqual((e["t"], e["sub"]), ("2026 x", "5"))
         self.assertEqual([r[:3] for r in got["details"][str(e["id"])]["rows"]], [["Ferritin", "41", "ng/mL"], ["Iron", "5", ""]])
+
+    def test_a_time_that_isnt_text_is_none(self):
+        """An event's time that's a number, true or an object: the event is shown with none. One that's text stays as it is."""
+        times = [5, 20260302, True, {"a": 1}, [7], "soon", "", "2026-03-02"]
+        data = {"events": [{"id": n, "t": t, "k": "visit", "title": f"Visit {n}", "key": f"test:{n}"} for n, t in enumerate(times, start=1)],
+                "details": {}, "labs": [], "costs": []}
+        got = json.loads(records.served(self.db, self.stored(data)[0]))
+        self.assertEqual({e["title"]: e["t"] for e in got["events"]},
+                         {f"Visit {n}": t if isinstance(t, str) else "" for n, t in enumerate(times, start=1)})
+
+    def test_a_count_of_abnormal_results_may_be_true(self):
+        data = {"events": [{"id": 1, "t": "2026-03-02", "k": "visit", "title": "Visit", "abn": True}], "details": {}, "labs": [], "costs": []}
+        self.assertEqual(importers.check({"data": data, "warnings": []}, None, True), [])
+        (e,) = json.loads(records.served(self.db, self.stored(data)[0]))["events"]
+        self.assertEqual((e["abn"], type(e["abn"])), (1, int))
+
+    def test_a_phones_doses(self):
+        """The watch data's doses: a sound one passes and is read as it is; of another kind they're refused, and read without."""
+        data = {"events": [], "details": {}, "labs": [], "costs": []}
+        sound = [["2026-03-02T08:00:00-06:00", "Metformin", "taken", 1.0, "tablet", "Apple Health"], ["2026-03-02T20:00:00-06:00", "Metformin", "skipped", None, "", "Apple Health"]]
+        self.assertEqual(importers.check({"data": {**data, "watch": {"med_doses": sound}}, "warnings": []}, None, True), [])
+        self.assertEqual(kinds.read("watch", {"med_doses": sound}), {"med_doses": sound})
+        for v, said, read in ((5, "med_doses must be a list", None), ([sound[0], ["2026-03-02", "Metformin", ["taken"], 1, "", ""]], "med_doses 1: its status must be text", [sound[0]])):
+            (got,) = importers.check({"data": {**data, "watch": {"med_doses": v}}, "warnings": []}, None, True)
+            self.assertIn(said, got)
+            self.assertEqual(kinds.read("watch", {"med_doses": v}).get("med_doses"), read)
 
     def test_an_export_says_what_it_left_out(self):
         """What can't be read isn't in the export, whose README.txt says how many; nothing is said where all of it can be."""
@@ -282,9 +360,13 @@ class Kinds(unittest.TestCase):
     def test_an_export_with_a_value_of_another_kind_is_refused_as_its_uploaded(self):
         """The whole way, the reading in its child process too: the job fails saying which field, and nothing is saved."""
         base = self.full_export()
-        for change, said in (({"folded": 3.7}, "its folded must be a list"), ({"sub": ["x"]}, "its sub must be text")):
+        for change, said in (({"folded": 3.7}, "its folded must be a list"), ({"sub": ["x"]}, "its sub must be text"),
+                             ("journal", "journal 0 must be an object"), ("insurance", "insurance 0: its kind must be text")):
             data = json.loads(json.dumps(base))
-            data["events"][0].update(change)
+            if isinstance(change, str):
+                data[change] = {"journal": ["x"], "insurance": [{"kind": ["x"]}]}[change]
+            else:
+                data["events"][0].update(change)
             pid = self.profile()
             up = self.upload(pid, {"README.txt": b"Sanguity export: a fictional one\n", "data.json": json.dumps(data).encode()})
             jid = self.ines.post(f"/api/profiles/{pid}/uploads/{up}/import", json={}, headers=H).json()["id"]

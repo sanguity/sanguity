@@ -111,24 +111,16 @@ def dec_or_none(text):
 # ---------------------------------------------------------------- stored rows as they're read
 # What importers.check asks of a file, asked too of what was saved without being asked it: a field that holds another kind of
 # value than the table (kinds.py) says is read as not there, or as text where that loses nothing. Nothing stored is changed.
-# left: a list each value left out is added to.
+# The names the app keeps for its own notes (kinds.NOTES) are never read from one. left: a list each value left out is added to.
 
 def body_of(text, left=None):
-    """A stored event's body, as it's read; one that says nothing when it isn't an object. What merges work out (edits.FOLDED) is never a
-    stored one's."""
-    b = _dec(text)
-    if isinstance(b, dict):
-        b.pop(edits.FOLDED, None)
-    return kinds.read("event", b, left) or kinds.read("event", {})
+    """A stored event's body, as it's read; one that says nothing when it isn't an object."""
+    return kinds.read("event", _dec(text), left) or kinds.read("event", {})
 
 
 def detail_of(text, left=None):
-    """A stored event's details, as they're read; None when they aren't an object. What same-result decisions add as the records
-    are put together ("same", crossmatch.apply) is never a stored one's."""
-    d = _dec(text)
-    if isinstance(d, dict):
-        d.pop("same", None)
-    return kinds.read("detail", d, left)
+    """A stored event's details, as they're read; None when they aren't an object."""
+    return kinds.read("detail", _dec(text), left)
 
 
 def cost_of(text, left=None):

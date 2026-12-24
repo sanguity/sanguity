@@ -129,7 +129,7 @@ def _entry(db, pid, imp):
     iid, origin = imp["id"], imp["origin"]
     job = db.execute("""SELECT j.id, j.upload_id, j.summary, j.created_by, u.username FROM jobs j
                         LEFT JOIN users u ON u.id = j.created_by WHERE j.import_id=? ORDER BY j.id LIMIT 1""", (iid,)).fetchone()
-    summary = json.loads(crypto.dec(job["summary"])) if job and job["summary"] else {}
+    summary = (_read(job["summary"], records._dec) if job else None) or {}   # (one that can't be read says nothing)
     if job and (job["username"] or origin != "sync"):
         by = job["username"] or "a removed account"
     elif origin == "manual":   # typed in: no job; the import names its account (imports.created_by, #325). None for one
@@ -148,7 +148,7 @@ def _entry(db, pid, imp):
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()
-        note = json.loads(crypto.dec(r["note"])) if r and r["note"] else None
+        note = _read(r["note"], records._dec) if r else None
     if note:
         summary = {**summary, "counts": note.get("counts")}
     if not summary.get("counts") and watch_store.has_import(pid, iid):   # typed in (no job): its watch data counted too (#224)
@@ -182,7 +182,7 @@ def entries(db, pid):
     also = {}
     for r in db.execute("""SELECT j.summary FROM jobs j JOIN imports i ON i.id = j.import_id
                            WHERE i.profile_id=? AND j.profile_id=? AND j.summary IS NOT NULL""", (pid, pid)):
-        for iid, n in (json.loads(crypto.dec(r["summary"])).get("held_by") or {}).items():
+        for iid, n in ((_read(r["summary"], records._dec) or {}).get("held_by") or {}).items():
             n = n if isinstance(n, dict) else {}
             also[int(iid)] = max(also.get(int(iid), {}), n, key=lambda x: sum(x.values()))
     from . import rec_requests
@@ -259,7 +259,8 @@ def _can_show(db, pid):
 
 def _documents_named(db, pid, iid):
     """What the import's documents are found by once it's gone: ([(how a sentence names it, its id, the keys of its
-    record, those keys' hashes)], their ids). A record that can't be read counts as one of them, by its key's hash."""
+    record, those keys' hashes)], their ids). A record that can't be read counts as one of them, by its key's hash; with no
+    hash either, it has neither keys nor hashes."""
     ids = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
     out = []
     for r in db.execute("SELECT body, detail, key_hash FROM events WHERE import_id=?", (iid,)).fetchall() if ids else ():
@@ -279,7 +280,8 @@ def _document_said(title):
 
 def _still_named(db, pid, held):
     """in_use's question of an import that's gone already, its documents as _documents_named found them (held): why one of
-    them is still named by what's left, or None. A key another record left has too isn't one of theirs."""
+    them is still named by what's left, or None. A key another record left has too isn't one of theirs; one
+    no record left has may be that of a record of theirs which neither its body nor a hash gives the key of."""
     named, ids = held
     if not ids:
         return None
@@ -287,8 +289,9 @@ def _still_named(db, pid, held):
     for r in db.execute("SELECT id, body FROM events WHERE profile_id=?", (pid,)).fetchall():
         for k in edits.keys_of(records.body_of(r["body"])):
             left[k] = r["id"]
-    find = lambda k: None if not isinstance(k, str) or k in left else next(   # noqa: E731
-        (name for name, _, keys, hashes in named if k in keys or records.key_hashes(db, [k]).get(k) in hashes), None)
+    unknown = next((name for name, _, keys, hashes in named if not keys and not hashes), None)
+    find = lambda k: None if not isinstance(k, str) or not k or k in left else next(   # noqa: E731
+        (name for name, _, keys, hashes in named if k in keys or records.key_hashes(db, [k]).get(k) in hashes), unknown)
     for b in costplan.bills(db, pid):
         if name := find(b.get("file")):
             return UNDO_BILL.format(name)
@@ -299,7 +302,7 @@ def _still_named(db, pid, held):
     for doc in ids & set(records.document_list(db, pid)[1]):
         return UNDO_LINKED.format(next((name for name, one, _, _ in named if one == doc), _document_said(None)))
     for r in db.execute("SELECT target_key, other_key FROM edits WHERE profile_id=? AND action='merge'", (pid,)).fetchall():
-        one, two = crypto.dec(r["target_key"]), crypto.dec(r["other_key"] or "")
+        one, two = _read(r["target_key"], crypto.dec), _read(r["other_key"] or "", crypto.dec)
         if name := find(one) if two in left else find(two) if one in left else None:
             return UNDO_MERGED.format(name)
     return None
@@ -400,8 +403,6 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             why = in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
             if why:
                 raise Refused(why)
-            # records that can't be put together: asked of what's left, once the import is gone
-            held = None if _can_show(db, pid) else _documents_named(db, pid, iid)
             from . import jobs   # (#1398) a document's lab results read from it: refused while one is open, else its copies go too
             docs = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
             if docs and jobs.reading_jobs(db, pid, docs):   # one pass for the import's every document

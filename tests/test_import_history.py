@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
+from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
                     med_reminders, medications, oop, pdfdoc, profiles as prof, records, rowprint, unitchoices, uploads, watch_store)
 from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
@@ -784,6 +784,44 @@ class History(unittest.TestCase):
                     mend()
                     self.assertEqual(self.undo(pid, iid, status=409)["detail"], sound)
 
+    def test_undo_asks_of_a_document_whose_record_gives_no_key(self):
+        """Neither its body nor a hash says its key: held by a bill that names a key no record left has, and not by one that
+        names another's."""
+        def bill(pid, iid):   # noqa: E306
+            r = self.ines.post(f"/api/profiles/{pid}/costs/bills", headers=H, json={
+                "service": "2027-02-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file_import": iid})
+            self.assertEqual(r.status_code, 201, r.text)
+        doc = {"kind": "document", "date": "2027-02-01", "title": "Bill: Harbor Imaging", "file": 1}
+        for of in ("its own", "another's"):
+            with self.subTest(of=of):
+                pid = self.profile()
+                iid, other = self.typed(pid, [doc]), self.typed(pid, [{**doc, "title": "Another"}], data=TYPED_PDF + b"\n")
+                bill(pid, iid if of == "its own" else other)
+                (eid,) = self.db.execute("SELECT id FROM events WHERE import_id=?", (iid,)).fetchone()
+                self.db.execute("UPDATE events SET key_hash='' WHERE id=?", (eid,))
+                before = self.kept(pid, iid)
+                self.spoiled(pid, iid, "events", "body")
+                if of == "its own":
+                    self.assertEqual(self.undo(pid, iid, status=409)["detail"], history.UNDO_BILL.format("One of its documents"))
+                    self.assertEqual(self.kept(pid, iid), before)
+                else:
+                    self.undo(pid, iid)
+                    self.assertEqual(self.kept(pid, other)["files"], [True])
+
+    def test_a_record_of_another_import_that_says_it_has_a_documents_keys(self):
+        """The app's own name for a record's keys (edits.IDENT), in a file: the bill's document is still its import's."""
+        pid = self.profile()
+        iid = self.sent(pid, {**BASE, "events": [{"id": 1, "t": "2025-07-01T09:00:00", "k": "letter", "title": "Letter (fictional)", "sub": "", "key": "d:1"}],
+                              "labs": [], "details": {"1": {"type": "file", "url": "documents/a/letter.pdf"}},
+                              "costBills": [{"service": "2025-07-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file": "d:1"}]},
+                        files={"documents/a/letter.pdf": TYPED_PDF})["import_id"]
+        self.sent(pid, {**BASE, "events": [{"id": 1, "t": "2025-08-01", "k": "visit", "title": "Visit (fictional)", "sub": "", "key": "v:1", edits.IDENT: ["d:1"]}], "labs": []})
+        before = self.kept(pid, iid)
+        self.assertEqual(self.undo(pid, iid, status=409)["detail"], history.UNDO_BILL.format('Its document "Letter (fictional)"'))
+        self.spoiled(pid, iid, "events", "detail")
+        self.assertEqual(self.undo(pid, iid, status=409)["detail"], history.UNDO_BILL.format('Its document "Letter (fictional)"'))
+        self.assertEqual(self.kept(pid, iid)["files"], before["files"])
+
     # ---------------------------------------------------------------- a document something else still uses (#1861)
 
     def typed(self, pid, items, name="file.pdf", data=TYPED_PDF, rows=()):
@@ -1344,6 +1382,28 @@ class History(unittest.TestCase):
         self.assertEqual(sorted((x["a_key"], x["same"]) for x in now["same_results"]), [("f:one", 1), ("f:three", 1)])
         self.assertEqual({t: now[t] for t in theirs}, theirs)
         self.assertEqual((now["look_marks"], now["labmap_changes"]), ([], []))
+
+    def test_undo_where_a_correction_or_what_was_noted_cant_be_read(self):
+        """A row among those an export brought, the note of them or its import's own summary: Undo goes through or says why not,
+        and what can't be read stays. The history lists the import still."""
+        rows = [(t, t, col, "profile_id") for t in brought.TABLES for col in sorted(rowprint.sealed(t))]
+        for table, of, col, by in (*rows, ("note", "imports", "note", "id"), ("summary", "jobs", "summary", "import_id")):
+            with self.subTest(table=table, col=col):
+                pid, _ = self.there_before()
+                iid = self.sent(pid, {**BASE, "events": [EXTRA], "corrections": BROUGHT, "medEntries": [{"key": "fictionamide", "own": False, "hidden": True, "at": 6}],
+                                      "supply": [{"med": "fictionamide", "name": "Fictionamide", "off": True, "at": 7}]})["import_id"]
+                r = self.db.execute(f"SELECT id, {col} FROM {of} WHERE {by}=? AND {col} IS NOT NULL ORDER BY id DESC",
+                                    (pid if by == "profile_id" else iid,)).fetchone()
+                self.assertIsNotNone(r)
+                self.db.execute(f"UPDATE {of} SET {col}=? WHERE id=?", (r[col][:-1], r["id"]))
+                records.forget(pid)
+                self.assertIn(iid, [e["id"] for e in self.history(pid)["imports"]])
+                r2 = self.ines.post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+                self.assertIn(r2.status_code, (200, 409), r2.text[:200])
+                if r2.status_code == 409:
+                    self.assertEqual(r2.json()["detail"], history.UNDO_NO_HELP)
+                if of not in ("imports", "jobs"):
+                    self.assertIsNotNone(self.db.execute(f"SELECT 1 FROM {of} WHERE id=?", (r["id"],)).fetchone())
 
     def test_two_exports_with_the_same_corrections_undone_in_either_order(self):
         """The second finds them there: they go with the first, which brought them, as a record both files had does."""
