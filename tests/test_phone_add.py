@@ -567,6 +567,45 @@ class Reading(Adding):
         self.assertEqual((held(pid), sealed_files(pid)), ([], []))
         self.assertEqual([j["state"] for j in inside("GET", f"/api/profiles/{pid}/jobs").json()], ["discarded"])
 
+    def test_a_stopped_add_is_always_answered_alike(self):
+        """Also as an Apple Health export is written again without what isn't kept."""
+        pid, g, out = new_profile(), self.gate(), []
+        health = b'<?xml version="1.0"?>\n<!DOCTYPE HealthData>\n<HealthData locale="en_US">\n</HealthData>\n'
+        t = threading.Thread(target=lambda: out.append(sent(pid, {"export.xml": health}, "k")))
+        t.start()
+        self.assertTrue(g.started.acquire(timeout=20))
+        self.assertEqual(self.stop(once="k"), {"stopped": True})
+        t.join(20)
+        self.assertEqual((out[0].status_code, out[0].json()), (409, {"detail": "You stopped it."}))
+        self.nothing_left(pid)
+
+    def test_stopped_as_its_only_me_items_are_read(self):
+        """The last of an export's readings: its reader ends too, and the turn is another's."""
+        pid, shown, reading = new_profile(), jobs._own_shown, threading.Event()
+        files = {"README.txt": b"Sanguity export: a fictional one\n", "data.json": json.dumps({
+            "events": [{"id": 1, "t": "2025-04-01T10:00:00", "k": "visit", "title": "A visit"}], "details": {}, "labs": [], "costs": []}).encode(),
+                 export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [{"kind": "question", "text": "Is it a fictional question?"}]}]).encode()}
+        g = Gate()
+
+        def slow(*args):
+            sandbox.reader = g   # (this reading alone is held)
+            reading.set()
+            return shown(*args)
+        self.addCleanup(setattr, sandbox, "reader", sandbox.reader)
+        self.addCleanup(g.go.set)
+        with mock.patch.object(jobs, "_own_shown", slow):   # weakened: the same, its reader held
+            jid = sent(pid, {"export.zip": zipped(files)}).json()["id"]
+            self.assertTrue(reading.wait(20))
+            self.assertTrue(g.started.acquire(timeout=20))
+            self.assertEqual(self.stop(job=jid), {"stopped": True})
+            j = ended(pid, jid)
+        self.assertEqual((j["state"], j["message"]), ("failed", "You stopped it. Nothing was saved."))
+        end = time.monotonic() + 10
+        while sandbox._reading is not None:
+            self.assertLess(time.monotonic(), end, "its reader goes on")
+            time.sleep(0.01)
+        self.assertEqual((g.now, held(pid)), (0, []))
+
     def test_stopped_between_its_readings(self):
         pid, plans, stops = new_profile(), jobs._plans, []
 

@@ -270,9 +270,10 @@ def _words(d):
 
 
 class Busy(Refused):
-    """Another file was being read, or another page drawn: the same can be asked again."""
-    def __init__(self, e):
-        super().__init__(409, str(e))
+    """It may go better another time: another file was being read or another page drawn, or the reader didn't start or ran out
+    of time."""
+    def __init__(self, said):
+        super().__init__(409, str(said))
 
 
 def _known(d):
@@ -414,7 +415,9 @@ def _draw(d, n, width):
         return bytes(png)
     except sandbox.Busy as e:
         raise Busy(e) from None
-    except (sandbox.Refused, sandbox.Crashed, sandbox.NoReader):
+    except (sandbox.Late, sandbox.NoReader):
+        raise Busy(PAGE_SAID) from None
+    except (sandbox.Refused, sandbox.Crashed):
         pass
     except ValueError:   # its own refusal, whose words may be the file's
         said = NO_SHOW_SAID

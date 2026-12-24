@@ -12,12 +12,14 @@ and for a document of that profile's list: 404 for any other.
              where the answer above has pages null and show "pages", which never waits for it; 409 in words for a damaged one
              or one with a password, and while a file is being read (busy)
   GET  /api/profiles/{pid}/phone/documents/{doc}/pages/{n}?width=   page n, from 1, as a PNG; 409 in words for one that
-             can't be shown, or while a file is being read or another page drawn (busy), 507 with too little room
+             can't be shown, or while a file is being read or another page drawn, or where its reader didn't start or took too
+             long (busy, all of these), 507 with too little room
   POST /api/profiles/{pid}/phone/documents/{doc}/copy        {"name"}: its file, plain, in "document" of the temporary
              folder; 409 while one is made or for a damaged file, 507 with too little room
   POST /api/profiles/{pid}/phone/documents/{doc}/copy/done   the copy is deleted, whoever asks, then {}; 404 with no access
 
-busy: such a 409 is {"detail", "busy": true}: the same can be asked again. Without it, asking again gives the same.
+busy: such a 409 is {"detail", "busy": true}: the same may work another time, so the app can offer to try again. One without it
+most likely gives the same again.
 icon: a Lucide icon's name. words_said: that a search doesn't find it by its words. Opening one, a page of it or its copy is
 logged as the web page's opening is; the list and what's searched for are logged nowhere.
 """

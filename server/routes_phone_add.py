@@ -62,7 +62,12 @@ def _stopped(db, jid, s, states=("queued", "running")):
 def add(pid: int, request: Request, folder=Depends(_taken), sent: bytes = Depends(_sent), s=Depends(user), db=Depends(get_db)):   # folder first
     need(db, s, pid, "editor")
     with sandbox.named(("once", request.headers.get(once.HEADER))) as its:
-        jid = phone_add.add(db, pid, s, _body(sent).get("names"), folder)
+        try:
+            jid = phone_add.add(db, pid, s, _body(sent).get("names"), folder)
+        except phone_add.Refused:
+            if its.stopped:   # whatever of it was stopped, and whatever that says
+                raise HTTPException(409, sandbox.STOPPED_SAID) from None
+            raise
     if its.stopped and _stopped(db, jid, s, ("queued", "running", "preview")):   # after its last reading, so its import was queued
         raise HTTPException(409, sandbox.STOPPED_SAID)
     return {"id": jid}

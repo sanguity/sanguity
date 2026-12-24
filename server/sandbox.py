@@ -65,6 +65,10 @@ class Refused(ValueError):
         super().__init__(message or (PHONE_REFUSED_SAID if config.PHONE else REFUSED))
 
 
+class Late(Refused):
+    """(phone mode) A reader that ran out of its time, which it may not another time."""
+
+
 class NoReader(ValueError):
     """(phone mode) No reader, or none that started: nothing was read."""
 
@@ -447,11 +451,13 @@ class _Answer:
                 return True
 
     def _bytes(self, n, limit):
-        """The next n bytes, or None if they don't come: the pipe ended first, or the time is up. Kept in one piece, so
-        they take their own size however small the parts they come in are."""
+        """The next n bytes, or None if the pipe ended first; Late once the time is up. Kept in one piece, so they take
+        their own size however small the parts they come in are."""
         out = bytearray()
         while len(out) < n:
-            piece = os.read(self.pipe, min(n - len(out), 1 << 20)) if self._wait(limit) else b""
+            if not self._wait(limit):
+                raise Late()
+            piece = os.read(self.pipe, min(n - len(out), 1 << 20))
             if not piece:
                 return None
             out += piece

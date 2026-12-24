@@ -515,9 +515,9 @@ class Pages(unittest.TestCase):
     def drawn(self, doc, n=1, width=None):
         return inside("GET", at(self.pid, doc, f"/pages/{n}") + (f"?width={width}" if width is not None else ""))
 
-    def refused(self, doc, said, status=409, **kw):
+    def refused(self, doc, said, status=409, busy=False, **kw):
         r = self.drawn(doc, **kw)
-        self.assertEqual((r.status_code, r.json()), (status, {"detail": said}))
+        self.assertEqual((r.status_code, r.json()), (status, {"detail": said, **({"busy": True} if busy else {})}))
 
     def test_a_page(self):
         asked = []
@@ -588,8 +588,8 @@ class Pages(unittest.TestCase):
         for frames in ((), (up,), (up, frame(b"p", png())), (up, frame(b"m", b'"text"'), frame(b"o", b"null")), (up, frame(b"p", png()), long),
                        (up, frame(b"m", b"[1]"), frame(b"p", png()), frame(b"o", b"null")), (up, frame(b"o", reader.encode(png()))), (up, frame(b"r", b""))):
             with drawing(start=saying(*frames)):
-                self.refused(self.scan, pd.PAGE_SAID)
-        self.refused(self.scan, pd.PAGE_SAID)   # none at all
+                self.refused(self.scan, pd.PAGE_SAID, busy=not frames)   # (one that never started may the next time)
+        self.refused(self.scan, pd.PAGE_SAID, busy=True)   # none at all
 
     def flooding(self, frame, times):
         """A reader that's up and then says this frame so often; -> (what starts it, how many bytes of it were taken)."""
@@ -638,7 +638,11 @@ class Pages(unittest.TestCase):
                 time.sleep(.01)
             return png()
         with drawing(stalls), mock.patch.object(pd, "SECONDS", .5):   # weakened: only how long a page may take
-            self.refused(self.scan, pd.PAGE_SAID)
+            self.refused(self.scan, pd.PAGE_SAID, busy=True)
+        r, w = os.pipe()
+        self.addCleanup(os.close, w)
+        with drawing(start=lambda *_: (r, lambda: None)), mock.patch.object(sandbox, "START_SECONDS", .2):   # weakened: only how long one may take to start
+            self.refused(self.scan, pd.PAGE_SAID, busy=True)
         with drawing(), mock.patch.object(ocr, "counted", stalls), mock.patch.object(pd, "COUNT_SECONDS", .5):   # weakened: the same of a count, by a file that takes for ever
             self.assertEqual(self.count(), {"pages": None})
             with mock.patch.object(sandbox, "run") as run:   # weakened: to see it isn't asked
