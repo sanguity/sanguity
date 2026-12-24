@@ -3,19 +3,20 @@ name before it's saved (jobs._report's "corrects"); the export's changes to medi
 
 Each is found as it would be once saved: an edit by the key of its record (edits.keys_of, and what a lab event held, #937),
 a fixed date and a same-result link by the result's point key, a re-filed lab by its key, name and unit, a unit choice by
-its test and unit, a Costs mark by its payment's or claim's key, a medication's change by its grouping key. Whether the
-file holds the record too makes no difference. Not named: one the profile already has a correction of the same kind for
-(export.restore leaves that as it is), one of a record that isn't shown now (hidden, or merged into another), or one that
-says what the record says already. A category rule counts once, however many entries it moves.
+its test and unit, a Costs mark by its payment's or claim's key, a medication's change by its grouping key, as the
+records will have it then (_meds). Whether the file holds the record too makes no difference. Not named: one the profile
+already has a correction of the same kind for (export.restore leaves that as it is), one of a record that isn't shown now
+(hidden, or merged into another), or one that says what the record says already. A category rule counts once, however many
+entries it moves.
 """
-import collections
+import collections, json
 
-from . import bidi, crypto, crossmatch, edits, labmap, med_supply, medications, oop, unitchoices, units
+from . import bidi, crypto, crossmatch, edits, export, labmap, med_supply, medications, oop, unitchoices, units
 
 NAMED = 5            # as many as the review names; the rest are counted
 TITLE_MAX = 120      # of a title in the review's line
 # what takes most away first, so a long file's few that hide or merge records are among those named
-ORDER = ("med_hide", "med_stop", "med_again", "med_change", "med_supply", "unit_alias", "unit_apart", "hide", "merge", "same",
+ORDER = ("med_hide", "med_stop", "med_status", "med_again", "med_change", "med_supply", "unit_alias", "unit_apart", "hide", "merge", "same",
          "date", "result_day", edits.RULE, "kind", "not_stay", "rename", "refiled", "mark")
 
 
@@ -63,12 +64,13 @@ def _payments(data):
     return {oop.payment_key(p): p for p in pays or [] if isinstance(p, dict)}
 
 
-def found(db, pid, data):
+def found(db, pid, data, dups=None):
     """{"n": how many, "items": the first NAMED} of data's (an export's data.json, checked) corrections that change records
-    of profile pid, or None. An item: {"do": one of ORDER, "title", "t": its record's day (a medication's: the day it
-    stopped or was started again), "to": what it becomes (a title, a day, a category, another record's title, a unit),
-    "unit": a unit choice's, "n": how many entries a rule moves}."""
-    from . import export, records
+    of profile pid, or None. dups: what the profile has of the file's records (preview.find). An item: {"do": one of ORDER,
+    "title", "t": its record's day (a medication's: the day it stopped or was started again), "to": what it becomes (a
+    title, a day, a category, another record's title, a unit, a status), "unit": a unit choice's, "n": how many entries a
+    rule moves}."""
+    from . import records
     data = crypto.mended(data)
     got = export.check_parts(data)
     if not any(got[k] for k in ("edits", "same", "marks", "refiled", "units", "medEntries", "supply")):
@@ -79,7 +81,7 @@ def found(db, pid, data):
     raw = records.assemble(db, pid, raw=True) or {}
     shown = {e["id"]: e for e in now.get("events") or [] if isinstance(e, dict) and "id" in e}
     here = _Events(raw)
-    out = [*_meds(db, pid, got, here, now), *_units(db, pid, data, got["units"], now),
+    out = [*_meds(db, pid, got, data, raw, now, dups), *_units(db, pid, data, got, now),
            *_edits(db, pid, data, got["edits"], here, raw, now, shown), *_same(db, pid, data, got["same"], raw),
            *_refiled(db, pid, got["refiled"]), *_marks(db, pid, got["marks"], here, raw, shown)]
     if not out:
@@ -88,51 +90,100 @@ def found(db, pid, data):
     return {"n": len(out), "items": [{k: v for k, v in x.items() if v is not None} for x in out[:NAMED]]}
 
 
-def _meds(db, pid, got, here, now):
-    """The changes to medications there are, and their supply settings: found by the name one has, or the one a rename the
-    file brings gives it."""
-    if not got["medEntries"] and not got["supply"]:
+def _to_be(db, pid, sent):
+    """The profile's edits with those of sent (the file's) that'd be added to them, as edits.apply reads them; but for the
+    ones no medication is changed by (another category, a result's day)."""
+    new = export.edits_new(db, pid)
+    rows = [dict(r) for r in edits._rows(db, pid)]
+    top = max((r["id"] for r in rows), default=0)
+    rows += [{"id": top + n, "target_key": crypto.enc(key), "action": action, "other_key": crypto.enc(other) if other else None,
+              "value": edits._enc(value), "at": None, "created_by": None, "username": None}
+             for n, (_, (action, key, other, value, _)) in enumerate(sent, 1) if new(action, key, other, value)]
+    return [r for r in rows if r["action"] not in ("kind", edits.RULE, "result_day")]
+
+
+def _ids(m):
+    return [i for s in m.get("spans") or [] for i in s.get("ids") or []] + [f["id"] for f in m.get("fills") or []]
+
+
+def _laid_out(db, pid, raw, rows, updated):
+    """The records' medications by key (medications.history) with the edits in rows, and the records in updated ({id: (its
+    body, details)}) as they'd be."""
+    kept = [e for e in raw.get("events") or [] if isinstance(e, dict) and e.get("k") not in edits.LAB_KINDS]
+    data = {"events": [{**(updated[e["id"]][0] if e["id"] in updated else e), "id": e["id"], "imp": e.get("imp")} for e in kept],
+            "details": {i: d for e in kept if (i := str(e["id"])) and (
+                d := updated[e["id"]][1] if e["id"] in updated else (raw.get("details") or {}).get(i)) is not None}}
+    return {m["key"]: m for m in medications.history(edits.apply(db, pid, json.loads(json.dumps(data)), rows))}
+
+
+def _meds(db, pid, got, data, raw, now, dups):
+    """The changes to medications, and their supply settings, that reach one here once the export is saved: its own, each
+    kept by a key (export.rekey), and one here already that a new name has reach another. A medication is found by its key
+    as the records will have it: with the corrections the file brings (_to_be), and the records it updates in place
+    (dups: preview.find's), whether those are updated or ticked to leave as they are."""
+    mine, supply = [b for _, b in medications._rows(db, pid) if not b.get("own")], [b for _, b in med_supply._rows(db, pid)]
+    if not (got["medEntries"] or got["supply"] or mine or supply):
         return []
-    meds = {m["key"]: m for m in now.get("medications") or []}
-    names = {**{m["key"]: m["name"] for m in now.get("hiddenMeds") or []}, **{k: m["name"] for k, m in meds.items()}}
-    of = {i: k for k, m in meds.items() for i in [i for s in m.get("spans") or [] for i in s.get("ids") or []] + [f["id"] for f in m.get("fills") or []]}
-    was = dict(names)
-    for _, (action, key, _, value, _) in got["edits"]:
-        if action == "rename":
-            for e in here.found(key, None):
-                if e.get("id") in of:
-                    k = medications.med_key(value["title"])
-                    names.setdefault(k, was[of[e["id"]]])
-                    meds.setdefault(k, meds[of[e["id"]]])
-    out, have = [], {b.get("key") for _, b in medications._rows(db, pid)}
-    for _, b in got["medEntries"]:
-        key = b["key"]
-        if b.get("own") or key in have or key not in names:
-            continue
-        have.add(key)
-        listed = medications.listed(meds[key]) if key in meds else {}
-        ch, again = medications.differs(listed, {k: b[k] for k in medications.FIELDS if k in b}), b.get("again") or []
-        x = {"title": _said(names[key])}
+    rows = _to_be(db, pid, got["edits"])
+    export.rekey(db, pid, data, got, rows)
+    updated = {i: (body, d) for x in (((dups or {}).get("changed") or {}).get("rows") or {}).values() for i, body, d, *_ in x}
+    before = {m["key"]: m for m in medications.with_entries(medications.history(now), [{**r, "hidden": False} for r in medications.listing(db, pid)])[0]}
+    of = {i: k for k, m in before.items() for i in _ids(m)}
+
+    def both(here, sent, field):   # (whether it's new, a row's body): what's here, and what export.restore adds to it
+        have, out = {b.get(field) for b in here}, [(False, b) for b in here]
+        for b in sent:
+            if b[field] not in have:
+                have.add(b[field])
+                out.append((True, b))
+        return out
+    entries = both(mine, [b for _, b in got["medEntries"] if not b.get("own")], "key")
+    left = _laid_out(db, pid, raw, rows, {})
+    then = _laid_out(db, pid, raw, rows, updated) if updated else left
+    where = {i: k for k, m in then.items() for i in _ids(m)}
+    # (as medications.follow has them: with their changes)
+    left = {m["key"]: m for m in medications.with_entries(list(left.values()), [{**b, "own": False, "hidden": False} for _, b in entries])[0]} if updated else left
+
+    def reached(all_, field):   # (a row's body, the keys here of the medications it newly reaches)
+        # a row goes with its medication when an update in place gives that another key (preview.change, medications.follow)
+        to = {n: k for n, (_, b) in enumerate(all_) if (m := left.get(b.get(field))) and (k := where.get(medications._newest(m))) not in (None, m["key"])}
+        moved = {r["id"]: k for r, _, _, k in medications._plan([({"id": n}, b) for n, (_, b) in enumerate(all_)], field, to)}
+        for n, (new, b) in enumerate(all_):
+            key = b.get(field)
+            hits = [of[i] for m in (left.get(key), then.get(moved.get(n, key))) if m for i in _ids(m) if i in of]
+            if before.get(key, {}).get("own"):
+                hits.append(key)
+            for k in dict.fromkeys(hits):
+                if new or k != key:   # (one here: on its own medication already)
+                    yield b, k
+
+    out, seen = [], set()
+
+    def add(do, key, t=None, to=None):
+        if (do, key) not in seen:
+            seen.add((do, key))
+            out.append({"do": do, "title": _said(before[key]["name"]), "t": _time(t), "to": _said(to) or None})
+
+    for b, key in reached(entries, "key"):
+        ch, again = medications.differs(medications.listed(before[key]), {k: b[k] for k in medications.FIELDS if k in b}), b.get("again") or []
         if b.get("hidden"):
-            out.append({"do": "med_hide", **x})
-        elif again and not again[-1].get("to"):
-            out.append({"do": "med_again", **x, "t": _time(again[-1]["from"])})
-        elif again or ch.get("stop") or medications._stopped(ch.get("status") or ""):
-            out.append({"do": "med_stop", **x, "t": _time(again[-1]["to"] if again else ch.get("stop"))})
+            add("med_hide", key)
+        elif again:
+            add("med_stop" if again[-1].get("to") else "med_again", key, again[-1].get("to") or again[-1]["from"])
+        elif ch.get("stop") or medications._stopped(ch.get("status") or ""):
+            said = b.get("status") or ""   # (On hold, Completed: said as that)
+            add(*(("med_stop", key, ch.get("stop")) if medications._planned(said) else ("med_status", key, ch.get("stop"), said)))
         elif ch:
-            out.append({"do": "med_change", **x, "to": _said(ch.get("name")) or None})
-    have = {b.get("med") for _, b in med_supply._rows(db, pid)}
-    for _, b in got["supply"]:
-        if b["med"] in names and b["med"] not in have:
-            have.add(b["med"])
-            out.append({"do": "med_supply", "title": _said(names[b["med"]])})
+            add("med_change", key, to=ch.get("name"))
+    for _, key in reached(both(supply, [b for _, b in got["supply"]], "med"), "med"):
+        add("med_supply", key)
     return out
 
 
-def _units(db, pid, data, sent, now):
+def _units(db, pid, data, got, now):
     """The unit choices that name or join a chart of the profile's: its labs and the file's named with them, as they'll be."""
+    sent, new = got["units"], {}
     kept = unitchoices.chosen(db, pid) if sent else {}
-    new = {}
     for _, (test, unit, code, choice, to) in sent:
         look_up = unitchoices.lookup(test, code, unit)
         if look_up not in kept:
@@ -141,6 +192,11 @@ def _units(db, pid, data, sent, now):
         return []
     mine = [{**s} for s in now.get("labs") or [] if isinstance(s, dict)]
     labs = mine + [{**s} for s in data.get("labs") or [] if isinstance(s, dict)]
+    under = {x[:3]: x[3] for x in got["refiled"]}   # (one the file charts under another test: that test's)
+    for s in labs if under else ():
+        if isinstance(test := units.test_of(s), str) and (to := under.get(labmap.ident({**s, "name": test}))):
+            s.pop(units.ASKED, None)
+            s["name"] = to
     tests, asked = {units.test_of(s) for s in mine if not s.get("watch")}, {}
 
     def choice_of(test, code, unit):

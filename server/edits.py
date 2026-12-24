@@ -712,11 +712,12 @@ def _rd_entry(r, value, hits, found):
             "was": (value or {}).get("was"), "by": r["username"] or (value or {}).get("by"), "at": r["at"]}
 
 
-def apply(db, pid, data):
+def apply(db, pid, data, rows=None):
     """Apply the profile's edits to its assembled records (the page's shape, see records.py) and list them under
     data["edits"]: [{id, action, found, ids (events it changed), value, was, by, at}]. Returns data, unchanged (no
-    "edits" either) when the profile has none, so records nobody corrected are served exactly as imported."""
-    rows = _rows(db, pid)
+    "edits" either) when the profile has none, so records nobody corrected are served exactly as imported. rows: the
+    edits (_rows') as they'd be, with those of an export not saved yet (corrected_here.py)."""
+    rows = _rows(db, pid) if rows is None else rows
     listed = []
     data.pop("edits", None)   # never one an import brought along (an export's data.json)
     data.pop(HIDDEN, None)   # (#1905) nor its hidden keys: only this apply sets them

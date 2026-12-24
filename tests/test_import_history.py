@@ -775,8 +775,9 @@ class History(unittest.TestCase):
 
     TABLES = ("edits", "same_results", "cost_marks", "look_marks", "labmaps", "labmap_changes", "csv_maps", "unit_choices")
 
-    def sent(self, pid, data, c=None, files=None):
-        """An export's data.json uploaded and saved as the page's Save does, what the profile has already left out."""
+    def sent(self, pid, data, c=None, files=None, reviews=None):
+        """An export's data.json uploaded and saved as the page's Save does, what the profile has already left out. reviews:
+        a list its review is added to."""
         c = c or self.ines
         up = self.upload(pid, {"data.json": json.dumps(data).encode(), **(files or {})})
         jid = c.post(f"/api/profiles/{pid}/uploads/{up}/import", json={}, headers=H).json()["id"]
@@ -784,6 +785,8 @@ class History(unittest.TestCase):
         while time.time() < end:
             j = c.get(f"/api/profiles/{pid}/jobs/{jid}").json()
             if j["state"] == "preview":
+                if reviews is not None:
+                    reviews.append(j)
                 self.assertEqual(c.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", json={"keep": []}, headers=H).status_code, 202)
             elif j["state"] in ("done", "failed", "discarded"):
                 self.assertEqual(j["state"], "done", j)
@@ -874,7 +877,9 @@ class History(unittest.TestCase):
         meds, both = self.page("[[0, 1], [2, 3]].map(([n, m]) => undoAsks({label: 'Sanguity export', counts: {}, takes_back: n, takes_back_meds: m}))")
         self.assertIn(" The change to a medication it brought goes too, unless it was changed since.", meds)
         self.assertIn(" The 2 corrections and 3 changes to medications it brought go too, but for any changed since.", both)
-        lines = self.page("""[restoredLine({corrections: 2, medEntries: 2, supply: 1}, false, true, 2), restoredLine({medEntries: 1}, true, false, 1)]""")
+        lines = self.page("""[restoredLine({corrections: 2, medEntries: 2, supply: 1}, false, true, 2), restoredLine({medEntries: 1}, true, false, 1),
+            restoredLine({medEntries: 1}, false, true, 1)]""")
+        self.assertTrue(lines[2].endswith("What this profile has already is left as it is; undoing the import takes back what it put in, unless changed since."), lines[2])
         self.assertTrue(lines[0].endswith("undoing the import keeps them, but for the corrections and the changes to medications, which go with it unless they were changed since."), lines[0])
         self.assertTrue(lines[1].endswith("undoing this import takes it back, unless changed since."), lines[1])
 
@@ -936,6 +941,9 @@ class History(unittest.TestCase):
         got = review(choice(), choice(test="Nowhere"))
         self.assertEqual((got["n"], got["items"][0]), (2, {"do": "unit_alias", "title": "Fictional titer", "unit": "BAU/mL", "to": "AU/mL"}))
         self.assertEqual(review(choice(choice="apart"))["items"][0], {"do": "unit_apart", "title": "Fictional titer", "unit": "BAU/mL", "to": "AU/mL"})
+        old_name = self.review(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {"units": [choice(test="New titer")], "refiled": [
+            {"key": f"f:{u}", "name": "Fictional titer", "unit": u, "as": "New titer"} for u in ("AU/mL", "BAU/mL")]}})["corrects"]
+        self.assertEqual((old_name["n"], old_name["items"][0]), (3, {"do": "unit_alias", "title": "New titer", "unit": "BAU/mL", "to": "AU/mL"}), "under the test the file charts it under")
         with dbm.transaction(self.db):
             self.db.execute(
                 "INSERT INTO unit_choices(profile_id, lookup, value, used, created) VALUES(?, ?, ?, 0, 1)",
@@ -1009,6 +1017,106 @@ class History(unittest.TestCase):
                                 "medEntries": [{"key": "otheramide", "own": False, "hidden": True, "at": 6}]})["corrects"]
         self.assertEqual([x["do"] for x in got["items"]], ["med_hide", "rename"])
 
+    # (what's here, the file's records, its corrections, the key its change is under): each way a change finds its medication
+    MED = staticmethod(lambda title, key="f:m1", day="20": {"id": int(key[-1]), "t": f"2025-04-{day}", "k": "med", "title": title, "sub": "", "key": key})
+    FOUND_BY = {
+        "its key": (["Fictionamide 10 mg tablet"], [], None, "fictionamide"),
+        "an old key": (["Vitamin B12 500 mcg tablet"], ["Vitamin B12 500 mcg tablet"], None, "vitamin b"),
+        "a title that starts with a number": (["Fictionamide 10 mg tablet"], [None, None, "-5 Fictionamide"], None, "-5 fictionamide"),
+        "a rename in the file": (["Fictionamide 10 mg tablet"], [], "Otheramide 5 mg tablet", "otheramide"),
+        "a rename in the file, its name before": (["Fictionamide 10 mg tablet"], [], "Otheramide 5 mg tablet", "fictionamide"),
+        "a record updated in place": (["Fictionamide 10 mg tablet"], ["Otheramide 5 mg tablet"], None, "otheramide"),
+        "a record updated in place, its title before": (["Fictionamide 10 mg tablet"], ["Otheramide 5 mg tablet"], None, "fictionamide"),
+        "a rename and an old key": (["Fictionamide 10 mg tablet"], ["Fictionamide 10 mg tablet"], "Vitamin B12 500 mcg tablet", "vitamin b"),
+        "a record updated in place and an old key": (["Fictionamide 10 mg tablet"], ["Vitamin B12 500 mcg tablet"], None, "vitamin b"),
+        "a record updated in place and a rename": (["Fictionamide 10 mg tablet"], ["Thirdamide 5 mg tablet"], "Otheramide 5 mg tablet", "otheramide"),
+        "a record updated in place, its new title renamed": (["Fictionamide 10 mg tablet"], ["Thirdamide 5 mg tablet"], "Otheramide 5 mg tablet", "thirdamide"),
+        "a rename to one that's here": (["Fictionamide 10 mg tablet", "Otheramide 5 mg tablet"], [], "Otheramide 5 mg tablet", "otheramide"),
+        "a record updated in place to one that's here": (["Fictionamide 10 mg tablet", "Otheramide 5 mg tablet"], ["Otheramide 5 mg tablet"], None, "fictionamide"),
+        "two updated in place, each to the other's": (["Fictionamide 10 mg tablet", "Otheramide 5 mg tablet"], ["Otheramide 5 mg tablet", "Fictionamide 10 mg tablet"], None, "fictionamide")}
+
+    def meds_by_record(self, pid):
+        """What Medications says of each medication record's medication, but for its name; none for one it doesn't list."""
+        data = json.loads(records.served(self.db, pid))
+        supply = {x["med"]: {k: v for k, v in x.items() if k in ("off", "usual_days")} for x in data.get("supply") or []}
+        return {i: {"stop": m.get("stop"), "held": m.get("held"), "again": any(s.get("again") for s in m["spans"]),
+                    "dose": medications.lead(m["spans"])["dose"], "supply": supply.get(m["key"])}
+                for m in data.get("medications") or [] for s in m["spans"] for i in s["ids"]}
+
+    def named_and_changed(self, pid, data):
+        """The review, then the save -> (its lines on medications, {the medication: what it was, what it is} of each that changed)."""
+        names = {i: m["name"] for m in json.loads(records.served(self.db, pid))["medications"] for s in m["spans"] for i in s["ids"]}
+        before, reviews = self.meds_by_record(pid), []
+        self.sent(pid, data, reviews=reviews)
+        after = self.meds_by_record(pid)
+        said = [x for x in (reviews[-1].get("corrects") or {"items": []})["items"] if x["do"].startswith("med_")]
+        return said, {names[i]: (x, after.get(i)) for i, x in before.items() if after.get(i) != x}
+
+    def test_every_medication_the_save_changes_is_named_however_the_change_finds_it(self):
+        again = {"stop": "2025-05-01", "status": "Stopped", "again": [{"from": "2025-06-01", "to": "", "reason": ""}]}
+        changes = [({"med_hide"}, {"hidden": True}, []), ({"med_stop", "med_supply"}, {"stop": "2025-05-01", "status": "Stopped"}, [True]),
+                   ({"med_again"}, again, [])]
+        for way, (here, file, name, key) in self.FOUND_BY.items():
+            for do, change, off in changes if any(file) else changes[:2]:
+                with self.subTest(way, change=sorted(do)):
+                    pid = self.profile()
+                    laid = lambda titles: [self.MED(t, f"f:m{n}", str(20 + n)) for n, t in enumerate(titles, 1) if t]   # noqa: E731
+                    self.sent(pid, {**BASE, "labs": [], "events": [*laid(here), self.MED("Stillamide 5 mg tablet", "f:m9")]})
+                    rename = [{"action": "rename", "key": "f:m1", "value": {"title": name}, "at": 1}] if name else []
+                    data = {**BASE, "events": [EXTRA, *laid(file)], "labs": [], "corrections": {"edits": rename},
+                            "medEntries": [{"key": key, "own": False, **change, "at": 6}],
+                            "supply": [{"med": key, "name": "Fictional", "off": x, "at": 7} for x in off]}
+                    said, changed = self.named_and_changed(pid, data)
+                    self.assertEqual({x["title"] for x in said} & set(changed), set(changed))
+                    self.assertNotIn("Stillamide 5 mg tablet", {x["title"] for x in said})
+                    if do == {"med_again"} and way.startswith(("a record updated", "two updated")):
+                        continue   # (it stays by the old title, and may be named for a record ticked to leave as it is)
+                    self.assertEqual({x["title"] for x in said}, set(changed))
+                    self.assertEqual({x["do"] for x in said}, do if changed else set())
+                    self.assertEqual(not changed, way in ("a rename in the file, its name before", "a record updated in place, its new title renamed"))
+
+    def test_a_change_here_that_a_new_name_has_reach_another_medication_is_named(self):
+        """The person hid Otheramide; the file renames Fictionamide to that name, by a correction or by the record sent again."""
+        for way, file, edits_ in (("a rename", [], [{"action": "rename", "key": "f:m1", "value": {"title": "Otheramide 5 mg tablet"}, "at": 1}]),
+                                  ("a record updated in place", [self.MED("Otheramide 5 mg tablet")], [])):
+            with self.subTest(way):
+                pid = self.profile()
+                me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+                self.sent(pid, {**BASE, "labs": [], "events": [self.MED("Fictionamide 10 mg tablet"), self.MED("Otheramide 5 mg tablet", "f:m2")]})
+                with dbm.transaction(self.db):
+                    medications.set_change(self.db, pid, me, "otheramide", medications.record_listed(self.db, pid, "otheramide"), hidden=True)
+                said, changed = self.named_and_changed(pid, {**BASE, "events": [EXTRA, *file], "labs": [], "corrections": {"edits": [BROUGHT["edits"][0], *edits_]}})
+                self.assertEqual((said, set(changed)), ([{"do": "med_hide", "title": "Fictionamide 10 mg tablet"}], {"Fictionamide 10 mg tablet"}))
+
+    def test_a_rename_the_profile_has_its_own_of_names_no_medication(self):
+        """The person's name stays, so a change under the file's reaches nothing."""
+        pid, ids = self.there_before(own=False)
+        with dbm.transaction(self.db):
+            edits.add(self.db, pid, self.uids["ines"], "rename", ids["f:m1"], title="Thirdamide 5 mg tablet")
+        self.assertEqual(self.named_and_changed(pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {"edits": [BROUGHT["edits"][5]]},
+                                                      "medEntries": [{"key": "otheramide", "own": False, "hidden": True, "at": 6}]}), ([], {}))
+
+    def test_a_medication_of_the_persons_own_thats_here_isnt_counted_as_brought(self):
+        """Its supply settings, which it hasn't here, are: they go with the undo, so the review doesn't say all of it stays."""
+        pid = self.profile()
+        own = {"key": "own:0123456789abcdef", "own": True, "name": "Homeamide", "start": "2025-01-01", "at": 5}
+        data = {**BASE, "labs": [], "events": [EXTRA], "medEntries": [own]}
+        self.assertNotIn("med_changes", self.review(pid, data), "brought, so it stays")
+        self.sent(pid, data)
+        data["supply"] = [{"med": own["key"], "name": "Homeamide", "usual_days": 30, "at": 8}]
+        j = self.review(pid, data)
+        self.assertEqual((j["med_changes"], j["corrects"]["items"]), (2, [{"do": "med_supply", "title": "Homeamide"}]))
+        self.assertEqual(self.sent(pid, data)["takes_back_meds"], 1)
+
+    def test_a_medication_on_hold_or_completed_is_said_as_that(self):
+        pid, _ = self.there_before(own=False)
+        for change, item in (({"status": "Completed"}, {"do": "med_status", "to": "Completed"}),
+                             ({"status": "On hold", "stop": "2025-05-01"}, {"do": "med_status", "to": "On hold", "t": "2025-05-01"}),
+                             ({"status": "Stopped"}, {"do": "med_stop"}), ({"stop": "2025-05-01"}, {"do": "med_stop", "t": "2025-05-01"})):
+            with self.subTest(change):
+                got = self.review(pid, {**BASE, "events": [EXTRA], "labs": [], "medEntries": [{"key": "fictionamide", "own": False, **change, "at": 6}]})
+                self.assertEqual(got["corrects"]["items"], [{**item, "title": "Fictionamide 10 mg tablet"}])
+
     def test_a_rename_to_the_same_title_isnt_named_and_a_stays_new_title_is(self):
         pid = self.profile()
         stay = {**EXTRA, "k": "stay", "title": "Fictional stay", "key": "f:s1", "end": "2025-07-03"}
@@ -1061,12 +1169,12 @@ class History(unittest.TestCase):
         self.assertEqual(one, "1 of the corrections changes a record you have already: moves 3 entries named “Letter” to Chart activity.")
         self.assertTrue(more.endswith("“X-ray of the hand”, and 3 more."), more)
         self.assertEqual((none, unknown), (None, None))
-        said = self.page("correctsLine({n: 8, items: %s})" % json.dumps([
+        said = self.page("correctsLine({n: 10, items: %s})" % json.dumps([
             {"do": "med_hide", "title": "A"}, {"do": "med_stop", "title": "B", "t": "2025-05-01"}, {"do": "med_again", "title": "C", "t": "2025-06-01"},
-            {"do": "med_change", "title": "D"}, {"do": "med_change", "title": "E", "to": "F"}, {"do": "med_supply", "title": "G"},
+            {"do": "med_status", "title": "H", "to": "On hold", "t": "2025-05-01"}, {"do": "med_status", "title": "I", "to": "Completed"}, {"do": "med_change", "title": "D"}, {"do": "med_change", "title": "E", "to": "F"}, {"do": "med_supply", "title": "G"},
             {"do": "unit_alias", "title": "Titer", "unit": "BAU/mL", "to": "AU/mL"}, {"do": "unit_apart", "title": "Titer", "unit": "BAU/mL", "to": "AU/mL"}]))
-        self.assertEqual(said, "8 of the corrections and changes to medications change records you have already: hides the medication “A”; marks the medication “B” stopped on 2025-05-01; "
-                         "marks the medication “C” as taken again from 2025-06-01; changes the medication “D”; renames the medication “E” to “F”; "
+        self.assertEqual(said, "10 of the corrections and changes to medications change records you have already: hides the medication “A”; marks the medication “B” stopped on 2025-05-01; "
+                         "marks the medication “C” as taken again from 2025-06-01; marks the medication “H” as “On hold” on 2025-05-01; marks the medication “I” as “Completed”; changes the medication “D”; renames the medication “E” to “F”; "
                          "changes the supply settings of “G”; charts “Titer” in BAU/mL together with AU/mL, as the same unit; "
                          "keeps “Titer” in BAU/mL on a chart of its own.")
 

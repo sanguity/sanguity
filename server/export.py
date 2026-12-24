@@ -797,12 +797,44 @@ def brings(data):
     return {k: n for k, n in out.items() if n}
 
 
-def med_changes(data):
+def med_changes(db, pid, data):
     """How many of an export's medication entries and supply settings are of medications other than the person's own it
-    brings: those its import's Undo takes back (brought.py)."""
+    brings to profile pid (one there already isn't brought): those its import's Undo takes back (brought.py)."""
     got = check_parts(data)
-    own = {b["key"] for _, b in got["medEntries"] if b.get("own")}
+    own = {b["key"] for _, b in got["medEntries"] if b.get("own")} - {b.get("key") for _, b in medications._rows(db, pid)}
     return sum(b["key"] not in own for _, b in got["medEntries"]) + sum(b["med"] not in own for _, b in got["supply"])
+
+
+def edits_new(db, pid):
+    """Which of an export's corrections restore() adds to profile pid's: a function asked of each in turn (action, key,
+    other, value), False for one of a kind the record has here already, or that the export has twice."""
+    # (#937, #2041) two imports' lab events can share a key, each with its own correction, told apart by what each held:
+    # one here is another record's where they held nothing in common
+    have, sent = collections.defaultdict(list), set()
+    for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):
+        have[(r["target"], r["action"], r["other"])].append(edits._held(_dec(r["value"])))
+
+    def new(action, key, other, value):
+        mark = (edits.target_hash(key), action, edits.target_hash(other) if other else None)
+        held = edits._held(value)
+        same = (mark, None if held is None else frozenset(held))
+        if same in sent or any(not held or not h or held & h for h in have.get(mark, ())):
+            return False
+        sent.add(same)
+        return True
+    return new
+
+
+def rekey(db, pid, data, got, rows=None):
+    """(#1191) An export from before medications were grouped as now: what it keeps by a medication's key (in got, its
+    check_parts), keyed as the medication its records have is now: their titles as corrected (its renames, among the
+    profile's edits by now, or in rows, edits.apply's, before they're saved), as its marks were kept."""
+    marked = got["doses"] or got["reminders"] or got["medEntries"] or got["supply"]
+    old = medications.rekeyed(edits.apply(db, pid, json.loads(json.dumps(data)), rows)) if marked else {}
+    for field, part in (("med", "doses"), ("med", "reminders"), ("key", "medEntries"), ("med", "supply")):
+        for _, body in got[part]:
+            if not body.get("own") and body.get(field) in old:
+                body[field] = old[body[field]]
 
 
 def restore(db, pid, data, photo, written, own=None, owner=None):
@@ -836,24 +868,15 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             idmap.setdefault((kind, x["id"]), rid)
 
     # corrections, by the keys of the records they change
-    # (#937, #2041) two imports' lab events can share a key, each with its own correction, told apart by what each held:
-    # one here is another record's where they held nothing in common
-    have, sent = collections.defaultdict(list), set()
-    for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):
-        have[(r["target"], r["action"], r["other"])].append(edits._held(_dec(r["value"])))
-    events = {}
+    is_new, events = edits_new(db, pid), {}
     for e in data.get("events") or []:
         if isinstance(e, dict):
             events.setdefault(edits.key_of(e), e)
 
     def add_edit(action, key, other, value, at):
-        mark = (edits.target_hash(key), action, edits.target_hash(other) if other else None)
-        held = edits._held(value)
-        same = (mark, None if held is None else frozenset(held))
-        if same in sent or any(not held or not h or held & h for h in have.get(mark, ())):
+        if not is_new(action, key, other, value):
             n["here"] += 1
             return False
-        sent.add(same)
         edits._insert(db, pid, None, action, key, value, other, at or dbm.now())
         n["corrections"] += 1
         return True
@@ -954,14 +977,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             n["photos"] += 1
         if pics:
             db.execute("UPDATE journal SET body=? WHERE id=?", (_enc({**body, "photos": pics}), jid))
-    # (#1191) an export from before medications were grouped as now: what it keeps by a medication's key, keyed as the
-    # medication its records have is now: their titles as corrected (its renames, put back above), as its marks were kept
-    marked = got["doses"] or got["reminders"] or got["medEntries"] or got["supply"]
-    old = medications.rekeyed(edits.apply(db, pid, json.loads(json.dumps(data)))) if marked else {}
-    for field, part in (("med", "doses"), ("med", "reminders"), ("key", "medEntries"), ("med", "supply")):
-        for _, body in got[part]:
-            if not body.get("own") and body.get(field) in old:
-                body[field] = old[body[field]]
+    rekey(db, pid, data, got)   # (its renames are put back above)
     for table, name in (("med_doses", "doses"), ("med_reminders", "reminders")):
         kept = _made(db, table, pid)
         # a line edited keeps its earlier days as one more of its medication, made when it was: here with it

@@ -25,7 +25,7 @@
   const section = el("section", {class: "card", id: "history", hidden: true, "aria-labelledby": "historyTitle"},
     el("h2", {id: "historyTitle", text: "Import history"}),
     el("p", {class: "hint", text: "Everything imported into this profile, newest first. Undoing an import removes the records, " +
-      "files and watch data it brought, a Sanguity export's corrections and changes to medications, and the matches and choices " +
+      "files and watch data it brought, a Sanguity export's corrections and changes to medications unless changed since, and the matches and choices " +
       "made in its review that no later import used. The rest of the profile stays as it is."}),
     el("div", {class: "form inline", id: "historyPick", hidden: true}, el("label", {}, "Profile ", el("select", {id: "historyProfile"}))),
     el("div", {class: "row"}, el("span", {class: "msg", id: "historyMsg", role: "status"})),

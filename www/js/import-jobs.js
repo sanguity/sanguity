@@ -552,7 +552,7 @@
     const list = said.length > 1 ? said.slice(0, -1).join(", ") + " and " + said.at(-1) : said[0];
     const fixes = back ? r.corrections || 0 : 0, n = fixes + (meds || 0), all = RESTORED.reduce((s, [k]) => s + (r[k] > 0 ? r[k] : 0), 0);
     const go = [fixes && (fixes === 1 ? "the correction" : "the corrections"), meds && (meds === 1 ? "the change to a medication" : "the changes to medications")].filter(Boolean);
-    const undo = !n ? "keeps them" : n === all ? `takes ${n === 1 ? "it" : "them"} back, unless changed since`
+    const undo = !n ? "keeps them" : n === all ? (done ? `takes ${n === 1 ? "it" : "them"} back, unless changed since` : "takes back what it put in, unless changed since")
       : `keeps them, but for ${go.join(" and ")}, which ${n === 1 ? "goes with it unless it was" : "go with it unless they were"} changed since`;
     return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, ${n ? "and" : "so"} undoing this import ${undo}.`
       : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import ${undo}.`});
@@ -562,6 +562,7 @@
   const CATEGORY = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
     message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};
   const CORRECTS = {med_hide: (x, it) => `hides the medication ${it}`, med_stop: (x, it) => `marks the medication ${it} stopped${x.t ? ` on ${day(x.t)}` : ""}`,
+    med_status: (x, it) => `marks the medication ${it} as “${x.to}”${x.t ? ` on ${day(x.t)}` : ""}`,
     med_again: (x, it) => `marks the medication ${it} as taken again from ${day(x.t)}`,
     med_change: (x, it) => x.to ? `renames the medication ${it} to “${x.to}”` : `changes the medication ${it}`, med_supply: (x, it) => `changes the supply settings of ${it}`,
     unit_alias: (x, it) => `charts ${it} in ${x.unit} together with ${x.to}, as the same unit`, unit_apart: (x, it) => `keeps ${it} in ${x.unit} on a chart of its own`,

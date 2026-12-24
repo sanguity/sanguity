@@ -531,9 +531,9 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None):
         report["new"] = report["new"] or any(fresh.values())
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
-        if (reach := corrected_here.found(db, pid, data)):   # those that change records the profile has
+        if (reach := corrected_here.found(db, pid, data, dups)):   # those that change records the profile has
             report["corrects"] = reach
-        if (n := export.med_changes(data)):   # how many of them go with the import's Undo
+        if (n := export.med_changes(db, pid, data)):   # how many of them go with the import's Undo
             report["med_changes"] = n
         report["new"] = True
     if people:
