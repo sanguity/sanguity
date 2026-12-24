@@ -23,7 +23,7 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
 
 logged_at and a logged dose's day are the phone's present clock's; one logged in another time zone says its time there in "said"
 too: "Taken · 6:00 PM (8:00 AM Tokyo time)", and counts for the nearest time here (phone_zones.py). before_said: what an open row says
-of one logged elsewhere since the time before it, "You logged one at 6:00 PM (8:00 AM Tokyo time).", or null.
+of one logged elsewhere since the time before it, or after it (then no reminder is brought for the row, though it's open), "You logged one at 6:00 PM (8:00 AM Tokyo time).", or null.
 
 dose: a row's id, or a medication's page's (its "dose", its "yesterday" or one of those "open"), which holds its day; state:
 "taken", "late" or "skipped"; at: "HH:MM" on that day when the person gives a time, never one still to come (400), else it's

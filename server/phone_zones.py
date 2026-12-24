@@ -5,7 +5,7 @@ two are different clocks. read() gives such a dose the day and time its moment h
 of the schedule here that it counts for: the nearest to the moment it was taken. The 8:00 AM of December 11 in Tokyo is 6:00 PM of
 December 10 in New York, and counts for the 8:00 AM of December 10 there, so that of December 11 is still asked for. Today, a
 medication's page, the week's counts, whether a dose is logged today and the reminders all ask match(), so a row and its reminder
-never differ.
+differ in one place alone: no reminder is brought for a time that had passed when a dose elsewhere was taken (after).
 
 One logged in the phone's zone, in one with the same clock at that moment, with no zone or with one this phone doesn't know is
 read and matched as ever (med_log.match). One logged elsewhere for no time of the schedule goes by the rule of a server's
@@ -199,6 +199,15 @@ def match(sched, doses, zone):
         else:
             got[i] = d
     return got, sorted([*other, *twice], key=lambda d: d["t"])
+
+
+def after(doses, at, zone):
+    """The first dose taken elsewhere, of doses, once the time at ("YYYY-MM-DDTHH:MM") had passed here, that counts for another time; None with
+    none. An open row of that time is asked for no more: with 8:00 AM and 2:00 PM, the 8:00 of New York is taken at 1:00 PM in London and
+    counts for 2:00 PM, and a reminder of London's 8:00 would bring the second right after the first. It's the one place where a row
+    and its reminder differ: the row stays open and says that dose (phone_meds._before), and nothing counts as taken."""
+    then = _moment(at, zone)
+    return min((d for d in doses if d.get("stands") not in (None, at) and d["status"] != "skipped" and d["moment"] > then), key=lambda d: d["moment"], default=None)
 
 
 def near(d, days):

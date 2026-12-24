@@ -21,7 +21,8 @@ its last, that one says to open Sanguity too, so an id's words can change: the a
 What has come is no longer among them, but may be shown, or be on its way: a phone can be late. So the answer also says which
 of the last DUE_FOR still stand, as they were told before: each with a dose that isn't logged, and the backup's while the app
 asks for one. Any other the phone takes away. In another time zone a dose has another moment, so one of these may be new to the
-phone: a flight east can pass over the 8:00 it was to remind of.
+phone: a flight east can pass over the 8:00 it was to remind of. None is told for a time that had passed when a dose logged elsewhere
+was taken and counts for another: Today's row stays open and says that dose, the one place where the two differ (phone_zones.after).
 
 A profile, or a line, that can't be read costs only its own reminders, and the answer's notices say so. Which of its reminders
 still stand can't be told then, so the answer has its number in "unsure", and the phone keeps those of that profile's that have come.
@@ -29,7 +30,7 @@ still stand can't be told then, so the answer has its number in "unsure", and th
 import hashlib, hmac, logging, sqlite3
 from datetime import date, datetime, timedelta, timezone
 
-from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_damage, phone_meds, records
+from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_damage, phone_meds, phone_zones, records
 
 MOST = 64
 DAYS_MOST = 400   # so a weekly line has its year
@@ -81,6 +82,7 @@ class _Line:
     """A schedule line that reminds, with its profile's book and its medication as Today (m) and as the records (listed) have it."""
     def __init__(self, pid, b, r, m, listed):
         self.pid, self.b, self.r, self.m, self.listed = pid, b, r, m, listed
+        self.far = [d for d in b.doses.get(m["key"], []) if "moment" in d]
         self.logged = {x[:10] for d in b.doses.get(m["key"], []) for x in (d["t"], d.get("stands")) if x}
 
     def on(self, day):
@@ -88,8 +90,10 @@ class _Line:
         return set() if self.listed.get("held") else set(notify.times_on(self.r, day, self.listed))
 
     def due(self, day):
-        """The moments of its doses on the day that aren't logged."""
-        due = {_moment(day, hm, self.b.dates.zone) for hm in self.on(day) if self._open(day, hm)}
+        """The moments of its doses on the day that aren't logged; none that had passed when a dose was taken in another time zone
+        (phone_zones.after: the one place where Today's row, still open, and its reminder differ)."""
+        zone = self.b.dates.zone
+        due = {_moment(day, hm, zone) for hm in self.on(day) if self._open(day, hm) and not phone_zones.after(self.far, f"{day.isoformat()}T{hm}", zone)}
         pressed = med_reminders.stopped_at(self.listed)   # Stopped taking pressed earlier that day: none after it
         return due if pressed is None else {at for at in due if at <= pressed}
 

@@ -261,10 +261,10 @@ def _logged(b, d, slot=None):
 
 
 def _before(b, far, times, at):
-    """What an open row says of a dose logged in another time zone since the time before it, the last of those, as its reminder names
-    none: "You logged one at 6:00 PM (8:00 AM Tokyo time)."; None with none."""
+    """What an open row says of a dose logged in another time zone: the one after it for which it's reminded of no more (phone_zones.after),
+    else the last since the time before it, as its reminder names none. "You logged one at 6:00 PM (8:00 AM Tokyo time)."; None with none."""
     was = max((x for x in times if x < at), default=_shift(at[:10], -1) + at[10:])
-    d = max((d for d in far if was < d["t"] < at), key=lambda d: d["moment"], default=None)
+    d = phone_zones.after(far, at, b.dates.zone) or max((d for d in far if was < d["t"] < at), key=lambda d: d["moment"], default=None)
     if d is None:
         return None
     day = d["t"][:10]

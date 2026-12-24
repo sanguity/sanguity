@@ -113,7 +113,7 @@ class Flights(Case):
                 ("three quarters, late", ("08:00",), ("2026-12-10T08:10", "Asia/Kathmandu", "late", "08:00"), ("2026-12-10T09:00", "Asia/Kolkata"),
                  ([("08:00", "Taken late · 7:55 AM (8:10 AM Kathmandu time) · 1 tablet")], [], "12-11 08:00", [])),
                 ("twice a day: the evening's is the morning's", ("08:00", "20:00"), ("2026-12-10T20:00", TOKYO, "taken", "20:00"), ("2026-12-10T07:00", NY),
-                 ([("08:00", "Taken · 6:00 AM (8:00 PM Tokyo time) · 1 tablet"), ("20:00", None)], [], "12-10 20:00", ["12-09 20:00"])),
+                 ([("08:00", "Taken · 6:00 AM (8:00 PM Tokyo time) · 1 tablet"), ("20:00", None)], [], "12-10 20:00", [])),
                 ("skipped, long after: by the time it was for", ("08:00",), ("2026-12-11T23:30", TOKYO, "skipped", "08:00"), ("2026-12-11T10:00", NY),
                  ([("08:00", None)], ["Skipped · 9:30 AM (11:30 PM Tokyo time) · 1 tablet · for yesterday's 8:00 AM"], "12-12 08:00", ["12-11 08:00"])),
                 ("taken, long after: by when it was", ("08:00",), ("2026-12-11T23:30", TOKYO, "late", "08:00"), ("2026-12-11T10:00", NY),
@@ -121,7 +121,7 @@ class Flights(Case):
                 ("halfway round: the earlier", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T21:00", "Asia/Bangkok"),
                  ([("08:00", "Taken · 8:00 PM (8:00 AM New York time) · 1 tablet")], [], "12-11 08:00", [])),
                 ("equally near: the one of its own label", ("08:00", "14:00", "20:00"), ("2026-12-10T08:00", LONDON, "taken", "08:00"), ("2026-12-10T12:00", "Asia/Dubai"),
-                 ([("08:00", None), ("14:00", "Taken · 12:00 PM (8:00 AM London time) · 1 tablet"), ("20:00", None)], [], "12-10 20:00", ["12-10 08:00"])),
+                 ([("08:00", None), ("14:00", "Taken · 12:00 PM (8:00 AM London time) · 1 tablet"), ("20:00", None)], [], "12-10 20:00", [])),
                 ("for no time, near one", ("08:00", "18:30"), ("2026-12-11T08:00", TOKYO, "taken", None), ("2026-12-10T21:00", NY),
                  ([("08:00", None), ("18:30", "Taken · 6:00 PM (8:00 AM Tokyo time) · 1 tablet")], [], "12-11 08:00", [])),
                 ("for no time, near none", ("08:00",), ("2026-12-11T08:00", TOKYO, "taken", None), ("2026-12-10T19:00", NY),
@@ -186,6 +186,28 @@ class Flights(Case):
         dose(pid, "2026-12-10T08:00", NY, slot="08:00")
         got, _, coming, _ = self.seen(pid, "2026-12-13T07:00", TOKYO)
         self.assertEqual(coming, "12-14 09:30")
+
+    def test_no_reminder_of_a_time_before_the_dose(self):
+        """A time that had passed when one was taken elsewhere is brought no more, on landing or later; its row stays open and says why, and
+        the times after are brought as ever. One skipped elsewhere takes none away."""
+        for times, status, came, open_, coming in ((("08:00", "14:00"), "taken", [], ["08:00"], "11-26 08:00"), (("08:00", "14:00"), "skipped", ["11-25 08:00"], ["08:00"], "11-26 08:00"),
+                                                   (("08:00", "13:00", "21:30"), "taken", [], ["08:00", "21:30"], "11-25 21:30")):
+            for wall in ("2026-11-25T13:00", "2026-11-25T18:00"):
+                with self.subTest(times=times, status=status, wall=wall):
+                    self.setUp()
+                    pid = simple(times, start="2026-11-01")
+                    dose(pid, "2026-11-25T08:00", NY, status, "08:00")   # 1:00 PM in London
+                    got, _, next_, due = self.seen(pid, wall, LONDON)
+                    self.assertEqual(([r["at"] for r in got["today"] if not r["state"]], next_, [x for x in due if x > "11-25"]), (open_, coming, came))
+                    self.assertEqual(plain(got["today"][0]["before_said"]), "You logged one at 1:00 PM (8:00 AM New York time)." if status == "taken" else None)
+
+    def test_taken_very_late_and_then_an_hours_flight(self):
+        """As it's meant: 8:00 AM taken at 11:00 PM in New York is 10:00 PM in Chicago, nearer to the next morning's, which is silent and says it;
+        the next is 34 hours after the dose."""
+        pid = simple(("08:00",))
+        dose(pid, "2026-12-10T23:00", NY, "late", "08:00")
+        got, _, coming, came = self.seen(pid, "2026-12-11T08:05", "America/Chicago")
+        self.assertEqual((rows(got), coming, came), ([("08:00", "Taken late · yesterday 10:00 PM (11:00 PM New York time) · 1 tablet")], "12-12 08:00", []))
 
     def test_an_open_row_says_the_dose_before_it(self):
         """The reminder names nothing: the row it leads to does, on Today and on yesterday's of its page."""
@@ -399,11 +421,12 @@ class Walk(Case):
                 days = {n: (today + datetime.timedelta(days=n)) for n in range(-8, 9)}
                 by_day = {n: phone_meds._scheduled(b, m, d.isoformat()) for n, d in days.items()}
         self.assertEqual([(r["at"], r["state"]) for r in got["today"]], [(r["at"], r["state"]) for r in by_day[0][0]])
-        # the reminders are the open rows of these days
+        # the reminders are the open rows of these days, but for those that had passed when the last was taken elsewhere
         every = [(phone_reminders._moment(days[n], r["at"], z), r) for n in sorted(days) for r in by_day[n][0]]
         said = {int(datetime.datetime.fromisoformat(r["at"]).timestamp()) for r in told["due"] + told["reminders"] if r["profile"] is not None}
         last = notify._at(days[8], "00:00", z)
-        self.assertEqual({x for x in said if x < last}, {x for x, r in every if not r["state"] and t - phone_reminders.DUE_FOR <= x < last})
+        taken = max((d["moment"] for d in b.doses.get(m["key"], []) if "moment" in d), default=0)
+        self.assertEqual({x for x in said if x < last}, {x for x, r in every if not r["state"] and max(taken, t - phone_reminders.DUE_FOR) <= x < last})
         # none counts for two times, and none is gone
         stand = [r["logged_id"] for _, r in every if r["logged_id"]]
         self.assertEqual(len(stand), len(set(stand)))
