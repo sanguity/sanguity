@@ -1987,6 +1987,26 @@ class InTheRecords(unittest.TestCase):
         profiles.delete_profile(db, pid)
         db.close()
 
+    def test_a_schedule_of_a_medication_with_an_unseen_character_is_exported(self):
+        """A title with a character that doesn't print in its strength (a zero-width space): the export of its schedule can be read back."""
+        from server import clock, export, med_reminders, profiles
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        for title in ("Fictorin pen 3 mL \u200bU100", "Fictorin pen 3 mL U100"):
+            with self.subTest(title=ascii(title)):
+                pid = profiles.create_profile(db, "Unseen character (fictional)", owner_id=uid)
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("a", "2026-10-01", title, instructions="daily", status="Active")), "connection:9", fmt="fhir")
+                key = self.c.get(f"/api/profiles/{pid}/data").json()["medications"][0]["key"]
+                r = self.c.post(f"/api/profiles/{pid}/medications/reminders", headers=H,
+                                json={"med": key, "times": ["08:00"], "days": list(med_reminders.DAYS), "start": clock.today().isoformat()})
+                self.assertEqual(r.status_code, 201, r.text)
+                line = med_reminders.listing(db, pid)[0]
+                self.assertEqual(export._reminder(line)["answered"], line["answered"])
+                self.assertTrue(line["answered"]["taken"][0]["strength"])
+                profiles.delete_profile(db, pid)
+        db.close()
+
     def test_a_line_that_ended_is_changed_with_and_without_a_dose_logged(self):
         """Changed, a line that ended with its strength runs again from today, or from tomorrow with a dose of today's logged:
         the days it ran before keep what it gave, those between none; the days before, a line of their own, offer no Turn on"""

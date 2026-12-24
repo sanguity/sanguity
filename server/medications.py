@@ -540,9 +540,10 @@ STRENGTH_MAX, TAKEN_MAX = 60, 20   # (a strength's characters, the listings take
 
 
 def strength_said(s):
-    """The strength a span's record gives, in one way of writing it ("10mg", "" with none)."""
-    return " ".join(",".join(v if isinstance(v, str) else f"{v:g}" for v in vs) + k
-                    for k, vs in sorted(_strengths(s.get("said") or s["title"]).items()))[:STRENGTH_MAX]
+    """The strength a span's record gives, in one way of writing it ("10mg", "" with none), without the characters that
+    don't print (a title may have one unseen), which an export refuses."""
+    said = " ".join(",".join(v if isinstance(v, str) else f"{v:g}" for v in vs) + k for k, vs in sorted(_strengths(s.get("said") or s["title"]).items()))
+    return "".join(c for c in said if c.isprintable())[:STRENGTH_MAX]
 
 
 def as_known(m, day):
