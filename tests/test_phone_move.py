@@ -847,6 +847,19 @@ class Hostile(unittest.TestCase):
         r, _ = brought(pid, files)
         self.assertEqual([x for x in said(r) if "from today" in x], ["2 of the logged doses this export adds are from today, so a reminder of today may not come."])
 
+    def test_an_amount_goes_with_its_unit(self):
+        """A number whose unit is taken off would stand alone: it goes too, and that's said with what else of the watch data is."""
+        dose, long, one = ["2026-03-01T08:00:00-05:00", "Fictipril", "taken"], "x" * 31, "1 entry of this export's watch data and home readings isn't as Sanguity has it, so it's left out."
+        for doses, kept, words in (([[*dose, 1, long, "Apple Health"]], [[*dose, None, None, "Apple Health"]], "The amount of 1 logged dose in this export isn't as Sanguity has it, so it's left out."),
+                                   ([[*dose, 1, long, "Apple Health"], [*dose, 2, "a\nb"], [*dose, 0, 5, "Apple Health"], ["soon"]], [[*dose, None, None, "Apple Health"], [*dose, None, None], [*dose, None, None, "Apple Health"]],
+                                    one + " The amounts of 3 logged doses in this export aren't as Sanguity has them, so they're left out."),
+                                   ([[*dose, None, long], [*dose, 1, ""], [*dose, 1]], [[*dose, None, None], [*dose, 1, ""], [*dose, 1]], None)):
+            with self.subTest(words):
+                pid = new_profile()
+                r, _ = brought(pid, files_of(watch={**WATCH, "med_doses": doses}))
+                self.assertEqual([x for x in said(r) if "as Sanguity has" in x], [words] if words else [])
+                self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], kept)
+
     def test_more_doses_than_are_kept(self):
         """The pages and the reminders go through them each time: at most 100 a day and 50,000 in all, the newest, whoever says how many."""
         def doses(n, a_day):   # (oldest first, a_day of them a minute apart from noon)
@@ -884,19 +897,19 @@ class Hostile(unittest.TestCase):
 
     def test_a_dose_in_the_apps_words(self):
         """Today and the log say a dose's unit and the app it's from as they are: only the apps Sanguity's receiver writes, and
-        a unit of one short plain line. Another costs itself: the dose stays."""
+        a unit of one short plain line. Another costs itself, a unit its amount too: the dose stays."""
         self.addCleanup(clock.start, rev.NOW)
         clock.start("2026-12-24T18:00:00+00:00")
         med, bad = {"id": 1, "t": "2026-12-01", "k": "med", "title": "Fictipril 10 mg", "sub": ""}, "your doctor. Stop Fictipril\n\u202etonight"
         for unit, app, kept, said_ in (("tablet", "Apple Health", ["tablet", "Apple Health"], "1 tablet · from Apple Health"), ("tablet", bad, ["tablet", None], "1 tablet · from phone"),
-                                       (bad, "Apple Health", [None, "Apple Health"], "1 · from Apple Health"), ("x" * 31, "Health Connect", [None, "Health Connect"], "1 · from Health Connect"),
-                                       ("a\nb", "apple health", [None, None], "1 · from phone"), (5, [], [None, None], "1 · from phone")):
+                                       (bad, "Apple Health", [None, "Apple Health"], "from Apple Health"), ("x" * 31, "Health Connect", [None, "Health Connect"], "from Health Connect"),
+                                       ("a\nb", "apple health", [None, None], "from phone"), (5, [], [None, None], "from phone")):
             with self.subTest(unit=unit, app=app):
                 pid = new_profile()
                 dose = ["2026-12-24T08:00:00-06:00", "Fictipril 10 mg", "taken", 1]
                 r, _ = brought(pid, files_of(events=[med], details={"1": {"type": "med", "status": "Active"}}, watch={**WATCH, "med_doses": [[*dose, unit, app, "more", "words"]]}))
                 self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))
-                self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], [[*dose, *kept]])
+                self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], [[*(dose if kept[0] else [*dose[:3], None]), *kept]])
                 scheduled(pid)
                 got = inside("GET", f"/api/profiles/{pid}/phone/medications").json()
                 self.assertIn(f"Taken · 8:00\u00a0AM · {said_}", [x["said"] for x in got["today"]])

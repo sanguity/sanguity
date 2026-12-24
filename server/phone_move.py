@@ -55,7 +55,7 @@ def read(files, base, data, spent, exported=True):
     data.pop("settings", None)
     if not exported:
         if isinstance(data.get("watch"), dict):
-            data["watch"], left = clean({k: v for k, v in data["watch"].items() if k != "med_doses"})
+            data["watch"], left, _ = clean({k: v for k, v in data["watch"].items() if k != "med_doses"})
             if left:
                 notes.append(_odd(left, "file"))
         if parts := _beside(files, at):
@@ -69,14 +69,16 @@ def read(files, base, data, spent, exported=True):
             notes.append(NO_SETTINGS)
     if (rel := at("watch", "daily.json")) in files:
         try:
-            watch, left, over = _watch_read(files[rel], rel, spent, common.file_size(files[at("data.json")]))
+            watch, left, amounts, over = _watch_read(files[rel], rel, spent, common.file_size(files[at("data.json")]))
         except (ValueError, RecursionError):
             notes.append(NO_WATCH)
         else:
             waves, lost = _recordings(files, at, watch)
             data["watch"] = {**watch, **({"ecg_waves": waves} if waves else {})}
-            if left:
-                notes.append(_odd(left, "export"))
+            if left or amounts:   # (one note of all that isn't right)
+                notes.append(" ".join([_odd(left, "export")] * bool(left) + [
+                    f"The amounts of {amounts:,} logged doses in this export aren't as Sanguity has them, so they're left out." if amounts > 1
+                    else "The amount of 1 logged dose in this export isn't as Sanguity has it, so it's left out."] * bool(amounts)))
             if over:
                 notes.append(f"{over:,} logged {'dose' if over == 1 else 'doses'} of this export {'is' if over == 1 else 'are'} left out: "
                              f"at most {DOSES_A_DAY} a day and {DOSES:,} in all are kept, the newest.")
@@ -132,20 +134,21 @@ def _within(obj):
 
 
 def _watch_read(file, rel, spent, beside):
-    """(the watch data as Sanguity has it, how many entries were left out, and how many logged doses past those kept). beside: the bytes of data.json, which go back
+    """(the watch data as Sanguity has it, how many entries were left out, how many logged doses' amounts, and how many
+    doses past those kept). beside: the bytes of data.json, which go back
     to the app with it."""
     from . import sandbox
     watch = common.load_json(file, rel, spent, **common.finite_json([0]))
     if not isinstance(watch, dict):
         raise ValueError("not watch data")
-    watch, left = clean(watch)
+    watch, left, amounts = clean(watch)
     over = 0
     if watch.get("med_doses"):
         watch["med_doses"], ahead, over = _past(watch["med_doses"])
         left += ahead
     if len(json.dumps(watch)) + beside > sandbox.MAX_RESULT * 0.9:
         raise ValueError("too large")
-    return watch, left, over
+    return watch, left, amounts, over
 
 
 def _recordings(files, at, watch):
@@ -237,10 +240,11 @@ _SAID = {"updated": _maybe(_text), "tz": _maybe(_text), "last_payload": _maybe(_
 
 
 def _dose(d):
-    """A logged dose with only a unit and an app the pages can say as they are, in the app's own words; without either that isn't."""
+    """A logged dose with only a unit and an app the pages can say as they are, in the app's own words; without either that isn't,
+    and with the unit its amount, a number that would say nothing alone."""
     unit, app = (*d[4:6], None, None)[:2]
-    return [*d[:4], *[unit if isinstance(unit, str) and _payments.clean(unit, UNIT + 1) == unit and len(unit) <= UNIT else None,
-                      app if isinstance(app, str) and app in APPS else None][:len(d) - 4]]
+    plain = unit is None or isinstance(unit, str) and _payments.clean(unit, UNIT + 1) == unit and len(unit) <= UNIT
+    return [*d[:3], *[d[3] if plain else None][:len(d) - 3], *[unit if plain else None, app if isinstance(app, str) and app in APPS else None][:max(0, len(d) - 4)]]
 
 
 @functools.cache
@@ -253,8 +257,8 @@ def known_units():
 
 
 def clean(watch):
-    """(watch (an object) with only what a watch summary has, how many entries of it were left out)."""
-    out, left = {}, 0
+    """(watch (an object) with only what a watch summary has, how many entries of it were left out, how many logged doses' amounts)."""
+    out, left, amounts = {}, 0, 0
     for k, v in watch.items():
         if k in ("cycle", "ecg_waves"):   # (neither is ever in an export's: cycle records are taken out as it's added, recordings have a file each)
             continue
@@ -270,7 +274,8 @@ def clean(watch):
             out[k] = [x for x in v if _LISTS[k](x)]
             left += len(v) - len(out[k])
             if k == "med_doses":
-                out[k] = list(map(_dose, out[k]))
+                was, out[k] = out[k], list(map(_dose, out[k]))
+                amounts = sum(a[3:4] != b[3:4] for a, b in zip(was, out[k]))
         elif k == "metrics":
             out[k], seen = [], set()
             for m in v:
@@ -283,7 +288,7 @@ def clean(watch):
                 out[k].append({**m, "pts": pts})
         else:
             out[k] = v
-    return {"metrics": [], "exercise": [], **out}, left
+    return {"metrics": [], "exercise": [], **out}, left, amounts
 
 
 def _past(doses):
