@@ -857,7 +857,7 @@ isn't found, so its date is to be fixed again. Each edit and undo is in the prof
 
 Edits belong to the profile, not to an import: undoing an import, importing the same records again, or rebuilding
 the setup build keeps them, and they apply again to the same events. Those a Sanguity export you uploaded brought go
-when its import is undone, unless you changed them since. They find an event by its source key (see
+when its import is undone, unless you changed them since (an export loaded with `server.manage import` leaves them). They find an event by its source key (see
 [docs/importers.md](docs/importers.md#source-keys)) or, for the setup build's events, which have none, by its kind,
 start time and title. Like the records, they are encrypted at rest. Milestones are on the profile's page
 (#39), so `corrections.json` isn't needed any more.

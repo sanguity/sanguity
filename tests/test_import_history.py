@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, activity, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
                     med_reminders, oop, pdfdoc, profiles as prof, records, rowprint, unitchoices, uploads, watch_store)
+from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -835,6 +836,41 @@ class History(unittest.TestCase):
         j = self.sent(pid, {**BASE, "corrections": BROUGHT})
         self.undo(pid, j["import_id"], self.tomas)
         self.assertEqual(self.corrected(pid), before)
+
+    def test_the_corrections_undo_takes_back_are_counted_for_its_question(self):
+        """On the saved job and its Import history entry; none for an import that brought none."""
+        pid, _ = self.there_before()
+        (base,) = self.history(pid)["imports"]
+        self.assertNotIn("takes_back", base)
+        j = self.sent(pid, {**BASE, "corrections": BROUGHT})
+        e = next(e for e in self.history(pid)["imports"] if e["id"] == j["import_id"])
+        self.assertEqual((j["takes_back"], e["takes_back"]), (j["restored"]["corrections"],) * 2)
+        self.undo(pid, j["import_id"])
+        j = self.sent(pid, {**BASE, "corrections": {"refiled": BROUGHT["refiled"]}})
+        self.assertEqual(j["takes_back"], 1, "a lab re-filed alone")
+
+    def page(self, expr):
+        """expr, with the import card's restoredLine and undoAsks as import-jobs.js has them, a node its text."""
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            js = f.read()
+        cut = lambda a, b: js[js.index(a):js.index(b, js.index(a))]   # noqa: E731
+        return page_js(expr, [], "var node = (t, a) => a.text, EXTRA = [], importCounts = () => 'No records';"
+                       + cut("  const plural = ", "  // a time's day") + cut("  const RESTORED = ", "  // (visit-prep 8) the uploader's own")
+                       + cut("  function undoAsks(e) {", "  /* an import saved or undone"))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: the page's own words, in node; skipped only off CI
+    def test_the_page_says_the_corrections_go_with_the_undo_and_the_rest_stays(self):
+        review, saved, old, alone, none = self.page("""[restoredLine({corrections: 1, journal: 2}, false), restoredLine({corrections: 2, journal: 1}, true, true),
+            restoredLine({corrections: 2, journal: 1}, true, false), restoredLine({corrections: 2}, true, true), restoredLine({journal: 1, prepOwn: 3}, true, true)]""")
+        self.assertTrue(review.endswith("; undoing the import keeps them, but for the correction, which goes with it unless it was changed since."), review)
+        self.assertTrue(saved.endswith("and undoing this import keeps them, but for the corrections, which go with it unless they were changed since."), saved)
+        self.assertTrue(old.endswith("They belong to the profile, so undoing this import keeps them."), old)
+        self.assertTrue(alone.endswith("undoing this import takes them back, unless changed since."), alone)
+        self.assertEqual(none, "Put back from the export: 1 journal entry. They belong to the profile, so undoing this import keeps them.")
+        asks = self.page("[3, 1, undefined].map(n => undoAsks({label: 'Sanguity export', counts: {}, takes_back: n}))")
+        self.assertIn(" The 3 corrections it brought go too, but for any changed since.", asks[0])
+        self.assertIn(" The correction it brought goes too, unless it was changed since.", asks[1])
+        self.assertNotIn("correction", asks[2])
 
     def test_what_the_person_corrected_since_stays(self):
         pid, ids = self.there_before()

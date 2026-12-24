@@ -835,6 +835,8 @@ def _save(db, j):
                 if back is not None:   # (#1097) an export's labs charted under another test, among the records just saved
                     labmap.from_export(db, pid, data)
                     brought.keep(db, pid, iid, was)   # its corrections, so its Undo takes them back
+                    if corrected:   # how many, for its result, Import history and the Undo's question to say so
+                        summary["takes_back"] = restored.get("corrections") or 1   # (labs re-filed aren't counted: one change)
                 # (#920) a medication stopped, a problem resolved, a claim processed: first, so a record's results
                 # updated after it add to what it was (one "before" an event, as update() keeps them)
                 if preview.changes(dups):
@@ -2211,7 +2213,7 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("unread", "unchecked"):   # (#1671) what was chosen and not read
         if summary.get(k):
             out[k] = summary[k]
-    for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
+    for k in ("restores", "restored", "links_dropped", "takes_back"):   # (takes_back: the corrections its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
     if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it

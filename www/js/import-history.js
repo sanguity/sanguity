@@ -25,7 +25,7 @@
   const section = el("section", {class: "card", id: "history", hidden: true, "aria-labelledby": "historyTitle"},
     el("h2", {id: "historyTitle", text: "Import history"}),
     el("p", {class: "hint", text: "Everything imported into this profile, newest first. Undoing an import removes the records, " +
-      "files and watch data it brought, and nothing else."}),
+      "files and watch data it brought. Its question says first what else goes with it; the rest of the profile stays as it is."}),
     el("div", {class: "form inline", id: "historyPick", hidden: true}, el("label", {}, "Profile ", el("select", {id: "historyProfile"}))),
     el("div", {class: "row"}, el("span", {class: "msg", id: "historyMsg", role: "status"})),
     el("ul", {class: "hist", id: "historyList", "aria-label": "Imports"}),

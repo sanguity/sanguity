@@ -543,12 +543,17 @@
     ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]],   // (#1401)
     ["docLinks", ["link between a document and a record", "links between documents and records"]],   // (documents 3b)
     ["docRules", ["document rule", "document rules"]]];   // (documents 4)
-  function restoredLine(r, done) {
+  // the corrections go with the import's Undo, but for any changed since (server/brought.py); back: whether a saved one's
+  // do (its takes_back: none for one saved before that was kept), true in a review
+  function restoredLine(r, done, back = true) {
     const said = RESTORED.filter(([k]) => (r || {})[k] > 0).map(([k, words]) => plural(r[k], words));
     if (!said.length) return null;
     const list = said.length > 1 ? said.slice(0, -1).join(", ") + " and " + said.at(-1) : said[0];
-    return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, so undoing this import keeps them.`
-      : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import keeps them.`});
+    const n = back ? r.corrections || 0 : 0;
+    const undo = !n ? "keeps them" : said.length === 1 ? `takes ${n === 1 ? "it" : "them"} back, unless changed since`
+      : `keeps them, but for the ${n === 1 ? "correction, which goes with it unless it was" : "corrections, which go with it unless they were"} changed since`;
+    return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, ${n ? "and" : "so"} undoing this import ${undo}.`
+      : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import ${undo}.`});
   }
   // (visit-prep 8) the uploader's own Only me questions and notes put back, which only they are told of, and what of
   // them couldn't be read (prepOwnNote): theirs, not the profile's, so said apart from restoredLine's
@@ -1219,7 +1224,7 @@
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
       // (#1670, whats-new 3) what its results flagged, when it brought any
       j.import_id > 0 && (c.results || 0) > 0 ? flaggedLine(pid, j.import_id) : null,
-      restoredLine(j.restored, true),
+      restoredLine(j.restored, true, !!j.takes_back),
       prepLeftLine(j.restored, j.prepMost),
       ...ownLine(j),
       droppedLine(j.links_dropped),
@@ -1239,9 +1244,10 @@
     const labs = c.results > 0 || c.updated > 0, where = labs ? "labs" : importLinks(c)[0][0];
     // (#869: results here updated in place, and nothing else: "Updated 4 lab results.")
     const t = toast(what.length === 1 && (c.updated || c.changed) ? `Updated ${c.updated ? plural(c.updated, ["lab result", "lab results"]) : plural(c.changed, ["record", "records"])}.`
-      : what.length ? `Imported ${most.slice(0, 2).join(", ")}${what.length > 2 ? " and more" : ""}.` : "Imported: nothing new.", {
+      : what.length ? `Imported ${most.slice(0, 2).join(", ")}${what.length > 2 ? " and more" : ""}.`
+      : j.takes_back ? "Imported: corrections put back from the export." : "Imported: nothing new.", {
       actions: [{text: labs ? "Open Labs" : where === "health" ? "Open Body and activity" : "Open the timeline", href: `index.html?profile=${pid}#${where}`},
-        ...(j.import_id != null && what.length ? [{text: "Undo…", onClick: () => undoImport(card, pid, j)}] : [])]});
+        ...(j.import_id != null && (what.length || j.takes_back) ? [{text: "Undo…", onClick: () => undoImport(card, pid, j)}] : [])]});
     if (j.import_id != null) {
       tag(card, "saved", j.import_id);   // which import it saved: undone elsewhere, it says so (told, #513)
       undoable(t, j.import_id);
@@ -1365,7 +1371,8 @@
      asked (#504; #508: the toast's, Type them in's and Import history's): what goes, in one count (importCounts), the
      files uploaded for it only when it was uploaded, and the lab-name matches its review made, as many as undoing it
      would forget now (#500, the server's labmap.forgettable: not those another import has used since); e.cycle: the
-     cycle records it saved, which only the toast of the person who saved them knows (#534) */
+     cycle records it saved, which only the toast of the person who saved them knows (#534); takes_back: the corrections
+     an export's import brought, which go with it (server/brought.py) */
   function undoAsks(e) {
     const n = e.lab_matches || 0, typed = e.origin === "manual", upd = (e.counts || {}).updated || 0;   // (#869: results updated in place)
     const chg = (e.counts || {}).changed || 0;   // (#920: records updated in place)
@@ -1380,6 +1387,8 @@
       (chg ? ` The ${plural(chg, ["record", "records"])} it updated ${chg === 1 ? "gets" : "get"} back what ${chg === 1 ? "it" : "they"} said before.` : "") +
       (!n ? "" : n === 1 ? " The lab-name match made for it is forgotten too: the next import of that name asks about it again."
        : ` The ${n.toLocaleString("en-US")} lab-name matches made for it are forgotten too: the next import of those names asks about them again.`) +
+      (!e.takes_back ? "" : e.takes_back === 1 ? " The correction it brought goes too, unless it was changed since."
+       : ` The ${e.takes_back.toLocaleString("en-US")} corrections it brought go too, but for any changed since.`) +
       (also ? ` The file of a later import had ${also} of these too: they go as well, and importing that file again brings them back.` : "") +
       ` This can't be reversed; you can ${typed ? "type them in" : "import the files"} again.`;
   }
@@ -1427,7 +1436,7 @@
   async function undoImport(card, pid, j) {
     // its cycle records as they are now (#542): none once tracking is turned off or they're deleted
     const now = await call(`profiles/${encodeURIComponent(pid)}/jobs/${j.id}`).then(r => r.ok ? r.json() : null).catch(() => null);
-    const said = await undoAsk(pid, j.import_id, {label: j.label || j.importer, counts: j.counts, upload: j.upload_id ?? null}, now?.cycle);
+    const said = await undoAsk(pid, j.import_id, {label: j.label || j.importer, counts: j.counts, upload: j.upload_id ?? null, takes_back: j.takes_back}, now?.cycle);
     if (!said) return false;
     const line = undoneLine();
     card.replaceChildren(line);

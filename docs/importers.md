@@ -680,11 +680,12 @@ Every import can be undone as a unit, so an importer never needs a clean-up of i
 transaction, the import's records and documents (they cascade from its `imports` row), the upload's raw files unless
 another import still uses them, and its watch data. Each import's `watch` is kept as its own sealed file
 (`<profile>/watch/imports/<import id>.json`) and the merged file is rebuilt from those, so undoing one takes away
-exactly the days and workouts it brought. Anything an importer writes outside its `parse()` result can't be undone:
+exactly the days and workouts it brought. The corrections an uploaded Sanguity export brought go too, but for those
+changed since (`server/brought.py`); the rest of what it put back stays. Anything an importer writes outside its `parse()` result can't be undone:
 don't. Records typed in on the Sources page (`server/routes_manual.py`, origin `manual`) are one import per save, built in
 the same shape as an importer's output and undone the same way, with the uploads that hold their attached files.
 
 | Route | |
 |---|---|
-| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files` (and `not_read`, the upload's files not read, when there are any), `counts`, `range`, `state` (active, undone), `can_undo`, `note`. |
+| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files` (and `not_read`, the upload's files not read, when there are any), `counts`, `range`, `state` (active, undone), `can_undo`, `note`, and `takes_back`, how many corrections an export's import brought, which its undo takes back. |
 | `POST /api/profiles/{pid}/imports/{id}/undo` | Owners and editors. A setup build import is refused (409): the next rebuild would bring it back. A command-line import is undone, but what it replaced can't come back. `?at=` (optional, the entry's `at`): another import with that id is refused (404), as is one undone already (#512; ids are never used again since schema version 37). |

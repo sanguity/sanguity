@@ -163,6 +163,7 @@ def _entry(db, pid, imp):
             "watch": watch_store.has_import(pid, iid), "lab_matches": labmap.forgettable(db, iid),   # (#500)
             "connection": _source(db, imp["connection_id"]), "connection_id": imp["connection_id"],   # (#1309: its row on Portals)
             "changed": summary.get("changed"),
+            **({"takes_back": summary["takes_back"]} if summary.get("takes_back") else {}),   # the corrections it brought (brought.py)
             "state": "active", "can_undo": origin != "build", "note": NOTES.get(origin)}
 
 
