@@ -248,6 +248,33 @@ phone._opened = small"""
             self.assertEqual(self.cleared(first="import contextlib\nfrom server import phone_backup\n"
                                           "phone.copy_before_update = phone.check_install = lambda: None\n" + broken)[:2], (True, rest))
 
+    def test_a_wrong_index_never_costs_a_marker_or_an_imports_watch_data(self):   # which go with the access, or the import, it lacks
+        for sound in (True, False):   # put right first, and with another fault, so that nothing is
+            tmp = folder("lost-")
+            self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+            watch = os.path.join(tmp, "profiles", "1", "watch", "imports", "5.json")
+            os.makedirs(os.path.dirname(watch))
+            with open(watch, "w") as f:
+                f.write('{"metrics": []}')
+            with opened(path(tmp)) as db:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) SELECT id, 1, 'owner' FROM users")
+                db.execute("INSERT INTO news_seen(user_id, profile_id, import_id, at) SELECT id, 1, 5, 0 FROM users")
+                db.execute("INSERT INTO imports(id, profile_id, at, origin, format) VALUES(5, 1, 0, 'upload', 'x')")
+                unmatched(db, "imports_profile")
+                key, other = "sqlite_autoindex_memberships_1", "sqlite_autoindex_latest_seen_1"   # empty, and of the same columns
+                roots = dict(db.execute("SELECT name, rootpage FROM sqlite_master WHERE name IN (?, ?)", (key, other)))
+                db.execute("PRAGMA writable_schema=ON")
+                db.executemany("UPDATE sqlite_master SET rootpage=? WHERE name=?", [(roots[other], key), (roots[key], other)])
+                db.execute("PRAGMA writable_schema=RESET")
+                if not sound:
+                    faulty(db)
+            with opened(path(tmp)) as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM memberships WHERE user_id=1 AND profile_id=1").fetchone())
+            self.assertEqual(start(tmp), {"stopped": None})
+            with self.subTest(sound=sound), opened(path(tmp)) as db:
+                self.assertEqual(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], sound)
+                self.assertEqual((db.execute("SELECT COUNT(*) FROM news_seen").fetchone()[0], os.path.exists(watch)), (1, True))
+
     def test_an_index_that_cant_be_made_again_stops_no_other(self):
         def alike(db):   # two profiles of one uid, which only a wrong index lets in
             db.execute("INSERT INTO profiles(name, created) VALUES('Ben', 0)")

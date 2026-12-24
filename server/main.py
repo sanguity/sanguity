@@ -181,7 +181,7 @@ async def lifespan(app):
             if (moved := settings.migrate_files(db, prof.profile_dir)):
                 print(f"Moved the settings.json of {moved} profile(s) into the database; settings are changed in the app now "
                       "(Settings, and each profile's page), and each file was deleted.", flush=True)
-            if (kept := watch_store.migrate(db)):
+            if sound and (kept := watch_store.migrate(db)):   # (it deletes the files of imports the database lacks)
                 print(f"Kept the imported watch data of {kept} profile(s) as an import that can't be undone.", flush=True)
             if settings.keep_sources_on(db):   # (#1096) once: an install with a registered app or a connection
                 print("Connected sources are experimental and off by default now; this install has a connected-source app "
@@ -235,8 +235,9 @@ async def lifespan(app):
             updater.at_start(db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
             offsite_jobs.recover(db)   # off-site runs a stop interrupted, and the older keys copies need (#156)
             ocr.recover(db)   # a document whose reading a stop interrupted twice: not read again (#1129)
-            with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
-                accounts.end_lost_access(db)
+            if sound:   # (what memberships it lacks would end access nobody lost)
+                with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
+                    accounts.end_lost_access(db)
             demo.on_start(db)   # (#1176) in demo mode, the built-ins and the demo profile (no setup code is made: accounts exist)
             phone.on_start(db)   # in phone mode, the built-in person (so no setup code there either)
             _setup_code(db)

@@ -633,8 +633,9 @@ class Making(Case):
         full.sqlite_errorcode = sqlite3.SQLITE_FULL
         with mock.patch.object(phone_backup, "_rows_fit", side_effect=full):   # weakened: SQLite's own error, with no phone to fill
             self.refused(507, phone_backup.FULL_SAID)
-        for error in (MemoryError(), OSError(errno.EIO, "failed", config.DB_PATH)):   # weakened: a phone's own faults, made up
-            with mock.patch.object(phone_backup, "_rows_fit", side_effect=error), self.assertLogs("sanguity", "ERROR") as heard:
+        for error in (MemoryError(), OSError(errno.EIO, "failed", config.DB_PATH)):
+            fails = mock.patch.object(phone_backup, "_rows_fit", side_effect=error)   # weakened: a phone's own faults, made up
+            with fails, self.assertLogs("sanguity", "ERROR") as heard:
                 self.refused(500, phone_backup.NOT_WHOLE_SAID)
             self.assertNotIn(config.DATA_DIR, str(heard.output))
         create = backup.create   # and a profile made meanwhile, whose files are in the archive but not its row
