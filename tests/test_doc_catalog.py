@@ -901,6 +901,57 @@ class DetailsRoute(unittest.TestCase):
                 db.execute("DELETE FROM edits WHERE profile_id=?", (pid,))
                 records._bump(db, pid)
 
+    def test_spaces_and_line_breaks_are_never_someone_elses_change(self):
+        """However a field was typed (or a title imported), what the page then holds of it can be changed by the same person,
+        and what someone else did change is refused once: sent again with what it holds now, it's saved."""
+        odd = {"note": ["  - from the school\n  - page 2", "\nCopy sent", "Copy  sent \r\n\r\n page 2 \n", "\ufeffCopy", "\tCopy", "\u00a0Copy\u00a0", "   ", "\n \n", "Plain"],
+               "from": ["  Dr.  Lin ", "\ufeffDr. Lin", "Dr.\u00a0Lin", "   ", "Plain"], "kept": [" Blue  folder ", "\ufeffBlue folder", "\u2003Blue folder", "  ", "Plain"]}
+        for k, texts in odd.items():
+            for typed in texts:
+                with self.subTest(field=k, typed=typed):
+                    self.assertEqual(self.put("robin", self.url, {k: "First"}).status_code, 200)
+                    self.assertEqual(self.put("robin", self.url, {k: typed, "was": {k: "First"}}).status_code, 200)
+                    held = self.served_id(self.event_id)["doc"].get(k)
+                    self.assertEqual(self.put("robin", self.url, {k: typed, "was": {k: "First"}}).status_code, 200, "the same words as it holds")
+                    r = self.put("eddie", self.url, {k: "Theirs", "was": {k: "First"}})
+                    self.assertEqual((r.status_code, r.json().get("now")), (409, {k: held}), "someone else's change")
+                    self.assertEqual(self.put("eddie", self.url, {k: "Theirs", "was": {k: r.json()["now"][k]}}).status_code, 200, "sent again")
+                    self.assertEqual(self.put("robin", self.url, {k: typed}).status_code, 200)
+                    self.assertEqual(self.put("robin", self.url, {k: (held or "") + " more", "was": {k: held}}).status_code, 200, "changed by who typed it")
+                    self.assertEqual(self.put("robin", self.url, {k: typed}).status_code, 200)
+                    self.assertEqual(self.put("robin", self.url, {k: "  ", "was": {k: held}}).status_code, 200, "emptied with spaces")
+                    self.assertNotIn(k, self.served_id(self.event_id)["doc"])
+        # a note's own indentation is part of it: someone else's change of that is one
+        self.assertEqual(self.put("robin", self.url, {"note": "  - page 2"}).status_code, 200)
+        self.assertEqual(self.put("eddie", self.url, {"note": "Theirs", "was": {"note": "- page 2"}}).status_code, 409)
+
+    def test_a_legal_kind_changed_as_someone_else_changed_the_kind(self):
+        """The document is no key document any more: the refusal says its Kind too, so the page's Save again sends both."""
+        self.assertEqual(self.put("robin", self.url, {"kind": "key", "keyKind": "poa"}).status_code, 200)
+        self.assertEqual(self.put("eddie", self.url, {"kind": "letter", "was": {"kind": "key"}}).status_code, 200)
+        r = self.put("robin", self.url, {"keyKind": "polst", "was": {"keyKind": "poa"}})
+        self.assertEqual((r.status_code, r.json().get("now")), (409, {"keyKind": None, "kind": "letter"}))
+        self.assertEqual(self.put("robin", self.url, {"kind": "key", "keyKind": "polst", "was": {"kind": "letter", "keyKind": None}}).status_code, 200)
+        doc = self.served_id(self.event_id)["doc"]
+        self.assertEqual((doc["kind"], doc["keyKind"]), ("key", "polst"))
+
+    def test_a_title_however_it_was_imported_can_be_changed(self):
+        titles = [" Discharge  letter", "\nDischarge letter\n", "\ufeffDischarge letter", "\x1cDischarge letter\x85", "\u00a0Discharge letter", "Discharge\nletter", "   ", "D" * 5000]
+        pid = prof.create_profile(db, "Uma (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "titles"), [{"id": i, "t": DAY + "T09:00:00", "k": "letter", "title": t, "key": f"fhir:DocumentReference/t{i}"} for i, t in enumerate(titles, 1)],
+                                             {f"t{i}.pdf": b"%PDF-1.4 title " + str(i).encode() for i in range(1, len(titles) + 1)}))
+        docs = {d["events"][0]: d["doc"] for d in documents.listing(db, pid)["docs"]}
+        self.assertEqual(len(docs), len(titles))
+        js_space = "\t\n\x0b\x0c\r \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff" + "".join(map(chr, range(0x2000, 0x200b)))   # what the page's trim() takes off
+        for eid, doc in docs.items():
+            t = self.served_id(eid, pid)["title"]
+            with self.subTest(title=t[:30]):
+                url = f"/api/profiles/{pid}/documents/{doc}/details"
+                self.assertEqual(self.put("robin", url, {"title": "   ", "was": {"title": t.strip(js_space) or None}}).status_code, 400, "a title of only spaces: refused in words, not as someone's change")
+                r = self.put("robin", url, {"title": "Letter", "was": {"title": t.strip(js_space) or None}})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(self.put("robin", url, {"title": "Discharge", "was": {"title": "Another"}}).status_code, 409)
+
     def test_title_and_date_are_corrections(self):
         r = self.put("robin", self.url, {"title": "Letter from Dr. Lin", "date": "2026-10-26"})
         self.assertEqual(r.status_code, 200, r.text)
