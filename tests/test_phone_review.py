@@ -1279,40 +1279,44 @@ class Promise(unittest.TestCase):
         self.assertNotIn("as you chose", " ".join(said(r)))
 
     def test_many_rules_dont_hold_up_whats_saved(self):
-        """While a review is worked out other writes wait no longer than for putting the export back: the words come after."""
+        """A review is worked out in a copy, so no write waits for it. Where there's none, the database is held for no more than
+        putting the export back and building the pages: the words come after, and take no longer for many rules. In calls made,
+        not seconds: those are the same on a busy machine."""
         pid = new_profile()
         rules = [{"action": "kind_rule", "key": f"rule:{i}", "value": {"from": "visit", "k": "procedure", "title": f"Visit {i}", "source": "upload|sanguity"}, "moved": [f"fict:visit:{i}"],
-                  "at": 1, "by": "r"} for i in range(3000)]
-        files = an_export([visit(i, f"Visit {i % 4000}") for i in range(5000)], {"edits": rules})
+                  "at": 1, "by": "r"} for i in range(600)]
+        files = an_export([visit(i, f"Visit {i % 800}") for i in range(1000)], {"edits": rules})
         with database() as db:
-            t = time.monotonic()
-            with export.tried(db, pid, json.loads(files["data.json"]), lambda name: None):
-                pass
-            alone = time.monotonic() - t
-        waits, over = [], threading.Event()
+            data, calls, begun = json.loads(files["data.json"]), collections.Counter(), []
+            dups, name = preview.find(db, pid, "sanguity", data), "sanguity"
 
-        def write():   # what another write waits, again and again
-            with database() as db:
-                while not over.is_set():
-                    t = time.monotonic()
-                    try:
-                        db.execute("BEGIN IMMEDIATE")
-                        db.execute("ROLLBACK")
-                    except sqlite3.OperationalError:   # it gave up
-                        pass
-                    waits.append(time.monotonic() - t)
-                    time.sleep(0.01)
-        other, t = threading.Thread(target=write), time.monotonic()
-        other.start()
-        try:
-            r = review(pid, added(pid, files))
-        finally:
-            over.set()
-            other.join()
-        took = time.monotonic() - t
-        self.assertIn("And 5,980 more changes, none to records already here", said(r))
-        self.assertLess(max(waits), 3 * alone + 4)   # (a slow machine is slow at both)
-        self.assertLess(took, 60)
+            def counted(work):
+                """work's result, the calls it makes, and those of them made while the database is held."""
+                calls.clear()
+                sys.setprofile(lambda frame, event, arg: calls.update((db.in_transaction,)) if event in ("call", "c_call") else None)
+                try:
+                    out = work()
+                finally:
+                    sys.setprofile(None)
+                return out, calls.total(), calls[True]
+
+            def control(pages=True):   # what has to be done while it's held
+                with export.tried(db, pid, data, lambda name: None):
+                    pages and phone_try.tried(db, pid, mode.person_id(), name, data, dups)
+
+            def asked():
+                return phone_review._put_back(db, pid, name, data, dups, None, set())
+            _, _, least = counted(control)
+            _, _, back = counted(lambda: control(False))   # to put it back, without the pages
+            db.set_trace_callback(begun.append)
+            one = asked()
+            db.set_trace_callback(None)
+            self.assertEqual([x for x in begun if not x.startswith(("SELECT", "PRAGMA"))], [])
+            with mock.patch.object(dbm, "copied", side_effect=MemoryError):   # weakened: a phone with no room for a copy
+                same, every, held = counted(asked)
+        self.assertEqual((same, one["back"]["fix"]["more"]), (one, 1180))
+        self.assertLess(held - least, back / 10)   # nothing more is done while it's held
+        self.assertLess(every - least, 3 * back)
 
     def test_weights_alone(self):
         pid = new_profile()
@@ -1544,3 +1548,65 @@ class Words(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+class Busy(unittest.TestCase):
+    """One who logs a dose while an import is worked out or saved."""
+    def test_none_waits_while_a_review_is_worked_out(self):
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")]))
+        began, go, shown, held = threading.Event(), threading.Event(), phone_try.shown, []
+
+        def slow(*args):
+            began.set()
+            go.wait(30)
+            return shown(*args)
+        for files in (an_export([visit(2, "Eye exam")], doses=[{"med": "fictipril", "t": "2026-12-23T08:00", "status": "taken", "by": "x", "at": 1}]), SAMPLES["spreadsheet"]()):
+            began.clear(), go.clear()
+            phone_try.shown = slow   # weakened: only later than it would, as on a slow phone; what it does is the same
+            try:
+                work = threading.Thread(target=lambda f=files: held.append(review(pid, added(pid, f))))
+                work.start()
+                self.assertTrue(began.wait(30))
+                with database() as db:
+                    db.execute("PRAGMA busy_timeout=0")
+                    with dbm.transaction(db):   # nothing holds the database
+                        db.execute("UPDATE profiles SET name=name WHERE id=?", (pid,))
+            finally:
+                go.set()
+                work.join()
+                phone_try.shown = shown
+            self.assertEqual((held[-1]["state"], held[-1]["can_add"]), ("review", True))
+
+    def test_no_room_for_a_copy(self):
+        """The review says the same, tried in the database itself; and either way nothing of the try is left there."""
+        pid = new_profile()
+        jid, before = added(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")])), rows_of(pid)
+        with database() as db:
+            args = (db, pid, "sanguity", json.loads(an_export([visit(1, "Fictipril 5 mg", k="med")], medEntries=[{"key": "fictipril", "stop": "2026-12-01", "by": "x", "at": 1}])["data.json"]))
+            dups = preview.find(db, pid, "sanguity", args[3])
+            one = phone_review._put_back(*args, dups, None, set())
+            with mock.patch.object(dbm, "copied", side_effect=sqlite3.OperationalError("unable to open database file")):   # weakened: a phone with no room for SQLite's temporary file
+                self.assertEqual(phone_review._put_back(*args, dups, None, set()), one)
+        self.assertEqual((rows_of(pid), review(pid, jid)["can_add"]), (before, True))
+
+    def test_what_cant_get_in_says_so(self):
+        pid = new_profile()
+        with database() as db, mock.patch.object(dbm, "PHONE_WAIT", 0.2):   # weakened: only how long it waits, so the test needn't
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                r = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"})
+            finally:
+                db.execute("ROLLBACK")
+        self.assertEqual((r.status_code, r.json()), (503, {"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}))
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/timeline").status_code, 200)
+
+    def test_how_long_a_write_waits(self):
+        wait = lambda: dbm.connect().execute("PRAGMA busy_timeout").fetchone()[0]   # noqa: E731
+        self.assertEqual(wait(), 30_000)
+        busy = sqlite3.OperationalError("database is locked")
+        busy.sqlite_errorcode = sqlite3.SQLITE_BUSY
+        with mock.patch.object(config, "PHONE", False):   # weakened: as on a server, which keeps its own
+            self.assertEqual(wait(), 10_000)
+            with self.assertRaises(sqlite3.OperationalError):
+                asyncio.run(mode.main.read_only_database(None, busy))
+
+

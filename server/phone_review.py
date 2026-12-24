@@ -519,21 +519,21 @@ def _put_back(db, pid, name, data, dups, own, names):
     here, in words, each of it; "until": the time doses are put back until; "cant": why none of the file can be saved, or
     None}. own: jobs._own_shown's; names: the files read. Raises jobs.Failed for what can't be shown (phone_try.py), and never
     a ValueError: jobs._explain would show its text."""
-    owner = _owner(db, pid)
-    uid = owner["id"] if owner else phone.person_id(db)
     groups, unread = own or (None, False)
     back = {"fix": {"said": [], "more": 0, "more_here": 0}, "adds": {}, "left": {"own": "all"} if unread else {}, "here": 0} \
         if own or export.brings(data) else None
     out = {"back": back, "meds": [], "until": f"{settings.local_now(db, uid):%Y-%m-%dT%H:%M}", "cant": None}
-    shown = json.loads(records.served(db, pid) or b"{}")   # (kept with the records)
+    whole = groups or export.brings(data)
+    if not whole and not (preview.adds_anything(preview.trim(data, dups)) or preview.changes(dups) or preview.updates(dups)):
+        return out
     try:
-        if groups or export.brings(data):
-            return _found(db, pid, uid, name, data, dups, groups, names, out, shown)
-        if preview.adds_anything(preview.trim(data, dups)) or preview.changes(dups) or preview.updates(dups):
+        with phone_try.aside(db) as db:
+            shown = json.loads(records.served(db, pid) or b"{}")   # (kept with the records)
+            if whole:
+                return _found(db, pid, uid, name, data, dups, groups, names, out, shown)
             with export.undone(db):
                 after = phone_try.tried(db, pid, uid, name, data, dups)
             return _with_meds(out, _Meds(), shown, after)
-        return out
     except _REFUSALS as e:
         return {**out, "cant": line(str(e), 1000)}
     except phone_try.Unshown:
@@ -549,9 +549,11 @@ def _with_meds(out, meds, shown, after):
 
 
 def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
-    """_put_back's. Nothing else can write while it's tried, so only what's gone after that is fetched then, and it's all
-    put in words once it's undone."""
+    """_put_back's. Only what's gone after it's tried is fetched then, and it's all put in words once it's undone: where the
+    database is the app's own (phone_try.aside), nothing else can write meanwhile."""
     rec, had = _Records(db, pid, data, shown), []
+    owner = _owner(db, pid)
+    uid = owner["id"] if owner else phone.person_id(db)
     last, preps = {t: db.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in _CHANGES + _KEPT_BY}, last_prep(db)
     refiled = labmap.refiled_as(db, pid)
 

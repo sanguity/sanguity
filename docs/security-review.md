@@ -2518,6 +2518,9 @@ plain on purpose (`AtRest`).
   with the review as it is, and saves nothing. So a second tap never saves what a first one had read again. It's looked at once
   more when the import's turn to be saved comes (`jobs._save_agreed`).
 - **A body's JSON:** NaN, a number past any float's and more than 32 levels are a 400 for every route (`main._json_kept`).
+- **While an import is saved** other writes wait, on a phone for up to 30 seconds (`db.PHONE_WAIT`): it's one transaction,
+  and its pages are built from what it wrote before that's kept. One that still can't get in answers 503 with
+  `"busy": true` and a sentence, and can be asked again.
 - **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
   reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health
   export can't be read or has no cycle records, and that file then keeps what it held, or give a photo back with its details

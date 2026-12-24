@@ -1797,15 +1797,37 @@ def forget_access(db):
         db.asked, db.asked_admin = None, None
 
 
+WAIT, PHONE_WAIT = 10, 30   # seconds a write waits for another's. On a phone one import may take that long to save, and there's no one to ask again
+
+
 def connect():
     # autocommit (explicit BEGIN where needed). One connection per request, but FastAPI may run a request's
     # dependencies and handler on different worker threads, so the same-thread check is off.
-    db = sqlite3.connect(config.DB_PATH, timeout=10, isolation_level=None, check_same_thread=False, factory=Connection)
+    wait = PHONE_WAIT if config.PHONE else WAIT
+    db = sqlite3.connect(config.DB_PATH, timeout=wait, isolation_level=None, check_same_thread=False, factory=Connection)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA busy_timeout=10000")
+    db.execute(f"PRAGMA busy_timeout={int(wait * 1000)}")
     db.execute("PRAGMA secure_delete=ON")   # (#1546) what's freed is zeroed: a deleted or re-labelled row leaves no plain bytes
     return db
+
+
+def copied(db):
+    """A connection to a copy of db's database as it is now, which goes as it's closed: SQLite's own temporary one, in memory
+    up to COPY_KEPT and past that in a file without a name, its values sealed as they are. db's writers wait for none of it."""
+    copy = sqlite3.connect("", isolation_level=None, check_same_thread=False, factory=Connection)
+    try:
+        copy.row_factory = sqlite3.Row
+        copy.execute(f"PRAGMA cache_size=-{COPY_KEPT >> 10}")
+        db.backup(copy)
+        copy.execute("PRAGMA foreign_keys=ON")
+    except BaseException:
+        copy.close()
+        raise
+    return copy
+
+
+COPY_KEPT = 64 << 20
 
 
 def init():

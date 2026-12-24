@@ -403,7 +403,10 @@ async def too_large(request: Request, exc: OverflowError):
 @app.exception_handler(sqlite3.OperationalError)
 async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     """(#1176) The demo's second wall: its connections are query_only (get_db), so a write the route table let through
-    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. Anything else is a bug."""
+    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. (Phone mode) One that couldn't get in
+    while an import is saved can be asked again, and says so. Anything else is a bug."""
+    if config.PHONE and getattr(exc, "sqlite_errorcode", 0) & 0xff == sqlite3.SQLITE_BUSY:
+        return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
     if not (config.DEMO and "attempt to write a readonly database" in str(exc)):
         raise exc
     log.error("demo: a write reached the database: %s %s", request.method,
