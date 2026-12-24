@@ -216,7 +216,7 @@ def suggestions(db, pid, uid):
                     "from": why, **more, **({"field": field} if field else {})})
     allergies = problems.allergies(data)[0]
     for a in allergies:
-        add("allergies", allergy_line(a), "records")
+        add("allergies", allergy_line(a), "records", called=a["name"])   # (offered: its lines whatever else is said of it)
     for words, _ in [] if allergies else problems.none_known(data):
         add("allergies", words, "records")
     lab = blood_from_labs(data, today)
@@ -247,14 +247,18 @@ def suggestions(db, pid, uid):
 
 def offered(card, found):
     """The suggestions found less those on the card (added from it, or in its words), each marked "new" when the card
-    was saved without it; and the keys of the card's lines added from a suggestion not found now. -> (offered, gone)"""
+    was saved without it; and the keys of the card's lines added from a suggestion not found now: not an allergy's while
+    the records have one the line names, though they say more or less of it now ("Penicillin (Hives), moderate" once
+    it's suggested with its criticality too). -> (offered, gone)"""
     taken, words = set(card["detailsFrom"].values()), set()
     for i, s in card["sections"].items():
         taken.update(x["from"] for x in s["lines"] if x["from"])
         words.update((i, x["text"].lower()) for x in s["lines"])
     words.update((f"details.{k}", v.lower()) for k, v in card["details"].items() if v)
     seen, keys = set(card["seen"]), {f["key"] for f in found}
-    out = [{**f, "new": bool(card["saved"]) and f["key"] not in seen} for f in found
+    named = [re.compile(re.escape(f["called"]) + r"\s*(?:$|[(,:])", re.I) for f in found if f.get("called")]   # (never "Penicillin V" or "Penicillin-x" for "Penicillin")
+    keys.update(x["from"] for x in card["sections"].get("allergies", {"lines": []})["lines"] if x["from"] and any(n.match(x["text"]) for n in named))
+    out = [{**{k: v for k, v in f.items() if k != "called"}, "new": bool(card["saved"]) and f["key"] not in seen} for f in found
            if f["key"] not in taken and (f"details.{f['field']}" if "field" in f else f["section"], f["text"].lower()) not in words
            and not ("note" in f and (f["section"], f["text"].rsplit(" (listed ", 1)[0].lower()) in words)]
     return out, sorted(k for k in taken if k not in keys)

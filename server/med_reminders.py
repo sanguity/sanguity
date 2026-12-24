@@ -416,6 +416,8 @@ def stopped_on(r, med):
     - an end planned then, when it comes as planned, or later; also where its record then says Completed (medications'
       FINISHED) with that end or a later one. A record that says Stopped isn't that: it reads the same whether it came
       before the planned end or after;
+    - a stop whose record gives its day, one before the line begins, of a strength not taken then, whenever it arrives (a
+      record that says it stopped and not when may be of a stop since);
     - a record gone, as what is left was known.
     A listing with a later one still taken hasn't ended anything yet, nor has one with a later record of its strength.
     One record that said stopped, then active, then stopped again, with nothing pressed between, can't be told from one
@@ -424,13 +426,15 @@ def stopped_on(r, med):
     ended, known = (med or {}).get("ended"), r.get("answered")
     if not ended or not known:
         return ended or None
-    return min((s["day"] for s in med.get("ended_by") or [{"day": ended, "record": ended}] if _news(s, known)), default=None)
+    return min((s["day"] for s in med.get("ended_by") or [{"day": ended, "record": ended}] if _news(s, known, r.get("from"))), default=None)
 
 
-def _news(s, known):
-    """Whether a listing's stop (one of medications._stops()) isn't in what a line keeps (stopped_on)."""
+def _news(s, known, begins):
+    """Whether a listing's stop (one of medications._stops()) isn't in what a line that begins that day keeps (stopped_on)."""
     later, taken = s["record"] > known["latest"], [t for t in known["taken"] if t["strength"] == s.get("strength")]
     if s.get("end") and any(t["end"] and (t["end"] == s["end"] or not later and t["end"] < s["end"]) for t in taken):
+        return False
+    if not taken and begins and s.get("dated") and s["day"] < begins:
         return False
     return later or any(s["record"] > (t["stopped"] or "") for t in taken)
 
@@ -655,7 +659,7 @@ def feed_events(db, pid, full, today):
             a, b = zones.get(r["tz"], (y0, y1))
             zones[r["tz"]] = (min(a, y0), max(b, y1))
         spans = m.get("spans") or []
-        dose = bidi.strip(calendar._CONTROL.sub("", str((medications.lead(spans).get("dose") if spans else "") or "")))
+        dose = bidi.strip(calendar._CONTROL.sub("", medications.directions(spans, today.isoformat()) if spans else ""))
         at_times = {}
         for at, x in zip(r["times"], r["amounts"]):
             at_times.setdefault(at, []).append(said(x))

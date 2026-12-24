@@ -35,6 +35,16 @@ def run(form, steps):
                    f" send = () => fire(BODY.querySelector('form'), 'submit'), type = (t, v) => {{ input(t).value = v; fire(input(t), 'input'); }}; {form}; {body} return [out, SENT]; }})()", FILES, PAGE)
 
 
+class StartedAgain(unittest.TestCase):
+    def test_a_medication_taken_again_isnt_said_to_be_stopped(self):
+        """Its entry's or change's status is of the time before: said while it's stopped, not once it's started again."""
+        got = page_js("""(() => { mrCurrent = m => m.spans.at(-1).open; const was = {from: "2026-11-01", to: "2026-11-20", stopped: true}, now = {from: "2026-12-15", open: true, again: true, ts: 1};
+          const ch = {name: "Fictarin", dose: "1 daily", status: "Stopped", stop: "2026-11-20"};
+          return [{own: ch}, {change: ch, listed: {spans: [was]}}].map(x => [[was], [was, now], [was, now, {...now, from: "2026-12-20", again: false}], [was, {...now, from: "2999-01-01"}]].map(spans => { const b = new N("div"); b.append(...medMineSection({key: "k", name: "Fictarin", spans, ...x}));
+            return [b.textContent.includes("Status"), b.textContent.includes("1 daily")]; })); })()""", FILES, PAGE + "var drawerFacts = kv => el('p', {text: kv.map(x => x.join(' ')).join('; ')}), mrCurrent, mrStarted = m => m.spans.at(-1).open && !m.spans.at(-1).from.startsWith('2999'), medLead = m => m.spans.at(-1), medDoses = m => [];")
+        self.assertEqual(got, [[[True, True], [False, True], [False, True], [True, True]]] * 2, "stopped; again; listed since; to start again")
+
+
 class Refused(unittest.TestCase):
     def said_at(self, got, field, words):
         self.assertEqual(got, {"said": words, "under": True, "field": field, "invalid": "true", "described": True, "sight": True, "last": False})

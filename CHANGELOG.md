@@ -963,6 +963,13 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - C-CDA documents: a medicine with two schedules from the same day (insulin in the morning and at bedtime) keeps both,
   and two tests of one name with the same value at the same time (glucose in blood and in urine) are both kept. The
   same lab value measured twice in one day is two results, from CareSpace and MyChart exports too.
+- A medicine one source lists twice from the same day, with different directions, has each listed on the visit summary,
+  the emergency card's suggestions, share links and Medications, with a sentence that the records don't say whether one
+  replaced the other. Only one was listed.
+- A reminder no longer ends because of a course of another strength that was over before the reminder begins, such as
+  one in a second hospital's file.
+- A course of another strength, completed on its end date, no longer takes a medicine still listed as active off your
+  current medications when both have the same directions.
 - Weights and temperatures are read by their unit: a CareSpace temperature in Celsius is no longer charted as
   Fahrenheit, nor a weight in "kgs" or ounces as pounds. A weight in a unit Sanguity doesn't know is left out, and the
   notes say so.
@@ -1119,7 +1126,7 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - A lab's panel: "Inside own range" no longer counts a result given only as above or below a number that may be in or out of its range, and says how many there are; "Latest inside its range" says "None for certain" where only such results could be.
 - A draw with one result, outside its range, is "The one result from the … draw", not "1 of 1 results".
 - Labs, Compare: the table, readouts and chart say "over 100%" or "under 0%" for a result just past its limit, not 100% or 0%, as the line above them does.
-- Importing a file again adds no second copy of a urine, stool or fluid result added before those had charts of their own, also once that test was matched to another; and a new result with the same time and value as one of another specimen is added, not left out.
+- Importing a file again adds no second copy of a urine, stool or fluid result added before those had charts of their own, also once that test was matched to another (but one whose name alone doesn't say it, a plain "Creatinine" with a urine code, is added once more on its own chart: undo its import first, as the upgrade notes say); and a new result with the same time and value as one of another specimen is added, not left out.
 - A request, health link, sign-in answer or uploaded file nested too deeply is refused in words. JSON sent to the
   server is held to the same size at every address; photos and uploads keep their own limits.
 - A request with NaN or Infinity where another value belongs is refused as any wrong value is. Settings: a value of
@@ -1139,6 +1146,15 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   to undo that merge first (#589).
 - Uploading files: an import's review checks a file's fields more closely, and names one it can't read (#2105).
 - Import history: Undo of an import works in more cases, and says when it can't help (#2105).
+- A medication started again after a stop: a share link says when it was stopped and started again, not its first day alone,
+  and its page here no longer lists its status as Stopped.
+- Medications → Today and the Overview: a medication whose schedule gives no dose today (one taken only on Mondays, on
+  the other days; one that starts later) says "Not today", and one whose schedule is paused "Paused". Both used to say
+  "Any time" with Mark taken, as one with no schedule does.
+- Medications' list says from when a schedule line counts when it hasn't begun, and until when one with an end does: on
+  the day a schedule was changed, the old times and the new ones read as if both were to be taken every day.
+- Emergency card: a line added from an allergy no longer says "Not in the records now" once the allergy is suggested in
+  fuller words, with its criticality or what another record says, as after an update from 0.3.7.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that

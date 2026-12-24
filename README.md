@@ -315,7 +315,8 @@ you upgrade, or the ports are no longer published afterwards and those addresses
 needs (`server/db.py`): every schema step not yet applied runs in order, each in a transaction. Other changes a
 release makes to stored data (such as records moving into the database, below) happen the same way. There is no
 separate migrate command. Going back to an older version isn't supported, and one (0.3.0 and later) that finds a newer database stops, writing nothing, saying so; 0.2.x doesn't check. Restore the backup you took before
-upgrading instead. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changes and anything to do when
+upgrading instead, with the older version: set `SANGUITY_VERSION` in `.env` back to it and run `docker compose pull` first,
+or the newer version upgrades the restored data again. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changes and anything to do when
 upgrading to it. CI checks every change by upgrading the previous release's data with it.
 
 **A release install:** back up, then pick the new version and start it (if `.env` sets `SANGUITY_VERSION`, change it

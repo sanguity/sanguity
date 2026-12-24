@@ -225,7 +225,7 @@ function openMedication(m) {
   drawer.dataset.med = m.key;   // (medShown)
   const find = medFind(m);
   body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find),
-    ...present(medBeside(m).length || medLater(m) ? el("p", {class: "hint", text: medLater(m) ? MED_LATER : MED_SEVERAL}) : null));
+    ...present(medNote(m) ? el("p", {class: "hint", text: medNote(m)}) : null));
   // its key facts, as every record's (#406): those the finding doesn't say
   body.append(...present(drawerFacts([["Why it stopped", m.stop && medLead(m)?.reason || ""], ["RxNorm", (m.rxnorm || []).join(", ")]], "facts")));
   body.append(...medMineSection(m));   // your own entry, or your change beside the records', and Edit (medmine.js, #1092)
@@ -336,8 +336,8 @@ const mrOf = m => mrAll(m).filter(r => !r.paused);
    strength ("still"), or an end after that day ("until") */
 const medRuns = (s, day = zToday()) => !!s.open || (s.until ? s.until > day : !!s.still);
 const mrCurrent = m => m.spans.some(s => medRuns(s));
-/* the listing a medication is known by, its name that one's title (server/medications.lead), and those of another strength
-   current beside it (beside) */
+/* the listing a medication is known by, its name that one's title (server/medications.lead), and those of another strength,
+   or listed together with one, current beside it (beside) */
 const medLead = m => m.spans.find(s => s.lead) || m.spans.at(-1);
 const medBeside = m => m.spans.filter(s => s !== medLead(m) && !s.twin && medRuns(s));
 /* the first day Stopped taking can be given: each strength taken now had begun (server/medications.mark_stopped) */
@@ -347,6 +347,13 @@ const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zTod
 const MED_SEVERAL = "The records list more than one strength and don't say whether one replaced another.";
 const MED_LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other.";   // (LATER there; unsure: only once the other's end has come)
 const medLater = m => !!m.later && m.ended <= zToday() && mrCurrent(m) && !medBeside(m).length;
+const MED_DIRECTIONS = "The records list more than one set of directions and don't say whether one replaced another.";
+const MED_BOTH = "The records list more than one strength and more than one set of directions, and don't say whether one replaced another.";
+/* which of the four is said of a medication, or null (server/medications.unsure) */
+function medNote(m) {
+  const on = [medLead(m), ...medBeside(m)], n = new Set(on.map(s => s?.together || s)).size;   // (n: the strengths)
+  return on.length < 2 ? medLater(m) ? MED_LATER : null : n === on.length ? MED_SEVERAL : n > 1 || m.later && m.ended <= zToday() ? MED_BOTH : MED_DIRECTIONS;
+}
 const medSeen = s => s.seen || s.from;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
@@ -365,6 +372,7 @@ function mrStoppedOn(r, m) {
   if (!m.ended || !known) return m.ended || null;
   return (m.ended_by || [{day: m.ended, record: m.ended}]).filter(s => {
     const later = s.record > known.latest, taken = known.taken.filter(t => t.strength === s.strength);
+    if (!taken.length && r.from && s.dated && s.day < r.from) return false;
     return !(s.end && taken.some(t => t.end && (t.end === s.end || !later && t.end < s.end))) && (later || taken.some(t => s.record > (t.stopped || "")));
   }).map(s => s.day).sort()[0] || null;
 }
@@ -419,6 +427,15 @@ function mrDoses(m, day, lines = mrOf(m)) {
   return lines.filter(r => !r.asneeded && r.days.includes(k) && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day))
     .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i], ...(r.tz ? {tz: r.tz} : {})})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
+}
+/* what Today says of a current medication whose schedule (its lines not ended by then) gives no dose that day: "Paused" when
+   all of it is, else "Not today" (other days of the week, or it starts later); "" ("Any time") with no such line, or while
+   one in another time zone gives a dose of the day before or after, which can be due by the person's own clock */
+function mrIdle(m, day) {
+  const lines = mrAll(m).filter(r => !(mrEnds(r, m) && mrEnds(r, m).day < day)), on = lines.filter(r => !r.paused);
+  const beside = n => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  if ([-1, 1].some(n => mrDoses(m, beside(n), on).some(s => zoneElse(s.tz)))) return "";
+  return on.length ? "Not today" : lines.length ? "Paused" : "";
 }
 /* its As needed line that day, or null */
 const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;

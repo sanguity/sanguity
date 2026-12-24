@@ -453,6 +453,52 @@ class ShareLinks(unittest.TestCase):
                     db.close()
                 self.assertEqual(self.meds_on(pid, -50), [("Laterol 5 mg tablet", *want)])
 
+    def test_the_time_between_a_stop_and_started_again_is_said(self):
+        """One stopped and started again: from its first day, and the days between when it wasn't taken, on a link of now and
+        on one that ends after them; not on one that ends before, nor for one started again the day it stopped or the next."""
+        for what, again, want in (("a gap", [-15], [(-34, -15)]), ("two", [-25, -10], [(-34, -25), (-20, -10)]), ("the same day", [-34], None), ("the next", [-33], None)):
+            pid = self.listings(f"Started again, {what} (fictional)", (-90, "Laterol 5 mg tablet", "One daily", "Active", None))
+            db = dbm.connect()
+            try:
+                with dbm.transaction(db):
+                    medications._save(db, pid, {"id": self.uid["robin"], "username": "robin"}, {"key": "laterol", "stop": D(-34), "status": "Stopped",
+                        "again": [{"from": D(a), "to": D(-20) if len(again) > 1 and a == again[0] else "", "reason": ""} for a in again]})
+                records.forget(pid)
+            finally:
+                db.close()
+            want = want and [{"stopped": D(a), "again": D(b)} for a, b in want]
+            with self.subTest(what):
+                m, = self.view(self.make(pid=pid, sections=["medications"])[0]).json()["medications"]
+                self.assertEqual((m["since"], m["until"], m.get("gaps")), (D(-90), None, want))
+                self.assertEqual(self.meds_on(pid, -5, "gaps"), [("Laterol 5 mg tablet", want, D(-90), None, m["status"])])
+                self.assertEqual(self.meds_on(pid, -50, "gaps"), [("Laterol 5 mg tablet", None, D(-90), None, "Active")], "a link of before: nothing of it said")
+
+    def test_a_stop_day_nobody_gave_isnt_said(self):
+        """Started again from a stop with no day of its own: the day it was started again alone; and nothing where the records list it
+        again by themselves, or a stored end is no day."""
+        row = lambda n, status, end=None: (n, "Laterol 5 mg tablet", "One daily", status, end)   # noqa: E731
+        for what, rows, change, want in (
+                ("on hold, no day", [row(-90, "Active")], {"status": "On hold"}, [{"again": D(-15)}]),
+                ("the records' stop, no day", [row(-90, "Stopped")], {}, [{"again": D(-15)}]),
+                ("the records' stop, its day", [row(-90, "Stopped", -40)], {}, [{"stopped": D(-40), "again": D(-15)}]),
+                ("listed again by the records", [row(-90, "Stopped", -40), row(-15, "Active")], None, None)):
+            pid = self.listings(f"No day given, {what} (fictional)", *rows)
+            db = dbm.connect()
+            try:
+                with dbm.transaction(db):
+                    if change is not None:
+                        medications._save(db, pid, {"id": self.uid["robin"], "username": "robin"},
+                                          {"key": "laterol", **change, "again": [{"from": D(-15), "to": "", "reason": ""}]})
+                records.forget(pid)
+            finally:
+                db.close()
+            with self.subTest(what):
+                m, = self.view(self.make(pid=pid, sections=["medications"])[0]).json()["medications"]
+                self.assertEqual((m["since"], m.get("gaps")), (D(-90), want))
+        bad = {"events": [{"id": n, "t": t, "k": "med", "title": "Laterol 5 mg tablet", "sub": ""} for n, t in ((1, "2026-01-05"), (2, D(-20)))],
+               "details": {"1": {"status": "Stopped", "end": "2026-02-30"}, "2": {"status": "Active"}}, "labs": [], "costs": []}
+        self.assertEqual(self.view(self.make(pid=self.records_of("No such day (fictional)", bad), sections=["medications"])[0]).status_code, 200)
+
     def test_what_was_typed_for_one_strength_stays_on_it_on_an_earlier_day(self):
         rows = ((-200, "Changedol 10 mg tablet", "One daily", "Active", None), (-100, "Changedol 20 mg tablet", "Two daily", "Stopped", -20))
         ten, twenty = ("Changedol 10 mg tablet", None, "One daily", D(-200), None, "Active"), ("Changedol 20 mg tablet", None, "Two daily", D(-100), None, "")
@@ -724,7 +770,7 @@ class ShareLinks(unittest.TestCase):
                    "sub": ["the clinician and clinic", "where it was", "how many nights", "reason for admission", "admission type"]},
         "procedures": {"t": ["the date"], "kind": ["the kind"], "title": ["the title"]},
         "medications": {"name": ["the name"], "strength": ["its strength"], "status": ["status"], "instructions": ["the instructions"],
-                        "since": ["started"], "until": ["stopped"]},
+                        "since": ["started"], "until": ["stopped"], "gaps": ["started", "stopped"], "gaps.stopped": ["stopped"], "gaps.again": ["started"]},
         "results": {"label": ["the profile's name for it"], "renamed": ["the profile's name for it"], "name": ["its reports' name"], "panel": ["panel"], "unit": ["unit"],
                     "results": ["how many there are"], "results.t": ["date"], "results.value": ["value"],
                     "results.v": ["a trend line"], "results.range": ["reference range"], "results.lo": ["reference range"],
@@ -1526,6 +1572,16 @@ class PageOrder(unittest.TestCase):
         self.assertEqual(got[4:], [["false", False], ["true", True], ["false", False], ["true", True]], "shut; opened and shut by its button; opened by its chip")
         css = read("www", "css", "share.css")
         self.assertIn("@media screen{.share-fold:not(.open){display:none}}", css, "on paper the claims are always there")
+
+    def test_a_medication_started_again_says_when_it_wasnt_taken(self):
+        from pagejs import DOM_PAGE, page_html, page_js
+        row = {"name": "Fictarin 1 mg", "status": "", "instructions": "Daily", "since": "2026-11-01", "until": None}
+        got = page_js(f"""[{{}}, {{gaps: [{{stopped: "2026-11-20", again: "2026-12-15"}}]}}, {{gaps: [{{again: "2026-12-15"}}]}}, {{gaps: [{{stopped: "2026-11-20", again: "2999-12-15"}}]}}].map(x => {{ const box = new N("div"); box.append(SH_DRAW.medications([{{...{json.dumps(row)}, ...x}}]));
+          return [...box.querySelectorAll("tbody td, tbody th")].map(c => c.textContent.replaceAll("\u00a0", " ")); }})""",
+                      ["util.js", "util-app.js", "dates.js", "ranges.js", "chartkit.js", "units.js", "lab-ledger.js", "share.js"],
+                      DOM_PAGE + page_html("share.html") + """document.fonts = {addEventListener() {}}; history.replaceState = () => {}; location.hash = ""; var scrollY = 0, getComputedStyle = () => ({}), fetch = async () => ({ok: false, status: 404, json: async () => ({})});""")
+        self.assertEqual(got, [["Fictarin 1 mg", "Daily", "Nov 1, 2026", "—"], *(["Fictarin 1 mg", "Daily", "Nov 1, 2026; " + x, "—"] for x in (
+            "stopped Nov 20, 2026, started again Dec 15, 2026", "started again Dec 15, 2026", "stopped Nov 20, 2026, starts again Dec 15, 2999"))])
 
 
 # share-links.js's globals at load, and el() as a plain tree, for its #1679 note
