@@ -10,7 +10,8 @@ The export is a folder (often zipped, sometimes inside a folder of its own) laid
 Lab results become one hidden `labitem` per panel and day under a `lab` day event, and a chart series for each test,
 named as lab-aliases.json names it where it knows the test and as the export does where it doesn't (#851: those were
 left in the drawer alone), a value that isn't a number among its text results. The C-CDA's narrative tables give visits (future ones become `upcoming`), medications,
-problems and vitals, its entries allergies, vaccines and family history, and any other section is named as left out;
+problems and vitals, its entries allergies, vaccines and family history, and any other section is named as left out; a
+medication without a date is named as left out too;
 weights go to `clinicWeights`. build.py reads a CareSpace export through this module, with
 the clinic's name and tag from sources.json (parse's org= and tag=).
 
@@ -332,6 +333,7 @@ def parse(files, org=None, tag=None):
             add(iso(d), "visit", title, " · ".join(x for x in [r.get("Performer"), org] if x),
                 {"type": "visit", "where": where, "who": r.get("Performer", ""), "dx": dx, "procs": procs, "src": org,
                  "note": CHART_NOTE if title == "Chart review" else ""}, key=key)
+        undated = []
         for r in _table(ccd, "MEDICATIONS"):
             if ccda._in_error(r.get("Status")):
                 continue
@@ -340,6 +342,10 @@ def parse(files, org=None, tag=None):
                 add(iso(d), "med", r.get("Medications", "Medication"), " · ".join(x for x in [r.get("Instructions"), r.get("Status")] if x),
                     {"type": "med", "instructions": r.get("Instructions"), "status": r.get("Status"), "src": org},
                     key=hkey("med", d, r.get("Medications"), r.get("Instructions"), r.get("Status")))
+            elif (name := r.get("Medications") or r.get("Instructions")) and not says_a_date(r.get("Date")):   # (one not on the calendar is said by the parse's own warning)
+                undated.append(name)
+        if undated:
+            warnings.append(ccda.undated_said(ccd_rel, undated))
         doc, coded = ccda.Doc(ccd_rel, ccd), ccda._Out()   # allergies, vaccines and family history: where they have entries
         doc.org = doc.src = org
         for read in (ccda._allergies, ccda._immunizations, ccda._family):

@@ -805,5 +805,7 @@
    ]
   ]
  },
- "warnings": []
+ "warnings": [
+  "carespace_ccd_full.xml: left out Fictional undated cream: it has no start date. Add it under Medications, with the date it was started, to keep it."
+ ]
 }

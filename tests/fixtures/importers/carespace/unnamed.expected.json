@@ -485,6 +485,7 @@
   ]
  },
  "warnings": [
-  "The export doesn't name the clinic, so its records are labelled \"CareSpace clinic\". Rename the source to the clinic's name."
+  "The export doesn't name the clinic, so its records are labelled \"CareSpace clinic\". Rename the source to the clinic's name.",
+  "carespace_ccd.xml: left out Fictional undated cream: it has no start date. Add it under Medications, with the date it was started, to keep it."
  ]
 }
