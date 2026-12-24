@@ -283,11 +283,32 @@ class Rules(unittest.TestCase):
             for n in range(14)]} for i in ecard.IDS}})
         v = emergency.view(card, "Robin")
         want = {("letter", "page"): "f99b94ed9ab5a258bdbc707bc55dda1c0d1786bb038134e546215a9da3123955",
-                ("letter", "wallet"): "eebbf496691967643b0206bf2f52a4276454800121b4480d2f2dcaf75c7c81d3",
+                ("letter", "wallet"): "f82e39089e40f6855c3890f0c0f29f6c9b085a9d1812f7447b4e5b6445d5d0f4",   # (owner OK pending)
                 ("a4", "page"): "46d3f84a71c4f758da8f79c2a9b48e815cec7e1806d6cac73dcf17256df6a576",
-                ("a4", "wallet"): "6d8c0bbd44519e698058611bf4409b2e253081bbc04389a5783c29c5401a0ab7"}
+                ("a4", "wallet"): "ab12000835b1ca143868f8f988272efbb4d8026c492fe6e3d6d421e053267731"}   # (owner OK pending)
         for (paper, form), h in want.items():
             self.assertEqual(hashlib.sha256(emergency.render_pdf(v, paper, form)).hexdigest(), h, (paper, form))
+
+    def test_a_crowded_wallet_card_keeps_the_allergies(self):
+        """More than the wallet card holds in its smallest type: care team, documents and insurance give way first, then the
+        longest of the rest, allergies and alerts last, each saying how many more. A line no longer than "and 1 more" stays."""
+        def drawn(qr=None, **secs):
+            v = emergency.view(ecard.check({"sections": {i: {"lines": x} for i, x in secs.items()}, "qr": {"on": bool(qr)}}), "Robin")
+            return [r[5] for r in self._drawn(emergency.render_pdf(v, "letter", "wallet", qr))]
+        many = lambda word, n: [f"{word} {k}, some words more" for k in range(n)]   # noqa: E731
+        shown = lambda texts, word: len([t for t in texts if t.startswith(word + " ")])   # noqa: E731
+        rest = {"blood": ["O positive"], "contacts": ["Sam Example 555 0100", "Kim Example 555 0101"]}
+        texts = drawn(allergies=many("Allergy", 25), medications=many("Medication", 24), conditions=many("Condition", 18), careteam=many("Doctor", 10),
+                      insurance=many("Plan", 3), documents=many("Document", 4), **rest)
+        self.assertEqual([shown(texts, w) for w in ("Allergy", "O", "Sam", "Kim", "Doctor", "Plan", "Document")], [25, 1, 1, 1, 1, 1, 1])
+        left = 24 - shown(texts, "Medication"), 18 - shown(texts, "Condition"), 9, 2, 3
+        self.assertEqual([t for t in texts if t.startswith("and ")], [f"and {n} more: see the full-page card" for n in left])
+        # more allergies than it holds beside a QR code: said how many, and the blood type isn't given up for nothing
+        texts = drawn(["1" * 21] * 21, alerts=many("Alert", 14), allergies=many("Allergy", 40), medications=many("Medication", 10), **rest)
+        n = shown(texts, "Allergy")
+        self.assertTrue(25 < n < 40, n)
+        self.assertIn(f"and {40 - n} more: see the full-page card", texts)
+        self.assertIn("O positive", texts)
 
     def test_headings_and_lines_kept_together_at_a_fold(self):   # #1174
         """Cards whose sections land at each place by a wallet card's folds and a full page's end (every count of lines
