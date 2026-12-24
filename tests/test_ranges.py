@@ -2092,6 +2092,16 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertEqual(got, [["1 of 3 (33%); 2 may be in or out of their range", "30"], ["None can be placed; 1 may be in or out of its range", None],
                                ["1 of 1 (100%)", "30"], ["None has a range", None]])
 
+    def test_a_key_labs_change_is_said_as_everywhere_else(self):
+        """Key labs said "+0.4", "\u00b10" where Labs, the other tiles and Compare say "\u2191 0.4", "no change"."""
+        got = page_js("""(() => { useDates("UTC", "mdy"); const t = n => Date.parse("2026-12-10T08:00:00Z") + n * 864e5, out = [];
+          labPosStrip = () => null; ckSpark = () => ({querySelector: () => null});
+          for (const v of [5.2, 4, 4.4]) { const s = {name: "Potassium", unit: "mmol/L", pts: [4.4, v].map((x, i) => Object.assign([null, x, 3.5, 5.1, "", x.toFixed(1)], {ts: t(i)}))};
+            SERIES = [s]; const find = x => !x || typeof x !== "object" ? [] : [...(x.a?.class === "delta" ? [said(x)] : []), ...(x.k || []).flatMap(find)];
+            out.push(...find(labTile(s, t(0), t(1)))); }
+          return out; })()""", SAY_FILES, SAY_PAGE)
+        self.assertEqual(got, [w + "\u00a0since Dec 10" for w in ("\u2191 0.8", "\u2193 0.4", "no change")])
+
     def test_the_range_column_is_named_one_way(self):
         """A share link's column was "Within its range", which reads as a finding, over results outside theirs."""
         for n in ("overview.js", "latest.js", "compare.js", "share.js"):

@@ -52,8 +52,6 @@ function labTrendWords(pts, six = false) {
   return v.length > 1 ? `trend ${six ? "over" : "in"} ${span}: from ${fmtNum(v[0][1])} to ${fmtNum(v.at(-1)[1])}, ${nResults(v.length)}`
     : v.length ? `one result in ${span}` : `no figures in ${span}`;
 }
-/* a change in labChgWords' words as a signed figure, as the ledger's Change column says it: "+0.4", "−15", "±0" */
-const labChgSigned = w => w === "no change" ? "\u00b10" : w.replace(/^↑ /, "+").replace(/^↓ /, "\u2212");
 
 /* ---- a ledger row's cells for a lab's result `last` in its series s, against the result before it, prev (null for
    none): -> {pos, posWords, posBare, posFigures, trendWords, val, orig, spark, chg, sure}
@@ -68,9 +66,7 @@ const labChgSigned = w => w === "no change" ? "\u00b10" : w.replace(/^↑ /, "+"
      dot in a band says nothing about a trend);
    - chg: the change since prev as ↑ / ↓ or "no change", in the words Latest says it (labChgWords, below, #1201),
      never from a value given as "<5" or ">90" (#718: "<5" then 6 was "↑ 1"): "change not worked out", as the lab
-     panel says it (labSure), and sure false; null without prev. Never ▲ / ▼, a result's own flags (#623). signed: the
-     same change as a signed figure ("+0.4", "−15", "±0", labChgSigned), the ledger's Change column's; null where chg
-     isn't a figure */
+     panel says it (labSure), and sure false; null without prev. Never ▲ / ▼, a result's own flags (#623) */
 function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false} = {}) {
   const st = statusOf(last), end = upTo ?? last.ts, sure = !prev || labSure(prev) && labSure(last);
   const recent = s.pts.filter(p => p.ts >= (from ?? end - 182 * DAY) && p.ts <= end);
@@ -81,7 +77,6 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
     orig: ucOrig(s, last) ? el("span", {class: "orig", text: "Reported " + ucOrig(s, last)}) : null,
     spark: labSpark(s, recent.filter(p => Number.isFinite(p[1])).length < 3 ? [] : recent, {flags}),
     chg: !prev ? null : sure ? labChgWords(prev, last) : "change not worked\u00a0out", sure,
-    signed: prev && sure ? labChgSigned(labChgWords(prev, last)) : null,
   };
 }
 

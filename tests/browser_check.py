@@ -41443,18 +41443,16 @@ def main():
             check("With a 60-character milestone chosen, at 320, 360 and 412 px, as usual and with text at 200%, on Labs, Body and activity and the "
                   "Timeline (#658): the page no wider than the screen, the period's pill's caret on it, the pill named by the whole period", not bad658, bad658)
             # …and the Overview's tiles (#623): the weight's change since the first milestone, the watch's against the 4
-            # weeks before, as ↑ or ↓ and its size, or "no change"; none ▲ / ▼ or a sign. Key labs' rows say theirs as the
-            # ledger's Change column does, a signed figure ("+0.4", "−15", "±0"), in words for a screen reader (↑ / ↓ or
-            # "no change"); never ▲ / ▼, a result's own flags
+            # weeks before, as ↑ or ↓ and its size, or "no change"; none ▲ / ▼ or a sign. Key labs' rows say theirs the
+            # same way; never ▲ / ▼, a result's own flags
             open_tab("overview")
             settle(300)
             ov623 = js("[...document.querySelectorAll('#view-overview .tile:not(.lab-row) .delta')].map(d => d.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean)")
-            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].filter(d => d.querySelector('.sgn')).map(d => [d.querySelector('.sgn').textContent, d.querySelector('.vh').textContent])")
+            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].map(d => d.firstChild?.textContent || '').filter(t => t && t !== 'change not worked\u00a0out')")   # (owner OK pending)
             check("…and the Overview's tiles say a change with ↑ or ↓, or “no change”, never ▲ / ▼, a result's own flags (#623)",
                   any(re.match(r"^(↑ \d|↓ \d|no change)", t) for t in ov623) and not any(re.search(r"[▲▼±]|^[+−-]", t) for t in ov623), ov623)
-            check("…and Key labs' rows a signed figure, said as ↑ or ↓ or “no change” in words, never ▲ / ▼ (#623)",
-                  bool(lab623) and all(re.fullmatch(r"[+−]\d[\d.,]*|±0", g) and re.fullmatch(r"[↑↓] \d[\d.,]*|no change", w)
-                                       and (g == "±0") == (w == "no change") and (g[0] == "+") == (w[:1] == "↑") for g, w in lab623), lab623)
+            check("…and Key labs' rows ↑ or ↓ and a figure, or “no change”, never a sign or ▲ / ▼ (#623)",   # (owner OK pending)
+                  bool(lab623) and all(re.fullmatch(r"[↑↓] \d[\d.,]*|no change", w) for w in lab623), lab623)   # (owner OK pending)
             # ---- #621: a lab chart's header on a phone, at 360 and 412 px, light and dark, every lab of the demo charted:
             # Chart | Table and ✕ together at the end of the name's line (or, a name too long to share it, together under it,
             # the name one line, #615); the unit, counts and a 24 px "?" in one muted line under it; Latest last, one line;
@@ -54190,9 +54188,9 @@ def main():
                 bad825 = []
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(500)
-                # (its change as the ledger shows it, signed, and as a screen reader hears it, in words: #1316)
+                # (its change as shown, and as a screen reader hears it: #1316)
                 ov825 = js("""[Object.fromEntries([...document.querySelectorAll('#view-overview .tile:not(.home-tile)')].map(t => [t.querySelector('.lbl > span').textContent,
-                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta > .sgn[aria-hidden="true"]')?.textContent ?? null,
+                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta').firstChild?.textContent ?? null,
                    [...t.querySelector('.delta').childNodes].filter(c => !c.matches?.('[aria-hidden="true"]')).map(c => c.textContent).join('')]])),
                   Object.fromEntries([...document.querySelectorAll('#ovOut .ov-row')].map(r => [r.querySelector('.n').textContent, [r.querySelector('.v').textContent.trim(), r.querySelector('.r').textContent]]))]""")
                 if {k: v for k, v in ov825[0].items() if k in M752.LATEST_TILES} != M752.LATEST_TILES:

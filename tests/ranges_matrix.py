@@ -797,7 +797,7 @@ def copies(imp, today=None, cases=None):
 # High, its change from the result before it, never "no change" from its own copy) and its list of what's outside its
 # range; Labs' chart (one mark at that time, a ▲, never under a dot) and its table (one row); the heatmap (one cell,
 # counted once); and the drawer (each import's lab day flags its row). LATEST: as COPIES; LATEST_JUDGED each result's
-# [flag, low, high] on Labs; LATEST_TILES the tile's [flag, value, change as a signed figure, and in words for a screen reader (#1316)]; LATEST_OUT the Overview's list's [value
+# [flag, low, high] on Labs; LATEST_TILES the tile's [flag, value, change, and as a screen reader hears it (#1316)]; LATEST_OUT the Overview's list's [value
 # with its flag, range]; LATEST_DAYS each import's lab day of the latest, (import, days back): its rows' labs and flags
 LATEST = {
     ("Potassium", "mmol/L"): {1: [(200 - 10 * i, v, 3.5, 5.1, "", f"{v:.1f}") for i in range(19) for v in [round(3.8 + i % 5 * .2, 1)]]
@@ -808,7 +808,7 @@ LATEST = {
 }
 LATEST_LABS = [n for n, _ in LATEST]
 LATEST_JUDGED = {"Potassium": [["", 3.5, 5.1]] * 19 + [["H", 3.5, 5.1]], "Sodium": [["", 135, 145]] * 19 + [["H", 135, 145]]}
-LATEST_TILES = {"Potassium": ["▲ High", "5.2", "+0.8", "↑ 0.8"], "Sodium": ["▲ High", "150", "+9", "↑ 9"]}
+LATEST_TILES = {"Potassium": ["▲ High", "5.2", "↑ 0.8", "↑ 0.8"], "Sodium": ["▲ High", "150", "↑ 9", "↑ 9"]}   # (owner OK pending)
 LATEST_OUT = {"Potassium": ["5.2 mmol/L ▲ High", "ref 3.5–5.1"], "Sodium": ["150 mmol/L ▲ High", "ref 135–145"]}
 LATEST_DAYS = {(1, 2): [("Potassium", "H"), ("Sodium", "H")], (2, 2): [("Potassium", "H"), ("Sodium", "H")]}
 
