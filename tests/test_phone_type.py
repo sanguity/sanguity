@@ -512,7 +512,7 @@ class Asked(unittest.TestCase):
         pid = self.zinc()
         got = ask(pid, [self.ZINC, HB])
         a, = got["asks"]
-        self.assertEqual([a["said"], a["must"], a["many"], a["picked"], [o["value"] for o in a["options"]]], ["Zinc: 1 result in furlongs. Your chart of it is in µg/dL.", True, False, None, ["apart", "alias"]])
+        self.assertEqual([a["said"], a["must"], a["many"], a["picked"], [o["value"] for o in a["options"]]], ["“Zinc”: 1 result in furlongs. Your chart of it is in µg/dL.", True, False, None, ["apart", "alias"]])
         self.assertFalse(got["can_save"])
         was = count(pid)
         self.assertEqual(save(pid, [self.ZINC, HB], 409)["detail"], "Answer the questions first.")
@@ -524,7 +524,7 @@ class Asked(unittest.TestCase):
             self.assertEqual(ask(pid, [self.ZINC], 400, answers={bad: "apart"})["detail"], "That isn't an answer to what's asked here. Look at the review again.")
         # an answer is to this question alone, wherever it comes in the list
         other = ask(pid, [{**self.ZINC, "test": "Copper"}, self.ZINC], answers={a["id"]: "apart"})["asks"]
-        self.assertEqual([(x["said"].split(":")[0], x["picked"]) for x in other], [("Copper", None), ("Zinc", "apart")])
+        self.assertEqual([(x["said"].split(":")[0], x["picked"]) for x in other], [("“Copper”", None), ("“Zinc”", "apart")])
         done = save(pid, [self.ZINC, HB], answers={a["id"]: "apart", "unit:gone": "apart"})
         self.assertEqual(done["said"][1], "Zinc (furlongs) 12 furlongs, no reference range")
         self.assertEqual(shown(pid)["Zinc (furlongs)"].points[0].said, "12")

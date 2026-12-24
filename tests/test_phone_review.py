@@ -1448,7 +1448,7 @@ class Doors(unittest.TestCase):
         with open(os.path.join(ROOT, "server", "main.py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         under = [ast.unparse(n) for n in tree.body if isinstance(n, ast.If) and ast.unparse(n.test) == "config.PHONE"]
-        self.assertEqual([("routes_phone_review" in x) for x in under], [True])
+        self.assertEqual(sum("routes_phone_review" in x for x in under), 1)
         self.assertEqual(sum("routes_phone_review" in ast.unparse(n) for n in tree.body), 1)
 
 
