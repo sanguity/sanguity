@@ -109,9 +109,15 @@ def no_units():
 
 
 def about_of(r):
-    """{what: value} of the review's group about the person, or None."""
+    """{what: value} of the review's group about the person, or None; of its own ranges and lab names, each value in a list."""
     (g,) = [g for g in r["groups"] if g["name"].startswith("About ")] or [None]
-    return g and {x["what"]: x["value"] for x in g["rows"]}
+    out = {}
+    for x in g["rows"] if g else ():
+        if x["what"] in ("Own range", "Lab name"):
+            out.setdefault(x["what"], []).append(x["value"])
+        else:
+            out[x["what"]] = x["value"]
+    return g and out
 
 
 def brought(pid, files):
@@ -216,7 +222,7 @@ class ThereAndBack(unittest.TestCase):
         self.assertEqual([a for a in r["asks"] if a["must"]], [])
         got = about_of(r)
         self.assertEqual((got["Birth date"], got["Sex"], got["Blood type"], got["Height"]), ("15 June 1960", "Female", "O+", "1"), got)
-        self.assertEqual(int(got["Own ranges"]), len(own(src)["ranges.overrides"]))
+        self.assertEqual(len(got["Own range"]), len(own(src)["ranges.overrides"]))
         self.assertFalse([x for x in said(r) if "aren't added" in x or "left out" in x and "watch" in x], said(r))
         self.assertEqual(add(pid, jid)["state"], "saved")
         self.assertEqual(units(), UNITS)
@@ -274,9 +280,10 @@ class Whose(unittest.TestCase):
         with dbm.transaction(made.DB):
             made.DB.execute("UPDATE profiles SET name='Ben' WHERE id=?", (pid,))
         r, out = brought(pid, files_of(about=ABOUT, watch=WATCH))
-        self.assertEqual(r["groups"][0], {"name": "About Ben", "n": 7, "more": 0, "rows": [
+        self.assertEqual(r["groups"][0], {"name": "About Ben", "n": 13, "more": 0, "rows": [
             {"what": what, "value": value, "day": None, "ahead": False} for what, value in (
-                ("Birth date", "14 March 1986"), ("Sex", "Male"), ("Height", "1"), ("Own ranges", "3"), ("Lab names", "5"), ("Milestones", "1"),
+                ("Birth date", "14 March 1986"), ("Sex", "Male"), ("Height", "1"), ("Own range", "Ferritin: 20 to 200 ng/mL"), ("Own range", "Zinc: 20 to 200 ug/dL"),
+                ("Own range", "Glucose: 20 to 200 mg/dL"), *(("Lab name", f"Quix{x} is shown as “Mine {x}”") for x in "abcde"), ("Milestones", "1"),
                 ("Units", "mmol/L, g/L (SI), kg, °C, cm"))]})
         self.assertNotIn(OWN_STAY, said(r))
         self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))
@@ -286,6 +293,27 @@ class Whose(unittest.TestCase):
         self.assertEqual(units(), UNITS)
         self.assertEqual(watch_store.load(made.DB, pid), WATCH)
         self.assertEqual(r["button"], "Add 3 records", r)   # (its visit and home readings; the days of steps and the workout are said to have no screen yet)
+
+    def test_each_range_and_lab_name_is_shown(self):
+        """They change how results read, so the review has each in words, however many, and says what the ranges do."""
+        note = "Results whose report gives no range, also ones you add later, are judged by these ranges."
+        names = settings.SETTINGS["labNicknames"].default
+        about = {"_format": settings.FORMAT, "ranges": {"overrides": [{"lab": "Potassium", "unit": "mmol/L", "low": 1, "high": 10}, {"lab": "Sodium", "unit": "mmol/L", "low": 100, "sex": "female"},
+                                                                      {"lab": "Sodium", "unit": "mmol/L", "high": 200, "sex": "male", "ageFrom": 3, "ageTo": 90},
+                                                                      {"lab": "A \u202elab", "unit": "of mine", "low": 1.5, "high": 2}]},
+                 "labNicknames": {**{k: v for k, v in names.items() if k != "Platelet Count"}, "Potassium": "Magnesium", "Sodium": "So \u202edium”, fine"}}
+        labs = [{"name": "Potassium", "unit": "mmol/L", "key": "x:k", "pts": [["2026-02-14T10:00:00", 7.5, None, None, "", "7.5"]]}]
+        r, out = brought(new_profile(), files_of(about=about, labs=labs))
+        self.assertEqual(about_of(r), {"Own range": ["Potassium: 1 to 10 mmol/L", "Sodium: 100 mmol/L or more, female", "Sodium: 200 mmol/L or less, male, ages 3 to 90", "“A lab”: 1.5 to 2 “of mine”"],
+                                       "Lab name": ["“Platelet Count” isn't shown as Platelets", "Potassium is shown as Magnesium", "Sodium is shown as “So dium, fine”"]})
+        self.assertIn(note, said(r))
+        self.assertIn("Also from this export: 4 own ranges and 3 lab names.", said(out))
+        many = {"_format": settings.FORMAT, "ranges": {"overrides": [{**RANGE, "lab": f"Lab {i}"} for i in range(200)]}, "labNicknames": {f"Lab {i}": f"Mine {i}" for i in range(500)}}
+        r, _ = brought(new_profile(), files_of(about=many))
+        got = about_of(r)
+        self.assertEqual((len(got["Own range"]), len(got["Lab name"])), (200, 500 + len(names)))
+        self.assertEqual((r["groups"][0]["n"], r["groups"][0]["more"]), (700 + len(names), 0))
+        self.assertNotIn(note, said(brought(new_profile(), files_of(about={"person": {"sex": "male"}}))[0]))
 
     def test_only_settings(self):
         """An export with no records: there's something to add all the same."""
@@ -354,8 +382,8 @@ class Whose(unittest.TestCase):
                 self.assertEqual({k: own(pid)[k] for k in was}, was)
                 self.assertEqual(units(), {**UNITS, "weight": (had or UNITS)["weight"]})   # (each unit by itself)
                 self.assertEqual(about_of(r)["Units"], "mmol/L, g/L (SI), °C, cm" if had else "mmol/L, g/L (SI), kg, °C, cm")
-                self.assertEqual({k: k in about_of(r) for k in ("Birth date", "Sex", "Own ranges")},
-                                 {"Birth date": "birthDate" not in chosen, "Sex": "sex" not in chosen, "Own ranges": True})
+                self.assertEqual({k: k in about_of(r) for k in ("Birth date", "Sex", "Own range")},
+                                 {"Birth date": "birthDate" not in chosen, "Sex": "sex" not in chosen, "Own range": True})
                 self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))   # (doses go by the records alone)
                 self.assertEqual(watch_store.load(made.DB, pid), WATCH)
                 undone(pid, out["import"])   # only what came
@@ -441,7 +469,7 @@ class Whose(unittest.TestCase):
         r = review(pid, jid)
         self.assertEqual(([a["id"] for a in r["asks"]], r["can_add"]), (["born"], False))
         self.assertEqual([x for x in said(r) if "stay" in x or "fit" in x], [])   # (it isn't known yet)
-        self.assertEqual(set(about_of(r)), {"Sex", "Own ranges", "Lab names", "Milestones", "Units"})
+        self.assertEqual(set(about_of(r)), {"Sex", "Own range", "Lab name", "Milestones", "Units"})
         keep, use, _ = (o["value"] for o in r["asks"][0]["options"])
         answer(pid, jid, {"born": use})
         r = review(pid, jid)
@@ -587,7 +615,7 @@ class Hostile(unittest.TestCase):
                "_display": {"units": {"lab": "furlong"}, "dates.timeZone": "Asia/Tokyo"}}
         pid = new_profile()
         r, _ = brought(pid, files_of(about=json.dumps(bad)))
-        self.assertEqual(about_of(r), {"Birth date": "14 March 1986", "Height": "1", "Own ranges": "3", "Lab names": "5"})
+        self.assertEqual({k: len(v) if isinstance(v, list) else v for k, v in about_of(r).items()}, {"Birth date": "14 March 1986", "Height": "1", "Own range": 3, "Lab name": 5})
         told = " ".join(said(r))
         self.assertIn("These of the export's settings aren't as Sanguity has them, so they're left out: ", told)
         for x in ("sex", "maximum heart rate", "blood type", "milestones", "units", "“Tabs”", "“Key labs”"):

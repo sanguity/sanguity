@@ -2749,7 +2749,8 @@ plain on purpose (`AtRest`).
     whose export it is. Until that's answered nothing else is asked, and nothing can be added; "Someone else" adds nothing.
     What the review says of the settings follows the answer, a birth date that changes with it too.
   - **The settings change how results read** (own ranges, sex, units), so they're part of what the review shows and what its mark
-    stands for: one changed meanwhile has the review read again before anything is saved (`phone_move.stamp`). The pages are built
+    stands for: each own range and each lab name has a row in words, all of them, and a note says which results the ranges
+    judge. One changed meanwhile has the review read again before anything is saved (`phone_move.stamp`). The pages are built
     once with them, as with the records, before they're kept.
   - **The units** are the person's, not the profile's, so each comes only while the person has chosen none there, and the review
     says they're for every profile where there's another. Own ranges are the person's or the export's as a whole, never both, as two

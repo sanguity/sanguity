@@ -30,6 +30,7 @@ VALUES = 1_000      # numbers in one day's value at most (a glucose sensor's day
 NO_SETTINGS = "This export's settings couldn't be read, so they're left out."
 NO_WATCH = "This export's watch data and home readings couldn't be read, so they're left out."
 STAY = "This profile's own settings stay as they are."
+JUDGED = "Results whose report gives no range, also ones you add later, are judged by these ranges."
 RANGES = "The export's own ranges don't come, as you have your own here."
 EVERYONE = "The units are for every profile on this phone."
 NOTHING = "With this answer there's nothing to add."
@@ -344,7 +345,7 @@ _WORDS = {"person.birthDate": ("Birth date", "birth date", None), "person.sex": 
           "person.dueDate": ("Due date", "due date", None), "person.heights": ("Height", "height", "heights"),
           "person.maxHr": ("Maximum heart rate", "maximum heart rate", None), "person.targets": ("Own targets", "own target", "own targets"),
           "person.contacts": ("Emergency contacts", "emergency contact", "emergency contacts"), "emergency.card": ("Emergency card", "emergency card", None),
-          "ranges.overrides": ("Own ranges", "own range", "own ranges"), "labNicknames": ("Lab names", "lab name", "lab names"),
+          "ranges.overrides": ("Own range", "own range", "own ranges"), "labNicknames": ("Lab name", "lab name", "lab names"),
           "sources": ("Names of sources", "name of a source", "names of sources"), "milestones": ("Milestones", "milestone", "milestones"),
           "journal.groups": ("Symptom groups", "symptom group", "symptom groups"), "trends.views": ("Saved lab views", "saved lab view", "saved lab views"),
           "keyDocs": ("Key documents", "key document", "key documents"), "units": ("Units", "units", None)}
@@ -359,19 +360,34 @@ def _long(day):
     return f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
 
 
+def _range_row(r):
+    """Own ranges as More has them, a name or a unit of the file's told from the app's words."""
+    from .phone_more import _range_said
+    from .phone_review import bare
+    return _range_said({**r, "lab": bare(r["lab"], TEXT), "unit": bare(r["unit"], TEXT)})
+
+
+def _name_rows(names):
+    """What each lab name that isn't as every profile has it does."""
+    from .phone_review import bare
+    was = settings.get_def("labNicknames").default
+    return [f"{bare(k, TEXT)} is shown as {bare(names[k], TEXT)}" if k in names else f"{bare(k, TEXT)} isn't shown as {bare(was[k], TEXT)}"
+            for k in {**was, **names} if was.get(k) != names.get(k)]
+
+
 def _rows(values, units):
-    """[(a row's name, its value or None, the same in a list)] of the settings (_choices') and units that come."""
+    """[(a row's name, its value or None, the same in a list or None: said with the row before)] of the settings (_choices')
+    and units that come. Own ranges and lab names change how results read, so each has a row, all of them."""
     out, rest = [], len(values.keys() - _WORDS.keys())
     for k, (what, one, many) in _WORDS.items():
         v = values.get(k) if k != "units" else units
         if not v:
             continue
         if many:
-            n = len(v)
-            if k == "labNicknames":
-                was = settings.get_def(k).default
-                n = sum(was.get(x) != v.get(x) for x in {*was, *v})
-            out.append((what, f"{n:,}", f"{n:,} {one if n == 1 else many}"))
+            each = list(map(_range_row, v)) if k == "ranges.overrides" else _name_rows(v) if k == "labNicknames" else None
+            n = len(v if each is None else each)
+            listed = f"{n:,} {one if n == 1 else many}"
+            out += [(what, f"{n:,}", listed)] if each is None else [(what, x, None if i else listed) for i, x in enumerate(each)]
             continue
         said = (_long(v) if k in ("person.birthDate", "person.dueDate") else person.SEXES[v] if k == "person.sex" else None if k == "emergency.card"
                 else ", ".join(settings.UNIT_CHOICES[part][x] for part, x in v.items() if x != "reported") if k == "units" else str(v))
@@ -487,13 +503,14 @@ class Move:
     def told(self):
         """For the review's summary."""
         return {"rows": [[what, value] for what, value, _ in self.rows()], "doses": self.doses, "doses_stay": self.doses_stay, "stay": self.stay,
-                "stays": _names(self.stays), "unfit": _names(self.unfit), "ranges_stay": self.ranges_stay, "everyone": self.everyone, "becomes": self.becomes if not self.bare else None,
+                "stays": _names(self.stays), "unfit": _names(self.unfit), "ranges_stay": self.ranges_stay,
+                "judged": bool(self.values.get("ranges.overrides")) and "ranges.overrides" not in self.refused, "everyone": self.everyone, "becomes": self.becomes if not self.bare else None,
                 "left": _names([*self.file["left"], *self.refused]) if self.bare else [], "unknown": self.file["unknown"] if self.bare else 0,
                 "born": list(self.born) if self.born else None, "may": bool(self.may)}
 
     def said(self):
         """What came, for its import once it's saved."""
-        return [words for *_, words in self.rows()] + ([_doses(self.doses)] if self.doses else [])
+        return [words for *_, words in self.rows() if words] + ([_doses(self.doses)] if self.doses else [])
 
 
 def told(db, pid, about, watch, move):
@@ -543,6 +560,8 @@ def notes(about):
         out.append(STAY)
     if stays:
         out += _listed("Your ", stays, " here stay as they are." if _many(stays) else " here stays as it is.")
+    if about["judged"]:
+        out.append(JUDGED)
     if about["ranges_stay"]:
         out.append(RANGES)
     if unfit:
