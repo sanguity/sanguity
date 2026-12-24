@@ -600,7 +600,7 @@ def _open_doses(db, pid, due):
     of = med_log.phone_med(meds.values())
     for r, day, hm, at in due:
         m, zone = meds.get(r["med"]), _zone(db, r, pid)
-        if not m or m.get("held") or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))}:
+        if not m or m.get("held") or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))}:
             continue
         pressed = med_reminders.stopped_at(m)
         if pressed is not None and at > pressed:   # Stopped taking pressed earlier that day
@@ -610,7 +610,7 @@ def _open_doses(db, pid, due):
             if x["med"] == r["med"]:
                 z = _zone(db, x, pid)
                 times += [(_at(d, t, z), t, d, z, x["tz"]) for d in (day + timedelta(days=n) for n in range(-2, 3))
-                          for t, _ in med_log.scheduled([x], d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
+                          for t, _ in med_log.scheduled([x], d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
         if not _logged_for([d for d in typed if d["med"] == r["med"]],
                            [d for d in med_log.sent(db, pid, zone) if d["t"][:10] in near and of(d["name"], d["t"][:10]) == r["med"]
                             and med_log.told(m, d["name"])], times, at, zone):
