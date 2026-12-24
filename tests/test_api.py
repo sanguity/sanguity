@@ -1332,8 +1332,8 @@ class Api(unittest.TestCase):
             stale()
             refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H))   # (owner OK pending)
             self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
-            renew()
-            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)
+            renew()   # (owner OK pending)
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)   # (owner OK pending): once confirmed, where an old sign-in did before
             stale()
             refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H))
             self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
