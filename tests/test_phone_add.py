@@ -7,7 +7,8 @@ undone through the engine's own routes, by a caller in its own process.
 - The files are the only thing taken from disk: no link, no folder, none but those named; a name is only shown.
 - One file is read at a time, and a reading can be stopped.
 - Undo takes back an import's records, and puts the corrections, same-result decisions and marks back as they were, on
-  records that were there before too, whatever the order imports are undone in (server/phone_undo.py). It says what stays.
+  records that were there before too, whatever the order imports are undone in (server/phone_undo.py). What else it takes back
+  is tests/test_phone_undo.py's.
 
 Fictional data only.
 
@@ -22,7 +23,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phone_mode as mode   # noqa: E402  (first: it points the app at a data folder of its own, in phone mode)
 
 from server import atrest, config, crypto, crossmatch, csvmap, db as dbm, edits, history, jobs, main, med_reminders, phone, phone_add, phone_undo   # noqa: E402
-from server import export, labmap, oop, reader, records, routes_phone_add, sandbox, unitchoices, uploads   # noqa: E402
+from server import export, labmap, oop, reader, records, routes_phone_add, rowprint, sandbox, unitchoices, uploads   # noqa: E402
 import given   # noqa: E402
 
 TMP = mode.TMP
@@ -337,7 +338,7 @@ class Add(Adding):
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
         self.assertEqual((held(pid), sealed_files(pid), job(pid, j["id"]).get("title")), ([], [], None))
         with mode.database() as db:   # nor anywhere in the job's row
-            row = phone_undo._opened("jobs", dict(db.execute("SELECT * FROM jobs WHERE id=?", (j["id"],)).fetchone()))
+            row = rowprint.opened("jobs", dict(db.execute("SELECT * FROM jobs WHERE id=?", (j["id"],)).fetchone()))
         self.assertNotIn("labs.csv", json.dumps(row))
 
     def test_columns_matched_keep_the_title(self):
@@ -700,12 +701,17 @@ CORRECTIONS = {
     "units": [{"test": "HGB-X", "unit": "g/dL", "loinc": None, "choice": "apart", "to_unit": "g/L"}]}
 
 
+# the corrections, decisions and marks an import can bring, each with the columns a profile has one row of
+MARKS = {"edits": "", "same_results": "pair", "cost_marks": "target", "look_marks": "target", "labmaps": "lookup", "csv_maps": "lookup",
+         "unit_choices": "lookup", "labmap_changes": ""}
+
+
 def state(pid):
     """Everything an undo is to put back: the records as served, the marks' rows as they open, the documents, the files."""
     with mode.database() as db:
-        marks = {t: {i: {k: v for k, v in phone_undo._opened(t, r).items() if k != "used"} for i, r in rows.items()}
-                 for t, rows in phone_undo.rows(db, pid).items()}
-        docs = [phone_undo._opened("documents", dict(r)) for r in db.execute("SELECT * FROM documents WHERE profile_id=? ORDER BY id", (pid,))]
+        marks = {t: {i: {k: v for k, v in rowprint.opened(t, r).items() if k != "used"} for i, r in rows.items()}
+                 for t, rows in phone_undo.rows(db, pid).items() if t in MARKS}
+        docs = [rowprint.opened("documents", dict(r)) for r in db.execute("SELECT * FROM documents WHERE profile_id=? ORDER BY id", (pid,))]
         return {"records": json.loads(records.served(db, pid)), "marks": marks, "documents": docs, "files": sorted(sealed_files(pid))}
 
 
@@ -744,7 +750,7 @@ class Undo(Adding):
                 titles = {e["title"] for e in now["records"]["events"]}
                 self.assertNotIn("Annual physical (fictional)", titles)
                 self.assertTrue({"My own title", "Otheramide 5 mg tablet"} <= titles, "the person's own title was left")
-                for t in phone_undo.TABLES:
+                for t in MARKS:
                     self.assertGreater(len(now["marks"][t]), len(before["marks"][t]), t)
                 self.undo(pid, j)
                 self.assertEqual(state(pid), before)
@@ -856,9 +862,9 @@ class Undo(Adding):
         self.assertEqual(state(pid), before)
 
     def test_a_brought_row_changed_or_gone_whatever_its_id(self):
-        """In each table: a row it brought goes, under another id too; one the person changed stays, and so does one of
-        theirs that got the id of one they removed."""
-        for t in phone_undo.TABLES:
+        """In each table: a row it brought goes, under another id too where a profile has one of a kind; one the person changed
+        stays, and so does one of theirs that got the id of one they removed."""
+        for t in MARKS:
             for how in ("as it was, its id another", "changed", "removed, its id another's"):
                 with self.subTest(t, how=how):
                     pid, _ = self.there_before()
@@ -866,20 +872,21 @@ class Undo(Adding):
                     with mode.database() as db, dbm.transaction(db):
                         row = dict(db.execute(f"SELECT * FROM {t} WHERE profile_id=? ORDER BY id DESC LIMIT 1", (pid,)).fetchone())
                         i = row["id"]
+                        to = i + 1000 if MARKS[t] else i
                         if how.startswith("as it was"):
-                            db.execute(f"UPDATE {t} SET id=?, created_by=NULL WHERE id=?", (i + 1000, i))
+                            db.execute(f"UPDATE {t} SET id=?, created_by=NULL WHERE id=?", (to, i))
                         else:
                             col = {"labmaps": "target", "csv_maps": "mapping"}.get(t, "value")
                             v = crypto.dec(row[col])
                             row[col] = crypto.enc("Fictional test" if col == "target" else json.dumps({**json.loads(v), "by": "someone since"}))
-                            if how.startswith("removed") and (one := phone_undo.TABLES[t] or ("target" if "target" in row else None)):
+                            if how.startswith("removed") and (one := MARKS[t] or ("target" if "target" in row else None)):
                                 row[one] = os.urandom(16).hex()
                             db.execute(f"DELETE FROM {t} WHERE id=?", (i,))
                             db.execute(f"INSERT INTO {t}({', '.join(row)}) VALUES({', '.join('?' * len(row))})", list(row.values()))
                     self.undo(pid, j)
                     left = [dict(r) for r in rows_of(pid, t).values()]
                     if how.startswith("as it was"):
-                        self.assertNotIn(i + 1000, [r["id"] for r in left])
+                        self.assertNotIn(to, [r["id"] for r in left])
                     else:
                         self.assertIn(row, left, "the person's")
 
@@ -955,13 +962,13 @@ class Undo(Adding):
                     for n in range(len(order)):
                         if n:
                             with mode.database() as db, dbm.transaction(db):
-                                for t in phone_undo.TABLES:
+                                for t in MARKS:
                                     db.executemany(f"DELETE FROM {t} WHERE id=?", [(i,) for i in rows_of(pid, t) if i not in own[t]])
                         data = {**FILE, "events": [*FILE["events"], {**EXTRA, "id": 20 + n, "key": f"f:v{20 + n}", "t": f"2025-07-0{n + 1}"}], "corrections": stamped}
                         ids.append(self.added(pid, {"export.zip": zipped({"data.json": json.dumps(data)})})["import_id"])
                         brought.append(self.prints(pid))
                 self.assertEqual(brought, brought[:1] * len(order), "the very same")
-                for t in phone_undo.TABLES:
+                for t in MARKS:
                     self.assertGreater(len(brought[0][t]), len(own[t]), t)
                 left = set(range(len(order)))
                 for k in order:
@@ -978,7 +985,7 @@ class Undo(Adding):
 
     def prints(self, pid):
         with mode.database() as db:
-            return {t: sorted(phone_undo._print(phone_undo._opened(t, r)) for r in rows.values()) for t, rows in phone_undo.rows(db, pid).items()}
+            return {t: sorted(phone_undo._of(t, r) for r in rows.values()) for t, rows in phone_undo.rows(db, pid).items() if t in MARKS}
 
     COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value", "panel"), ("date", "test", "value", "lab"))]
 
@@ -1081,59 +1088,7 @@ class Undo(Adding):
         self.undo(pid, first)
         now = state(pid)
         self.assertEqual([e["title"] for e in now["records"]["events"]], [EXTRA["title"]])
-        self.assertEqual(now["marks"], {t: {} for t in phone_undo.TABLES})
-
-    def test_what_stays_is_said(self):
-        """What an export brings that undo leaves is said in the history and in undo's answer, reminders first; and what
-        was written has an import to undo, though it's nothing else."""
-        more = {"journal": [{"kind": "note", "t": f"2025-05-0{n}T09:00", "note": "A fictional note", "at": 1700000000 + n, "by": "robin"} for n in (1, 2, 3)],
-                "reminders": [{"med": "fictionamide", "name": "Fictionamide", "times": [f"0{n}:00"], "days": ["mo", "fr"], "from": "2025-04-01", "tz": "UTC", "at": 1700000000 + n, "by": "robin"}
-                              for n in (7, 8)],
-                "doses": [{"med": "fictionamide", "name": "Fictionamide", "t": "2025-05-01T08:00", "status": "taken", "at": 1700000000, "by": "robin"}]}
-        item = {"kind": "question", "text": "Is it a fictional question?"}
-        own = {"README.txt": b"Sanguity export: a fictional one\n", export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [item]}]).encode()}
-        for brought, beside, said in (
-                ({k: more[k] for k in ("journal", "reminders")}, {}, "2 medication reminders and 3 journal entries. Undo doesn't remove those: delete any you don't want."),
-                (more, {}, "2 medication reminders, 3 journal entries and 1 logged dose. Undo doesn't remove those: delete any you don't want."),
-                ({"reminders": more["reminders"]}, {}, "2 medication reminders. Undo doesn't remove those: delete any you don't want."),
-                ({"journal": more["journal"][:1]}, {}, "1 journal entry. Undo doesn't remove it: delete it if you don't want it."),
-                ({"doses": more["doses"]}, {}, "1 logged dose. Undo doesn't remove it: delete it if you don't want it."),
-                ({}, own, "1 question or note for a visit. Undo doesn't remove it: delete it if you don't want it."),
-                ({"corrections": CORRECTIONS}, {}, None)):
-            with self.subTest(said):
-                pid, _ = self.there_before()
-                before, kept = state(pid), len(held(pid))
-                j = self.added(pid, {"export.zip": zipped({"data.json": json.dumps({**FILE, **brought}), **beside})})
-                self.assertIsNotNone(j["import_id"], "something to undo")
-                note = f"This import also brought {said}" if said else None
-                entry = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"][0]
-                self.assertEqual((entry["id"], entry["note"]), (j["import_id"], note))
-                with mode.database() as db, dbm.transaction(db):   # true whatever the person has deleted since
-                    db.execute("DELETE FROM med_reminders WHERE profile_id=?", (pid,))
-                r = undone(pid, j["import_id"])
-                self.assertEqual((r.status_code, r.json()["note"]), (200, note), r.body)
-                self.assertEqual(inside("GET", f"/api/profiles/{pid}/imports").json()["imports"][0]["note"], note)
-                self.assertEqual((state(pid)["marks"], len(held(pid))), (before["marks"], kept))
-
-    def test_a_note_that_isnt_one(self):
-        """As only a backup made by hand has: the undo goes on, and changes nothing the note has no word on."""
-        row = {"id": 10**30, "pair": "x", "same": 7, "value": [1], "created_by": 99, "at": None, "no_such": 1}
-        for note in ("no JSON", "[]", "7", '{"brought": 1, "replaced": {}, "hung": []}', '{"brought": {"users": ["x"], "edits": 5, "look_marks": [[1, 2]]}}',
-                     json.dumps({"replaced": [1, [], ["users", {}, "x"], ["edits", {}, "x"], [[], {}, "x"], ["same_results", [], "x"]]}),
-                     json.dumps({"hung": {"journal": [10**30, "x", None], "users": 5}}), '{"made": 1, "used": {"labmaps": 5, "edits": ["x"], "csv_maps": [[1], null]}}',
-                     '{"made": {"edits": ["x"], "unit_choices": [7, "x"]}, "used": []}', "sealed", "[" * 5000, "its row"):
-            with self.subTest(note[:60]):
-                pid, _ = self.there_before()
-                before = state(pid)
-                j = self.added(pid, {"data.json": json.dumps({**FILE, "events": [*FILE["events"], EXTRA]}).encode()})
-                with mode.database() as db, dbm.transaction(db):
-                    if note == "its row":   # a row the table won't take, in place of one that's there
-                        (there,) = rows_of(pid, "same_results").values()
-                        note = json.dumps({"replaced": [["same_results", row, phone_undo._print(phone_undo._opened("same_results", there))]]})
-                    db.execute("UPDATE imports SET note=? WHERE id=?",
-                               (crypto.enc(note)[:-8] + "AAAAAAA=" if note == "sealed" else crypto.enc(note), j["import_id"]))
-                self.undo(pid, j)
-                self.assertEqual(state(pid), before)
+        self.assertEqual(now["marks"], {t: {} for t in MARKS})
 
     def test_an_undo_that_fails_changes_nothing(self):
         pid, _ = self.there_before()
