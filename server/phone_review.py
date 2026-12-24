@@ -561,10 +561,12 @@ def _put_back(db, pid, name, data, dups, own, names):
             shown = json.loads(records.served(db, pid) or b"{}")   # (kept with the records)
             if whole:
                 return _found(db, pid, uid, name, data, dups, groups, names, out, shown)
+            rang = _reminding(db, pid, shown, out["until"][:10])
             with export.undone(db):
                 after = phone_try.tried(db, pid, uid, name, data, dups)
                 left = _reminding(db, pid, shown, out["until"][:10])
-            return _with_meds(out, _Meds(), shown, after, left)
+                again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10]))
+            return _with_meds(out, _Meds(), shown, after, left, again)
     except _REFUSALS as e:
         return {**out, "cant": line(str(e), 1000)}
     except phone_try.Unshown:
@@ -584,8 +586,13 @@ def _reminding(db, pid, shown, today, last=None):
     return out
 
 
-def _with_meds(out, meds, shown, after, left):
-    meds.compare(_medications(shown), _medications(after or shown), left)
+def _again(was, now):
+    """The keys whose own schedule reminds as the file is in, where one shown has the key by then: _reminding's before it and with it."""
+    return {k for k, on in now.items() if on and was.get(k)}
+
+
+def _with_meds(out, meds, shown, after, left, again):
+    meds.compare(_medications(shown), _medications(after or shown), left, again)
     said = meds.told()
     return {**out, "cant": TOO_MANY_MEDS} if len(said) + sum(map(len, ((out["back"] or {}).get("of") or {}).values())) > MEDS else {**out, "meds": said}
 
@@ -600,7 +607,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     def photo(name):   # whether it came along; nothing of it is read
         had.extend([name] if name in names else [])
 
-    told = []
+    told, rang = [], _reminding(db, pid, shown, out["until"][:10])
     with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid), until=out["until"], told=told) as n:
         rows = {t: db.execute(f"SELECT * FROM {t} WHERE profile_id=? AND id>? ORDER BY id", (pid, last[t])).fetchall() for t in last}
         every = edits._rows(db, pid) if rows["edits"] else []
@@ -608,6 +615,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
         bare = bare_preps(db, pid, preps)
         after = phone_try.tried(db, pid, uid, name, data, dups)
         kept_for = _reminding(db, pid, shown, out["until"][:10], last["med_reminders"])
+        again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10], last["med_reminders"]))
     lines = _Lines()
     for words in told:
         lines.meds.add(words)
@@ -621,7 +629,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["back"]["left"])}}
-    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for)
+    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for, again)
 
 
 def last_prep(db):
@@ -715,8 +723,11 @@ class _Meds:
                 self.adds.append(f"Adds to your {name}: {_doses([d for d in ds if _took(d) in some], now[:10])}")
         return n, {t: list(names) for t, names in of.items() if names}
 
-    def compare(self, was, now, left=()):
-        """What the file's own records make of the medications: was, now: _medications'; left: _reminding's."""
+    def compare(self, was, now, left=(), again=()):
+        """What the file's own records make of the medications: was, now: _medications'; left: _reminding's; again: _again's."""
+        for key, x in now.items():
+            if key in again and not x["hidden"] and was.get(key, {"hidden": True})["hidden"]:
+                self.add(f"{quoted(x['name'])} is shown again with this, and its schedule reminds again")
         for key, m in was.items():
             x, name = now.get(key), quoted(m["name"])
             told = self.told_of.get(key, {})
@@ -726,7 +737,7 @@ class _Meds:
                 if key in left and not m["hidden"]:   # (what goes with it to another name isn't left)
                     self.add(f"The schedule of {name} " + ("and its reminders stop" if left[key] else "stops"))
                 continue
-            if m["hidden"] != x["hidden"]:
+            if m["hidden"] != x["hidden"] and key not in again:
                 self.add(f"{name}, which you hid, will be listed in your medications again")
             be = "will be" if x["now"] else "won't be"
             for field, words in (("now", f"{name} {be} among the medications you take now"),

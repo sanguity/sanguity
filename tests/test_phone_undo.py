@@ -846,6 +846,28 @@ class Medications(Undo):
         self.assertIsNone(self.undo(pid, iid))
         self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictionamide"], n))
 
+    def test_a_hidden_name_thats_shown_again(self):
+        """By a new record of that name, in any file, or by another one renamed to it: the review says so where its schedule reminds."""
+        again = "“Fictionamide 5 mg” is shown again with this, and its schedule reminds again"
+        new = record(9, "Fictionamide 5 mg", NEW, "med")
+        for what, files in (("a record", an_export([new])), ("a file with more", an_export([new], medEntries=[{"key": "own:0123456789abcdef", "own": True, "name": "Fictin", "start": OLD, **BY}])),
+                            ("a rename", self.named((self.TWO, "Fictionamide 5 mg"))), ("neither", an_export([record(9, "Fictionil 5 mg", NEW, "med")]))):
+            for state in ("on", "paused", "shown"):
+                with self.subTest(what, state=state):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.ONE, self.TWO]))
+                    i = self.line(pid, "Fictionamide 5 mg")
+                    if state == "paused":
+                        with mode.database() as db, dbm.transaction(db):
+                            db.execute("UPDATE med_reminders SET paused=1 WHERE id=?", (i,))
+                    if state != "shown":
+                        self.hide(pid, "Fictionamide 5 mg")
+                    before = self.reminders(pid)
+                    notes, _ = self.reviewed_notes(pid, files)
+                    said = what != "neither" and state == "on"
+                    self.assertEqual([x for x in notes if "again" in x], [again] if said else [])
+                    self.assertEqual(self.reminders(pid) > before, said)
+
     def test_an_import_parts_two_that_another_made_one(self):
         """What was set on either goes with its own, and what was set on both is said and paused. Undo has all of it as it was."""
         for days in ((OLD, NEW), (NEW, OLD)):   # whichever is the newer

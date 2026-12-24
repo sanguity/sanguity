@@ -2710,7 +2710,8 @@ plain on purpose (`AtRest`).
   records (`phone_undo._set_on`): undo takes it back there (`phone_undo.settle`), after a rename of the
   person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
   since goes with its medication when that gets its name back, or where the one left with the name is hidden. What
-  hangs on a hidden medication stays with it, which the review says, and goes along as it's shown again (`phone_undo.shown`). Where
+  hangs on a hidden medication stays with it, which the review says, and goes along as it's shown again (`phone_undo.shown`). Where a
+  file's own records or renames show a hidden name again, the review says that its schedule reminds again (`phone_review._again`). Where
   an export parts two that an earlier import made one, each goes with its own, and what was set on both as below
   (`phone_undo.parted`). A note from before the notes said it is completed from where that import moved things from
   (`phone_undo._known`). What was set while imports had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
