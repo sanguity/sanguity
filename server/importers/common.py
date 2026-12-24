@@ -798,7 +798,7 @@ _OF_ONE = {said: frozenset(f"{_OF_ANY} {words}".split()) for said, words in (
     ("stool", "fat fit immunochemical occult ova parasite parasites"), ("saliva", "cortisol"), ("sweat", "chloride"),
     ("body fluid", "cell cells count counts diff differential glucose gram protein total"))}
 _WITHOUT = re.compile(r"\b(?:without|w/o|no) (?:micro\w*|reflex|culture)\b", re.I)
-# of a blood sample whatever the panel; hemoglobin from another panel is asked about in the review (unitreview.py)
+# of a blood sample whatever the panel
 _BLOOD_ALONE = {"CKD-EPI eGFR"}
 _NOT_A_SPECIMEN = re.compile(r"\b(?:occult blood|(?:red|white) blood cells?)\b", re.I)   # looked for, not measured in
 
