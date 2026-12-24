@@ -16,7 +16,7 @@
      the same title (Merge…, the records page with the older one's Merge with… open and the other chosen; Not the
      same, kept: needs-a-look 3).
    - Possibly part of a claim: a payment that may have paid part of a claim's share (Yes, part of it: linked, as on Costs;
-     No, kept: the next claim it may be of is asked about; It paid no claim, which settles it for every claim).
+     Not this claim, kept: the next claim it may be of is asked about; It paid no claim, which settles it for every claim).
    - Dates that can't be right: a record, or a day of an import's lab results, dated after today, before the birth date
      or before 1900, with Open (the record on the records page, palette.js) when it has one to open, and The date is
      right (needs-a-look 2, #1671: not asked again, with an Undo in its toast).
@@ -253,7 +253,7 @@ function paidFrom(a, b) {
       "Noted: it didn't pay that claim; not asked again.", j => api(`profiles/${pid}/look/marks/${j.id}`, {method: "DELETE"}));
     li.append(el("div", {class: "src-wait-acts"},
       el("button", {class: "btn primary small needs-server", type: "button", "data-key": "part" + x.ref, "aria-label": `Yes, part of it: ${what}, for ${of}`, onclick: yes}, "Yes, part of it"),
-      el("button", {class: "btn small needs-server", type: "button", "data-key": "not" + x.ref, "aria-label": `No: ${what}, for ${of}`, onclick: no}, "No"),
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "not" + x.ref, "aria-label": `Not this claim: ${what}, for ${of}`, onclick: no}, "Not this claim"),
       el("button", {class: "btn small needs-server", type: "button", "data-key": "none" + x.ref, "aria-label": `It paid no claim: ${what}`, onclick: none}, "It paid no claim")));
     return li;
   }

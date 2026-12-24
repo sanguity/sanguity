@@ -299,7 +299,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - The search box finds a document by its note, its From and its tags.
 - Household is in the sidebar's Manage and under More on a phone, for an account on two or more profiles.
 - Help answers "How do I share this with my doctor?" and "How do I add someone in my family?".
-- Waiting for you asks about a payment that may have paid part of a claim ($100 to the provider of a $250 share): "Yes, part of it" links it, so only what's left stays not yet paid; "No" is kept, isn't asked again, and can be taken back under Your answers; "It paid no claim" settles it for every claim at once. Costs counts both until you say.
+- Waiting for you asks about a payment that may have paid part of a claim ($100 to the provider of a $250 share): "Yes, part of it" links it, so only what's left stays not yet paid; "Not this claim" is kept, isn't asked again, and can be taken back under Your answers; "It paid no claim" settles it for every claim at once. Costs counts both until you say.
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -460,6 +460,16 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
   lengths, the fresh check, the cookie and wrong tries are under Advanced in the sign-in rules; searching for one
   opens it.
 - Documents says its name once at the top. The Overview's periods run in the same order as the other pages'.
+- Disabling another admin's account asks you to confirm it's you, as making or removing an admin does.
+- A document's Details: a field someone else changed meanwhile is shown before yours is saved over it.
+- The sign-in page gives the whole command that resets a forgotten password, to run in Sanguity's folder, with a link to how other kinds of install run it.
+- The recovery sheet says where to get Sanguity, and not to create an account before recovering.
+- Share link: medications and lab results come before visits, and the claims are folded until you open them; a print has them all.
+- New share link: the name they'll see starts as "Patient". The profile's own name is shown when you type it in or leave the field empty. Links already made stay as they are.
+- Sources: "Documents" is now "Add documents".
+- Lab spreadsheets: the review names, in one line shown open, the columns that weren't read.
+- Costs, a claim's details, Type records in and share links say "Paid by insurance" for what insurance paid.
+- The README is shorter: the server's settings and public demo mode each have a page in `docs/`, linked from their old places.
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -1084,6 +1094,14 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - The released image carries Leptonica's license beside Tesseract's and Sanguity's own, in `/app/licenses`.
 - Costs: a payment you link by hand to a claim for part of your share leaves the rest counted as not yet paid ($100 paid, $150 left), on the claim, in the year's figures and in the HSA and FSA totals; before, the whole share was taken as paid. Several linked payments add up, a claim whose bill asks less is paid once they reach the bill, and another payment that is exactly what's left settles it. A bill for only the balance doesn't hide what's still owed, and a refund you link is taken off what was paid.
 - Costs: a payment linked to a claim keeps its link when it turns out to be a copy of one already here.
+- A document you added on Documents no longer says "From the import", nor do results typed in from a document or a bill you typed.
+- Type records in: "Saved 1 result" is said once; the notice beside it names what was added.
+- The visit summary says a range of your own is set under Labs and ranges, not Settings; Medications' link to the time zone says Settings → You → Display.
+- A share link's empty section says there's nothing in this period, not "in this range".
+- "Colored" is spelled one way in the words about ranges.
+- A document's note, title, From or Kept at with spaces or line breaks at its start is saved like any other, not refused as someone else's change.
+- A document filed with no Kind chosen can still get one from a document rule.
+- Body temperature says °C is chosen under Settings → You → Display → Units, and Costs says "1 of 15 claims doesn't say".
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
