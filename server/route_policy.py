@@ -404,6 +404,12 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): ALLOW,
     ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
     ("GET", "/api/profiles/{pid}/imports"): ALLOW, ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): ALLOW,
+    # More (phone_more.py): what was changed, what has no screen, the profile's fields, one of a few at a time; the profile
+    # removed, its name typed again; everything in it as a file for the save sheet (phone_export.py)
+    ("GET", "/api/profiles/{pid}/phone/changes"): ALLOW, ("GET", "/api/profiles/{pid}/phone/also"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/profile"): ALLOW, ("PUT", "/api/profiles/{pid}/phone/profile"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/export"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/export"): ALLOW,
 }
 
 

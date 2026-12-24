@@ -124,9 +124,12 @@ async def lifespan(app):
     sound = True   # on a server nothing asks
     if config.PHONE:
         phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
+        from . import phone_export, phone_more
+        phone_export.clear()   # and an export that was being made or handed over, plain too
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
         phone.copy_before_update()   # an older database, before its schema steps
         sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything
+        phone_more.begins(sound)   # its notice says so where it isn't
         from . import phone_backup   # whether anything's newer than the last backup, asked before the start's own changes
         phone.clean_up(phone_backup.start_begins)
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
@@ -2007,6 +2010,9 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
     gone = prof.delete_profile(db, pid)
+    if config.PHONE:   # its export waiting for the save sheet, or being made
+        from . import phone_export
+        phone_export.done(pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
                                                   **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
@@ -2660,6 +2666,7 @@ if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone_reminders", fromlist=["router"]).router)   # when its notifications come
     app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
     app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
+    app.include_router(__import__("server.routes_phone_more", fromlist=["router"]).router)   # its More: changes, the profile, the export
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

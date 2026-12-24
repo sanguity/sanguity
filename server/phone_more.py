@@ -1,0 +1,471 @@
+"""The phone app's More (routes_phone_more.py): what the person changed and how it's undone, what's kept that this version of
+the app has no screen for, the profile's own fields with what removing it takes, and the app's notices. The file with
+everything in it is phone_export.py's. The screens hold no rule: every sentence and count is worked out here.
+
+Changes: the corrections (edits.py) and same-result decisions (crossmatch.py), those made at once as one. Each is undone by
+the route that undoes it elsewhere too. The list is made from the tables, so a change whose record is hidden, or gone with
+its import, is here and can be undone.
+
+Also: ON_SCREEN, IN_ALSO and NO_RECORDS have every table of the database, EVENTS every kind of record with no screen, and
+SETTINGS_SHOWN, SETTINGS_ALSO and SETTINGS_LOOKS every setting of a profile. tests/test_phone_more.py holds them to what
+there is, so a new one has to be put in its place.
+"""
+import base64, contextlib, datetime, json, logging, re, sqlite3, threading
+
+from fastapi import HTTPException
+
+from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone_backup,
+               phone_meds, phone_reminders, phone_timeline as pt, records, series, settings, summary, uploads, watch_store)
+from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
+from .plainwords import cut, line
+
+log = logging.getLogger("sanguity")
+
+ROWS, ROWS_BYTES = 50, 180_000   # changes in one answer, and what they may come to
+NONE_SAID = "You haven't changed anything here."
+CAME_SAID, GONE_SAID, HIDDEN_SAID = "Came with an export", "Its record isn't here now", "The record is hidden"
+
+ALSO_SAID = "They're in every backup and export."
+WORDS = {   # what's counted there: (one, many), in this order
+    "claim": ("claim", "claims"), "payments": ("payment", "payments"), "bills": ("bill", "bills"), "plans": ("plan year", "plan years"),
+    "appeals": ("appeal of a claim or dispute of a bill", "appeals of claims and disputes of bills"),
+    "costs": ("mark on a claim or payment", "marks on claims and payments"), "insurance": ("insurance plan", "insurance plans"),
+    "journal": ("journal entry", "journal entries"), "photos": ("photo", "photos"), "spots": ("place named for photos", "places named for photos"),
+    "workouts": ("workout", "workouts"), "activity": ("day of activity data", "days of activity data"),
+    "readings": ("reading taken at home", "readings taken at home"), "ecgs": ("ECG", "ECGs"),
+    "rhythm": ("irregular rhythm notification", "irregular rhythm notifications"), "cycle": ("cycle record", "cycle records"),
+    "problems": ("problem or allergy", "problems and allergies"), "family": ("family history entry", "family history entries"),
+    "weights": ("weight measured at a visit", "weights measured at visits"), "heights": ("height", "heights"),
+    "contacts": ("emergency contact", "emergency contacts"), "card": ("emergency card", "emergency cards"),
+    "targets": ("target for home readings", "targets for home readings"), "details": ("other detail about the person", "other details about the person"),
+    "followups": ("follow-up", "follow-ups"), "requests": ("records request", "records requests"),
+    "preps": ("visit prepared for", "visits prepared for"), "prep": ("question or note for a visit", "questions and notes for visits"),
+    "documents": ("document's details", "documents' details"), "tags": ("document tag", "document tags"), "rules": ("document rule", "document rules"),
+    "undated": ("record without a date", "records without a date"), "other": ("other record", "other records")}
+EVENTS = {"claim": "claim", "exercise": "workouts", "ecg": "ecgs", "rhythm": "rhythm", "journal": "journal", "mood": "journal", "cycle": "cycle"}
+# every table: those with a screen in the app (records in the Timeline, Labs, Medications, the profile, More itself), …
+ON_SCREEN = frozenset(("profiles", "imports", "import_undos", "events", "series", "results", "documents", "document_text", "doc_links",
+                       "uploads", "upload_files", "jobs", "med_reminders", "med_doses", "med_entries", "med_supply", "edits", "same_results", "settings"))
+# … those counted here, each as one of WORDS …
+IN_ALSO = {"journal": "journal", "journal_photos": "photos", "journal_spots": "spots", "cost_bills": "bills", "cost_plans": "plans",
+           "cost_marks": "costs", "claim_appeals": "appeals", "insurance_plans": "insurance", "family_entries": "family", "followups": "followups",
+           "records_requests": "requests", "visit_preps": "preps", "visit_prep_items": "prep", "doc_catalog": "documents", "doc_tags": "tags",
+           "doc_rules": "rules"}
+# … and those with none of the person's records: accounts, how files were read, what was looked at, and what a server alone has
+NO_RECORDS = frozenset((
+    "users", "memberships", "sessions", "devices", "passkeys", "recovery_codes", "signin_failures", "oidc_identities", "activity", "meta",
+    "labmaps", "labmap_changes", "csv_maps", "unit_choices", "look_marks", "latest_seen", "news_seen",
+    "share_links", "calendar_feeds", "notify_topics", "notify_optins", "notify_sent", "backup_runs", "offsite_copies", "offsite_runs", "update_runs",
+    "outside_contacts", "smart_clients", "connections", "connect_pending", "sync_changes", "sync_removed", "sync_skipped"))
+SETTINGS_SHOWN = ("person.birthDate", "person.sex", "ranges.overrides", "milestones", "labNicknames")   # (the last two in Labs)
+SETTINGS_ALSO = {"person.contacts": "contacts", "person.heights": "heights", "person.targets": "targets", "emergency.card": "card",
+                 "person.bloodType": "details", "person.maxHr": "details", "person.dueDate": "details"}
+SETTINGS_LOOKS = ("overview.keyLabs", "trends.defaultLabs", "sources", "overview.homeTiles", "summary.ticked", "visitWorkouts", "tabs",
+                  "trends.views", "costs.taxStart", "costs.paymentChoices", "journal.groups", "meds.refillLead", "keyDocs")   # how pages show things
+
+NO_FIELD = "There's no such field here."
+FOR_ALL = "For every profile on this phone"
+UNIT_FIELDS = (("lab", "Lab tests"), ("weight", "Weight"), ("temperature", "Temperature"), ("height", "Height"))   # as Settings has them
+LABS_MOST = 500   # labs offered for a range of the person's own
+CONFIRM_SAID = "Type the profile's name to remove it."
+EXPORT_SAID = "Anyone with this file can read these records."
+
+DAMAGED_SAID = "Some of the records on this phone are damaged. Save what can still be read."
+ZONE_SAID = "Your phone is on another time zone now. Doses stay at the same clock times."
+ZONE_META = "phone.zone"   # meta, plain: {"year", "offsets"}: the phone's clock against UTC over a year, as of the last opening
+
+
+def _n(k, words):
+    return f"{k:,} {words[0] if k == 1 else words[1]}"
+
+
+def _and(xs):
+    return "".join(xs) if len(xs) < 2 else f"{', '.join(xs[:-1])} and {xs[-1]}"
+
+
+def _dates(db, uid):
+    return phone_meds._Dates(summary.time_zone(db, uid), settings.effective(db, None, uid)["dates.format"][0] or "")
+
+
+# ---------------------------------------------------------------- what the person changed
+
+def _cursor(place):
+    return base64.urlsafe_b64encode(".".join(map(str, place)).encode()).decode().rstrip("=")
+
+
+def _after(text):
+    m = None
+    with contextlib.suppress(ValueError):
+        m = re.fullmatch(r"(-?\d{1,18})\.([01])\.(-?\d{1,18})", base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True).decode())
+    if not m:
+        raise BadCursor("Start the list again from the top.")
+    return tuple(map(int, m.groups()))
+
+
+def _as_shown(was):
+    """A record's kind, time and title as imported, with the title and kind the Timeline gives it (encounters.tidy)."""
+    e = {"id": 0, "k": was.get("k"), "t": was.get("t"), "title": was.get("title")}
+    encounters.tidy([e], {})
+    return {"k": e["k"] if isinstance(e["k"], str) else None, "t": e["t"], "title": e["title"]}
+
+
+class _Edits:
+    """The profile's corrections, and what's said of each."""
+    def __init__(self, db, pid, uid, dates):
+        got = pt._ready(db, pid, uid)
+        listed = got.edits if got else _list(edits.apply(db, pid, {"events": [], "details": {}, "costs": []}).get("edits"))
+        self.times = got.times if got else pt._Times(summary.time_zone(db, uid))
+        self.same = {x["id"]: x for x in got.same} if got else {}
+        self.kept = {r["id"]: r for r in db.execute("SELECT id, target, created_by, at FROM edits WHERE profile_id=?", (pid,))}
+        self.dates, self.edits, self.sets, self.names, self.hidden = dates, [x for x in listed if x["id"] in self.kept], {}, {}, set()
+        for x in self.edits:
+            batch, target = _dict(x.get("value")).get("batch"), self.kept[x["id"]]["target"]
+            self.sets.setdefault(batch if batch and isinstance(batch, str) else x["id"], []).append(x)
+            if x["action"] == "rename":
+                self.names[target] = _dict(x.get("value")).get("title")
+            elif x["action"] == "hide" and x.get("found"):
+                self.hidden.add(target)
+
+    def places(self):
+        """[(its place in the list, those made at once, the entry itself first and a rule for later records last)]"""
+        out = []
+        for xs in self.sets.values():
+            xs = sorted(xs, key=lambda x: (x["action"] == edits.RULE, x["id"]))
+            out.append(((-self.kept[xs[0]["id"]]["at"], 1, -xs[0]["id"]), xs))
+        return out
+
+    def _day(self, t):
+        """A time of a record as the person's dates are written, None for text that's no time."""
+        t = self.times.said(t)
+        return t and (self.dates.both(self.dates.instant(t)) if "T" in t else self.dates.on(t))
+
+    def row(self, xs):
+        x, act, n = xs[0], xs[0]["action"], sum(y["action"] != edits.RULE for y in xs)
+        target, v = self.kept[x["id"]]["target"], dict(_dict(x.get("value")))
+        was = _dict(x.get("was"))
+        if not isinstance(v.get("k"), str):
+            v["k"] = None
+        if act not in ("result_day", edits.RULE):
+            was = _as_shown(was)
+        shown = {**was, "title": self.names.get(target) or was.get("title")} if act not in ("rename", "result_day", edits.RULE) else was
+        more = {"other": _as_shown(_dict(x.get("other") or v.get("other")))} if act == "merge" else {}
+        made = pt._edit(self, {**x, "was": shown, "value": v, **more})
+        said, day = made["said"], self.dates.on(d) if (d := (self.times.said(was.get("t")) or "")[:10]) else None
+        since, to = (self._day(made.get(k)) for k in ("from", "to"))
+        if act == "hide":
+            said = f"Hid {said.removeprefix('Hidden: ')}{f', {day}' if day else ''}"
+        elif to:
+            said += f"{f' from {since}' if since else ''} to {to}"
+        label = "Lab result" if act == "result_day" or was.get("k") == "labitem" else LABEL.get(was.get("k"), "") if isinstance(was.get("k"), str) else ""
+        label = label or {"claim": "Claim"}.get(str(was.get("k")), "")
+        under = [", ".join(filter(None, (label, None if act in ("hide", edits.RULE) else day)))]
+        if n > 1:
+            under.append(f"And {n - 1:,} more like it")
+        if act != edits.RULE and len(xs) > n:
+            under.append("Records added later too")
+        if act == "hide" and was.get("k") in edits.LAB_KINDS:
+            under.append("Its results stay in Labs")
+        here = any(y.get("found") for y in xs)
+        if self.kept[x["id"]]["created_by"] is None:
+            under.append(CAME_SAID)
+        if not here:
+            under.append("They aren't joined now" if act == "merge" else "No record here fits it now" if act == edits.RULE
+                         else HIDDEN_SAID if target in self.hidden else GONE_SAID)
+        return {"id": f"edit-{x['id']}", "said": said, "under": " · ".join(filter(None, under)), "day": _made(self.dates, self.kept[x["id"]]["at"]),
+                "undo": {"kind": "edit", "id": x["id"]}, "again": self._again(act, was, since, here or target in self.hidden, n)}
+
+    def _again(self, act, was, since, here, n):
+        if not here:
+            return "Undo takes this off the list." + (" The record is shown again if it's added again." if act == "hide" else "")
+        title, kind = cut(line(was.get("title")), pt.TITLE_MOST), was.get("k") if isinstance(was.get("k"), str) else None
+        said = {"hide": "Undo shows the record again.",
+                "rename": f"Undo gives back the name “{title}”." if title else "Undo gives back the name it had.",
+                "date": f"Undo puts back {since}." if since else "Undo puts back the date it had.",
+                "result_day": f"Undo puts the result back on {since}." if since else "Undo puts back the date it had.",
+                "not_stay": "Undo makes it a hospital stay again.", "merge": "Undo shows them as two records again.",
+                "kind": f"Undo moves it back to {LABEL[kind]}." if kind in LABEL else "Undo moves it back.",
+                edits.RULE: "Undo moves those records back, and leaves later ones as they come."}.get(act, "Undo takes this back.")
+        return said + (f" All {n:,} are undone together." if n > 1 else "")
+
+
+def _made(dates, at):
+    """The day a change was made, None for a time that's no day (an export's own word)."""
+    try:
+        return dates.day(at)
+    except (OverflowError, ValueError, TypeError):
+        return None
+
+
+def _decided(db, pid):
+    return [((-r["at"], 0, -r["id"]), r) for r in db.execute("SELECT id, same, value, created_by, at FROM same_results WHERE profile_id=?", (pid,))]
+
+
+def _same_row(book, r):
+    sides = [_dict(x) for x in _list(_dict(edits._dec(r["value"])).get("sides"))[:2]]
+    said = _and([w for x in sides if (w := _side(x))])
+    day = next((d for x in sides if (d := book.times.said(x.get("t")))), None)
+    here = bool(_dict(book.same.get(r["id"])).get("found"))
+    under = [book.dates.on(day[:10]) if day else None, CAME_SAID if r["created_by"] is None else None, None if here else "Its results aren't here now"]
+    return {"id": f"same-{r['id']}", "said": f"Marked as {'' if r['same'] else 'not '}the same result{f': {said}' if said else ''}",
+            "under": " · ".join(filter(None, under)), "day": _made(book.dates, r["at"]), "undo": {"kind": "same", "id": r["id"]},
+            "again": "Undo takes this off the list." if not here else "Undo shows them as two results again." if r["same"]
+                     else "Undo lets you say again whether they're the same."}
+
+
+def changes(db, pid, uid, after=""):
+    """{"rows": [{"id", "said", "under", "day", "undo": {"kind", "id"}, "again"}], "next", "said"}: ROWS of what was changed by
+    hand, newest first. day: when it was changed. undo: kind "edit" is DELETE …/edits/{id}, "same" DELETE …/same/{id}; again:
+    what that does. said: why the list is empty, else null. Raises BadCursor."""
+    after = _after(after) if after else None
+    book = _Edits(db, pid, uid, _dates(db, uid))
+    places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid))]
+    some = bool(places)
+    places = sorted((p for p in places if after is None or p[0] > after), key=lambda p: p[0])
+    rows, size, last = [], 0, None
+    for place, make in places[:ROWS]:
+        row = make()
+        size += len(records._dumps(row))
+        if rows and size > ROWS_BYTES:
+            break
+        rows.append(row)
+        last = place
+    return {"rows": rows, "next": _cursor(last) if last and last != places[-1][0] else None, "said": None if some else NONE_SAID}
+
+
+# ---------------------------------------------------------------- what has no screen
+
+def _in_page(data):
+    """The counts of what the records themselves hold (records.made)."""
+    n, times = {}, pt._Times(None)
+    for e in _list(data.get("events")):
+        if isinstance(e, dict) and not e.get("hidden"):
+            k = e.get("k") if isinstance(e.get("k"), str) else ""
+            as_ = EVENTS.get(k) or ("other" if k not in pt.KIND_OF else "undated" if times.instant(e.get("t")) is None else None)
+            if as_:
+                n[as_] = n.get(as_, 0) + 1
+    for key, part in (("payments", _dict(data.get("outOfPocket")).get("payments")), ("problems", data.get("problems")), ("weights", data.get("clinicWeights"))):
+        n[key] = len(_list(part))
+    n["family"] = len(_list(data.get("familyHistory"))) + len(_list(data.get("hiddenFamily")))
+    return n
+
+
+def _rows(db, table, pid):
+    return db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0]
+
+
+def _also(db, pid):
+    """{one of WORDS: how many}, each record in one of them."""
+    n = dict(records.made(db, pid, "also", None, lambda page, ids: _in_page(json.loads(page))) or {})
+
+    def add(key, k):
+        n[key] = n.get(key, 0) + k
+    for table, key in IN_ALSO.items():
+        if key != "family" or "family" not in n:   # (its rows are in the records' own list already)
+            add(key, _rows(db, table, pid))
+    watch, have = watch_store.load(db, pid) or {}, settings.stored(db, "profile", pid)
+    days = {p[0] for m in _list(watch.get("metrics")) if isinstance(m, dict) and not str(m.get("key") or "").startswith(watch_store.READ_DAILY)
+            for p in _list(m.get("pts")) if isinstance(p, list) and p}
+    found = ecg.counts(watch)
+    add("workouts", len(_list(watch.get("exercise"))))
+    add("activity", len(days))
+    add("readings", sum(len(_list(watch.get(k))) for k in watch_store.READINGS))
+    add("ecgs", found.get("ecgs", 0))
+    add("rhythm", found.get("rhythm", 0))
+    add("cycle", cycle_tracking.status(db, pid, "editor")["count"] or 0)
+    add("heights", len({h[0] for h in _list(watch.get("heights")) if isinstance(h, list) and h}))
+    for key, as_ in SETTINGS_ALSO.items():
+        v = have.get(key)
+        add(as_, len(v) if isinstance(v, (list, dict)) and as_ != "card" else int(bool(_dict(v).get("saved") if as_ == "card" else v)))
+    return {k: n[k] for k in WORDS if n.get(k)}
+
+
+def also(db, pid):
+    """{"said", "kinds": [{"kind", "n", "said": "212 claims"}]}: what's kept and has no screen in this version of the app, the
+    Timeline's "later" among it; said: where it is all the same, null with none."""
+    n = _also(db, pid)
+    return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()]}
+
+
+# ---------------------------------------------------------------- the profile
+
+def _range_said(r):
+    lo, hi = (x if x is None else f"{x:g}" if isinstance(x, float) else str(x) for x in (r["low"], r["high"]))
+    said = f"{lo} to {hi} {r['unit']}" if lo and hi else f"{lo} {r['unit']} or more" if lo else f"{hi} {r['unit']} or less"
+    a, b = r["ageFrom"], r["ageTo"]
+    ages = None if a is None and b is None else f"age {a} and over" if b is None else f"up to age {b}" if a is None else f"ages {a} to {b}"
+    return f"{r['lab']}: " + ", ".join(filter(None, (said, None if r["sex"] == "any" else r["sex"], ages)))
+
+
+def _choices(of):
+    return [{"value": k, "said": v} for k, v in of.items()]
+
+
+def _labs(db, pid):
+    """[{"name", "unit"}] of the labs a range of the person's own can be for: as the records name them, in numbers."""
+    def make(page, ids):
+        found = {(s["name"], s["unit"]) for s in _list(json.loads(page).get("labs")) if isinstance(s, dict) and s.get("pts") and not s.get("watch")
+                 and s.get("panel") != "Vitals" and all(isinstance(s.get(k), str) and 0 < len(s[k]) <= most for k, most in (("name", 120), ("unit", 30)))}
+        return [{"name": n, "unit": u} for n, u in sorted(found, key=lambda x: (x[0].casefold(), x))][:LABS_MOST]
+    return records.made(db, pid, "range labs", None, make) or []
+
+
+def profile(db, pid, uid):
+    """{"fields": [{"key", "label", "said", "value", "options", "kind", "under"}], "removing": {"said", "backup", "confirm"},
+    "export": {"said"}}. kind: "text", "day" (value YYYY-MM-DD or ""), "choice" (value one of options, [{value, said}]) or
+    "ranges": value the rows as they're set, whole; "rows" each in words; "columns" [{key, label, options}] of a row; "labs"
+    [{name, unit}] to choose one from."""
+    name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
+    cfg = settings.merged(db, pid, uid)
+    of, units, rows = person.of(cfg), cfg["units"], _dict(cfg.get("ranges")).get("overrides") or []
+
+    def field(key, label, said, value, kind, options=None, **more):
+        return {"key": key, "label": label, "said": said, "value": value, "options": options, "kind": kind, "under": None, **more}
+    fields = [field("name", "Name", name, name, "text"),
+              field("birthDate", "Birth date", _dates(db, uid).on(of["birthDate"]) if of["birthDate"] else person.SEXES[""], of["birthDate"], "day"),
+              field("sex", settings.SETTINGS["person.sex"].label, person.SEXES[of["sex"]], of["sex"], "choice", _choices(person.SEXES))]
+    for part, label in UNIT_FIELDS:
+        options = settings.UNIT_CHOICES[part]
+        fields.append(field(f"units.{part}", label, options[units[part]], units[part], "choice", _choices(options), under=FOR_ALL))
+    fields.append(field(
+        "ranges", settings.SETTINGS["ranges.overrides"].label, _n(len(rows), ("range", "ranges")) if rows else "None", rows, "ranges",
+        under="Used only for results whose report gives none", rows=[_range_said(r) for r in rows], labs=_labs(db, pid),
+        columns=[{"key": k, "label": label, "options": _choices({"any": "Anyone", "female": "Female", "male": "Male"}) if k == "sex" else None}
+                 for k, label in (("lab", "Lab"), ("unit", "Unit"), ("sex", "Sex"), ("ageFrom", "Age from"), ("ageTo", "Age to"), ("low", "Low"), ("high", "High"))]))
+    return {"fields": fields, "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID},
+            "export": {"said": EXPORT_SAID}}
+
+
+def set_field(db, pid, s, request, key, value):
+    """Change one field, by the app's own route for it, with its checks and its words. HTTPException for what it doesn't take."""
+    from . import main, routes_person, routes_settings   # (main imports this module's routes)
+    unit = key.removeprefix("units.") if isinstance(key, str) and key.startswith("units.") else None
+    if not isinstance(key, str) or key not in ("name", "birthDate", "sex", "ranges") and unit not in settings.UNIT_CHOICES:
+        raise HTTPException(400, NO_FIELD)
+    if key != "ranges" and not isinstance(value, str):
+        raise HTTPException(400, "Give this as text.")
+    if key == "name":
+        main.rename_profile(pid, main.ProfileIn(name=value), request, s, db)
+    elif key in ("birthDate", "sex"):
+        routes_person.change(pid, routes_person.Details(**{key: value}), request, s, db)
+    else:
+        cfg = settings.merged(db, pid, s["id"])
+        now = cfg["units"] if unit else _dict(cfg.get("ranges")).get("overrides") or []
+        routes_settings.change(pid, "units" if unit else "ranges.overrides", routes_settings.Value(value={**now, unit: value} if unit else value, was=now),
+                               request, s, db)
+
+
+def _files(db, pid):
+    """(how many files the records have: documents, photos, insurance cards; how many picked files they came from)."""
+    docs = {crypto.dec(p) for p, in db.execute("SELECT path FROM documents WHERE profile_id=?", (pid,))}
+    return len(docs) + _rows(db, "journal_photos", pid) + len(insurance.stored(db, pid)), len(uploads.stored_files(db, pid))
+
+
+def _all_of_it(db, pid):
+    """Everything in the profile, counted in words: hidden and corrected records too."""
+    kinds = [_dict(records._dec(b)).get("k") for b, in db.execute("SELECT body FROM events WHERE profile_id=?", (pid,))]
+    words = sum(len(_list(_dict(records._dec(b)).get("txt"))) for b, in db.execute("SELECT body FROM series WHERE profile_id=?", (pid,)))
+    files, picked = _files(db, pid)
+    n = _also(db, pid)
+    of = [(sum(k != "labitem" for k in kinds), ("record", "records")), (_rows(db, "results", pid) + words, ("lab result", "lab results")),
+          (files, ("file", "files")), (picked, ("file they came from", "files they came from")),
+          (_rows(db, "med_reminders", pid), ("medication reminder", "medication reminders")), (_rows(db, "med_doses", pid), ("logged dose", "logged doses")),
+          (_rows(db, "med_entries", pid), ("medication you added or changed", "medications you added or changed")),
+          (_rows(db, "med_supply", pid), ("medication's supply settings", "medications' supply settings")),
+          *((x, WORDS[k]) for k, x in n.items() if k not in ("claim", "undated", "other", "photos")),   # (these are among the records and files)
+          (_rows(db, "edits", pid) + _rows(db, "same_results", pid), ("correction", "corrections"))]
+    return [_n(*x) for x in of if x[0]]
+
+
+def _removing(db, pid, name):
+    whose, all_ = f"“{cut(line(name), pt.NAME_MOST)}”", None
+    try:
+        all_ = _all_of_it(db, pid)
+        if not all_ and str(pid) not in phone_backup._filled(db):
+            return f"This removes {whose} from this phone. Nothing was added to it."
+    except (sqlite3.DatabaseError, crypto.KeyError_, OSError, ValueError, TypeError) as e:   # damaged: removing it takes no less
+        log.error("what a profile holds couldn't be counted: %s", type(e).__name__)
+    return f"This removes everything in {whose} from this phone{f': {_and(all_)}' if all_ else ''}. It can't be undone."
+
+
+def _backup(db, pid, uid):
+    """When the last backup was, and whether it has all of this profile."""
+    saved = phone_backup._saved(db)
+    if saved is None:
+        return "No backup has been saved."
+    said = f"The last backup was saved on {_dates(db, uid).date(int(saved['at']))}"
+    try:
+        was, now = _dict(saved.get("held")).get(str(pid)), phone_backup._held(db).get(str(pid))
+    except sqlite3.DatabaseError as e:
+        if not phone_backup._corrupt(e):
+            raise
+        return f"{said}. It can't be told whether it has everything in this profile."
+    if was == now:
+        return f"{said}, and has everything in this profile."
+    if saved.get("held") is not None and was is None:
+        return f"{said}. This profile isn't in it."
+    return f"{said}. This profile has changed since, so it doesn't have everything."
+
+
+# ---------------------------------------------------------------- the app's notices
+
+_lock = threading.Lock()
+_sound, _told = True, None   # as this opening began: whether the database is sound; and the day it told of another time zone
+
+
+def begins(sound):
+    """As the engine starts: whether phone.mend_indexes found the database sound."""
+    global _sound, _told
+    _sound, _told = sound, None
+
+
+def _clock(year):
+    zone = series._Zone(None)
+    return [zone.offset((datetime.date(year, m, d).toordinal() - series._EPOCH) * series.DAY_MS) for m in range(1, 13) for d in (1, 15)]
+
+
+def _doses_go_on(db, uid):
+    """Whether a schedule on this phone has a dose today or later."""
+    for pid, in db.execute("SELECT profile_id FROM memberships WHERE user_id=? ORDER BY profile_id", (uid,)).fetchall():
+        lines = [r for r in med_reminders.listing(db, pid) if r["times"] and r["from"] and not r["paused"] and not r["asneeded"]]
+        if lines:
+            b = phone_meds._Book(db, pid, uid)
+            meds, listed = {m["key"]: m for m in b.meds}, {m.get("key"): m for m in _list(b.data.get("medications"))}
+            if any(phone_reminders._Line(pid, b, r, meds[r["med"]], listed[r["med"]]).goes_on(b.today) for r in lines if r["med"] in meds and r["med"] in listed):
+                return True
+    return False
+
+
+def _noted(db):
+    """ZONE_META's value, None with none or one that isn't as it's written here (a restored file's may hold anything)."""
+    with contextlib.suppress(ValueError, TypeError, RecursionError):
+        was = json.loads(dbm.meta_get(db, ZONE_META) or "null")
+        if isinstance(was, dict) and type(was.get("year")) is int and 1950 <= was["year"] <= 2200:
+            return was
+    return None
+
+
+def _another_zone(db, uid):
+    """Whether to say that the phone's clock runs by another zone than at the last opening: once, all through that opening's
+    day. With no doses to come there's nothing to say, and the zone is noted all the same."""
+    global _told
+    with _lock:
+        today, was = clock.today(), _noted(db)
+        if was and was.get("offsets") == _clock(was["year"]):
+            return _told == today
+        told = was is not None and _doses_go_on(db, uid)
+        with dbm.transaction(db):
+            dbm.meta_set(db, ZONE_META, json.dumps({"year": today.year, "offsets": _clock(today.year)}))
+        _told = today if told else None
+        return told
+
+
+def notices(db, uid):
+    """[{"id", "said"}], what the app says above everything else: "damaged", which leads to the export, then "zone". Never
+    inside a transaction, as it may note the zone."""
+    out = [] if _sound else [{"id": "damaged", "said": DAMAGED_SAID}]
+    try:
+        if _another_zone(db, uid):
+            out.append({"id": "zone", "said": ZONE_SAID})
+    except (sqlite3.Error, crypto.KeyError_, ValueError) as e:   # a damaged or full phone: the notice waits, the others are said
+        log.error("the time zone couldn't be looked at: %s", type(e).__name__)
+    return out

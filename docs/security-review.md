@@ -2548,6 +2548,22 @@ plain on purpose (`AtRest`).
   and plans, visit notes and document tags among it. Every import that brought any has its entry in the history, which says so by
   kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on. The words say what was
   brought, so they're true whatever the person has deleted since.
+- **More** (`routes_phone_more.py`): seven routes, each asking for the person's role on the profile. `GET …/phone/changes` lists the
+  corrections and same-result decisions from their own tables, so one whose record is hidden or gone can still be undone; its
+  sentences hold what an export says, as plain text. `GET …/phone/also` counts what has no screen.
+- **The profile's fields:** `PUT …/phone/profile` takes the name, birth date, sex, the four units and the person's own ranges, by
+  those keys alone, and changes each through the function its own route has, with its checks and its entry in the activity log. No
+  other setting can be named, an install's least of all.
+- **Removing a profile** is `DELETE /api/profiles/{pid}`, as on a server: the owner's, its name typed again, everything of it in
+  one transaction. What it takes is counted before, hidden records too, and whether the last backup has all of it is told by the
+  backup's own digest.
+- **The export** (`phone_export.py`) is plain on purpose, and the app says so first. It's in `export/` of the temporary folder, for
+  this user alone, from the asking until the app is done with it, its profile is removed, the next is made or the engine starts,
+  whichever is first. One that's stopped or fails leaves nothing. The answer's path ends in the name it's saved under, which has the
+  profile's name in it.
+- **An export of damaged records** is made as far as they can be read. The rows are copied as they're kept, their fields sealed, to
+  a database in the same folder, only the one profile's and the accounts' and `meta`'s, and that's deleted before the file is handed
+  over. A row counts as this profile's only where its own number says so.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
@@ -2556,7 +2572,8 @@ plain on purpose (`AtRest`).
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
-  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`.
+  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
+  `tests/test_phone_more.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

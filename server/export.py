@@ -57,14 +57,15 @@ REF = re.compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)""", re.I)
 STORED = ("pdf", "jpg", "jpeg", "png", "gif", "webp", "zip", "gz")   # already compressed
 
 
-def plan(db, pid, cycle=False, activity=False, shown=False, reader=None):
+def plan(db, pid, cycle=False, activity=False, shown=False, reader=None, watch=True):
     """Everything the export needs, gathered now: the stream runs after the request's database connection closes.
     cycle: the cycle records too, ticked in for this export (#183). activity: the activity log too, for an owner's
     export only (#589: an editor can't read it, GET .../activity). shown: the records as the app shows them instead
     (records.served: every correction and same-result link applied, no "corrections" beside them), for the FHIR export
     (#916), which has nowhere to carry the corrections and nothing on the other side to apply them. reader: the exporting
 account, whose own private visit prep entries alone go in its log (activity.not_private, #1668), and whose own Only me
-visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export: never another's, none without one)."""
+visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export: never another's, none without one).
+watch: False leaves the watch summary out, where it can't be read (phone_export.py)."""
     p = db.execute("SELECT name, watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
     docs = {r["id"]: (crypto.dec(r["path"]), r["ext"]) for r in db.execute("SELECT id, path, ext FROM documents WHERE profile_id=?", (pid,))}
     log = None
@@ -110,7 +111,7 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
         data["prep"] = prep
     from . import jobs   # (jobs imports this module)
     held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
-    watch =watch_store.load(db, pid)   # the merged summary (receiver + imports), or None
+    watch = watch_store.load(db, pid) if watch else None   # the merged summary (receiver + imports), or None
     waves = {}   # ECG samples (#225): file name -> where they are, for each recording the summary lists
     for e in (watch or {}).get("ecg") or []:
         name = ecg.file_name(e.get("key")) if isinstance(e, dict) else None

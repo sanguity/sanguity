@@ -1153,7 +1153,7 @@ def remove(db, pid, edit_id):
                 recs.append(v.get("moved"))
     db.executemany("DELETE FROM edits WHERE id=?", [(i,) for i in gone])
     _bump(db, pid)
-    was = value.get("was") or ({"k": value.get("from"), "title": value.get("title")} if r["action"] == RULE else None)
+    was = value["was"] if isinstance(value.get("was"), dict) and value["was"] else ({"k": value.get("from"), "title": value.get("title")} if r["action"] == RULE else None)
     out = {}
     for rec in recs:
         if rec:

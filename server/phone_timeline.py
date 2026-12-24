@@ -163,7 +163,7 @@ class _Ready:
         self.labs, joined = _labs(data, times, ready)
         self.nick, self.names = cfg.get("labNicknames") or {}, data.get("labNames")
         self.imports = _dict(data.get("imports"))
-        self.edits, self.possible = _list(data.get("edits")), _list(data.get("possible"))
+        self.edits, self.possible, self.same = (_list(data.get(k)) for k in ("edits", "possible", "same"))
         details = _dict(data.get("details"))
         self.events = {e["id"]: e for e in _list(data.get("events")) if isinstance(e, dict) and isinstance(e.get("id"), int)}
         at = {i: times.instant(e.get("t")) for i, e in self.events.items()}
