@@ -1317,7 +1317,7 @@ def _worded(db, pid, r, summary, job):
         del asks[1:]
     todo, again = _open(asks), first or any(_changed(asks, k) for k in ("pay", "sign", "columns"))
     out["asks"], unseen = _shown_asks(asks)
-    whose = _whose(phone_)
+    whose = _whose(phone_, any(q["kind"] == "born" for q in asks))
     if first:
         n = len([q for q in asks if q["ask"]["must"]])
         twice = _twice(asks)
@@ -1502,12 +1502,13 @@ def in_quotes(people, called):
     return [{**p, "name": name(p["name"])} for p in people], name(called)
 
 
-def _whose(phone_):
+def _whose(phone_, asked=False):
     """[(open, words)]: whose records the files say they hold, where they say (_people.said), as the page has it over what's new:
     open, to be seen before adding, where that's another than the profile's own person or can't be told. Several notes where it's
-    long, so nothing of it is cut off."""
+    long, so nothing of it is cut off. asked: a question gives the two birth dates (phone_move.born_ask), so no note does."""
     out, whose = [], phone_.get("whose") or {}
-    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in whose.get("text") or [])):
+    text = [x for x in whose.get("text") or [] if not (asked and x.startswith("This profile's birth date is another"))]
+    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in text)):
         if out and len(out[-1]) + 1 + len(part) <= NOTE:
             out[-1] += " " + part
         elif part:

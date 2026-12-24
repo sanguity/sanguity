@@ -554,6 +554,9 @@ class Whose(unittest.TestCase):
         self.assertEqual((q["said"], q["must"], q["picked"], r["can_add"]), ("This export is for someone born 14 March 1986. This profile says 2 May 2015.", True, None, False))
         self.assertEqual([o["said"] for o in q["options"]], ["The same person, born 2 May 2015", "The same person, born 14 March 1986", "Someone else"])
         self.assertTrue(all(o["own"] for o in q["options"]))
+        whose = lambda r: [x for x in said(r) if "their records are of" in x or "birth date is another" in x]   # noqa: E731
+        theirs = ["These files say their records are of “a fictional one”, born Mar 14, 1986. This profile has another name: “Rosalind Fictional”."]
+        self.assertEqual((whose(r), r["notes"][0]["said"]), (theirs, theirs[0]), "the two days are the question's to say")
         self.assertEqual(pressed(pid, jid).status_code, 409)
         keep, use, other = (o["value"] for o in q["options"])
         answer(pid, jid, {q["id"]: other})
@@ -565,6 +568,7 @@ class Whose(unittest.TestCase):
         for picked, note in ((use, becomes), (keep, OWN_STAY), (use, becomes), (keep, OWN_STAY)):   # (it follows the answer)
             answer(pid, jid, {q["id"]: picked})
             r = review(pid, jid)
+            self.assertEqual(whose(r), theirs)
             self.assertEqual(([x for x in said(r) if "stay" in x], about_of(r)), ([note], {"Birth date": "14 March 1986"} if picked == use else None))
         self.assertTrue(r["can_add"])
         self.assertEqual(add(pid, jid)["state"], "saved")
