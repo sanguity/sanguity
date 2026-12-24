@@ -2350,8 +2350,8 @@ plain on purpose (`AtRest`).
   a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
   `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
   is refused the same way.
-- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and the six
-  below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
+- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles`, the
+  backup's six and the ten for adding files, all below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
 - **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
   a setup code waiting or any profile, as a server's install has before its first account (`phone.check_install`, before
@@ -2491,6 +2491,28 @@ plain on purpose (`AtRest`).
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
   are read by the reader (`journal_photos.stripping`).
+- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and eight that every import has: its jobs, their
+  `confirm`, `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
+  the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
+  `POST /api/phone/reading/stop` ends the reading there is.
+- **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
+  named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
+  files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
+  measured and again when it's opened.
+- **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
+  part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
+  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged.
+- **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of it. A
+  refusal, a full phone or a person who stops it leaves no upload. A process ended at any moment leaves at most those copies
+  and sealed files: the next start removes the first before anything can stop it (`phone_add.clear`), then the upload it
+  was making (`phone_add.sweep`, by a note in `meta` that's there until its import is queued), and marks a job that was
+  being read as failed, with nothing saved. One that was being saved is back at its review.
+- **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
+  memory together.
+- **Undo:** an export can bring corrections, same-result decisions and marks, also for records that were there before it.
+  What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
+  back what the person had there, in the undo's own transaction (`phone_undo.py`). What the person has changed since stays. The
+  note is read as data: its tables are a fixed list, and its columns only those the table has.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
@@ -2498,7 +2520,7 @@ plain on purpose (`AtRest`).
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
-  `tests/test_phone_restore.py`, `tests/test_phone_reader.py`.
+  `tests/test_phone_restore.py`, `tests/test_phone_reader.py`, `tests/test_phone_add.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

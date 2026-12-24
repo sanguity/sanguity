@@ -714,7 +714,7 @@ class Routes(unittest.TestCase):
 
     def test_only_the_app_itself_is_answered(self):
         routes = [p for p in rp.PHONE if p[1].startswith("/api/phone/")]
-        self.assertEqual(len(routes), 6)
+        self.assertEqual(len(routes), 7)   # the backup's six, and the end of a reading
         for method, route in routes:
             self.assertEqual(mode.client.request(method, route, headers=mode.H).status_code, 404, route)
             if method != "GET":

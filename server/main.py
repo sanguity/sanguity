@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -122,6 +122,7 @@ def background_workers() -> list:
 @asynccontextmanager
 async def lifespan(app):
     if config.PHONE:
+        phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
         phone.copy_before_update()   # an older database, before its schema steps
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
@@ -2649,6 +2650,7 @@ app.include_router(__import__("server.routes_household", fromlist=["router"]).ro
 app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)     # visit prep (#1668)
 if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone", fromlist=["router"]).router)   # its backup file and that file's password
+    app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

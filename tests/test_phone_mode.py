@@ -186,7 +186,12 @@ class Routes(unittest.TestCase):
         self.assertEqual({k for k, v in rp.PHONE.items() if v is rp.ALLOW},
                          {("GET", "/api/me"), ("POST", "/api/profiles"), ("GET", "/api/phone/backup"),
                           ("POST", "/api/phone/backup"), ("POST", "/api/phone/backup/done"), ("GET", "/api/phone/backup/password"),
-                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password")})
+                          ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"),
+                          ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
+                          ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"), ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"),
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),
+                          ("POST", "/api/profiles/{pid}/imports/{iid}/undo")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 

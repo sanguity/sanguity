@@ -250,6 +250,7 @@ def nameless():
 
 
 _answers, _answers_lock = set(), threading.Lock()   # what's being read now, for stop()
+_turn = threading.Lock()     # one reader at a time: each may take much of a phone's memory. The next waits its turn
 
 
 def stop():
@@ -280,7 +281,7 @@ def _by_reader(target, args, on_message, seconds, most):
         raise NoReader()
     job = frames.encode({"target": target, "args": args, "settings": {k: config.setting(k) for k in _GIVEN},
                          "clock": clock.OFFSET})
-    with _Answer() as answer:
+    with _turn, _Answer() as answer:
         with nameless() as (f, job_fd), nameless() as (_, none):
             f.write(job)
             f.close()
