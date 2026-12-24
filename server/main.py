@@ -221,7 +221,7 @@ async def lifespan(app):
                 # Apple Health exports an older version kept as they came (#555)
                 print(f"Took {gone} record(s) out of uploaded Apple Health exports: sexual activity, and cycle records, basal "
                       "body temperature and other reproductive records where cycle tracking is off.", flush=True)
-            if (stopped := phone.clean_up(lambda: jobs.recover(db), sound)):
+            if (stopped := phone.clean_up(lambda: jobs.recover(db, sound))):
                 print(f"Marked {stopped} import(s) the last stop interrupted as failed; nothing of them was saved.", flush=True)
             try:
                 if (waited := phone.clean_up(lambda: jobs.sweep_waiting(db), sound)):

@@ -59,7 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, phone, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -96,24 +96,29 @@ _q, _thread, _ips = None, None, {}   # _ips: job id -> address of whoever starte
 # _opts: job id -> how its review asked for it to be read again (reread: which sign is money out in each payments
 # spreadsheet, #1199), until its worker reads it. Not kept over a restart: a job queued then fails (recover) anyway
 _opts = {}
+AGAIN = 5   # (phone mode) seconds until a job whose row couldn't be read or written, as on a full phone, is taken up again
 
 
-def recover(db):
+def recover(db, sound=True):
     """At start-up: jobs a stop left queued or running never saved anything. One that was saving a confirmed
     preview goes back to its preview (still there), to be confirmed again; the others are marked failed, and their
     uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed, its page
-    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed."""
-    for r in db.execute("SELECT id, profile_id FROM jobs WHERE state IN ('queued', 'running') AND stage='saving'").fetchall():
+    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed. sound: phone.mend_indexes's
+    answer; without it the jobs end all the same, and no file is removed until a start with it."""
+    jobs_ = "jobs NOT INDEXED" if config.PHONE else "jobs"   # (a wrong index could lack one)
+    for r in db.execute(f"SELECT id, profile_id FROM {jobs_} WHERE state IN ('queued', 'running') AND stage='saving'").fetchall():
         if os.path.isfile(preview_path(r["profile_id"], r["id"])):
             db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (r["id"],))
-    stopped = db.execute("SELECT id, profile_id, upload_id FROM jobs WHERE state IN ('queued', 'running')").fetchall()
-    n = db.execute("UPDATE jobs SET state='failed', stage=NULL, message=?, finished=? WHERE state IN ('queued', 'running')",
+    stopped = db.execute(f"SELECT id, profile_id, upload_id FROM {jobs_} WHERE state IN ('queued', 'running')").fetchall()
+    n = db.execute(f"UPDATE {jobs_} SET state='failed', stage=NULL, message=?, finished=? WHERE state IN ('queued', 'running')",
                    (crypto.enc(INTERRUPTED), dbm.now())).rowcount
     # a job over without an import keeps only its counts (#591): those failed now, and any from before that kept more
     for r in db.execute("SELECT id, summary FROM jobs WHERE state IN ('failed', 'discarded') AND summary IS NOT NULL").fetchall():
         kept = counts_only(r["summary"])
         if kept != r["summary"]:
             db.execute("UPDATE jobs SET summary=? WHERE id=?", (kept, r["id"]))
+    if not sound:
+        return n
     for r in stopped:
         _drop_upload(db, r["profile_id"], r["upload_id"], r["id"])
     waiting = {(r[0], r[1]) for r in db.execute("SELECT profile_id, id FROM jobs WHERE state='preview'")}
@@ -166,12 +171,21 @@ def submit(db, pid, upload_id, uid, importer=None, ip=None, title=None):
 
 
 def _work(q):
-    while (jid := q.get()) is not None:
+    again = []   # (phone mode) jobs to take up again: nobody there restarts the app, which would end them (recover)
+    while True:
+        try:
+            jid = q.get(timeout=AGAIN if again else None)
+        except queue.Empty:
+            jid = again.pop(0)
+        if jid is None:
+            return
         try:
             with updater.hold("an import"):   # (F7, #1598) waits out an update's freeze; counted while it runs
                 run(jid)
         except Exception:   # run() records its own failures; this is only for a failure to record one
             log.exception("import job %s", jid)
+            if config.PHONE:
+                again.append(jid)
 
 
 # ---------------------------------------------------------------- one job
@@ -180,6 +194,8 @@ def run(jid):
     db = dbm.connect()
     try:
         j = db.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+        if config.PHONE and j and j["state"] == "running":   # taken up again (_work): its end couldn't be saved
+            return _failed(db, j, Failed(INTERRUPTED), j["stage"])
         if not j or j["state"] != "queued":
             return
         saving = j["stage"] == "saving"   # confirmed after its preview
@@ -261,6 +277,9 @@ def _after_anyway(fn):
 
 
 def _explain(e, stage):
+    if config.PHONE and _full(e):
+        from .phone_add import FULL_SAID
+        return FULL_SAID
     if isinstance(e, (Failed, ValueError)):   # ValueError: an importer's own plain-language reason (the contract)
         msg = (sandbox.told(str(e)) if config.PHONE else str(e)).strip() or "These files couldn't be read."   # (may be its reader's)
     elif stage == "saving":
@@ -272,6 +291,16 @@ def _explain(e, stage):
     if not isinstance(e, (Failed, ValueError)):
         msg += " The details are in the app's log."
     return msg
+
+
+def _full(e):
+    """(phone mode) Whether e, or what it was raised while handling, says that the phone is full."""
+    from .phone_backup import _is_full
+    while e is not None:
+        if _is_full(e):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
 
 
 def _plans(db, pid, importer, data, keep=()):
@@ -1856,7 +1885,10 @@ def _used_elsewhere(db, upload_id, jid):
     """Whether a job other than jid uses the upload: one queued, being read or waiting in review, or one saved as an
     import (#547: not one that failed, was cancelled or kept nothing). A payments file chosen from (#1164) isn't used by
     its saved import: the rows are saved and the file is deleted, so a saved one doesn't keep it, but one an earlier
-    version saved and kept the file of does (uploads.kept_from_before)."""
+    version saved and kept the file of does (uploads.kept_from_before). On a phone whose database isn't sound every
+    upload is taken to be used, as another job could be missing from what it says: a later start removes what's nobody's."""
+    if not phone.sound():
+        return True
     marks = ",".join("?" * len(registry.chooses()))
     return db.execute(f"""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
                          OR state='done' AND import_id IS NOT NULL AND IFNULL(importer, '') NOT IN ({marks or "''"})) LIMIT 1""",
