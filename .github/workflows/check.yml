@@ -66,16 +66,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # shards 1-3 about 17-21 minutes each; shard 4 about 6, with the performance budgets of a full run 16-22
-    # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
+    timeout-minutes: 25   # shards 1-3 and 5 about 17-23 minutes each; shard 4 the performance budgets, about 10-17 on a full run
+    # five shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
     # connected sources, the import preview, an export loaded elsewhere and phone mode's, 2 the importers, the slower import
-    # tests, off-site backups and the phone app's restore, 3 the rest, with the phone app's screens, 4 its reader and
-    # reminders, and on a full run the performance budgets (in shard 1 they took it past its 20 minutes). A step with no
-    # `if:` runs in every shard, so one added without it is run (four times), never left out.
+    # tests, off-site backups and the phone app's restore, 3 the rest, 4 on a full run the performance budgets (in shard 1
+    # they took it past its 20 minutes; on other runs shard 4 does little), 5 the phone app's. A step with no `if:` runs in
+    # every shard, so one added without it is run (five times), never left out.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,7 +219,7 @@ jobs:
         run: python tests/test_phone_mode.py
 
       - name: "Phone mode's key, handed over by the app: no key file, a missing or wrong one stops the start; a copy before an update"
-        if: matrix.shard == 1
+        if: matrix.shard == 5
         run: python tests/test_phone_key.py
 
       - name: "The phone app's backup: one encrypted file that opens on its own or with its password, whole or not there; asked for when there are new records"
@@ -231,62 +231,62 @@ jobs:
         run: python tests/test_phone_restore.py
 
       - name: "The phone app's Medications: the same rows, words and today's doses as the page's own code gives; a dose logged once, taken back"
-        if: matrix.shard == 4
+        if: matrix.shard == 5
         run: python tests/test_phone_meds.py
 
       - name: "The phone app's reminders: when a dose is due over all profiles, across the clocks' changes, by the rule a server's own notifications go by"
-        if: matrix.shard == 4
+        if: matrix.shard == 5
         run: python tests/test_phone_reminders.py
 
       - name: "The phone app's schedules: what its form is filled in with and refuses as the page's own code does; a line added once, changed, paused, removed"
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         run: python tests/test_phone_schedule.py
 
       - name: "The phone app's Timeline and one record in words: the same rows, lines and results as the page's own code gives; its search and corrections"
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         run: python tests/test_phone_timeline.py
 
       - name: "One person's lab series, ready to show: the same names, units, values, ranges, flags and places as the page's own code gives"
-        if: matrix.shard == 4
+        if: matrix.shard == 5
         run: python tests/test_series.py
 
       - name: "A file handed over open, as the phone app's reader has it: every importer reads it as it reads a path, and never less of it"
-        if: matrix.shard == 4
+        if: matrix.shard == 5
         run: python tests/test_handed.py
 
       - name: "The phone app's file reader: the same records as the self-hosted app's, nothing of the app's given to it, and nothing it says taken as it is"
-        if: matrix.shard == 4
+        if: matrix.shard == 5
         run: python tests/test_phone_reader.py
 
       - name: "The phone app's review of an import: in words, true to the web page's counts, nothing saved while a question is open; what an export changes named with its record"
-        if: matrix.shard == 2
+        if: matrix.shard == 5
         run: python tests/test_phone_review.py
 
       - name: "Results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is"
-        if: matrix.shard == 2
+        if: matrix.shard == 5
         run: python tests/test_phone_type.py
       - name: "What a file may hold in the phone app: one it couldn't show is refused, with nothing of it kept"
-        if: matrix.shard == 2
+        if: matrix.shard == 5
         run: python tests/test_phone_file.py
 
       - name: "The phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives"
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         run: python tests/test_phone_labs.py
 
       - name: "The phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with"
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         run: python tests/test_phone_documents.py
 
       - name: "The phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so"
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         run: python tests/test_phone_overview.py
 
       - name: "Files added in the phone app: one import, and nothing left of it whatever stops it; its corrections and choices undone in any order"
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         run: python tests/test_phone_add.py
 
       - name: "Undo in the phone app: every table and file as before the import, but for what the person changed since; never stuck"
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         run: python tests/test_phone_undo.py
 
       - name: "Demo mode's nightly reset (#1176): the demo made again for a new day in one transaction, nothing left over"
