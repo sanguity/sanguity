@@ -50,6 +50,8 @@ CSV_FIELDS = ["name", "date of birth", "recorded date", "classification", "sympt
               "sample rate", "lead", "unit"]   # Apple's header lines, in its order
 DROP = {"name", "date of birth"}   # read past, never kept
 MAX_SAMPLES = 200_000   # far over a 30-second recording at 512 Hz (15,360); a file with more is cut there
+# A waveform's JSON, unpacked, at most: a real one is under 200 KB, and MAX_SAMPLES of the longest numbers some 5 MB
+MAX_UNPACKED = 60_000_000
 EXPORT_DIR = "electrocardiograms"
 IRREGULAR = "HKCategoryTypeIdentifierIrregularHeartRhythmEvent"
 
@@ -263,8 +265,14 @@ def pack(wave):
     return gzip.compress(json.dumps(wave, separators=(",", ":"), ensure_ascii=False).encode("utf-8"), mtime=0)
 
 
-def unpack(raw):
-    v = json.loads(gzip.decompress(raw))
+def unpack(raw, most=MAX_UNPACKED):
+    """The waveform in the bytes of a recording's file, or None. ValueError when it unpacks to more than `most` bytes, found
+    without unpacking the rest."""
+    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as f:
+        text = f.read(most + 1)
+    if len(text) > most:
+        raise ValueError("a recording that unpacks to more than one can hold")
+    v = json.loads(text)
     return v if isinstance(v, dict) and isinstance(v.get("samples"), list) else None
 
 
