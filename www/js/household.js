@@ -6,7 +6,7 @@
    answer's news, with a link to the profile's Overview. Waiting for you's line (#1671): its look, with a link to Sources. */
 
 // the answer drawn, zToday() at its load, the profiles whose section is closed
-const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0};
+const HH = {answer: null, seen: null, closed: new Set(), seeded: false, choosing: false, me: null, marking: new Set(), seq: 0, away: false, toast: null};
 const HH_NEW_DAY = "It's a new day: today's doses are shown again, and nothing was logged. Log a dose from the day before on its medication's page.";
 
 const hhRole = role => role === "owner" ? "you're an owner" : role === "editor" ? "you're an editor" : role === "viewer" ? "you can view" : role;
@@ -24,7 +24,7 @@ function hhDoses(p) {
   return p.doses.map(x => {
     const k = x.med + " " + x.at;
     seen[k] = (seen[k] || 0) + 1;
-    return {med: hhMed(p, x), s: {at: x.at, amount: x.amount, unit: x.unit}, d: hhLogged(x.logged), n: seen[k], of: total[k]};
+    return {med: hhMed(p, x), s: {at: x.at, amount: x.amount, unit: x.unit, tz: x.tz}, d: hhLogged(x.logged), n: seen[k], of: total[k]};
   });
 }
 
@@ -36,8 +36,11 @@ const hhFollowWhen = f => "by " + fmtD(dayTs(f.due)) + (f.passed ? " · date pas
 
 /* (#1669) the ids of a medication's typed doses that a profile's section draws, on its rows or as Also logged today: what
    a dose logged from it says the person was shown */
-const hhSeen = (p, med) => [...p.doses.filter(x => x.med === med).map(x => x.logged), ...p.asneeded.filter(x => x.med === med).flatMap(x => x.logged || []),
-  ...(p.also?.[med] || [])].map(d => d?.id).filter(id => id != null);
+const hhDrawn = (p, med) => [...p.doses.filter(x => x.med === med).map(x => x.logged), ...p.asneeded.filter(x => x.med === med).flatMap(x => x.logged || []),
+  ...(p.also?.[med] || [])].filter(Boolean);
+const hhSeen = (p, med) => hhDrawn(p, med).map(d => d.id).filter(id => id != null);
+/* and the phone's, which have none, by their minute (doserow.js) */
+const hhPhoneSeen = (p, med) => hhDrawn(p, med).filter(d => d.id == null).map(d => doseSentAt(hhLogged(d)));
 
 /* the log dialog's send for profile pid: POSTs the dose; while one is on its way a second call sends nothing (doseSheet
    has no hold of its own), so a double submit logs one dose. done(reply) after a saved one. knew (doserow.js doseKnew): what
@@ -51,8 +54,8 @@ function hhSender(pid, {done, knew = null}) {
     try {
       sayIn(msg, "Saving…");
       let r, j;
-      try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify(knew ? {...out, seen: knew.seen(out.t.slice(0, 10))} : out)}); j = await r.json().catch(() => ({})); }
-      catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+      try { r = await api(`profiles/${pid}/medications/doses`, {method: "POST", body: JSON.stringify(knew ? {...out, seen: knew.seen(out.t.slice(0, 10)), ...doseSentSeen(knew.phone?.(out.t.slice(0, 10)))} : out)}); j = await r.json().catch(() => ({})); }
+      catch (err) { sayIn(msg, noServer(msg), true); return; }
       if (!r.ok) {
         sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true);
         if (r.status === 409 && Array.isArray(j.unseen)) { knew?.named(j.unseen); hhLoad(); }
@@ -79,6 +82,15 @@ function hhNews(p) {
     el("p", {text: `What's new since you last looked: ${imports}${flagged}.`}),
     el("a", {class: "btn small", href: hhLink(p, "#overview"), text: "See What's new", "aria-label": `See What's new for ${p.name}`}));
 }
+
+/* the medications running low on the profile, in the words of the Overview's line (supply.js supplyLineSays;
+   tests/test_household_page.py keeps them the same), a link to its Medications tab. null with none */
+function hhLowSays(lows) {
+  const days = e => e.days_left >= 1 ? `about ${e.days_left} ${e.days_left === 1 ? "day" : "days"}` : "counted to " + fmtD(dayTs(e.end));
+  const said = lows.slice(0, 3).map(e => `${e.name} (${days(e)})`), more = lows.length - said.length;
+  return "Running low by the count: " + (more ? `${said.join(", ")} and ${more} more` : said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`);
+}
+const hhLow = p => (p.supply || []).length ? el("p", {class: "hh-low"}, el("a", {href: hhLink(p, "#medications"), text: hhLowSays(p.supply)})) : null;
 
 /* (#1671) Waiting for you's line: how many things wait for this person on the profile (GET api/household's look, owners'
    and editors' alone: look.total), with a link to the list on Sources. null when nothing waits */
@@ -111,13 +123,13 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   const L = doseList({pid: p.id, role: write ? p.role : "viewer", day, away, scope: () => document.getElementById("hh-" + p.id),
     open: m => el("a", {class: "cell-btn dose-med", href: hhLink(p, "#medications"), text: m.shown}),
     sheet: (m, preset) => hhSheet(p, m, preset), newDay: () => { toast(HH_NEW_DAY); hhLoad(); },
-    saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key)});
+    saved: () => hhLoad(), again: () => hhLoad(), seen: key => hhSeen(p, key), seenPhone: key => hhPhoneSeen(p, key), undo: true});
   const news = [hhNews(p), hhWaits(p)].filter(Boolean);
-  const empty = !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
+  const low = hhLow(p), empty = !low && !p.doses.length && !p.asneeded.length && !p.appointments.length && !p.followups.length;
   if (empty) { body.append(el("p", {class: "hint", text: "Nothing scheduled today, no appointments ahead and no follow-ups with a date."}), ...news, L.msg); return sec; }
-  body.append(el("h3", {text: "Today's medication doses"}));
+  body.append(el("h3", {text: "Today's medication doses"}), ...[low].filter(Boolean));
   const made = [...hhDoses(p).map(x => ({key: x.med.key, button: !x.d, li: L.scheduled(x.med, x.s, x.d, {n: x.n, of: x.of})})),
-                ...hhAsNeeded(p).map(x => ({key: x.med.key, button: true, li: L.asNeeded(x.med, x.dose, x.logged.map(d => L.logged(d)))}))];
+                ...hhAsNeeded(p).map(x => ({key: x.med.key, button: true, li: L.asNeeded(x.med, x.dose, x.logged.flatMap(d => [L.logged(d), L.takeBack(d, x.med.key + " ", x.med.name)].filter(Boolean)))}))];
   doseAlso(made, Object.fromEntries(Object.entries(p.also || {}).map(([k, ds]) => [k, ds.map(hhLogged)])));
   const rows = made.map(x => x.li);
   body.append(rows.length ? el("ul", {class: "doselist today"}, ...rows) : el("p", {class: "hint", text: "None scheduled today."}));
@@ -137,7 +149,8 @@ function hhSection(p, {day, away = false, write = true, open = true}) {
   return sec;
 }
 
-// a follow-up marked done: PATCH with done alone (no version, #1563); the answer drawn again without it
+// a follow-up marked done: PATCH with done alone (no version, #1563); the answer drawn again without it, and said in a
+// toast with Undo, as a dose logged is: not done again, back in its place (the latest one's only)
 async function hhMark(p, f, msg) {
   const key = `${p.id}/${f.id}`;
   if (HH.marking.has(key)) return;   // a second click while the first is on its way sends nothing
@@ -146,10 +159,17 @@ async function hhMark(p, f, msg) {
     sayIn(msg, "Saving…");
     let r, j;
     try { r = await api(`profiles/${p.id}/followups/${f.id}`, {method: "PATCH", body: JSON.stringify({done: true})}); j = await r.json().catch(() => ({})); }
-    catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    catch (err) { sayIn(msg, noServer(msg), true); return; }
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't mark it done (${r.status}).`, true); return; }
     sayIn(msg, "");
-    announce("Marked done: " + f.text + ".");
+    HH.toast?.close();
+    HH.toast = toast(`Marked done: ${f.text}, for ${p.name}.`, {action: "Undo", onAction: async () => {
+      const r = await api(`profiles/${p.id}/followups/${f.id}`, {method: "PATCH", body: JSON.stringify({done: false})}), j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `the server said ${r.status}`);
+      await hhLoad();
+      document.querySelector(`#hh-${p.id} [data-fu="${f.id}"] button`)?.focus({preventScroll: true});
+      announce("Undone: it's not marked done.");
+    }});
     hhLoad();
   } finally { HH.marking.delete(key); }
 }
@@ -159,9 +179,9 @@ function hhSheet(p, med, preset) {
   const d = el("dialog", {class: "sheet hh-dlg", "aria-labelledby": "hhDlgT"});
   const close = () => d.close();
   // (#1669) what's drawn as it opens; of another day Household shows nothing, so the server says what's logged there, once
-  const today = HH.answer.day, held = hhSeen(p, med.key);
-  const sheet = doseSheet({med, preset, today, cancel: close,
-    send: hhSender(p.id, {knew: doseKnew(day => day === today ? held : []), done: j => { doseSaved(p.id, j); close(); announce("Dose logged."); hhLoad(); }})});
+  const today = HH.answer.day, held = hhSeen(p, med.key), sent = hhPhoneSeen(p, med.key);
+  const sheet = doseSheet({med, preset, today, zones: p.doses.filter(x => x.med === med.key).map(x => x.tz), cancel: close,
+    send: hhSender(p.id, {knew: doseKnew(day => day === today ? held : [], day => day === today ? sent : []), done: j => { doseSaved(p.id, j); close(); announce("Dose logged."); hhLoad(); }})});
   d.append(el("div", {class: "sheet-hd"}, el("h2", {id: "hhDlgT", text: "Log a dose"}),
       el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: close})),
     el("p", {class: "hint", text: `${med.shown} for ${p.name}`}), sheet.form);
@@ -191,8 +211,7 @@ function hhLeftSender({done, again}) {
       sayIn(msg, "Saving…");
       let r, j;
       try { r = await saveWhole("settings/user/household.left", value, was); j = await r.json().catch(() => ({})); }
-      catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
-      if (r.status === 401) { location.replace("login.html"); return; }
+      catch (err) { sayIn(msg, noServer(msg), true); return; }
       if (!r.ok) {
         sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save your choice (${r.status}).`, true);
         if (r.status === 409) await again();
@@ -207,7 +226,7 @@ function hhLeftSender({done, again}) {
 async function hhReadLeft() {
   let r, j;
   try { r = await api("settings/user"); j = await r.json().catch(() => ({})); }
-  catch (err) { throw new Error("Couldn't reach the server: " + err.message); }
+  catch (err) { throw new Error(noServer()); }
   if (r.status === 401) { location.replace("login.html"); throw new Error("Signed out."); }
   if (!r.ok) throw new Error(`the server said ${r.status}.`);
   const v = j["household.left"];
@@ -302,9 +321,12 @@ async function hhLoad(own = false) {
     if (r.status === 401) { if (seq === HH.seq) location.replace("login.html"); return; }
     if (!r.ok) { if (seq === HH.seq) sayIn(msg, `Couldn't load Household (${r.status}).`, true); return; }
     answer = await r.json();
-  } catch (err) { if (seq === HH.seq) sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  } catch (err) { if (seq === HH.seq) sayIn(msg, noServer(msg), true); return; }
   if (seq !== HH.seq) return;
   sayIn(msg, "");
+  // asked by the page on its own, and nothing is new: left as drawn, with what its person had open or was told there
+  if (own && HH.seen === zToday() && HH.away === OFFLINE.on && JSON.stringify(answer) === JSON.stringify(HH.answer)) return;
+  HH.away = OFFLINE.on;
   HH.answer = answer;
   HH.seen = zToday();
   hhDraw(answer);
@@ -330,7 +352,7 @@ async function hhStart() {
   const pick = document.getElementById("profile");
   if (pick) pick.addEventListener("change", () => { location.href = "./?profile=" + encodeURIComponent(pick.value); });
   await hhLoad();
-  onShownAgain(() => HH.answer && !document.querySelector("dialog[open]"), () => hhLoad(true));   // (#1669) not under a dialog
+  onShownAgain(() => HH.answer && !HH.marking.size && !document.querySelector("dialog[open]"), () => hhLoad(true));   // (#1669) not under a dialog
   setInterval(() => { if (HH.seen && zToday() !== HH.seen) hhLoad(); }, 30000);
 }
 document.addEventListener("DOMContentLoaded", hhStart);

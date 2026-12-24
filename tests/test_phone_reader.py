@@ -381,7 +381,7 @@ def life(files):
     out = [job]
     if job["state"] == "preview" and job.get("columns"):
         with database() as db:
-            jobs.reread(db, pid, job["id"], None, columns={rel: {"0": "date", "1": "test", "2": "value", "3": "unit"} for rel in job["columns"]}, who=WHO)
+            jobs.reread(db, pid, job["id"], None, columns={rel: dict(zip("0123", ("date", "test", "value", "unit")[:len(c["headers"])])) for rel, c in job["columns"].items()}, who=WHO)
         jobs.run(job["id"])
         out.append(job := told(pid, job["id"]))
     if job["state"] == "preview" and job.get("choices"):
@@ -423,6 +423,9 @@ class Same(Reading):
                     if there == ["bad.zip can't be unpacked (File is not a zip file)."]:   # the one a phone says otherwise: the name in quotes, none of Python's words
                         there = ["“bad.zip” can't be unpacked."]
                     there = [{**x, "message": x["message"].replace("This export.xml declares", "This “export.xml” declares")} if isinstance(x, dict) and x.get("message") else x for x in there]   # (a reader's own reason: the same)
+                    for name in u:   # (a failed read that names a file)
+                        there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read)", f"“{name}” ", x["message"])}
+                                 if isinstance(x, dict) and x.get("state") == "failed" else x for x in there]
                     there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
                     self.assertEqual(as_seen(life(u)), as_seen(there))
         return server
@@ -813,6 +816,9 @@ class Hostile(Reading):
                 "more warnings than there can be": changed(warnings=[""] * 10_001), "more to check": changed(check=["a"] * 10_001),
                 "more it looks like": changed(tied=["csv"] * 100), "more not read": changed(unread=[["a", [], "", False]] * 10_001),
                 "an export without its data.json": lambda said, out: (["sanguity"], {**out, "importer": "sanguity"}),
+                "people of no shape": changed(people={"name": "A"}), "a person of no shape": changed(people=[7]),
+                "a name of no shape": changed(people=[{"name": ["x"]}]), "more people than are kept": changed(people=[{"name": "A"}] * 12),
+                "withdrawn records of no shape": changed(withdrawn={"a": 1}), "one of no shape": changed(withdrawn=[{"key": 7}]),
                 "signs of another file": changed(signs={"other.csv": {"out": "negative"}})}.items():
             said, out = honest({"labs.csv": CSV})
             said, out = change(said, out)
@@ -826,8 +832,9 @@ class Hostile(Reading):
                 self.assertRegex(job["message"], "^(" + re.escape(jobs.MADE_UP) + "|" + re.escape(sandbox.PHONE_REFUSED_SAID) + "|.* importer returned records Sanguity can't load: )")
         self.refused(saying(UP, message("csv"), result(honest({"labs.csv": CSV})[1])), {"labs.csv": CSV}, jobs.MADE_UP, importer="ccda")
         said, out = honest({"labs.csv": CSV})
-        for d in ({"1": ["x"]}, {"1": {"type": ["x"]}}):
-            self.refused(saying(UP, message("csv"), result({**out, "data": {**out["data"], "details": d}})), {"labs.csv": CSV}, jobs.MADE_UP)
+        for d, words in (({"1": ["x"]}, " must be an object"), ({"1": {"type": ["x"]}}, ": its type must be text")):
+            self.refused(saying(UP, message("csv"), result({**out, "data": {**out["data"], "details": d}})), {"labs.csv": CSV},
+                         f"The Lab results spreadsheet (CSV) importer returned records Sanguity can't load: details['1']{words}.")
         self.still_reads()
 
     def test_each_kind_only_brings_its_own(self):

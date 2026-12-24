@@ -394,6 +394,7 @@ SETTINGS_RULES = {
     "journal.groups": {"name": "label", "symptoms": "term"}, "meds.refillLead": "keep",
     "keyDocs": ("map", {"kind": "keep", "kept": "note"}),
     "ranges.birthDate": "general", "ranges.sex": "keep",   # the names an older settings.json gives person.*
+    "_display.units": {"lab": "keep", "weight": "keep", "temperature": "keep", "height": "keep"},   # the units its maker sees
 }
 # What the export writes as files (server/export.py ALLOWED): each by the rule that applies to it
 FILE_RULES = {

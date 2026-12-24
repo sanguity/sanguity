@@ -41,6 +41,9 @@ class Refused(Exception):
     NO_ENVELOPE = ("There's no key envelope in that folder. Its copies were sent with the key file kept by hand, or "
                    "this isn't the folder on the recovery sheet: use the key file, or check the folder.")
     WRONG_WORDS = offsite.WrongPhrase.MESSAGE
+    ENVELOPE_DAMAGED = ("Those words open no key envelope at this target, but one there is damaged or cut short, so the words may "
+                        "still be right. Check them against the recovery sheet. If they are, use the key file from before, or bring "
+                        "back the storage's own earlier copy of the envelope if it keeps one.")
     NO_KEY_FILE = "There's no key file at {path}. Put the key file there first, or use the recovery phrase."
     KEY_FILE_UNREADABLE = ("The key file at {path} can't be read, and this data folder holds records, so it was left "
                            "as it is. Mend it or move it aside, then run this again.")
@@ -132,32 +135,39 @@ def keys_from(tgt, listing, entropy):
 def newest_keys(tgt, listing, entropy):
     """(the data keys, when that envelope was written in epoch seconds): reads at most ENVELOPES_TRIED envelopes, highest
     number first, and takes the one that entropy opens and that was written last, not the highest-numbered. NO_ENVELOPE
-    if there are none; WRONG_WORDS if none opens."""
+    if there are none; if none opens, WRONG_WORDS, or ENVELOPE_DAMAGED when one was damaged or isn't an envelope's size."""
     names = offsite.envelope_names([i["name"] for i in listing])
     if not names:
         raise Refused(Refused.NO_ENVELOPE)
-    best = None
+    best, damaged = None, False
     for name in names[:ENVELOPES_TRIED]:
         blob = None
         try:
             blob = tgt.read(name, most=offsite._ENVELOPE_MOST)
         except TARGET_ERRORS as e:
             if e.said in _WRONG_SIZE_SAID or e.said in _GONE_SAID:
+                damaged = damaged or e.said in _WRONG_SIZE_SAID
                 continue
             raise
         env = None
-        with contextlib.suppress(offsite.Refused):
+        try:
             env = offsite.open_envelope(blob, entropy)
+        except offsite.WrongPhrase:
+            pass
+        except offsite.Refused:
+            damaged = True
         if env is not None and (best is None or env["updated"] > best["updated"]):
             best = env
     if best is None:
-        raise Refused(Refused.WRONG_WORDS)
+        raise Refused(Refused.ENVELOPE_DAMAGED if damaged else Refused.WRONG_WORDS)
     return list(best["keys"]), best["updated"]
 
 
 def holds_records(data_dir):
     """True when data_dir/sanguity.db exists and has a row in any of RECORDS (or can't be read, or has no events table,
     so we append instead of replacing). Opened read-only via URI so no file, -wal or -shm is ever created or changed."""
+    if os.path.exists(os.path.join(data_dir, backup.UNDER_WAY)):   # a restore stopped part-way: they're in its folder aside
+        return True
     db_path = os.path.join(data_dir, "sanguity.db")
     if not os.path.exists(db_path):
         return False

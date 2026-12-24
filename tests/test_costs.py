@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, oop, pdfdoc, records, taxreport   # noqa: E402
+from server import accounts, crypto, db as dbm, main, oop, pdfdoc, profiles, records, taxreport   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -166,14 +166,14 @@ class Costs(unittest.TestCase):
         self.mark(400, payment=harbor, event=c2, hsa="HSA")
         self.mark(400, event=c2, claim=c2)
         self.assertEqual(self.robin.put(f"/api/profiles/{self.pid}/costs/mark", json={"payment": harbor, "hsa": "HSA"}).status_code, 403)
-        # the plan payment paid the MRI, by hand: its share is no longer counted
+        # the plan payment paid part of the MRI, by hand: what's left of its share is still counted   (owner OK 2026-12-24)
         r = self.robin.put(f"/api/profiles/{self.pid}/costs/mark", json={"payment": harbor, "claim": c2}, headers=H)
         page = self.robin.get(f"/api/profiles/{self.pid}/data")
         self.assertEqual(r.json()["mark"], {"claim": True})
         # #405: the reply carries the out-of-pocket part as the page reads it, and the records' revision after it
         self.assertEqual((r.json()["oop"], r.headers["X-Records-Rev"]), (page.json()["oop"], page.headers["X-Records-Rev"]))
         _, pays, claims = self.oop()
-        self.assertEqual((pays[2]["claim"], pays[2]["match"], claims[c2]["by"], claims[c2]["counted"], claims[c2]["paid"]), (c2, "marked", [2], 0.0, 100.0))
+        self.assertEqual((pays[2]["claim"], pays[2]["match"], claims[c2]["by"], claims[c2]["counted"], claims[c2]["paid"]), (c2, "marked", [2], 150.0, 100.0))   # (owner OK 2026-12-24)
         # the HSA payment paid no claim: the office visit's share is counted again
         self.mark(payment=pays[1]["key"], claim=0)
         _, pays, claims = self.oop()
@@ -329,6 +329,35 @@ class Costs(unittest.TestCase):
         for imp in {pays[i]["imp"] for _, i in mine}:   # undone, for the tests after
             self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{imp}/undo", headers=H).status_code, 200)
 
+    def test_8c_a_second_copay_of_a_day_saved_on_purpose(self):
+        """The same copay typed in again with "Save again what's already there": a second payment, counted, with a key of its
+        own, so a tag on one isn't the other's; a payments file listing both is matched to them one to one. Undone, the
+        first is as it was."""
+        item = {"kind": "payment", "date": "2026-06-08", "payee": "Birch Copay Clinic (fictional)", "amount": "25"}
+
+        def mine():
+            d, pays, _ = self.oop()
+            rows = d["outOfPocket"]["payments"]
+            return [p for i, p in pays.items() if "BIRCH COPAY" in rows[i]["payee"].upper()]
+        imps = [self.type_in([item])["import_id"]]
+        try:
+            for _ in range(2):
+                r = self.robin.post(f"/api/profiles/{self.pid}/manual", json={"items": [item], "save": True, "keep_duplicates": True}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+                imps.append(r.json()["import_id"])
+            got = mine()
+            self.assertEqual([(p["dup"], p["twin"]) for p in got], [(None, None)] * 3)
+            self.assertEqual([p["key"].split(":")[3:] for p in got], [[], ["2"], ["3"]])
+            self.mark(payment=got[1]["key"], hsa="HSA")
+            self.assertEqual([p["hsa"] for p in mine()], [None, "HSA", None])
+            self.mark(payment=got[1]["key"], hsa="auto")
+            rows = b"Date,Paid to,Amount\n" + b"2026-06-08,BIRCH COPAY CLINIC 0423,25.00\n" * 2
+            imps.append(self.saved(self.job(self.upload("copays.csv", rows))[0])["import_id"])
+            self.assertEqual(sum(p["dup"] is None for p in mine()), 3)
+        finally:
+            for imp in reversed(imps):
+                self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{imp}/undo", headers=H).status_code, 200)
+
     def test_5_matching_rules(self):
         """oop.annotate on its own: dates outside the window, other providers, refunds and premiums aren't matched."""
         data = {"imports": {"1": {"format": "sanguity-data"}},
@@ -347,6 +376,239 @@ class Costs(unittest.TestCase):
         self.assertEqual([p["claim"] for p in out["payments"]], [None, None, None, 1], "only the one to the same provider, after it")
         self.assertEqual({c["id"]: c["counted"] for c in out["claims"]}, {1: 0.0, 2: 25.0})
         self.assertEqual(oop.words("Lakeside Clinic (fictional)"), {"lakeside"})
+
+    def alone(self, costs, pays, marks=None, bills=()):
+        """data["oop"] of these claims, payments [(day, payee, amount[, import])] and bills by themselves: no database."""
+        from unittest import mock
+        from server import costplan
+        data = {"events": [{"id": c["id"], "t": c["d"] + "T12:00:00", "k": "claim", "title": "Visit", "key": f"a:{c['id']}"} for c in costs],
+                "costs": costs, "outOfPocket": {"payments": [{"d": p[0], "payee": p[1], "amount": p[2], "group": "Medical bills", "key": f"p:{j}"}
+                                                             for j, p in enumerate(pays)]}}
+        kept = [{"id": j + 1, **costplan.check_bill(b)} for j, b in enumerate(bills)]
+        with mock.patch.object(oop, "marks", lambda db, pid: marks or {}):   # weakened: what a person marked, given here instead of a database
+            with mock.patch.object(costplan, "plans", lambda db, pid: []):   # weakened: no plan year on file, instead of an empty database
+                with mock.patch.object(costplan, "bills", lambda db, pid: kept):   # weakened: the bills on file, checked by check_bill as saved ones are
+                    return oop.annotate(None, 1, data, [p[3] if len(p) > 3 else 1 for p in pays])["oop"]
+
+    def test_5e_a_claims_tag_stays_once_its_paid(self):
+        """A share tagged HSA counts toward the HSA's total before its payment is here and after; a payment a person said
+        is neither, or tagged otherwise, keeps what it says."""
+        costs = [{"id": 1, "d": "2026-01-10", "owe": 90.0, "prov": "Pine Ridge Clinic"}]
+        hsa = {"a:1": {"hsa": "HSA"}}
+        paid = [("2026-01-20", "Pine Ridge", 90.0)]
+        self.assertEqual(self.alone(costs, [], hsa)["years"][0]["hsa"], 90.0)
+        o = self.alone(costs, paid, hsa)
+        self.assertEqual((o["years"][0]["hsa"], o["payments"][0]["hsa"], o["payments"][0]["hsaFrom"]), (90.0, "HSA", "claim"))
+        for said, want in (("", (0.0, 0.0)), ("FSA", (0.0, 90.0))):
+            y = self.alone(costs, paid, {**hsa, "p:0": {"hsa": said}})["years"][0]
+            self.assertEqual((y["hsa"], y["fsa"]), want)
+
+    def test_5f_a_reversed_share_isnt_owed(self):
+        """A claim reversed by one of its own number, with a corrected third: what's not yet paid is the corrected share, as
+        the year's share is; a payment of the first pays it, and what's taken back never goes below nothing."""
+        def c(i, owe, d="2026-01-10", prov="Pine Ridge Clinic"):
+            return {"id": i, "d": d, "owe": owe, "prov": prov}
+        three = [c(1, 100.0), c(2, -100.0), c(3, 80.0)]
+        y = self.alone(three, [])["years"][0]
+        self.assertEqual((y["share"], y["notPaid"], y["outOfPocket"]), (80.0, 80.0, 80.0))
+        y = self.alone(three, [("2026-01-20", "Pine Ridge", 80.0)])["years"][0]
+        self.assertEqual((y["notPaid"], y["outOfPocket"]), (0.0, 80.0))
+        y = self.alone([c(1, 100.0), c(2, -30.0)], [])["years"][0]
+        self.assertEqual(y["notPaid"], 70.0)
+        y = self.alone([c(1, 40.0), c(2, -100.0), c(3, 55.0, prov="Oak Pediatrics"), c(4, 60.0, d="2026-01-11")], [])["years"][0]
+        self.assertEqual(y["notPaid"], 115.0, "another provider's or another day's isn't touched")
+
+    def test_5g_a_kind_of_care_in_common_is_no_name_in_common(self):
+        """Two pharmacies, two physical therapists or "The Medical Center" beside an imaging center aren't one another: no
+        claim is paid by the other's payment, nor a payment folded into it; the same name still is, however plain."""
+        def c(prov, owe=10.0):
+            return [{"id": 1, "d": "2026-04-10", "owe": owe, "prov": prov}]
+        for prov, payee, paid in (("Cvs Pharmacy", "Walgreens Pharmacy", False), ("Harbor Imaging", "The Medical Center", False),
+                                  ("Cvs Pharmacy", "CVS PHARMACY 0423", True), ("Physical Therapy", "PHYSICAL  THERAPY", True)):
+            with self.subTest(payee):
+                self.assertEqual(self.alone(c(prov), [("2026-04-11", payee, 10.0)])["payments"][0]["claim"], 1 if paid else None)
+        for a, b, same in (("CVS Pharmacy", "WALGREENS PHARMACY", False), ("Valley Physical Therapy", "Summit Physical Therapy", False),
+                           ("CVS Pharmacy", "CVS 0423", True), ("Physical Therapy", "Harbor Physical Therapy", True), ("Medical Center", "Harbor Medical Center", True)):
+            with self.subTest(a):
+                self.assertEqual(self.alone([], [("2026-04-10", a, 30.0, 1), ("2026-04-10", b, 30.0, 2)])["payments"][1]["dup"], 0 if same else None)
+        bill = [{"service": "2026-04-10", "provider": "Valley Physical Therapy", "amount": 30}]
+        self.assertIsNone(self.alone([], [("2026-04-12", "Summit Physical Therapy", 30.0)], bills=bill)["payments"][0]["bill"])
+
+    def test_5h_a_bill_for_far_more_than_the_claim_was_billed_is_anothers(self):
+        """A $500 bill two days from another visit's claim, billed $80, isn't lined up with it by itself, so it's counted; one
+        for a little more than was billed still is, and one beside a claim with no amounts at all."""
+        def lined(billed, amount, owe=20.0):
+            costs = [{"id": 1, "d": "2026-03-04", "owe": owe, "billed": billed, "prov": "Pine Ridge Clinic"}]
+            o = self.alone(costs, [], bills=[{"service": "2026-03-02", "provider": "Pine Ridge Clinic", "amount": amount}])
+            return o["bills"][0]["claim"], o["years"][0]["notPaid"]
+        self.assertEqual([lined(80.0, 500), lined(80.0, 95), lined(0.0, 500, 0.0)], [(None, 520.0), (1, 20.0), (1, 0.0)])
+
+    def test_5h_one_bill_for_several_claims_is_counted_with_them(self):
+        """A bill for several claims of a day isn't counted on top of their shares, and is lined up with the claim that asks
+        enough for it where one does; what it asks beyond is none of the others' shares."""
+        def c(i, owe, billed, d="2026-04-10", prov="Pine Ridge Clinic", **k):
+            return {"id": i, "d": d, "owe": owe, "billed": billed, "paid": 10.0, "prov": prov, **k}
+        for costs, amount, claim, owed in (([c(i, 100.0, 100.0) for i in (1, 2, 3)], 300, 1, 300.0), ([c(1, 20.0, 80.0), c(2, 460.0, 600.0)], 480, 2, 480.0),
+                                           ([c(1, 30.0, 60.0), c(2, 120.0, 300.0, "2026-04-10")], 150, 2, 150.0), ([c(1, 20.0, 80.0), c(2, 460.0, 600.0, "2026-04-12")], 480, 1, 480.0),
+                                           ([c(1, 20.0, 80.0), c(2, 460.0, 600.0, prov="Oak Dental")], 480, None, 960.0),
+                                           ([c(1, 20.0, 80.0), c(2, 460.0, 600.0, "2026-04-20")], 480, None, 960.0)):
+            with self.subTest(amount=amount, costs=costs):
+                o = self.alone(costs, [], bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": amount}])
+                self.assertEqual((o["bills"][0]["claim"], o["years"][0]["notPaid"]), (claim, owed))
+        o = self.alone([c(1, 20.0, 80.0), c(2, 460.0, 600.0)], [], bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": 480}])
+        self.assertEqual((o["bills"][0]["others"], o["bills"][0]["charge"]), (20.0, False))
+        o = self.alone([c(1, 0.0, 0.0, status="Voided"), c(2, 50.0, 90.0)], [], bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": 70}])
+        self.assertEqual(o["bills"][0]["claim"], 2, "a voided claim is no bill's")
+
+    def test_5h_a_full_charge_asks_nothing_beyond_the_share(self):
+        """A bill typed at all that was billed, on one claim or several of those days, is marked so; not where the plan
+        covered none of it (denied, or no share and nothing paid)."""
+        def charge(amount, *costs):
+            return self.alone([{"id": i + 1, "d": "2026-04-10", "prov": "Pine Ridge Clinic", **c} for i, c in enumerate(costs)], [],
+                              bills=[{"service": "2026-04-10", "provider": "Pine Ridge", "amount": amount}])["bills"][0]["charge"]
+        a, b = {"billed": 1000.0, "paid": 600.0, "owe": 250.0}, {"billed": 500.0, "paid": 300.0, "owe": 60.0}
+        self.assertEqual([charge(1000, a), charge(1500, a, b), charge(1000, {**a, "owe": 0.0}), charge(900, a)], [True, True, True, False])
+        self.assertEqual([charge(1000, {**a, "status": s}) for s in ("Denied", "PROVIDER_DENIED", "Not covered")], [False] * 3)
+        self.assertFalse(charge(1000, {**a, "owe": 0.0, "paid": 0.0}))
+
+    def test_5g_a_name_that_says_only_the_kind_of_place(self):
+        """"Pharmacy" or "Physical therapy" typed for a payment or a bill is the claim's of that kind; two that each have a
+        name of their own, or say another kind, aren't, and a payment to the name itself comes first."""
+        def paid(prov, payee, **k):
+            return self.alone([{"id": 1, "d": "2026-04-10", "owe": 30.0, "prov": prov}], [("2026-04-11", payee, 30.0)], **k)["years"][0]["notPaid"]
+        for prov, payee in (("Valley Physical Therapy", "Physical therapy"), ("Cvs Pharmacy", "Pharmacy"), ("Dental Care Associates", "DENTAL CARE ASSOC"),
+                            ("Urgent Care Center", "URGENT CARE"), ("Mercy General Hospital", "Hospital"), ("Pharmacy", "CVS Pharmacy")):
+            with self.subTest(payee):
+                self.assertEqual(paid(prov, payee), 0.0)
+        for prov, payee in (("Dental Care Associates", "Urgent Care"), ("Valley Physical Therapy", "Summit Physical Therapy"), ("Cvs Pharmacy", "Clinic"), ("Cvs Pharmacy", "Medical")):
+            with self.subTest(payee):
+                self.assertEqual(paid(prov, payee), 30.0)
+        costs = [{"id": 1, "d": "2026-04-10", "owe": 30.0, "prov": "Cvs Pharmacy"}]
+        o = self.alone(costs, [("2026-04-10", "Pharmacy", 30.0), ("2026-04-20", "CVS", 30.0)])
+        self.assertEqual([p["claim"] for p in o["payments"]], [None, 1])
+        o = self.alone(costs, [("2026-04-11", "Pharmacy", 10.0), ("2026-04-20", "Pharmacy", 20.0)], bills=[{"service": "2026-04-10", "provider": "Pharmacy", "amount": 30}])
+        self.assertEqual((o["bills"][0]["claim"], o["years"][0]["notPaid"]), (1, 0.0), "a bill, and a share paid in parts, the same")
+
+    def test_5i_a_claims_share_paid_in_parts_or_by_its_bill(self):
+        """A share paid in instalments that add up to it, or by the amount of the bill lined up with it, is paid: counted once,
+        as the payments, and no longer not yet paid. A sum short of it pays none of it, as before, and a payment said to
+        pay no claim never does."""
+        clinic = "Pine Ridge Clinic"
+
+        def c(owe, i=1, d="2026-04-10"):
+            return {"id": i, "d": d, "owe": owe, "billed": 1000.0, "prov": clinic}
+
+        def b(amount):
+            return [{"service": "2026-04-10", "provider": clinic, "amount": amount}]
+        parts = [("2026-05-01", clinic, 100.0), ("2026-06-01", clinic, 150.0)]
+        for costs, pays, bills, want in (([c(250.0)], parts, [], (250.0, 0.0)), ([c(250.0)], parts, b(250), (250.0, 0.0)),
+                                         ([c(120.0)], [("2026-05-01", clinic, 125.0)], b(125), (125.0, 0.0)),
+                                         ([c(200.0)], parts, b(250), (250.0, 0.0)),
+                                         ([c(250.0)], parts[:1], [], (350.0, 250.0)), ([c(250.0)], [parts[0], ("2026-06-01", "Oak Dental", 150.0)], [], (500.0, 250.0)),
+                                         ([c(0.0)], parts, b(250), (250.0, 0.0)),
+                                         ([c(250.0), c(100.0, 2)], parts, [], (500.0, 250.0))):
+            with self.subTest(costs=costs, bills=bills):
+                o = self.alone(costs, pays, bills=bills)
+                self.assertEqual((o["years"][0]["outOfPocket"], o["years"][0]["notPaid"]), want)
+                if bills:
+                    self.assertEqual((o["bills"][0]["paid"], sorted(o["bills"][0]["payments"])), (sum(p[2] for p in pays), list(range(len(pays)))))
+        o = self.alone([c(250.0)], parts, {"p:0": {"claim": ""}})
+        self.assertEqual((o["claims"][0]["by"], o["years"][0]["notPaid"]), ([], 250.0))
+
+    def test_5j_a_share_paid_in_part_by_hand_leaves_the_rest(self):
+        """Payments a person linked are added up: what they leave of the share is still owed, never below nothing, until they
+        reach it or what its bills ask; a payment not linked that is exactly what's left settles it, and nothing else does."""
+        clinic, hand = "Pine Ridge Clinic", {"claim": "a:1"}
+
+        def c(owe=250.0, i=1, d="2026-04-10", prov=clinic):
+            return {"id": i, "d": d, "owe": owe, "billed": 1000.0, "prov": prov}
+
+        def b(amount, service="2026-04-10", provider=clinic, **k):
+            return {"service": service, "provider": provider, "amount": amount, **k}
+
+        def p(amount, d="2026-05-01", payee=clinic):
+            return (d, payee, amount)
+        one = {"p:0": hand}
+        for what, costs, pays, marks, bills, want in (   # want: (out of pocket, not yet paid, paid for care)
+                ("part", [c()], [p(100)], one, [], (250, 150, 100)),
+                ("several add up", [c()], [p(100), p(60), p(90)], {f"p:{i}": hand for i in range(3)}, [], (250, 0, 250)),
+                ("several, not all of it", [c()], [p(100), p(60)], {"p:0": hand, "p:1": hand}, [], (250, 90, 160)),
+                ("more than the share", [c()], [p(300)], one, [], (300, 0, 300)),
+                ("its bill asks less, reached", [c()], [p(200)], one, [b(200)], (200, 0, 200)),
+                ("its bill asks less, not reached", [c()], [p(100)], one, [b(200)], (250, 150, 100)),
+                ("its bill asks less, the rest not linked", [c()], [p(100), p(100, "2026-06-01")], one, [b(200)], (200, 0, 200)),
+                ("two bills for it", [c()], [p(100)], one, [b(100, claim="a:1"), b(150, claim="a:1")], (250, 150, 100)),
+                ("its bill asks more, the rest not linked", [c()], [p(100), p(200)], one, [b(300)], (300, 0, 300)),
+                ("the rest not linked", [c()], [p(100), p(150)], one, [], (250, 0, 250)),
+                ("the rest not linked, before it in the list", [c()], [p(150), p(100)], {"p:1": hand}, [], (250, 0, 250)),
+                ("the rest not linked, in parts", [c()], [p(100), p(50), p(100, "2026-06-01")], one, [], (250, 0, 250)),
+                ("the rest to another provider", [c()], [p(100), p(150, payee="Oak Dental")], one, [], (400, 150, 250)),
+                ("the rest long after", [c()], [p(100), p(150, "2026-12-01")], one, [], (400, 150, 250)),
+                ("the rest said to pay no claim", [c()], [p(100), p(150)], {**one, "p:1": {"claim": ""}}, [], (400, 150, 250)),
+                ("another claim of the rest's amount", [c(), c(150.0, 2)], [p(100), p(150)], one, [], (400, 150, 250)),
+                ("both of them paid", [c(), c(150.0, 2)], [p(100), p(150), p(150, "2026-05-02")], one, [], (400, 0, 400)),
+                ("a refund linked too", [c()], [p(250), p(-50)], {"p:0": hand, "p:1": hand}, [], (200, 0, 200)),
+                ("only a refund linked", [c()], [p(-50), p(250)], one, [], (200, 0, 200)),
+                ("paid and refunded", [c()], [p(100), p(-100, "2026-05-09")], {"p:0": hand, "p:1": hand}, [], (250, 250, 0)),
+                ("paid, refunded, paid again in part", [c()], [p(100), p(-100, "2026-05-09"), p(150, "2026-06-01")], {f"p:{i}": hand for i in range(3)}, [], (250, 100, 150)),
+                ("all of it paid and refunded", [c()], [p(250), p(-250)], {"p:0": hand, "p:1": hand}, [], (250, 250, 0)),
+                ("refunded, then all of it paid, not linked", [c()], [p(100), p(-100), p(250, "2026-06-01")], {"p:0": hand, "p:1": hand}, [], (250, 0, 250)),
+                ("one more linked once matched in full", [c()], [p(250), p(40)], {"p:1": hand}, [], (290, 0, 290)),
+                ("one more linked once matched in parts", [c()], [p(100), p(150), p(40)], {"p:2": hand}, [], (290, 0, 290)),
+                ("one more linked once matched by its bill", [c()], [p(200), p(40)], {"p:1": hand}, [b(200)], (240, 0, 240)),
+                ("one more linked once the rest was matched", [c()], [p(40), p(100), p(150)], {"p:1": hand, "p:0": hand}, [], (290, 0, 290)),
+                ("two more linked once the rest was matched", [c()], [p(40), p(30), p(100), p(150)], {"p:2": hand, "p:0": hand, "p:1": hand}, [], (320, 0, 320)),
+                ("a bill for the balance", [c()], [p(150)], one, [b(100)], (250, 100, 150)),
+                ("a bill for the balance, more linked", [c()], [p(100), p(50, "2026-05-20")], {"p:0": hand, "p:1": hand}, [b(150)], (250, 100, 150)),
+                ("a bill for the balance, more not linked", [c()], [p(100), p(50, "2026-05-20")], one, [b(150)], (300, 150, 150)),
+                ("a bill for the balance, paid", [c()], [p(150), p(100, "2026-06-01")], one, [b(100)], (250, 0, 250)),
+                ("a bill for half, half paid, not linked", [c()], [p(125)], {}, [b(125)], (125, 0, 125)),
+                ("a bill for half, half paid", [c()], [p(125)], one, [b(125)], (125, 0, 125)),
+                ("a refund before any payment", [c()], [p(-40, "2026-04-20"), p(250)], {"p:0": hand, "p:1": hand}, [], (210, 0, 210)),
+                ("its bill brought down after a payment", [c()], [p(100), p(20)], {"p:0": hand, "p:1": hand}, [b(120)], (120, 0, 120)),
+                ("reversed and sent again", [c(), c(-250.0, 2), c(240.0, 3)], [p(100)], one, [], (240, 140, 100)),
+                ("reversed", [c(), c(-250.0, 2)], [p(100)], one, [], (100, 0, 100))):
+            with self.subTest(what):
+                o = self.alone(costs, pays, marks, bills)
+                y = o["years"][0]
+                self.assertEqual((y["outOfPocket"], y["notPaid"], y["paid"]), want)
+                self.assertEqual(sum(x["counted"] for x in o["claims"]), want[1])
+                for x in o["bills"]:   # a bill says what its claim's payments paid
+                    self.assertEqual((x["paid"], x["payments"]), (o["claims"][0]["paid"], o["claims"][0]["by"]))
+                if want[0] == 250 and want[1]:   # nothing overpaid: paid, left and taken back are the share
+                    x = o["claims"][0]
+                    self.assertEqual(x["paid"] + x["counted"] + x["back"], x["owe"])
+        # an unlinked payment for part of it, as before: Sanguity can't tell
+        self.assertEqual(self.alone([c()], [p(100)])["years"][0]["notPaid"], 250)
+        # the claim's HSA tag: what's paid and what's left, each once
+        o = self.alone([c()], [p(100)], {**one, "a:1": {"hsa": "HSA"}})
+        self.assertEqual((o["years"][0]["hsa"], o["payments"][0]["hsaFrom"], o["claims"][0]["back"]), (250, "claim", 0))
+        o = self.alone([c(), c(-30.0, 2)], [p(100)], one)
+        self.assertEqual([(x["owe"], x["paid"], x["back"], x["counted"]) for x in o["claims"]], [(250, 100, 30, 120)])
+
+    def test_5k_a_link_stays_when_its_payment_is_a_copy(self):
+        """What a person said a payment paid stays once it's counted as an earlier copy of it: from another file, whichever came
+        first, or said to be the same; what was said of the one counted wins."""
+        claim, clinic = [{"id": 1, "d": "2026-04-10", "owe": 250.0, "prov": "Pine Ridge Clinic"}], "Pine Ridge Clinic"
+        two = [("2026-05-01", clinic, 100.0, 1), ("2026-05-03", clinic, 100.0, 2)]
+        hand, none = {"claim": "a:1"}, {"claim": ""}
+        for said, left, paid in (({"p:1": {**hand, "same": True}}, 150, 1), ({"p:0": hand, "p:1": {"same": True}}, 150, 1),
+                                 ({"p:0": none, "p:1": {**hand, "same": True}}, 250, None), ({"p:1": {**none, "same": True}}, 250, None)):
+            with self.subTest(said):
+                o = self.alone(claim, two, said)
+                self.assertEqual((o["payments"][1]["dup"], o["years"][0]["notPaid"], o["payments"][0]["claim"]), (0, left, paid))
+                self.assertEqual(o["payments"][0]["noClaim"], paid is None)
+
+    def test_5l_the_order_links_are_kept_in(self):
+        """A payment linked goes last among the marks; one only tagged since keeps its place."""
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        with dbm.transaction(db):
+            pid = profiles.create_profile(db, "Order (fictional)", owner_id=uid)
+            for key, said in (("a", {"hsa": "HSA"}), ("b", {"claim": "x"}), ("a", {"claim": "x"}), ("b", {"hsa": "FSA"}), ("a", {"hsa": None})):
+                oop.set_mark(db, pid, uid, key, **said)
+        self.assertEqual(list(oop.marks(db, pid).items()), [("b", {"claim": "x", "hsa": "FSA"}), ("a", {"claim": "x"})])
+        db.close()
 
     def job(self, up):
         """An upload read into its preview, as the page's import does: the job's id and what it says."""
@@ -784,20 +1046,33 @@ def _crowd(n_pays, n_claims, n_bills, came="one"):
     """n_pays payments of $50, n_claims claims owing $50 and n_bills bills of $100, all of one day and one provider,
     through oop.annotate (marks, plan years and bills stubbed, as no database is used): how many payments were folded
     into another, matched to a claim and to a bill, and how many bills were lined up with a claim. came: "one" (all
-    from one import), "own" (each from an import of its own) or "via" (one import, each from an export of its own)."""
+    from one import; "short" of $7 each; "kind" and the bills to "Clinic" alone), "own" (each from an import of its own) or "via" (one import, each from an export of its own)."""
     from server import costplan
     oop.marks = lambda db, pid: {}
     costplan.plans = lambda db, pid: []
-    kept = [{"id": j, "service": "2025-01-01", "provider": CLINIC, "amount": 100.0, "claim": None} for j in range(n_bills)]
+    kept = [{"id": j, "service": "2025-01-01", "provider": "Clinic" if came == "kind" else CLINIC, "amount": 100.0, "claim": None} for j in range(n_bills)]
     costplan.bills = lambda db, pid: kept
     events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(n_claims)]
     costs = [{"id": j, "d": "2025-01-01", "owe": 50.0, "billed": 50.0, "prov": CLINIC, "status": "Paid"} for j in range(n_claims)]
-    pays = [{"d": "2025-01-01", "amount": 50.0, "payee": CLINIC, "key": f"p{j}", **({oop.VIA: f"v{j}"} if came == "via" else {})}
+    pays = [{"d": "2025-01-01", "amount": 7.0 if came == "short" else 50.0, "payee": "Clinic" if came == "kind" else CLINIC, "key": f"p{j}", **({oop.VIA: f"v{j}"} if came == "via" else {})}
             for j in range(n_pays)]
     data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
     o = oop.annotate(None, 1, data, list(range(n_pays)) if came == "own" else [1] * n_pays)["oop"]
     return (sum(p["dup"] is not None for p in o["payments"]), sum(p["claim"] is not None for p in o["payments"]),
             sum(p["bill"] is not None for p in o["payments"]), sum(b["claim"] is not None for b in o["bills"]))
+
+
+def _hand_paid(n, rest, one=None):
+    """n claims owing $50, all of one day and provider, each with a $20 payment a person linked, and n payments of rest not
+    linked, through oop.annotate: how many claims still have something left to pay. one: all linked to a single claim owing that."""
+    from server import costplan
+    oop.marks = lambda db, pid: {f"h{j}": {"claim": "k0" if one else f"k{j}"} for j in range(n)}
+    costplan.plans = costplan.bills = lambda db, pid: []
+    events = [{"id": j, "k": "claim", "d": "2025-01-01", "t": "x", "key": f"k{j}"} for j in range(n)]
+    costs = [{"id": j, "d": "2025-01-01", "owe": one or 50.0, "billed": 50.0, "prov": CLINIC, "status": "Paid"} for j in range(1 if one else n)]
+    pays = [{"d": "2025-01-01", "amount": a, "payee": CLINIC, "key": f"{k}{j}"} for k, a in (("h", 20.0), ("p", rest)) for j in range(n)]
+    data = {"events": events, "costs": costs, "outOfPocket": {"payments": pays}, "imports": {}}
+    return sum(c["counted"] > 0 for c in oop.annotate(None, 1, data, [1] * len(pays))["oop"]["claims"])
 
 
 def _long_payees():
@@ -834,6 +1109,12 @@ class Crowded(unittest.TestCase):
     def test_bills_and_claims(self):
         self.assertEqual(self.run_bounded(0, 10000, 4000), (0, 0, 0, 4000), "each bill one claim's")
 
+    def test_payments_that_add_up_to_no_claim(self):
+        self.assertEqual(self.run_bounded(6000, 6000, 0, "short"), (0, 0, 0, 0), "$7 payments never add up to $50")
+
+    def test_names_that_say_only_the_kind_of_place(self):
+        self.assertEqual(self.run_bounded(6000, 6000, 1000, "kind"), (0, 6000, 0, 1000))
+
     def test_payments_and_bills(self):
         self.assertEqual(self.run_bounded(40000, 0, 4000), (0, 0, 8000, 0), "two $50 payments for each $100 bill")
 
@@ -842,6 +1123,18 @@ class Crowded(unittest.TestCase):
             dup, *_ = self.run_bounded(6000, 0, 0, came)
             # (5,999 when every pair was looked at; each looks at the next oop.MAX_SAME of its amount now)
             self.assertGreater(dup, 5800, "the same payment from other imports or exports is folded in")
+
+    def test_shares_paid_in_part_by_hand(self):
+        # each claim a $20 payment linked to it, $30 of its $50 left, and as many $30 (or $7) payments not linked
+        for rest, want in ((30.0, 0), (7.0, 6000)):
+            self.assertEqual(self.run_bounded_of(_hand_paid, 6000, rest), want)
+        self.assertEqual(self.run_bounded_of(_hand_paid, 6000, 30.0, 6000 * 20 + 45.0), 1, "all of them linked to one claim")
+
+    def run_bounded_of(self, f, *args):
+        from tests import bounded
+        r = bounded.run(f, *args, cpu_seconds=3, seconds=120, memory_mb=1500)
+        self.assertTrue(r.ok, r)
+        return r.value
 
     def test_long_payee_names(self):
         # every word of a payee was looked up for each day a claim of its amount is on: 40 payments to a payee of
@@ -873,7 +1166,7 @@ class Crowded(unittest.TestCase):
                                  "import the same payments")
 
 
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 class ActivityWords(unittest.TestCase):
 
     def test_source_labels_alike_in_costs_oop_and_the_tax_csv(self):   # #1164
@@ -938,6 +1231,169 @@ class ActivityWords(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout), ["read a payments file again with a choice of what counts as care, keeping 4 of 9",
                                                 "discarded an import left waiting 7 days, with its file",
                                                 "cancelled an import at its preview"])
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+class Page(unittest.TestCase):
+    """costs.js by itself in Node: what it says for these figures. Dollars whole, dates as YYYY-MM-DD."""
+    STUBS = """var said = null, tabHead = (h, ...l) => { said = [h, ...l]; }, state = {preset: "all"}, summaryState = {year: null}, costState = {},
+      usd = v => "$" + Math.round(v), usd2 = v => "$" + v.toFixed(2), dayTs = d => Date.parse(d), fmtD = t => new Date(t).toISOString().slice(0, 10), isoDay = fmtD,
+      capFirst = s => s[0].toUpperCase() + s.slice(1), periodLabel = s => s, inPeriod = x => x, listOf = x => x.join(" and "), DAY = 864e5,
+      document = {documentElement: {}, querySelectorAll: () => []}, ResizeObserver = class { observe() {} unobserve() {} };"""
+
+    def run_js(self, data, expr):
+        import subprocess
+        js = ("const vm = require('vm'), fs = require('fs'), [src, stubs, data, expr] = process.argv.slice(1), ctx = vm.createContext({});"
+              "vm.runInContext(stubs + 'var DATA = ' + data, ctx); vm.runInContext(fs.readFileSync(src, 'utf8'), ctx);"
+              "console.log(JSON.stringify(vm.runInContext(expr, ctx) ?? null));")
+        r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "www", "js", "costs.js"), self.STUBS, json.dumps(data), expr],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    YEAR = {"start": "2026-01-01", "end": "2026-12-31", "plan": None, "paid": 0, "notPaid": 0}
+
+    def summary(self, bills, **year):
+        return self.run_js({"oop": {"years": [{**self.YEAR, **year}], "bills": bills}}, "(costHero('summary'), said[0])")
+
+    def test_the_claims_offered_for_a_bill_and_a_payment(self):
+        """Of many claims, a bill's form offers those around the date of service typed, and always the one chosen before,
+        so a Save with nothing changed never moves the bill to another claim; a payment's the same."""
+        costs = [{"id": n, "d": f"{2015 + n // 12}-{n % 12 + 1:02d}-10", "prov": "Pine Clinic (fictional)", "billed": 50, "owe": 10} for n in range(1, 101)]
+        data = {"costs": costs, "oop": {"claims": [{"id": c["id"]} for c in costs]}}
+        dom = """(() => { const node = (tag, a, ...kids) => { const x = {tag, a: a || {}, on: {}, dataset: {}, kids: kids.flat().filter(Boolean), append(...k) { x.kids.push(...k.flat().filter(Boolean)); },
+              replaceChildren(...k) { x.kids = k; }, addEventListener(e, f) { x.on[e] = f; }, all() { return x.kids.flatMap(k => k.all ? [k, ...k.all()] : []); },
+              querySelector(s) { return x.all().find(k => "#" + k.a.id === s) || null; }, get value() { return (x.kids.find(k => k.a.selected) || x.kids[0]).a.value; }}; return x; };
+            el = node; byId = new Map(DATA.costs.map(c => [c.id, c])); canEdit = () => true; claimHow = () => ""; })()"""
+        ids = "(s => [s.value, s.kids.slice(2).map(o => +o.a.value)])"
+        now, typed, kept = self.run_js(data, f"""({dom}, (() => {{ const f = billForm({{id: 1, service: "2023-04-12", claim: 1, match: "marked"}}), s = f.querySelector("#bill-claim"), a = {ids}(s);
+            const g = billForm(null), t = g.querySelector("#bill-claim"); g.querySelector("#bill-service").on.change({{target: {{value: "2015-06-01"}}}});
+            f.querySelector("#bill-service").on.change({{target: {{value: "2021-06-01"}}}}); return [a, {ids}(t), {ids}(s)]; }})())""")
+        self.assertEqual((now[0], len(now[1]), now[1][-1]), ("1", 41, 1), "the claim chosen, far from the bill, still chosen")
+        self.assertEqual((typed[0], set(range(1, 11)) <= set(typed[1]), len(typed[1])), ("-1", True, 40))
+        self.assertEqual((kept[0], 77 in kept[1], len(kept[1])), ("1", True, 41), "another date typed: the one chosen stays")
+        near = self.run_js(data, "claimsNear(DATA.costs, '2023-04-12', '3').map(c => c.id)")
+        self.assertEqual((len(near), near[-1]), (41, 3))
+
+    def test_a_rejected_claim_reads_as_denied(self):
+        """Denied on Costs is what the importers mark denied: rejected and not covered too."""
+        from server.importers import claims_csv
+        from tests.pagejs import page_js
+        said = ["Denied", "PROVIDER_DENIED", "Rejected", "Not covered", "NOT_COVERED", "Paid", "Processed", "", None]
+        got = page_js(f"{json.dumps(said)}.map(s => isDenied({{status: s}}))", ["util-app.js", "costs.js"],
+                      self.STUBS + "document.querySelector = () => null; var el = () => ({});")
+        self.assertEqual(got, [bool(claims_csv._DENIED.search((s or "").replace("_", " "))) for s in said])
+
+    def test_a_calendar_year_a_plan_year_cuts_short_says_its_days(self):
+        """With plan years from July, what's left of a calendar year is named by its own days, not as the whole year, and a
+        year is compared only with one as long that shares no day with it."""
+        def y(start, end, plan=None):
+            return {**self.YEAR, "start": start, "end": end, "plan": plan}
+        plans = [{"id": 1, "start": "2025-07-01", "end": "2026-06-30"}, {"id": 2, "start": "2026-07-01", "end": "2027-06-30"}]
+        ys = [y("2026-07-01", "2027-06-30", 2), y("2025-07-01", "2026-06-30", 1), y("2025-01-01", "2025-12-31"), y("2024-01-01", "2024-12-31"), y("2023-01-01", "2023-12-31")]
+        data = {"oop": {"plans": plans, "years": ys}}
+        names, alike = self.run_js(data, "(ys => [ys.map(yearName), ys.slice(1).map((y, i) => yearsAlike(ys[i], y))])(DATA.oop.years)")
+        self.assertEqual(names[1:4], ["Plan year 2025-07-01 to 2026-06-30", "2025-01-01 to 2025-06-30, outside the plan years", "2024, calendar year"])
+        self.assertEqual(alike, [True, False, False, True])
+        self.assertEqual(self.run_js(data, "(summaryState.year = '2025-01-01', costHero('summary'), said[0])"),
+                         "No payment for care is recorded from 2025-01-01 to 2025-06-30; nothing is recorded as not yet paid.")
+        one = {"oop": {"plans": [{"id": 1, "start": "2025-01-01", "end": "2025-12-31"}, {"id": 2, "start": "2027-03-01", "end": "2028-02-29"}]}}
+        self.assertEqual(self.run_js(one, "[yearLeft({start: '2027-01-01', end: '2027-12-31'}), yearLeft({start: '2028-01-01', end: '2028-12-31'}), "
+                                          "yearsAlike({start: '2026-01-01', end: '2026-12-31', plan: null}, {start: '2025-01-01', end: '2025-12-31', plan: 1})]"),
+                         [[["2027-01-01", "2027-02-28"]], [["2028-03-01", "2028-12-31"]], True])
+
+    def test_a_few_cents_to_go_and_refunds_above_payments_are_said(self):
+        """A limit 40 cents away isn't reached, and money paid back beyond what was paid isn't "no payment recorded"."""
+        self.assertEqual(self.run_js({}, "[[3000, 3000], [2999.6, 3000], [2900, 3000], [3000.2, 3000], [0, 0]].map(([g, o]) => toGo(g, o))"),
+                         ["Reached", "$0.40 to go", "$100 to go", "Reached", "Reached"])
+        self.assertEqual(self.run_js({}, "[[2999.6, 3000], [2900, 3000], [3000, 3000]].map(([g, o]) => gotOf(g, o))"),
+                         ["$2999.60 of $3000", "$2900 of $3000", "$3000 of $3000"])   # (usd here writes no commas)
+        def data(*amounts):
+            return {"outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Pine Clinic", "amount": a} for a in amounts]},
+                    "oop": {"payments": [{"i": i, "src": "typed"} for i in range(len(amounts))], "years": [{**self.YEAR, "paid": sum(amounts)}]}}
+        for amounts, said in (((40, -160), "Refunds came to $120 more than what you paid for care"), ((40, -40), "You paid $0 for care"),
+                              ((0.4,), "You paid $0.40 for care"), ((-0.4,), "Refunds came to $0.40 more than what you paid for care"), ((40,), "You paid $40 for care")):
+            self.assertEqual(self.run_js(data(*amounts), "(costHero('paid'), said[0])"), said + "; nothing is recorded as not yet paid.")
+            self.assertEqual(self.run_js(data(*amounts), "(costHero('summary'), said[0])"), said + " in 2026; nothing is recorded as not yet paid.")
+
+    def test_one_claim_is_a_claim(self):
+        self.assertEqual(self.run_js({}, "[0, 1, 2, '1,002'].map(n => claimsWord(n)).concat(claimsWord(1, 'pharmacy '))"),
+                         ["0 claims", "1 claim", "2 claims", "1,002 claims", "1 pharmacy claim"])
+
+    def test_how_many_claims_dont_say_the_deductible(self):
+        from tests.pagejs import DOM_PAGE, page_js
+        got = page_js("""[1, 2].map(n => planCard({start: "2026-01-01", end: "2026-12-31", plan: null, share: 5, towardDeductible: 3, noSplit: n, claims: [1, 2, 3]}).textContent
+              .match(/\\d of 3 claims.*?deductible\\./)?.[0])""", ["util.js", "dates.js", "util-app.js", "costs.js"],
+                      DOM_PAGE + "var DATA = {costs: []}, usd = v => '$' + v, canEdit = () => false, explainTermsButton = () => null;")
+        self.assertEqual(got, ["1 of 3 claims doesn't say how much went to the deductible.", "2 of 3 claims don't say how much went to the deductible."])
+
+    def test_the_bills_file_has_the_apps_own_button(self):
+        """The bill form's file: the button other forms have, named by what it's for, and the file chosen said beside it."""
+        from tests.pagejs import DOM_PAGE, page_js
+        got = page_js("""(() => { const f = billForm(null); document.body.append(f); const x = f.querySelector("#bill-file"), names = () => f.querySelector(".bill-file-name").textContent;
+            const by = x.getAttribute("aria-labelledby").split(" ").map(i => document.getElementById(i).textContent), before = names();
+            x.files = [{name: "bill.pdf"}]; fire(x, "change"); const chosen = names(); x.files = []; fire(x, "change");
+            return [x.type, x.closest("label").className, by, before, chosen, names()]; })()""", ["util.js", "dates.js", "util-app.js", "costs.js"],
+                      DOM_PAGE + "var DATA = {costs: []}, PROFILE = {id: 1}, state = {}, costState = {}, summaryState = {}, usd2 = v => '$' + v, byId = new Map(), canEdit = () => true;")
+        self.assertEqual(got, ["file", "btn pick", ["The bill's file (optional)", "Choose a file…"], "", "bill.pdf", ""])
+
+    def test_payments_and_bills_says_paid_and_unpaid_apart(self):
+        """Its headline says what was paid, and what isn't yet, as the Summary's does: a denied claim's share nobody has paid
+        is in no figure of what was paid, nor its tag in what an HSA paid."""
+        costs = [{"id": 9, "d": "2026-03-02", "owe": 1840, "prov": "Lakeside Imaging (fictional)", "status": "Denied"}]
+        data = {"costs": costs, "outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Pine Clinic", "amount": 100}, {"d": "2026-04-02", "payee": "Plan", "amount": 186}]},
+                "oop": {"payments": [{"i": 0, "src": "typed", "hsa": "HSA"}, {"i": 1, "src": "typed", "premium": True}],
+                        "claims": [{"id": 9, "owe": 1840, "counted": 1840, "hsa": "HSA"}]}}
+        say = lambda d: self.run_js(d, "(costHero('paid'), said)")   # noqa: E731
+        self.assertEqual(say(data), ["You paid $100 for care, $100 of it from an HSA; $1840 is not yet paid.", "All claims on file · premiums not included"])
+        data["oop"]["claims"][0]["counted"] = 0
+        self.assertEqual(say(data)[0], "You paid $100 for care, $100 of it from an HSA; nothing is recorded as not yet paid.")
+
+    def test_what_isnt_beyond_a_share_and_what_isnt_paid_of_a_tag(self):
+        """A bill that is the full charge, or for other claims' shares too, says nothing beyond them; a denied claim's is said on
+        Payments and bills with nothing else there; a tag's figure says what of it isn't paid, and the tile the parts matched."""
+        b = {"id": 1, "claim": 7, "service": "2026-03-02", "amount": 1000, "owe": 250, "paid": 0}
+        for bill, want in (({**b, "charge": True}, 0), ({**b, "others": 700}, 50), ({**b, "others": 800}, 0), (b, 750)):
+            self.assertEqual(self.run_js({"oop": {"bills": [bill]}}, "billsBeyond(() => true)"), want)
+        self.assertEqual(self.run_js({"costs": [{"id": 7, "d": "2026-03-02"}], "oop": {"claims": [], "bills": [{**b, "owe": 0, "amount": 500}]}}, "(costHero('paid'), said[0])"),
+                         "No payment for care is recorded; bills ask $500 more than their claims' shares.")
+        data = {"costs": [{"id": 7, "d": "2026-03-02"}, {"id": 8, "d": "2025-03-02"}], "oop": {
+            "claims": [{"id": 7, "hsa": "FSA", "counted": 90, "by": []}, {"id": 8, "hsa": None, "counted": 0, "by": [0, 1]}],
+            "payments": [{"i": 0, "match": "auto"}, {"i": 1, "match": "auto"}]}}
+        self.assertEqual(self.run_js(data, "['HSA', 'FSA'].map(t => tagUnpaid(t, () => true)).concat(partsIn(d => d < '2026'), partsIn(d => d > '2026'), unpaidSub(0, 2))"),
+                         ["", "; $90 of it not yet paid", 2, 0, "claim shares and bills with no payment recorded; 2 payments matched as parts"])
+        data["oop"]["payments"][0]["match"] = "marked"
+        self.assertEqual(self.run_js(data, "partsIn(() => true)"), 0, "one by hand and one more aren't parts Sanguity put together")
+
+    def test_a_share_paid_in_part_says_what_is_paid_and_left(self):
+        """The claim's row, its editor's words, the figure's line and the list's sum, from what oop.py serves."""
+        claim = {"id": 7, "owe": 250, "counted": 150, "back": 0, "by": [0], "paid": 100}
+        data = {"costs": [{"id": 7, "d": "2026-03-02", "owe": 250, "prov": "Pine Clinic", "ins": "Example Health"}],
+                "outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Pine Clinic", "amount": 100}]},
+                "oop": {"payments": [{"i": 0, "src": "typed", "claim": 7, "match": "marked"}], "claims": [claim]}}
+        row = "(r => [r.amount, r.paid, r.back, srcText(r)])(oopRows().find(r => r.type === 'claim'))"
+        self.assertEqual(self.run_js(data, row), [150, 100, 0, "Your share, per Example Health's claim; $100.00 paid, $150.00 left"])
+        self.assertEqual(self.run_js(data, "[oopOf(oopRows()).total, oopOf(oopRows()).shares, partPaid(() => true), unpaidSub(0, 0, true)]"),
+                         [250, 150, True, "claim shares and bills with no payment recorded, and what's left of shares paid in part"])
+        how = "claimHow({claim: DATA.costs[0], amount: 250})"
+        for hand, paid, want in ((1, 290, "matched by amount, date and provider, beside 1 payment linked by hand"), (1, 250, "with 1 other payment to that provider that add up to it")):
+            by = {**data, "oop": {"claims": [{**claim, "by": [0, 1], "paid": paid}], "payments": [{"i": 0, "match": "marked"}, {"i": 1, "match": "auto"}]}}
+            self.assertEqual(self.run_js(by, how), want)
+        claim.update(counted=120, back=30)
+        self.assertEqual(self.run_js(data, row)[3], "Your share, per Example Health's claim; $100.00 paid, $120.00 left, less $30.00 the insurer took back")
+        claim.update(counted=220, by=[], paid=0)
+        self.assertEqual(self.run_js(data, f"[{row}[3], partPaid(() => true)]"), ["Your share, per Example Health's claim; no payment recorded, less $30.00 the insurer took back", False])
+
+    def test_a_bill_beyond_its_claims_share_is_said(self):
+        """A denied claim's bill, or one for more than the plan says is owed, isn't in Not yet paid: said beside it, so the
+        headline never says nothing is owed; one paid in full, or in another year, isn't."""
+        def bill(amount, owe, paid=0, service="2026-03-02"):
+            return {"id": 1, "claim": 7, "service": service, "amount": amount, "owe": owe, "paid": paid}
+        self.assertEqual(self.summary([bill(500, 0)]), "No payment for care is recorded in 2026; bills ask $500 more than their claims' shares.")
+        self.assertEqual(self.summary([bill(300, 200)], notPaid=200, paid=50),
+                         "You paid $50 for care in 2026; $200 is not yet paid, and bills ask $100 more than their claims' shares.")
+        for b in ([], [bill(500, 0, paid=500)], [bill(500, 0, service="2025-03-02")], [bill(200, 200)]):
+            self.assertEqual(self.summary(b), "No payment for care is recorded in 2026; nothing is recorded as not yet paid.")
 
 
 if __name__ == "__main__":

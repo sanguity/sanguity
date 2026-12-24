@@ -35,7 +35,7 @@ it replaces (manual_items.watch_replaces).
 import json, os, secrets
 from datetime import datetime, timezone
 
-from . import crypto, db as dbm, ecg, profiles as prof
+from . import config, crypto, db as dbm, ecg, kinds, profiles as prof
 
 SIDE = "apple-health.json"
 LEGACY = "legacy.json"   # imported before imports were kept apart, or with no import id: not undoable
@@ -414,17 +414,22 @@ def forget_import(db, pid, import_id):
             os.replace(cyc_aside, cyc)
         raise
 
+    def gone():
+        _remove(aside)
+        if cyc_aside:
+            _remove(cyc_aside)
+
     def finish(committed):
-        if committed:
-            _remove(aside)
-            if cyc_aside:
-                _remove(cyc_aside)
-        else:
+        if not committed:
             os.replace(aside, path)
             if cyc_aside and os.path.isfile(cyc_aside):   # unless tracking was turned off meanwhile
                 os.replace(cyc_aside, cyc)
+        elif not config.PHONE:
+            gone()
         with dbm.transaction(db):   # under the write lock (#938)
             rebuild(db, pid)   # the ECG samples only the undone import listed go now (#182)
+        if committed and config.PHONE:   # last there: with no room to rebuild, what was set aside has the next start do it (migrate)
+            gone()
     return finish
 
 
@@ -519,13 +524,14 @@ def stamp(db, pid):
     return out
 
 
-def load(db, pid):
+def load(db, pid, left=None):
     """What the Health tab reads: the profile's watch file with any import kept beside it merged in (the watch
-    file winning, but over a day typed in on Sources, #822), or None when there is neither."""
+    file winning, but over a day typed in on Sources, #822), or None when there is neither. A field that holds another
+    kind of value than its readers take is left out (kinds.read, with left)."""
     r = db.execute("SELECT watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
     if r is None:
         return None
     current, side = r["watch_file"], side_path(pid)
-    base = _read(current)
-    extra = None if current and _same(current, side) else _read(side)
+    base = kinds.read("watch", _read(current), left)
+    extra = None if current and _same(current, side) else kinds.read("watch", _read(side), left)
     return merge(extra, base)

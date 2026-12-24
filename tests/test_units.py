@@ -152,7 +152,7 @@ class PageFigures(unittest.TestCase):
         cells = re.search(r"^function labLedgerCells\(.*?^}", js["lab-ledger.js"], re.S | re.M).group()
         self.assertIn("labLedgerCells(s, last, prev", tile)
         self.assertIn("labChgWords(prev, last)", cells)
-        self.assertIn("labChgSigned(labChgWords(prev, last))", cells, "the ledger's signed figure is the same change, signed")
+        self.assertIn('el("span", {class: "sgn", text: c.chg})', tile, "the tile's figure is that change, said as Latest says it")   # (owner OK 2026-12-24)
         self.assertNotIn("fmtNum(Math.abs(d)", tile + cells)
         self.assertIn("labChgWords(prev, q)", re.search(r"^function ltChange\(.*?^}", js["latest.js"], re.S | re.M).group())
         self.assertEqual(sum(t.count("toFixed(Math.max(labDec") for t in js.values()), 1, "lab-ledger.js labChgAmt only")
@@ -376,6 +376,61 @@ class NamedApart(unittest.TestCase):
             with self.subTest(a=a, b=b):
                 self.assertIs(units.may_alias(canon, a, b), want)
                 self.assertIs(units.may_alias(canon, b, a), want, "either way round")
+
+    def test_counts_are_never_said_alike(self):
+        """Two counts of cells per volume are offered as one unit written two ways only where both are known and are one:
+        never cells beside thousands, thousands beside millions, or one of a spelling nobody knows. Nor is a log beside the
+        number itself, or D-dimer in FEU beside one that doesn't say or says DDU."""
+        from server.importers import common
+        anc = "Automated Abs Neutrophil Cnt"
+        one = [["/uL", "cells/uL", "cells/mcL", "cell/uL", "/mcL", "/mm3", "cells/cmm", "#/uL", "cells/µL", "10*6/L", "cells/microliter", "cells per uL"],
+               ["K/uL", "K/mcL", "x10E3/uL", "10*3/uL", "Thousand/uL", "10*9/L", "Tsd/uL", "/nL", "x10(3)/mcL", "10(3)/uL", "x10(9)/L", "x10*9/L", "10e9/L", "10⁹/L", "×10³/µL",
+                "1000/uL", "x1000/mcL", "Thousands/uL", "bil/L", "billion/L", "G/L", "10*3 cells/uL", "x10^3 (cells)/mcL", "K cells/uL"],
+               ["M/uL", "Million/uL", "million/mcL", "Mill/uL", "Mio/uL", "10*6/uL", "10*12/L", "T/L", "/pL", "x10(6)/mcL", "x10(12)/L", "10¹²/L", "trillion/L", "10*6 cells/uL",
+                "1000000/uL"], ["cells/mL", "/mL"]]
+        for n, spelled in enumerate(one):
+            for a in spelled:
+                for b in (u for m, us in enumerate(one) if m != n for u in us):
+                    with self.subTest(a=a, b=b):
+                        self.assertFalse(units.may_alias(anc, a, b))
+                for b in spelled:
+                    with self.subTest(a=a, b=b):
+                        self.assertTrue(common.unit_key(a) == common.unit_key(b) or units.may_alias(anc, a, b), "one unit: the person may say so")
+                for b in ("Thsnd/uL", "10-3/uL", "105/uL", "zz/uL", "g/L", "cells", "cells/HPF", "T/cumm"):
+                    with self.subTest(a=a, b=b):
+                        self.assertFalse(units.may_alias(anc, a, b) or units.may_alias(anc, b, a))
+        self.assertFalse(units.may_alias(anc, "Thsnd/uL", "105/mcL"))
+        for canon, a, b in ((anc, "cells/mcL", "/uL"), ("RBC", "Million/uL", "x10E6/uL"), ("CMV PCR", "copies/mL", "cp/mL"),
+                            ("Glucose, Blood", "milligrams/dL", "mg/dL"), ("Prolactin", "milliunits/L", "mIU/L")):
+            with self.subTest(a=a, b=b):
+                self.assertTrue(units.may_alias(canon, a, b) and units.may_alias(canon, b, a), "one unit: the person may say so")
+        for a, b, want in (("ng/mL", "ug/mL FEU", False), ("ug/mL", "ug/mL FEU", False), ("ug/mL DDU", "ug/mL FEU", False), ("mg/L FEU", "ug/mL FEU", True),
+                           ("IU/mL", "log IU/mL", False), ("copies/mL", "log10 copies/mL", False), ("log IU/mL", "log10 IU/mL", True)):
+            with self.subTest(a=a, b=b):
+                self.assertIs(units.may_alias("D-Dimer", a, b), want)
+                self.assertIs(units.may_alias("D-Dimer", b, a), want)
+        # a count in cells/uL keeps a chart of its own beside one in thousands, and in millions beside x10E6/uL
+        for name, a, b, v in ((anc, "x10E3/uL", "cells/uL", 4150.0), ("RBC", "x10E6/uL", "Million/uL", 4.6)):
+            with self.subTest(b):
+                self.assertIsNone(units.exact_factor(name, b, a))
+                d = units.annotate(units.name_apart({"labs": [lab(name, a, self.PT), lab(name, b, [["2026-11-02T08:10:00", v, None, None, "", str(v)]])]}, lambda *a: None))
+                self.assertEqual((d["labs"][1]["name"], d["labs"][1].get("join")), (f"{name} ({b})", None))
+
+    def test_a_count_said_the_same_before_is_kept_unless_it_cant_be(self):
+        """"They're the same unit", said before of two counts, holds however either is spelled: only where both sizes are
+        known and differ is it asked again, the results in a chart of their own."""
+        anc, pt = "Automated Abs Neutrophil Cnt", [["2026-11-02T08:10:00", 4.9, None, None, "", "4.9"]]
+        for unit, to, kept in (("x10(3)/mcL", "x10E3/uL", True), ("G/L", "x10E3/uL", True), ("Thousands/uL", "x10E3/uL", True), ("10*3/mcL", "K/uL", True),
+                               ("Thsnd/uL", "K/uL", True), ("K/uL", "Thsnd/uL", True), ("105/uL", "K/uL", True), ("Thsnd/uL", "x10 3/mcL", True), ("cells/mcL", "/uL", True),
+                               ("T/cumm", "K/uL", True), ("T/uL", "x10E3/uL", True), ("T/L", "M/uL", True), ("T/L", "K/uL", False),   # (a T is 10^12 per litre alone)
+                               ("cells/uL", "K/uL", False), ("cells/uL", "x10(3)/mcL", False), ("cells/uL", "G/L", False), ("K/uL", "/mcL", False), ("M/mcL", "K/uL", False), ("x10(6)/mcL", "x10(3)/mcL", False),
+                               ("cells per uL", "K/uL", False), ("10*6 cells/uL", "10*3 cells/uL", False), ("IU/mL", "IU/L", False), ("mmol/L", "mg/dL", False)):
+            with self.subTest(unit=unit, to=to):
+                d = units.annotate(units.name_apart({"labs": [lab(anc, to, self.PT), lab(anc, unit, pt)]}, lambda *a: {"choice": "alias", "to_unit": to}))
+                self.assertEqual((d["labs"][1]["name"], d["labs"][1].get("join"), units.ASKED in d["labs"][1]),
+                                 (anc, [to, 1.0], False) if kept else (f"{anc} ({unit})", None, True))
+                self.assertEqual(units.holds({"choice": "alias", "to_unit": to}, anc, unit, to), "alias" if kept else None)
+                self.assertEqual(units.holds({"choice": "apart", "to_unit": to}, anc, unit, to), "apart")
 
     def test_the_test_not_the_name(self):
         from server import labmap

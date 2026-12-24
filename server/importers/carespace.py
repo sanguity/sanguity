@@ -10,7 +10,9 @@ The export is a folder (often zipped, sometimes inside a folder of its own) laid
 Lab results become one hidden `labitem` per panel and day under a `lab` day event, and a chart series for each test,
 named as lab-aliases.json names it where it knows the test and as the export does where it doesn't (#851: those were
 left in the drawer alone), a value that isn't a number among its text results. The C-CDA's narrative tables give visits (future ones become `upcoming`), medications,
-problems and vitals; weights go to `clinicWeights`. build.py reads a CareSpace export through this module, with
+problems and vitals, its entries allergies, vaccines and family history, and any other section is named as left out; a
+medication without a date is named as left out too;
+weights go to `clinicWeights`. build.py reads a CareSpace export through this module, with
 the clinic's name and tag from sources.json (parse's org= and tag=).
 
 The organisation is the C-CDA's custodian (or its author's organisation). An export that names neither is
@@ -25,10 +27,11 @@ another clinic's export can have a document of the same name. Series: "loinc:<co
 """
 import collections, hashlib, json, posixpath, re
 
-from . import ccda
+from . import ccda, common
 from .common import opened, text_results, under
-from .common import (JSON_MEMORY, NUMBER, canonical_lab, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
-                     json_cost, json_too_large, real, report_flag, says_a_date, says_impossible_dates, unit_split, value_number, ymd)
+from .common import (JSON_MEMORY, NUMBER, comparator, fahrenheit, iso, json_cost, json_too_large, kept_flag, lab_day_sub, lab_day_title, loinc_of, number_text,
+                     pounds, range_edge, range_text, real, says_a_date, says_impossible_dates, series_name, unit_split, units_not_known,
+                     value_number, ymd)
 
 NAME = "carespace"
 LABEL = "CareSpace / OncoEMR portal export"
@@ -40,6 +43,8 @@ MAX_BYTES = ccda.MAX_BYTES   # each file, as a C-CDA (#1218: parsed at about 22 
 H = "{urn:hl7-org:v3}"
 NS = {"h": "urn:hl7-org:v3"}
 
+TABLES = ("ENCOUNTERS", "PROCEDURES", "MEDICATIONS", "PROBLEMS", "VITAL SIGNS", "RESULTS")   # sections read by their tables; the results are the api/'s
+
 VITALS = [("Body weight", "Weight", "lb"), ("Body height", "Height", "in"), ("Body temperature", "Temperature", "°F"),
           ("Heart rate", "Heart rate (clinic)", "bpm"), ("Systolic", "Blood pressure, systolic", "mmHg"),
           ("Diastolic", "Blood pressure, diastolic", "mmHg"),
@@ -47,7 +52,6 @@ VITALS = [("Body weight", "Weight", "lb"), ("Body height", "Height", "in"), ("Bo
           ("Intravascular systolic", "Blood pressure, systolic", "mmHg"),
           ("Intravascular diastolic", "Blood pressure, diastolic", "mmHg"), ("Oxygen saturation", "SpO2 (clinic)", "%"),
           ("Respiratory rate", "Respiratory rate (clinic)", "/min"), ("Body mass index", "BMI", "kg/m²")]
-WEIGHT_UNITS = {"kg": 2.20462, "lb": 1.0, "[lb_av]": 1.0, "lbs": 1.0, "g": 0.00220462, "[oz_av]": 0.0625}
 VISIT_RENAME = {"Chart Check, patient results": "Chart review", "CALL OUT TO PATIENT": "Phone call",
                 "PCM RN 30min": "Nurse care management", "RN Lab Fax": "Chart review"}
 CHART_NOTE = ("No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other "
@@ -110,7 +114,9 @@ def _json(files, rel):
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{rel} is larger than {MAX_BYTES // 1024 ** 2} MB, too large for a portal export.")
     try:
-        doc = json.loads(raw.decode("utf-8-sig"))
+        doc = common.json_loads(raw.decode("utf-8-sig"), rel)
+    except common.TooDeep:
+        raise
     except (UnicodeDecodeError, ValueError):
         raise ValueError(f"{rel} isn't readable JSON. The export may be cut short; try downloading it again.") from None
     rows = doc.get("data") if isinstance(doc, dict) else None
@@ -180,6 +186,8 @@ def parse(files, org=None, tag=None):
     ccd_rel = next((root + c for c in CCDS if root + c in files), None)
     ccd = _ccd(files, ccd_rel) if ccd_rel else None
     warnings = []
+    if ccd is not None:
+        ccda.whose(ccd)
     said = _org(ccd) if ccd is not None else None   # (#968) the clinic as the export names it
     org = org or said
     if not org:
@@ -229,16 +237,16 @@ def parse(files, org=None, tag=None):
             lo, hi, _ = range_text(r.get("referenceRangeDisplay"))
         edge = range_edge(r.get("referenceRangeDisplay"), lo, hi)   # its limits as displayed: "<5" leaves 5 out (#780)
         x = value_number(v.get("value"))   # "4.1", "<0.5", "4,5": the one reader of a number (#870)
-        # by the one rule (common.report_flag, #817): H or L as coded; "A" or "AA" by the range, else kept "A"; uncoded,
+        # by the one rule (common.kept_flag, #817): H or L as coded; "A" or "AA" by the range, else kept so; uncoded,
         # against the range ("<0.5" against a low of 0.5 is low, #752)
-        flag = report_flag(r.get("interpretationCode"), x, lo, hi, comparator(v.get("value")), edge)
+        flag = kept_flag(r.get("interpretationCode"), x, lo, hi, comparator(v.get("value")), edge)
         unit = v.get("unit") or ref.get("unit") or ""
         pan = (panels.get(r.get("labPanelRecordId")) or {}).get("testName") or "Lab panel"
         by_day[t[:10]][pan].append([r["name"], v.get("value"), unit, r.get("referenceRangeDisplay") or "", flag])
         # its series: lab-aliases.json's name where it knows the test, else the export's own, as every other importer
         # names one (#851: one it didn't know was in the drawer alone, with no word); a value that isn't a number is
         # its series' text result, as theirs are
-        canon = canonical_lab(r["name"]) or r["name"].strip()
+        canon = series_name(r["name"], None, pan).strip()
         raw = str(v.get("value") if v.get("value") is not None else "").strip()
         if x is None and not raw:
             continue
@@ -268,11 +276,12 @@ def parse(files, org=None, tag=None):
             key=f"{NAME}:labday:{day}", abn=sum(1 for rows in pans.values() for r in rows if r[4]) or None, src=tag)
 
     # ---- the C-CDA: weights in its entries, then its narrative tables
-    upcoming, problems = [], []
+    upcoming, problems, family = [], [], []
     if ccd is None:
         warnings.append("The export has no carespace_ccd.xml, so only its lab results and documents were read "
                         "(no visits, medications, problems or vitals).")
     else:
+        odd_units = set()   # (what was measured, its unit, its day, its value) of readings in a unit not known
         made_el = ccd.find("h:effectiveTime", NS)
         made = ymd(made_el.get("value")) if made_el is not None else None   # no date: every encounter is a past visit
         for obs in ccd.iter(H + "observation"):
@@ -282,13 +291,14 @@ def parse(files, org=None, tag=None):
             val, et = obs.find("h:value", NS), obs.find("h:effectiveTime", NS)
             if val is None or et is None:
                 continue
-            f = WEIGHT_UNITS.get((val.get("unit") or "").strip().lower())
             low = et.find("h:low", NS)
             t = _cda_time(et.get("value") or (low.get("value") if low is not None else None))
             x = number_text(val.get("value"))
-            if x is None or f is None:
+            lb = pounds(x, val.get("unit"))
+            if x is None or lb is None:
+                if x is not None and t:
+                    odd_units.add(("weight", val.get("unit") or "", t[:10], x))
                 continue
-            lb = x * f
             if t and 1 < lb < 600:   # from 1 lb: a baby's weight too (#196)
                 clinic_w.setdefault(t[:16], [t, round(lb, 1), org])
 
@@ -325,14 +335,44 @@ def parse(files, org=None, tag=None):
             add(iso(d), "visit", title, " · ".join(x for x in [r.get("Performer"), org] if x),
                 {"type": "visit", "where": where, "who": r.get("Performer", ""), "dx": dx, "procs": procs, "src": org,
                  "note": CHART_NOTE if title == "Chart review" else ""}, key=key)
+        undated, unread_date = [], []
         for r in _table(ccd, "MEDICATIONS"):
+            if ccda._in_error(r.get("Status")):
+                continue
             d = ymd(r.get("Date"))
             if d:
                 add(iso(d), "med", r.get("Medications", "Medication"), " · ".join(x for x in [r.get("Instructions"), r.get("Status")] if x),
                     {"type": "med", "instructions": r.get("Instructions"), "status": r.get("Status"), "src": org},
                     key=hkey("med", d, r.get("Medications"), r.get("Instructions"), r.get("Status")))
+            elif (name := r.get("Medications") or r.get("Instructions")) and not says_a_date(r.get("Date")):   # (one not on the calendar is said by the parse's own warning)
+                (unread_date if (r.get("Date") or "").strip() else undated).append(name)
+        for names, unread in ((undated, False), (unread_date, True)):
+            if names:
+                warnings.append(ccda.undated_said(ccd_rel, names, unread))
+        doc, coded = ccda.Doc(ccd_rel, ccd), ccda._Out()   # allergies, vaccines and family history: where they have entries
+        doc.org = doc.src = org
+        for read in (ccda._allergies, ccda._immunizations, ccda._family):
+            read(doc, coded)
+        for x in coded.events + coded.problems + coded.family:
+            # (its key the C-CDA importer's: that file added by itself holds the same record)
+            if said and ":h:" not in x["key"]:   # (#968) named by its own id: whose it is
+                x["ver"] = {"source": said}
+        for e in coded.events:
+            add(e["t"], e["k"], e["title"], e["sub"], coded.details.get(e["id"]), key=e["key"], ver=e.get("ver"))
+        family = coded.family
+        read = {k for k, had in (("allergies", coded.problems), ("immunizations", coded.events), ("family", family)) if had}
+        unread = {t: n for t, n in ccda.unread_sections(doc, read | {"results"}).items() if t.upper() not in TABLES}
+        for sec in ccd.iter(H + "section"):   # a section of weights alone is read, whatever its title
+            if any(c.get("code") == "29463-7" for at in ("h:entry/h:observation/h:code", "h:entry/h:organizer/h:component/h:observation/h:code")
+                   for c in sec.iterfind(at, NS)):
+                unread.pop(_text(sec.find("h:title", NS))[:60], None)
+        if unread:
+            warnings.append(f"The export's sections Sanguity doesn't read were left out: {ccda.sections_said(unread)}. "
+                            "Add what you need from them by hand.")
         prob_keys = set()
         for r in _table(ccd, "PROBLEMS"):
+            if ccda._in_error(r.get("Status")):
+                continue
             p = {"name": r.get("Problem"), "type": r.get("Problem Type"), "date": ymd(r.get("Date Observed")),
                  "status": r.get("Status"), "src": org,
                  "key": hkey("problem", r.get("Problem"), r.get("Problem Type"), r.get("Date Observed"), r.get("Status"))}
@@ -341,23 +381,30 @@ def parse(files, org=None, tag=None):
                 continue
             prob_keys.add(p["key"])
             problems.append(p)
+        problems += coded.problems
         for r in _table(ccd, "VITAL SIGNS"):
             obs, d = r.get("Observation", ""), ymd(r.get("Date Recorded"))
-            m = re.match(rf"\s*({NUMBER})\s*([a-zA-Z%/]*)", r.get("Value", ""))   # "72 bpm", "98,6 F": by number_text (#870)
+            m = re.match(rf"\s*({NUMBER})\s*((?:deg(?:rees)?\s*)?[^\s\d(),;]*)", r.get("Value", ""))   # "72 bpm", "98,6 F": by number_text (#870)
             hit = next((v for v in VITALS if obs.lower().startswith(v[0].lower())), None)
-            x, u = (number_text(m.group(1)), m.group(2).lower()) if m else (None, "")
+            x, u = (number_text(m.group(1)), m.group(2)) if m else (None, "")
             if not (d and x is not None and hit):
                 continue
-            if hit[1] == "Weight" and u == "kg":
-                x = round(x * 2.20462, 1)
+            if u and hit[1] in ("Weight", "Temperature"):   # with no unit: in lb or °F, as the table's are
+                said_x, x = x, (pounds if hit[1] == "Weight" else fahrenheit)(x, u)
+                if x is None:
+                    odd_units.add((hit[1].lower(), u, d, said_x))
+                    continue
+                x = said_x if x == said_x else round(x, 1)   # as given where nothing was converted
             if hit[1] == "Weight":   # charted with the scale's weights, not as a series
                 clinic_w.setdefault(iso(d)[:16], [iso(d), x, org])
                 continue
-            if hit[1] == "Height" and u == "cm":
+            if hit[1] == "Height" and u.lower() == "cm":
                 x = round(x / 2.54, 1)
             s = labs.setdefault(hit[1], {"unit": hit[2], "pts": [], "base": hit[1], "vital": True})
             s["pts"].append([iso(d), x, None, None, "", r.get("Value", ""), tag])
             panel_votes[hit[1]]["Vitals"] += 1
+        if odd_units:
+            warnings.append(units_not_known(odd_units))
 
     # ---- documents/<date>_<type>_<title>.pdf
     for rel in sorted(p for p in files if p.startswith(root + "documents/") and "/" not in p[len(root + "documents/"):]):
@@ -369,13 +416,13 @@ def parse(files, org=None, tag=None):
                 key=f"{NAME}:document/{name}", ver={"source": said} if said else None)   # (#968) whose, as the export says
     upcoming.sort(key=lambda x: x["t"])
 
-    # ---- lab series: same-day repeats of one value count once, as in build.py
+    # ---- lab series: one value repeated at one time counts once (two of a day are two)
     by_base = collections.Counter(s["base"] for s in labs.values())
     series = []
     for name, s in labs.items():
         seen, pts = set(), []
         for p in s["pts"]:
-            k = (p[0][:10], round(p[1], 4))
+            k = (p[0][:16], round(p[1], 4))
             if k not in seen:
                 seen.add(k)
                 pts.append(p)
@@ -396,5 +443,5 @@ def parse(files, org=None, tag=None):
     order = sorted(events, key=lambda e: e["t"])
     return {"data": {"source": f"CareSpace export · {org}", "events": order, "details": details, "labs": series,
                      "upcoming": upcoming, "problems": problems, "costs": [],
-                     "clinicWeights": sorted(clinic_w.values())},
+                     "clinicWeights": sorted(clinic_w.values()), **({"familyHistory": family} if family else {})},
             "warnings": warnings}

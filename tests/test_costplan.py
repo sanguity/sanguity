@@ -173,6 +173,23 @@ class PlanYears(unittest.TestCase):
         finally:
             db.close()
 
+    def test_3b_a_plan_year_saved_since_isnt_overwritten(self):
+        """A plan year is listed with its version; a change sent with the one its page read is refused once someone else saved
+        it (409, in a sentence), changing nothing; with the one it has now it saves."""
+        body = {"start": "2031-01-01", "deductible": 1000, "oop": 5000}
+        mine = lambda out: next(p for p in out["oop"]["plans"] if p["start"] == "2031-01-01")   # noqa: E731
+        p = mine(self.send("POST", "plans", body, 201))
+        try:
+            now = mine(self.send("PUT", f"plans/{p['id']}", {**body, "oop": 9000, "familyOop": 12000, "was": p["rev"]}))
+            self.assertNotEqual(now["rev"], p["rev"])
+            got = self.send("PUT", f"plans/{p['id']}", {**body, "deductible": 1500, "was": p["rev"]}, 409)
+            self.assertTrue(got["detail"].startswith("Someone changed this since you opened it: "), got)
+            self.assertEqual(next(x for x in self.years()[0]["plans"] if x["id"] == p["id"]), now, "unchanged")
+            now = mine(self.send("PUT", f"plans/{p['id']}", {**body, "deductible": 1500, "oop": 9000, "was": now["rev"]}))
+            self.assertEqual((now["deductible"], now["oop"]), (1500.0, 9000.0))
+        finally:
+            self.send("DELETE", f"plans/{p['id']}")
+
     def test_4_in_the_export(self):
         db = dbm.connect()
         try:
@@ -475,6 +492,25 @@ class PlanYears(unittest.TestCase):
                 self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0], len(rows) - 2)
                 with dbm.transaction(db):   # the one already here and one more: up to the limit
                     self.assertEqual(export.restore(db, pid, {part: rows[-3:-1]}, lambda f: None, [])[part], 1)
+        finally:
+            db.close()
+
+    def test_9e2_an_exports_plan_year_that_overlaps_one_here(self):
+        """Two plan years never overlap, as typing one in is refused: one an export brings that overlaps one here (its
+        deductible changed since, say) is left out and counted, and the rest of the export is put back."""
+        from server import profiles as prof
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = prof.create_profile(db, "Overlaps (fictional)", owner_id=uid)
+            plan = lambda start, ded: {"start": start, "deductible": ded, "oop": 5000}   # noqa: E731
+            with dbm.transaction(db):
+                export.restore(db, pid, {"costPlans": [plan("2026-01-01", 1000)]}, lambda f: None, [])
+            with dbm.transaction(db):
+                n = export.restore(db, pid, {"costPlans": [plan("2026-07-01", 1500), plan("2026-01-01", 2000), plan("2026-01-01", 1000), plan("2027-01-01", 1000)]},
+                                   lambda f: None, [])
+            self.assertEqual((n["costPlans"], n["costPlansLeft"], n["here"]), (1, 2, 1))
+            self.assertEqual([(p["start"], p["deductible"]) for p in costplan.plans(db, pid)], [("2026-01-01", 1000), ("2027-01-01", 1000)])
         finally:
             db.close()
 

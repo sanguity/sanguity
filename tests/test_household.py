@@ -9,7 +9,7 @@ activity as opened on Household, once a session. Fictional data only.
   python3 tests/test_household.py
 """
 import atexit, json, os, re, shutil, sys, tempfile, unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, calendar, clock, config, crypto, db as dbm, demo, household, jobs, look, main, med_reminders, profiles, records,   # noqa: E402
-                    route_policy, watch_store, whats_new)
+                    route_policy, supply, watch_store, whats_new)
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -163,6 +163,14 @@ class Doses(unittest.TestCase):
     def test_a_line_in_another_zone_keeps_its_own_clock(self):
         got, _ = household.today_doses({"a": M("A")}, [L("a", ["21:00"], tz="Europe/Paris")], [], DAY)
         self.assertEqual([d["at"] for d in got], ["21:00"])
+
+    def test_a_time_in_another_zone_says_which(self):
+        meds, lines = {"a": M("A")}, [L("a", ["08:00"], tz="Europe/London"), L("a", ["20:00"], tz="America/New_York")]
+        doses = [dose(7, "a", "2026-12-11T08:00", "08:00", tz="Europe/London"), dose(8, "a", "2026-12-11T20:00", "20:00", tz="America/New_York")]
+        got, _ = household.today_doses(meds, lines, doses, DAY, "America/New_York")
+        self.assertEqual([(d["at"], d.get("tz"), d["logged"].get("tz")) for d in got], [("08:00", "Europe/London", "Europe/London"), ("20:00", None, None)])
+        got, _ = household.today_doses(meds, lines, doses, DAY, "")   # not set: each is said, the page knows its own
+        self.assertEqual([d.get("tz") for d in got], ["Europe/London", "America/New_York"])
 
     def test_what_was_logged_says_its_amount(self):   # (household 3) the row reads as Today's: "Taken · 8:12 AM · 1 tablet"
         doses = [dose(7, "a", "2026-12-11T08:12", "08:00", amount=1, unit="tablet"),
@@ -631,12 +639,64 @@ class Answer(unittest.TestCase):
         self.assertEqual(got["doses"][0]["logged"], {"id": None, "status": "taken", "t": "2026-12-11T08:05", "app": "Apple Health", "dose": "1 tablet"})
         self.assertIsNone(got["doses"][1]["logged"])
 
+    def test_a_phone_dose_of_a_medication_typed_in_is_logged(self):
+        """One typed in has a key of its own: the phone's dose is found by its name, on Household and in its supply"""
+        pid = self.own(times=None, data=None)
+        base = f"/api/profiles/{pid}/medications"
+        r = self.c["robin"].post(base + "/own", headers=H, json={"name": "Calmora", "strength": "5 mg", "start": "2026-12-01"})
+        self.assertEqual(r.status_code, 201, r.text)
+        key = r.json()["key"]
+        add_line(self.c["robin"], pid, key, ["08:00"], amounts=[{"amount": 1, "unit": "tablet"}])
+        r = self.c["robin"].post(base + "/supply/counts", headers=H, json={"med": key, "day": "2026-12-11", "amount": 20, "unit": "tablets"})
+        self.assertEqual(r.status_code, 201, r.text)
+        watch_summary(pid, [["2026-12-11T13:05:00Z", "Calmora 5 mg tablet", "taken", 3, "tablet", "Apple Health"]])
+        got = self.part("robin", pid)
+        self.assertEqual([(d["med"], (d["logged"] or {}).get("t")) for d in got["doses"]], [(key, "2026-12-11T08:05")])
+        (e,) = self.c["robin"].get(base + "/supply").json()["estimates"]
+        self.assertEqual(e["end"], "2026-12-29", "20 less today's 3 by the phone, then one a day")
+
     def test_a_typed_dose_keeps_its_amount(self):
         pid = self.own()
         log_dose(self.c["robin"], pid, "2026-12-11T08:12", slot="08:00", amount=1, unit="tablet")
         lg = self.part("robin", pid)["doses"][0]["logged"]
         self.assertIsInstance(lg.pop("id"), int)
         self.assertEqual(lg, {"status": "taken", "t": "2026-12-11T08:12", "amount": 1, "unit": "tablet"})
+
+    def test_what_is_running_low_as_supply_counts_it(self):
+        """Each medication running low by its supply's count, its end and days the same as Medications' Supply says, for a
+        viewer too; one turned off or with enough isn't listed; counted again when a dose, the days before or the day moves it"""
+        pid = self.own()
+        base = f"/api/profiles/{pid}/medications"
+        sql("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", UID["kim"], pid)
+        self.assertEqual(self.part("robin", pid)["supply"], [])
+        def counted(amount):
+            r = self.c["robin"].post(base + "/supply/counts", headers=H, json={"med": "fictionamide", "day": "2026-12-11", "amount": amount, "unit": "tablets"})
+            self.assertEqual(r.status_code, 201, r.text)
+        line = self.c["robin"].get(base + "/reminders").json()["reminders"][0]
+        r = self.c["robin"].put(f"{base}/reminders/{line['id']}", headers=H, json={"med": "fictionamide", "times": line["times"], "days": line["days"],
+                                "amounts": [{"amount": 1, "unit": "tablets"}] * 2, "start": line["from"], "tz": line["tz"], "was": line["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        counted(60)
+        self.assertEqual(self.part("robin", pid)["supply"], [])
+        counted(8)
+        (e,) = [e for e in self.c["robin"].get(base + "/supply").json()["estimates"] if e["low"]]
+        want = [{"med": "fictionamide", "name": "Fictionamide 10 mg tablet", "days_left": e["days_left"], "end": e["end"]}]
+        self.assertEqual((want[0]["days_left"], want[0]["end"]), (4, "2026-12-15"))
+        for who in ("robin", "kim"):
+            self.assertEqual(self.part(who, pid)["supply"], want, who)
+        log_dose(self.c["robin"], pid, "2026-12-11T03:00", amount=6, unit="tablets")
+        self.assertEqual(self.part("robin", pid)["supply"][0]["end"], "2026-12-13")
+        row = next(x for x in self.c["robin"].get(f"/api/profiles/{pid}/data").json()["supply"])
+        r = self.c["robin"].put(base + "/supply", headers=H, json={"med": "fictionamide", "off": True, "was": row["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.part("robin", pid)["supply"], [])
+        # weakened: the count made to fail, to show the rest still answers and the log keeps no health word
+        household.forget(pid)
+        with self.assertLogs("sanguity.household", "ERROR") as said, \
+                mock.patch.object(supply, "estimate", side_effect=ValueError("Fictionamide")):   # weakened: a count that fails, which no record here can bring about
+            got = self.part("robin", pid)
+        self.assertEqual((len(got["doses"]), got["supply"]), (2, []))
+        self.assertNotIn("Fictionamide", " ".join(r.getMessage() for r in said.records))
 
     def test_a_dose_logged_elsewhere_shows_next_time(self):
         pid = self.own()
@@ -691,6 +751,34 @@ class Answer(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["unseen"]), (409, [a.json()["id"]]))
         self.assertEqual(r.json()["said"], "Not logged. robin logged a dose of this (8:00 AM, taken), which this page didn't show.")
         self.assertEqual(len(self.c["pat"].get(f"/api/profiles/{pid}/medications/doses").json()["doses"]), 1)
+
+    def test_a_dose_the_phone_sent_since_the_page_was_drawn_is_said(self):
+        """Robin's page shows the 8:00 dose open; the phone sends it; Robin's Mark taken is refused, naming it. A page that
+        showed it, or was told of it, logs another"""
+        pid = self.own()
+        path = f"/api/profiles/{pid}/medications/doses"
+        def post(**kw):
+            return self.c["robin"].post(path, headers=H, json={"med": "fictionamide", "t": "2026-12-11T08:00", "status": "taken", "slot": "08:00", "seen": [], **kw})
+        watch_summary(pid, [["2026-12-11T13:05:30Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"],
+                            ["2026-12-11T13:05:00Z", "Examplol 5 mg", "taken", 1, "tablet", "Apple Health"], ["2026-12-12T13:05:00Z", "Fictionamide 10 mg tablet", "taken"]])
+        at = int(datetime(2026, 12, 11, 13, 5, tzinfo=timezone.utc).timestamp() // 60)
+        r = post()
+        self.assertEqual((r.status_code, r.json().get("unseen")), (409, [-at]))
+        self.assertEqual(r.json()["said"], "Not logged. A dose of this came from Apple Health (8:05 AM, taken), which this page didn't show.")
+        self.assertEqual(self.c["robin"].get(path).json()["doses"], [])
+        a = post(seen=[-at])                                    # told of it, logged again
+        self.assertEqual(a.status_code, 201, a.text)
+        r = post(seen_phone=[at])                               # showed the phone's, not the one just typed
+        self.assertEqual((r.status_code, r.json()["unseen"]), (409, [a.json()["id"]]))
+        self.assertEqual(post(seen=[a.json()["id"]], seen_phone=[at]).status_code, 201)
+        self.assertEqual(post(seen=None).status_code, 201, "not asked")
+        self.assertEqual(post(seen_phone=["x"]).status_code, 422)
+        self.assertEqual(self.c["kim"].post(path, headers=H, json={"med": "fictionamide", "t": "2026-12-11T08:00", "status": "taken", "seen": []}).status_code, 404)
+        # a phone file with rows of any shape, or hundreds of one day's doses, doesn't keep a dose from being logged
+        known = [d["id"] for d in self.c["robin"].get(path).json()["doses"]]
+        watch_summary(pid, [7, [], [None, 3], ["2026-12-11Tx", "Fictionamide 10 mg tablet", "taken"],
+                            *([f"2026-12-11T{6 + i // 60:02d}:{i % 60:02d}:00Z", "Fictionamide 10 mg tablet", "taken"] for i in range(300))])
+        self.assertEqual(post(seen=known).status_code, 201)
 
     def test_hidden_or_gone_medication_gives_none(self):
         pid = self.own()

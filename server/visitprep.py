@@ -15,12 +15,13 @@ import datetime
 import json
 import re
 
-from . import crypto, db as dbm, records, stale, summary
+from . import crypto, db as dbm, edits, records, stale, summary
 
 KINDS = ("question", "note", "journal", "result", "followup")
 REFS = ("journal", "result", "followup")   # the kinds that point at a record, read live when shown
 STATES = ("open", "asked", "not_asked")
 GONE = "No longer in the records"   # a reference whose record is gone, kept so the person can remove it
+MOVED = "Its date was changed; add it again"   # a result's, there still on another day than it was added with (its "was", _ref)
 GONE_JOURNAL = "No longer in the journal"
 _ITEM_COLS = "id, prep_id, private_to, position, body, created_by, created_name, created, changed_by, changed_name, changed"
 _PREP_COLS = "id, body, created_by, created_name, created, changed_by, changed_name, changed"
@@ -173,6 +174,27 @@ def _words_on(said, w):
     return next((p for p in reversed(on) if p["flag"]), on[-1] if on else None)
 
 
+def _moved(data):
+    """{(a result's test, its time now): the day as imported} of those whose date was fixed (edits.EDITED_DAY): a
+    reference made before keeps that day, and is still the result's."""
+    out = {}
+    for s in data.get("labs") or []:
+        marks = s.get(edits.EDITED_DAY) if isinstance(s, dict) else None
+        for k, m in marks.items() if isinstance(marks, dict) else ():
+            field, n = ("txt", k[1:]) if k.startswith("t") else ("pts", k)
+            ps = s.get(field)
+            if isinstance(m, dict) and isinstance(ps, list) and n.isdigit() and int(n) < len(ps) and isinstance(ps[int(n)], list) and ps[int(n)]:
+                out[(s.get("name"), str(ps[int(n)][0]))] = m.get("was")
+    return out
+
+
+def _gone(ref, ps, was):
+    """What an item says whose result isn't on the day it was added with: ps, its test's results now; was(p), the day one
+    whose date is fixed was imported with."""
+    d = ref.get("was")
+    return MOVED if isinstance(d, str) and any((was(p) or p["w"]) == d for p in ps) else GONE
+
+
 def _on(p):
     """{"on": the day it was for the person reading} where that isn't the day as written (its "d", which a reference
     keeps, so it's found for a reader in any time zone), else {}."""
@@ -191,7 +213,7 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
     entries = {e["id"]: e for e in journal.listing(db, pid, ids=jids)} if jids else {}
     fids = {x for i in refs if i["kind"] == "followup" and (x := _id(i["ref"])) is not None}
     fus = {f["id"]: f for f in followups.listing(db, pid, ids=fids)} if fids else {}
-    series, said, day = None, None, summary.days(db, uid)
+    series, said, moved, day = None, None, None, summary.days(db, uid)
     for i in refs:
         ref, target = i["ref"] if isinstance(i["ref"], dict) else {}, None
         if i["kind"] == "journal":
@@ -203,24 +225,29 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
         else:
             if series is None:
                 data = data() if callable(data) else data
-                series = list(summary.each(summary._series(data, ranges.config(settings.merged(db, pid, uid)), day)))
+                series, moved = list(summary.each(summary._series(data, ranges.config(settings.merged(db, pid, uid)), day))), _moved(data)
             name, unit, d = ref.get("name"), ref.get("unit"), ref.get("d")
+            was = lambda p, name=name: moved.get((name, str(p["t"])))   # noqa: E731  (none that day now: the one whose date was fixed since)
             if ref.get("words") is True:   # (#1236) a result given in words
                 said = summary.words(data, day) if said is None else said
-                x = _words_on(said.get(name) if isinstance(name, str) else None, d)
+                xs = (said.get(name) if isinstance(name, str) else None) or []
+                x = _words_on(xs, d) or _words_on([{**p, "w": d} for p in xs if isinstance(d, str) and was(p) == d], d)
                 if x is not None:
-                    target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on(x)}
+                    target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on({**x, "w": d})}
                 i["target"] = target
                 if target is None:
-                    i["gone"] = GONE
+                    i["gone"] = _gone(ref, xs, was)
                 continue
-            pt = next((p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"]) if p["w"] == d), None)
+            ps = [p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"])]
+            pt = next((p for p in ps if p["w"] == d), None) or next((p for p in ps if d and was(p) == d), None)
             if pt is not None and isinstance(d, str):
                 target = {"name": name, "unit": unit, "d": d, "value": summary.value_text(pt), "range": summary.range_text(pt),
-                          "flag": summary.out_of_range(pt), **_on(pt)}
+                          "flag": summary.out_of_range(pt), **_on({**pt, "w": d})}
+            if target is None:
+                i["gone"] = _gone(ref, ps, was)
         i["target"] = target
         if target is None:
-            i["gone"] = GONE_JOURNAL if i["kind"] == "journal" else GONE
+            i.setdefault("gone", GONE_JOURNAL if i["kind"] == "journal" else GONE)
 
 
 def preps(db, pid, uid, today, data=None, results=True):
@@ -347,7 +374,8 @@ def candidates(db, pid, uid, prep_id, today):
     cfg = settings.merged(db, pid, uid)
     series = summary._series(data, ranges.config(cfg), day_of)
     key_labs = set(summary.picked(series, (cfg.get("overview") or {}).get("keyLabs") or []))   # (#1648) each unit's
-    rows = []
+    rows, moved = [], _moved(data)
+    there = lambda name, unit, d, p, words: any(("result", name, unit, x, words) in have for x in (d, moved.get((name, str(p["t"])))))   # noqa: E731
     for x in summary.each(series):
         pts = [p for p in x["pts"] if p["d"] > s["date"]]
         if pts:
@@ -357,13 +385,13 @@ def candidates(db, pid, uid, prep_id, today):
             p = next(p for p in reversed(pts) if p["w"] == d)
             rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), "value": summary.value_text(p),
                          "range": summary.range_text(p), "flag": summary.out_of_range(p),
-                         "in": ("result", x["name"], x["unit"], d, False) in have})
+                         "in": there(x["name"], x["unit"], d, p, False)})
     for name, ps in summary.words(data, day_of).items():   # (#1236) those given in words, as the numbers: its newest flagged, else its newest
         ps = [p for p in ps if p["d"] > s["date"]]
         if ps:
             p = _words_on(ps, next((p["w"] for p in reversed(ps) if p["flag"]), ps[-1]["w"]))
             rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
-                         "words": True, "in": ("result", name, "", p["w"], True) in have})
+                         "words": True, "in": there(name, "", p["w"], p, True)})
     rows.sort(key=lambda r: r["name"].casefold())
     rows.sort(key=lambda r: r.get("on") or r["d"], reverse=True)
     rows.sort(key=lambda r: r["name"] not in key_labs)
@@ -664,9 +692,15 @@ def _ref(db, pid, uid, kind, ref, data=None):
         return None
     ref = _ref_shape(kind, ref)
     probe = {"kind": kind, "ref": ref}
-    _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)), [probe])
+    if kind == "result" and data is None:
+        data = _records(db, pid)
+    _resolve(db, pid, uid, data, [probe])
     if probe["target"] is None:
         raise NotHere(NO_RECORD)
+    if kind == "result":   # one whose date was fixed: the day it was imported with, so the item can say if that changes (_gone)
+        ref.pop("was", None)
+        if was := next((w for (name, t), w in _moved(data).items() if name == ref["name"] and t[:10] == ref["d"] and w != ref["d"]), None):
+            ref["was"] = was
     return ref
 
 
@@ -683,7 +717,9 @@ def _ref_shape(kind, ref):
     if not (isinstance(name, str) and 1 <= len(name) <= 200 and isinstance(unit, str) and len(unit) <= 50
             and isinstance(d, str) and _DAY.fullmatch(d)):
         raise PrepError(REF_SAID)
-    return {"name": name, "unit": unit, "d": d, **({"words": True} if r.get("words") is True else {})}   # (#1236: given in words)
+    was = r.get("was")   # (the day its result was imported with: _ref)
+    return {"name": name, "unit": unit, "d": d, **({"words": True} if r.get("words") is True else {}),   # (#1236: given in words)
+            **({"was": was} if isinstance(was, str) and _DAY.fullmatch(was) else {})}
 
 
 def kept_records(db, pid):

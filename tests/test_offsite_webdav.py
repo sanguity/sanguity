@@ -1090,6 +1090,7 @@ class PlainRuns(unittest.TestCase):
         self.fake.list_as = None
         self.assertEqual(offsite_jobs.status(self.db, now)["warnings"], [warn(message=E.LIST_INCOMPLETE)])
         self.go("upload", 6 * 86400 + 60)
+        now = self.now + 6 * 86400 + 60   # (looked at once it's sent: a copy sent later than "now" is one noted by a clock ahead; owner OK 2026-12-24)
         self.assertEqual(offsite_jobs.status(self.db, now)["warnings"], [])
 
     def test_a_server_without_dates_never_holds_or_frees_the_lease_by_a_guess(self):

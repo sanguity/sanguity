@@ -528,7 +528,8 @@ def undo(db, pid, rid, u):
     """An Apply of the profile's rule rid undone, from its undo (u: {"rule", "apply", "sig"}, apply's own): each row
     holding something of that Apply has it put back (the value before and what held it before; its tags taken off;
     a row it made deleted once nothing else is left in it) when all of it is still as the rule left it, else it's left
-    whole as it is and counted kept (a person changed it since). One revision move. Returns {"restored", "kept"}.
+    whole as it is and counted kept (a person changed it since). A tag of it deleted from the profile since is off
+    already: it keeps no row from being put back. One revision move. Returns {"restored", "kept"}.
     RuleError(UNDO_FORGED), writing nothing, for any undo but this rule's Apply's in this profile; NotFound(NO_RULE)
     for a rule not the profile's. Call inside a transaction."""
     _one(db, pid, rid)
@@ -537,7 +538,7 @@ def undo(db, pid, rid, u):
             and isinstance(stamp, str) and _STAMP.fullmatch(stamp) and isinstance(u.get("sig"), str)
             and hmac.compare_digest(u["sig"].encode("utf-8", "surrogatepass"), _sign(db, pid, rid, stamp).encode("ascii"))):
         raise RuleError(UNDO_FORGED)
-    restored = kept = 0
+    restored, kept, known = 0, 0, _known(db, pid)
     for row_id, body in doccat._bodies(db, pid):
         ruled = body.get("ruled")
         if not isinstance(ruled, dict):
@@ -550,7 +551,7 @@ def undo(db, pid, rid, u):
         if not (fields or tags or made):
             continue
         on = body.get("tags") if isinstance(body.get("tags"), list) else []
-        if not (all(body.get(f) == ruled[f][1] for f in fields) and all(t.isdigit() and int(t) in on for t in tags)):
+        if not (all(body.get(f) == ruled[f][1] for f in fields) and all(t.isdigit() and (int(t) in on or int(t) not in known) for t in tags)):
             kept += 1   # changed since: left whole, as it is
             continue
         for f in fields:
@@ -564,7 +565,8 @@ def undo(db, pid, rid, u):
             else:
                 ruled[f] = was_ruled
         for t in tags:
-            on.remove(int(t))
+            if int(t) in on:
+                on.remove(int(t))
             del held[t]
         if on:
             body["tags"] = on

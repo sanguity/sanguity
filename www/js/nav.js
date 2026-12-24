@@ -331,7 +331,7 @@ const SgNav = (() => {
     sync();   // Add, by your role on it (#401)
     waitingFor(p);   // and what's waiting for you there (#283)
     canEditTabs(p);
-    hhLink.hidden = hhSep.hidden = known.filter(x => !x.demo).length < 2;
+    hhLink.hidden = hhSep.hidden = sideHh.hidden = moreHh.hidden = known.filter(x => !x.demo).length < 2;
     if (!p) return;
     tabsOf(p.id);   // its tabs, whenever the profile changes (#415)
     empty = new Set(Array.isArray(p.empty) ? p.empty : []);   // (#1103) its tabs with nothing in them, as GET me says (phoneSlots)
@@ -608,15 +608,19 @@ const SgNav = (() => {
      whole name its own and its tip (railTips) */
   const sideLink = (href, ico, text, menu = false) => el("a", {href, "aria-current": href.split(/[?#]/)[0] === page ? "page" : null,
     ...menu ? {class: "menu-item acct", role: "menuitem", tabindex: "-1"} : {}}, icon(sgIcon(ico)), el("span", {class: menu ? null : "tab-long", text}));
+  // Household first, only for an account on two or more profiles (draw, as the profile menu's)
+  const [sideHh, moreHh] = [false, true].map(m => sideLink("household.html", "household", "Household", m));
+  sideHh.hidden = moreHh.hidden = true;
   const MANAGE = [["sources.html", "sources", "Sources"], ["sharing.html", "sharing", "Profile"], ["settings.html#you", "settings", "Settings"]];
   const [sideSrc, sideProf, sideSet] = MANAGE.map(m => sideLink(...m)), [moreSrc, moreProf, moreSet] = MANAGE.map(m => sideLink(...m, true));
   sideProf.dataset.short = "Profile";
   const manage = el("nav", {class: "side-manage", "aria-labelledby": "sideManage"}, el("p", {class: "side-hd", id: "sideManage", text: "Manage"}),
-    sideSrc, sideProf, sideSet);
+    sideHh, sideSrc, sideProf, sideSet);
   tabs.after(manage);
-  const moreManage = group("Manage", moreSrc, moreProf, moreSet);
+  const moreManage = group("Manage", moreHh, moreSrc, moreProf, moreSet);
   more.list.append(moreManage);
   manageHere = moreManage.querySelector("[aria-current=page]");
+  if (manageHere === moreHh) manageHere = null;   // (Household isn't one of the three: its bar is as on any other page)
   /* (#1316) on the records page beside the sidebar or its rail, Add is in the page's top bar (index.html #pageAdd, at
      its right, after the Overview's period), not at the column's foot: one Add on the screen either way */
   const pageAdd = document.getElementById("pageAdd");
@@ -653,7 +657,7 @@ const SgNav = (() => {
   const themeLabel = () => { themeBtn.lastChild.textContent = isDark() ? "Light mode" : "Dark mode"; };   // after its icon
   const putTheme = async v => {
     const r = await api("settings/user/theme", {method: "PUT", body: JSON.stringify({value: v})});
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.detail || r.statusText), {code: j.code}); }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.detail || noAnswer(r)), {code: j.code}); }
     try { localStorage.removeItem("ht-theme"); } catch (e) {}
     applyTheme(v);
     document.dispatchEvent(new Event("theme:changed"));
@@ -790,7 +794,7 @@ const SgNav = (() => {
   for (const m of [prof, add, user, more, {list: manage}]) m.list.addEventListener("click", ev => {   // (and the sidebar's Manage)
     const a = ev.target.closest("a[href]");
     if (!a || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-    const u = new URL(a.href), file = u.pathname.split("/").pop() || "index.html", id = decodeURIComponent(u.hash.slice(1));
+    const u = new URL(a.href), file = u.pathname.split("/").pop() || "index.html", id = hashName(u.hash);
     if (!id || !sidePage(file)) return;
     const quiet = ev.detail > 0;   // a pointer's click (a link taken with Enter is a click with detail 0)
     if (file !== page) { try { sessionStorage.setItem(ARRIVE, file + "#" + id + (quiet ? "|quiet" : "")); } catch (e) {} return; }
@@ -802,7 +806,7 @@ const SgNav = (() => {
   document.addEventListener("DOMContentLoaded", () => {   // (groups.js is there by then)
     let w = null;
     try { w = sessionStorage.getItem(ARRIVE); sessionStorage.removeItem(ARRIVE); } catch (e) {}
-    const id = decodeURIComponent(location.hash.slice(1)), quiet = !!w && w.endsWith("|quiet");
+    const id = hashName(), quiet = !!w && w.endsWith("|quiet");
     if (quiet) w = w.slice(0, -"|quiet".length);
     if (w && id && w === page + "#" + id) focusOn(id, 10000, quiet);
   });
@@ -884,6 +888,26 @@ const SgNav = (() => {
       if (me?.update_ended && !locked) updateEnded(me.update_ended);   // (#1598)
     }).catch(() => {});
   });
+  /* a page left open while Sanguity was updated (a phone keeps the app open for days): its scripts are the old version's.
+     Once /api/me names another version than it first did, a line offers to load the page again; never by itself, as
+     something may be typed on it. Heard as anything asks, and asked as the page is shown again, 10 minutes after the last answer at most */
+  let ranVersion = null, versionAt = 0;
+  function versionHeard(me) {
+    const v = me && !me.offline && (me.version || me.label);
+    if (!v) return;
+    versionAt = Date.now();
+    ranVersion ??= v;
+    const main = document.querySelector("main");
+    if (v === ranVersion || !main || document.getElementById("newerBanner")) return;
+    main.prepend(el("p", {class: "sg-updating", id: "newerBanner", role: "status"}, "Sanguity was updated while this page was open. ",
+      el("button", {class: "btn small", type: "button", text: "Reload the page", onclick: () => location.reload()})));
+  }
+  apiHeard.push((path, opts, got) => { if (path === "me") got.then(r => r.ok ? r.clone().json() : null).then(versionHeard).catch(() => {}); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !versionAt || Date.now() - versionAt < 600000) return;
+    versionAt = Date.now();
+    fetch("api/healthz", {cache: "no-store"}).then(r => r.ok ? api("me", background()) : null).catch(() => {});   // (healthz first, as updatingBanner's; not use, #1063)
+  });
   /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" at the top of the page, with its release notes, until
      an admin dismisses it (the server keeps that) */
   function updated(u) {
@@ -894,7 +918,7 @@ const SgNav = (() => {
       let why = null;
       try {
         const r = await api("settings/install/updates/seen", {method: "POST"});
-        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+        if (!r.ok) why = (await r.json().catch(() => ({}))).detail || noAnswer(r);
       } catch (e) { why = "the server couldn't be reached"; }
       if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
       const back = b.contains(document.activeElement);
@@ -924,7 +948,7 @@ const SgNav = (() => {
         let why = null;
         try {
           const r = await api("settings/install/updates/seen", {method: "POST", body: JSON.stringify({run: e.run})});
-          if (!r.ok) why = (await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`;
+          if (!r.ok) why = (await r.json().catch(() => ({}))).detail || noAnswer(r);
         } catch (_) { why = "the server couldn't be reached"; }
         if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
         const back = b.contains(document.activeElement);

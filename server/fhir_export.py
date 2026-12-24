@@ -56,7 +56,7 @@ Written as it's sent, a resource at a time, like Export everything (export.py).
 """
 import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
 
-from . import clock, crypto, ecg, edits, export, medications, profiles as prof, settings
+from . import clock, crossmatch, crypto, ecard, ecg, edits, export, medications, problems, profiles as prof, settings
 from .importers import common
 
 # what can be ticked, in the order the page lists them (www/js/sharing.js asks for them: GET .../export/fhir)
@@ -182,7 +182,9 @@ def plan(db, pid, parts, cycle=False):
     created = db.execute("SELECT created FROM profiles WHERE id=?", (pid,)).fetchone()["created"]
     left = {what: n for what, table, more in LEFT_TABLES
             if (n := db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?{more}", (pid,)).fetchone()[0])}
-    return {**base, "parts": set(parts), "created": created, "left": left,
+    # (whether the emergency card, read as its own page reads it, names an allergy: only that, nothing of the card goes out)
+    card = ecard.check(have.get("emergency.card") or {})["sections"]["allergies"]["lines"]
+    return {**base, "parts": set(parts), "created": created, "left": left, "card_allergy": any(not problems.none_code({"name": x["text"]}) for x in card),
             "person": {"birthDate": have.get("person.birthDate") or "", "sex": have.get("person.sex") or "",
                        "heights": have.get("person.heights") or []}}
 
@@ -562,11 +564,11 @@ def _copy(s, i):
     """(#947) Which result a series' point is, as the page shows results once (same.js joinSeries, isCopy): its series'
     name and unit, its time, number and value as given, range, flag and edge, and which of its time's results it is
     where they're more than one (crossmatch.copies' "apart"). Copies from several imports not linked as the same
-    result are one: records.served gave each the one result's range and flag (#825)."""
+    result are one: records.served gave each the one result's range and flag (#825), read as its report's ("HH" is "H")."""
     p = s["pts"][i] + [None] * (8 - len(s["pts"][i]))
     apart = s.get("apart").get(str(i)) if isinstance(s.get("apart"), dict) else None
-    return (str(s.get("name")), s.get("unit") or "", str(p[0]), p[1], str(p[5] if p[5] is not None else "").strip(), p[2], p[3],
-            p[4] or "", p[7] or "", apart)
+    return (str(s.get("name")), s.get("unit") or "", str(p[0]), p[1], str(p[5] if p[5] is not None else "").strip(),
+            *crossmatch.said(p), apart)
 
 
 def _labs(b, data, used):
@@ -576,6 +578,8 @@ def _labs(b, data, used):
     (series, by_day), row_number, held = _series_index(data), _row_number(data), _text_index(data)
     details = data.get("details") or {}
     sent = {}   # (#947) a result's copy (_copy) -> its Observation, once sent
+    critical = {_copy(s, i): p[4] for s in data.get("labs") or [] if isinstance(s, dict) for i, p in enumerate(s.get("pts") or [])
+                if isinstance(p, list) and len(p) > 4 and common.flag_code(p[4]) in ("HH", "LL", "AA")}   # one copy's report says so: the one sent does
     for e in data.get("events") or []:
         d = details.get(str(e.get("id")))
         if e.get("k") not in ("labitem", "lab") or not isinstance(d, dict) or d.get("type") != "result" or not d.get("rows"):
@@ -604,20 +608,21 @@ def _labs(b, data, used):
                 ((s, i) for s, i in by_day.get(str(at)[:10], []) if imp is None or s.get("imp") in (None, imp)),
                 key=lambda x: _apart(x[0]["pts"][x[1]][0], at)))
             s, p = (hit[0], hit[0]["pts"][hit[1]]) if hit else (None, None)
+            copy = _copy(s, hit[1]) if hit else None
             if hit:
                 used.add((id(s), hit[1]))
-                if (copy := _copy(s, hit[1])) in sent:   # (#947) its copy from another source, sent already
+                if copy in sent:   # (#947) its copy from another source, sent already
                     results.append(sent[copy])
                     continue
             num = p[1] if p else row_number(str(at)[:16], name, row[1])   # the number it was imported as (#870)
             # at its result's own time where it has one, as the importers read an Observation's (the report's is the event's)
             own = s or held(at, name, row[1], imp)   # (#1954) a text result's row: its series', for its code
             o = _lab_obs(b, (b.keyed(e), "row", n), name, _loinc(own, name), b.t(p[0]) or t if p else t, row[1], num, row[2] or (s or {}).get("unit"),
-                         p[2] if p and len(p) > 2 else None, p[3] if p and len(p) > 3 else None, row[3], row[4], False,
+                         p[2] if p and len(p) > 2 else None, p[3] if p and len(p) > 3 else None, row[3], critical.get(copy, row[4]), False,
                          [x for x in (lab,) if x], d.get("status"), _edge(p), imported=p is not None)
             results.append(o)
             if hit:
-                sent[_copy(s, hit[1])] = o
+                sent[copy] = o
             yield o
         report = [x for x in d.get("report") or [] if isinstance(x, list) and len(x) >= 2 and _text(x[1])]
         yield _clean({"resourceType": "DiagnosticReport", "id": b.rid("DiagnosticReport", b.keyed(e)),
@@ -646,7 +651,7 @@ def _labs(b, data, used):
             src = p[6] if len(p) > 6 else None
             sent[copy] = o = _lab_obs(b, ("series", s.get("key") or name, p[0], p[5] if len(p) > 5 else p[1]), name, loinc, t,
                                       p[5] if len(p) > 5 and _text(p[5]) else p[1], p[1], unit, p[2] if len(p) > 2 else None,
-                                      p[3] if len(p) > 3 else None, None, p[4] if len(p) > 4 else "", vital, _performer(b, src), edge=_edge(p))
+                                      p[3] if len(p) > 3 else None, None, critical.get(copy, p[4] if len(p) > 4 else ""), vital, _performer(b, src), edge=_edge(p))
             yield o
     yield from _clinic_bp(b, data, used)
     for w in data.get("clinicWeights") or []:
@@ -730,7 +735,8 @@ def _encounters(b, data):
                                                   {"actor": b.party("Location", u.get("where")), "status": "accepted"} if _text(u.get("where")) else None) if x]})
 
 
-def _problems(b, data):
+def _problems(b, data, card_allergy=False):
+    allergic = card_allergy or problems.has_allergy(data)
     for p in data.get("problems") or []:
         if not isinstance(p, dict):
             continue
@@ -738,17 +744,18 @@ def _problems(b, data):
         status = str(p.get("status") or "").strip()
         date = str(p.get("date") or "")[:10] or None
         if p.get("type") == "Allergy":
-            sev = str(p.get("severity") or "").lower()
+            sev, told = str(p.get("severity") or "").lower(), problems.reactions(p)
             crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower())
             system = {"SNOMED CT": "http://snomed.info/sct", "RxNorm": RXNORM}.get(p.get("system"), p.get("system")
                                                                                    if str(p.get("system") or "").startswith(("http", "urn:")) else None)
+            none = None if allergic or system and p.get("code") else problems.none_code(p)   # (none known, and no record of one: coded as that)
             yield _clean({"resourceType": "AllergyIntolerance", "id": b.rid("AllergyIntolerance", key),
                           "clinicalStatus": cc(status, coding("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
                                                               ALLERGY_STATUS.get(status.lower()))) if status.lower() in ALLERGY_STATUS else None,
-                          "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding(system, p.get("code")) if system else None),
+                          "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding("http://snomed.info/sct", none) if none else coding(system, p.get("code")) if system else None),
                           "patient": b.subject(), "onsetDateTime": date,
-                          "reaction": [{"manifestation": [cc(r) for r in p.get("reactions") or [] if _text(r)],
-                                        "severity": sev if sev in ("mild", "moderate", "severe") else None}] if p.get("reactions") else []})
+                          "reaction": [{"manifestation": [cc(r) for r in told if _text(r)],
+                                        "severity": sev if sev in ("mild", "moderate", "severe") else None}] if told else []})
             continue
         code = CONDITION_STATUS.get(status.lower())
         cat = "health-concern" if p.get("type") == "Health concern" else "problem-list-item" if code else "encounter-diagnosis"
@@ -797,18 +804,24 @@ def _family(b, data):
                       "condition": conds, "note": [{"text": x["note"]}] if _text(x.get("note")) else []})
 
 
+def _med_status(s):
+    """A span's status, one stopped on a day to come active until then."""
+    return "Active" if s.get("until") and medications.runs(s, clock.today().isoformat()) else s.get("status")
+
+
 def _med_said(s):
     """(#1091) a listing's details as the medications the page shows say its span (medications.py: your changes made)."""
-    return {"instructions": s.get("dose"), "status": s.get("status"), "prescriber": s.get("prescriber"),
-            "end": s.get("to") if s.get("stopped") else None, "reason": s.get("reason") if s.get("stopped") else None}
+    return {"instructions": s.get("dose"), "status": _med_status(s), "prescriber": s.get("prescriber"),
+            "end": s.get("until") or (s.get("to") if s.get("stopped") else None), "reason": s.get("reason") if s.get("stopped") else None}
 
 
 def _med_moved(m):
     """(#1191) The listed spans of a changed medication m whose listings take what the span says: the latest, and each
     one your change made differ from what the records say (m["listed"]'s spans, by their records)."""
     spans = [x for x in m.get("spans") or [] if x.get("ids")]
-    was = {tuple(x["ids"]): x for x in (m.get("listed") or {}).get("spans") or [] if x.get("ids")}
-    return [x for x in spans[:-1] if was.get(tuple(x["ids"])) != x] + spans[-1:]
+    said = lambda x: {k: v for k, v in x.items() if k not in ("lead", "twin", "together")}   # noqa: E731 (its place among the others isn't its own)
+    was = {tuple(x["ids"]): said(x) for x in (m.get("listed") or {}).get("spans") or [] if x.get("ids")}
+    return [x for x in spans[:-1] if was.get(tuple(x["ids"])) != said(x)] + spans[-1:]
 
 
 def _meds(b, data):
@@ -830,15 +843,19 @@ def _meds(b, data):
             e, d = {**e, "title": s.get("title") or e.get("title")}, {**d, **_med_said(s)}
         if e.get("k") == "med":
             med = cc(e.get("title") or "Medication", coding(RXNORM, d.get("rxnorm")))
+            last = medications.last_listed(d.get("status"))   # on an earlier visit's list, not the newest
+            if last and e.get("id") not in changed and str(d.get("end") or "")[:10] > last:
+                d = {**d, "end": None}   # (an end after that day: its list since then no longer gives it)
             end = b.t(d.get("end")) if d.get("end") else None
+            unsaid = "unknown" if last else "active"
             contained, based = [], []
             if _text(d.get("prescriber")):   # the prescription it's from, naming who prescribed it
-                contained.append(_clean({"resourceType": "MedicationRequest", "id": "rx", "status": "active" if not end else "completed",
+                contained.append(_clean({"resourceType": "MedicationRequest", "id": "rx", "status": unsaid if not end else "completed",
                                          "intent": "order", "medicationCodeableConcept": med, "subject": b.subject(), "authoredOn": t,
                                          "requester": b.party("Practitioner", d.get("prescriber"))}))
                 based.append({"reference": "#rx"})
             yield _clean({"resourceType": "MedicationStatement", "id": b.rid("MedicationStatement", b.keyed(e)), "contained": contained,
-                          "basedOn": based, "status": MED_STATUS.get(str(d.get("status") or "").lower(), "active" if not end else "completed"),
+                          "basedOn": based, "status": MED_STATUS.get(str(d.get("status") or "").lower(), unsaid if not end else "completed"),
                           "statusReason": [cc(d.get("status"))] if str(d.get("status") or "").lower() not in MED_STATUS and _text(d.get("status"))
                           else [cc(d["reason"])] if _text(d.get("reason")) else [],
                           "medicationCodeableConcept": med, "subject": b.subject(),
@@ -885,7 +902,7 @@ def _med_own(b, m, own, s, n):
                                      "intent": "order", "medicationCodeableConcept": med, "subject": b.subject(), "authoredOn": t,
                                      "requester": b.party("Practitioner", s.get("prescriber"))}))
             based.append({"reference": "#rx"})
-        status = str(s.get("status") or "").lower()
+        status = str(_med_status(s) or "").lower()
         reason = s.get("reason") if s.get("stopped") else None
         yield _clean({"resourceType": "MedicationStatement", "id": b.rid("MedicationStatement", m["key"], *([s["from"]] if n else [])),
                       "contained": contained,
@@ -993,9 +1010,13 @@ def _documents(b, p, data):
             if not doc or not os.path.isfile(doc[0]):
                 b.leave("documents whose file is no longer on the server")
                 continue
-            path = f"documents/{m.group(1)}/{os.path.basename(doc[0])}"
-            b.files[path] = ("doc", m.group(1), doc)
             ext = (d.get("ext") or doc[1] or "").lower()
+            # its date and title, as Export everything names it; an HTML record its stored name (its pages link beside it)
+            name = (p.get("names") or {}).get(m.group(1)) or os.path.basename(doc[0])
+            if doc[1] and not name.lower().endswith(f".{doc[1].lower()}"):   # kept here under a name with no extension
+                name += f".{doc[1]}"
+            path = f"documents/{m.group(1)}/{name}"
+            b.files[path] = ("doc", m.group(1), doc)
             frag = d["url"].split("#", 1)[1] if "#" in d["url"] else ""   # a page in it (#page=2), as the link had it
             att = {"contentType": CTYPE.get(ext), "url": urllib.parse.quote(path) + (f"#{frag}" if frag else ""), "title": e.get("title")}
         else:
@@ -1251,7 +1272,7 @@ def resources(p, b):
     if "visits" in parts:
         yield from _encounters(b, data)
     if "problems" in parts:
-        yield from _problems(b, data)
+        yield from _problems(b, data, p["card_allergy"])
     if "family" in parts:
         yield from _family(b, data)
     if "meds" in parts:

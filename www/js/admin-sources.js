@@ -193,7 +193,7 @@ async function loadSetup({walk = true} = {}) {
   catch (e) {
     $("#admin").hidden = false;
     $("#admin").replaceChildren(el("h2", {text: "Set up a source"}), el("p", {class: "msg bad",
-      text: e.message === "admin_two_factor_required" ? "Turn on two-factor sign-in for your account (Settings → Sign-in and security) to set up sources." : e.message}));
+      text: e.message === "admin_two_factor_required" ? "Turn on two-factor sign-in for your account (Settings → You → Sign-in and security) to set up sources." : e.message}));
     return;
   }
   $("#admin").hidden = false;
@@ -368,7 +368,7 @@ async function syncPut(key, value, read, label) {
   if (!Array.isArray(value)) return syncFresh(() => call(path, "PUT", {value}), what);
   return syncFresh(async () => {
     const r = await saveWhole(path, value, read), j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status, detail: j.detail});
+    if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : noAnswer(r)), {status: r.status, detail: j.detail});
     return j;
   }, what);
 }

@@ -2236,6 +2236,26 @@ class Rollback(unittest.TestCase):
         self.assertEqual((actor, action), ("command line", "backup.restore"))
         self.assertEqual(json.loads(crypto.dec(detail)), {"name": name, "kept": False, "rollback": R})
 
+    def test_a_rollback_stopped_part_way_goes_on_when_run_again(self):
+        """The updater restarted while its restore was moving files runs the same command again: today's database is put
+        back first, so the update is seen to be under way and the restore goes on (it was refused: no database)."""
+        from server import backup
+        folder, path, name = self.made_before_update()
+        aside = os.path.join(folder, "before-restore-20261218-031600")
+        os.makedirs(aside)
+        with mock.patch.object(config, "DATA_DIR", folder):   # as a kill leaves it, the database moved and none in its place
+            backup._note({"backup": name, "aside": os.path.basename(aside), "existed": ["sanguity.db"], "moved": ["sanguity.db"]})
+        os.rename(os.path.join(folder, "sanguity.db"), os.path.join(aside, "sanguity.db"))
+        said, con = self.rollback(folder, path)
+        self.assertIn("Restored, going back from the update.", said)
+        self.assertIn("1 activity entries made since were kept", said)
+        self.assertNotIn("Made by 9.0.1 (fictional)", [r[0] for r in con.execute("SELECT name FROM profiles")])
+        self.assertFalse(os.path.exists(aside))
+        [kept] = [d for d in os.listdir(folder) if d.startswith("before-restore-")]
+        old = sqlite3.connect(os.path.join(folder, kept, "sanguity.db"))
+        self.addCleanup(old.close)
+        self.assertIn("Made by 9.0.1 (fictional)", [r[0] for r in old.execute("SELECT name FROM profiles")])
+
     def test_carries_todays_activity(self):
         folder, path, name = self.made_before_update()
         said, con = self.rollback(folder, path)

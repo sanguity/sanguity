@@ -251,6 +251,26 @@ class When(Case):
 
 
 class Which(Case):
+    def test_a_course_that_was_over_and_a_stop_ahead(self):
+        """A second source's file, once a line is set: a course of another strength over before the line begins ends no reminder; one
+        its record says was stopped already, its end still ahead, ends it at once, not on that day. Today and the medication's
+        page say the same."""
+        course = lambda status, **d: med("Fictionamide 40 mg tablet", "2026-11-01", "40 mg daily", status, **d)   # noqa: E731
+        for name, comes, on in (("a finished course", course("Completed", end="2026-11-08"), True), ("one stopped early", course("Stopped", end="2026-11-08"), True),
+                                ("a stop still ahead", course("Stopped", end="2026-12-20"), False), ("stopped, and not when", course("Stopped"), False)):
+            with self.subTest(name), now("2026-12-11T12:00"):
+                pid = someone("Ben", med("Fictionamide 5 mg tablet", "2026-01-01", "5 mg daily"))
+                key = phone_meds.ref(KEY)
+                r = inside("POST", f"/api/profiles/{pid}/phone/medications/{key}/schedule",
+                           {"times": [{"at": "20:00", "amount": None, "unit": ""}], "days": made.DAILY, "from": "2026-12-11", "on": True})
+                self.assertEqual((r.status_code, len(doses("2026-12-13"))), (201, 3), r.body)
+                bring(pid, listed(comes), "fhir")
+                got, page = made.meds_of(pid), made.page_of(pid, key)
+                self.assertEqual((len(doses("2026-12-13")), len(got["today"]), page["schedule"][0]["state"]), (3, 1, "remind") if on else (0, 0, "ended"))
+                self.assertTrue(page["current"])
+            with database() as db, dbm.transaction(db):
+                db.execute("DELETE FROM profiles")
+
     def test_only_what_would_be_notified(self):
         """Ended, not started, between two times it was taken, paused, Remind me off, As needed, gone from the records."""
         pid = someone("Ben", med("Endol 5 mg", "2026-01-01", end="2026-12-13"), med("Aheadine 1 mg", "2026-12-14"),
@@ -272,12 +292,25 @@ class Which(Case):
 
     def test_what_a_server_would_send(self):
         """The rule is notify's own: run through a week minute by minute, it makes a notification at these moments."""
-        pid = someone("Ben", med("Fictionamide 10 mg", "2026-01-01"), med("Gapidine 5 mg", "2026-01-01", end="2026-12-12"), med("Gapidine 5 mg", "2026-12-15"))
+        pid = someone("Ben", med("Fictionamide 10 mg", "2026-01-01"), med("Gapidine 5 mg", "2026-01-01", end="2026-12-12"), med("Gapidine 5 mg", "2026-12-15"),
+                      med("Onholdol 5 mg", "2026-01-01"), med("Pressedol 5 mg", "2026-01-01"), med("Strengthol 10 mg", "2026-01-01"),
+                      med("Strengthol 20 mg", "2026-03-01"))
         line(pid, KEY, ["08:00", "20:00"], days=["fr", "sa", "mo"])
         line(pid, KEY, ["18:00"])
         line(pid, "gapidine", ["09:30"], until="2026-12-16")
+        line(pid, "onholdol", ["13:10"])
+        line(pid, "pressedol", ["11:20", "14:20"])
+        line(pid, "strengthol", ["15:30"])
+        bring(pid, listed(med("Strengthol 20 mg", "2026-03-01", end="2026-12-14")))
         with now("2026-12-11T12:00"):
+            with database() as db, mock.patch.object(dbm, "now", lambda: int(made.at("2026-12-11T12:00"))):   # weakened: the clock alone; on hold, and Stopped taking pressed, today
+                s = made.phone.session(db)
+                was = made.medications.record_listed(db, pid, "onholdol")
+                made.medications.set_change(db, pid, s, "onholdol", was, fields=made.medications.check({"name": "Onholdol", "status": "On hold", "stop": "2026-12-11"}, False))
+                made.medications.mark_stopped(db, pid, s, "pressedol", "2026-12-11", "", False)
             want = doses("2026-12-17")
+        self.assertFalse([x for x in want if x[11:16] in ("18:10", "19:20", "16:20")], "on hold, or stopped earlier that day")
+        self.assertEqual([x[8:10] for x in want if x[11:16] == "20:30"], ["11", "12", "13", "14"], "until the strength it was set with stopped")
         with database() as db:
             with dbm.transaction(db):
                 db.execute("INSERT INTO notify_optins(user_id, profile_id, kind, created) VALUES(?, ?, 'doses', 0)", (mode.person_id(), pid))

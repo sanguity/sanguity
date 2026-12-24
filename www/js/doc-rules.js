@@ -30,7 +30,7 @@ async function drCall(path, method = "GET", body) {
   if (r.status === 401 && method !== "GET") throw Object.assign(new Error("Your sign-in has ended."), {status: 401});
   if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : noAnswer(r)), {status: r.status});
   return j;
 }
 /* the words of a rule, as the card and its questions say them (the Copy of plan documents-4) */

@@ -11,6 +11,7 @@
      followed, as on the records page (#385). Once the connection is back, the page is loaded again.
    - Gone offline while open: the banner says changes need the server, and what's on the page stays; once the
      connection is back, or the server answers again, the banner goes.
+   - Opened while the server can't say who's signed in (an error, or a proxy's answer for it): a line says so, with Try again.
    - The copy kept for the records page goes once its profile isn't the person's any more (#591): when the server's
      "me" no longer lists it (removed from it by an owner), and on Leave or Delete here (Sharing, Settings). */
 "use strict";
@@ -42,6 +43,8 @@ const OFFLINE = {on: false, copy: null};   // the same flag as offline.js's: on,
       away();
       throw Object.assign(new Error(NEEDS_SERVER), {offline: true});
     }
+    if (path === "me") known(r);
+    if (SgOffline.down(r)) return r;   // (a proxy's answer for a server that isn't there: not back)
     reached = true;
     if (OFFLINE.on && !document.body.classList.contains("offline-page")) back();
     const method = ((opts && opts.method) || (input instanceof Request ? input.method : "GET")).toUpperCase();
@@ -49,6 +52,15 @@ const OFFLINE = {on: false, copy: null};   // the same flag as offline.js's: on,
     if (r.ok) stillTheirs(path, method, r);
     return r;
   };
+  /* who's signed in couldn't be read (a proxy's 502 while the server restarts, a 500): these pages stop there, so a line
+     says why nothing is shown, with Try again. One once the page has started says nothing of what's on it */
+  let started = false;
+  function known(r) {
+    started ||= r.ok;
+    if (started || r.status === 401 || document.getElementById("unreached")) return;
+    document.querySelector("main").before(el("div", {id: "unreached", class: "card offline-banner", role: "alert"}, "Sanguity can't be reached just now. ",
+      el("button", {class: "btn small", type: "button", text: "Try again", onclick: () => location.reload()})));
+  }
   /* settings saved here (Display, your menu's theme, the other sections): the copy of records this device keeps takes
      them, so the records page offline shows them as saved (#424; offline.js does the same there). The reply is all of
      them (a reset's are its "settings"): the person's own, flat (settings/user/…), or a profile's, nested
@@ -134,7 +146,8 @@ const OFFLINE = {on: false, copy: null};   // the same flag as offline.js's: on,
   function again() {
     if (!OFFLINE.on || asking) return;
     asking = true;
-    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(() => {   // (#1063: not use)
+    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(r => {   // (#1063: not use)
+      if (!r.ok && r.status !== 401) return;   // (a proxy's answer, or an error: not back yet)
       if (document.body.classList.contains("offline-page")) location.reload(); else back();
     }, () => {}).finally(() => { asking = false; });
   }

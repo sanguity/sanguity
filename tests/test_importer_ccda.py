@@ -49,6 +49,15 @@ class Detect(unittest.TestCase):
         self.assertTrue(0 < ccda.detect({"c32.xml": p}) < 0.9)
 
 
+class Unreadable(unittest.TestCase):
+    def test_an_unknown_text_encoding_is_said(self):
+        raw = b"<?xml version='1.0' encoding='fictional-8'?><ClinicalDocument xmlns='urn:hl7-org:v3'/>"
+        with self.assertRaises(ValueError) as e:
+            ccda.load_bytes("visit.xml", raw)
+        self.assertEqual(str(e.exception), "visit.xml can't be read: it says it's written in a text encoding Sanguity doesn't know.")
+        self.assertEqual(ccda.header_org(raw), "")
+
+
 class Parse(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -116,13 +125,13 @@ class Parse(unittest.TestCase):
             for p in s["pts"]:
                 self.assertEqual(len(p), 7)
                 self.assertIsInstance(p[1], (int, float))
-                self.assertIn(p[4], ("", "H", "L", "A"))
+                self.assertIn(p[4], ("", "H", "L", "LL", "A"))   # (owner OK 2026-12-24)
 
     def test_second_portal_style(self):
         na = self.labs["Sodium, Blood"]                # "SODIUM" as reported, under lab-aliases.json's name
         self.assertEqual(na["loinc"], "2951-2")
         self.assertEqual(na["unit"], "mmol/L")         # only in the range text
-        self.assertEqual(na["pts"][0][1:6], [128, 135.0, 145.0, "L", "128"])   # interpretation LL
+        self.assertEqual(na["pts"][0][1:6], [128, 135.0, 145.0, "LL", "128"])   # interpretation LL (owner OK 2026-12-24)
         self.assertEqual(self.labs["TROPONIN I"]["pts"][0][5], "<0.01")     # as reported kept
         self.assertEqual(self.labs["Color of Urine"]["txt"], [["2026-03-02T08:10:00-05:00", "Yellow"]])
         chem = next(e for e in self.kind("labitem") if e["title"] == "BASIC CHEMISTRY")   # panel name from the narrative
@@ -292,6 +301,48 @@ class UnlistedCodes(unittest.TestCase):
                          [None, None, "20509-6", None])
 
 
+class Withdrawn(unittest.TestCase):
+    """Results a document marks aborted, cancelled or nullified, one or its whole organizer, aren't imported; said once."""
+
+    def parse(self, old, new):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        self.assertIn(old, s)
+        p = os.path.join(tmp, "x.xml")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s.replace(old, new, 1))
+        return ccda.parse({"x.xml": p})
+
+    def test_one_result(self):
+        color = '<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n                  <statusCode code="%s"/>'
+        for status in ("aborted", "cancelled", "nullified"):
+            out = self.parse(color % "completed", color % status)
+            self.assertNotIn("Yellow", str(out["data"]))
+            self.assertEqual([w for w in out["warnings"] if "entered in error" in w],
+                             ["Left out 1 result marked as cancelled, withdrawn or entered in error by the source."])
+        self.assertIn("Yellow", str(self.parse(color % "completed", color % "completed")["data"]))
+
+    def test_a_cancelled_result_and_a_withdrawn_medicine_in_one_document(self):
+        """Both left out, the rest read; the note counts the result."""
+        color = '<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n                  <statusCode code="%s"/>'
+        med = '<substanceAdministration classCode="SBADM" moodCode="INT"'
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        self.assertTrue(color % "completed" in s and med + ">" in s)
+        s = s.replace(color % "completed", color % "cancelled", 1).replace(med + ">", med + ' negationInd="true">', 1)
+        p = os.path.join(tempfile.mkdtemp(), "x.xml")
+        self.addCleanup(shutil.rmtree, os.path.dirname(p))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s)
+        out = ccda.parse({"x.xml": p})
+        said = str(out["data"])
+        self.assertEqual([x in said for x in ("Yellow", "Lisinopril 10 MG", "Amoxicillin 500 MG", "Hemoglobin")], [False, False, True, True])
+        self.assertEqual([w for w in out["warnings"] if "entered in error" in w],
+                         ["Left out 1 result marked as cancelled, withdrawn or entered in error by the source."])
+
+
 class Keys(unittest.TestCase):
     """Stable source keys: the same file gives the same keys, and no two records share one."""
     BOTH = ("maple-grove-ccd.xml", "riverbend-visit.xml")
@@ -417,7 +468,7 @@ class Keys(unittest.TestCase):
             wbc = next(x for x in d["labs"] if x["name"] == "WBC")["pts"][0]
             row = next(r for e in d["details"].values() if isinstance(e, dict) for r in e.get("rows") or [] if r[0] == "WBC")
             got.append([wbc[4], row[4]])
-        self.assertEqual(got, [["A", "A"], ["A", "A"], ["H", "H"], ["L", "L"], ["", ""]])
+        self.assertEqual(got, [["A", "A"], ["AA", "AA"], ["H", "H"], ["LL", "LL"], ["", ""]])   # (owner OK 2026-12-24)
 
     def test_positive_and_detected_are_a_text_results_text(self):
         """#842: HL7's interpretation codes POS (positive) and DET (detected) on a result with no value of its own were
@@ -733,6 +784,85 @@ class Immunizations(unittest.TestCase):
                 f.write(x)
             got[name] = [(a["name"], a["substance"], a["date"]) for a in ccda.parse({f"{name}.xml": p})["data"]["problems"]]
         self.assertEqual(got, {"none": [("Allergy: No known drug allergies", "No known drug allergies", "2010-01-01")], "named": []})
+
+
+def document(*sections, org="Maple Grove Clinic", made="20260401"):
+    """A fictional C-CDA of these sections, each (its LOINC code, its title, its entries' XML)."""
+    body = "".join(f'<component><section><code code="{c}" codeSystem="2.16.840.1.113883.6.1"/><title>{t}</title>{x}</section></component>' for c, t, x in sections)
+    return ('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+            f'<templateId root="2.16.840.1.113883.10.20.22.1.2"/><effectiveTime value="{made}"/><custodian><assignedCustodian>'
+            f'<representedCustodianOrganization><name>{org}</name></representedCustodianOrganization></assignedCustodian></custodian>'
+            f'<component><structuredBody>{body}</structuredBody></component></ClinicalDocument>')
+
+
+def med(name, day, text, status="active", ext=None):
+    return ('<entry><substanceAdministration classCode="SBADM" moodCode="EVN">' + (f'<id root="2.16.840.1.113883.19.5.9" extension="{ext}"/>' if ext else "")
+            + f'<text>{text}</text><statusCode code="{status}"/><effectiveTime xsi:type="IVL_TS"><low value="{day}"/></effectiveTime><consumable>'
+            f'<manufacturedProduct><manufacturedMaterial><code code="1" codeSystem="2.16.840.1.113883.6.88" displayName="{name}"/>'
+            '</manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration></entry>')
+
+
+class Given(unittest.TestCase):
+    """Documents written here, read whole."""
+
+    def read(self, **docs):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        paths = {f"{n}.xml": os.path.join(tmp, f"{n}.xml") for n in docs}
+        for n, text in docs.items():
+            with open(paths[f"{n}.xml"], "w", encoding="utf-8") as f:
+                f.write(text)
+        from server import importers
+        out = ccda.parse(paths)
+        self.assertEqual(importers.check(out), [])
+        return out
+
+    def test_a_medicines_second_schedule_is_kept(self):
+        """Insulin in the morning and at bedtime, from one day, was one entry: the second schedule was dropped unsaid."""
+        name, two = "insulin glargine 100 unit/mL", ("10 units every morning", "22 units at bedtime")
+        for ids in ((None, None), ("m1", "m2"), ("m1", "m1")):
+            with self.subTest(ids=ids):
+                d = document(("10160-0", "Medications", "".join(med(name, "20260304", t, ext=i) for t, i in zip(two, ids))))
+                for docs in ({"a": d}, {"a": d, "b": d}):   # the same list in two documents is still one
+                    out = self.read(**docs)["data"]
+                    self.assertEqual([out["details"][e["id"]]["instructions"] for e in out["events"]], list(two))
+                    self.assertEqual(len({e["key"] for e in out["events"]}), 2)
+        full, bare = (document(("10160-0", "Medications", med(name, "20260304", t))) for t in (two[0], ""))
+        self.assertEqual(len(self.read(a=full, b=bare)["data"]["events"]), 1, "one without instructions says nothing more")
+
+    def test_two_tests_of_one_name_value_and_time_are_both_kept(self):
+        """Glucose in blood and in urine, both 100 at one time: told apart by their codes, the second was dropped."""
+        def result(code, name="Glucose", unit="mg/dL"):
+            c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
+            return (f'<entry><organizer classCode="BATTERY" moodCode="EVN"><code displayName="Panel"/><statusCode code="completed"/><component><observation classCode="OBS" moodCode="EVN">'
+                    f'<code {c}displayName="{name}"/><effectiveTime value="202603040800"/><value xsi:type="PQ" value="100" unit="{unit}"/></observation></component></organizer></entry>')
+        both = document(("30954-2", "Results", result("2345-7") + result("5792-7")))
+        for docs in ({"a": both}, {"a": both, "b": both}):
+            self.assertEqual([[p[1] for p in s["pts"]] for s in self.read(**docs)["data"]["labs"]], [[100], [100]])
+        # the same result in two documents, one without its code: once
+        same = self.read(a=document(("30954-2", "Results", result("2345-7"))), b=document(("30954-2", "Results", result(""))))
+        self.assertEqual([s["n"] for s in same["data"]["labs"]], [1])
+
+    def test_sections_not_read_are_named(self):
+        entries = lambda n: "<entry><act/></entry>" * n   # noqa: E731
+        d = document(("47519-4", "Procedures", entries(2)), ("18776-5", "Plan of Treatment", entries(1)), ("34109-9", "Notes", "<text>Seen today.</text>"),
+                     ("29762-2", "Social History", ""), ("10160-0", "Medications", med("Warfarin 5 mg tablet", "20260304", "1 daily")))
+        said = "Skipped sections Sanguity doesn't import yet: Notes, Plan of Treatment (1 entry), Procedures (2 entries)."
+        self.assertEqual(self.read(a=d)["warnings"], [said])
+        two = self.read(a=d, b=d)["warnings"]   # said once, however many documents
+        self.assertEqual(two, [said.replace("1 entry", "2 entries").replace("(2 entries).", "(4 entries).")])
+
+    def test_weights_and_temperatures_by_their_unit(self):
+        def vital(code, value, unit, hour):
+            return (f'<entry><observation classCode="OBS" moodCode="EVN"><code code="{code}" codeSystem="2.16.840.1.113883.6.1"/>'
+                    f'<effectiveTime value="20260304{hour}00"/><value xsi:type="PQ" value="{value}" unit="{unit}"/></observation></entry>')
+        d = document(("8716-3", "Vital Signs", vital("29463-7", 70, "kgs", "08") + vital("29463-7", 9, "firkin", "09")
+                      + vital("8310-5", 37, "degC", "08") + vital("8310-5", 98.6, "[degF]", "09") + vital("8310-5", 310, "K", "10")))
+        out = self.read(a=d)
+        self.assertEqual([w[1] for w in out["data"]["clinicWeights"]], [154.3])
+        self.assertEqual({s["name"]: (s["unit"], [p[1] for p in s["pts"]]) for s in out["data"]["labs"]},
+                         {"Temperature": ("°F", [98.6, 98.6]), "Temperature (K)": ("K", [310])}, "one in another unit is never on that chart")
+        self.assertEqual(out["warnings"], ["1 reading in a unit Sanguity doesn't know was left out: weight (firkin)."])
 
 
 class Contract(unittest.TestCase):

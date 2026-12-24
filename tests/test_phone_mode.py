@@ -5,7 +5,7 @@
   the mark every route and page is refused, whatever the method, path, header or cookie, under a URL base too; a
   websocket is closed, marked or not. The mark means nothing while phone mode is off.
 - Routes: only a few answer (route_policy.PHONE), everything else is 404; a profile made is the person's own.
-- Person: made once, no admin, no fresh check; anything not as phone mode made it is a 500, never someone else.
+- Person: made once, no admin, freshly signed in for the routes the app may use alone; anything not as phone mode made it is a 500, never someone else.
 - Start: refused beside demo mode, on a folder with other accounts or a server's own that has none yet, and as python -m
   server, before anything is written. One stopped part-way starts again, a journal SQLite left to finish included.
 - The key is handed over, as the app does (tests/test_phone_key.py).
@@ -265,7 +265,27 @@ class Routes(unittest.TestCase):
 
 
 class Person(unittest.TestCase):
-    def test_no_fresh_check_and_no_row(self):   # actions that ask for a fresh sign-in stay shut
+    def test_a_fresh_sign_in_is_the_persons_where_the_mode_lets_them(self):
+        """What asks for one goes on for a route phone mode opens, asked from inside the app; nothing else does."""
+        with database() as db:
+            s = phone.session(db)
+
+        def asks(**scope):
+            try:
+                main.fresh(Request({"type": "http", "method": "DELETE", "path": "/api/profiles/1", "headers": [], "client": None, **scope}), s, "delete a profile")
+            except HTTPException as e:
+                return e.status_code, e.detail
+        inside_, no = {rp.LISTENER: rp.PHONE_MODE}, (403, "reauth_required")
+        self.assertIsNone(asks(**inside_, **{"sanguity.verdict": rp.ALLOW}))
+        for v in (rp.HIDDEN, rp.READ_ONLY, rp.PREVIEW, None):
+            self.assertEqual(asks(**inside_, **{"sanguity.verdict": v}), no, v)
+        self.assertEqual(asks(**inside_), no, "a route nobody asked the mode about")
+        self.assertEqual(asks(**{"sanguity.verdict": rp.ALLOW}), no, "a request with no mark")
+        self.assertEqual(asks(**{rp.LISTENER: rp.SHARING_MODE, "sanguity.verdict": rp.ALLOW}), no)
+        with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
+            self.assertEqual(asks(**inside_, **{"sanguity.verdict": rp.ALLOW}), no, "outside phone mode")
+
+    def test_no_time_checked_and_no_row(self):
         with database() as db:
             s = phone.session(db)
             self.assertIsNone(s["verified_at"])

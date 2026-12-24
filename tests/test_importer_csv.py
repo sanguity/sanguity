@@ -281,10 +281,16 @@ class Values(unittest.TestCase):
         self.assertRegex(page, r"open: [^,]*j\.warnings\.some\(w => SAYS_LEFT_OUT\.test\(w\)\)")
         skipped = [w for w in self.us["warnings"] if w.startswith("Skipped")]
         self.assertEqual(len(skipped), 3)
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "n.csv"), "w", encoding="utf-8") as f:
+                f.write("Date,Test,Value,Einheit\n2025-01-01,Potassium,4.4,mmol/L\n")
+            unread = csv_labs.parse({"n.csv": f.name})["warnings"]
+        self.assertEqual(unread, ["n.csv: the column “Einheit” (column 4) wasn't read."])
         shown = skipped + ["a.xml: left out Aspirin: it has no start date.", "l.csv: 2 lines above the column names weren't read (lines 2, 3).",
-                           "l.csv: 1 line above the column names wasn't read (line 1).", "x.ndjson: skipped 2 lines that weren't valid JSON."]
+                           "l.csv: 1 line above the column names wasn't read (line 1).",
+                           *unread, "x.ndjson: skipped 2 lines that weren't valid JSON."]
         folded = ["1 value isn't a number, so it was kept as a text result, not charted: l.csv line 2 ('Negative')."]
-        self.assertEqual(page_js(f"{json.dumps(shown + folded)}.map(w => {rx}.test(w))", []), [True] * len(shown) + [False] * len(folded))
+        self.assertEqual(page_js(f"{json.dumps(shown + folded)}.map(w => {rx}.test(w))", []), [True] * len(shown) + [False] * len(folded), shown)
 
 
 class Dates(Written):
@@ -544,7 +550,7 @@ class Layouts(Written):
             first = out["warnings"][0]
             self.assertEqual((first, type(first)), (said.format(*want), Check))
         out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Result,Note\n2025-01-01,Potassium,4.4,,fasting\n"))
-        self.assertEqual(out["warnings"], [], "an empty column leaves nothing out")
+        self.assertEqual(out["warnings"], ["n.csv: the column “Note” (column 5) wasn't read."], "an empty column leaves nothing out")   # (owner OK 2026-12-24)
         two = self.write("n.csv", "Date,Test,Result,Value\n2025-01-01,Potassium,Normal,4.4\n")
         self.assertEqual(csv_labs.parse(two, {"value": "Value"})["warnings"], [], "chosen by hand")
         wide = csv_labs.parse(self.write("w.csv", "Date,Test," + ",".join(["Value"] * 400) + "\n2025-01-01,Potassium" + ",4.4" * 400 + "\n"))["warnings"]
@@ -572,7 +578,19 @@ class Layouts(Written):
                          ["n.csv: the columns “Status” (column 4), “MRN” (column 5) weren't read. 1 row is marked cancelled, withdrawn or entered in error "
                           "there, and was read as a result all the same (line 2). “MRN” (column 5) has more than one value, so check that "
                           "all of these results are one person's."])
-        self.assertEqual(said(row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")), [], "any other column")
+        other = csv_labs.parse(self.write("n.csv", row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")))["warnings"]
+        self.assertEqual([(str(x), isinstance(x, Check)) for x in other],
+                         [("n.csv: the columns “Urteil” (column 4), “Notiz” (column 5), “Comment” (column 6) weren't read.", False)], "any other column")   # (owner OK 2026-12-24)
+        both = csv_labs.parse(self.write("n.csv", row.format("Status,Note,Empty", "Final,a,", "Final,b,", "Final,c,")))["warnings"]
+        self.assertEqual(both, ["n.csv: the column “Status” (column 4) wasn't read.", "n.csv: the column “Note” (column 5) wasn't read."], "each column named once")
+        wide = csv_labs.parse(self.write("w.csv", "Date,Test,Value," + ",".join(["Extra"] * 400) + "\n2025-01-01,Potassium,4.4" + ",x" * 400 + "\n"))["warnings"]
+        self.assertTrue(len(wide) == 1 and wide[0].endswith(", and 388 more, weren't read.") and len(wide[0]) < 500, wide)
+        bare = lambda cols: csv_labs.parse(self.write("n.csv", row.format(cols, "a,1", "b,2", "c,3")))["warnings"]   # noqa: E731
+        self.assertEqual(bare(","), ["n.csv: the columns one with no name (column 4), one with no name (column 5) weren't read."])
+        self.assertEqual(bare("Notiz,"), ["n.csv: the columns “Notiz” (column 4), one with no name (column 5) weren't read."])
+        self.assertEqual(csv_labs.parse(self.write("n.csv", row.format("", "a", "b", "c")))["warnings"], ["n.csv: the column with no name (column 4) wasn't read."])
+        by_hand = csv_labs.parse(self.write("n.csv", row.format("Notiz", "a", "b", "c")), {"n.csv": {"date": "Date", "test": "Test", "value": "Value"}})
+        self.assertEqual(by_hand["warnings"], [], "left out by hand")
         named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"))   # may be the test's: said as that
         self.assertEqual((len(named), "could be the test name" in named[0]), (1, True))
         named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"), {"test": "Test"})   # not where the test's was chosen
@@ -596,15 +614,21 @@ class Layouts(Written):
                                 "2025-01-01,Urine culture,Positive,,,A\n")
         d = csv_labs.parse(f)["data"]
         got = {s["name"]: s["pts"][0][4] for s in d["labs"] if s["pts"]}
-        self.assertEqual(got, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "Basophils": "A",
+        self.assertEqual(got, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "AA", "Neutrophils": "AA", "Basophils": "A",   # (owner OK 2026-12-24)
                                "MPV": "", "Eosinophils": "H"})
         rows = {r[0]: r[4] for e in d["details"].values() if e.get("type") == "result" for r in e["rows"]}
-        self.assertEqual(rows, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "Basophils": "A",
+        self.assertEqual(rows, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "AA", "Neutrophils": "AA", "Basophils": "A",   # (owner OK 2026-12-24)
                                 "MPV": "", "Eosinophils": "H", "Urine culture": "A"})
         self.assertEqual([e.get("abn") for e in d["events"] if e["k"] == "lab"], [8])
         typed = {"test": "RDW", "date": "2025-01-01", "value": "13.1", "range": "11.0-15.0", "flag": "A"}
         r, _ = csv_labs.read_row(lambda k: typed.get(k, ""))
         self.assertEqual(r["flag"], "A", "a typed result's too")
+
+    def test_a_critical_flag_is_kept_on_the_result_and_its_row(self):
+        f = self.write("c.csv", "Date,Test,Value,Unit,Range,Flag\n2025-01-01,RDW,19.0,%,11.0-15.0,Critical High\n2025-01-01,MCH,12.0,pg,27.0-33.0,LL\n")
+        d = csv_labs.parse(f)["data"]
+        self.assertEqual({s["name"]: s["pts"][0][4] for s in d["labs"]}, {"RDW": "HH", "MCH": "LL"})
+        self.assertEqual({r[0]: r[4] for e in d["details"].values() if e.get("type") == "result" for r in e["rows"]}, {"RDW": "HH", "MCH": "LL"})
 
     def test_a_yes_in_an_abnormal_column_is_a_flag(self):
         """#835: an "Abnormal" or "Out of range" column that answers yes or no ("Y", "Yes", "True"; "N", "No") is read
@@ -900,6 +924,13 @@ class RegistryCheck(unittest.TestCase):
 
 
 class NonAsciiDigits(Written):
+    def test_a_urine_panels_results_keep_their_own_charts(self):
+        out = csv_labs.parse(self.write("u.csv", "Date,Panel,Test,Value,Unit,LOINC\n2026-03-01,CMP,Glucose,95,mg/dL,\n2026-03-08,Urinalysis,Glucose,250,mg/dL,\n"
+                                                 "2026-03-08,Urinalysis,Glucose,Negative,,\n2026-03-08,Urine,Creatinine,0.9,mg/dL,2160-0\n"))["data"]
+        self.assertEqual({s["name"]: ([p[1] for p in s["pts"]], [t[1] for t in s["txt"]], s["key"]) for s in out["labs"]},
+                         {"Glucose, Blood": ([95], [], "loinc:2345-7"), "Glucose (urine)": ([250], ["Negative"], "csv:glucose (urine)|mg/dL"),
+                          "Creatinine": ([0.9], [], "loinc:2160-0")})
+
     def test_a_value_in_other_digits_is_not_charted_as_a_number(self):   # #1866
         out = csv_labs.parse(self.write("v.csv", "Date,Test,Value\n2025-03-14,A,\u0661\u0662\n2025-03-15,A,7\n"))
         self.assertEqual([p[1] for p in series(out["data"], "A")["pts"]], [7])

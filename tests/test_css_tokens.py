@@ -1360,6 +1360,23 @@ class CssTokens(unittest.TestCase):
             right = [sel for _, sel, body in layered_rules(f.read()) if ".share-latest" in sel and "last-child" in sel and "text-align:right" in body]
         self.assertEqual(right, [".share-latest td.share-n,.share-latest>thead th:last-child"])
 
+    def test_a_long_test_name_wraps_on_a_share_link(self):
+        """A share link's Lab results: a test's name on one line up to a width, then wrapped, a long word too, so the table
+        stays inside its card; on a phone and printed, inside its own column."""
+        with open(os.path.join(ROOT, "www", "css", "share.css"), encoding="utf-8") as f:
+            rules = [(str(at), body) for at, sel, body in layered_rules(f.read()) if sel == ".share-latest .share-open"]
+        self.assertEqual(len(rules), 3, rules)
+        for want in ("max-width:18rem", "white-space:normal", "overflow-wrap:anywhere"):
+            self.assertIn(want, rules[0][1])
+        self.assertEqual([("640px" in at, "print" in at, body) for at, body in rules[1:]], [(True, False, "max-width:100%"), (False, True, "max-width:100%")])
+
+    def test_the_visit_summarys_buttons_have_room_between_them(self):
+        """Questions and notes for this visit: Add a question, Add a note and Add from since the last visit apart, as in
+        the appointment's drawer, where .btn's own margin spaces them (none in an .acct page)."""
+        with open(os.path.join(ROOT, "www", "css", "summary.css"), encoding="utf-8") as f:
+            by_sel = {sel: body for _, sel, body in layered_rules(f.read())}
+        self.assertEqual(by_sel.get("#sumPrep .prep-adds"), "display:flex;flex-wrap:wrap;gap:var(--sp-2)")
+
     def test_a_supply_rows_name_stays_whole(self):
         """On Medications' Supply a ledger row's name has a width to start from, so on a narrow screen the count wraps
         under it; from the ledger's own basis of 0 the count took its room and the name broke every two or three letters."""

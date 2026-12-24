@@ -185,7 +185,7 @@ const SgOutside = (() => {
     try {
       const r = await api("outside");
       if (r.status === 401) return;   // admin.js sends the page to sign-in
-      if (!r.ok) throw new Error(r.status + " " + r.statusText);
+      if (!r.ok) throw new Error(noAnswer(r));
       v = await r.json();
     } catch (e) {
       sayIn(msg, "Couldn't load the outside connections: " + e.message, true);

@@ -629,16 +629,17 @@ def _doses(c):
     """[(local wall time, medication, status, note, where from, medication's key)] of the medication log (#235): typed
     in (records' "doses") and the phone's (the watch summary's "med_doses"), oldest first. A typed one is shown only while
     its medication is among those the page shows (#1093): not one hidden by hand, nor your own entry deleted; the phone's,
-    found by name, not one hidden. The log keeps them all (and Export everything). The key is the one its schedule and
-    counts go by (#1200): a typed dose's own "med" (your own "own:...", a renamed one's), the phone's by its name."""
+    found by name (med_log.phone_med), not one hidden. The log keeps them all (and Export everything). The key is the one its schedule and
+    counts go by (#1200): a typed dose's own "med" (your own "own:...", a renamed one's), the phone's found by its name."""
     shown = {m.get("key") for m in c.data.get("medications") or [] if isinstance(m, dict)}
     named = medications.hidden_test(c.data)
     out = [(d["t"], d.get("name") or d.get("med") or "", d.get("status"), str(d.get("note") or "")[:1000],
             "Typed in" + (f", {med_reminders.said(d)}" if med_reminders.said(d) else ""), d["med"])   # its amount, as the phone's (#1095)
            for d in c.data.get("doses") or [] if isinstance(d, dict) and _day(d.get("t")) and d.get("status") in med_log.STATUSES
            and d.get("med") in shown]
-    out += [(d["t"], d["name"], d["status"], "", f"{d['app']}" + (f", {d['dose']}" if d["dose"] else ""), medications.med_key(d["name"]))
-            for d in med_log.phone_doses(c.watch, c.tz) if not named(d["name"])]
+    of = med_log.phone_med(c.data.get("medications"))
+    out += [(d["t"], d["name"], d["status"], "", f"{d['app']}" + (f", {d['dose']}" if d["dose"] else ""), of(d["name"], d["t"][:10]))
+            for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"], d["t"][:10]) in shown or not named(d["name"])]
     return sorted(out, key=lambda x: x[0])
 
 
@@ -658,9 +659,10 @@ def _scheduled(c, key, keep):
     days = [d for d in (first + timedelta(days=i) for i in range((now.date() - first).days + 1)) if keep(d.isoformat())]
     doses = [{"t": d["t"], "status": d.get("status"), "slot": d.get("slot"), "asneeded": d.get("asneeded")} for d in c.data.get("doses") or []
              if isinstance(d, dict) and d.get("med") == key and _day(d.get("t"))]
-    doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if medications.med_key(d["name"]) == key]
+    of = med_log.phone_med(c.data.get("medications"))
+    doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"], d["t"][:10]) == key]
     return med_log.schedule_counts(lines, doses, days, now, med.get("stop"), medications.gaps(med),   # (#1161: not between its times taken)
-                                   med.get("start"))   # (#1412: nor before it started)
+                                   med.get("start"), med.get("ended"), med.get("ended_by"))   # (#1412: nor before it started)
 
 
 def medlog(c, keep, most):

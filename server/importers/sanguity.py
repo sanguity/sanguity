@@ -10,10 +10,13 @@ saved (jobs._save, export.restore), each journal photo pointing at its file in t
 An export holds the records of every import of its profile, which load as one (#2041): two imports' lab days of a date
 become one (one_import.join), and where the records came from more than one, each keeps which ("imp", numbered here), as
 their keys are unique only within it (IMPORTS, importers.check).
+
+In phone mode an export's settings, watch data and home readings come with its records (phone_move.read).
 """
 import json, posixpath
 
-from .common import Check, finite_json, load_json, NOT_FINITE, opened, under
+from .. import config
+from .common import Check, NOT_FINITE, finite_json, load_json, opened, under, whose
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -124,20 +127,34 @@ def _left_out(files, base):
             own = load_json(files[rel], rel, **finite_json([0]))
         except (ValueError, RecursionError):   # (not read: there, so said; never what stops the records)
             own = {"?": None}
-    if isinstance(own, dict) and set(own) - {"_format"}:
+    if isinstance(own, dict) and set(own) - {"_format", "_display"}:
         person = own.get("person") if isinstance(own.get("person"), dict) else {}
         card = own.get("emergency") or person.get("bloodType") or person.get("contacts")
         out.append("settings (milestones and the like" + (", and its emergency card)" if card else ")"))
     return " and its ".join(out)
 
 
+def _whose(files, base):
+    """Notes the profile an export says it's of (common.whose): its README's first line, and its settings' birth date."""
+    name, own = "", {}
+    try:
+        with opened(files[posixpath.join(base, "README.txt")], "r", "utf-8") as f:
+            first = f.readline(1000)
+        name = first.partition(":")[2] if first.startswith("Sanguity export:") else ""
+        own = load_json(files[posixpath.join(base, "settings.json")], "settings.json", **finite_json([0]))
+    except (KeyError, OSError, ValueError, RecursionError):   # (none, or not read: nothing is said of it)
+        pass
+    of = own.get("person") if isinstance(own, dict) else None
+    whose(name, of.get("birthDate") if isinstance(of, dict) else "")
+
+
 def parse(files):
     rel = _data_file(files)
     if not rel:
         raise ValueError("There's no data.json in this upload.")
-    left = [0]
+    left, spent = [0], [0]
     try:   # refused if it would take too much memory (#1186)
-        data = load_json(files[rel], rel, **finite_json(left))
+        data = load_json(files[rel], rel, spent, **finite_json(left))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"{rel} isn't readable JSON ({e.__class__.__name__}).") from None
     if left[0]:   # (#1217) NaN, Infinity or 1e999 (a payment's amount, say), which no browser's JSON.parse reads
@@ -155,9 +172,9 @@ def parse(files):
             s[SRC_FMT] = fmt   # (checked as it's saved: records.store)
 
     base, warnings, missing, outside = posixpath.dirname(rel), [], 0, 0
-    for d in data["details"].values():
-        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url"):
-            continue
+    for d in data["details"].values() if isinstance(data["details"], dict) else []:
+        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url") or not isinstance(d["url"], str):
+            continue   # (one that isn't text: importers.check refuses it)
         url, _, frag = d["url"].partition("#")
         if "://" in url or url.startswith(("/", "records/", "api/")):
             outside += 1      # build.py's records/... links and the app's own links point outside the upload
@@ -171,7 +188,9 @@ def parse(files):
         d["url"] = inside + ("#" + frag if frag else "")
     # an export's corrections, journal, medication log and reminders (#589): checked now, put back when it's saved
     # (export.restore); each journal photo names its file in the upload
-    from .. import export, one_import
+    from .. import export, kinds, one_import
+    if problems := kinds.wrong({"events": [], "details": {}, "labs": [], "costs": [], **{k: data[k] for k in kinds.KEPT if isinstance(data.get(k), list)}}):
+        raise ValueError(f"{rel} can't be loaded: " + "; ".join(problems[:5]) + ".")   # (before their own checks, which count on these kinds)
     export.check_parts(data)
     one_import.join(data)   # (#2041) before the records' imports go
     _numbered(data)
@@ -195,7 +214,10 @@ def parse(files):
     if gone:
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
-    if _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
+    if config.PHONE:   # what an export holds besides comes too
+        from .. import phone_move
+        warnings += phone_move.read(files, base, data, spent, _exported(files, rel))
+    elif _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
         warnings.append(Check(f"This export's {out} aren't added by an upload. The command in the export's README.txt "
                               "brings them back; keep the zip until then."))
     if missing:
@@ -204,4 +226,5 @@ def parse(files):
     if outside:
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
+    _whose(files, base)
     return {"data": data, "warnings": warnings}

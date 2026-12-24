@@ -25,7 +25,7 @@
     const r = await api(path);
     if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   /* how long ago, for a status line ("synced 2 h ago"); a date once it's a week or more */
@@ -102,7 +102,7 @@
     const rows = done.slice(0, LATEST).map(e => {
       const d = zdate(e.at * 1000), what = typeof sanguityImport !== "undefined" ? sanguityImport.importCounts(e.counts) : "";   // import-jobs.js, as import-history.js's
       return el("li", {class: "ov-row up-row src-imp"},
-        el("span", {class: "up-date", "aria-hidden": "true"}, el("b", {text: d.getDate()}), el("small", {text: d.toLocaleDateString(undefined, {month: "short"})})),
+        el("span", {class: "up-date", "aria-hidden": "true"}, ...dayBadge(d)),
         el("span", {class: "n"}, el("a", {href: "#import-" + e.id, text: e.name || e.label || "An import"})),
         el("span", {class: "r", text: `${ORIGIN[e.origin] || "Imported"} ${fmtD(e.at * 1000)}${e.by && e.origin !== "build" ? " · " + e.by : ""}`}),   // (who, as in the history; not the build's "setup build" again)
         what && what !== "No records" ? el("span", {class: "s", text: what}) : null);

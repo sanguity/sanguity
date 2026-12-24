@@ -1268,6 +1268,29 @@ class Api(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["handed_over"]), (200, []))
         db.close()
 
+    def test_deleting_a_profile_needs_the_fresh_check(self):
+        """An owner's delete, its name typed, asks them to confirm it's them; the wrong name is said first, and someone
+        who isn't its owner is refused as before. Confirmed, it's deleted."""
+        from server import config, profiles as prof
+        db = dbm.connect()
+        ben = self.login("ben")
+        ben_id = db.execute("SELECT id FROM users WHERE username='ben'").fetchone()[0]
+        pid = prof.create_profile(db, "To confirm (fictional)", owner_id=ben_id)
+        db.execute("UPDATE sessions SET verified_at=? WHERE user_id=?", (dbm.now() - config.setting("REAUTH_MINUTES") * 60 - 1, ben_id))
+        ask = lambda name: ben.request("DELETE", f"/api/profiles/{pid}", json={"confirm_name": name}, headers=H)
+        there = lambda: db.execute("SELECT COUNT(*) FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        try:
+            self.assertEqual(ask("another name").status_code, 400)
+            r = ask("To confirm (fictional)")
+            self.assertEqual((r.status_code, r.json().get("detail"), there()), (403, "reauth_required", 1))
+            db.execute("UPDATE memberships SET role='editor' WHERE profile_id=?", (pid,))
+            self.assertIn("owner role", ask("To confirm (fictional)").json()["detail"])
+            db.execute("UPDATE memberships SET role='owner' WHERE profile_id=?", (pid,))
+            self.assertEqual(ben.post("/api/me/reauth", json={"secret": PW["ben"]}, headers=H).status_code, 200)
+            self.assertEqual((ask("To confirm (fictional)").status_code, there()), (200, 0))
+        finally:
+            db.close()
+
     def test_removing_demoting_and_enabling_accounts_need_the_fresh_check(self):   # #1564
         """Removing any account (plain, sole owner with force, or handing over), taking an admin's role away, and
         enabling a disabled account (including a disabled admin) all need a fresh check; invalid or sole-owner 409
@@ -1305,9 +1328,13 @@ class Api(unittest.TestCase):
             renew()
             self.assertEqual(ben.request("DELETE", f"/api/users/{ids['omar1564']}", json={"confirm_name": "omar1564", "force": True}, headers=H).status_code, 200)
             self.assertIsNone(db.execute("SELECT 1 FROM users WHERE id=?", (ids["omar1564"],)).fetchone())
-            # disabling a non-sole-owner admin works stale; turning them back on needs the fresh check
+            # disabling an admin and turning them back on both need the fresh check
             stale()
-            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)
+            refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H))   # (owner OK 2026-12-24)
+            self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 0)
+            renew()   # (owner OK 2026-12-24)
+            self.assertEqual(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": True}, headers=H).status_code, 200)   # (owner OK 2026-12-24): once confirmed, where an old sign-in did before
+            stale()
             refused(ben.patch(f"/api/users/{ids['paul1564']}", json={"disabled": False}, headers=H))
             self.assertEqual(db.execute("SELECT disabled FROM users WHERE id=?", (ids["paul1564"],)).fetchone()[0], 1)
             renew()
@@ -2047,6 +2074,25 @@ class Api(unittest.TestCase):
         self.assertEqual(db.execute("SELECT COUNT(*) FROM passkeys WHERE id=? AND user_id=?", (pk, uid)).fetchone()[0], 1)
         self.assertEqual(owner.get("/api/me").status_code, 200)
         db.close()
+
+    def test_a_passkey_whose_attestation_is_nested_too_deeply_is_refused(self):
+        """An attestation can hold JSON of its own, read by the WebAuthn library: 400, and no passkey is added."""
+        import cbor2
+        from server import accounts
+        pw = "una keeps a long passphrase"
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        if not db.execute("SELECT 1 FROM users WHERE username='una'").fetchone():
+            accounts.create(db, "una", password=pw)
+        una, key = self.login("una", pw), SoftKey()
+        o = una.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        c = key.create(o["options"])
+        att = cbor2.loads(key.unb64(c["response"]["attestationObject"]))
+        token = ".".join(key.b64(x) for x in (b"[" * 20_000, b"{}", b"x")).encode()
+        c["response"]["attestationObject"] = key.b64(cbor2.dumps({**att, "fmt": "android-safetynet", "attStmt": {"ver": "1", "response": token}}))
+        r = una.post("/api/me/passkeys", json={"state": o["state"], "credential": c, "name": "Phone"}, headers=O)
+        self.assertEqual((r.status_code, r.json()), (400, {"detail": "The passkey couldn't be checked."}))
+        self.assertEqual(una.get("/api/me/passkeys").json()["passkeys"], [])
 
     def test_adding_a_passkey_from_a_session_ended_mid_request_is_refused(self):   # #1750
         """Adding a passkey from a session ended (Sign out all other devices, from the owner's other session) after
@@ -2903,6 +2949,139 @@ class Api(unittest.TestCase):
         self.assertIsNotNone(sec.username_problem("bad\ud800name"))
         self.assertIsNotNone(sec.password_problem("long enough \ud800 password"))
         sec.throttle.clear(*list(sec.throttle._fails))
+
+    def test_a_username_is_kept_without_invisible_characters(self):
+        """A control or direction character in a new account's name is left out, as in a profile's: the name of one there
+        already is taken, one of such characters alone is no name. Letters of any script are kept."""
+        ben = self.login("ben")
+        make = lambda name: ben.post("/api/users", json={"username": name}, headers=H)
+        for typed, kept in (("\u202eabc", "abc"), ("a\x00b", "ab"), ("no\u200bra\ufeff", "nora"), ("أح\u200fمد", "أحمد"), ("דנה", "דנה")):
+            r = make(typed)
+            self.assertEqual((r.status_code, r.json().get("username")), (200, kept), r.text)
+            self.assertIn(kept, [u["username"] for u in ben.get("/api/users").json()])
+            again = make(kept + "\u2069")
+            self.assertEqual((again.status_code, again.json()["detail"]), (409, "That username is taken."))
+            self.assertEqual(ben.request("DELETE", f"/api/users/{r.json()['id']}", json={"confirm_name": kept}, headers=H).status_code, 200)
+        self.assertEqual((make("\u202e\u2066").status_code, make("\u202e\u2066").json()["detail"]), (400, "Usernames are 1 to 64 characters."))
+
+    def test_an_account_is_found_by_its_name_as_it_was_typed(self):
+        """A name typed with a joiner, as ordinary Persian spelling has, is kept without it, and finds its account both
+        ways: to sign in, to share with, to hand a profile to, to give one an owner and on the command line. An older
+        account whose name was kept with one is found by that name, and never taken for the other. Tries under any
+        spelling of a name count together."""
+        from server import accounts, crypto, manage, profiles as prof, twofactor
+        typed, kept, older = "علی\u200cرضا", "علیرضا", "علی\u200cاکبر"
+        pw, db = "twelve humble otters singing", dbm.connect()
+        self.addCleanup(db.close)
+        before = [r["id"] for r in db.execute("SELECT id FROM users")], [r["id"] for r in db.execute("SELECT id FROM profiles")]
+
+        def tidy():
+            for table, ids in zip(("profiles", "users"), reversed(before)):
+                db.execute(f"DELETE FROM {table} WHERE id NOT IN ({','.join('?' * len(ids))})", ids)
+        self.addCleanup(tidy)
+        mine = accounts.create(db, "namer3", is_admin=True, password=pw)[0]
+        namer = self.login("namer3", pw)
+        db.execute("UPDATE users SET totp_secret=? WHERE id=?", (crypto.enc(twofactor.new_secret()), mine))   # (an admin's pages ask for one)
+        uid = accounts.create(db, typed, password=pw)[0]
+        old = db.execute("INSERT INTO users(username, pw_hash, created) VALUES(?, ?, ?)", (older, sec.hash_password(pw), dbm.now())).lastrowid
+        gone = accounts.create(db, "leaving3", password=pw)[0]
+        sign_in = lambda name, p=pw: client().post("/api/login", json={"username": name, "password": p}, headers=H).status_code
+        sec.throttle._fails.clear()
+        self.addCleanup(sec.throttle._fails.clear)
+        self.assertEqual([sign_in(n) for n in (typed, kept, older, older.replace("\u200c", ""))], [200, 200, 200, 401])
+        self.assertIsNone(accounts.named(db, "\ud800"), "text that can't be kept names nobody")
+        # shared with, by either name
+        pid = prof.create_profile(db, "Shared by name (fictional)", owner_id=mine)
+        share = lambda name: namer.put(f"/api/profiles/{pid}/members", json={"username": name, "role": "viewer"}, headers=H).status_code
+        members = lambda p: {m["user_id"] for m in db.execute("SELECT user_id FROM memberships WHERE profile_id=?", (p,))}
+        self.assertEqual((share(typed), share(older), share("nobody\u200chere")), (200, 200, 404))
+        self.assertEqual(members(pid) & {uid, old}, {uid, old})
+        # handed over, and given to an owner
+        left = prof.create_profile(db, "Handed over (fictional)", owner_id=gone)
+        r = namer.request("DELETE", f"/api/users/{gone}", json={"confirm_name": "leaving3", "hand_to": typed}, headers=H)
+        self.assertEqual((r.status_code, members(left)), (200, {uid}), r.text)
+        lost = prof.create_profile(db, "Without an owner (fictional)")
+        r = namer.post(f"/api/ownerless/{lost}/owner", json={"username": typed}, headers=H)
+        self.assertEqual((r.status_code, members(lost)), (200, {uid}), r.text)
+        self.assertEqual([manage._user(db, n)["id"] for n in (typed, kept, older)], [uid, uid, old])
+        # an account disabled under the very name typed isn't passed over for another
+        db.execute("INSERT INTO users(username, pw_hash, created) VALUES(?, ?, ?)", (older.replace("\u200c", ""), sec.hash_password(pw), dbm.now()))
+        db.execute("UPDATE users SET disabled=1 WHERE id=?", (old,))
+        self.assertEqual((share(older), sign_in(older)), (404, 401))
+        # wrong tries under any spelling count against the one account
+        sec.throttle._fails.clear()
+        got = [sign_in(kept[:i] + "\u200c" + kept[i:], "wrong") for i in range(1, 6)]
+        self.assertEqual((got, sign_in(kept, "wrong")), ([401] * 5, 429))
+
+    OLDER = ("kaj\u200csa", "nils\u200b", "\u200flea", "a\u200cb" * 21 + "z", "\u200d", "Olafur3", "Émile", "علی\u200cاکبر")
+
+    def older_accounts(self, *names):
+        """Accounts as they were saved before names were kept without invisible characters; gone after the test."""
+        from server import accounts
+        db, pw = dbm.connect(), "twelve humble otters singing"
+        before = [r["id"] for r in db.execute("SELECT id FROM users")]
+
+        def tidy():
+            db.execute(f"DELETE FROM users WHERE id NOT IN ({','.join('?' * len(before))})", before)
+            db.close()
+            sec.throttle._fails.clear()
+        self.addCleanup(tidy)
+        for n in names:
+            db.execute("INSERT INTO users(username, pw_hash, created) VALUES(?, ?, ?)", (n, sec.hash_password(pw), dbm.now()))
+        sec.throttle._fails.clear()
+        return accounts, db, pw
+
+    def test_an_older_account_still_signs_in_by_its_own_name(self):
+        """Whatever its name holds, typed as ever: with spaces round it, in capitals, or with more after 64 characters.
+        One whose plain spelling is another account's name is still told from it."""
+        _, db, pw = self.older_accounts(*self.OLDER, "kajsa")
+        db.execute("UPDATE users SET pw_hash=? WHERE username='kajsa'", (sec.hash_password("eleven brisk foxes humming"),))
+        sign_in = lambda name, p=pw: client().post("/api/login", json={"username": name, "password": p}, headers=H).status_code   # noqa: E731
+        for name in self.OLDER:
+            with self.subTest(name=ascii(name)):
+                self.assertEqual([sign_in(n) for n in (name, f"  {name} ", name.upper() if name.isascii() else name)], [200] * 3)
+        self.assertEqual(len(self.OLDER[3]), 64)
+        self.assertEqual(sign_in(self.OLDER[3] + "more"), 200)
+        self.assertEqual((sign_in("kajsa", "eleven brisk foxes humming"), sign_in("kajsa"), sign_in("kaj\u200csa", "eleven brisk foxes humming")), (200, 401, 401))
+
+    def test_a_new_account_never_gets_an_older_ones_name(self):
+        """However the older one's is stored: typed the same, without its invisible characters, with others, or in capitals.
+        A name is at most 64 characters as it's typed, so it can be typed again to sign in."""
+        accounts, db, pw = self.older_accounts(*self.OLDER)
+        for name in ("kaj\u200csa", "kajsa", "k\u200dajsa", "KAJ\u200cSA", "Kajsa", "nils", "nils\u200b", "lea", "olafur3\u200b", "علی\u200cاکبر", "علیاکبر"):
+            with self.subTest(name=ascii(name)):
+                with self.assertRaises(accounts.AccountError) as e:
+                    accounts.create(db, name, password=pw)
+                self.assertEqual((str(e.exception), e.exception.status), ("That username is taken.", 409))
+        with self.assertRaises(accounts.AccountError) as e:
+            accounts.create(db, "\u200d" * 5 + "b" * 62, password=pw)
+        self.assertEqual(str(e.exception), "Usernames are 1 to 64 characters.")
+        accounts.create(db, "kajsa2", password=pw)
+
+    def test_the_wait_after_wrong_tries_is_the_same_for_a_name_nobody_has(self):
+        """Five wrong tries with one spelling of a name, then two with another: the same answers whether or not there's an
+        account, older, new or disabled. On a browser that has signed in to an account, its tries are that account's own."""
+        from unittest import mock
+        accounts, db, pw = self.older_accounts("kaj\u200csa", "eri\u200cka", "erika", "nils\u200b", "marta3", "ingrid3")
+        db.execute("UPDATE users SET disabled=1 WHERE username='ingrid3'")
+        spell = (lambda n: n, lambda n: n.replace("\u200c", "").replace("\u200b", ""), lambda n: n[:1] + "\u200d" + n[1:], lambda n: n.upper())
+
+        def tries(name, first, then):
+            sec.throttle._fails.clear()
+            got = [client().post("/api/login", json={"username": s(name), "password": "surely a wrong one"}, headers=H) for s in [first] * 5 + [then] * 2]
+            return [(r.status_code, "retry-after" in r.headers, r.status_code == 401 and r.text) for r in got]
+        with mock.patch.object(sec, "verify_password", lambda *a: False):   # weakened: each is wrong: only the counting is looked at
+            for there, nobody in (("kaj\u200csa", "maj\u200cna"), ("eri\u200cka", "eli\u200cna"), ("nils\u200b", "lars\u200b"), ("marta3", "petra3"), ("ingrid3", "sigrid3")):
+                for i, first in enumerate(spell):
+                    for j, then in enumerate(spell):
+                        with self.subTest(name=ascii(there), first=i, then=j):
+                            self.assertEqual(tries(there, first, then), tries(nobody, first, then))
+        sec.throttle._fails.clear()
+        c = client()
+        sign_in = lambda name, p: c.post("/api/login", json={"username": name, "password": p}, headers=H).status_code   # noqa: E731
+        self.assertEqual((sign_in("eri\u200cka", pw), sign_in("erika", pw)), (200, 200))
+        self.assertEqual([sign_in("eri\u200cka", "wrong") for _ in range(5)], [401] * 5)
+        self.assertEqual((sign_in("erika", pw), sign_in("eri\u200cka", pw)), (200, 429), "one's right password doesn't clear the other's tries")
 
     def test_malformed_passkey_answer_and_options_flood_throttled(self):   # #1569
         """A passkey answer whose response isn't an object is refused with 4xx (never 500) for an existing credential
@@ -4169,11 +4348,20 @@ class Api(unittest.TestCase):
             self.fail("the receiver didn't write its summary")
 
         def all_sealed():
-            files = [p for p in glob.glob(os.path.join(top, "**", "*"), recursive=True) if os.path.isfile(p)]
-            self.assertTrue(files)
-            for p in files:
-                with open(p, "rb") as f:
-                    self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id(), p)
+            for _ in range(50):
+                files, gone = [p for p in glob.glob(os.path.join(top, "**", "*"), recursive=True) if os.path.isfile(p)], False
+                self.assertTrue(files)
+                for p in files:
+                    try:
+                        with open(p, "rb") as f:
+                            self.assertEqual(f.read(8), crypto.MAGIC + crypto.current_key_id(), p)
+                    except FileNotFoundError:   # a file the receiver was writing (x.tmp), renamed since it was listed: listed again
+                        self.assertTrue(p.endswith(".tmp"), p)
+                        gone = True
+                if not gone:
+                    return
+                time.sleep(0.1)
+            self.fail("a temporary file came and went in every listing")
 
         for ext in ("", "-wal"):   # copied while open, as after an unclean stop: the row is only in the -wal
             shutil.copyfile(os.path.join(TMP, "old-watch.db" + ext), os.path.join(top, "watch.db" + ext))

@@ -97,25 +97,31 @@ async function shWhole(id) {
 /* a long section's table (#498): its rows as cells, now and once Show all has the rest. cls: its table's (shTable) */
 const shList = (id, heads, cells, empty, noun, cls = "") => list => shLong(heads, list.map(cells), empty, cls, noun, id,
   async () => (await shWhole(id)).map(cells));
-/* a visit's or an appointment's date (#1314): its words, and the Overview's date badge (its day over its month and
+/* a visit's or an appointment's date (#1314): its words, and the Overview's date badge (its day and its month and
    year, and its time) that a phone's compact row shows in their place (app.css .share-dated), drawn for the eye only:
    the words stay for a screen reader, and are what's shown on a wider screen and printed. A stay's badge is its first
-   day, "to Jun 29" under it; its words its first and last days */
+   day, "to Jun 29" under it; its words its first and last days. One that ended the day it began says that day once */
 function shDated(t, end, offset = "") {
+  const last = end && String(end).slice(0, 10) !== String(t).slice(0, 10) ? end : null;
   const z = zdate(zParse(String(t).slice(0, 10))), time = !end && /T\d\d:\d\d/.test(t) ? fmtTime(zParse(String(t).slice(0, 19))) + (offset ? " " + offset : "") : "";
-  return el("span", {class: "share-date"}, el("span", {class: "share-badge", "aria-hidden": "true"}, el("b", {text: String(z.getDate())}),
-    el("small", {text: z.toLocaleDateString(undefined, {month: "short", year: "numeric"})}),
-    time || end ? el("small", {text: time || "to " + zdate(zParse(String(end).slice(0, 10))).toLocaleDateString(undefined, {month: "short", day: "numeric"})}) : null),
-    el("span", {class: "share-said"}, ...keepDates(end ? `${shDay(t)} – ${shDay(end)}` : shWhen(t, offset))));
+  return el("span", {class: "share-date"}, el("span", {class: "share-badge", "aria-hidden": "true"}, ...dayBadge(z, z.toLocaleDateString(undefined, {month: "short", year: "numeric"})),
+    time || last ? el("small", {text: time || "to " + zdate(zParse(String(last).slice(0, 10))).toLocaleDateString(undefined, {month: "short", day: "numeric"})}) : null),
+    el("span", {class: "share-said"}, ...keepDates(last ? `${shDay(t)} – ${shDay(last)}` : end ? shDay(t) : shWhen(t, offset))));
 }
 // a stay's kind before its title, unless the title starts with it (#514: "Hospital stay: Hospital stay · Northfield…")
 const shKindOf = v => { const k = v.kind !== "visit" && SH_KIND[v.kind]; return k && !String(v.title || "").toLowerCase().startsWith(k.toLowerCase()) ? k + ": " : ""; };
+/* over Medications on a link with a last day: each is as it was then, so "Active" isn't read as now. Said on every such
+   link, whether or not anything changed since */
+const shAsOn = (id, to) => id === "medications" && to ? el("p", {class: "hint"}, keepDates(`As on ${shDay(to)}, with any change typed in since`)) : null;
 const SH_DRAW = {
   visits: shList("visits", ["Date", "What", "Details"], v => [shDated(v.t, v.end, v.offset), shKindOf(v) + v.title, v.sub],
-    "No visits or stays in this range.", "visits and stays", "share-dated"),
-  procedures: shList("procedures", ["Date", "Kind", "Title"], v => [shDay(v.t), SH_KIND[v.kind] || "", v.title], "None in this range.", "records"),
-  medications: list => shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.strength ? ` ${m.strength}` : "") + (m.status ? ` (${m.status})` : ""),
-    m.instructions, shDay(m.since), m.until ? shDay(m.until) : "—"]), "No medications in this range."),
+    "No visits or stays in this period.", "visits and stays", "share-dated"),
+  procedures: shList("procedures", ["Date", "Kind", "Title"], v => [shDay(v.t), SH_KIND[v.kind] || "", v.title], "None in this period.", "records"),
+  // (more than one strength listed as current: the day each one's record is from, and a sentence saying so, the server's;
+  // one started again after a stop: the days it wasn't taken, beside its first)
+  medications: list => (t => list.some(m => m.note) ? el("div", {}, t, el("p", {class: "muted", text: [...new Set(list.map(m => m.note).filter(Boolean))].join(" ")})) : t)(
+    shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.strength ? ` ${m.strength}` : "") + (m.status ? ` (${m.status})` : "") + (m.listed ? ` (listed ${shDay(m.listed)})` : ""),
+      m.instructions, shDay(m.since) + (m.gaps || []).map(g => `; ${g.stopped ? `stopped ${shDay(g.stopped)}, ` : ""}${g.again > isoDay(Date.now()) ? "starts" : "started"} again ${shDay(g.again)}`).join(""), m.until ? shDay(m.until) : "—"]), "No medications in this period.")),
   results: list => shResults(list),
   appointments: list => shTable(["When", "What", "With", "Where"], list.map(a => [shDated(a.t, null, a.offset), a.title, a.who, a.where]), "No upcoming appointments.", "share-dated"),
   journal: list => list.length ? el("div", {}, ...list.map(j => el("div", {class: "share-entry"},
@@ -128,11 +134,11 @@ const SH_DRAW = {
     j.where?.length || j.group ? el("p", {class: "muted", text: [j.where?.length && "Where: " + j.where.join(", "), j.group && `Logged with “${j.group}”`].filter(Boolean).join(" · ")}) : null,   // #161
     j.note ? el("p", {class: "share-note", text: j.note}) : null,
     j.photos?.length ? el("div", {class: "share-pics"}, ...j.photos.map((p, i) => shPhoto(p, `Photo ${i + 1} of ${j.photos.length} for ${j.title || "this entry"}`))) : null)))
-    : el("p", {class: "muted", text: "No journal entries in this range."}),
+    : el("p", {class: "muted", text: "No journal entries in this period."}),
   about: a => el("div", {}, el("dl", {class: "share-about"},   // #194: only when the link's owner ticked it
     el("dt", {text: "Birth date"}), el("dd", {text: a.birthDate ? shDay(a.birthDate) : "Not given"}),
     el("dt", {text: "Sex used for reference ranges"}), el("dd", {text: a.sex || "Not given"})),
-    shTable(["Date", "Height"], (a.heights || []).map(h => [shDay(h.date), h.text]), "No heights written down in this range.")),
+    shTable(["Date", "Height"], (a.heights || []).map(h => [shDay(h.date), h.text]), "No heights written down in this period.")),
   // insurance cards (#1137), only when the link's owner ticked them: each plan's numbers and what else its card says
   // (#1168: its type, policyholder, dates, pharmacy numbers, payer ID, website), then its card's photos, as cropped
   insurance: list => list.length ? el("div", {}, ...list.map(c => el("div", {class: "share-entry"},
@@ -147,8 +153,8 @@ const SH_DRAW = {
     c.front || c.back ? el("div", {class: "share-pics"}, ...["front", "back"].filter(s => c[s]).map(s =>
       shPhoto({alt: `${s === "front" ? "Front" : "Back"} of the card for ${c.name}`}, "", {card: c.id, side: s}))) : null)))
     : el("p", {class: "muted", text: "No insurance plans."}),
-  costs: shList("costs", ["Date", "Service", "Provider", "Billed", "Insurance paid", "Your share"],
-    c => [shDay(c.t), c.title, c.provider, shUsd(c.billed), shUsd(c.paid), shUsd(c.owe)], "No claims in this range.", "claims"),
+  costs: shList("costs", ["Date", "Service", "Provider", "Billed", "Paid by insurance", "Your share"],
+    c => [shDay(c.t), c.title, c.provider, shUsd(c.billed), shUsd(c.paid), shUsd(c.owe)], "No claims in this period.", "claims"),
 };
 
 /* Lab results (#289): one Latest results table, a row per test (by the profile's name for it, under its panel, labGroups
@@ -158,7 +164,7 @@ const SH_DRAW = {
    and how many there are. Still a table, for a screen reader and for print. A test's name opens its history under it:
    a chart of them (#302) over a table, newest first;
    Open every history opens them all (to print them). A flag is said in words beside ▲/▼, never in red alone. */
-const shFlag = f => f ? el("span", {class: "share-flag", text: flagWord(f)}) : "";   // (ranges.js, #845)
+const shFlag = (f, crit = false) => f ? el("span", {class: "share-flag", text: flagWord(f) + (crit ? `, ${CRITICAL_SAID}` : "")}) : "";   // (ranges.js, #845)
 /* a test's results, newest first as the server sends them, as the kit's points, oldest first, each with its value as
    its report gives it ("<5" too) where a lab's point keeps it (p[5], lab-ledger.js) */
 const shPts = pts => pts.map(p => Object.assign(ckPt(zParse(String(p.t).slice(0, 19)), p.v, p.lo, p.hi, p.flag, p.edge), {p, 5: p.value || String(p.v ?? "")},
@@ -182,10 +188,10 @@ function shChart(s) {
 const shAhead = (p, when) => p.ahead ? el("span", {}, ...keepDates(when), " ", el("small", {class: "muted", text: "dated ahead of today"})) : when;
 let SH_HIST = 0;
 /* Lab results (#289): Latest results' table of the tests with numbers, then the results given in words (#1236:
-   "Negative", "No growth"; a profile of those alone said "No lab results in this range"), a row each: test, date, words */
+   "Negative", "No growth"; a profile of those alone said "No lab results in this period"), a row each: test, date, words */
 function shResults(list) {
   const nums = list.filter(s => s.results.length), words = list.filter(s => (s.texts || []).length);
-  if (!nums.length && !words.length) return el("p", {class: "muted", text: "No lab results in this range."});
+  if (!nums.length && !words.length) return el("p", {class: "muted", text: "No lab results in this period."});
   const box = nums.length ? shLatest(nums) : el("div");   // (Latest results' own box, as it was: its print's page breaks are its, #501)
   if (!words.length) return box;
   const n = words.reduce((a, s) => a + s.texts.length, 0);
@@ -194,7 +200,7 @@ function shResults(list) {
   return box;
 }
 function shLatest(list) {
-  const groups = labGroups(list, list), heads = ["Test", "Latest", "Within its range", "Trend", "Results"], hists = [];
+  const groups = labGroups(list, list), heads = ["Test", "Latest", "Place in its range", "Trend", "Results"], hists = [];
   const n = list.reduce((a, s) => a + s.results.length, 0);
   const row = s => {
     // its latest is its newest up to today: one dated ahead (a year typed wrong) is counted beside it, and marked in the
@@ -210,21 +216,26 @@ function shLatest(list) {
       // a result's flag beside its value, under it where there's no room (#523: at 320 px "◆ Abnormal" in a column of
       // its own put the history 23 px past its box)
       shTable(["Date", "Result", "Reference range"], s.results.map(p => [shAhead(p, days.size < s.results.length ? shWhen(p.t, p.offset) : shDay(p.t)),
-        el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag)] : [p.value]),   // (#1540: what was reported, beside it)
+        el("span", {}, ...(p.flag ? [p.value + " ", shFlag(p.flag, p.critical)] : [p.value]),   // (#1540: what was reported, beside it)
           p.reported ? el("small", {class: "muted", text: ` (reported ${p.reported})`}) : null), p.range]), "", "measures", `${s.label}: every result`,
         `${s.label}${unitAfter(s.label, s.unit)}: every result`)));   // (#1695: its unit once)
     hists.push([open, hist]);
+    // its latest where that's given in words after its numbers: in the value's place, with no place in a range
+    const said = (s.texts || []).find(w => !w.ahead && zParse(String(w.t).slice(0, 19)) > (past.length ? zParse(String(past[0].t).slice(0, 19)) : -Infinity)), now = said || last;
     // its ledger row's cells (lab-ledger.js, #1314): no change worked out (a clinician reads the history), the
     // sparkline from the link's first result, not 6 months
     const pts = shPts(shown), c = labLedgerCells({unit: s.unit, pts}, pts.at(-1), null, {from: pts[0].ts});
+    if (said) c.val = el("span", {class: "val in-words", text: said.value});
+    const was = said && past[0]?.flag ? past[0] : null;   // the number before its words, flagged: said under them
     c.val.classList.add("share-v");
     c.val.querySelector("small")?.before(" ");   // "25 U/L" read with its space
     c.spark.classList.add("share-spark");
-    return [el("tr", {class: last.flag ? "out" : null},
-      el("th", {scope: "row"}, open, last.range ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
-      el("td", {class: "share-last"}, c.val, last.flag ? [" ", shFlag(last.flag)] : null, el("span", {class: "share-when", text: shDay(last.t)}),
+    return [el("tr", {class: now.flag ? "out" : null},
+      el("th", {scope: "row"}, open, last.range && !said ? el("span", {class: "share-range", text: `Range ${last.range}`}) : null),
+      el("td", {class: "share-last"}, c.val, now.flag ? [" ", shFlag(now.flag, now.critical)] : null, el("span", {class: "share-when", text: shDay(now.t)}),
+        was ? el("span", {class: "share-when"}, ...keepDates(beforeWords(flaggedNumber(was.value, s.unit, was.flag, was.critical), shDay(was.t)))) : null,
         ahead ? el("span", {class: "share-when", text: past.length ? `${ahead.toLocaleString("en-US")} dated ahead of today` : "dated ahead of today"}) : null),
-      el("td", {class: "share-pos"}, c.pos, el("span", {class: "vh", text: c.posBare})),
+      el("td", {class: "share-pos"}, said ? null : c.pos, el("span", {class: "vh", text: said ? "given in words" : c.posBare})),
       el("td", {class: "share-tr"}, c.spark, el("span", {class: "vh", text: c.trendWords})),   // (#1532) the drawn strip and sparkline, said
       el("td", {class: "share-n"}, String(s.results.length), el("span", {class: "share-n-w", "aria-hidden": "true", text: s.results.length === 1 ? " result" : " results"}))), hist];
   };
@@ -289,6 +300,7 @@ function shBar(secs) {
   const bar = $("#shareBar");
   bar.replaceChildren(el("div", {class: "share-chips"}, ...secs.map(s => el("button", {class: "chip", type: "button", "data-for": "share-" + s.id, text: s.label, onclick: () => {
     const h = document.querySelector(`#share-${s.id} h2`);
+    h.closest("section").querySelector('.share-unfold[aria-expanded="false"]')?.click();
     shPick = "share-" + s.id;   // marked, though the page's foot may stop it short of the bar
     h.tabIndex = -1;
     h.focus({preventScroll: true});
@@ -365,7 +377,7 @@ function shBlock(b, id) {
   const cellOf = (kind, v) => !v ? v : kind === "day" ? shDay(v) : kind === "time" ? fmtDT(zParse(v)) : v, rows = b.rows || [];
   const cells = rs => rs.map(r => r.map((v, i) => cellOf(b.cols[i][1], v)));
   return el("div", {}, ...(b.lead || []).map(t => el("p", {text: t})),
-    shLong((b.cols || []).map(c => c[0]), cells(rows), b.empty || "None in this range.", "measures", b.of, id,
+    shLong((b.cols || []).map(c => c[0]), cells(rows), b.empty || "None in this period.", "measures", b.of, id,
       async () => cells((await shWhole(id)).rows || []), Math.max(b.total || 0, rows.length)),
     b.note ? el("p", {class: "hint", text: b.note}) : null);
 }
@@ -381,9 +393,11 @@ function shBlock(b, id) {
 function shFind(d) {
   const ids = new Set(d.sections.map(s => s.id)), sent = ids.has("results") ? d.results || [] : [];
   // (#1236) a test's latest result given in words is its latest where it has no number since, and is flagged where its own
-  // report flags it: a test of such results alone counts only where one is
+  // report flags it: a test of such results alone counts only where one is. Words after its last number are its latest
+  // whatever they say, and an old High before them is said as what it was
   const soon = isoDay(Date.now() + 864e5), upTo = xs => (xs || []).find(p => !p.ahead && String(p.t).slice(0, 10) <= soon);
-  const inWords = s => { const w = upTo(s.texts), n = upTo(s.results); return w?.flag && !(n && zParse(String(n.t).slice(0, 19)) > zParse(String(w.t).slice(0, 19))) ? w : null; };
+  const when = p => zParse(String(p.t).slice(0, 19));
+  const inWords = s => { const w = upTo(s.texts), n = upTo(s.results); return w && (n ? when(w) > when(n) || w.flag && when(w) === when(n) : w.flag) ? w : null; };
   const labs = sent.filter(s => s.results.length || inWords(s));
   const ups = ids.has("appointments") ? [...(d.appointments || [])].sort((a, b) => zParse(a.t) - zParse(b.t)) : [];
   const out = [], lead = [];
@@ -395,14 +409,20 @@ function shFind(d) {
     const lastT = Math.max(...(past.length ? past : labs.map(latest)).map(p => zParse(String(p.t).slice(0, 19)))), lastDay = isoDay(lastT);
     const unsure = d.notJudged || [];   // (#1236: the tests whose latest is in words that may be flagged on their report or not)
     // what it counts, the same words on every link (#1648: a test may have results in a unit the link doesn't show)
-    const more = (unsure.length ? `; ${wordsNotJudged(unsure)}.` : ".") + " This counts only the results on this page, each in the unit shown.";
+    // (each result sent with its range's limits, null for none)
+    const bare = labs.filter(s => !inWords(s) && latest(s).lo === null && latest(s).hi === null && !latest(s).flag).length;
+    const vague = labs.map(s => inWords(s) || latest(s)).filter(p => p.value && rangeUnplaced([null, p.v, p.lo, p.hi, p.flag, p.value, null, p.edge])).length;
+    const before = labs.filter(inWords).map(s => [s, upTo(s.results)]).filter(([s, n]) => n?.flag && when(n) < when(inWords(s)));
+    const was = flaggedBefore(before.map(([s, n]) => [s.label, flaggedNumber(n.value, s.unit, n.flag, n.critical), shDay(String(n.t).slice(0, 10))]));
+    const more = (bare < labs.length ? noRangeWords(bare, labs.length) : "") + unplacedWords(vague) + was + (unsure.length ? `; ${wordsNotJudged(unsure)}.` : ".") + " This counts only the results on this page, each in the unit shown.";
     const flagged = labs.filter(s => latest(s).flag), k = flagged.length, flags = flagged.map(s => inWords(s) ? "Flagged" : latest(s).flag);
     const tests = `${labs.length.toLocaleString("en-US")} test${labs.length === 1 ? "" : "s"}`;
     out.push(el("p", {class: "share-find"}, ...keepDates(`${tests}, the latest drawn ${fmtD(lastT)}; ` + (k
       ? `${k} ${k === 1 ? "is" : "are"} ${flaggedWords(flags, k === 1 ? "its" : "their")} at ${k === 1 ? "its" : "their"} latest result${more}`
+      : bare === labs.length ? `none has a reference range at its latest result${more}`
       : `${unsure.length ? "no result given in numbers" : "none"} is ${FLAGGED_FORMS.its.join("")} at its latest result${more}`))));
     const said = flagged.slice(0, 3).map(s => { const p = latest(s), day = String(p.t).slice(0, 10);
-      return [el("b", {text: s.label}), ` ${flagWord(p.flag)}`, ...(isoDay(zParse(String(p.t).slice(0, 19))) === lastDay ? [] : [" on ", ...keepDates(shDay(day))])]; });
+      return [el("b", {text: s.label}), ` ${flagWord(p.flag)}${p.critical ? `, ${CRITICAL_SAID}` : ""}`, ...(isoDay(zParse(String(p.t).slice(0, 19))) === lastDay ? [] : [" on ", ...keepDates(shDay(day))])]; });
     if (said.length) lead.push(...said.flatMap((x, i) => [i ? (i === said.length - 1 && k <= 3 ? " and " : ", ") : "", ...x]),
       k > 3 ? `, and ${k - 3} more in Lab results.` : ".");
   }
@@ -412,6 +432,19 @@ function shFind(d) {
   }
   if (lead.length) out.push(el("p", {class: "share-next"}, ...lead));
   return out;
+}
+
+/* the page's order: what a clinician looks for first, then the rest as the server lists them */
+const SH_FIRST = ["medications", "results"];
+const shOrder = secs => [...SH_FIRST.flatMap(id => secs.filter(s => s.id === id)), ...secs.filter(s => !SH_FIRST.includes(s.id))];
+/* the claims, shut until asked for (their count a button; the bar's chip opens them too): there on paper either way
+   (share.css's .share-fold hides them on a screen alone) */
+function shFold(part, n) {
+  const body = el("div", {class: "share-fold", id: "shareFold"}, part);
+  const btn = el("button", {class: "btn small share-unfold", type: "button", "aria-expanded": "false", "aria-controls": body.id,
+    onclick: () => { const on = btn.getAttribute("aria-expanded") !== "true"; btn.setAttribute("aria-expanded", String(on)); body.classList.toggle("open", on); }},
+    icon("chevron-down"), `${n.toLocaleString("en-US")} claim${n === 1 ? "" : "s"}`);
+  return el("div", {}, btn, body);
 }
 
 async function shLoad() {
@@ -448,10 +481,13 @@ async function shLoad() {
     el("p", {class: "hint"}, keepDates(`Records ${range}, shared read-only through a link by an owner of this profile. ` +
       `The link stops working on ${fmtDT(d.expires * 1000)}, or earlier if it's revoked. Each time it's opened, the profile's owners see that in its activity log.`)));
   // #161: the journal's photos are shown with their entries, not as a section of their own
-  const secs = d.sections.filter(s => s.id !== "journal_photos");
+  const secs = shOrder(d.sections.filter(s => s.id !== "journal_photos"));
+  const drawn = s => {
+    const part = SH_DRAW[s.id] ? SH_DRAW[s.id](d[s.id] || []) : shBlock(d[s.id] || {}, s.id);   // a measure's block (#225)
+    return s.id === "costs" && d.costs?.length ? shFold(part, SH_CUT.costs || d.costs.length) : part;
+  };
   $("#shareBody").replaceChildren(...secs.map(s => el("section", {class: "card", id: "share-" + s.id},
-    el("h2", {text: s.label}), el("p", {class: "hint", text: s.what}),
-    SH_DRAW[s.id] ? SH_DRAW[s.id](d[s.id] || []) : shBlock(d[s.id] || {}, s.id))));   // a measure's block (#225)
+    el("h2", {text: s.label}), el("p", {class: "hint", text: s.what}), shAsOn(s.id, d.to), drawn(s))));
   shBar(secs);
   shSpy();
 }

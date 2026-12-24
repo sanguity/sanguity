@@ -12,6 +12,8 @@ const costShowOf = () => Object.keys(COST_SHOW).find(k => COST_SHOW[k].deniedOnl
 const COST_FIRST = 25;
 const COST_VIEWS = [["summary", "Summary"], ["claims", "Claims"], ["paid", "Payments and bills"]];
 
+/* "1 claim", "2 claims"; kind: a word before it ("pharmacy ") */
+const claimsWord = (n, kind = "") => `${n} ${kind}claim${String(n) === "1" ? "" : "s"}`;
 /* a summary tile (#260): the one tile component (app.css), its label, its figure and a line under it, a date in it
    kept on one line (#330); a figure to read, not a button. pts: its months as a sparkline under it, as the Overview's
    Readings tiles have (#1302: chartkit.js ckSpark, a grey line and the latest month's dot in --measure, the colour of
@@ -31,6 +33,29 @@ function costMonths(rows, a, b, val) {
 /* a tile's change from the year before (#1302), worded as the Readings tiles' ("↑ $120 vs 2025", util-app.js chgWords):
    arithmetic only. back: the rows of that kind on file reach back to the earlier span's first month, so a change can
    be worked out; else null, and the tile keeps its own line */
+/* the bills lined up with a claim, by their date of service: what they ask beyond that claim's share (or what was paid of
+   it), which Not yet paid leaves out, counting the claim's share; so it's said beside it. Not one that is the full charge
+   (costplan.py lined_up: charge), nor the shares of other claims it may be for too (others), counted already */
+const billsBeyond = has => ((DATA.oop || {}).bills || []).filter(b => b.claim != null && !b.charge && b.service && has(b.service))
+  .reduce((a, b) => a + Math.max(0, b.amount - Math.max(b.owe || 0, b.paid || 0) - (b.others || 0)), 0);
+/* the claims of those days with several payments matched as parts that add up: how many payments, said beside Not yet paid */
+const partsIn = has => { const auto = new Set(((DATA.oop || {}).payments || []).filter(p => p.match === "auto").map(p => p.i)), day = new Map((DATA.costs || []).map(c => [c.id, c.d]));
+  return ((DATA.oop || {}).claims || []).filter(s => has(day.get(s.id) || "")).reduce((a, s) => (n => a + (n > 1 ? n : 0))((s.by || []).filter(i => auto.has(i)).length), 0); };
+/* of what's tagged HSA or FSA in those days, the claim shares no payment is matched to: "; $90 of it not yet paid", or "" */
+const tagUnpaid = (tag, has) => { const day = new Map((DATA.costs || []).map(c => [c.id, c.d]));
+  const v = ((DATA.oop || {}).claims || []).filter(s => s.hsa === tag && has(day.get(s.id) || "")).reduce((a, s) => a + (s.counted || 0), 0);
+  return v >= 0.5 ? `; ${usd(v)} of it not yet paid` : ""; };
+/* the end of the Summary's and Payments and bills' headline: what isn't yet paid, then those bills */
+const unpaidWords = (owed, beyond) => (owed >= 0.5 ? `; ${usd(owed)} is not yet paid` : beyond >= 0.5 ? "" : "; nothing is recorded as not yet paid")
+  + (beyond >= 0.5 ? `${owed >= 0.5 ? ", and" : ";"} bills ask ${usd(beyond)} more than their claims' shares` : "") + ".";
+/* its start: what was paid for care, or, more paid back than paid, by how much; any: whether a payment for care is recorded */
+const paidWords = (paid, any) => (say => paid <= -0.005 ? `Refunds came to ${say} more than what you paid for care`
+  : any || paid >= 0.005 ? `You paid ${say} for care` : "No payment for care is recorded")((v => (v >= 0.005 && v < 1 ? usd2 : usd)(v))(Math.abs(paid)));
+/* what a person's linked payments have paid of a claim's share still counted in part (oop.py: owe, less what's counted and
+   what a reversal took back), else 0; partPaid: whether any share of those days is */
+const sharePaid = s => s.counted >= 0.005 ? Math.max(0, s.owe - s.counted - (s.back ?? s.owe - s.counted)) : 0;
+const partPaid = has => { const day = new Map((DATA.costs || []).map(c => [c.id, c.d])); return ((DATA.oop || {}).claims || []).some(s => sharePaid(s) >= 0.005 && has(day.get(s.id) || "")); };
+const unpaidSub = (beyond, parts, some = false) => "claim shares and bills with no payment recorded" + (some ? ", and what's left of shares paid in part" : "") + (parts ? `; ${parts} payments matched as parts` : "") + (beyond >= 0.5 ? `; not the ${usd(beyond)} that bills ask beyond their claims' shares` : "");
 const costChg = (cur, prev, vs) => `${chgWords(cur - prev, usd(Math.abs(cur - prev)))} vs ${vs}`;
 const reachesBack = (rows, day) => rows.some(r => r.d && r.d.slice(0, 7) <= day.slice(0, 7));
 const sumIn = (rows, a, b, val) => rows.reduce((t, r) => t + (r.d >= a && r.d <= b ? val(r) || 0 : 0), 0);
@@ -147,9 +172,9 @@ function costHero(view) {
   if (view === "summary") {
     const [, y] = summaryYears();
     if (!y) return tabHead();
-    const when = y.plan != null ? `the plan year from ${fmtD(dayTs(y.start))}` : y.start.slice(0, 4);
-    return tabHead((y.paid >= 0.5 ? `You paid ${usd(y.paid)} for care in ${when}` : `No payment for care is recorded in ${when}`)
-      + (y.notPaid >= 0.5 ? `; ${usd(y.notPaid)} is not yet paid.` : "; nothing is recorded as not yet paid."));
+    const when = y.plan != null ? `in the plan year from ${fmtD(dayTs(y.start))}` : yearWhole(y) ? `in ${y.start.slice(0, 4)}` : `from ${yearSpans(y)}`;
+    return tabHead(`${paidWords(y.paid, carePays().some(r => inYear(y, r.d || "")))} ${when}`
+      + unpaidWords(y.notPaid, billsBeyond(d => inYear(y, d))));
   }
   if (view === "claims") {
     const rows = costRows(), billed = sumOf(rows, "billed"), paid = sumOf(rows, "paid"), owe = sumOf(rows, "owe");
@@ -157,11 +182,12 @@ function costHero(view) {
     return tabHead((billed >= 0.5 ? `Insurance paid ${Math.round(paid / billed * 100)}% of ${usd(billed)} billed` : `Insurance paid ${usd(paid)}`)
       + `; your share was ${usd(owe)}.`, `${per} · ${rows.length.toLocaleString("en-US")} claim${rows.length === 1 ? "" : "s"}`);
   }
-  if (!oopRows().length) return tabHead();
-  // out of pocket as the view's first figure counts it (oopOf), and the part of it tagged HSA or FSA; premiums apart
-  const o = oopOf(paidRows().filter(r => r.counted)), tagged = t => o.care.filter(r => r.hsa === t).reduce((a, r) => a + r.counted, 0);
+  if (!oopRows().length && billsBeyond(costInDates) < 0.5) return tabHead();
+  // what was paid for care, the part of it tagged HSA or FSA, and what isn't yet paid, apart, as the Summary's says them
+  const o = oopOf(paidRows().filter(r => r.counted)), tagged = t => o.care.filter(r => r.type === "pay" && r.hsa === t).reduce((a, r) => a + r.counted, 0);
   const from = [["HSA", tagged("HSA")], ["FSA", tagged("FSA")]].filter(([, v]) => v >= 0.5).map(([t, v], i) => `${usd(v)}${i ? "" : " of it"} from an ${t}`);
-  tabHead(`${usd(o.total)} out of pocket${from.length ? ", " + listOf(from) : ""}.`, per + (o.prem.length ? " · premiums not included" : ""));
+  tabHead(paidWords(o.paid, o.care.some(r => r.type === "pay")) + (o.paid >= 0.5 && from.length ? ", " + listOf(from) : "")
+    + unpaidWords(o.shares + o.bills, billsBeyond(costInDates)), per + (o.prem.length ? " · premiums not included" : ""));
 }
 /* where the claims came from, one wording (#1163): imported from the insurer's files (each insurer's name and months),
    a health plan's connection, or typed in. named false: shorter, the months only, first to last, no insurer named
@@ -179,7 +205,7 @@ function claimsFrom(rows, named = true) {
 /* a table that stacks where its box is narrow (#443): each row its first cell, then the others, each named by its
    column (labelCells, util-app.js; table.stack, app.css), so no Costs table scrolls sideways. n: the table or its box */
 const stacked = n => { const t = n.matches("table") ? n : n.querySelector("table"); t.classList.add("stack"); labelCells(t); return n; };
-const isDenied = r => /DENIED/i.test(r.status || "");
+const isDenied = r => claimDenied(r.status);
 /* Costs drawn, its tables' headings measured as they stick over the rows (#476): a table's --th-h, the cells' scroll
    margin (app.css), so focus moved up a column isn't left under headings wrapped to two or three lines (63 px at
    667 x 375). Measured as soon as they're in the page, as the claims' fold is, before the Close or a row's date takes
@@ -250,7 +276,7 @@ function drawCosts() {
   { const ac = aplCostsCard(); if (ac) side.push(ac); }   // (#1673) the Appeals card first beside the claims
   costFigures(main, claimFigures(rows),
   [tile("Discounts & not covered", usd(Math.max(0, billed - paid - owe)), "network discounts, write-offs, denials"),
-    tile("Claims", rows.length.toLocaleString("en-US"), `${rows.filter(r => r.kind === "pharmacy").length} pharmacy claims`),
+    tile("Claims", rows.length.toLocaleString("en-US"), claimsWord(rows.filter(r => r.kind === "pharmacy").length, "pharmacy ")),
     tile("Denied", denied.toLocaleString("en-US"), denied ? `${rows.filter(r => /PROVIDER_DENIED/i.test(r.status)).length} provider-denied` : "")],
     null, [costHead("The claims added up")]);
   // the chart, by month or by year
@@ -271,7 +297,7 @@ function drawCosts() {
   if (rows.length) mc.append(el("p", {class: "ov-feat-find", text: owed(peak[1].owe) ? (buckets.filter(b => owed(b[1].owe)).length > 1 ? `Your share peaked at ${cash(peak[1].owe)} in ${when(peak[0])}.`
     : `Your share was ${cash(peak[1].owe)}, all in ${when(peak[0])}.`) : "No share for you is listed on these claims."}));
   main.append(mc);
-  if (state.tables.has("#costBars")) mc.append(stacked(chartTable([by === "year" ? "Year" : "Month", "Insurance paid", "Your share", "Billed", "Claims"],
+  if (state.tables.has("#costBars")) mc.append(stacked(chartTable([by === "year" ? "Year" : "Month", "Paid by insurance", "Your share", "Billed", "Claims"],
     [...buckets].reverse().map(([k, m]) => [when(k),
       usd(m.paid), usd(m.owe), usd(m.billed), m.n.toLocaleString("en-US")]))));
   else {
@@ -286,7 +312,7 @@ function drawCosts() {
   const two = el("div", {class: "ov-cols"});
   const catCard = el("div", {class: "card ov-card"}, costHead("By type of care"), el("p", {class: "hint", text: "Grouped from billing codes on each claim."}),
     aboutWords("Click a row to list those claims."));   // the hint one line, the rest behind its ⓘ (#1301)
-  const provCard = el("div", {class: "card ov-card"}, costHead("Top providers"), el("p", {class: "hint", text: "Ranked by total cost (insurance paid + your share)."}));
+  const provCard = el("div", {class: "card ov-card"}, costHead("Top providers"), el("p", {class: "hint", text: "Ranked by total cost (paid by insurance + your share)."}));
   two.append(catCard, provCard); side.push(two);
   barList(catCard, groupCosts(rows, r => r.cat), k => { costState.cat = costState.cat === k ? "" : k; toClaims(); }, costState.cat);
   barList(provCard, groupCosts(rows, r => r.prov || "(unknown)").slice(0, 10), k => { costState.q = k; toClaims(); });
@@ -294,9 +320,9 @@ function drawCosts() {
   const rx = rows.filter(r => r.kind === "pharmacy");
   if (rx.length) {
     const g = groupCosts(rx, r => r.title.replace(/\s+\d.*$/, ""));
-    const pc = el("div", {class: "card ov-card"}, costHead(`Prescriptions (${rx.length} claims)`));
+    const pc = el("div", {class: "card ov-card"}, costHead(`Prescriptions (${claimsWord(rx.length)})`));
     pc.append(scrollBox({class: "tablewrap", "aria-label": "Prescriptions, by drug"}, stacked(el("table", {class: "data"},   // in the page's scroll (#456)
-      el("thead", {}, el("tr", {}, ["Drug", "Claims", "First", "Last", "Insurance paid", "Your share"].map((h, i) => el("th", {class: i === 1 || i > 3 ? "num" : null, text: h})))),
+      el("thead", {}, el("tr", {}, ["Drug", "Claims", "First", "Last", "Paid by insurance", "Your share"].map((h, i) => el("th", {class: i === 1 || i > 3 ? "num" : null, text: h})))),
       el("tbody", {}, g.map(x => el("tr", {class: "link", onclick: () => { costState.q = x.key; costState.cat = "Pharmacy"; toClaims(); }},
         el("td", {}, el("button", {class: "cell-btn", type: "button", text: x.key})), el("td", {class: "num", text: x.n}), el("td", {text: fmtD(dayTs(x.first))}), el("td", {text: fmtD(dayTs(x.last))}),
         el("td", {class: "num", text: usd(x.paid)}), el("td", {class: "num", text: usd(x.owe)}))))))));
@@ -319,10 +345,10 @@ function drawCosts() {
     ...Object.entries(COST_SHOW_SAID).map(([k, t]) => el("option", {value: k, text: t, selected: k === costShowOf() || null})));
   // with filters on: what they keep, with Reset filters, and the totals for the claims shown (#190, filters.js)
   const on = !!(costState.q || costState.cat || costState.deniedOnly || costState.appealed);
-  const totals = `${on ? "For the claims shown: billed" : `${list.length} claims · billed`} ${usd(sumOf(list, "billed"))} · insurance paid ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
+  const totals = `${on ? "For the claims shown: billed" : `${claimsWord(list.length)} · billed`} ${usd(sumOf(list, "billed"))} · paid by insurance ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
   const claimsInfo = explainTermsButton("costs-claims", "About these words");
   tc.append(costHead("Claims", {tabindex: -1}, claimsInfo), el("div", {class: "toolbar", style: {marginTop: "8px"}}, q, sel, show),
-    filterLine(on ? [`Showing ${list.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} claims`, costState.cat && `type of care: ${costState.cat}`,
+    filterLine(on ? [`Showing ${list.length.toLocaleString("en-US")} of ${claimsWord(rows.length.toLocaleString("en-US"))}`, costState.cat && `type of care: ${costState.cat}`,
       costState.q && `matching “${costState.q.trim()}”`, {denied: "denied only", appealed: "appealed", unappealed: "denied, not appealed"}[costShowOf()]] : [],
       () => { Object.assign(costState, {q: "", cat: "", ...COST_SHOW[""]}); renderCosts(); }, () => $("#costTable input.search")),
     el("p", {class: "hint", text: totals}));
@@ -377,8 +403,8 @@ function oopRows() {
   for (const s of shares) {
     const c = claimOf.get(s.id);
     if (!c || !s.counted) continue;
-    rows.push({type: "claim", d: c.d, who: c.prov || "", group: c.kind === "pharmacy" ? "Pharmacy" : "Medical bills", amount: s.owe, counted: s.counted,
-      src: "claim", hsa: s.hsa || null, claim: c, id: s.id, marked: s.marked, ins: c.ins || ""});
+    rows.push({type: "claim", d: c.d, who: c.prov || "", group: c.kind === "pharmacy" ? "Pharmacy" : "Medical bills", amount: s.counted, counted: s.counted,
+      src: "claim", paid: sharePaid(s), back: s.back ?? s.owe - s.counted, hsa: s.hsa || null, claim: c, id: s.id, marked: s.marked, ins: c.ins || ""});
   }
   // (#1379) what's left of a bill with no claim, as the Summary's Not yet paid counts it (oop.py flows): owed, like a
   // claim's share with no payment, until the payments matched to it add up to it
@@ -395,7 +421,7 @@ function oopOf(rows) {
   return {care, prem, total: sum(care), premiums: sum(prem), paid: sum(care.filter(r => r.type === "pay")), shares: sum(care.filter(r => r.type === "claim")),
     bills: sum(care.filter(r => r.type === "bill"))};
 }
-const srcText = r => r.type === "claim" ? `Your share, per ${r.ins ? r.ins + "'s" : "the"} claim; no payment recorded`
+const srcText = r => r.type === "claim" ? `Your share, per ${r.ins ? r.ins + "'s" : "the"} claim; ${r.paid >= 0.005 ? `${usd2(r.paid)} paid, ${usd2(r.counted)} left` : "no payment recorded"}${r.back >= 0.005 ? `, less ${usd2(r.back)} the insurer took back` : ""}`
   : r.type === "bill" ? (r.paid ? `A bill you typed in; ${usd2(r.paid)} of ${usd2(r.amount)} paid` : "A bill you typed in; no payment recorded")
   : (OOP_SRC[r.src] || OOP_SRC.records) + (r.est ? " (estimated)" : "");
 const oopKey = r => r.type === "claim" ? "c" + r.id : r.type === "bill" ? "b" + r.id : "p" + r.i;
@@ -417,7 +443,15 @@ async function sendMark(body, msg, key) {
     oopFocus(key, true);
     const again = document.querySelector("#oopEdit .oop-msg");
     sayIn(again, "Saved.");
-  } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); }
+  } catch (e) { sayIn(msg, noServer(msg), true); }
+}
+/* how a payment was matched to its claim: by the share, by the amount of the claim's bill, or with others that add up to either */
+function claimHow(r) {
+  const s = ((DATA.oop || {}).claims || []).find(x => x.id === r.claim.id), n = s ? s.by.length - 1 : 0, share = Math.abs((s ? s.paid : r.amount) - r.claim.owe) < 0.005;
+  const hand = n && !share ? ((DATA.oop || {}).payments || []).filter(p => s.by.includes(p.i) && p.match !== "auto").length : 0;
+  if (hand) return `matched by amount, date and provider, beside ${hand} payment${hand === 1 ? "" : "s"} linked by hand`;   // (what they come to is neither's amount)
+  return n > 0 ? `with ${n} other payment${n === 1 ? "" : "s"} to that provider that add up to ${share ? "it" : "its bill"}`
+    : `matched by ${share ? "" : "its bill's "}amount, date and provider`;
 }
 function oopEditor(r) {
   const msg = el("p", {class: "hint oop-msg"});   // shown and said by sayIn (util.js, #209)
@@ -435,17 +469,18 @@ function oopEditor(r) {
       const o = oopRows().find(x => x.type === "pay" && x.i === r.twin);
       if (o) lines.push(`Counted as its own payment. The payment of ${fmtD(dayTs(o.d))} is the same amount to the same payee; if it's this one, say so.`);
     }
-    if (r.claim) lines.push(`Paid the claim “${r.claim.title}” of ${fmtD(dayTs(r.claim.d))} (your share ${usd2(r.claim.owe)}), ${r.match === "auto" ? "matched by amount, date and provider" : "matched by hand"}; that share isn't counted again.`);
+    const left = r.claim && ((DATA.oop || {}).claims || []).find(x => x.id === r.claim.id)?.counted || 0;
+    if (r.claim) lines.push(`Paid ${left >= 0.005 ? "part of " : ""}the claim “${r.claim.title}” of ${fmtD(dayTs(r.claim.d))} (your share ${usd2(r.claim.owe)}), ${r.match === "auto" ? claimHow(r) : "matched by hand"}; ${left >= 0.005 ? `${usd2(left)} of that share is still counted as not yet paid` : "that share isn't counted again"}.`);
     else if (r.bill != null) {   // a bill with no claim, paid by this one, or by it and others (#1193, #1355)
       const b = ((DATA.oop || {}).bills || []).find(x => x.id === r.bill);
       lines.push(b ? `Paid the bill from ${b.provider} of ${fmtD(dayTs(b.service))} (${usd2(b.amount)}), ${b.payments.length > 1 ? `with ${b.payments.length - 1} other payment${b.payments.length > 2 ? "s" : ""} to that provider that add up to it`
         : "matched by provider, amount and date"}; ${b.left >= 0.005 ? `${usd2(b.left)} of it is still counted as not yet paid` : "it's no longer counted as not yet paid"}.` : "Paid a bill.");
     } else if (r.counted) lines.push("Not matched to a claim or a bill.");
-    if (r.hsa) lines.push(`Tagged ${r.hsa}${r.hsaFrom === "account" ? " from what it was paid with" : r.hsaFrom === "typed" ? " when it was typed in" : ""}.`);
+    if (r.hsa) lines.push(`Tagged ${r.hsa}${r.hsaFrom === "account" ? " from what it was paid with" : r.hsaFrom === "typed" ? " when it was typed in" : r.hsaFrom === "claim" ? ", as the claim it paid is" : ""}.`);
   } else if (r.type === "bill") {   // (#1379) a bill with no claim, owed until its payments add up to it
     lines.push(`Where the number came from: the bill you typed in, ${usd2(r.amount)}${r.paid ? `, less ${usd2(r.paid)} paid in the payment${r.bill.payments.length === 1 ? "" : "s"} matched to it` : ""}. It's counted as not yet paid until the payments matched to it add up to it.`,
       "If you paid a different amount, change the bill's amount under Bills.");
-  } else lines.push(`Where the number came from: the claim's patient responsibility${r.ins ? ", as " + r.ins + " reported it" : ""}. It's counted until a payment is matched to the claim.`);
+  } else lines.push(`Where the number came from: the claim's patient responsibility${r.ins ? ", as " + r.ins + " reported it" : ""}. ${r.paid >= 0.005 ? `${usd2(r.paid)} paid, ${usd2(r.counted)} left: the rest is counted until the payments linked to the claim add up to its share.` : "It's counted until a payment is matched to the claim."}${r.back >= 0.005 ? ` ${usd2(r.back)} of the claim's ${usd2(r.claim.owe)} isn't counted: another claim of that day takes it back.` : ""}`);
   for (const l of lines) box.append(el("p", {class: "hint", style: {margin: "2px 0"}, text: l}));
   const btns = el("div", {class: "btns my-2"});
   if (r.receipt != null && byId.get(r.receipt)) btns.append(el("button", {class: "btn", type: "button", text: "Open receipt", onclick: () => openEvent(byId.get(r.receipt))}));
@@ -456,15 +491,14 @@ function oopEditor(r) {
     const target = r.type === "claim" ? {event: r.id} : {payment: r.key};
     const now = r.type === "claim" ? (r.hsa || "auto") : r.hsaFrom === "marked" ? (r.hsa || "none") : "auto";
     const opts = r.type === "claim" ? [["auto", "Not tagged"], ["HSA", "HSA"], ["FSA", "FSA"]]
-      : [["auto", r.hsaFrom === "account" || r.hsaFrom === "typed" ? `As ${r.hsaFrom === "typed" ? "typed in" : "its paid with says"} (${r.hsa})` : "Not tagged"], ["HSA", "HSA"], ["FSA", "FSA"], ["none", "Neither"]];
+      : [["auto", r.hsaFrom === "claim" ? `As its claim is tagged (${r.hsa})` : r.hsaFrom === "account" || r.hsaFrom === "typed" ? `As ${r.hsaFrom === "typed" ? "typed in" : "its paid with says"} (${r.hsa})` : "Not tagged"], ["HSA", "HSA"], ["FSA", "FSA"], ["none", "Neither"]];
     const hsa = el("select", {id: "oopHsaSel"}, ...opts.map(([v, t]) => el("option", {value: v, text: t, selected: v === now || null})));
     const form = el("div", {class: "oop-form needs-server"}, el("label", {for: "oopHsaSel"}, el("span", {text: "Paid with"}), hsa));   // Save and its fields: off offline (offline.js, #449)
     let claim = null;
     if (r.type === "pay") {
-      const near = ((DATA.oop || {}).claims || []).map(s => (DATA.costs || []).find(c => c.id === s.id)).filter(Boolean)
-        .sort((a, b) => Math.abs(dayTs(a.d) - dayTs(r.d)) - Math.abs(dayTs(b.d) - dayTs(r.d))).slice(0, 40);
       // "No claim" only when a person chose it (#1410: any mark, a tag too, read as No claim, and its Save said so)
       const linked = r.claim && r.match !== "auto" ? String(r.claim.id) : r.noClaim ? "" : "-1";
+      const near = claimsNear(((DATA.oop || {}).claims || []).map(s => (DATA.costs || []).find(c => c.id === s.id)).filter(Boolean), r.d, linked);
       claim = el("select", {id: "oopClaimSel"}, el("option", {value: "-1", text: r.match === "auto" ? "Work it out (matched now)" : "Work it out"}),
         el("option", {value: "0", text: "No claim", selected: linked === "" || null}),
         ...near.map(c => el("option", {value: String(c.id), selected: linked === String(c.id) || null,
@@ -507,7 +541,7 @@ function renderPaid(box, claimRows) {
     : ways.length > 2 && w[3] || ways.length > 1 && w[2] || w[0])) + ".";
   // the view's heading, its figures under it in their card (#448); its hint one line, where the amounts came from, and
   // the rest behind its ⓘ: how each amount is counted (#280, #465)
-  const top = [head1, aboutWords({name: "what you paid"}, from(true), "A payment that arrived two ways is counted once, a claim's share only until a payment is matched to it, and a bill with no claim until the payments matched to it add up to it. Click a row below to see where its number came from."),
+  const top = [head1, aboutWords({name: "what you paid"}, from(true), "A payment that arrived two ways is counted once, a claim's share only until a payment is matched to it (what's left of it where a payment you linked pays part), and a bill with no claim until the payments matched to it add up to it. Click a row below to see where its number came from."),
     el("p", {class: "hint", text: from(false)})];
   const tile = statTile, o = oopOf(counted), forCare = o.care.filter(r => r.type === "pay"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const typed = sum(forCare.filter(r => r.src === "typed")), file = sum(forCare.filter(r => OOP_FILES.has(r.src))), imp = sum(forCare.filter(r => r.src === "records"));
@@ -515,17 +549,17 @@ function renderPaid(box, claimRows) {
   const dups = rows.filter(r => r.dup != null).length, matched = pays.filter(r => r.claim).length;
   // the figures (#278): out of pocket and its two parts first (with no claims, the HSA's), the rest under More
   // figures; premiums on a tile of their own, never in out of pocket (#1163)
-  const hsaTile = tile("Paid with an HSA", usd(hsa), "tagged HSA", "oopHsa");
-  const head = [tile("Total out of pocket", usd(o.total), `${n(forCare.length, "payment")} for care${shares.length ? ` + ${n(shares.length, "claim share")}` : ""}${owed.length ? ` + ${n(owed.length, "bill")} not yet paid` : ""}; premiums not included`, "oopTotal"),
-    tile("Paid for care", usd(o.paid), [typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
+  const hsaTile = tile("Paid with an HSA", usd(hsa), "tagged HSA" + tagUnpaid("HSA", costInDates), "oopHsa");
+  const head = [tile("Total out of pocket", usd(o.total), `${usd(o.paid)} paid for care${shares.length || owed.length ? ` + ${usd(o.shares + o.bills)} not yet paid` : ""}; premiums not included`, "oopTotal"),
+    tile("Paid for care", usd(o.paid), [forCare.length && n(forCare.length, "payment"), typed && `${usd(typed)} typed in`, file && `${usd(file)} from a file`, imp && `${usd(imp)} imported`].filter(Boolean).join(" · ") || "none in this period"),
     // (#1379) what's not yet paid, as the Summary counts it: claim shares and bills with no payment recorded
-    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), "claim shares and bills with no payment recorded", "oopOwed") : hsaTile];
+    claims || owed.length ? tile("Not yet paid", usd(o.shares + o.bills), unpaidSub(billsBeyond(costInDates), partsIn(costInDates), partPaid(costInDates)), "oopOwed") : hsaTile];
   const tiles = [];
   if (o.prem.length) tiles.push(tile("Premiums paid", usd(o.premiums), (o.prem.some(r => r.est) ? "includes estimated months; " : "") + "insurance premiums, apart from out of pocket", "oopPrem"));
   if (claims) tiles.push(tile("Payments matched to claims", matched.toLocaleString("en-US"), dups ? `${dups} that arrived twice, counted once` : "by amount, date and provider, or by hand"), hsaTile);
   else if (dups) tiles.push(tile("Counted once", dups.toLocaleString("en-US"), "payments that arrived twice"));
   if (!claims && owed.length) tiles.push(hsaTile);
-  tiles.push(tile("Paid with an FSA", usd(fsa), "tagged FSA", "oopFsa"));
+  tiles.push(tile("Paid with an FSA", usd(fsa), "tagged FSA" + tagUnpaid("FSA", costInDates), "oopFsa"));
   // HSA and FSA by year, under More figures too
   const years = new Map();
   for (const r of counted) if (r.hsa) {
@@ -562,11 +596,12 @@ function renderPaid(box, claimRows) {
       requestAnimationFrame(() => drawPaidCum(svg, claimRows, bills));
     }
   }
-  // breakdowns, then every amount
+  // breakdowns, what was paid and what isn't yet paid apart, then every amount
   const two = el("div", {class: "ov-cols mt-3"});
   const g1 = el("div", {}, el("h4", {class: "sub", text: "What it was for"})), g2 = el("div", {}, el("h4", {class: "sub", text: "Who was paid"}));
-  two.append(g1, g2); card.append(costHead("Every amount paid or owed"), two);
-  const grp = keyFn => { const m = new Map(); for (const r of counted) { const k = keyFn(r), g = m.get(k) || {key: k, n: 0, v: 0}; g.n++; g.v += r.counted; m.set(k, g); } return [...m.values()].sort((a, b) => b.v - a.v); };
+  const g3 = shares.length || owed.length ? el("div", {}, el("h4", {class: "sub", text: "Not yet paid"})) : null;
+  two.append(...present(g1, g2, g3)); card.append(costHead("Every amount paid or owed"), two);
+  const who = r => r.who || "(no payee)", grp = (rs, keyFn) => { const m = new Map(); for (const r of rs) { const k = keyFn(r), g = m.get(k) || {key: k, n: 0, v: 0}; g.n++; g.v += r.counted; m.set(k, g); } return [...m.values()].sort((a, b) => b.v - a.v); };
   // the list scrolled to, focus on its first control, in sight (HSA only, Reset filters or a date), not left on the
   // row above the screen (#462)
   const pick = k => { paidState.q = paidState.q === k ? "" : k; keepFocus(renderCosts); $("#paidTable").scrollIntoView({behavior: smoothly(), block: "nearest"});
@@ -582,14 +617,15 @@ function renderPaid(box, claimRows) {
         el("span", {class: "cost-bar-run"}, el("span", {class: "cost-bar", style: {width: Math.max(0, g.v / max * 100) + "%", background: OTHER}})),
         el("span", {class: "cost-bar-note", text: `${g.n} amount${g.n === 1 ? "" : "s"}`}))));
   };
-  bars(g1, grp(r => r.group)); bars(g2, grp(r => r.who || "(no payee)"));
+  if (!pays.length) for (const g of [g1, g2]) g.append(el("p", {class: "hint", text: "No payment is recorded."}));
+  bars(g1, grp(pays, r => r.group)); bars(g2, grp(pays, who)); if (g3) bars(g3, grp([...shares, ...owed], who));
   // every amount, with where it came from
   const fil = paidState.q;
   const list = rows.filter(r => !fil || r.group === fil || (r.who || "(no payee)") === fil || r.hsa === fil)
     .sort((a, b) => b.d.localeCompare(a.d) || a.type.localeCompare(b.type));
   const tw = el("div", {id: "paidTable", class: "mt-3", tabindex: -1});
   // filtered (HSA only, or a row above picked): what it keeps, with Reset filters, the total for those shown (#190)
-  const kept = fil === "HSA" || fil === "FSA" ? `paid with an ${fil}` : rows.some(r => r.group === fil) ? `for ${fil}` : `paid to ${fil}`;
+  const kept = fil === "HSA" || fil === "FSA" ? `paid with an ${fil}` : rows.some(r => r.group === fil) ? `for ${fil}` : list.every(r => r.type === "pay") ? `paid to ${fil}` : list.some(r => r.type === "pay") ? `paid or owed to ${fil}` : `owed to ${fil}`;
   tw.append(el("div", {class: "toolbar mb-2"},
     el("span", {class: "hint", style: {margin: 0}, text: fil ? `For the amounts shown: ${usd(sum(list))} counted` : `${list.length} amount${list.length === 1 ? "" : "s"} · ${usd(sum(list))} counted`}),
     ...["HSA", "FSA"].filter(t => all.some(r => r.hsa === t)).map(t => el("button", {class: "toggle", type: "button", "aria-pressed": fil === t, text: `${t} only`,   // on/off chips (#193)
@@ -608,7 +644,7 @@ function renderPaid(box, claimRows) {
   // the amounts in the page's own scroll, the first 25, then Show all (#1304), as the claims are: no box that scrolls inside it
   // (#448; none on Costs, app.css, #456)
   tw.append(scrollBox({class: "tablewrap", "aria-label": "Every amount paid or owed"}, stacked(el("table", {class: "data oop"},
-    el("thead", {}, el("tr", {}, ["Date", "Paid to", "For", "Where the number came from", "HSA/FSA", "Amount"].map((h, i) => el("th", {class: i === 5 ? "num" : null, text: h})))),
+    el("thead", {}, el("tr", {}, ["Date", "Paid or owed to", "For", "Where the number came from", "HSA/FSA", "Amount"].map((h, i) => el("th", {class: i === 5 ? "num" : null, text: h})))),
     // a row opens its editor in a row of its own under it (#448: not under the whole list), from anywhere on it by
     // pointer; its date is the button that says whether it's open (#202: a table's row can't be expanded itself)
     el("tbody", {}, list.slice(0, shown).flatMap(r => [el("tr", {class: "link" + (r.dup != null ? " oop-dup" : ""), "data-oop": oopKey(r), onclick: () => toggle(r)},
@@ -661,15 +697,17 @@ async function costSend(path, method, body, msg, then, again = null) {
     then();
     if (j.records) storeRecords(j.records); else storePut("oop", j);   // a bill's file is a document new to the page (#1128)
     return true;
-  } catch (e) { sayIn(msg, "Couldn't reach the server: " + e.message, true); return null; }
+  } catch (e) { sayIn(msg, noServer(msg), true); return null; }
 }
 /* a limit's row (#1305): its name, what's met of it, a strip (chartkit.js ckMeter, in Key labs' place for a lab's), and
    what's left in words; a limit reached said so, in words, not in red. A note (whose claims, or the claims that don't
    say) under the name, as a lab's range is under its */
 const planMeter = (label, got, of, note) => el("div", {class: "ov-row still plan-row"},
   el("span", {class: "n"}, label, note ? el("span", {class: "plan-note", text: note}) : null),
-  el("span", {class: "v", text: `${usd(got)} of ${usd(of)}`}), ckMeter(got, of),
-  el("span", {class: "s", text: of - got >= 0.5 ? `${usd(of - got)} to go` : "Reached"}));
+  el("span", {class: "v", text: gotOf(got, of)}), ckMeter(got, of),
+  el("span", {class: "s", text: toGo(got, of)}));
+const gotOf = (got, of) => `${(of - got >= 0.005 && of - got < 1 ? usd2 : usd)(got)} of ${usd(of)}`;   // its cents where only cents are left
+const toGo = (got, of) => of - got >= 0.005 ? `${(of - got < 1 ? usd2 : usd)(of - got)} to go` : "Reached";
 const UNSAID = "Your claims don't say how much went to the deductible";   // (#1163: only some claims files do)
 const planUnsaid = label => el("div", {class: "ov-row still plan-row"}, el("span", {class: "n", text: label}), el("span", {class: "v", text: "Not said"}),
   el("span", {class: "s plan-unsaid", text: UNSAID}));
@@ -708,8 +746,10 @@ function planForm(p) {   // a plan year typed: new (p null) or changed
       body[k] = a && a.t;
       if (a && a.wrong) { costBad(msg, $("#plan-" + k), a.wrong(name, 3000)); return; }
     }
+    if (p) body.was = p.rev;   // refused when someone saved it since
     costSend(p ? `plans/${p.id}` : "plans", p ? "PUT" : "POST", body, msg, () => { planState.edit = null; summaryState.year = body.start;   // the Summary on it (#1163)
-      requestAnimationFrame(() => { ($(p ? `#plan-${p.id} .plan-change` : "#planAdd") || $("#planCard h3")).focus(); announce("Plan year saved."); }); });
+      requestAnimationFrame(() => { ($(p ? `#plan-${p.id} .plan-change` : "#planAdd") || $("#planCard h3")).focus(); announce("Plan year saved."); }); },
+      p && (() => { planState.edit = (DATA.oop?.plans || []).some(x => x.id === p.id) ? p.id : null; keepFocus(renderCosts); $("#plan-start")?.focus(); }));
   }}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: back}));
   return el("div", {class: "oop-edit", id: "planEdit"}, el("h4", {class: "sub", text: p ? "Change the plan year" : "Add a plan year"}), form, msg);
 }
@@ -730,8 +770,8 @@ function planCard(y) {
     const p = y.plan != null ? byId_.get(y.plan) : null, part = el("div", {id: p ? "plan-" + p.id : null, class: "mt-3"});
     // (#1163) no claim of the year says what went to the deductible: no meter at $0, the claims' silence said instead
     const none = y.claims.length > 0 && y.noSplit === y.claims.length;
-    const split = y.noSplit && !none ? `${y.noSplit} of ${y.claims.length} claims don't say how much went to the deductible` : "";
-    part.append(el("h4", {class: "sub", text: p ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : plans.length ? `${y.start.slice(0, 4)}, outside the plan years typed in` : y.start.slice(0, 4)}));
+    const split = y.noSplit && !none ? `${y.noSplit} of ${y.claims.length} claims ${y.noSplit === 1 ? "doesn't" : "don't"} say how much went to the deductible` : "";
+    part.append(el("h4", {class: "sub", text: p ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : !yearWhole(y) ? `${yearSpans(y)}, outside the plan years typed in` : y.start.slice(0, 4)}));
     if (p) {
       part.append(none ? planUnsaid("Deductible") : planMeter("Deductible", y.towardDeductible, p.deductible, split), planMeter("Out-of-pocket max", y.share, p.oop));
       if (p.familyDeductible != null) part.append(none ? planUnsaid("Family deductible") : planMeter("Family deductible", y.towardDeductible, p.familyDeductible, "this profile's claims only"));
@@ -768,7 +808,27 @@ function summaryYears() {
   const y = ys.find(x => x.start === summaryState.year) || ys.find(x => x.start <= today && x.end >= today) || ys.find(x => x.start <= today) || ys[0] || null;
   return [ys, y];
 }
-const yearName = y => y.plan != null ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : `${y.start.slice(0, 4)}, calendar year`;
+/* a day in the Summary's year: a calendar year has only the days in no plan year typed in (costplan.years) */
+const inYear = (y, d) => d >= y.start && d <= y.end && (y.plan != null || !((DATA.oop || {}).plans || []).some(p => d >= p.start && d <= p.end));
+const costInDates = d => state.preset === "all" || d >= isoDay(state.from) && d <= isoDay(state.to);   // the records bar's period
+/* the spans of a calendar year in no plan year typed in, [[first day, last day]]: the whole year, or what a plan year that
+   starts in another month leaves of it, whose claims and payments are all the year sums */
+function yearLeft(y) {
+  const next = (d, n) => isoDay(dayTs(d) + n * DAY), out = [];
+  let from = y.start;
+  for (const p of ((DATA.oop || {}).plans || []).filter(p => p.end >= y.start && p.start <= y.end).sort((a, b) => a.start.localeCompare(b.start))) {
+    if (p.start > from) out.push([from, next(p.start, -1)]);
+    if (p.end >= y.end) return out;
+    from = next(p.end, 1);
+  }
+  return [...out, [from, y.end]];
+}
+const yearWhole = y => y.plan != null || (s => s.length === 1 && s[0][0] === y.start && s[0][1] === y.end)(yearLeft(y));
+const yearSpans = y => listOf(yearLeft(y).map(([a, b]) => `${fmtD(dayTs(a))} to ${fmtD(dayTs(b))}`));
+/* years whose figures can be put side by side: both whole, so of one length, and neither a day of the other's (a plan
+   year from July beside a calendar year is six of its own months again) */
+const yearsAlike = (a, b) => yearWhole(a) && yearWhole(b) && b.end < a.start && (a.plan != null && b.plan != null || a.start.slice(5) === b.start.slice(5));
+const yearName = y => y.plan != null ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : yearWhole(y) ? `${y.start.slice(0, 4)}, calendar year` : `${yearSpans(y)}, outside the plan years`;
 /* the Summary's year, picked beside the views (#1301: it's the view's own period, not the records bar's) */
 function sumYearPick() {
   const [ys, y] = summaryYears();
@@ -781,7 +841,7 @@ function renderSummary(box) {
   // its head the year it sums (#1301), the words on how behind its ⓘ
   const card = el("div", {class: "card ov-card cost-figs", id: "sumCard"}, costHead(y ? yearName(y) : "The year's figures"),
     aboutWords({name: "the summary"}, "Your insurer's claims and the payments recorded, for one plan or calendar year, picked beside the views.",
-      "Out of pocket is what care cost you: your share of the claims with no payment recorded, and the payments for care, each counted once. Premiums are never in it.",
+      "Out of pocket is what care cost you: your share of the claims with no payment recorded, or what's left of it, and the payments for care, each counted once. Premiums are never in it.",
       "What went to the deductible is only known where your claims say it."));
   if (!y) { card.append(el("p", {class: "hint", text: "No claims or payments yet: they're summed here by plan or calendar year."})); box.append(card, planCard(null)); return; }
   // each figure's months as a sparkline (#1302), the year's to today; and in the line under it the change from the
@@ -789,25 +849,27 @@ function renderSummary(box) {
   // reaches back to its start. Worked out from the rows as the server sums them (costplan.years): the claims' share
   // and what insurance paid, and the payments for care
   const claims = DATA.costs || [], pays = carePays(), today = isoDay(Date.now()), upTo = y.end < today ? y.end : today;
-  const spark = (rows, val) => upTo < y.start ? null : costMonths(rows, y.start.slice(0, 7), upTo.slice(0, 7), val);
+  const left = y.plan != null ? [[y.start, y.end]] : yearLeft(y), last = left.length ? [left.at(-1)[1], upTo].sort()[0] : "";   // only its own days
+  const spark = (rows, val) => !left.length || last < left[0][0] ? null : costMonths(rows.filter(r => inYear(y, r.d || "")), left[0][0].slice(0, 7), last.slice(0, 7), val);
   const [ys] = summaryYears(), prev = ys[ys.indexOf(y) + 1], chg = {};
-  if (prev && upTo >= y.start) {
+  if (prev && upTo >= y.start && yearsAlike(y, prev)) {
     const going = y.end > today, pb = going ? [isoDay(dayTs(prev.start) + dayTs(upTo) - dayTs(y.start)), prev.end].sort()[0] : prev.end;
     const vs = (going ? "the same point in " : "") + (prev.plan != null ? "the plan year before" : prev.start.slice(0, 4));
     const one = (rows, val) => reachesBack(rows, prev.start) ? costChg(sumIn(rows, y.start, upTo, val), sumIn(rows, prev.start, pb, val), vs) : null;
     Object.assign(chg, {owe: one(claims, r => r.owe), paid: one(claims, r => r.paid), pay: one(pays, r => r.counted)});
   }
-  card.append(el("p", {class: "hint", text: `Claims and payments in the ${y.plan != null ? "plan" : "calendar"} year.`}),
+  card.append(el("p", {class: "hint", text: yearWhole(y) ? `Claims and payments in the ${y.plan != null ? "plan" : "calendar"} year.`
+    : `Claims and payments of ${y.start.slice(0, 4)} in no plan year typed in.`}),
     fourFigures([statTile("Your share of claims", usd(y.share), chg.owe || `from ${n(y.claimCount, "claim")}`, "sumShare", spark(claims, r => r.owe)),
       statTile("You paid for care", usd(y.paid), chg.pay || "payments recorded; premiums not included", "sumPaid", spark(pays, r => r.counted)),
-      statTile("Not yet paid", usd(y.notPaid), "claim shares and bills with no payment recorded", "sumOwed"),   // no months of its own (#1302)
-      statTile("Insurance paid", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
-  { const apl = aplSumLine(DATA.appeals, DATA.costs, y, DATA.oop?.bills); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
+      statTile("Not yet paid", usd(y.notPaid), unpaidSub(billsBeyond(d => inYear(y, d)), partsIn(d => inYear(y, d)), partPaid(d => inYear(y, d))), "sumOwed"),   // no months of its own (#1302)
+      statTile("Paid by insurance", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
+  { const apl = aplSumLine(DATA.appeals, claims.filter(r => inYear(y, r.d || "")), y, (DATA.oop?.bills || []).filter(b => inYear(y, b.service || ""))); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
   // the plan meters next, on a phone's first screen; then premiums, the HSA and the FSA, each a line of its own
   // (#1304) in two columns the year's figures and the plan meters in the main one, premiums, HSA and FSA beside them
   costGrid(box, [card, planCard(y)], el("div", {class: "card ov-card", id: "sumMore"}, costHead("Premiums, HSA and FSA"),
     el("div", {class: "sum-lines", id: "sumLines"}, ...[["Premiums paid", y.premiums, "insurance premiums, apart from out of pocket"],
-      ["Paid with an HSA", y.hsa, "tagged HSA"], ["Paid with an FSA", y.fsa, "tagged FSA"]].map(([l, v, s]) =>
+      ["Paid with an HSA", y.hsa, "tagged HSA" + tagUnpaid("HSA", d => inYear(y, d))], ["Paid with an FSA", y.fsa, "tagged FSA" + tagUnpaid("FSA", d => inYear(y, d))]].map(([l, v, s]) =>
       el("div", {class: "ov-row still"}, el("span", {class: "n", text: l}), el("span", {class: "v", text: usd(v)}), el("span", {class: "s", text: s}))))));
 }
 /* four figures (#1163): in a row where a quarter is wide enough, else two by two, else one under another (.stats.four) */
@@ -837,7 +899,7 @@ const billFacts = b => b.claim == null ? (b.none ? "No claim for this bill yet, 
 async function billFile(file, service, provider) {   // the bill's file, saved as a document typed in: its import's id
   const pid = PROFILE.id, call = async (path, opts) => {
     const r = await api(`profiles/${pid}/${path}`, opts), j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`);
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : noAnswer(r));
     return j;
   };
   const up = (await call("uploads", {method: "POST"})).id;
@@ -848,21 +910,32 @@ async function billFile(file, service, provider) {   // the bill's file, saved a
       items: [{kind: "document", date: service, title: `Bill: ${provider}`, upload: String(up), file: file.name}]})})).import_id;
   } catch (e) { api(`profiles/${pid}/uploads/${up}`, {method: "DELETE"}).catch(() => {}); throw e; }
 }
+/* the claims a menu offers: the 40 nearest a day (today without one), and the one chosen already, however far from it */
+function claimsNear(list, day, chosen) {
+  const at = dayTs(day || isoDay(Date.now())), far = c => Math.abs(dayTs(c.d) - at);
+  return [...list].sort((a, b) => far(a) - far(b)).filter((c, i) => i < 40 || String(c.id) === chosen);
+}
 function billForm(b) {   // a bill typed: new (b null) or changed
   const msg = el("p", {class: "hint", id: "billMsg"}), id = f => "bill-" + f;
   const f = (k, label, v, type = "text", more = {}) => el("label", {for: id(k)}, el("span", {text: label}),
     el("input", {id: id(k), type, autocomplete: "off", value: v == null ? "" : String(v), ...more}));
-  const near = (DATA.costs || []).filter(c => c.id != null && byId.get(c.id)).sort((x, y) => Math.abs(dayTs(x.d) - dayTs(b?.service || isoDay(Date.now())))
-    - Math.abs(dayTs(y.d) - dayTs(b?.service || isoDay(Date.now())))).slice(0, 40);
   const chosen = b && b.match === "marked" ? String(b.claim) : b && b.none ? "0" : "-1";
-  const claim = el("select", {id: id("claim")}, el("option", {value: "-1", text: b && b.match === "auto" ? "Work it out (matched now)" : "Work it out"}),
-    el("option", {value: "0", text: "No claim yet", selected: chosen === "0" || null}),
-    ...near.map(c => el("option", {value: String(c.id), selected: chosen === String(c.id) || null,
-      text: `${fmtD(dayTs(c.d))} · ${c.prov || c.title} · billed ${usd2(c.billed)} · your share ${usd2(c.owe)}`})));
+  const offered = (day, now) => [el("option", {value: "-1", text: b && b.match === "auto" ? "Work it out (matched now)" : "Work it out"}),
+    el("option", {value: "0", text: "No claim yet", selected: now === "0" || null}),
+    ...claimsNear((DATA.costs || []).filter(c => c.id != null && byId.get(c.id)), day, now).map(c => el("option", {value: String(c.id), selected: now === String(c.id) || null,
+      text: `${fmtD(dayTs(c.d))} · ${c.prov || c.title} · billed ${usd2(c.billed)} · your share ${usd2(c.owe)}`}))];
+  const claim = el("select", {id: id("claim")}, ...offered(b?.service, chosen));
+  const file = el("input", {id: id("file"), type: "file", accept: ".pdf,.png,.jpg,.jpeg", "aria-labelledby": `${id("file-cap")} ${id("file-b")}`}),
+    picked = el("span", {class: "bill-file-name", "aria-live": "polite"});
+  file.addEventListener("change", () => { picked.textContent = file.files[0]?.name || ""; });
   const form = el("div", {class: "oop-form needs-server"}, f("service", "Date of service", b?.service, "date"), f("provider", "Provider", b?.provider, "text", {size: 24}),
     f("amount", "Amount billed", b?.amount, "text", {inputmode: "decimal", size: 9}), f("due", "Due (optional)", b?.due, "date"),
     el("label", {for: id("claim")}, el("span", {text: "Its claim"}), claim),
-    f("file", b?.file != null ? "Replace its file (optional)" : "The bill's file (optional)", null, "file", {accept: ".pdf,.png,.jpg,.jpeg"}));
+    // its file: the app's own picker (.btn.pick), named by what it's for and the button, the file chosen beside it
+    el("div", {class: "bill-file"}, el("span", {id: id("file-cap"), text: b?.file != null ? "Replace its file (optional)" : "The bill's file (optional)"}),
+      el("div", {}, el("label", {class: "btn pick", id: id("file-b")}, "Choose a file…", file), picked)));
+  // the claims offered are those around the date of service typed; the one picked stays
+  form.querySelector("#bill-service").addEventListener("change", e => claim.replaceChildren(...offered(e.target.value, claim.value)));
   const drop = b?.file != null ? el("label", {class: "toggle"}, el("input", {type: "checkbox", id: id("drop")}), "Remove its file") : null;
   if (drop) form.append(drop);
   const back = () => { billState.edit = null; billState.first = false; keepFocus(renderCosts);   // from the empty page: back to it
@@ -906,7 +979,7 @@ function billForm(b) {   // a bill typed: new (b null) or changed
   return el("div", {class: "oop-edit", id: "billEdit"}, el("h4", {class: "sub", text: b ? "Change the bill" : "Add a bill"}), form, msg);
 }
 function billCard() {
-  const all = (DATA.oop || {}).bills || [], list = state.preset === "all" ? all : all.filter(b => b.service >= isoDay(state.from) && b.service <= isoDay(state.to));
+  const all = (DATA.oop || {}).bills || [], list = all.filter(b => costInDates(b.service));
   if (!all.length && !canEdit()) return null;
   const card = el("div", {class: "card ov-card", id: "billCard"}, costHead("Bills", {tabindex: -1},
     canEdit() ? el("button", {class: "btn needs-server", type: "button", id: "billAdd", "aria-expanded": billState.edit === "new", text: "Add a bill",
@@ -1096,7 +1169,7 @@ function barList(card, groups, onPick, active) {
     const w1 = g.paid / max * 100, w2 = g.owe / max * 100;
     card.append(el("div", {class: "ov-row", ...pressable(() => onPick(g.key)),   // picked, as What you paid's (#456)
       "aria-pressed": active === undefined ? null : active === g.key,   // a type of care picked filters the claims (#202)
-      "data-tip": `${g.key}: ${g.n} claims · billed ${usd(g.billed)} · insurance paid ${usd(g.paid)} · your share ${usd(g.owe)}`},
+      "data-tip": `${g.key}: ${claimsWord(g.n)} · billed ${usd(g.billed)} · paid by insurance ${usd(g.paid)} · your share ${usd(g.owe)}`},
       el("span", {class: "n", text: g.key}),
       el("span", {class: "v", text: usd(g.paid + g.owe)}),
       // the bars across the row, on one scale for every row, and the note whole under them (#481: beside them, the
@@ -1152,8 +1225,8 @@ function drawCostBars(svg, rows, by = "month") {
     ckCrossAt(cross, mid(i));
     const m = months.get(keys[i]), rows = [el("div", {class: "v", text: say(i)}),
       el("div", {class: "s"}, el("span", {class: "k", style: {background: "var(--measure)"}}), `Your share ${usd(m.owe)}`),
-      el("div", {class: "s"}, el("span", {class: "k", style: {background: OTHER}}), `Insurance paid ${usd(m.paid)}`),
-      el("div", {class: "s", text: `${m.n} claims · billed ${usd(m.billed)}`}),
+      el("div", {class: "s"}, el("span", {class: "k", style: {background: OTHER}}), `Paid by insurance ${usd(m.paid)}`),
+      el("div", {class: "s", text: `${claimsWord(m.n)} · billed ${usd(m.billed)}`}),
       ...ms.filter(([t]) => t >= ts[i] && t < ts[i + 1]).map(([t, n]) => el("div", {class: "s", text: `${n}, ${fmtD(t)}`}))];   // a milestone in it, named
     ckTip(svg, mid(i), rows);
     return tipWords(rows);

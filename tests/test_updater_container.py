@@ -30,6 +30,10 @@ class AppImage(unittest.TestCase):
         self.assertRegex(s, r"(?m)^COPY LICENSE LICENSE-EXCEPTION\.md docker/licenses/ /app/licenses/$")
         with open(os.path.join(ROOT, "docker", "licenses", "tesseract-LICENSE.txt"), encoding="utf-8") as f:
             self.assertIn("Apache License", f.read())
+        with open(os.path.join(ROOT, "docker", "licenses", "leptonica-LICENSE.txt"), encoding="utf-8") as f:
+            text = f.read()
+        for words in ("Leptonica.  All rights reserved.", "Redistributions in binary form must reproduce the above", 'PROVIDED BY THE COPYRIGHT HOLDERS'):
+            self.assertIn(words, text)
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
             part = f.read().split("\n## License\n", 1)[1]
         for name in ("Tesseract", "Leptonica", "tessdata_fast", "SecLists"):
@@ -1361,6 +1365,25 @@ class Compose(Runs):
         self.assertEqual([a[i + 1] for i, x in enumerate(a) if x == "-f"],
                          [os.path.join(self.scratch, f"candidate-{RUN[:8]}.yaml"), override])
 
+
+
+class Stack(unittest.TestCase):
+    def test_a_file_nested_too_deeply_is_left_unread_on_a_thread(self):
+        """Its threads have a stack of its own choosing (as the app's, server/__init__.py), whatever the system gives."""
+        d = tempfile.mkdtemp(prefix="sanguity-mailbox-")
+        self.addCleanup(shutil.rmtree, d, True)
+        code = ("import importlib.util, sys, threading\n"
+                "threading.stack_size(1 << 20)\n"
+                "spec = importlib.util.spec_from_file_location('u', sys.argv[1])\n"
+                "u = importlib.util.module_from_spec(spec); spec.loader.exec_module(u)\n"
+                "u.MAILBOX = sys.argv[2]\n"
+                "open(sys.argv[2] + '/' + u.STATUS, 'w').write('[' * u.MOST)\n"
+                "t = threading.Thread(target=lambda: print(u.read(u.STATUS), threading.stack_size() >> 20, flush=True))\n"
+                "t.start(); t.join()")
+        r = subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "docker", "updater.py"), d], capture_output=True, text=True,
+                           timeout=60, env={**os.environ, "PUID": str(os.getuid()), "PGID": str(os.getgid())})
+        self.assertEqual((r.returncode, r.stdout.splitlines()[-1:]), (0, ["None 4"]), r.stdout + r.stderr[-800:])
+        self.assertIn("not JSON", r.stdout + r.stderr)
 
 
 class Ticker(unittest.TestCase):

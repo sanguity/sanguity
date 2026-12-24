@@ -3,7 +3,7 @@ stay, or merge two events into one. Stored in the edits table (schema version 15
 records each time they are put together (records._assemble calls apply()).
 
 An edit belongs to the profile, never to an import: undoing or replacing an import, or a rebuild of the setup
-build, leaves it in place. It finds its event again by the event's key, never by its id (a re-import gives every
+build, leaves it in place (but for one an uploaded export brought, undone with it: brought.py). It finds its event again by the event's key, never by its id (a re-import gives every
 event a new id):
 
   - an importer's source key ("fhir:Observation/abc", see docs/importers.md, "Source keys"), when the event has one;
@@ -30,11 +30,12 @@ How each action changes the records:
             results stay in Labs, charts, share links and summaries, on no lab day (crossmatch.unlisted), and the
             drawer's Hide says so
   rename    a new title
-  date      a new start time; an end moves with it, so the event lasts as long as before
+  date      a new start time; an end moves with it, so the event lasts as long as before. A lab day's or a lab event's
+            moves its own results with it, whatever is hidden (drawdates.py)
   not_stay  a "stay" becomes a "visit" with no end (so it no longer shades the charts as a hospital stay); its detail
             reads as a visit's
   kind      the event moves to another category (#237): only between the kinds in MOVABLE, whose details are
-            free-form; its detail stays as it is
+            free-form; its detail stays as it is, but for encounters.tidy()'s note that it wasn't a visit
   merge     two events become one. The first (the target) keeps everything it has: kind, title, time, its own detail.
             The second's detail fills in only the fields the first lacks, as its Costs row does the first's (one
             row, counted once, #924; the second's becomes the first's where it has none), its place in a lab day
@@ -46,7 +47,9 @@ How each action changes the records:
             the series their rows' results are in, records._row_series), so its lab day's badge counts their results
             (util-app.js labDraws); it's listed by its own lab day alone, and a lab day left listing nothing goes. Then
             the second is left out. Only kinds that can be one (#1023, mergeable()): a lab day with a lab day, a lab
-            event with a lab event, never either with another kind; one made before that isn't applied.
+            event with a lab event, never either with another kind; one made before that isn't applied. Two that would take
+            a document out of Documents (loses_file()) aren't merged, but for two copies of one file; one made before that
+            stays, its entry saying so ("hides")
 
 Edits apply in the order they were made, merges last, so a merged event's own corrections are made first. One edit
 may match several events (two keyless events with the same kind, minute and title): it applies to each, except a
@@ -60,16 +63,18 @@ from that source with that kind and title as the page shows them, now and in lat
 own. A source is an import's origin and format ("connection:3|fhir", "upload|epic-mychart"): the same portal synced
 again, or the next export uploaded, is the same source.
 """
-import hashlib, json, os, re, secrets
+import functools, hashlib, json, os, re, secrets, zoneinfo
 from datetime import date, datetime, timedelta
 
-from . import config, crypto, db as dbm, security as sec
+from . import config, crypto, db as dbm, encounters, kinds as field_kinds, security as sec
 from .importers import common
 
 ACTIONS = ("hide", "rename", "date", "not_stay", "merge", "kind", "result_day")
 EDITED_DAY = "editedDay"   # sparse map on a series: {str(idx) / "t"+str(idx): {"id", "was", "t"}} for result_day edits (was, t: its day and time as imported)
+ON_DRAW = "onDraw"   # and one of the lab day each result is on, by its index as above, where a fixed date put two on one day; 0: hidden (drawdates.py)
 DAYS_MOST, MINS_MOST = 4_000_000, 24 * 60   # how far a result_day edit may move a result, in days and the minutes of a clock change
 SYNTH_BASE = 1_000_000_000   # synthetic split-out labitem/labday ids (disjoint from real ids, journal <0, cycle 5e8, watch >2e9)
+KEPT = ("was", "by", "tz", "only", "first")   # of an edit's value, what its entry in the records says apart or not at all
 UNLISTED = "_unlisted"   # (#950) apply()'s lab events hidden, for records._assemble to pop (never served)
 FILES = "_fileRecords"   # the records holding a file as imported, in id order, [(event, file's address)], when one of
                          # them is hidden or merged away: a document's catalogue stays its first's (doccat.annotate, which pops it)
@@ -251,6 +256,28 @@ def mergeable(a, b):
     return a == b if a in LAB_KINDS or b in LAB_KINDS else True
 
 
+def loses_file(db, pid, a, b, work_out=False):
+    """Whether an event with details a, one with details b merged into it, would no longer show the file b holds: it has
+    another of its own, not the same bytes (documents.sha; work_out: worked out and kept for those that have none yet), or
+    details of another type (a visit's), which show none."""
+    if not (isinstance(b, dict) and b.get("type") == "file" and b.get("url")):
+        return False
+    a = a if isinstance(a, dict) else {}
+    if (a.get("type") or "file") != "file":
+        return True
+    if not a.get("url") or a["url"] == b["url"]:
+        return False
+    from . import doc_sha, documents
+    shas = []
+    for m in (documents.DOC_URL.search(str(x["url"])) for x in (a, b)):
+        r = m and db.execute("SELECT sha, path FROM documents WHERE id=? AND profile_id=?", (m.group(1), pid)).fetchone()
+        sha = r and r["sha"]
+        if r and work_out and sha is None and (sha := doc_sha.of_file(db, crypto.dec(r["path"]))):
+            db.execute("UPDATE documents SET sha=? WHERE id=? AND sha IS NULL", (sha, m.group(1)))   # (or the merge says it hides one)
+        shas.append(sha)
+    return not shas[0] or shas[0] != shas[1]
+
+
 def target_hash(key):
     """A keyed hash of an event's key, so the table can be searched by it without holding the key in the clear."""
     return sec.pepper_mac(b"sanguity edit target\x00" + key.encode("utf-8")).hex()[:32]
@@ -267,7 +294,7 @@ def _dec(text):
 
 
 def _rows(db, pid):
-    return db.execute("""SELECT e.id, e.target_key, e.action, e.other_key, e.value, e.at, u.username
+    return db.execute("""SELECT e.id, e.target_key, e.action, e.other_key, e.value, e.at, e.created_by, u.username
                          FROM edits e LEFT JOIN users u ON u.id = e.created_by
                          WHERE e.profile_id=? ORDER BY e.id""", (pid,)).fetchall()
 
@@ -304,6 +331,17 @@ def _moved(e, t):
         e["end"] = end
 
 
+def _zone(r, value, zone_of):
+    """The time zone a lab day's or lab event's date was typed in: the one kept with it, else of the person who typed it
+    (zone_of: their id -> it); None: the server's."""
+    if isinstance(name := value.get("tz"), str):
+        try:
+            return zoneinfo.ZoneInfo(name)
+        except (KeyError, ValueError, OSError):   # (an export's: a name this system doesn't have, or none)
+            pass
+    return zone_of(r["created_by"])
+
+
 def _was(e):
     return {"k": e.get("k"), "t": e.get("t"), "title": e.get("title")}
 
@@ -313,11 +351,36 @@ def source_of(imp):
     return f"{imp.get('origin') or ''}|{imp.get('format') or ''}"
 
 
-def _apply_result_days(rd_rows, events, details, labs, days):
+def _pick_rows(candidates, s, p, details, ev_by_id):
+    """Of the drawer rows [(labitem id, row index)] that may show point p of series s, those that do, where its unit or
+    its time tells them apart."""
+    if len(candidates) <= 1:
+        return candidates
+    # Disambiguate same-name same-value rows with different units (e.g. unitless vs "pts")
+    want_u = common.unit_key(s.get("unit"))
+    by_u = [(eid, ridx) for eid, ridx in candidates
+            if isinstance(r := (details.get(str(eid)) or {}).get("rows", [None])[ridx], list)
+            and common.unit_key(r[2] if len(r) > 2 else "") == want_u]
+    if by_u:
+        candidates = by_u
+    if len(candidates) <= 1:
+        return candidates
+    # Disambiguate duplicate-value draws on the same day at different times using labitem timestamp
+    pt_t = str(p[0] or "")
+    for width in (len(pt_t), 16):
+        if width >= 16:
+            by_t = [(eid, ridx) for eid, ridx in candidates
+                    if str(ev_by_id.get(eid, {}).get("t") or "")[:width] == pt_t[:width]]
+            if by_t:
+                return by_t
+    return candidates
+
+
+def _apply_result_days(rd_rows, events, details, labs, days, split):
     """Apply result_day edits to labs, events and details before normal event edits, merges, crossmatch and lab days.
     Moves each matching point by its edit's days (shifted: its time of day kept) and moves its drawer row into a labitem/lab day
     on the target day (updating in place when all rows of a labitem/lab day move together, splitting otherwise).
-    Returns (listed_entries, changed_any_event_time)."""
+    split: filled with {a labitem made here: the one its rows were in}. Returns (listed_entries, changed_any_event_time)."""
     from . import crossmatch
     rd_map = {}   # original point_key -> (row, value)
     bad = []
@@ -445,31 +508,9 @@ def _apply_result_days(rd_rows, events, details, labs, days):
             return f"{n} result{'s' if n != 1 else ''}"
         return sub
 
-    def _pick_rows(candidates, s, orig_p):
-        if len(candidates) <= 1:
-            return candidates
-        # Disambiguate same-name same-value rows with different units (e.g. unitless vs "pts")
-        want_u = common.unit_key(s.get("unit"))
-        by_u = [(eid, ridx) for eid, ridx in candidates
-                if isinstance(r := (details.get(str(eid)) or {}).get("rows", [None])[ridx], list)
-                and common.unit_key(r[2] if len(r) > 2 else "") == want_u]
-        if by_u:
-            candidates = by_u
-        if len(candidates) <= 1:
-            return candidates
-        # Disambiguate duplicate-value draws on the same day at different times using labitem timestamp
-        pt_t = str(orig_p[0] or "")
-        for width in (len(pt_t), 16):
-            if width >= 16:
-                by_t = [(eid, ridx) for eid, ridx in candidates
-                        if str(ev_by_id.get(eid, {}).get("t") or "")[:width] == pt_t[:width]]
-                if by_t:
-                    return by_t
-        return candidates
-
     row_moves = {}   # labitem_id -> {row_idx: (to, edit_id)}
     for s, orig_p, to, edit_id in point_moves:
-        for eid, ridx in _pick_rows(crossmatch._at(lab_rows, s, orig_p), s, orig_p):
+        for eid, ridx in _pick_rows(crossmatch._at(lab_rows, s, orig_p), s, orig_p, details, ev_by_id):
             row_moves.setdefault(eid, {})[ridx] = (to, edit_id)
 
     moved_items = {}   # labitem_id -> (imp, orig_day, to, [edit_ids])
@@ -550,6 +591,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
                 events.append(new_e)
                 ev_by_id[nid] = new_e
                 details[str(nid)] = new_d
+                split[nid] = eid
                 new_items.append((nid, e.get("imp"), parent.get(eid), new_day, new_e["t"], ed_ids))
                 any_moved = True
 
@@ -644,6 +686,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
         for ed in ed_ids:
             edit_events[ed].extend([target_ld["id"], nid])
 
+    emptied_days = {i for i in emptied_days if not details[str(i)]["ids"]}   # (one a result moved or kept there is in stays)
     if emptied_days:
         events[:] = [e for e in events if e["id"] not in emptied_days]
         for ld_id in emptied_days:
@@ -664,7 +707,7 @@ def _apply_result_days(rd_rows, events, details, labs, days):
 
 
 def _rd_entry(r, value, hits, found):
-    v = {k: x for k, x in (value or {}).items() if k not in ("was", "by")}
+    v = {k: x for k, x in (value or {}).items() if k not in KEPT}
     return {"id": r["id"], "action": r["action"], "found": found, "ids": hits, "value": v,
             "was": (value or {}).get("was"), "by": r["username"] or (value or {}).get("by"), "at": r["at"]}
 
@@ -673,8 +716,8 @@ def apply(db, pid, data, rows=None):
     """Apply the profile's edits to its assembled records (the page's shape, see records.py) and list them under
     data["edits"]: [{id, action, found, ids (events it changed), value, was, by, at}]. Returns data, unchanged (no
     "edits" either) when the profile has none, so records nobody corrected are served exactly as imported. rows: the
-    edits to apply, as _rows gives them, for who has them already (phone_review.py): a merge then says which event went
-    into the first too ("other_id")."""
+    edits to apply, as _rows gives them: those there'd be, with an export's not saved yet (corrected_here.py), or those someone
+    has already (phone_review.py); a merge then says which event went into the first too ("other_id")."""
     given = rows is not None
     rows = rows if given else _rows(db, pid)
     listed = []
@@ -688,12 +731,16 @@ def apply(db, pid, data, rows=None):
     files = [(e, d["url"]) for e in sorted(events, key=lambda e: e["id"])   # (before a merge gives one the other's file)
              if isinstance(d := details.get(str(e["id"])), dict) and d.get("type") == "file" and isinstance(d.get("url"), str)]
     hidden, folded, moved = set(), {}, False   # folded: id of a merged-in event -> the id it went into
+    hid_by = {}   # id of an event hidden by its own edit -> (that edit's id, its "only")
     days = set()   # the lab days whose lists change: one merged into, or listing an event hidden or merged in (#889)
 
     rd_rows = [(r, v if isinstance(v := _dec(r["value"]), dict) else {}) for r in rows if r["action"] == "result_day"]
     event_rows = [r for r in rows if r["action"] != "result_day"]
+    from . import drawdates
+    imported = None   # what drawdates.Draws goes by from before a row moved anything
     if rd_rows:
-        rd_listed, rd_moved = _apply_result_days(rd_rows, events, details, labs, days)
+        imported = drawdates.imported(events, details, {r["id"]: v["first"] for r, v in rd_rows if isinstance(v.get("first"), int)})
+        rd_listed, rd_moved = _apply_result_days(rd_rows, events, details, labs, days, imported[2])
         listed.extend(rd_listed)
         moved = moved or rd_moved
 
@@ -703,18 +750,50 @@ def apply(db, pid, data, rows=None):
             index.setdefault(k, []).append(e)
 
     def entry(r, value, hits, found):
-        v = {k: x for k, x in (value or {}).items() if k not in ("was", "by")}
+        v = {k: x for k, x in (value or {}).items() if k not in KEPT}
         return {"id": r["id"], "action": r["action"], "found": found, "ids": [e["id"] for e in hits], "value": v,
                 "was": (value or {}).get("was") or (_was(hits[0]) if hits else None),
                 "by": r["username"] or (value or {}).get("by"), "at": r["at"]}   # by: an export's, by name (#589)
 
-    def found(key, held):   # the events an edit finds: by its key and, of those sharing it, the one holding what it held (#937)
-        out = [e for e in index.get(key, []) if e["id"] not in hidden and e["id"] not in folded]
-        if held is None:
-            return out
-        return [e for e in out if held & holds(e.get("k"), details.get(str(e["id"])), lambda i: details.get(str(i)))]
+    def found(key, held, gone=None):   # the events an edit finds: by its key and, of those sharing it, the one holding what it held (#937)
+        gone = hidden | set(folded) if gone is None else gone
+        return [e for e in index.get(key, []) if e["id"] not in gone and (held is None or held & (
+            held_as[e["id"]] if e["id"] in held_as else holds(e.get("k"), details.get(str(e["id"])), lambda i: details.get(str(i)))))]
+
+    def to_kind(e, k):
+        e["k"] = k
+        d = details.get(str(e["id"]))
+        if k != encounters.CONTACT and isinstance(d, dict) and d.get("note") == encounters.VISIT_NOTE:
+            details[str(e["id"])] = {x: v for x, v in d.items() if x != "note"}
 
     kind_set, rules = set(), []   # kind_set: events moved on their own, which a rule leaves alone
+
+    # (drawdates.py) the dates of lab days and lab events: applied first, whatever is hidden or merged
+    dates, draws, held_as = [], None, {}   # held_as: what each lab day and lab event held before
+    for r in [r for r in event_rows if r["action"] == "date"]:
+        value = _dec(r["value"])
+        value = value if isinstance(value, dict) else {}
+        hits = [e for e in found(crypto.dec(r["target_key"]), _held(value)) if e.get("k") in LAB_KINDS]
+        if hits:
+            dates.append((r, value, hits))
+    if dates:
+        from . import crossmatch, summary
+        zone_of = functools.lru_cache(None)(lambda uid: summary.time_zone(db, uid))
+        event_rows = [r for r in event_rows if all(r is not x[0] for x in dates)]
+        held_as = {e["id"]: holds(e["k"], details.get(str(e["id"])), lambda i: details.get(str(i))) for e in events if e.get("k") in LAB_KINDS}
+        joins = {}   # the lab days and lab events merged, as folded has them once what's hidden is left out
+        for r in (r for r in event_rows if r["action"] == "merge"):
+            try:
+                value = _dec(r["value"]) or {}
+                a, b = found(crypto.dec(r["target_key"]), _held(value), joins), found(crypto.dec(r["other_key"] or ""), _held(value, "other_holds"), joins)
+            except (TypeError, ValueError, KeyError, AttributeError):   # (listed as not applied below)
+                continue
+            if a and b and a[0] is not b[0] and a[0].get("k") in LAB_KINDS and mergeable(a[0]["k"], b[0].get("k")):
+                joins[b[0]["id"]] = a[0]["id"]
+        draws = drawdates.Draws([(r["id"], value.get("t"), _zone(r, value, zone_of), [e["id"] for e in hits]) for r, value, hits in dates],
+                                joins, events, details, labs, imported)
+        made, changed, applied = draws.place(details)
+        events, days, moved = [*events, *made], days | changed, True
 
     def one(r, value):   # an edit applied; one that fails on what it finds is listed as not applied (#1190)
         nonlocal moved
@@ -726,14 +805,16 @@ def apply(db, pid, data, rows=None):
                 listed.append(entry(r, value, hits[:1], False))   # (#1023) one of kinds that can't be one: not applied
                 return
             first, second = hits[0], others[0]
+            hides = loses_file(db, pid, details.get(str(first["id"])), details.get(str(second["id"])))
             _merge(first, second, details)
             days.add(str(first["id"]))
             folded[second["id"]] = first["id"]
-            listed.append({**entry(r, value, [first], True), "ids": [first["id"]], "other": _was(second),
+            listed.append({**entry(r, value, [first], True), "ids": [first["id"]], "other": _was(second), **({"hides": True} if hides else {}),
                            **({"other_id": second["id"]} if given else {})})
             return
         for e in hits:
             if a == "hide":
+                hid_by[e["id"]] = (r["id"], bool(value.get("only")))
                 hidden.add(e["id"])
             elif a == "rename" and value.get("title"):
                 e["title"] = value["title"]
@@ -741,7 +822,7 @@ def apply(db, pid, data, rows=None):
                 _moved(e, value["t"])
                 moved = True
             elif a == "kind" and e.get("k") in MOVABLE and value.get("k") in MOVABLE:
-                e["k"] = value["k"]
+                to_kind(e, value["k"])
                 kind_set.add(e["id"])
             elif a == "not_stay" and e.get("k") == "stay":
                 e["k"] = "visit"
@@ -774,7 +855,7 @@ def apply(db, pid, data, rows=None):
         hits = [e for e in (alike.get((source, title), ()) if source is None or isinstance(source, str) else ())
                 if e.get("k") == value.get("from") and value.get("k") in MOVABLE]
         for e in hits:
-            e["k"] = value["k"]
+            to_kind(e, value["k"])
         listed.append({**entry(r, value, hits, bool(hits)), "was": {"k": value.get("from"), "title": value.get("title")}})
 
     # (#950) a lab day hidden hides the lab events it lists, and one all of whose lab events are hidden goes with them;
@@ -783,7 +864,10 @@ def apply(db, pid, data, rows=None):
     for e in events:
         ids = (details.get(str(e["id"])) or {}).get("ids") if e.get("k") == "lab" else None
         if isinstance(ids, list) and e["id"] in hidden:
-            hidden.update(i for i in ids if kinds.get(i) == "labitem")
+            with_it = [i for i in ids if kinds.get(i) == "labitem"] + (draws.hidden_with(e["id"], *hid_by[e["id"]]) if draws else [])
+            hidden.update(with_it)
+            for i in with_it:
+                hid_by.setdefault(i, hid_by[e["id"]])
     for e in events:
         ids = (details.get(str(e["id"])) or {}).get("ids") if e.get("k") == "lab" else None
         if isinstance(ids, list) and ids and all(i in hidden for i in ids):
@@ -830,6 +914,19 @@ def apply(db, pid, data, rows=None):
         gone |= emptied
         events = [e for e in events if e["id"] not in gone]
         costs = _fold_costs([c for c in costs if not (isinstance(c, dict) and c.get("id") in hidden)], folded)
+    if draws:
+        into = {}
+        for i in folded:
+            into[i] = folded[i]
+            while into[i] in folded:
+                into[i] = folded[into[i]]
+        draws.mark(details, into, {i: h for i, (h, _) in hid_by.items()}, crossmatch.not_same(db, pid), crossmatch.linked(db, pid))
+        here = {e["id"] for e in events}
+        up = {i: k for k, d in details.items() if isinstance(d, dict) and d.get("type") == "labday" for i in d.get("ids") or []}
+        for r, value, hits in dates:
+            ids = applied.get(r["id"])
+            ids = list(dict.fromkeys(x for i in ids or () for x in (*([int(up[i])] if i in up else []), i) if x in here)) or [e["id"] for e in hits]
+            listed.append(_rd_entry(r, value, ids, r["id"] in applied))
     common.lab_days_counted(events, details, days)   # (#889) a lab day said for what it lists now
     if moved:
         events.sort(key=lambda e: str(e.get("t") or ""))
@@ -889,7 +986,8 @@ def rows_from(e, d):
     rowPoint, crossmatch._rows)."""
     rows = d.get("rows") if isinstance(d, dict) and isinstance(d.get("rows"), list) else []
     at = d.get(ROWS_FROM) if isinstance(d, dict) and isinstance(d.get(ROWS_FROM), list) else []
-    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2 and _plain(at[r][0]) and _plain(at[r][1]) else (e.get("imp"), e.get("t"))
+    return [tuple(at[r]) if r < len(at) and isinstance(at[r], list) and len(at[r]) == 2
+            and all(x is None or isinstance(x, (int, str)) for x in at[r]) else (e.get("imp"), e.get("t"))
             for r in range(len(rows))]
 
 
@@ -902,6 +1000,9 @@ def _merge(first, second, details):
     counted = [x.get("abn") for x in (first, second)]
     if second.get("abn") and not first.get("abn"):
         first["abn"] = second["abn"]
+    if first.get("k") == second.get("k") and first["k"] not in LAB_KINDS and second.get("sub") and not first.get("sub"):
+        # its line under the title: a visit's clinician and clinic, which a share link says; sub_t: whose day it's from (the link's dates)
+        first["sub"], first["sub_t"] = second["sub"], second.get("sub_t") or second.get("t")
     a, b = details.get(str(first["id"])), details.get(str(second["id"]))
     d = dict(a) if isinstance(a, dict) else {}
     if isinstance(b, dict):
@@ -936,7 +1037,7 @@ def _event(db, pid, eid):
     r = db.execute("SELECT body FROM events WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
     if not r:
         raise EditError("There's no such event in this profile's records.")
-    return _dec(r["body"])
+    return field_kinds.unnoted("event", _dec(r["body"]))
 
 
 def _insert(db, pid, uid, action, key, value, other=None, at=None):
@@ -993,15 +1094,17 @@ def follow_rebuild(db, pid, before, after):
     return moved
 
 
+def _detail(db, pid, eid):
+    """The details of the profile's event eid as stored, or None."""
+    r = db.execute("SELECT detail FROM events WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
+    return _dec(r["detail"]) if r else None
+
+
 def _holds_now(db, pid, event_id, e):
     """holds() of an event as stored, sorted, for an edit to keep (#937)."""
     if e.get("k") not in LAB_KINDS:
         return []
-
-    def detail_of(i):
-        r = db.execute("SELECT detail FROM events WHERE id=? AND profile_id=?", (i, pid)).fetchone()
-        return _dec(r["detail"]) if r else None
-    return sorted(holds(e.get("k"), detail_of(event_id), detail_of))
+    return sorted(holds(e.get("k"), _detail(db, pid, event_id), lambda i: _detail(db, pid, i)))
 
 
 def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=None, batch=None):
@@ -1037,6 +1140,11 @@ def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=Non
             _moved(dict(e), value["t"])
         except (TypeError, ValueError, OverflowError):
             raise EditError("This entry's date can't be changed to that.") from None
+        from . import settings   # (here: it imports documents, which imports this module)
+        if e.get("k") in LAB_KINDS and (zone := settings.effective(db, None, uid)["dates.timeZone"][0]):
+            value["tz"] = zone   # what the time typed is in, beside results whose times have a UTC offset (drawdates.py)
+    elif action == "hide" and e.get("k") == "lab":
+        value["only"] = True   # the lab events on it then: one hidden before this was kept hides those that had left it too
     elif action == "not_stay" and e.get("k") != "stay":
         raise EditError("Only a hospital stay can be marked as not one.")
     elif action == "merge":
@@ -1045,6 +1153,14 @@ def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=Non
         o = _event(db, pid, other_id)
         if not mergeable(e.get("k"), o.get("k")):   # (#1023)
             raise EditError("A lab draw can be merged only with another lab draw, and a lab result only with another lab result.")
+        from . import records
+        now = (records.assemble(db, pid) or {}).get("details") or {}   # (as shown: with the file of one merged in before)
+        a, b = (now.get(str(i)) or _detail(db, pid, i) for i in (event_id, other_id))
+        if loses_file(db, pid, a, b, work_out=True):
+            raise EditError(("Each of these records holds a document, and a record can hold only one"
+                             if isinstance(a, dict) and a.get("type") == "file" else
+                             "The other record holds a document, and this one can't show it")
+                            + ", so they weren't merged. To keep them together, open the document and use Link a record.")
         other, value["other"] = key_of(o), _was(o)
         if other == key:
             raise EditError("These two events can't be told apart, so they can't be merged.")
@@ -1085,9 +1201,35 @@ def add_result_day(db, pid, uid, key, day, was, by=None):
 
 
 def _put_result_day(db, pid, uid, key, value):
-    """The edit written in place of any other of the result's, and its id; None where it's as it was imported (no edit)."""
+    """The edit written in place of any other of the result's, and its id; None where it's as it was imported (no edit),
+    unless a lab draw's date was fixed too: that would move it. "first": the id of the first of those written in place of
+    each other, which took the result out of its report (drawdates.py)."""
+    old = db.execute("SELECT id, value FROM edits WHERE profile_id=? AND target=? AND action='result_day' ORDER BY id", (pid, target_hash(key))).fetchone()
     db.execute("DELETE FROM edits WHERE profile_id=? AND target=? AND action='result_day'", (pid, target_hash(key)))
-    return _insert(db, pid, uid, "result_day", key, value) if value["days"] or value.get("mins") else None
+    if not (value["days"] or value.get("mins")) and not any(
+            ((_dec(r[0]) or {}).get("was") or {}).get("k") in LAB_KINDS
+            for r in db.execute("SELECT value FROM edits WHERE profile_id=? AND action='date'", (pid,)).fetchall()):
+        return None
+    return _insert(db, pid, uid, "result_day", key, {**value, **({"first": (_dec(old["value"]) or {}).get("first") or old["id"]} if old else {})})
+
+
+def follow_result(db, rid, now):
+    """Before result rid is given what its source says of it now (now: its point), or gets back what it was: the person's
+    fix of its date, found by its value as reported, goes with it. Not where its time is another too: its source moved it."""
+    from . import crossmatch, records
+    r = db.execute("SELECT r.profile_id, r.body, s.body AS series FROM results r JOIN series s ON s.id = r.series_id WHERE r.id=?", (rid,)).fetchone()
+    was, s = (records._dec(r["body"]), records._series_body(records._dec(r["series"])) or {}) if r else (None, None)
+    if not (isinstance(was, list) and was and isinstance(now, list) and now) or str(was[0]) != str(now[0]):
+        return
+    old, new = crossmatch.point_key(s, was), crossmatch.point_key(s, now)
+    if old == new:
+        return
+    held = lambda key: db.execute("SELECT id, value FROM edits WHERE profile_id=? AND target=? AND action='result_day'",   # noqa: E731
+                                  (r["profile_id"], target_hash(key))).fetchone()
+    if (e := held(old)) and not held(new):
+        value = _dec(e["value"]) or {}
+        value["was"] = {**(value.get("was") or {}), "value": crossmatch._shown(now)}
+        db.execute("UPDATE edits SET target=?, target_key=?, value=? WHERE id=?", (target_hash(new), crypto.enc(new), _enc(value), e["id"]))
 
 
 def add_result_day_batch(db, pid, uid, items, day):

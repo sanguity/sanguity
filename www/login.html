@@ -30,8 +30,9 @@
     <label for="p">Password</label>
     <input id="p" name="password" type="password" autocomplete="current-password" required>
     <!-- (#1685) a forgotten password: an admin resets it under Settings; the admin's own, the command on the server -->
-    <p class="note" id="forgot">Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run
-      <code>server.manage reset-password</code> with your username on the server.</p>
+    <p class="note" id="forgot">Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run this on the server, in Sanguity's
+      folder, with your username: <code>docker compose exec app python -m server.manage reset-password NAME</code>. Not with Docker Compose? See
+      <a href="https://github.com/sanguity/sanguity#running-a-command-on-each-kind-of-install" target="_blank" rel="noopener">README → Running a command on each kind of install</a>.</p>
   </div>
   <div id="step2" hidden>
     <p class="note tight"><a href="login.html" id="other">Use another account</a></p>

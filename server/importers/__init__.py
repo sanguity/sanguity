@@ -12,6 +12,8 @@ The contract (docs/importers.md has the full version, with an example):
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
         ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
+        common.whose(name, born)     called in parse, optional: whose records the files say they are, for the review alone (_people.py)
+        ("withdrawn": [{"key", "server"?, "at"?}] beside "data", optional: the records its source takes back, preview.withdrawn)
         IMPORTS = True               optional (#2041), Sanguity's own alone: its records say which of an export's imports each came
                                      from ("imp"), and two imports' may share a key (check(imports=True))
         def own(files) -> set        optional (#2042): the files that are an export of its own, uploads of other formats among
@@ -36,8 +38,8 @@ THRESHOLD = 0.2      # a best score below this means no importer matched
 NOT_IMPORTERS = {"common", "scan_read"}   # modules in this package that hold shared code, not a format
 
 REQUIRED_KEYS = {"events": list, "details": dict, "labs": list, "costs": list}
-OPTIONAL_KEYS = {"upcoming": list, "problems": list, "milestones": list, "clinicWeights": list, "outOfPocket": dict,
-                 "watch": dict}   # a daily watch summary (watch_store.py), saved apart from the records
+OPTIONAL_KEYS = {"upcoming": list, "problems": list, "milestones": list, "clinicWeights": list, "familyHistory": list, "outOfPocket": dict,
+                 "imports": dict, "watch": dict}   # a daily watch summary (watch_store.py), saved apart from the records
 # (#1186) an event's title, a lab series' name and its unit, at most: no record has a longer one, and what's put
 # together from the records each time they change (encounters.tidy, the lab pages) needn't read megabytes of one
 MAX_NAME = 4096
@@ -176,7 +178,7 @@ def ahead_of_today(data, today=None):
     from .. import clock
     after = ((today or clock.today()) + timedelta(days=1)).isoformat()
     ahead = sorted(str(p[0])[:10] for s in data.get("labs") or [] if isinstance(s, dict)
-                   for p in (s.get("pts") or []) + (s.get("txt") or []) if p and isinstance(p[0], str) and p[0][:10] > after)
+                   for part in ("pts", "txt") for p in (s[part] if isinstance(s.get(part), list) else []) if isinstance(p, (list, tuple)) and p and isinstance(p[0], str) and p[0][:10] > after)
     if not ahead:
         return []
     n, days = len(ahead), sorted(set(ahead))
@@ -190,6 +192,7 @@ def check(out, files=None, imports=False):
     the app relies on, not the medical content. With `files`, document links must name a file in the upload. imports
     (#2041, an IMPORTS importer's): each event and lab series says which import it came from ("imp"), and a key is used
     twice only by two of one import; any other importer's upload is one import, whatever its records say."""
+    from .. import kinds
     if not isinstance(out, dict) or not isinstance(out.get("data"), dict):
         return ['parse() must return {"data": {...}, "warnings": [...]}']
     p = []
@@ -227,6 +230,8 @@ def check(out, files=None, imports=False):
             continue
         if len(str(e["title"])) > MAX_NAME:
             p.append(f"event {e['id']!r}: its title is longer than {MAX_NAME:,} characters")
+        if isinstance(e["id"], (list, dict)):   # (said by kinds.wrong, below)
+            continue
         if e["id"] in ids:
             p.append(f"event id {e['id']!r} is used twice")
         ids.add(e["id"])
@@ -235,7 +240,11 @@ def check(out, files=None, imports=False):
     for k, d in data["details"].items():
         if str(k) not in keys:
             p.append(f"details[{k!r}] belongs to no event")
+        if d is not None and not isinstance(d, dict):
+            p.append(f"details[{k!r}] must be an object")
         if isinstance(d, dict) and d.get("type") == "file" and files is not None:
+            if not isinstance(d.get("url") or "", str):   # (said by kinds.wrong, below)
+                continue
             url = (d.get("url") or "").split("#", 1)[0]
             if url and url not in files:
                 p.append(f"document {url!r} isn't in the upload")
@@ -243,20 +252,14 @@ def check(out, files=None, imports=False):
         if not isinstance(s, dict) or "name" not in s or not isinstance(s.get("pts", []), list):
             p.append(f"lab series {i} needs a name and a pts list")
             continue
-        odd = [f"lab series {i}: its {k} must be text" for k in ("name", "unit", "reported")
-               if (k == "name" or s.get(k) is not None) and not isinstance(s.get(k), str)]
-        if not isinstance(s.get("txt", []), list):
-            odd.append(f"lab series {i}: its txt must be a list")
-        # same, apart and unlisted are dropped at save (records.store), but a review reads the upload before it's saved
-        odd += [f"lab series {i}: its {k} must be an object" for k in ("same", "apart", "unlisted")
-                if k in s and not isinstance(s[k], dict)]   # (the page reads them as {point index: ...})
-        if odd:
-            p += odd
+        if s["name"] is None:
+            p.append(f"lab series {i}: its name must be text")
             continue
         if len(str(s["name"])) > MAX_NAME or len(str(s.get("unit") or "")) > MAX_NAME:
             p.append(f"lab series {i}: its name or unit is longer than {MAX_NAME:,} characters")
             continue
         key_ok(f"lab series {s['name']!r}", s, lab_keys)
+    p += kinds.wrong(data)   # each field holding what the pages and the server read there, what is stored read by the same table
     for k in data:   # any text, at any depth (walked, not recursed: a crafted file may nest deeply)
         stack = [data[k]]
         while stack:
@@ -578,8 +581,9 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     found(mod.NAME)
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
-    from .common import Check, as_reported
-    with as_reported((reported or {}).get(mod.NAME)):
+    from . import _people
+    from .common import Check, as_reported, whose_heard
+    with as_reported((reported or {}).get(mod.NAME)), whose_heard() as whom:
         kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
               else {"money_out": money} if money else {})
         if mod.NAME == "csv" and csv_columns:
@@ -614,8 +618,9 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
     missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
+            "withdrawn": out.get("withdrawn") or [],
             "unread": [list(x) for x in missed], "unchecked": unchecked,
-            "warnings": [str(w) for w in notes], "signs": signs or None,
+            "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
             "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
             "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,
@@ -785,7 +790,7 @@ _WAVE = "ecg_wave"
 
 def _waves_apart(send, data):
     """In the child: data's watch summary's "ecg_waves" ({key: waveform}) sent a recording at a time, send((_WAVE, key,
-    ecg.pack(waveform))), and left as {} for in_child to fill again."""
+    ecg.packed(waveform))), and left as {} for in_child to fill again."""
     from .. import ecg
     watch = data.get("watch") if isinstance(data, dict) else None
     waves = watch.get("ecg_waves") if isinstance(watch, dict) else None
@@ -794,7 +799,7 @@ def _waves_apart(send, data):
     watch["ecg_waves"] = {}
     while waves:
         k, w = waves.popitem()   # (each let go of as it's sent)
-        send((_WAVE, k, ecg.pack(w)))
+        send((_WAVE, k, ecg.packed(w)))
 
 
 def as_text(send, target, args):

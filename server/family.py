@@ -16,9 +16,12 @@ routes_family.py), each body encrypted:
                 never edited here: they say what the record says.
 records._assemble adds both (assembled()): DATA.familyHistory, the records' entries not hidden and the profile's own
 ("own": its row's id, by, at), each with its "key"; the page groups them by relative (relative()), as the summary does.
+A record often gives a brother, an aunt or a grandmother no name, and there can be two: such an entry is a relative of
+its own, "apart" (apart()) saying which, unless another source says the very same.
 Facts only: nothing here works out a risk or reads anything into them.
 """
 import hashlib, json, re, secrets
+from datetime import datetime, timezone
 
 from . import bidi
 
@@ -98,8 +101,67 @@ def entry_key(x):
 
 
 def relative(x):
-    """The relative an entry is of, to group by: its relation and name, in lower case."""
-    return (" ".join(str(x.get("relation") or "").split()).lower(), " ".join(str(x.get("name") or "").split()).lower())
+    """The relative an entry is of, to group by: its relation and name, in lower case, and which of several with no
+    name it is (apart())."""
+    return (*(" ".join(str(x.get(k) or "").split()).lower() for k in ("relation", "name")), str(x.get("apart") or ""))
+
+
+# the relatives there's one of, so that two entries with no name are of the same one
+_ONE = re.compile(r"(?:(?:natural|biological|birth) )?(?:mother|father)|(?:maternal|paternal) grand(?:mother|father)")
+
+
+def apart(entries):
+    """The entries, each of a relative with no name there can be several of with "apart": the key of the first entry of
+    that same one. Entries of two sources saying the very same are of one; two of one source are two people. Where two
+    are left, of two sources, one saying nothing the other doesn't but whether they're living is of the other (_fits)."""
+    out, first, seen, people = [], {}, {}, {}   # people: {relation: {apart: [(entry, its source)]}}
+    for x in entries:
+        x = {k: v for k, v in x.items() if k != "apart"}
+        relation, name, _ = relative(x)
+        if not name and not _ONE.fullmatch(relation):
+            facts = json.dumps([relation, x.get("deceased"), x.get("deathAge"), sorted(json.dumps([c.get("name"), c.get("onset"), bool(c.get("death"))])
+                                for c in x.get("conditions") or [] if isinstance(c, dict))]).lower()
+            key = entry_key(x)
+            source = (str(x.get("src") or ""), key.split(":")[0] if ":" in key else "")   # (a FHIR file and a C-CDA are two)
+            n = seen[(facts, source)] = seen.get((facts, source), 0) + 1
+            x["apart"] = first.setdefault((facts, n), key)
+            people.setdefault(relation, {}).setdefault(x["apart"], []).append((x, source))
+        out.append(x)
+    for two in people.values():
+        if len(two) == 2:
+            (at, a), (_, b) = two.items()
+            if not {s for _, s in a} & {s for _, s in b} and (_fits(a[0][0], b[0][0]) or _fits(b[0][0], a[0][0])):
+                for x, _ in b:
+                    x["apart"] = at
+    return out
+
+
+def _fits(a, b):
+    """Whether entry a says nothing that tells its relative apart from b's: its conditions all b's too, and neither
+    living where the other died, nor dead at another age."""
+    low = lambda c, k: str(c.get(k) or "").strip().lower()   # noqa: E731
+    theirs = [c for c in b.get("conditions") or [] if isinstance(c, dict)]
+    return all(any(low(c, "name") == low(o, "name") and low(c, "onset") in ("", low(o, "onset")) for o in theirs)
+               for c in a.get("conditions") or [] if isinstance(c, dict)) \
+        and all(a.get(k) in (None, "") or b.get(k) in (None, "") or a[k] == b[k] for k in ("deceased", "deathAge"))
+
+
+def _dated(x):
+    """The day an entry was recorded, or typed in or changed; "" when it doesn't say."""
+    own = x.get("own") if isinstance(x.get("own"), dict) else {}
+    at = own.get("changed") or own.get("at")
+    return str(x.get("date") or "")[:10] or (datetime.fromtimestamp(at, timezone.utc).date().isoformat() if at else "")
+
+
+def status(xs):
+    """"Deceased, age 78", "Deceased", "Living" or "" (not said) of one relative's entries: where they differ, the
+    newest's, or deceased where one has no date to tell by. As family.js famStatus."""
+    told = [(_dated(x), bool(x.get("deceased") or x.get("deathAge"))) for x in xs if isinstance(x.get("deceased"), bool) or x.get("deathAge")]
+    if not told:
+        return ""
+    dead = max(told)[1] if all(d for d, _ in told) else any(d for _, d in told)
+    age = next((x["deathAge"] for x in xs if x.get("deathAge")), "")
+    return "Living" if not dead else f"Deceased, age {age}" if age else "Deceased"
 
 
 def _rows(db, pid):
@@ -147,7 +209,7 @@ def with_entries(entries, rows):
             shown.append({**{k: r[k] for k in OWN_FIELDS if k in r}, "key": r["key"], "src": "Typed in",
                           "own": {k: r.get(k) for k in ("id", "by", "at", "changed", "changed_by", "rev")}})
     hidden.sort(key=relative)
-    return shown, hidden
+    return apart(shown), hidden
 
 
 def assembled(db, pid, data):
@@ -236,9 +298,8 @@ def summary_rows(data):
     groups them: {"relative": "Mother (Ann)", "conditions": "Type 2 diabetes mellitus (onset age 52); …", "status":
     "Deceased, age 78" | "Deceased" | "Living" | "", "source"}."""
     groups = {}
-    for x in data.get("familyHistory") or []:
-        if isinstance(x, dict):
-            groups.setdefault(relative(x), []).append(x)
+    for x in apart(x for x in data.get("familyHistory") or [] if isinstance(x, dict)):
+        groups.setdefault(relative(x), []).append(x)
     rows = []
     for xs in groups.values():
         first = xs[0]
@@ -252,12 +313,9 @@ def summary_rows(data):
                 if said.lower() not in seen:
                     seen.add(said.lower())
                     conds.append(said)
-        dead = next((x["deceased"] for x in xs if isinstance(x.get("deceased"), bool)), None)
-        age = next((x["deathAge"] for x in xs if x.get("deathAge")), "")
         rel = first.get("relation") or "Relative"
         rows.append({"relative": f"{rel} ({first['name']})" if first.get("name") else rel,
-                     "conditions": "; ".join(conds), "status": f"Deceased, age {age}" if age else "Deceased" if dead
-                     else "Living" if dead is False else "",
+                     "conditions": "; ".join(conds), "status": status(xs),
                      "source": ", ".join(dict.fromkeys(str(x.get("src") or "") for x in xs if x.get("src")))})
     return rows
 

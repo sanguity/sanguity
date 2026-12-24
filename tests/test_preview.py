@@ -9,7 +9,7 @@ Fictional data only.
 
   python3 tests/test_preview.py
 """
-import io, json, os, re, shutil, sys, tempfile, threading, time, unittest
+import copy, io, json, os, re, shutil, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,10 +25,12 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, uploads   # noqa: E402
+from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, settings, summary, uploads   # noqa: E402
 from server.importers import common   # noqa: E402
+from server.importers._claims import hkey   # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "tests"))
+import visit_records as V   # noqa: E402
 import ranges_matrix as M   # noqa: E402  (#752's matrix: RESENT, #869)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -43,6 +45,19 @@ MARCH = ("03/14/2025,Hemoglobin,12.9,g/dL,13.5 - 17.5,L,CBC\n"
          "03/14/2025,LDL Cholesterol,131,mg/dL,<100,,Lipid Panel\n")
 APRIL = ("04/02/2025,Hemoglobin,13.8,g/dL,13.5 - 17.5,,CBC\n"
          "04/02/2025,Ferritin,85,ng/mL,30-400,,\n")
+
+
+def lab(oid, v, at=None, t="2026-03-05T09:00:00-05:00", name="Potassium", code="2823-3", **more):
+    """A made-up FHIR lab result; at: when its source last changed it."""
+    return {"resourceType": "Observation", "id": oid, "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+            "code": {"coding": [{"system": "http://loinc.org", "code": code}], "text": name}, "effectiveDateTime": t,
+            "valueQuantity": {"value": v, "unit": "mmol/L"}, **({"meta": {"lastUpdated": at}} if at else {}), **more}
+
+
+def portal(*resources):
+    """A made-up portal's FHIR file of them."""
+    return {"portal.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [
+        {"fullUrl": f"https://portal.example/fhir/{r['resourceType']}/{r['id']}", "resource": r} for r in resources]})}
 
 
 def client():
@@ -162,6 +177,146 @@ class Preview(unittest.TestCase):
         r = (c or self.robin).post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": keep or []}, headers=H)
         self.assertEqual(r.status_code, 202, r.text)
         return self.until(pid, j["id"], ("done", "failed", "discarded"))
+
+    def test_undo_says_what_a_later_file_had_too(self):
+        """An import's records that a later import's file had too, left out of it as here already, go with the first
+        one's Undo: Import history says how many, and that file imported again brings them back."""
+        pid = self.profile("twice")
+        visit = {"resourceType": "Encounter", "id": "v1", "status": "finished", "class": {"code": "AMB"}, "type": [{"text": "Office visit"}],
+                 "period": {"start": "2026-03-05T09:00:00-05:00"}}
+        a = portal(lab("k", 4.1), lab("s", 139, name="Sodium", code="2951-2"), visit)
+        b = portal(lab("k", 4.1), lab("s", 139, name="Sodium", code="2951-2"), visit, lab("k2", 4.4, t="2026-04-05T09:00:00-04:00"))
+        first = self.save(pid, self.previewed(pid, a)[0])["import_id"]
+        imports = lambda: {e["id"]: e for e in self.robin.get(f"/api/profiles/{pid}/imports").json()["imports"] if e["state"] == "active"}   # noqa: E731
+        self.assertNotIn("also", imports()[first])
+        done = self.save(pid, self.previewed(pid, b)[0])
+        self.assertNotIn("held_by", json.dumps(done))
+        now = imports()
+        self.assertEqual(now[first].get("also"), {"results": 2, "records": 1})
+        self.assertNotIn("also", now[done["import_id"]])
+        r = self.robin.post(f"/api/profiles/{pid}/imports/{first}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(count(pid)["results"], 1)
+        self.assertNotIn("also", imports()[done["import_id"]])
+        self.assertEqual(self.save(pid, self.previewed(pid, b)[0])["state"], "done")
+        self.assertEqual(count(pid)["results"], 3)
+
+    def test_an_amount_read_otherwise_before_is_corrected_in_place(self):
+        """A claim with no claim number, and a payment, saved when "1.250" beside decimal commas was read as 1.25: their
+        file again, then one that overlaps it, finds each by its key, corrects its amounts and adds nothing twice; Undo
+        puts them back. The file that saves them says 1,25, which makes the key and the amounts they had."""
+        claims = "Date of service;Provider;Description;Billed;Plan paid;You owe;Status\n{}"
+        june = "2026-06-02;Harbor Lab;Panel;1.250,00;{};250,00;Processed\n2026-06-09;Harbor Surgery;Knee;{};{};{};Processed\n"
+        pays = "Date;Payee;Amount;Memo\n{}"
+        paid = "2026-06-03;Harbor Clinic;12,50;Visit 123456789012\n2026-06-04;Harbor Clinic;{};Visit 123456789012\n"
+        for name, before, now, more, read, was, right in (
+                ("claims", claims.format(june.format("1,00", "8,40", "6,00", "2,40")), claims.format(june.format("1.000", "8.400", "6.000", "2.400")),
+                 "2026-07-01;Harbor Lab;Panel;80,00;60,00;20,00;Processed\n",
+                 lambda d: sorted((c["billed"], c["paid"], c["owe"]) for c in d["costs"]),
+                 [(8.4, 6.0, 2.4), (1250.0, 1.0, 250.0)], [(1250.0, 1000.0, 250.0), (8400.0, 6000.0, 2400.0)]),
+                ("payments", pays.format(paid.format("1,25")), pays.format(paid.format("1.250")), "2026-07-01;Harbor Clinic;20,00;Visit\n",
+                 lambda d: sorted(p["amount"] for p in d["outOfPocket"]["payments"]), [1.25, 12.5], [12.5, 1250.0])):
+            with self.subTest(name):
+                pid = self.profile(name)
+                here = lambda: read(self.robin.get(f"/api/profiles/{pid}/data").json())   # noqa: B023, E731
+                first = self.save(pid, self.previewed(pid, {"june.csv": before})[0])["import_id"]
+                if name == "payments":   # (as 0.3 kept a memo and made its key: the importer runs in a process of its own)
+                    with dbm.connect() as db:
+                        meta = records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (first,)).fetchone()["meta"])
+                        for p in meta["outOfPocket"]["payments"]:
+                            p["memo"] = "Visit 123456789012"
+                            p["key"] = hkey("payments-csv", p["d"], p["payee"], f"{p['amount']:.2f}", p["account"], p["memo"])
+                        db.execute("UPDATE imports SET meta=? WHERE id=?", (records._enc(meta), first))
+                        records._bump(db, pid)
+                self.assertEqual(here(), was)
+                j, _ = self.previewed(pid, {"june.csv": now})
+                changed = j["duplicates"]["changed"]
+                self.assertEqual(changed["n"], len(was) - (name == "payments"), changed)
+                self.assertTrue(all("Harbor" in x["title"] or x["title"] in ("Panel", "Knee") for x in changed["items"]), changed)
+                done = self.save(pid, j)
+                self.assertEqual(here(), right)
+                self.assertEqual(self.robin.post(f"/api/profiles/{pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200)
+                self.assertEqual(here(), was)
+                self.save(pid, self.previewed(pid, {"both.csv": now + more})[0])
+                self.assertEqual(len(here()), len(right) + 1)
+                self.assertEqual([x for x in here() if x in right], right)
+                j, _ = self.previewed(pid, {"both.csv": now + more})
+                self.assertEqual((j["duplicates"]["changed"]["n"], j["new"]), (0, False), "and once corrected, it's here as it is")
+                self.assertNotIn("reread", self.robin.get(f"/api/profiles/{pid}/data").text)
+
+    def test_an_older_file_corrects_only_amounts_read_otherwise_before(self):
+        """A claim with no claim number, or a payment, saved with 8.400 read as 8.40: an older file that corrects it leaves
+        the rest as the newer one said (its status, denied, its deductible), and changes nothing the next time. A voided
+        claim stays at $0, and a voided row corrects nothing."""
+        head = "Date of service;Provider;Description;Billed;Plan paid;You owe;Deductible;Status\n2026-06-01;Harbor Lab;Panel;1,50;1,00;0,50;0,50;Processed\n"
+        row = "2026-06-09;Harbor Surgery;Knee;{};0,00;{};{};{}\n"
+        old, new = ("8,40", "2,40"), ("8.400", "2.400")
+        for name, first, then, right in (
+                ("denied here", (*old, "1,20", "Denied"), (*new, "0,00", "Pending"), (8400.0, 2400.0, 1.2, "Denied")),
+                ("its deductible too", (*old, "1,20", "Denied"), (*new, "1.200", "Pending"), (8400.0, 2400.0, 1200.0, "Denied")),
+                ("right already", (*new, "1.200", "Denied"), (*new, "0,00", "Pending"), (8400.0, 2400.0, 1200.0, "Denied")),
+                ("voided here", (*old, "1,20", "Voided"), (*new, "1.200", "Processed"), (0.0, 0.0, 0.0, "Voided")),
+                ("voided in the file", (*old, "1,20", "Processed"), (*new, "1.200", "Voided"), (8.4, 2.4, 1.2, "Processed"))):
+            with self.subTest(name):
+                pid = self.profile(name)
+                self.save(pid, self.previewed(pid, {"new.csv": head + row.format(*first)})[0])
+                was = next(e for e in self.robin.get(f"/api/profiles/{pid}/data").json()["events"] if e["title"] == "Knee")
+                for _ in range(2):   # (the same file again: nothing to change)
+                    j, _ = self.previewed(pid, {"old.csv": head + row.format(*then)})
+                    last = j["duplicates"]["changed"]["n"]
+                    self.save(pid, j)
+                data = self.robin.get(f"/api/profiles/{pid}/data").json()
+                e, = (e for e in data["events"] if e["title"] == "Knee")
+                c, = (c for c in data["costs"] if c["id"] == e["id"])
+                self.assertEqual((c["billed"], c["owe"], c["ded"], c["status"]), right)
+                d = self.robin.get(f"/api/profiles/{pid}/details?ids={e['id']}").json()["details"][str(e["id"])]
+                self.assertEqual((d["billed"], d["owe"], d["deductible"], d["status"]), right)
+                if right[0]:
+                    self.assertEqual([x["billed"] for x in d["lines"]], [right[0]])
+                self.assertEqual((e, last), (was, 0))
+        pays = "Date;Payee;Amount;Category\n2026-06-03;Harbor Clinic;12,50;Dental\n2026-06-04;Harbor Clinic;{};{}\n"
+        pid = self.profile("a payment's category")
+        self.save(pid, self.previewed(pid, {"new.csv": pays.format("1,25", "Dental")})[0])
+        here = lambda: sorted(self.robin.get(f"/api/profiles/{pid}/data").json()["outOfPocket"]["payments"], key=lambda p: p["d"])[-1]   # noqa: E731
+        was = here()
+        self.save(pid, self.previewed(pid, {"old.csv": pays.format("1.250", "Pharmacy")})[0])
+        self.assertEqual(here(), {**was, "amount": 1250.0})
+
+    def test_a_voided_claim_saved_with_its_amounts_is_left_as_it_is(self):
+        """An earlier release saved a voided claim with its amounts, 8.400 read as 8.40: an older file that has it live
+        corrects none of them, so its share never goes up."""
+        text = "Date of service;Provider;Description;Billed;Plan paid;You owe;Status\n2026-06-01;Harbor Lab;Panel;1,50;1,00;0,50;Processed\n2026-06-09;Harbor Surgery;Knee;{}\n"
+        pid = self.profile("voided with its amounts")
+        self.save(pid, self.previewed(pid, {"new.csv": text.format("8,40;6,00;2,40;Processed")})[0])
+        with dbm.connect() as db:   # (the importer runs in a process of its own: what it saved then is written here)
+            for r in db.execute("SELECT id, detail, cost FROM events WHERE profile_id=?", (pid,)).fetchall():
+                d, c = records._dec(r["detail"]), records._dec(r["cost"])
+                if c["billed"] == 8.4:
+                    db.execute("UPDATE events SET detail=?, cost=? WHERE id=?", (*(records._enc({**x, "status": "Voided"}) for x in (d, c)), r["id"]))
+            records._bump(db, pid)
+        costs = lambda: sorted((c["billed"], c["paid"], c["owe"], c["status"]) for c in self.robin.get(f"/api/profiles/{pid}/data").json()["costs"])   # noqa: E731
+        was = costs()
+        self.assertEqual(was[1], (8.4, 6.0, 2.4, "Voided"))
+        j, _ = self.previewed(pid, {"old.csv": text.format("8.400;6.000;2.400;Processed")})
+        self.assertEqual((j["duplicates"]["changed"]["n"], j["new"]), (0, False))
+        self.save(pid, j)
+        self.assertEqual(costs(), was)
+
+    def test_undo_counts_every_kind_a_later_file_had_too(self):
+        """Allergies, problems, text results, and records the later file updated in place are counted too."""
+        cond = {"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "onsetDateTime": "2026-01-02"}
+        allergy = {"resourceType": "AllergyIntolerance", "id": "al", "code": {"text": "Penicillin"}, "recordedDate": "2026-01-03"}
+        med = lambda status, at: {"resourceType": "MedicationRequest", "id": "m", "status": status, "authoredOn": "2026-03-04",   # noqa: E731
+                                  "medicationCodeableConcept": {"text": "Exampril"}, "meta": {"lastUpdated": at}}
+        strep = {k: v for k, v in lab("s", 1, name="Strep A", code="6558-7").items() if k != "valueQuantity"} | {"valueString": "Positive"}
+        a = [cond, allergy, strep, lab("k", 4.1, "2026-03-05T20:00:00Z"), med("active", "2026-03-05T20:00:00Z")]
+        b = [cond, allergy, strep, lab("k", 6.2, "2026-06-05T20:00:00Z"), med("stopped", "2026-06-05T20:00:00Z"), lab("z", 4.4, t="2026-05-05T09:00:00Z")]
+        for first, then in ((a, b), (b, a)):
+            pid = self.profile("every kind")
+            one = self.save(pid, self.previewed(pid, portal(*first))[0])["import_id"]
+            self.save(pid, self.previewed(pid, portal(*then, lab("y", 4.6, t="2026-05-15T09:00:00Z")))[0])
+            got = {e["id"]: e.get("also") for e in self.robin.get(f"/api/profiles/{pid}/imports").json()["imports"]}[one]
+            self.assertEqual(got, {"allergies": 1, "results": 2, "problems": 1, "records": 1})
 
     # ---------------------------------------------------------------- #22's done-when
 
@@ -1027,6 +1182,143 @@ class Preview(unittest.TestCase):
         self.assertEqual((done["state"], done["counts"].get("changed")), ("done", 1), done)
         self.assertEqual(said(pid), ([("Metoprolol 25 mg tablet", "Active")], [("Atrial fibrillation", "Resolved")]), "the medication left as it was")
 
+    def test_a_later_apple_health_export_stops_a_medicine_and_resolves_a_problem(self):
+        """An iPhone's Health Records name no server, so a record here was never updated by a later export: a medicine
+        stopped since stayed Active, and a problem resolved since too. Now one id with the same name and date is one
+        record where neither says a server; an export made earlier (its ExportDate) still puts nothing back, and another
+        portal's record that happens to have the id, by its name or date, is left as it was."""
+        first = folder_files(os.path.join(FIX, "apple-health", "health-records"))
+        med, cond, xml = (next(k for k in first if k.endswith(n)) for n in ("MedicationRequest-FICT4.json", "Condition-FICT3.json", "/export.xml"))
+
+        def later(name=None, day="2025-05-21"):
+            m, c = json.loads(first[med]), json.loads(first[cond])
+            m.update(status="stopped", authoredOn=day)
+            m["medicationCodeableConcept"]["text"] = name or m["medicationCodeableConcept"]["text"]
+            c["clinicalStatus"] = {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "resolved"}]}
+            return {**first, med: json.dumps(m), cond: json.dumps(c),
+                    xml: first[xml].replace(b'<ExportDate value="2025-06-02', b'<ExportDate value="2025-08-20')}
+
+        def said(pid):
+            d = assembled(pid)
+            return ([(m["name"], m["spans"][-1]["status"]) for m in d["medications"]],
+                    [(p["name"], p["status"]) for p in d["problems"] if p["type"] != "Allergy"])
+        now, before = ([("Metformin 500 mg tablet", "Stopped")], [("Prediabetes", "Resolved")]), ([("Metformin 500 mg tablet", "Active")], [("Prediabetes", "Active")])
+        pid = self.profile("Two Apple Health exports")
+        self.assertEqual(self.save(pid, self.previewed(pid, first)[0])["state"], "done")
+        self.assertEqual(said(pid), before)
+        j, _ = self.previewed(pid, later())
+        self.assertEqual({k: j["duplicates"]["changed"][k] for k in ("n", "kinds")}, {"n": 2, "kinds": {"med": 1, "problem": 1}}, j["duplicates"])
+        self.assertEqual(self.save(pid, j)["counts"].get("changed"), 2)
+        self.assertEqual(said(pid), now)
+        j, _ = self.previewed(pid, first)   # June's export again, after August's: both hold the same latest record
+        self.assertEqual(j["duplicates"]["changed"]["n"], 0, j["duplicates"])
+        for other in ({"name": "Lisinopril 10 mg tablet"}, {"day": "2024-01-05"}):
+            with self.subTest(other=other):
+                pid = self.profile(f"Another portal's id, {list(other)[0]}")
+                self.save(pid, self.previewed(pid, first)[0])
+                j, _ = self.previewed(pid, later(**other))
+                self.assertEqual(j["duplicates"]["changed"]["kinds"], {"problem": 1}, "the medicine isn't the one here")
+
+    def test_an_older_apple_health_export_never_puts_back_a_record_saved_before_exports_were_dated(self):
+        """A record saved before its export's own date was kept has only the latest day that export held, before any
+        export's date: June's export, added after August's, offered to turn Stopped and Resolved back to Active. Where it
+        can't be told which is newer, the record stays as it is; an export made since the record was saved is newer."""
+        first = folder_files(os.path.join(FIX, "apple-health", "health-records"))
+        med, cond, xml = (next(k for k in first if k.endswith(n)) for n in ("MedicationRequest-FICT4.json", "Condition-FICT3.json", "/export.xml"))
+
+        def made(over, day=None):
+            m, c = json.loads(first[med]), json.loads(first[cond])
+            m["status"], c["clinicalStatus"] = ("stopped", "resolved") if over else ("active", "active")
+            files = {**first, med: json.dumps(m), cond: json.dumps(c)}
+            return {**files, xml: first[xml].replace(b'"2025-06-02 ', b'"%s ' % day.encode())} if day else {k: v for k, v in files.items() if k != xml}
+        now = time.time()
+        soon, months = (time.strftime("%Y-%m-%d", time.gmtime(now + d * 86400)) for d in (2, 90))
+
+        def then(name, saved, *later, undated=True):
+            """saved, as before exports were dated, then each of later: how many changes each offers, then what's here."""
+            pid, n = self.profile(name), []
+            with mock.patch.object(preview, "dated", (lambda data, day: None) if undated else preview.dated):   # weakened: saved as a version before this one did, with no date of the export
+                self.save(pid, self.previewed(pid, saved)[0])
+            for files in later:
+                j, _ = self.previewed(pid, files)
+                n.append(j["duplicates"]["changed"]["n"])
+                if n[-1]:
+                    self.save(pid, j)
+            d = assembled(pid)
+            return n, [m["spans"][-1]["status"] for m in d["medications"]] + [p["status"] for p in d["problems"] if p["type"] != "Allergy"]
+        over, on = ["Stopped", "Resolved"], ["Active", "Active"]
+        self.assertEqual(then("Stopped, then an older export", made(True, "2025-08-20"), made(False, "2025-06-02")), ([0], over))
+        self.assertEqual(then("Neither says when it was made", made(True), made(False), undated=False), ([0], over))
+        self.assertEqual(then("Active, then one made since", made(False, "2025-06-02"), made(True, soon), made(False, "2025-06-02")), ([2, 0], over))
+        self.assertEqual(then("Started again", made(True, "2025-08-20"), made(False, months), undated=False), ([2], on))
+
+    def test_a_visits_file_by_itself_and_its_mychart_export_are_one_of_each(self):
+        """The visit record a person added by itself, the only way to get these before, then the whole MyChart export
+        (and the other way round): its medicines, problems, allergies, vaccines and family history were there twice,
+        each importer naming the same entry another way."""
+        def record(day, warfarin, asthma):
+            meds = [V.med("Aspirin 81 mg", "20250110", i="m2")] + ([V.med("Warfarin 5 mg tablet", "20250110", "1 daily", i="m1")] if warfarin else [])
+            return V.visit(day, V.meds(*meds), V.problems(V.problem("Asthma", "20200101", asthma, i="p1")), V.allergies(V.allergy("Penicillin", "20200101", i="a1")),
+                           V.vaccines(V.vaccine("Flu", "20251002", i="i1")), V.family(V.relative("MTH", ["Stroke"], i="f1")))
+        march, june = record("20260314", True, "active"), record("20260614", False, "completed")
+        export = folder_files(os.path.join(FIX, "epic-mychart", "willowbrook-export"))
+        whole = {**export, "visit-records/v1.xml": march, "visit-records/v2.xml": june}
+
+        def said(pid):
+            d = assembled(pid)
+            return (sorted((m["name"], len(m["spans"]), m["spans"][-1]["status"], m["spans"][-1]["open"]) for m in d["medications"]),
+                    sorted((p["name"], p["status"]) for p in d["problems"]), [e["title"] for e in d["events"] if e["k"] == "immunization"],
+                    [f["relation"] for f in d["familyHistory"]], [m["name"] for m in summary._medications(d, "2026-12-20")])
+        end = ([("Aspirin 81 mg", 1, "Active", True), ("Warfarin 5 mg tablet", 1, "Last on a visit's list 2026-03-14", False)],
+               [("Allergy: Penicillin", "Active"), ("Asthma", "Resolved")], ["Flu"], ["Mother"], ["Aspirin 81 mg"])
+        for name, steps, changed in (("March's file, then the export", ({"v.xml": march}, whole, whole), [0, 2, 0]),
+                                     ("June's file, then the export", ({"v.xml": june}, whole), [0, 0]),
+                                     ("the export, then March's file", (whole, {"v.xml": march}, whole), [0, 0, 0]),
+                                     ("the export, then June's file", (whole, {"v.xml": june}), [0, 0])):
+            with self.subTest(name):
+                pid, n = self.profile(name), []
+                for files in steps:
+                    j, _ = self.previewed(pid, files)
+                    n.append(j["duplicates"]["changed"]["n"])
+                    self.save(pid, j)
+                self.assertEqual((n, said(pid)), (changed, end))
+
+    def test_a_medicine_without_an_id_listed_again_is_current(self):
+        """Last on March's list, then listed again in September: without an id of its own it was taken for the record
+        already here, so it stayed off the card and nothing was said."""
+        def record(day, warfarin):
+            aspirin = V.med("Aspirin 81 mg", "20250110")
+            return V.visit(day, V.meds(aspirin, V.med("Warfarin 5 mg tablet", "20250110", "1 daily")) if warfarin else V.meds(aspirin))
+        march, june, september = record("20260314", True), record("20260614", False), record("20260914", True)
+        export = folder_files(os.path.join(FIX, "epic-mychart", "willowbrook-export"))
+        first = {**export, "visit-records/v1.xml": march, "visit-records/v2.xml": june}
+        then = {**first, "visit-records/v3.xml": september}
+        both, one = ["Aspirin 81 mg", "Warfarin 5 mg tablet"], ["Aspirin 81 mg"]
+        for name, steps in (("the newer export", ((first, one), (then, both), (then, both))), ("September's file", ((first, one), ({"v.xml": september}, both))),
+                            ("June's file first", (({"v.xml": june}, one), (first, one), (then, both))), ("the older export after", ((then, both), (first, both)))):
+            with self.subTest(name):
+                pid = self.profile(name)
+                for n, (files, current) in enumerate(steps):
+                    self.save(pid, self.previewed(pid, files)[0])
+                    self.assertEqual(sorted(m["name"] for m in summary._medications(assembled(pid), "2026-12-20")), current, n)
+
+    def test_two_health_systems_with_one_id_in_a_mychart_upload_keep_both(self):
+        """Whichever system's record was here first, and whichever has the newer visit."""
+        def record(day, org, allergy, med):
+            return V.visit(day, V.meds(V.med(med, "20250110", i="1")), V.allergies(V.allergy(allergy, "20200101", i="2")), org=org)
+        a, b = record("20260314", "A Health", "Penicillin", "Warfarin"), record("20260614", "B Health", "Latex", "Metformin")
+        later = record("20260914", "A Health", "Penicillin", "Warfarin")
+        export = folder_files(os.path.join(FIX, "epic-mychart", "willowbrook-export"))
+        whole = lambda *docs: {**export, **{f"visit-records/v{n}.xml": x for n, x in enumerate(docs)}}   # noqa: E731
+        for name, steps in (("A's alone, then both", (whole(a), whole(a, b))), ("both, then A's newer one", (whole(a, b), whole(a, b, later)))):
+            with self.subTest(name):
+                pid = self.profile(name)
+                for files in steps:
+                    self.save(pid, self.previewed(pid, files)[0])
+                    d, both = assembled(pid), b in files.values()
+                    self.assertEqual({p["name"] for p in d["problems"]}, {"Allergy: Penicillin"} | ({"Allergy: Latex"} if both else set()))
+                    self.assertEqual(sorted(m["name"] for m in summary._medications(d, "2026-12-20")), ["Metformin", "Warfarin"] if both else ["Warfarin"])
+
     def test_another_servers_record_with_the_same_id_is_added_as_its_own(self):   # #967
         """A FHIR resource's key is its plain id, fhir:<type>/<id>, unless one upload mixes servers: clinic B's export
         after hospital A's, with the same ids, was taken for hospital A's records, left out as duplicates (#955 stops it
@@ -1355,6 +1647,181 @@ class Preview(unittest.TestCase):
             self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(said(pid), before, "undone: 5.05 again, its row with it")
 
+    def test_an_older_file_never_puts_back_a_corrected_result(self):
+        """June's export says a result corrected since March; March's, added after it, leaves it as it is, whether each
+        result says when it was last changed or the file says when it was made. The
+        review says so, with a box to use the older file's all the same. In date order it's updated, the value here and
+        the new one named. Where nothing tells which is newer, the review says that, with its box."""
+        t = "2026-03-04T09:00:00-05:00"
+
+        def sent(v, at=None, made=None, also=None):
+            rs = [{"resourceType": "Observation", "id": "k", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                   "code": {"coding": [{"system": "http://loinc.org", "code": "2823-3"}], "text": "Potassium"}, "effectiveDateTime": t,
+                   "valueQuantity": {"value": v, "unit": "mmol/L"}, **({"meta": {"lastUpdated": at}} if at else {})}]
+            if also:
+                rs.append({**rs[0], "id": "na-" + also, "code": {"coding": [{"system": "http://loinc.org", "code": "2951-2"}], "text": "Sodium"},
+                           "effectiveDateTime": also, "valueQuantity": {"value": 140, "unit": "mmol/L"}, "meta": {}})
+            return {f"{v}.json": json.dumps({"resourceType": "Bundle", "type": "collection", **({"timestamp": made} if made else {}),
+                                             "entry": [{"fullUrl": f"https://portal.example/fhir/Observation/{r['id']}", "resource": r} for r in rs]})}
+
+        def here(pid):
+            got = assembled(pid)
+            self.assertEqual(rowless(got), [])
+            drawer = crossmatch._rows(got)
+            return [(p[1], got["details"][str(at[0])]["rows"][at[1]][1]) for s in got["labs"] if s["loinc"] == "2823-3" for p in s["pts"]
+                    for at in [crossmatch._row_of(drawer, s, p)]]
+        ways = {"each result's own date": (sent(4.1, at="2026-03-05T10:00:00Z"), sent(6.2, at="2026-06-02T10:00:00Z")),
+                "the file's date": (sent(4.1, made="2026-03-10T08:00:00Z"), sent(6.2, made="2026-06-20T08:00:00Z"))}
+        for how, (march, june) in ways.items():
+            with self.subTest(how):
+                pid = self.profile(f"Older after newer, {how}")
+                self.save(pid, self.previewed(pid, june)[0])
+                j, _ = self.previewed(pid, march)
+                d = j["duplicates"]
+                self.assertEqual((j["new"], d["updates"], d["updated"]), (False, 0, []), d)
+                self.assertEqual([(x["title"], x["what"]) for x in d["older"]], [("Potassium, Blood", [["value", "6.2", "4.1"]])], d)
+                r = self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={}, headers=H)
+                self.assertEqual((r.status_code, here(pid)), (202, [(6.2, "6.2")]), r.text)
+                j, _ = self.previewed(pid, march)
+                self.save(pid, j, keep=[j["duplicates"]["older"][0]["ref"]])
+                self.assertEqual(here(pid), [(4.1, "4.1")], "ticked: the older file's after all")
+                pid = self.profile(f"In order, {how}")
+                self.save(pid, self.previewed(pid, march)[0])
+                j, _ = self.previewed(pid, june)
+                self.assertEqual([(x["title"], x["what"], x.get("unsure")) for x in j["duplicates"]["updated"]], [("Potassium, Blood", [["value", "4.1", "6.2"]], None)])
+                newer = self.save(pid, j)
+                self.assertEqual((here(pid), self.previewed(pid, march)[0]["duplicates"]["updates"]), ([(6.2, "6.2")], 0), "and March's after both, too")
+                r = self.robin.post(f"/api/profiles/{pid}/imports/{newer['import_id']}/undo", headers=H)
+                self.assertEqual((r.status_code, here(pid)), (200, [(4.1, "4.1")]), r.text)
+                self.assertEqual(self.previewed(pid, june)[0]["duplicates"]["updates"], 1, "undone, June's is the newer again")
+        # one says when each result was changed, the other only when the file was made: those two are compared
+        both = lambda v, month: sent(v, at=f"2026-{month}-05T10:00:00Z", made=f"2026-{month}-06T08:00:00Z")   # noqa: E731
+        for june, march in ((sent(6.2, made="2026-06-06T08:00:00Z"), both(4.1, "03")), (both(6.2, "06"), sent(4.1, made="2026-03-06T08:00:00Z")),
+                            (sent(6.2, at="2026-06-05T10:00:00Z"), sent(4.1, made="2026-03-06T08:00:00Z"))):
+            pid = self.profile("One of each")
+            self.save(pid, self.previewed(pid, june)[0])
+            d = self.previewed(pid, march)[0]["duplicates"]
+            self.assertEqual((d["updates"], len(d["older"])), (0, 1), d)
+            pid = self.profile("One of each, in order")
+            self.save(pid, self.previewed(pid, march)[0])
+            j, _ = self.previewed(pid, june)
+            self.assertEqual([x.get("unsure") for x in j["duplicates"]["updated"]], [None])
+            self.save(pid, j)
+            self.assertEqual(self.previewed(pid, march)[0]["duplicates"]["updates"], 0)
+        pid = self.profile("The files' own dates say otherwise")
+        self.save(pid, self.previewed(pid, sent(6.2, at="2026-03-01T10:00:00Z", made="2026-06-06T08:00:00Z"))[0])
+        self.assertTrue(self.previewed(pid, sent(4.1, made="2026-03-06T08:00:00Z"))[0]["duplicates"]["updated"][0].get("unsure"))
+        pid = self.profile("Nothing says which is newer")
+        self.save(pid, self.previewed(pid, sent(6.2))[0])
+        j, _ = self.previewed(pid, sent(4.1))
+        x, = j["duplicates"]["updated"]
+        self.assertEqual((x["what"], x["unsure"], j["duplicates"]["older"]), ([["value", "6.2", "4.1"]], True, []))
+        self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": [x["ref"]]}, headers=H)
+        self.assertEqual(here(pid), [(6.2, "6.2")], "ticked: left as it is")
+        # the latest date in a file says what it covers, not when it was made: a correction in one visit's file, after
+        # an export to June, isn't the older
+        pid = self.profile("One visit's file, corrected")
+        self.save(pid, self.previewed(pid, sent(4.1, also="2026-06-01"))[0])
+        j, _ = self.previewed(pid, sent(6.2))
+        x, = j["duplicates"]["updated"]
+        self.assertEqual((x["what"], x.get("unsure"), j["duplicates"]["older"]), ([["value", "4.1", "6.2"]], True, []))
+        self.save(pid, j)
+        self.assertEqual(here(pid), [(6.2, "6.2")])
+        x, = self.previewed(pid, sent(4.4, made="2026-03-10T08:00:00Z"))[0]["duplicates"]["updated"]
+        self.assertTrue(x.get("unsure"), "nor is what's here now, its file saying no date")
+
+    def test_a_date_fixed_by_hand_stays_when_the_source_corrects_the_value(self):
+        """A result moved to another day by hand keeps that day when its source corrects its value, and when that import
+        is undone; undoing the fix afterwards works too."""
+        pid = self.profile("Date fixed, value corrected")
+        self.save(pid, self.previewed(pid, portal(lab("k", 4.1, "2026-03-05T20:00:00Z")))[0])
+        s = assembled(pid)["labs"][0]
+        r = self.robin.post(f"/api/profiles/{pid}/edits/result-day", headers=H, json={
+            "day": "2026-03-06", "imp": s["imp"], "test": s["name"], "unit": s["unit"], "t": s["pts"][0][0], "value": s["pts"][0][5]})
+        self.assertEqual(r.status_code, 201, r.text)
+        eid = r.json()["id"]
+        now = lambda: [(p[0][:10], p[1]) for s in assembled(pid)["labs"] for p in s["pts"]]   # noqa: E731
+        fixes = lambda: [e["found"] for e in assembled(pid)["edits"]]   # noqa: E731
+        self.assertEqual((now(), fixes()), ([("2026-03-06", 4.1)], [True]))
+        done = self.save(pid, self.previewed(pid, portal(lab("k", 4.9, "2026-04-05T12:00:00Z")))[0])
+        self.assertEqual((done["counts"].get("updated"), now(), fixes()), (1, [("2026-03-06", 4.9)], [True]))
+        r = self.robin.post(f"/api/profiles/{pid}/imports/{done['import_id']}/undo", headers=H)
+        self.assertEqual((r.status_code, now(), fixes()), (200, [("2026-03-06", 4.1)], [True]), r.text)
+        self.assertEqual(self.robin.delete(f"/api/profiles/{pid}/edits/{eid}", headers=H).status_code, 200)
+        self.assertEqual(now(), [("2026-03-05", 4.1)])
+
+    def test_a_record_here_its_source_withdrew_is_named(self):
+        """A later file marks a result and a problem already here as entered in error: the review names both, shown open,
+        and leaves them; not where what's here is a newer version, nor another portal's record with the same id."""
+        cond = lambda what="Asthma", **more: {"resourceType": "Condition", "id": "c", "code": {"text": what}, "onsetDateTime": "2026-01-02", **more}   # noqa: E731
+        pid = self.profile("Withdrawn since")
+        sodium = lab("na", 140, name="Sodium", code="2951-2")
+        self.save(pid, self.previewed(pid, portal(lab("k", 7.9, "2026-03-05T20:00:00Z"), sodium, cond()))[0])
+        error = {"verificationStatus": {"coding": [{"code": "entered-in-error"}]}}
+        later = lambda at: portal(lab("k", 7.9, at, status="entered-in-error"), sodium, cond(**error))   # noqa: E731
+        j, _ = self.previewed(pid, later("2026-04-05T12:00:00Z"))
+        said = ("2 records already here are marked as cancelled, withdrawn or entered in error in this upload: Asthma (2026-01-02); "
+                "Potassium 7.9 mmol/L (2026-03-05). Adding it leaves them here as they are.")
+        self.assertIn(said, j["warnings"])
+        self.assertIn(said, j["check"])
+        self.assertFalse(j["new"])
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
+        db = dbm.connect()   # cancelled, it names nothing any more
+        try:
+            left = [crypto.dec(x) for r in db.execute("SELECT summary, warnings FROM jobs WHERE id=?", (j["id"],)) for x in r if x]
+        finally:
+            db.close()
+        self.assertNotIn("Asthma", json.dumps(left))
+        j, _ = self.previewed(pid, later("2026-03-01T12:00:00Z"))
+        self.assertEqual([w[:21] for w in j["warnings"] if "already here" in w], ["1 record already here"], "the newer result isn't")
+        j, _ = self.previewed(pid, {"b.json": later("2026-04-05T12:00:00Z")["portal.json"].replace("portal.example", "other.example")})
+        self.assertFalse([w for w in j["warnings"] if "already here" in w])
+        bare = lambda *rs: {"b.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in rs]})}   # noqa: E731
+        j, _ = self.previewed(pid, bare(lab("k", 9, "2026-04-05T12:00:00Z", name="Chloride", code="2075-0", status="entered-in-error"),
+                                        cond("Gout", **error), sodium))
+        self.assertFalse([w for w in j["warnings"] if "already here" in w], "another place's records with the same ids")
+        self.assertTrue([w for w in self.previewed(pid, bare(cond(**error), sodium))[0]["warnings"] if "already here" in w])
+        j, _ = self.previewed(pid, portal(lab("k", 7.9, "2026-04-05T12:00:00Z", name="Potassium, serum", status="entered-in-error"), sodium))
+        self.assertTrue([w for w in j["warnings"] if "Potassium 7.9" in w], "the same server's record by its id, whatever its words")
+        kin = lambda **more: {"resourceType": "FamilyMemberHistory", "id": "f", "status": "completed", "relationship": {"text": "mother"},   # noqa: E731
+                              "condition": [{"code": {"text": "Asthma"}}], **more}
+        self.save(pid, self.previewed(pid, portal(kin()))[0])
+        j, _ = self.previewed(pid, portal(kin(status="entered-in-error"), sodium))
+        self.assertTrue([w for w in j["warnings"] if "in this upload: Family history: Mother. Adding" in w], j["warnings"])
+
+    def test_the_review_says_whose_records_they_are_and_keeps_nothing_of_it(self):
+        """The name and birth date a file gives are in its review, beside the profile's where they aren't the same; once
+        it's saved or cancelled neither is in the job, its warnings, the import or the activity log. It stops nothing."""
+        pid = self.profile("Bob")
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                settings.put(db, "person.birthDate", "1950-01-01", pid=pid)
+        finally:
+            db.close()
+        with open(os.path.join(FIX, "fhir", "bundle", "patient-everything.json"), encoding="utf-8") as f:
+            sent = {"everything.json": f.read()}
+        for end in ("cancel", "save"):
+            j, _ = self.previewed(pid, sent)
+            self.assertEqual(j["people"], {"text": ["This upload says its records are of Robin Example, born Apr 2, 1980.",
+                                                    "This profile's birth date is another: Jan 1, 1950.", "This profile has another name: Bob (fictional)."],
+                                           "differs": True})
+            self.assertNotIn("Robin Example", json.dumps(j["warnings"]))
+            if end == "save":
+                self.assertEqual(self.save(pid, j)["state"], "done")
+            else:
+                self.assertEqual(self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
+            self.assertIsNone(self.robin.get(f"/api/profiles/{pid}/jobs/{j['id']}").json().get("people"))
+            db = dbm.connect()
+            try:
+                left = [crypto.dec(x) for r in db.execute("SELECT summary, warnings FROM jobs WHERE id=?", (j["id"],)) for x in r if x]
+                left += [json.dumps(records._dec(r[0])) for r in db.execute("SELECT meta FROM imports WHERE profile_id=?", (pid,))]
+                left += [str(tuple(r)) for r in db.execute("SELECT * FROM activity WHERE profile_id=?", (pid,))]
+            finally:
+                db.close()
+            self.assertFalse([x for x in left if "Robin Example" in x or "1980-04-02" in x or "Apr 2, 1980" in x])
+            self.assertFalse(os.path.exists(jobs.preview_path(pid, j["id"])))
+
     def test_a_copy_only_with_its_own_row(self):   # #868
         """One rule for a result already here, an upload's and Type them in's alike (preview.find): kept as a copy only
         with its own row, its lab day with it, and said by what it brings. Potassium 5.3 typed with no range, then again
@@ -1547,6 +2014,54 @@ class Preview(unittest.TestCase):
                 j, _ = self.previewed(pid, {name: text})
                 self.assertEqual((j["new"], j["counts"]["results"], j["duplicates"]["results"], j["duplicates"]["copies"], j["duplicates"]["updates"]),
                                  (False, 0, pts, 0, 0), j["duplicates"])
+                self.assertEqual(self.save(pid, j)["state"], "discarded", "nothing to add")
+                self.assertEqual(count(pid), n, "nothing added")
+
+    def test_a_file_read_again_once_critical_is_kept(self):
+        """A file imported before its results' "critical" was kept ("HH" as "H", "AA" as "A"), uploaded again: each is
+        already here, none asked about as changed, and its save adds nothing."""
+        t = "2025-08-01T08:00:00"
+        row = lambda i, v, code: {"resourceType": "Observation", "id": f"crit{i}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],   # noqa: E731
+                                  "code": {"text": f"Zorblatt {i} (fictional)"}, "effectiveDateTime": t, "valueQuantity": {"value": v, "unit": "U/L"},
+                                  "referenceRange": [{"low": {"value": 10}, "high": {"value": 20}}], "interpretation": [{"coding": [{"code": code}]}]}
+        flags = [(1, 30, "HH"), (2, 5, "LL"), (3, 15, "AA"), (4, 30, "AA")]
+        path = lambda *p: os.path.join(ROOT, "tests", "fixtures", "importers", *p)   # noqa: E731
+        with open(path("ccda", "riverbend-visit", "riverbend-visit.xml"), "rb") as f:
+            riverbend = f.read()
+        cares = {}
+        for d, _, names in os.walk(path("carespace", "full")):
+            for n in names:
+                with open(os.path.join(d, n), "rb") as f:
+                    cares[os.path.relpath(os.path.join(d, n), path("carespace")).replace(os.sep, "/")] = f.read()
+        plain = lambda f: {"HH": "H", "LL": "L", "AA": "A"}.get(f, f)   # noqa: E731
+        for fmt, files, want in (("fhir", portal(*(row(*x) for x in flags)), {"HH", "LL", "AA"}), ("ccda", {"visit.xml": riverbend}, {"LL"}),
+                                 ("carespace", cares, {"HH"}),
+                                 ("csv", {"labs.csv": "Date,Test,Value,Unit,Range,Flag\n" + "".join(
+                                     f"2025-08-01,Zorblatt {i},{v},U/L,10-20,{w}\n" for (i, v, _), w in zip(flags, ("Critical", "AA", "Panic", "HH")))}, {"HH", "LL", "AA"})):
+            with self.subTest(fmt=fmt):
+                pid, src = self.profile(f"Critical again, {fmt}"), tempfile.mkdtemp(dir=TMP)
+                for n, body in files.items():
+                    os.makedirs(os.path.dirname(os.path.join(src, n)), exist_ok=True)
+                    with open(os.path.join(src, n), "wb") as f:
+                        f.write(body if isinstance(body, bytes) else body.encode())
+                data = reg.get(fmt).parse(reg.files_in(src))["data"]
+                self.assertEqual({p[4] for s in data["labs"] for p in s["pts"]} & {"HH", "LL", "AA"}, want)
+                old = copy.deepcopy(data)
+                for s in old["labs"]:
+                    s["pts"] = [[*p[:4], plain(p[4]), *p[5:]] for p in s["pts"]]
+                for d in old["details"].values():
+                    if isinstance(d, dict) and d.get("type") == "result":
+                        d["rows"] = [[*r[:4], plain(r[4])] for r in d["rows"]]
+                db = dbm.connect()
+                try:
+                    with dbm.transaction(db):
+                        records.store(db, pid, old, "upload", fmt=fmt)
+                finally:
+                    db.close()
+                n = count(pid)
+                j, _ = self.previewed(pid, files)
+                self.assertEqual((j["new"], j["counts"]["results"], j["duplicates"]["copies"], j["duplicates"]["updates"], j["duplicates"]["updated"],
+                                  j["duplicates"]["older"]), (False, 0, 0, 0, [], []), j["duplicates"])
                 self.assertEqual(self.save(pid, j)["state"], "discarded", "nothing to add")
                 self.assertEqual(count(pid), n, "nothing added")
 

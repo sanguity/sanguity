@@ -113,6 +113,11 @@ Returns `{"data": <records>, "warnings": [str, ...]}`.
 - **`data`** is the shape build.py writes to data.json and the app loads (below).
 - **`warnings`** are short sentences for the person importing: what was skipped and why, such as "3 results had no
   date and were left out." Don't list every item; count them. An empty list is fine.
+- Call **`common.whose(name, birth_date)`** for each person the file says its records are about, as the file writes
+  them. The import's review says who they are, and plainly where they differ from the profile's or name two people;
+  nothing of it is saved, so don't put it in the records or a warning.
+- Leave out a result or report its source marks as cancelled, withdrawn or entered in error, and say how many
+  (`common.withdrawn_said`).
 - For input you can't read at all, **raise `ValueError`** with a plain-language message, such as "This file isn't
   a FHIR bundle: it has no "resourceType"." It's shown as it is, so don't put stack traces, file-system paths
   outside the upload, or record contents in it.
@@ -120,6 +125,10 @@ Returns `{"data": <records>, "warnings": [str, ...]}`.
 
 `server.importers.run(files)` picks the importer, calls `parse`, checks the result with `check()` and refuses
 records the app couldn't load, so a mistake in an importer doesn't reach anyone's profile.
+It refuses a field that holds another kind of value than the app reads there (`t` text, `ver` an object, a lab day's
+`ids` a list, a row's unit text, a point's time a date ...), naming the field; a field left out or `None` is fine, and one the
+app doesn't know is left alone. The kinds are one table, `server/kinds.py`: a new field the app reads goes in there. What the
+app works out itself isn't kept from a file.
 
 ## The records (`data`)
 
@@ -177,9 +186,10 @@ links. A document the export mentions but didn't include gets `"url": null` and 
  "txt": [["2026-03-02T08:30:00", "No growth"]]}
 ```
 
-`pts` are `[time, number, low, high, flag ("H", "L", "A" or ""), value as reported, optional source tag, optional
-edge]`, sorted by time; `n` is how many. Work the flag out with `common.report_flag(printed, value, low, high,
-comparator, edge)`, the one rule every importer uses (#817): "H" or "L" as printed; a flag the report prints without
+`pts` are `[time, number, low, high, flag ("H", "L", "A", twice where the report says critical, or ""), value as reported, optional source tag, optional
+edge]`, sorted by time; `n` is how many. Work the flag out with `common.kept_flag(printed, value, low, high,
+comparator, edge)`: `common.report_flag`, the one rule every importer uses (#817), with `"HH"`, `"LL"` or `"AA"` where
+the report says critical: "H" or "L" as printed; a flag the report prints without
 saying which way ("A", "AA", "Abnormal", "Critical", or a "Yes" in an "Abnormal" column, #835) placed by the range
 (`common.range_flag`), and kept as `"A"` where the range doesn't place it, a report's own flag first (#752); none
 printed (or "N", "Normal", "No"), the range's. `common.flag_code(printed)` gives the same flag as HL7's interpretation
@@ -232,7 +242,10 @@ It's optional, but give one whenever you can.
   whatever order it comes. Never use random values, counters or the input's order.
 - **Unique** within one importer's output: no two events share a key, and no two series do. Events and series are
   separate, so one key may appear in each.
-- **Prefixed with your `NAME`** for events: `"fhir:Observation/abc123"`, `"ccda:<id root>^<extension>"`.
+- **Prefixed with your `NAME`** for events: `"fhir:Observation/abc123"`, `"ccda:<id root>^<extension>"`. An entry of a
+  C-CDA inside another export (a MyChart visit record's medicines, problems, allergies, vaccines and family history, a
+  CareSpace chart's allergies, vaccines and family history) keeps the C-CDA importer's key, so that file added by itself
+  and the whole export hold one record.
 - **No id in the source?** Use `"<NAME>:h:"` plus the first 16 hex characters of a SHA-256 over the normalised fields
   that identify the record (date, kind, title, value...):
 
@@ -273,7 +286,9 @@ resource's plain id `fhir:<type>/<id>` on the same server, from the event's or e
 gives as `{"server", "at": meta.lastUpdated, "of": the bundle's timestamp}` (the server: its `meta.source` up to any
 `#`, which a server may stamp per write, as HAPI FHIR's `#<request id>`, else its fullUrl's base, #1022; records saved before that keyed by the stamp, `fhir:#<request>|<type>/<id>`, are keyed so once at start-up by schema version 44, #1032, and the copies a change made of them then one record each, the latest kept, by version 45, #1068; lab results row by row, #1082) and the preview gives the date of the upload,
 the latest it holds, where it says none; a claim of the same insurer), never from an older version (by `at` where both
-say it, else `of`), and never emptying a field the upload leaves out or sends empty; the review names each record it
+say it, else `of`; a FHIR record that names no server, as an iPhone's Health Records don't, only from one known to be
+newer: both say `at`, both say `of` alike, an export's own time or a day, or the export was made after the record here
+was saved), and never emptying a field the upload leaves out or sends empty; the review names each record it
 would change and what changes, with a box to leave it out. A record whose plain key another source's record holds
 (#967: another server's, by their `ver`) isn't that one: the preview gives it its key naming its server,
 `fhir:<server>|<type>/<id>` as an upload mixing servers has it, so it's added beside the other and found by that key
@@ -283,7 +298,8 @@ their `ver`, else the server of the connection that pulled them), keys a record 
 holds naming its server, and places no row of its own in another source's lab event; a record a connection to its
 server saved saying no source is its own (#1021: a server sending a stable `meta.source` names itself so in `ver`,
 not by its address). Other importers say a record's source in `ver` too where the file says it (#968: `{"source": ...}`, a
-C-CDA's custodian on each entry named by its own id, a CareSpace export's clinic on its documents), so another
+C-CDA's custodian on each entry named by its own id, a CareSpace export's clinic on its documents,
+allergies and vaccines, a MyChart visit record's custodian on its medicines, problems, allergies and vaccines), so another
 clinic's with the same id is added as its own (`ccda:<source>|<root>^<extension>`), and a record is updated in place
 only from its own source where both say one. `ver` is stored, never served; a series adds only the
 points (time and value as reported) the profile doesn't have, and a
@@ -356,6 +372,12 @@ those the person moved, renamed, merged or hid (`server/one_import.py`). It does
 and the Apple Health importer reads an export's Health Records (`clinical-records/`) with the FHIR importer, keeping
 its `fhir:` keys, so the same records uploaded on their own are found as duplicates (#165).
 
+An export's `settings.json` and `watch/` aren't records. On a server the `sanguity` importer names them in a warning, and
+`python -m server.manage import` brings them back. In the phone app, which has no command line, it also returns the first as
+`data["settings"]` and the second as `data["watch"]` (`server/phone_move.py`), each within limits asked before it's parsed; the app
+checks both again and decides what of them goes into the profile. `settings.json` may hold `"_display": {"units": {...}}`, the units
+the person who made the export sees: only the phone app reads it. No other importer returns `settings`.
+
 ### `costs`: one row per claim
 
 `{"id", "d" (date), "ins", "billed", "paid", "owe", "status", "kind" ("medical"/"pharmacy"), "cat", "prov", "title"}`,
@@ -364,7 +386,9 @@ source says (Costs' plan years count it toward the deductible, #1127).
 
 
 The claims importers (`claims_uhc.py`, `claims_bcbs.py`, `claims_csv.py`) share `_claims.py`: build.py's amounts,
-care categories and drug names. A claim's detail also carries `visit`, a hint for linking it to a visit or stay
+care categories and drug names. One claim that several files of an upload give, or several rows of one, counts once,
+as the insurer's latest word has it: voided (kept, as $0) over processed over pending, never by the files' names or
+order, but a row one file has both voided and live was sent again, and counts (`Claims.settled`). A claim's detail also carries `visit`, a hint for linking it to a visit or stay
 from another import: `{"date", "end" (when it spans days), "provider", "facility": true (a facility bill)}`. Within
 one import, a facility bill inside one of that import's stays is filed under "Hospital stay (facility)", as build.py
 does; a claims-only upload has no stays, so linking across imports (and re-filing those bills) is left to a later
@@ -458,7 +482,8 @@ There's no OCR: a scan with no text layer is refused with a message saying so.
 
 Each lab's layout is a small module in [`server/importers/pdf_layouts/`](../server/importers/pdf_layouts/) (`quest.py`,
 `labcorp.py`): `recognise(lines)` says whether page 1 is that lab's report, regexes find the table's column
-headings (`HEADER`), the collection date, ordering provider and specimen number above it, panel headings, and lines to
+headings (`HEADER`), the collection date, when it was reported, ordering provider and specimen number above it (read
+again for each report a PDF holds), panel headings, and lines to
 skip; and `row(cells)` reads one table line, split into cells at gaps of two or more spaces, into its name, value,
 flag, unit and range, or returns None. **Never guess:** a line in the table that `row` doesn't read is a warning
 naming its page and line, and a PDF no layout recognises (or two do) is refused. The package's docstring has the
@@ -499,7 +524,7 @@ The pieces build.py uses, as plain functions (standard library only):
 | `iso(s)`, `ymd(s)`, `num(s)`, `strip_html(h)` | Dates to ISO, `YYYY-MM-DD` from the start of a string, the number in `"<0.5"`, HTML to text |
 | `real(s)`, `@says_impossible_dates` | An ISO date or time when it's on the calendar and the clock, else `None` (#1360: `2026-02-30` is never moved to Mar 2); `iso`, `ymd`, fhir's `iso` and ccda's `cda_time` read through it. A `parse` decorated with it adds one warning naming the dates it refused (or, with nothing left to show, says them in its refusal) |
 | `canonical_lab(name=None, loinc=None)` | The series name from [`lab-aliases.json`](../lab-aliases.json), by LOINC code or by name/alias; never by a name the list gives another code than the lab's (#1954) |
-| `series_name(name, loinc=None)` | The name an importer gives a lab's series: `canonical_lab`'s, else the source's own; for a name the list gives a lab of another code, that lab's (its display, else its name) with `" (LOINC <code>)"` after it (#1954) |
+| `series_name(name, loinc=None, *panels, specimen=None)` | The name an importer gives a lab's series: `canonical_lab`'s, else the source's own; for a name the list gives a lab of another code, that lab's (its display, else its name) with `" (LOINC <code>)"` after it (#1954); with no code, one of the list's names in a specimen that isn't blood, or in a panel of nothing else, is told apart, "Glucose (urine)"; in a panel that may hold blood tests too ("CMP + UA") it stays the list's |
 | `loinc_of(canon)`, `lab_defs()`, `lab_alias()` | The LOINC code for a series; the alias table itself |
 | `lab_display(name)`, `lab_names(names, rows, reserved)`, `display_name(name, nicknames, shown)` | Sanguity's name for a lab (#1332): `lab-aliases.json`'s `display` for a series named exactly as the lab is there, or `"<that name> (<org or unit>)"` with the same brackets (never through an alias); `{name: Sanguity's name}` for a profile's series and its result rows' own names, one that would read as another series' name left out, a visit's Vitals' and a watch's chart names (`reserved`, `records.watch_charts`) among them (the records' `labNames`, which `python -m server.manage lab-names` prints for the names not in the list, #1336); and the name a series is shown by, the user's (`labNicknames`) before Sanguity's before the name itself. Only what people read: never a key, a match or an export's code. `renamed(name, nicknames, shown)`: whether that name is the user's own rename, one that reads neither as the name itself nor as Sanguity's name for it in the records' `labNames` (`shown`; letter case and punctuation aside, so a default name such as "Platelets" is none), as the page's `labRenamed` has it: only then does a share link's page say the report's name (#1335) |
 | `tidy_lab_name(name)`, `panel_name(p)` | A lab name the list doesn't know as it's shown (#1334): spacing collapsed, a trailing `:` or ` -` dropped, `, Auto` dropped after `%` or `Absolute`, one trailing qualifier bracketed (`%`, ` percent`, ` Absolute`, ` Relative` after a white-cell word, `, UA` as `(urine)`, `, CSF`), capitals recased by `panel_name`, a port of the page's `panelName`; trailing brackets (an org's own brackets too) never changed, and a name outside ASCII or with a bracket elsewhere or unpaired left as it is. `lab_names` sends it under the same guard, and drops one that reads as any name, spelling or display in `lab-aliases.json`. Server only; [`tests/fixtures/lab-name-tidy.json`](../tests/fixtures/lab-name-tidy.json) holds the vectors both languages are checked against |
@@ -675,11 +700,15 @@ Every import can be undone as a unit, so an importer never needs a clean-up of i
 transaction, the import's records and documents (they cascade from its `imports` row), the upload's raw files unless
 another import still uses them, and its watch data. Each import's `watch` is kept as its own sealed file
 (`<profile>/watch/imports/<import id>.json`) and the merged file is rebuilt from those, so undoing one takes away
-exactly the days and workouts it brought. Anything an importer writes outside its `parse()` result can't be undone:
+exactly the days and workouts it brought. The corrections an uploaded Sanguity export brought, its changes to medications
+(hidden, stopped, edited) and their supply settings go too, but for those changed since (`server/brought.py`), and what hangs on a medication one renamed (doses, reminders) goes back to its old
+name; when two imports each gave a different medication the same name, those logged in between stay under that name or go
+to one of the two, by which is undone first. The rest of what it put back stays, a bill too: one that names a document of
+the import holds the undo until its file is taken off it, as any bill does. Anything an importer writes outside its `parse()` result can't be undone:
 don't. Records typed in on the Sources page (`server/routes_manual.py`, origin `manual`) are one import per save, built in
 the same shape as an importer's output and undone the same way, with the uploads that hold their attached files.
 
 | Route | |
 |---|---|
-| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files` (and `not_read`, the upload's files not read, when there are any), `counts`, `range`, `state` (active, undone), `can_undo`, `note`. |
+| `GET /api/profiles/{pid}/imports` | Anyone the profile is shared with. `{"can_undo", "imports": [...]}`, newest first: `id`, `at`, `origin`, `label`, `by`, `files` (and `not_read`, the upload's files not read, when there are any), `counts`, `range`, `state` (active, undone), `can_undo`, `note`, and `takes_back`, how many corrections an export's import brought, which its undo takes back, with `takes_back_meds`, how many changes to medications. |
 | `POST /api/profiles/{pid}/imports/{id}/undo` | Owners and editors. A setup build import is refused (409): the next rebuild would bring it back. A command-line import is undone, but what it replaced can't come back. `?at=` (optional, the entry's `at`): another import with that id is refused (404), as is one undone already (#512; ids are never used again since schema version 37). |

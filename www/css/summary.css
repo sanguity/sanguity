@@ -6,6 +6,7 @@
    the heading; in the preview each as typed, its lines kept */
 #sumPrep .prep-list{margin:var(--sp-2) 0}
 #sumPrep .prep-line{margin:0 0 var(--sp-2)}
+#sumPrep .prep-adds{display:flex;flex-wrap:wrap;gap:var(--sp-2)}   /* (.acct .btn has no margin of its own) */
 .sum-prep li{white-space:pre-line;overflow-wrap:anywhere}
 .sum .form.inline select{max-width:100%}
 .sum .form.inline label{min-width:0;max-width:100%}

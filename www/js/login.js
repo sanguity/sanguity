@@ -154,7 +154,7 @@ async function oidcBack(p) {
     location.replace("settings.html#oidc");
     return;
   }
-  if (back && /^settings\.html[?#]?/.test(back)) {   // the fresh check at the provider (admin.js confirmIdentity): back where it was asked
+  if (back && /^(settings|sharing)\.html(?=[?#]|$)/.test(back)) {   // the fresh check at the provider (settings.js confirmIdentity): back where it was asked
     sessionStorage.setItem(OIDC_SAID, JSON.stringify(r && r.ok && j.reauth ? {text: "Confirmed it's you: do it again now."} : {text: said, bad: true}));
     location.replace(back);
     return;
@@ -210,6 +210,7 @@ async function askedPage() {
   return u.href;
 }
 function signedIn(j) {
+  SgLogout.signedIn();   // (the other tabs ask whose sign-in it is now, before they show or save anything: pwa.js SgIdle)
   const asked = askedPage();
   // the account's own theme, remembered before the first page draws (theme.js), as signing out took the last one's
   // (#433): asked here, at most half a second, so a dark account's first page doesn't start light (#436)
@@ -221,9 +222,9 @@ function signedIn(j) {
   const note = el("p", {id: "recoveryNote"}), go = el("button", {type: "button", class: "btn primary large", id: "recoveryGo", text: "Continue", onclick: next});
   f.replaceChildren(f.querySelector(".logo"), note, go);
   sayIn(note, `Signed in with a recovery code. You have ${j.recovery_codes_left} left, and every other device was signed out. ` +
-              "If you lost your phone, set up two-factor sign-in again under Settings, Sign-in and security." +
+              "If you lost your phone, set up two-factor sign-in again under Settings → You → Sign-in and security." +
               // (#1558) its notification topic made new with them: the ntfy app is still on the old one
-              (j.notify_topic ? " Your notifications go to a new topic too: subscribe to it again under Settings, Notifications." : ""));
+              (j.notify_topic ? " Your notifications go to a new topic too: subscribe to it again under Settings → You → Notifications." : ""));
   go.focus();
 }
 pkBtn.addEventListener("click", async () => {

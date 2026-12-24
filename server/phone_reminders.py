@@ -83,12 +83,14 @@ class _Line:
         self.logged = {d["t"][:10] for d in b.doses.get(m["key"], [])}
 
     def on(self, day):
-        """The times of its doses on the day."""
-        return notify.times_on(self.r, day, self.listed)
+        """The times of its doses on the day; none on hold by the person's word (medications.held)."""
+        return set() if self.listed.get("held") else set(notify.times_on(self.r, day, self.listed))
 
     def due(self, day):
         """The moments of its doses on the day that aren't logged."""
-        return {_moment(day, hm, self.b.dates.zone) for hm in self.on(day) if self._open(day, hm)}
+        due = {_moment(day, hm, self.b.dates.zone) for hm in self.on(day) if self._open(day, hm)}
+        pressed = med_reminders.stopped_at(self.listed)   # Stopped taking pressed earlier that day: none after it
+        return due if pressed is None else {at for at in due if at <= pressed}
 
     def _open(self, day, hm):
         """Whether Today has a dose at hm on the day that isn't logged. One logged is matched to its own day's or a day's beside

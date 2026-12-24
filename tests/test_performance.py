@@ -1320,6 +1320,7 @@ class PageBudgets(unittest.TestCase):
             with page.expect_response(lambda x: x.url.endswith("/api/share/view")) as first:
                 page.goto(f"{BASE}/{r.json()['path']}")
             sent = first.value.json()   # #498: the view sends a long section's latest rows, with how many it has
+            page.locator("#share-costs .share-unfold").click(timeout=60000)   # the claims are folded
             page.wait_for_selector("#share-costs .share-more", timeout=60000)
             page.wait_for_timeout(300)
             height = measure("share_page_px", page.evaluate("document.documentElement.scrollHeight"))
@@ -1385,7 +1386,7 @@ class PageBudgets(unittest.TestCase):
             browser.close()
         measure("share_printed_pages", {k: len(v[2]) for k, v in printed.items()})
         for label, (head, back, pages) in printed.items():
-            self.assertEqual([head, back], ["Test Latest Within its range Trend Results", [True, 1]], f"{label}: the histories put back after printing")
+            self.assertEqual([head, back], ["Test Latest Place in its range Trend Results", [True, 1]], f"{label}: the histories put back after printing")   # (owner OK 2026-12-24)
             self.assertTrue(len(pages) > 3 and max(p[0] for p in pages[:-1]) <= 792 / 4, [label, pages])
             self.assertTrue(all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for _, h, rs in pages), [label, pages])
         self.assertGreater(sum(1 for _, h, rs in printed["Ten years of results, printed (performance)"][2] if not rs), 50, "pages holding only a history")

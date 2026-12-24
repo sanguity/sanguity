@@ -26,6 +26,16 @@ by a route that already exists, and is gone from the list once it is.
             import's first. Settled by Merge with… (edits merge: the other leaves the records) or "Not the same"
             (say(), kept in lookmarks.py by both keys, so it stays through a re-import, an import's Undo and
             Export everything). crossmatch.py says why nothing looser is asked.
+  claim     (listed as a "visit" of the claim's own kind, and settled the same ways) one claim that arrived in two kinds
+            of file (an insurer's own and a spreadsheet, or typed in: their keys' format differs), so Costs counts it
+            twice until it's merged: the same day, the same amounts billed and owed, and a provider with a word that
+            tells it apart in common (oop.named). Two claims of one format have claim numbers to tell them apart.
+  part      a payment matched to nothing that may have paid part of a claim's share: less than what's left of it, dated
+            in the days a payment is matched in, to a payee alike (oop._rounds). Sanguity can't tell it from another
+            payment, so Costs counts both until a person says: one item a payment, with the nearest claim in time not
+            answered yet. Settled by a mark {"claim": id} (PUT .../costs/mark: that part is paid, oop._left) or "No"
+            (say(), "not_same_visit", kept in lookmarks.py by the payment's key and the claim's) or, of every claim, a mark
+            {"claim": 0}. In "same" and its count, with how many in "parts": the page lists them in a section of their own.
   units     (needs-a-look 4, #1648) a test's results in a unit with no exact conversion to its chart's, named for it
             (units.name_apart, from records._assemble) and not yet chosen for: one item per (test, unit). Answered here
             (choose_unit): kept apart or the same unit written another way (unitchoices.py, which moves the records'
@@ -57,7 +67,7 @@ thousands of copies of one appointment can hold other pairs back until its pairs
 Each item's ref is a keyed hash (security.pepper_mac) of what identifies it, so it names the item across reads
 without saying what it is (lookmarks.ref: an answer to a record's date is found by the same hash).
 """
-import collections, itertools, json, re, threading
+import bisect, collections, itertools, json, re, threading
 from datetime import date, timedelta, timezone
 
 from . import connections, crossmatch, csvmap, edits, jobs, labmap, lookmarks, oop, person, records, settings, unitchoices, units
@@ -114,6 +124,54 @@ def same_payments(data, said):
                     "a": {"label": _label(data, p.get("imp")), "src": oop.SRC_LABELS.get(p.get("src"), "")},
                     "b": {"label": _label(data, o.get("imp")), "src": oop.SRC_LABELS.get(o.get("src"), ""), "d": row(other).get("d")}})
     return out
+
+
+def part_payments(data, said=frozenset()):
+    """Each payment that may have paid part of a claim's share ("part" in the module's docstring), oldest first: [{"ref",
+    "kind": "part", "key" (the payment's), "amount", "payee", "d", "claim": {"event", "title", "d", "owe", "left"}}]. said:
+    the targets answered "not the same" (lookmarks.said). Each looks through its provider's claims from the nearest back,
+    at most oop.MAX_PARTS of them and oop.MAX_LOOKS in all."""
+    o, costs = data.get("oop") or {}, {c.get("id"): c for c in data.get("costs") or [] if isinstance(c, dict)}
+    rows = (data.get("outOfPocket") or {}).get("payments") if isinstance(data.get("outOfPocket"), dict) else None
+    rows = rows if isinstance(rows, list) else []
+    open_ = [(day, s, c) for s in o.get("claims") or [] if s.get("counted") and (c := costs.get(s["id"])) and (day := oop._day(c.get("d"))) is not None]
+    pays = [(p, rows[p["i"]]) for p in o.get("payments") or [] if p["i"] < len(rows) and p.get("claim") is None and p.get("bill") is None
+            and p.get("dup") is None and not p.get("premium") and not p.get("noClaim") and "\x1e" not in p["key"]]
+    if not open_ or not pays:
+        return []
+    open_.sort(key=lambda x: (x[0], -x[1]["id"]))
+    found, asked, looks = {}, set(), oop.MAX_LOOKS
+    for of, to in oop._rounds():
+        by_word = collections.defaultdict(list)
+        for x in open_:
+            for w in to(x[2].get("prov") or x[2].get("title")):
+                by_word[w].append(x)
+        days = {w: [x[0] for x in v] for w, v in by_word.items()}
+        for p, r in pays:
+            d, amount, best = oop._day(r.get("d")), oop._money(r.get("amount")), None
+            if d is None or amount <= 0 or p["i"] in asked:
+                continue
+            for w in of(r.get("payee")):
+                if w not in by_word:
+                    continue
+                lo, hi = bisect.bisect_left(days[w], d - oop.MATCH_AFTER), bisect.bisect_right(days[w], d + oop.MATCH_BEFORE)
+                for day, s, c in reversed(by_word[w][max(lo, hi - oop.MAX_PARTS):hi]):
+                    looks -= 1
+                    if looks < 0:
+                        break
+                    at = (abs(d - day), s["id"])
+                    if best and at >= best[0]:
+                        if day <= d:   # none after it is nearer
+                            break
+                        continue
+                    if s["counted"] - amount >= 0.01 and "\x1e" not in s["key"] and (t := lookmarks.target("payment", p["key"], s["key"])) not in said:
+                        best = (at, t, s, c)
+            if best:
+                _, t, s, c = best
+                asked.add(p["i"])
+                found.setdefault(t, {"ref": t, "kind": "part", "key": p["key"], "amount": amount, "payee": r.get("payee"), "d": r.get("d"),
+                                     "claim": {"event": s["id"], "title": c.get("title"), "d": c.get("d"), "owe": s["owe"], "left": s["counted"]}})
+    return sorted(found.values(), key=lambda x: (str(x["d"]), x["ref"]))
 
 
 # ---------------------------------------------------------------- possibly the same visit (needs-a-look 3)
@@ -192,6 +250,37 @@ def same_visits(data, said=frozenset()):
                 break
         if len(found) >= PAIRS_MOST:
             break
+    return sorted(found.values(), key=lambda x: (str(x["t"]), x["ref"]))
+
+
+def same_claims(data, said=frozenset()):
+    """Two Costs rows that may be one claim from two kinds of file (the module's docstring), one item per pair, oldest
+    first, shaped as same_visits' items; said as its. At most PAIRS_MOST pairs, only pairs that are ones gone through."""
+    events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")}
+    groups = collections.defaultdict(lambda: collections.defaultdict(list))   # (day, billed, owed, a word) -> {(format, import): [(import, key, event)]}
+    for c in data.get("costs") or []:
+        e = events.get(c.get("id")) if isinstance(c, dict) else None
+        if e is None or not isinstance(e.get("imp"), int) or isinstance(e["imp"], bool) or not _day(c.get("d")) or oop._money(c.get("billed")) <= 0:
+            continue
+        k = edits.key_of(e)
+        if not isinstance(k, str) or "\x1e" in k:
+            continue
+        for w in oop.named(c.get("prov") or c.get("title")):
+            groups[(_day(c["d"]), oop._cents(oop._money(c["billed"])), oop._cents(oop._money(c.get("owe"))), w)][(k.split(":")[0], e["imp"])].append((e["imp"], k, e))
+    found = {}
+    for by in groups.values():
+        for one, two in itertools.combinations(by, 2):
+            if one[0] == two[0] or one[1] == two[1]:   # one format, or one import: never gone through row by row
+                continue
+            for x, y in itertools.product(by[one], by[two]):
+                (ia, ka, a), (ib, kb, b) = sorted((x, y), key=lambda m: m[:2])
+                r = lookmarks.target("event", ka, kb)
+                if r in said or r in found:
+                    continue
+                found[r] = {"ref": r, "kind": "visit", "k": a.get("k"), "title": a.get("title"), "t": a.get("t"),
+                            "a": {"event": a.get("id"), "label": _label(data, ia)}, "b": {"event": b.get("id"), "label": _label(data, ib)}}
+                if len(found) >= PAIRS_MOST:
+                    return sorted(found.values(), key=lambda x: (str(x["t"]), x["ref"]))
     return sorted(found.values(), key=lambda x: (str(x["t"]), x["ref"]))
 
 
@@ -333,7 +422,7 @@ _cache, _cache_lock = {}, threading.Lock()   # pid -> {"key", "part"}, at most r
 
 
 def records_part(db, pid, uid):
-    """{"rev", "units" (needs-a-look 4), "same" (results, then payments, then visits), "dates", "counts": {"units",
+    """{"rev", "units" (needs-a-look 4), "same" (results, then payments, then visits, then claims, then parts), "dates", "counts": {"units",
     "same", "dates"}, "said" (Your answers: _said)} of profile pid, read from its records; kept per (the records'
     revision, the answers' revision, the birth date, today): a unit choice moves the records' revision. With no records,
     the answers alone, read each time (Ask again still works once every import is undone)."""
@@ -366,11 +455,13 @@ def _found(db, pid, data, rev, birth, today):
     said = lookmarks.said(db, pid)
     results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
     visits = same_visits(data, said.get("not_same_visit", frozenset()))
+    claims = same_claims(data, said.get("not_same_visit", frozenset()))
+    parts = part_payments(data, said.get("not_same_visit", frozenset()))
     found = dates(data, birth, today, said.get("date_ok", frozenset()))
     asked = unit_items(data)   # (needs-a-look 4, #1648)
-    return {"rev": rev, "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED],   # none pushes another off
-            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits), "dates": len(found)},
-            "said": _said(db, pid)}
+    return {"rev": rev, "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED] + claims[:LISTED] + parts[:LISTED],   # none pushes another off
+            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits) + len(claims) + len(parts), "dates": len(found)},
+            "parts": len(parts), "said": _said(db, pid)}
 
 
 # ---------------------------------------------------------------- answers
@@ -390,7 +481,8 @@ class TooMany(Exception):
 def say(db, pid, who, kind, ref):
     """An answer of who's ({"id", "username"}) to the item ref that Waiting for you lists now (records_part's, the first
     LISTED of its section): "date_ok", the date is right, of a date that can't be right ("dates"); "not_same_visit", not
-    the same, of the same visit twice ("same", kind "visit"; needs-a-look 3). A record is answered by its key
+    the same, of the same visit twice ("same", kind "visit"; needs-a-look 3), or a payment that didn't pay part of a claim
+    (kind "part", by both keys). A record is answered by its key
     (edits.key_of, checked to hash back to ref), a day of lab results result by result (points(), less those answered),
     one batch (lookmarks.write), a pair of records by both keys (lookmarks.target("event", a, b), checked to hash back
     to ref). Call inside the transaction that writes it: the list and the records page are read as kept (never
@@ -398,13 +490,17 @@ def say(db, pid, who, kind, ref):
     TooMany."""
     part = records_part(db, pid, who["id"])
     listed = (part["dates"] if kind == "date_ok"
-              else [x for x in part["same"] if x.get("kind") == "visit"] if kind == "not_same_visit" else [])
+              else [x for x in part["same"] if x.get("kind") in ("visit", "part")] if kind == "not_same_visit" else [])
     x = next((x for x in listed if x["ref"] == ref), None)
     got = records.page(db, pid) if x else None
     if got is None:
         raise Gone()
     data = json.loads(got[0])
-    if kind == "not_same_visit":   # two records of one appointment, by both keys
+    if x["kind"] == "part":   # a payment and a claim, by both keys
+        cl = next((s for s in (data.get("oop") or {}).get("claims") or [] if s["id"] == x["claim"]["event"]), None)
+        keys = [("payment", x["key"], cl["key"])] if cl and lookmarks.target("payment", x["key"], cl["key"]) == ref else []
+        x, label = {"title": x["claim"]["title"], "t": x["claim"]["d"]}, f"{_day(x['d']) or ''} {x['payee'] or ''}"   # (the payment's day, then its payee)
+    elif kind == "not_same_visit":   # two records of one appointment, by both keys
         by = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}
         a, b = by.get(x["a"]["event"]), by.get(x["b"]["event"])
         keys = [("event", edits.key_of(a), edits.key_of(b))] if a is not None and b is not None else []
@@ -566,7 +662,7 @@ SECTIONS = ("imports", "portals", "units", "same", "dates")
 
 def listing(db, pid, uid):
     """What's waiting for you on profile pid: {"rev", "imports", "portals", "units" (needs-a-look 4: results in a unit
-    Sanguity can't convert, unit_items), "same", "dates", "counts": {each section, "total"}, "said": {"items": Your
+    Sanguity can't convert, unit_items), "same", "parts" (how many of same's count are part_payments'), "dates", "counts": {each section, "total"}, "said": {"items": Your
     answers (the first LISTED: look marks and unit choices), "n"}} (GET /api/profiles/{pid}/look). The connections are
     read once, and only while connected sources are on."""
     part = records_part(db, pid, uid)
@@ -574,7 +670,7 @@ def listing(db, pid, uid):
     got = {"imports": imports(db, pid, conns), "portals": portals(db, pid, conns)}
     counts = {"imports": len(got["imports"]), "portals": len(got["portals"]), **part["counts"]}
     counts["total"] = sum(counts[k] for k in SECTIONS)
-    return {"rev": part["rev"], **got, "units": part["units"], "same": part["same"], "dates": part["dates"], "counts": counts,
+    return {"rev": part["rev"], **got, "units": part["units"], "same": part["same"], "parts": part.get("parts", 0), "dates": part["dates"], "counts": counts,
             "said": {"items": part["said"][:LISTED], "n": len(part["said"])}}
 
 

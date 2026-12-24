@@ -57,6 +57,7 @@ class Point(NamedTuple):
     reported: str | None      # what its report gave, where that's shown in another unit: "6.2 mmol/L, ref 3.9–5.5"
     hidden: bool = False      # by hand, with the draw it's from: on this chart all the same, but no draw's (crossmatch.unlisted)
     moved: str | None = None  # the day its draw was put on by hand, where that's another than its own
+    critical: bool = False    # its report's flag says so ("HH", "Panic low")
     copies: tuple = ()        # the results it stands for, (place in the records' "labs", place in its "pts"): the engine's own, in no answer
 
 
@@ -86,6 +87,7 @@ class Series(NamedTuple):
     recorded: str             # its name in the records, whatever it's shown by
     code: str                 # its first lab's code as its source gave it (a LOINC code, mostly), "" with none
     labs: tuple = ()          # the records' "labs" on it, by their places there, the first first: the engine's own, in no answer
+    test: str = ""            # the test it's of, the same for each of its units (units.test_of): the engine's own too
 
 
 def ready(db, pid, today, uid=None):
@@ -321,7 +323,7 @@ def _judged(s, p, rcfg):
     own = None if v is None or ranges.has_own(lo, hi, ranges.read_flag(p[4], v, lo, hi, text, p[7])) else \
         ranges.find(rcfg, units.test_of(s), s.get("unit"), str(p[0] or "")[:10])
     lo, hi, flag, rs = ranges.judge(v, lo, hi, p[4], text, own, p[7])
-    return {"at": p[0], "v": v, "lo": _num(lo), "hi": _num(hi), "flag": flag, "text": text, "rs": rs,
+    return {"at": p[0], "v": v, "lo": _num(lo), "hi": _num(hi), "flag": flag, "text": text, "rs": rs, "crit": common.flag_code(p[4]) in ("HH", "LL", "AA"),
             "edge": str(p[7] or "") if rs == ranges.REPORT else "", "was": None, "orig": None}
 
 
@@ -400,15 +402,15 @@ def _joined(labs):
         have["pts"], have["txt"], have["imports"] = have["pts"] + s["pts"], have["txt"] + s["txt"], have["imports"] + 1
         have["own"], have["more"], have["labs"] = have["own"] + s["own"], have["more"] + s["more"], have["labs"] + s["labs"]
     for s in by.values():
-        # (one import's keep the order it gave two at one time)
-        s["pts"].sort(key=lambda p: (p["t"], s["imports"] > 1 and bool(p["flag"])))
+        # (of two at one time a flagged one last, one import's too)
+        s["pts"].sort(key=lambda p: (p["t"], bool(p["flag"])))
         s["txt"].sort(key=lambda p: p["t"])
         kept = {}
         for p in s["pts"]:   # (isCopy)
             k = (p["at"], p["v"], p["text"].strip(), p["lo"], p["hi"], p["flag"], p["edge"], p["rs"], p["apart"])
             if k in kept:
                 kept[k]["also"].append(p["imp"])
-                kept[k].update(_standing([kept[k], p]))
+                kept[k].update(_standing([kept[k], p]), crit=kept[k]["crit"] or p["crit"])
                 kept[k]["of"] += p["of"]
             else:
                 kept[k] = p
@@ -494,7 +496,7 @@ def _prepared(data, rcfg, zone, ids):
                             "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp, "hidden": bool(hidden.get(f"t{n}")),
                             "moved": elsewhere(imp, s["name"], t)})
         keys = [_key(*x) for x in ids[i]]
-        out.append({"labs": [i], "test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
+        out.append({"labs": [i], "test": s["name"], "of": units.test_of(s), "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
                     "own": keys[:1], "more": keys[1:], "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False,
                     "pts": pts, "txt": txt})
     return out
@@ -579,8 +581,8 @@ def _make(data, cfg, new, zone, ids):
     for s, key in zip(series, _own_keys(series)):
         out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
             Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
-                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"], p["moved"], tuple(p["of"]))
+                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"], p["moved"], p["crit"], tuple(p["of"]))
             for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"])))
+                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"]), s["of"]))
     return tuple(out)

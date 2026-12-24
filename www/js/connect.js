@@ -16,9 +16,9 @@
 (() => {
   async function call(path, method = "GET", body, opts = {}) {
     const r = await api(path, {method, body: body ? JSON.stringify(body) : undefined, ...opts});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   const when = fmtWhen;   // dates.js
@@ -362,7 +362,7 @@
     ME = await SgSources.ready;   // the page signs in and chooses the profile (sources-page.js)
     if (!sgConnected(ME)) return;   // (#1096) off: the section stays hidden, nothing asked
     if (ME.user.is_admin) $("#noSources").replaceChildren("No portal or health plan is set up on this server yet: as an admin, you set them up under ",
-      el("a", {href: "settings.html#admin", text: "Settings → Connected sources"}), ".");
+      el("a", {href: "settings.html#admin", text: "Settings → Install → Connected sources"}), ".");
     PID = SgSources.pid();
     $("#profile").addEventListener("change", () => { PID = SgSources.pid(); said = null; sideFound(); load(); });
     $("#mine").hidden = false;

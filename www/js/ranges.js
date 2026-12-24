@@ -103,6 +103,15 @@ const boundWords = (c, v) => BOUND_WORD[c] ? `${BOUND_WORD[c]} ${v}` : `${v}`;
    (rangeEdge): "<" where its high leaves its edge out, ">" its low (#780): 5 against "<5" is high, against "<=5" not */
 const rangeFlag = (v, lo, hi, c = "", e = "") => hi != null && c[0] !== "<" && (c === ">" || e.includes("<") ? v >= hi : v > hi) ? "H"
   : lo != null && c[0] !== ">" && (c === "<" || e.includes(">") ? v <= lo : v < lo) ? "L" : "";
+/* whether a result given as a bound can't be placed by its range (rangeFlag's "neither"): "<50" against a high of 14 may
+   be 12 or 30, ">60" against a low of 90 may be 70 or 100. "<5" against 0 to 14 is within it, as every value under 5 is
+   (a low of 0 is no limit to a value under a number); never one its report flags. p: a point */
+function rangeUnplaced(p) {
+  const v = p[1], lo = p[2] ?? null, hi = p[3] ?? null, c = rangeCmp(p[5]), e = rangeEdge(p);
+  if (!c || p[4] || lo == null && hi == null) return false;
+  return c[0] === "<" ? !!lo || hi != null && (v > hi || v === hi && c === "<=" && e.includes("<"))
+    : hi != null || v < lo || v === lo && c === ">=" && e.includes(">");
+}
 /* a point's edge (p[7], server/importers/common.py range_edge): "<" where its one-sided range was printed "<5", leaving
    5 out of it, ">" for ">60"; "" for one that keeps it ("<=5", ">=60") or a range of two limits (#780) */
 const rangeEdge = p => String(p[7] || "");
@@ -115,6 +124,10 @@ const rangeEdge = p => String(p[7] || "");
 const FLAG_WAY = Object.fromEntries([["H", "h,hh,hu,>,hi,high,a h,a>,above,above high normal,critical high,panic high,significantly high,off scale high"],
   ["L", "l,ll,lu,<,lo,low,a<,below,below low normal,critical low,panic low,significantly low,off scale low"]].flatMap(([f, ws]) => ws.split(",").map(w => [w, f])));
 const FLAG_NO_WAY = new Set("a,aa,abn,abnormal,critical,critical abnormal,panic,alert,y,yes,true".split(","));
+/* the flags that say critical (common.py's _FLAG_CRITICAL): read as High, Low or Flagged as any other, the lab's own word
+   kept beside it (a point's p.crit, applyRangeOverrides), said as CRITICAL_SAID */
+const FLAG_CRITICAL = new Set("hh,critical high,panic high,ll,critical low,panic low,aa,critical,critical abnormal,panic".split(","));
+const flagCritical = f => FLAG_CRITICAL.has(flagWordOf(f)), CRITICAL_SAID = "critical on its report";
 const flagWordOf = f => String(f ?? "").toLowerCase().replace(/[^0-9a-z<>]+/g, " ").trim();
 const readFlag = (f, v, lo, hi, c = "", e = "") => { const w = flagWordOf(f);
   return FLAG_WAY[w] || (typeof v === "number" && isFinite(v) ? rangeFlag(v, lo, hi, c, e) : "") || (FLAG_NO_WAY.has(w) ? "A" : ""); };
@@ -129,6 +142,7 @@ function applyRangeOverrides(series, cfg) {
     if (s.watch) continue;
     for (const p of s.pts) {
       const v = typeof p[1] === "number" && isFinite(p[1]) ? p[1] : null;
+      p.crit ||= flagCritical(p[4]);
       p[4] = readFlag(p[4], v, p[2], p[3], rangeCmp(p[5]), rangeEdge(p));
       if (v == null || p[4] || p[2] != null || p[3] != null) continue;
       const r = rangeRowFor(cfg, s.unitAsk?.test ?? s.name, s.unit, String(p[0] || "").slice(0, 10));   // (#1648) by its test, a chart named for its unit too
@@ -144,7 +158,12 @@ function applyRangeOverrides(series, cfg) {
 // summary's Questions and notes say it too (#1668, visit-prep 5)
 const RANGE_NOTE = "Out-of-range values are flagged against the reference ranges in your own lab reports. This isn't medical advice.";
 let RANGES_USED = 0;   // how many results took a range from settings (app.js)
-const RANGE_NOTE_SETTINGS = " Results whose report gives no range are coloured against a range you set (Profile → Labs and ranges), marked “range from settings”.";
+/* the profile's settings couldn't be loaded (app.js): its own ranges aren't used, so nothing is said to be in range as a
+   whole (rangesUnsaid(what): that sentence, without its full stop); what the reports' own ranges and flags put outside is still said, with RANGES_MORE */
+let RANGES_LOST = false;
+const rangesUnsaid = what => `Whether ${what} is outside its reference range can't be said: your own ranges couldn't be loaded`;
+const RANGES_MORE = "; your own ranges couldn't be loaded, so there may be more";
+const RANGE_NOTE_SETTINGS = " Results whose report gives no range are colored against a range you set (Profile → Labs and ranges), marked “range from settings”.";
 /* ---- each result against its own range on a chart (#58): never one range across results or labs.
    A result's range (p[2], p[3]) is already in the units shown (units.js converts it with the value, #41), so ranges
    from two labs are compared after conversion. rangeWords(p): "0.7–1.3", "≤ 5" or "≥ 60" (null: it has none), or
@@ -220,7 +239,7 @@ const flagSaysNeither = f => FLAG_OF(f)?.way === 0;
    (#257); title "Against a range from settings" for one judged against one (#44). -> {cls, text, icon, title} or null */
 function statusOf(p) {
   if (!p) return null;
-  const f = FLAG_OF(p[4]), st = f ? {cls: f.cls, text: flagWord(p[4])} : (p[2] != null || p[3] != null) ? {cls: "ok", text: "In range", icon: "check"} : null;
+  const f = FLAG_OF(p[4]), st = f ? {cls: f.cls, text: flagWord(p[4])} : (p[2] != null || p[3] != null) && !rangeUnplaced(p) ? {cls: "ok", text: "In range", icon: "check"} : null;
   if (st && p.rs === "settings") st.title = "Against a " + RANGE_FROM_SETTINGS;
   return st;
 }
@@ -230,6 +249,14 @@ const flaggedWords = (flags, form = "count") => FLAGGED_FORMS[form][0] + ([...fl
    range (server/summary.py not_judged) */
 const expectedFirst = (xs, other) => [...xs.filter(other), ...xs.filter(x => !other(x))];   // (those whose report expects other words, so among the three)
 const wordsNotJudged = names => `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${(names.length - 3).toLocaleString("en-US")} more` : ""}: given in words, not judged here`;
+/* a flagged number whose test's later result is in words ("TNP", "Pending", "Not detected"): the words are the latest, the
+   number said beside them, so nothing reads as if it weren't there. flaggedNumber: "6.9 mmol/L ▲ High, critical on its
+   report"; flaggedBefore: xs, each [test, its flaggedNumber, its date], for a finding's end: "; Potassium: latest given
+   in words, before it 6.9 mmol/L ▲ High on Dec 13, 2026" */
+const flaggedNumber = (value, unit, flag, crit = false) => `${[value, unit].filter(Boolean).join(" ")} ${flagWord(flag)}${crit ? `, ${CRITICAL_SAID}` : ""}`;
+const beforeWords = (said, day) => `before it ${said}${said.endsWith(CRITICAL_SAID) ? "," : ""} on ${day}`;
+const flaggedBefore = (xs, how = "latest given in words") => xs.slice(0, 3).map(([name, said, day]) => `; ${name}: ${how}, ${beforeWords(said, day)}`).join("")
+  + (xs.length > 3 ? `; ${(xs.length - 3).toLocaleString("en-US")} more flagged before a result in words` : "");
 const NONE_IN_NUMBERS = "No result given in numbers";
 /* (#1670, whats-new 3) a count of flagged results by flaggedWords, as a heading ("3 results outside their reference
    range": What's new's lists) or with verb a sentence ("3 results are outside …": an import card's Saved, a typed-in
@@ -239,4 +266,9 @@ function flaggedCount(flags, more = 0, verb = false) {
   const n = flags.length + more, one = n === 1;
   return `${n.toLocaleString("en-US")} ${one ? "result" : "results"}${verb ? (one ? " is" : " are") : ""} ${flaggedWords(more ? [...flags, "Flagged"] : flags, one ? "its" : "their")}`;
 }
+/* how many of n results (or labs, each its latest) came with no reference range, after a sentence of what's outside one:
+   "; 2 of 3 results came with no reference range", "" for none, so no sentence passes them as within one */
+const noRangeWords = (bare, n, what = "") => bare ? `; ${bare.toLocaleString("en-US")} of ${n.toLocaleString("en-US")}${what} came with no reference range` : "";
+/* and how many given as a bound their range can't place (rangeUnplaced) */
+const unplacedWords = k => k ? `; ${k.toLocaleString("en-US")} given only as above or below a number may be in or out of ${k === 1 ? "its" : "their"} range` : "";
 const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);

@@ -43,7 +43,7 @@ function ofsSheetText(place, words, made) {
   return ["Sanguity recovery sheet", `Server: ${place.server}`, `Made: ${fmtD(made)}`, ...where, "Recovery phrase:",
     ...words.map((w, i) => `${String(i + 1).padStart(2)} ${w}`),
     "Keep this somewhere other than the server. With this phrase and the storage's own sign-in (not written here), every " +
-    "copy can be opened on a new machine. Install Sanguity there, then run:",
+    "copy can be opened on a new machine. Install Sanguity there (https://github.com/sanguity/sanguity), don't create an account, then run:",
     "  docker compose run --rm setup python3 -I /app/docker/setup.py recover-offsite",
     "It asks for what this sheet says. README → Off-site copies → Recovering on a new machine has the rest, and the command " +
     "for TrueNAS, Unraid and CasaOS.", ""].join("\n");

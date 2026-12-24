@@ -42,8 +42,9 @@ const hasLane = c => EV.some(e => CAT_OF[e.k] === c) || (c.k === "watch" && STEP
 const state = { from: 0, to: 0, min: 0, max: 0, last: 0, preset: "2y", cats: savedCats(null), q: "", tab: "overview", labsView: "latest", tlView: "timeline", tlWork: false, marks: true, smooth: false, sel: new Set(), selEv: null, tables: new Set(), asc: false, tags: new Set() };
 
 /* ---------------------------------------------------------------- persistence */
-/* the person's own period, saved in place of All while the palette shows everything for this visit (periodVisit) */
-let periodKept = null;
+/* the person's own period, saved in place of the one shown for this visit (periodVisit): the preset shown (periodShown),
+   and the tab it's for (periodTab), another tab going back to their own (periodLeave); null: every tab */
+let periodKept = null, periodShown = "", periodTab = null;
 /* and their own kinds, saved in place of those a link shows for this visit (kindsVisit, #475), until they change them */
 let catsKept = null, catsVisit = "";
 const catsKey = s => [...s].sort().join();
@@ -66,7 +67,8 @@ function pickTable(k, want) {
   if (isLabKey(k)) { labPicks.set(k, want); save(); }
 }
 let stateRestored = false, pendingPeriod = null;
-function save() { if (!stateRestored) return; if (state.preset !== "all") periodKept = null; if (catsKept && catsKey(state.cats) !== catsVisit) catsKept = null; const P = periodKept || state; try { localStorage.setItem(stateKey(), JSON.stringify({preset: P.preset, from: P.from, to: P.to, cats: [...(catsKept || state.cats)], known: CATS.map(c => c.k), tab: state.tab, labsView: state.labsView, labsPicked, labTable: Object.fromEntries(labPicks), tlView: state.tlView, costView: typeof costState === "object" ? costState.view : undefined, tlWork: state.tlWork, sel: [...state.sel], marks: state.marks, smooth: state.smooth, asc: state.asc, v: 2})); } catch (e) {} }
+// (not while the settings couldn't be loaded, ranges.js RANGES_LOST: a period since a milestone, unknown then, would be kept as All)
+function save() { if (!stateRestored || typeof RANGES_LOST !== "undefined" && RANGES_LOST) return; if (state.preset !== periodShown) periodKept = null; if (catsKept && catsKey(state.cats) !== catsVisit) catsKept = null; const P = periodKept || state; try { localStorage.setItem(stateKey(), JSON.stringify({preset: P.preset, from: P.from, to: P.to, cats: [...(catsKept || state.cats)], known: CATS.map(c => c.k), tab: state.tab, labsView: state.labsView, labsPicked, labTable: Object.fromEntries(labPicks), tlView: state.tlView, costView: typeof costState === "object" ? costState.view : undefined, tlWork: state.tlWork, sel: [...state.sel], marks: state.marks, smooth: state.smooth, asc: state.asc, v: 2})); } catch (e) {} }
 function restore() {
   stateRestored = true;
   try {
@@ -146,8 +148,17 @@ function presetsKeep(draw) {
 }
 const presetPick = p => presetsKeep(() => applyPreset(p));
 /* period p for this visit only (the palette's search of everything on file from another page, #472): the person's
-   own stays the one saved, until they pick another */
-function periodVisit(p) { const kept = periodKept || {preset: state.preset, from: state.from, to: state.to}; setPeriod(p); periodKept = kept; }
+   own stays the one saved, until they pick another. tab: for that tab alone (an Overview tile's: Labs showed no labs
+   after a tap on Sleep, its 30 days kept), theirs back as another is opened (app.js switchTab) */
+function periodVisit(p, tab = null) {
+  const kept = periodKept || {preset: state.preset, from: state.from, to: state.to, last: lastPeriod};
+  setPeriod(p); periodKept = kept; periodShown = state.preset; periodTab = tab;
+}
+function periodLeave(t) {
+  if (!periodKept || !periodTab || t === periodTab) return;
+  const k = periodKept; periodKept = null;
+  if (k.preset === "custom") { [state.preset, state.from, state.to] = [k.preset, k.from, k.to]; lastPeriod = k.last; } else setPeriod(k.preset);
+}
 /* the kinds ks shown for this visit only (a link to one kind's records on the Timeline, #475): theirs stay saved */
 function kindsVisit(ks) { catsKept = catsKept || new Set(state.cats); state.cats = new Set(ks); catsVisit = catsKey(state.cats); }
 function setRange(a, b, fromUser = true) {
@@ -333,7 +344,7 @@ barOrSheet();
 function phoneBar() {
   const pick = $(".period-pick"), filters = $(".filters"), v = $(`#view-${state.tab}`);
   const bar = PHONE.matches && v && !v.hidden && (v.querySelector(".chart-bar") || state.tab === "timeline" && $("#tabHd .tl-head")),   // (the Timeline's, in the page header: #696, #1292)
-    to = bar && !bar.closest("[hidden]") ? bar : filters;
+    to = bar && !periodless() && !bar.closest("[hidden]") ? bar : filters;
   if (pick && pick.parentNode !== to) to.prepend(pick);
   const reset = $("#periodReset"), after = PHONE.matches ? pick : $("#dates"), strip = $("#strip");
   if (reset && after && reset.previousElementSibling !== after) after.after(reset);
@@ -465,7 +476,7 @@ addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });   // a
 function showEvTip(e, ev, more = null) {   // more: one extra line under the sub (a void claim's "Claim denied", #1667)
   if (!e) return; const c = CAT_OF[e.k], abn = tlAbn(e);   // a lab draw's, under a search its tests' (timeline.js, #464)
   showTip([el("div", {class: "v", text: e.title}),
-    el("div", {class: "s"}, el("span", {class: "k", style: {background: c.color}}), `${KIND_LABEL[e.k]} · ${e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te) : fmtDT(e.ts)}`),
+    el("div", {class: "s"}, el("span", {class: "k", style: {background: c.color}}), `${KIND_LABEL[e.k]} · ${e.k === "cycle" ? cycleWhen(e) : e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te) : fmtDT(e.ts)}`),
     e.sub ? el("div", {class: "s", text: e.sub}) : null,
     more ? el("div", {class: "s", text: more}) : null,
     abn ? el("div", {class: "s", style: {color: "var(--crit)"}, text: `▲ ${abn} value${abn > 1 ? "s" : ""} ${flaggedWords(tlAbnFlags(e) || [], "short")}`}) : null], ev);   // (#819)
@@ -490,10 +501,12 @@ function latest(s) { return s.pts[s.pts.length - 1]; }
 // records' labNames, #1332), else the records' own (util-app.js labNameShown)
 const nice = n => labNameShown(n, CFG.labNicknames, DATA && DATA.labNames);
 const tvLabs = v => v.labs.filter(n => SERIES.some(s => !s.watch && s.name === n));   // the view's labs this profile has
-/* what Trends charts when nothing is chosen on this device: the default view's labs, else trends.defaultLabs */
+/* what Trends charts when nothing is chosen on this device: the default view's labs, else trends.defaultLabs, else
+   the one lab with numbers on file, where there's just one */
 function startLabs() {
   const v = CFG.trends.views.find(x => x.default), have = v ? tvLabs(v) : [];
-  return new Set(have.length ? have : CFG.trends.defaultLabs.filter(n => SERIES.some(s => s.name === n)));
+  const start = have.length ? have : CFG.trends.defaultLabs.filter(n => SERIES.some(s => s.name === n)), labs = SERIES.filter(s => !s.watch && s.pts.length);
+  return new Set(start.length || labs.length !== 1 ? start : [labs[0].name]);
 }
 let ltSeen = null;   // {seen: {import, at} | null, new: Set of import ids}; null till read, or not read
 async function ltSeenLoad() {

@@ -9,7 +9,7 @@ import os, re, shutil, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from pagejs import page_js, SHEET_PAGE   # noqa: E402
+from pagejs import DOM_PAGE, page_html, page_js, SHEET_PAGE   # noqa: E402
 
 HH_FILES = ("dates.js", "ranges.js", "doserow.js", "household.js")
 HH_PAGE = SHEET_PAGE + "var possessive = n => n + \"'s\", PHONE = {matches: false}, OFFLINE = {on: false}, aboutWords = () => null;"
@@ -124,6 +124,15 @@ class HouseholdModel(unittest.TestCase):
         self.assertIn("Also logged today: 3:00\u00a0AM, taken, by robin; 2:00\u00a0PM, taken, 1 tablet, from Apple Health", got["open"])
         self.assertNotIn("Also", got["done"])
 
+    def test_a_row_says_which_of_the_phones_doses_it_draws(self):
+        expr = "(async () => {" + BEN + """
+          document.getElementById = () => null;
+          const s = hhSection(P, {day: "2026-12-11"}), at = Date.parse("2026-12-11T13:03:00Z") / 6e4;
+          named(s, "Mark taken: Examplol 5 mg tablet for Ben, 1 tablet at 8:00\u00a0AM, first of 2").attrs.onclick();
+          named(s, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0PM").attrs.onclick();
+          return [CALLS[0][2].seen_phone[0] - at, "seen_phone" in CALLS[1][2]]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [0, False])
+
     def test_household_reads_nothing_of_one_profile(self):
         src = open(os.path.join(ROOT, "www", "js", "household.js"), encoding="utf-8").read()
         code = re.sub(r"/\*.*?\*/|//[^\n]*", "", src, flags=re.S)
@@ -149,6 +158,53 @@ class HouseholdSection(unittest.TestCase):
         for w in ("Today's medication doses", "Next appointments", "Oncology follow-up (fictional)", "Follow-ups you noted", "date passed", "From PET/CT (fictional)"):
             self.assertIn(w, got["words"])
         self.assertNotRegex(got["words"], r"(?i)\b(due|should|overdue|missed)\b")
+
+    def test_each_doses_buttons_are_shown_once(self):
+        """Mark taken late and Mark skipped are drawn as buttons and under the \u22ef, a stylesheet showing one or the other by
+        the page's width: one that household.html loads"""
+        html = open(os.path.join(ROOT, "www", "household.html"), encoding="utf-8").read()
+        css = "".join(open(os.path.join(ROOT, "www", f), encoding="utf-8").read() for f in re.findall(r'<link rel="stylesheet" href="([^"]+)"', html))
+        self.assertRegex(css, r"@media not \(max-width:700px\)\{ \.dose-narrow\{display:none\} \}")
+        self.assertRegex(css, r"@media \(max-width:700px\)\{\s*\.dose-wide\{display:none\}")
+
+    def test_whats_running_low_in_supplys_own_words(self):
+        expr = "(() => {" + BEN + """
+          const e = (name, days_left, end) => ({med: name, name, days_left, end}), all = [e("Fictionamide 10 mg", 1, "2026-12-12"), e("Examplol 5 mg", 0, "2026-12-11"), e("Calmora", 4, "2026-12-15"), e("Ondamplex", 6, "2026-12-17")];
+          const bare = {...P, doses: [], asneeded: [], appointments: [], followups: []}, s = hhSection({...bare, role: "viewer", supply: all.slice(2, 3)}, {day: "2026-12-11"});
+          return {same: [1, 2, 3, 4].map(n => [hhLowSays(all.slice(0, n)), supplyLineSays(all.slice(0, n).map(x => [{name: x.name}, x]))]),
+                  link: find(s, x => x.attrs && x.attrs.href === "./?profile=2#medications").attrs.text, none: text(hhSection(P, {day: "2026-12-11"}))}; })()"""
+        got = page_js(expr, HH_FILES + ("supply.js",), HH_PAGE)
+        for ours, supplys in got["same"]:
+            self.assertEqual(ours, supplys)
+        self.assertEqual(got["link"], "Running low by the count: Calmora (about 4 days)")
+        self.assertNotIn("Running low", got["none"])
+
+    def test_a_logged_dose_is_taken_back_on_its_row(self):
+        expr = "(async () => {" + BEN + """
+          const sent = [], asked = [];
+          let yes = false, reply = {ok: true, status: 200, json: async () => ({ok: true, removed: 7})};
+          ask = async o => { asked.push(o.message); return yes; };
+          api = async (path, o) => { sent.push([o.method, path]); return reply; };
+          let read = 0;
+          hhLoad = () => { read++; };
+          const s = hhSection(P, {day: "2026-12-11"}), all = [];
+          (function go(x) { if (x && typeof x === "object") { if (x.attrs && x.attrs.class === "btn small dose-undo") all.push(x.attrs["aria-label"]); (x.kids || []).forEach(go); } })(s);
+          const press = async () => { named(s, all[0]).attrs.onclick(); await tick(); };
+          await press();                    // Cancel: nothing sent
+          const none = sent.length;
+          yes = true;
+          await press();
+          const after = read;
+          reply = {ok: false, status: 404, json: async () => ({detail: "No such dose."})};
+          await press();
+          const has = x => !!find(hhSection(x, {day: "2026-12-11"}), y => y.attrs && y.attrs.class === "btn small dose-undo");
+          return {all, none, asked: asked[0], sent, after, read, viewer: has({...P, role: "viewer"})}; })()"""
+        got = page_js(expr, HH_FILES, HH_PAGE)
+        self.assertEqual(got["all"], ["Undo: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0AM, taken 8:12\u00a0AM",
+                                      "Undo: Ondamplex 4 mg tablet for Ben, taken 6:40\u00a0AM"])   # the phone's has none
+        self.assertEqual((got["none"], got["asked"]), (0, "Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\u00a0AM, taken 8:12\u00a0AM."))
+        self.assertEqual(got["sent"], [["DELETE", "profiles/2/medications/doses/7"]] * 2)
+        self.assertEqual((got["after"], got["read"], got["viewer"]), (1, 1, False))
 
     def test_a_viewers_section_says_why_and_changes_nothing(self):
         expr = "(() => {" + BEN + """
@@ -185,6 +241,18 @@ class HouseholdSection(unittest.TestCase):
         got = page_js(expr, HH_FILES, HH_PAGE)
         self.assertEqual([c[:2] for c in got], [["profiles/2/followups/3", "PATCH"]])
 
+    def test_mark_done_can_be_undone(self):
+        expr = "(async () => {" + BEN + """
+          let read = 0, status = 200; hhLoad = async () => { read++; };
+          const sent = []; api = async (p, o) => { sent.push([p, o.method, JSON.parse(o.body)]); return {ok: status < 400, status, json: async () => status < 400 ? {} : {detail: "No such follow-up."}}; };
+          await hhMark(P, P.followups[0], el("p", {}));
+          const said = [TOAST.t, TOAST.o.action], before = read;
+          await TOAST.o.onAction();
+          status = 404; let no = null; try { await TOAST.o.onAction(); } catch (e) { no = e.message; }
+          return {said, before, read, sent: sent.slice(0, 2), no}; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), {"said": ["Marked done: Repeat bloodwork (fictional), for Ben.", "Undo"], "before": 1, "read": 2,
+            "sent": [["profiles/2/followups/3", "PATCH", {"done": True}], ["profiles/2/followups/3", "PATCH", {"done": False}]], "no": "No such follow-up."})
+
     def test_an_older_load_answering_last_draws_nothing(self):   # two Taken taps on different profiles start two loads
         expr = "(async () => {" + BEN + """
           const PEND = [], DRAWN = [];
@@ -197,6 +265,16 @@ class HouseholdSection(unittest.TestCase):
           PEND[0](reply("older")); await one; await tick();
           return [DRAWN, HH.answer.tag]; })()"""
         self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [["newer"], "newer"])
+
+    def test_read_again_by_itself_its_drawn_only_when_something_is_new(self):
+        expr = "(async () => {" + BEN + """
+          document.getElementById = () => null; background = () => ({});
+          let drawn = 0, who = "Ben"; hhDraw = () => { drawn++; };
+          api = async () => ({ok: true, status: 200, json: async () => ({day: "2026-12-11", profiles: [{...P, name: who}]})});
+          const got = []; for (const own of [false, true, true, false]) { await hhLoad(own); got.push(drawn); }
+          who = "Bea"; await hhLoad(true); got.push(drawn);
+          return got; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [1, 1, 1, 2, 3])
 
     def test_a_stale_failure_draws_nothing_over_a_good_answer(self):
         expr = "(async () => {" + BEN + """
@@ -307,6 +385,14 @@ class HouseholdChoose(unittest.TestCase):
         self.assertNotIn("there are none to show", got[1])
         self.assertIn("3 more profiles aren't shown: Household lists 30 at most. Choose profiles to pick which.", got[2])
         self.assertNotIn("Left off", got[2])
+
+    def test_the_sidebar_leads_here_with_two_profiles(self):
+        expr = """(() => { const at = () => document.querySelectorAll('a').filter(a => /^household\\.html/.test(a.getAttribute('href') || '')).map(a => [a.closest('.side-manage') !== null, a.hidden]),
+            me = n => Array.from({length: n}, (_, i) => ({id: i + 1, name: "P" + i, role: "owner", demo: i > 1, empty: []})), out = [];
+          for (const list of [me(1), me(2), [me(1)[0], me(3)[2]]]) { SgNav.profiles(list); out.push(at()); }
+          return out; })()"""
+        got = page_js(expr, ("util.js", "dates.js", "util-app.js", "groups.js", "nav.js"), DOM_PAGE + page_html("household.html") + "var URLSearchParams = new URL(\"http://x/\").searchParams.constructor, fetch = () => new Promise(() => {}), getComputedStyle = () => ({fontSize: \"16px\"});")
+        self.assertEqual(got, [[[False, h], [False, h], [True, h]] for h in (True, False, True)], "the menus' and the one in Manage, shown for two that aren't the demo")
 
 
 if __name__ == "__main__":

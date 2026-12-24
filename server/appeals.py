@@ -463,6 +463,17 @@ def check_prev(db, pid, b, aid=None):
         raise AppealError(NO_PREV_BILL if b.get("of") == "bill" else "The appeal before this one is of another claim.")
 
 
+def rejoin(db, pid, old, aid, body):
+    """(a Remove's Undo) The level after an appeal that was removed names it as the one before again: old, the id it had,
+    which no other gets, now aid. Only of the same claim or bill, and never away from one still here. Who changed that one
+    and when stay as they were. Call inside the add's transaction."""
+    if not 1 <= old < 2 ** 63 or get(db, pid, old) is not None:
+        return
+    for r, b in _rows(db, pid):
+        if b.get("prev") == old and r["id"] != aid and subject(b) == subject(body):
+            db.execute("UPDATE claim_appeals SET body=? WHERE id=? AND profile_id=?", (_enc({**b, "prev": aid}), r["id"], pid))
+
+
 def claim_key(db, pid, eid):
     """The key of the profile's claim event eid (one with a cost row), as kept; NotHere when it isn't one."""
     from . import edits

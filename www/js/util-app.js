@@ -24,8 +24,27 @@ function docTagChip(tag) {
   const c = Number.isInteger(tag?.colour) && tag.colour >= 0 && tag.colour < 12 ? tag.colour : 0;
   return el("span", {class: "tag-chip", "data-c": String(c), text: tag?.name || ""});
 }
-const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Chart activity",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
-const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots"};   // what else a kind is searched by, on the Timeline and in the palette
+/* a phone number as written, as a link that dials it: letters as their keys (1-800-MEDICARE), an extension after a pause
+   (a comma), and words before it, in brackets or after a whole number left out */
+function telHref(number) {
+  let s = String(number || ""), ext = "";
+  s = s.replace(/(^|[^a-z])(?:extension|extn?|x)[\s.:#]*(\d+)\D*$/i, (_, before, n) => { ext = "," + n; return before; })
+    .replace(/\([^)]*[a-z][^)]*\)/gi, " ").replace(/^[^\d+(]*(?=.*\d)/, "");
+  let out = "", spelled = false;   // spelled: inside a word being dialed
+  for (const c of s) {
+    if ("0123456789+*#,".includes(c)) { out += c; continue; }
+    const key = "abcdefghijklmnopqrstuvwxyz".indexOf(c.toLowerCase());
+    if (key < 0) spelled = false;
+    if (key < 0 && !"(/;".includes(c)) continue;
+    if (!spelled && out.replace(/^\+?1|\D/g, "").length >= 7) break;   // the number is whole: words or another number after it
+    if (key >= 0) { out += "22233344455566677778889999"[key]; spelled = true; }
+  }
+  return "tel:" + out + ext;
+}
+/* a claim's status that says it wasn't paid, as the importers read it (claims_csv.py _DENIED, medications.VOID_STATUS) */
+const claimDenied = s => /denied|rejected|not[ _]covered/i.test(s || "");
+const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Call or chart note",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
+const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots", contact: "calls chart activity notes reviews faxes telephone phone"};   // what else a kind is searched by, on the Timeline and in the palette
 /* the app's neutral inks for a mark JS colours: the system's text in forced colours (--fc-ink, app.css), where SVG
    keeps the app's, under 3:1 on the system's background with the app's theme opposite (#1053). Not --ink2 itself:
    the heatmap's marks keep the app's ink on cells in its colours. OTHER is the data's neutral grey (--other, #1265):
@@ -38,13 +57,13 @@ const SERIES2 = "var(--fc-ink,var(--series-2))", SERIES3 = "var(--fc-ink,var(--s
    too (#470): its events off the records page, counted as the Timeline lists them and shown with their kinds' icons.
    Each kind's colour is the same in its chip, its Timeline lane, its rows and the drawer. Eight kinds have a colour of
    their own (#301, tokens.css: validated in light and dark); the rest are in the data's neutral grey and known by their
-   icon and label: chart activity, immunizations, letters, medications, claims, the watch's workouts and ECGs in --other
+   icon and label: calls and chart notes, immunizations, letters, medications, claims, the watch's workouts and ECGs in --other
    (#1265: they were --ink2 and --muted, near the controls' ink; #612: claims were in --axis, 1.8:1 on the card),
    hospital stays in --stay-line. */
 const CATS = [
   {k:"stay",      label:"Hospital stays",   color:"var(--stay-line)", kinds:["stay"]},
   {k:"visit",     label:"Visits",           color:"var(--c-visit)",   kinds:["visit"]},
-  {k:"contact",   label:"Chart activity",   color:OTHER,      kinds:["contact"]},   // chart reviews, calls, faxes (#236)
+  {k:"contact",   label:"Calls and chart notes", color:OTHER,      kinds:["contact"]},   // chart reviews, calls, faxes (#236)
   {k:"lab",       label:"Labs",             color:"var(--c-lab)",     kinds:["lab"]},
   {k:"imaging",   label:"Imaging",          color:"var(--c-imaging)", kinds:["imaging"]},
   {k:"procedure", label:"Procedures",       color:"var(--c-procedure)",kinds:["procedure"]},
@@ -147,7 +166,8 @@ function savedCats(s) {
    not its import's other draw's that day)}]; series: lab series, a point's
    import p.imp where several are joined (same.js), else the series'; a result that came twice shown once (same.js
    joinSeries, #825) each of its imports' draws' (p.also), but those whose copy's reports were hidden by hand (p.off,
-   #950: on no draw, as no draw's drawer shows them). ts(p) a point's time, day(t) its day. -> Map(draw id ->
+   #950: on no draw, as no draw's drawer shows them). One the records say the draw of (p.draw: [[import, its draw]],
+   server/drawdates.py) is that one's. ts(p) a point's time, day(t) its day. -> Map(draw id ->
    [[series, point]]) */
 function labDraws(draws, series, ts, day) {
   const out = new Map(), by = new Map(), held = new Map(), fold = new Map(), add = (m, k, x) => (m.get(k) || m.set(k, []).get(k)).push(x);
@@ -161,9 +181,10 @@ function labDraws(draws, series, ts, day) {
   for (const s of series) for (const p of s.pts) {
     const t = ts(p), d = day(t), imps = [p.imp ?? s.imp, ...(p.also || [])].filter(i => !p.off?.includes(i));
     if (p.off && !imps.length) continue;   // its reports hidden by hand (#950, same.js p.off): on no lab day, in Labs still
-    const at = new Set(imps.map(i => fold.get(d + "\u001f" + i + "\u001f" + s.name) || held.get(d + "\u001f" + i) || by.get(d + "\u001f" + i))
-      .filter(Boolean).map(m => pick(m, t)));
-    for (const e of at.size ? at : by.get(d) || []) out.get(e.id).push([s, p]);
+    const own = (p.draw || []).filter(([i, id]) => out.has(id) && !p.off?.includes(i)), left = imps.filter(i => !own.some(x => x[0] === i));
+    const at = new Set(left.map(i => fold.get(d + "\u001f" + i + "\u001f" + s.name) || held.get(d + "\u001f" + i) || by.get(d + "\u001f" + i))
+      .filter(Boolean).map(m => pick(m, t).id).concat(own.map(x => x[1])));
+    for (const id of at.size ? at : (by.get(d) || []).map(e => e.id)) out.get(id).push([s, p]);
   }
   return out;
 }
@@ -362,6 +383,11 @@ function copyBtn(text, {what = "it", sel = null, copied = null} = {}) {   // cop
 /* a number as the pages write one: whole from 100, one place from 10, else two, trailing zeros dropped ("13.1", "0.04");
    in core.js before #1540, here so units.js has it on every page that loads it (Settings, Sharing, a share link's) */
 const fmtNum = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? (+v.toFixed(1)).toString() : (+v.toFixed(2)).toString();
+/* the characters a PDF's fonts show otherwise, and the lines they're in, said before it's printed (the emergency card's,
+   #1192, #1220; the visit summary's and a lab day's: server/pdfdoc.said); "" with none */
+const pdfCharsSaid = ({pdfChanged: ch = [], pdfLines: ls = [], pdfMore: more = 0}) => !ch.length ? "" : "The PDF's fonts can't show every character: "
+  + ch.map(x => `“${x.char}” prints as ${x.prints ? `“${x.prints}”` : "nothing"}`).join(", ") + "."
+  + (ls.length ? ` The line${ls.length === 1 ? "" : "s"} with them: ` + ls.map(x => `${x.part}: “${x.text}” prints as “${x.prints}”`).join("; ") + (more ? `; and ${more.toLocaleString("en-US")} more` : "") + "." : "");
 const keepDates = s => String(s).split(/((?<!\p{L})as of(?!\p{L})|(?:(?<![\d.])\d{4}-\d{2}-\d{2}(?![-\d])|(?<![\d.])\d{1,2}\.? \p{L}{2,}\.? \d{4}(?![-\d])|(?<!\p{L})\p{L}{2,}\.? \d{1,2}, \d{4}(?![-\d])),?)/u)
   .map((t, i) => i % 2 ? el("span", {class: "nw", text: t}) : t).filter(t => t !== "");
 /* a tile's change in words (#298, #623): "↑ 5.3 lb", "↓ 0.2", or "no change" where its size is written as nothing (m,

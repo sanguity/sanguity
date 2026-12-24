@@ -11,7 +11,7 @@
      a new copy keeps the details opened before). A change made on the page (#271) goes into the copy too, from the
      same reply the page puts in place, with the records' revision after it (#405), so the copy stays as the page is
      and keeps the details of what's opened after it;
-   - when the server can't be reached, app.js is answered from that copy (only that profile, and the person's own
+   - when the server can't be reached (no answer, or a proxy's 502, 503 or 504 for it), app.js is answered from that copy (only that profile, and the person's own
      settings as its settings have them: the theme, the date format, units, #428; the insurance cards, #1168;
      anything else, and every change, is refused as needing the server), and the page says it's offline, read-only, and when the records were
      loaded. Without a copy it says records aren't available offline.
@@ -40,6 +40,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
   const write = () => copy && SgOffline.save(copy);
   function keep(path, r) {
     if (r.status === 401) { SgOffline.forget(); return; }
+    if (SgOffline.down(r)) return;   // (a proxy's answer for a server that isn't there says nothing of the records: the copy stays as it is)
     if (!SgOffline.on()) { if (path === "me") SgOffline.drop(); return; }   // turned off (perhaps in another tab)
     if (path === "me") {
       me = r.ok ? r.clone().json().catch(() => null) : null;
@@ -98,7 +99,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
      as a data: address, fetched again only once its plan has changed since */
   async function keepCards(pid) {
     const r = await realFetch(API + `profiles/${pid}/insurance`, {credentials: "same-origin", cache: "no-store"});
-    if (!copy || copy.profile.id !== pid) return;
+    if (!copy || copy.profile.id !== pid || SgOffline.down(r)) return;
     if (!r.ok) { copy.cards = null; await write(); return; }
     const list = await r.json(), had = (copy.cards && copy.cards.photos) || {}, photos = {};
     for (const c of list.plans || []) for (const s of ["front", "back"]) {
@@ -107,6 +108,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
       if (had[k] && had[k].v === v) { photos[k] = had[k]; continue; }
       const got = await realFetch(API + `profiles/${pid}/insurance/${k}`, {credentials: "same-origin", cache: "no-store"});
       if (got.ok) photos[k] = {v, url: await dataUrl(await got.blob())};
+      else if (SgOffline.down(got)) return;
     }
     if (!copy || copy.profile.id !== pid) return;
     copy.cards = {plans: list.plans || [], photos};
@@ -224,21 +226,16 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     if (path == null) return realFetch(input, opts);
     const method = ((opts && opts.method) || (input instanceof Request ? input.method : "GET")).toUpperCase();
     if (OFFLINE.on) return fromCopy(path, method, input instanceof Request ? input.url : String(input));
-    let r;
-    try { r = await realFetch(input, opts); }
-    catch (err) {
-      if (path === "me" && method === "GET") {   // the server can't be reached at all
-        const c = SgOffline.on() ? await SgOffline.load() : null;
-        if (c) { OFFLINE.on = true; OFFLINE.copy = c; offlineView(); return fromCopy(path, method); }
-        notAvailable();
-        throw new Error("you're offline.");
-      }
-      if (path === "settings/user" && method === "GET") {   // (dates.js asks before "me": the date format, #428)
-        const c = SgOffline.on() ? await SgOffline.load() : null;
-        if (c) return mine(c);
-      }
-      throw err;
+    let r = null, err = null;
+    try { r = await realFetch(input, opts); } catch (e) { err = e; }
+    // the server can't be reached at all, or a proxy answers for it (SgOffline.down): the kept copy, if there is one
+    if ((err || SgOffline.down(r)) && method === "GET" && (path === "me" || path === "settings/user")) {
+      const c = SgOffline.on() ? await SgOffline.load() : null;
+      if (c && path === "me") { OFFLINE.on = true; OFFLINE.copy = c; offlineView(); return fromCopy(path, method); }
+      if (c) return mine(c);   // (dates.js asks before "me": the date format, #428)
+      if (err && path === "me") { notAvailable(); throw new Error("you're offline."); }
     }
+    if (err) throw err.name === "AbortError" ? err : new TypeError(noServer());   // (said as it is by whoever asked)
     if (method === "GET") keep(path, r); else { keepChange(path, r); keepSettings(path, r); keepUser(path, r); }
     return r;
   };
@@ -253,7 +250,8 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
   function back() {
     if (asking || !document.body.classList.contains("offline")) return;
     asking = true;
-    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(() => {   // (#1063: not use)
+    realFetch(API + "me", background({cache: "no-store", credentials: "same-origin"})).then(r => {   // (#1063: not use)
+      if (!r.ok && r.status !== 401) { asking = false; return; }   // (a proxy's answer, or an error: not back yet)
       OFFLINE.on = false;
       let said = false;
       (function live() {
@@ -271,7 +269,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
   let watching = 0;
   const watchBack = () => { watching ||= setInterval(() => { if (!document.hidden) back(); }, 4000); };
   document.addEventListener("visibilitychange", () => {   // (#1202) shown again past the offline copy's end
-    if (!document.hidden && OFFLINE.on && Date.now() >= OFFLINE.copy.ends * 1000) sgSignedOut();
+    if (!document.hidden && OFFLINE.on && Date.now() >= OFFLINE.copy.ends * 1000) SgIdle.copyOver();
   });
 
   /* ---- what the page shows offline */
@@ -287,7 +285,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     // the page's h1 (the tab's goes with the records it names, app.js emptyCard: #424)
     banner(el("h1", {text: "Records"}), el("strong", {text: "Offline. Records aren't available offline on this device. "}),
       "Sanguity needs its server to show them. To read the last records you open here without a connection, turn on ",
-      el("b", {text: "Offline records on this device"}), " under Settings, This device, when you're back online.");
+      el("b", {text: "Offline records on this device"}), " under Settings → You → This device, when you're back online.");
   }
   function offlineView() {
     const c = OFFLINE.copy;
@@ -296,7 +294,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     // (#1202) not past the sign-in's end, which the server keeps to without hearing from this device (one timer: two
     // requests failing together each come here; shown again: the listener above)
     clearTimeout(offlineView.ends);
-    (function ends() { if (Date.now() >= c.ends * 1000) sgSignedOut(); else offlineView.ends = setTimeout(ends, Math.min(3600000, c.ends * 1000 - Date.now() + 1000)); })();
+    (function ends() { if (Date.now() >= c.ends * 1000) SgIdle.copyOver(); else offlineView.ends = setTimeout(ends, Math.min(3600000, c.ends * 1000 - Date.now() + 1000)); })();
     const loadedOn = () => `${plainText(c.profile.name)}, as loaded on ${fmtDT(c.loaded)}. `, when = document.createTextNode(loadedOn());
     banner(el("strong", {text: "Offline · read-only. "}),
       when, el("span", {class: "why", text: "Changes, documents, imports, settings and your account need the server; they come back when you're online."}));

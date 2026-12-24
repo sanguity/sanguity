@@ -22,6 +22,9 @@ on the claim or on every line, and nothing paid), "Pending" while it is queued o
 when the plan paid something and "Processed" when it paid nothing. Denied lines on a claim that was otherwise paid
 are listed on the line, as the claims importers do.
 
+Estimates and prior authorizations (an EOB whose `use` isn't "claim") are left out and counted in a warning: they say what
+might be owed, and the claim that follows says what is.
+
 Adjusted claims: an EOB that names an earlier claim as its `related` "prior" claim replaces it, and one marked
 "replacedby" (with the newer claim in the same import) is replaced. A replaced claim is kept, hidden from the
 timeline and with status "Replaced" and amounts of 0 on Costs (its own amounts under `original`), so a sync that
@@ -54,13 +57,15 @@ def _codes(cc):
     return out
 
 
-def _amounts(adjudications, big):
+def _amounts(adjudications, big, currencies=None):
     """{category code: summed amount} over a list of adjudication or total entries; one too large to be an amount
-    (_claims.money) left out, counted in big[0]."""
+    (_claims.money) left out, counted in big[0]; the currencies they give added to currencies, when given."""
     out = {}
     for a in adjudications or []:
         if not isinstance(a, dict) or not isinstance(a.get("amount"), dict):
             continue
+        if currencies is not None and isinstance(a["amount"].get("currency"), str):
+            currencies.add(a["amount"]["currency"].strip().upper()[:3])
         for code in _codes(a.get("category")):
             if (m := _claims.money(a["amount"])) is None:
                 big[0] += 1
@@ -200,10 +205,13 @@ def _support(r, code):
 def add_claims(eobs, idx, rkey, b, warnings):
     """Add a claim or fill per ExplanationOfBenefit in `eobs` (resources) to Builder `b`; returns the Costs rows.
     `b.events` already holds the import's stays, for filing facility bills."""
-    live, skipped = [], 0
+    live, skipped, ahead = [], 0, 0
     for r in eobs:
         if r.get("status") in ("entered-in-error", "cancelled"):
             skipped += 1
+            continue
+        if str(r.get("use") or "claim").lower() != "claim":
+            ahead += 1
             continue
         live.append(r)
     claim_of = {n: _claim_id(r) for r in live for n in names_of(r)}
@@ -216,7 +224,7 @@ def add_claims(eobs, idx, rkey, b, warnings):
             if n in claim_of and n not in names_of(r):
                 for own in names_of(r):
                     replaced_by.setdefault(own, claim_of[n])
-    costs, superseded, no_date, big = [], 0, 0, [0]
+    costs, superseded, no_date, big, currencies = [], 0, 0, [0], set()
     for r in sorted(live, key=lambda x: rkey(x)):
         gone = next((replaced_by[n] for n in sorted(names_of(r)) if n in replaced_by), None)
         items = [i for i in r.get("item") or [] if isinstance(i, dict)]
@@ -236,7 +244,7 @@ def add_claims(eobs, idx, rkey, b, warnings):
         insurer = _name(idx.name(r.get("insurer"), r) or payor) or "Insurance"
         prov = _name(idx.name(r.get("provider"), r) or idx.name(r.get("facility"), r))
 
-        totals, line_sums = _amounts(r.get("total"), big), _amounts([a for i in items for a in i.get("adjudication") or []], big)
+        totals, line_sums = _amounts(r.get("total"), big, currencies), _amounts([a for i in items for a in i.get("adjudication") or []], big, currencies)
 
         def pick(*codes_):
             for src in (totals, line_sums):
@@ -322,6 +330,9 @@ def add_claims(eobs, idx, rkey, b, warnings):
                       **({"ded": ded} if ded is not None else {})})
     if skipped:
         warnings.append(f"Skipped {skipped} claim{'s' if skipped != 1 else ''} the insurer marked cancelled or entered in error.")
+    if ahead:
+        warnings.append(f"Skipped {ahead} estimate{'s' if ahead != 1 else ''} or prior authorization{'s' if ahead != 1 else ''}: "
+                        f"{'they aren' if ahead != 1 else 'it isn'}'t {'claims' if ahead != 1 else 'a claim'}, so {'their' if ahead != 1 else 'its'} amounts aren't counted.")
     if superseded:
         warnings.append(f"{superseded} claim{'s were' if superseded != 1 else ' was'} replaced by an adjusted claim: "
                         f"{'they are' if superseded != 1 else 'it is'} kept as \"Replaced\", with no amounts, so the "
@@ -329,6 +340,8 @@ def add_claims(eobs, idx, rkey, b, warnings):
     if no_date:
         warnings.append(f"{no_date} claim{'s' if no_date != 1 else ''} had no service date and "
                         f"{'were' if no_date != 1 else 'was'} left out.")
+    if said := _claims.currency_said(currencies):
+        warnings.append(said)
     if big[0]:   # (release 0.3.0) read as 0.0, unsaid, before
         warnings.append(_claims.too_large_left_out(big[0]))
     return costs

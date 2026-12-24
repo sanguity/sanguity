@@ -5,7 +5,9 @@ listed (look.py), kept so it isn't asked again.
                    (look.dates), said to be dated right. Nothing in the records changes: no date is moved.
   not_same_visit   (needs-a-look 3) two records of one appointment from two imports (look.same_visits) said not to
                    be the same: one row, found by both records' keys in either order (target("event", a, b)), its
-                   other key sealed beside the first.
+                   other key sealed beside the first. Also a payment said not to have paid part of a claim's share
+                   (look.part_payments): the payment's key and the claim's, "of" "payment". The matching on Costs heeds
+                   that one (oop.annotate), so it alone moves the records' revision (routes_look.py).
 
 Each row answers one thing, found by a keyed hash (security.pepper_mac, target()) of the key the records find it by: a
 record by the key its edits find it by (edits.key_of, "event": the same hash as its item's ref, look.ref("date", key)),
@@ -30,7 +32,7 @@ import json, re, secrets
 from . import crypto, db as dbm, security as sec
 
 KINDS = ("date_ok", "not_same_visit")
-OF = {"event": "date", "result": "date-pt"}   # what an answer finds its item by -> its hash's kind word (a pair: "event" with its other key, target())
+OF = {"event": "date", "result": "date-pt", "payment": "paid"}   # what an answer finds its item by -> its hash's kind word (a pair: "event" with its other key, target())
 MOST = 2000                                   # results answered at once (edits.SIMILAR_MAX's number)
 KEY_MAX = 4000                                # export.KEY_MAX's (export imports this module, so not from there)
 TITLE_MAX = 300                               # what's kept of a title or an import's label (edits.TITLE_MAX's number)
@@ -98,9 +100,15 @@ def write(db, pid, who, kind, keys, shown):
     return first, n
 
 
+def about_payment(db, mid):
+    """Whether answer row mid is of a payment and a claim (the module's docstring)."""
+    r = db.execute("SELECT value FROM look_marks WHERE id=?", (mid,)).fetchone()
+    return bool(r) and _dec(r[0]).get("of") == "payment"
+
+
 def remove(db, pid, mid):
     """Take back the answer row mid of profile pid is in: the whole batch. Call inside a transaction. Returns {"kind",
-    "title", "n": rows removed}, or None when the profile has no such row."""
+    "title", "n": rows removed, and "of" for one of a payment}, or None when the profile has no such row."""
     r = db.execute("SELECT kind, value FROM look_marks WHERE id=? AND profile_id=?", (mid, pid)).fetchone()
     if not r:
         return None
@@ -110,7 +118,7 @@ def remove(db, pid, mid):
         gone += [i for i, v in db.execute("SELECT id, value FROM look_marks WHERE profile_id=? AND kind=? AND id<>?", (pid, kind, mid))
                  if _dec(v).get("batch") == value["batch"]]
     db.executemany("DELETE FROM look_marks WHERE id=?", [(i,) for i in gone])
-    return {"kind": kind, "title": value.get("title"), "n": len(gone)}
+    return {"kind": kind, "title": value.get("title"), "n": len(gone), **({"of": "payment"} if value.get("of") == "payment" else {})}
 
 
 def listing(db, pid):
@@ -130,7 +138,7 @@ def listing(db, pid):
 
 def move_keys(db, pid, moves, left=None):
     """Profile pid's answers about a record whose key moved ({old key: new key}, as edits.follow_rebuild and
-    records.rekey_stamped move its corrections, review M5): each row of a record (of "event"), or a pair's side,
+    records.rekey_stamped move its corrections, review M5): each row of a record (of "event"), or a pair's side (a payment's claim too),
     found again under the new key, sealed. One already under the new key wins and the moved one is deleted. A result's
     answer stays: a point key isn't a record's key. With `left` (a list), a row that can't be read or moved is named there
     and the rest go on; else the error is raised. Call inside the transaction that moves the corrections, which moves
@@ -143,13 +151,13 @@ def move_keys(db, pid, moves, left=None):
     for i, value in db.execute("SELECT id, value FROM look_marks WHERE profile_id=?", (pid,)).fetchall():
         try:
             v = _dec(value)
-            if v.get("of") != "event" or (v.get("key") not in moves and v.get("other") not in moves):
+            if v.get("of") not in ("event", "payment") or (v.get("key") not in moves and v.get("other") not in moves):
                 continue
             v["key"] = moves.get(v["key"], v["key"])
             if v.get("other") is not None:
                 v["other"] = moves.get(v["other"], v["other"])
             if db.execute("UPDATE OR IGNORE look_marks SET target=?, value=? WHERE id=?",
-                          (target("event", v["key"], v.get("other")), _enc(v), i)).rowcount:
+                          (target(v["of"], v["key"], v.get("other")), _enc(v), i)).rowcount:
                 n += 1
             else:   # an answer under the new key already: it wins
                 db.execute("DELETE FROM look_marks WHERE id=?", (i,))

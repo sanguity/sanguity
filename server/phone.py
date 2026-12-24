@@ -655,7 +655,8 @@ def stop_unless_sound():
 
 def session(db):
     """Phone mode's session for every request let through: the built-in person, made up on each one (no cookie, no
-    session row). verified_at is None, so whatever asks for a fresh sign-in is refused. Raises PhoneBroken, logged,
+    session row). verified_at is None, so whatever asks for a fresh sign-in is refused, but for a
+    route phone mode opens (main.fresh). Raises PhoneBroken, logged,
     unless phone mode is on and meta phone_person names an enabled account that isn't an admin."""
     def broken(why):
         log.error("phone mode: the person isn't as it made them: %s", why)

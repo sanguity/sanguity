@@ -25,8 +25,9 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 import fhir_schema_check   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, export, main, preview, profiles, records   # noqa: E402
+from server import accounts, crypto, db as dbm, export, family, main, preview, profiles, records   # noqa: E402
 from server.importers import ccda, fhir   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -73,6 +74,54 @@ class Importers(unittest.TestCase):
         self.assertEqual(ccda.parse({"family-ccda.xml": os.path.join(FIX, "family-ccda.xml")})["data"]["familyHistory"][1]["key"],
                          gran["key"], "a key of no id is the same each time")
         self.assertEqual(warnings, [], "a document of family history alone is one with records")
+
+
+def said(relation, key, *conditions, src="Riverside", **more):
+    return {"relation": relation, "key": key, "src": src, "conditions": [{"name": c, "onset": o} for c, o in conditions], **more}
+
+
+class Relatives(unittest.TestCase):
+    """Whose entry each is, on the visit summary (family.summary_rows) and on the page (family.js famGroups)."""
+    def both(self, *entries):
+        shown, _ = family.with_entries(list(entries), [])
+        page = page_js("famGroups().map(xs => [famWho(xs[0]), [...new Set(xs.flatMap(x => x.conditions.map(famCond)))].join('; '), famStatus(xs)])",
+                       ["family.js"], "DATA = %s;" % json.dumps({"familyHistory": shown}))
+        rows = [[r["relative"], r["conditions"], r["status"]] for r in family.summary_rows({"familyHistory": list(entries)})]
+        self.assertEqual(rows, page, "the summary and the page say the same")
+        return rows
+
+    def test_two_brothers_with_no_name_stay_two(self):
+        self.assertEqual(self.both(said("Brother", "a", ("Heart attack", "45"), deceased=True, deathAge="45"),
+                                   said("Brother", "b", ("Colon cancer", "38"), deceased=False)),
+                         [["Brother", "Heart attack (onset age 45)", "Deceased, age 45"], ["Brother", "Colon cancer (onset age 38)", "Living"]])
+
+    def test_a_brother_nothing_tells_apart_is_one(self):
+        """A record's "Brother: colon cancer" and "Brother: living" typed in read as two brothers."""
+        rec, typed = said("Brother", "a", ("Colon cancer", "38")), said("Brother", "own:1", src="Typed in", deceased=False)
+        for xs in ((rec, typed), (typed, rec)):
+            self.assertEqual(self.both(*xs), [["Brother", "Colon cancer (onset age 38)", "Living"]])
+        more = said("Brother", "b", ("Colon cancer", "38"), ("Asthma", ""), src="Lakeside")
+        self.assertEqual(self.both(rec, more), [["Brother", "Colon cancer (onset age 38); Asthma", ""]])
+        # but one who died isn't the one who's living, one with another condition isn't, and it's no telling which of two
+        self.assertEqual(len(self.both(said("Brother", "a", ("Colon cancer", "38"), deceased=True), typed)), 2)
+        self.assertEqual(len(self.both(rec, said("Brother", "b", ("Asthma", ""), src="Lakeside"))), 2)
+        self.assertEqual(len(self.both(rec, said("Brother", "b", ("Asthma", "")), typed)), 3)
+        self.assertEqual(len(self.both(rec, said("Brother", "b", deceased=False))), 2, "two of one source are two people")
+
+    def test_entries_of_one_relative_are_one(self):
+        # a mother is one, whoever says it; so is a brother with a name, or two sources saying the very same of one with none
+        self.assertEqual(self.both(said("Mother", "a", ("Stroke", "70")), said("mother", "b", ("Asthma", "9"), src="Lakeside"),
+                                   {**said("Brother", "c", ("Gout", "50")), "name": "Al"}, {**said("Brother", "d", ("Asthma", "9")), "name": "al"},
+                                   said("Uncle", "e", ("Gout", "50")), said("Uncle", "f", ("Gout", "50"), src="Lakeside"), said("Uncle", "g", ("Gout", "50"))),
+                         [["Mother", "Stroke (onset age 70); Asthma (onset age 9)", ""], ["Brother (Al)", "Gout (onset age 50); Asthma (onset age 9)", ""],
+                          ["Uncle", "Gout (onset age 50)", ""], ["Uncle", "Gout (onset age 50)", ""]])
+
+    def test_the_newest_record_says_whether_they_are_living(self):
+        old, new = said("Father", "a", deceased=False, date="2015-01-01"), said("Father", "b", deceased=True, date="2025-01-01")
+        for xs in ((old, new), (new, old)):
+            self.assertEqual(self.both(*xs), [["Father", "", "Deceased"]])
+        self.assertEqual(self.both({**old, "date": "2026-01-01"}, new), [["Father", "", "Living"]])
+        self.assertEqual(self.both(old, said("Father", "b", deceased=True)), [["Father", "", "Deceased"]], "no date to tell by")
 
 
 class InTheRecords(unittest.TestCase):

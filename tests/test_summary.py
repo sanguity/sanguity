@@ -1190,6 +1190,73 @@ class Summary(unittest.TestCase):
         self.assertEqual([summary.allergy_level({"severity": s, "criticality": c}) for s, c in (("", ""), ("Mild", ""), ("", "High"))],
                          ["", "Mild", "Criticality: High"], "never a dangling label")
 
+    def labs_profile(self, name, *labs):
+        db = dbm.connect()
+        pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {**PROBLEMS, "problems": [], "labs": [{"unit": "", "src": "Lab", **x} for x in labs]}, "upload", fmt="fhir")
+        db.close()
+        return pid
+
+    def test_what_the_pdf_cannot_print_is_said(self):
+        """A name in a script the PDF's fonts lack prints as "?": the preview gives each such line, with its part and as it
+        prints, and the page says them; nothing to say, nothing said."""
+        peanut, name = "حساسية الفول السوداني", "Łukasz (fictional)"
+        pid = self.problems_profile(name, [{"type": "Allergy", "status": "Active", "name": "Allergy: " + peanut, "substance": peanut, "severity": "Severe", "src": "Clinic A"},
+                                           {**COND, "name": "Asthma ≥ mild", "status": "Active", "src": "Clinic A"}])
+        s = self.preview_of(pid, sections=["allergies", "conditions"])
+        self.assertEqual(s["pdfLines"], [{"part": "Name", "text": name, "prints": "?ukasz (fictional)"},
+                                         {"part": "Allergies", "text": peanut, "prints": pdfdoc.plain(peanut)}])
+        self.assertIn({"char": "Ł", "prints": "?"}, s["pdfChanged"])
+        self.assertNotIn("≥", [x["char"] for x in s["pdfChanged"]], "said the same way: not listed")
+        clean = self.preview()
+        self.assertEqual((clean["pdfChanged"], clean["pdfLines"], clean["pdfMore"]), ([], [], 0))
+        many = self.preview_of(self.problems_profile("Many (fictional)", [{**COND, "name": f"Болезнь {i:02d}", "status": "Active"} for i in range(30)]), sections=["conditions"])
+        self.assertEqual((len(many["pdfLines"]), many["pdfMore"]), (20, 10))
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            said = page_js(f"[{json.dumps(s)}, {json.dumps(clean)}, {json.dumps(many)}].map(pdfCharsSaid)", ["util-app.js"], "document.querySelector = () => null;")
+            self.assertIn(f"Allergies: “{peanut}” prints as “{pdfdoc.plain(peanut)}”", said[0])
+            self.assertEqual(said[1], "")
+            self.assertIn("and 10 more", said[2])
+
+    def test_results_with_no_range_are_said(self):
+        """With nothing out of range, how many of the results came with no range to be judged by, in the preview, its headline
+        and the PDF: results typed without one never read as within it."""
+        bare = [{"name": n, "pts": [[day(-3), v, None, None, None]]} for n, v in (("Hemoglobin", 6.1), ("Potassium", 7.4))]
+        ranged = {"name": "Sodium", "pts": [[day(-40), 140, None, None, None], [day(-3), 140, 135, 145, None]]}
+        for labs, note, find in ((bare, "2 results since then, none with a reference range.", "2 results since Sep 11, 2026, none with a reference range."),
+                                 (bare[:1], "1 result since then, with no reference range.", "1 result since Sep 11, 2026, with no reference range."),
+                                 ([*bare, ranged], "No results since then are outside the reference range on their own report. 2 of 3 results came with no reference range.",
+                                  "Nothing since Sep 11, 2026 is outside its reference range or flagged on its report; 2 of 3 results came with no reference range."),
+                                 ([ranged], "No results since then are outside the reference range on their own report.",
+                                  "Nothing since Sep 11, 2026 is outside its reference range or flagged on its report.")):
+            pid = self.labs_profile("No range (fictional)", *labs)
+            s = self.preview_of(pid, sections=["out_of_range"], since=d(-30))
+            self.assertEqual(s["none_out"], note)
+            self.assertEqual(PreviewHeadline.find(self, s)[0], find)
+            text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", headers=H,
+                                                json=self.opts(appointment=None, sections=["out_of_range"], since=d(-30))).content)[1]
+            self.assertIn(note, " ".join(text.split()))
+
+    def test_ranges_are_printed_with_their_own_digits(self):
+        """A range's limits as the report gives them, not rounded: a value a little outside one never sits beside a range that
+        holds it. A small change isn't "+0"."""
+        pid = self.labs_profile("Digits (fictional)", *({"name": n, "pts": [[day(-40), a, lo, hi, None], [day(-3), b, lo, hi, None]]} for n, a, b, lo, hi in (
+            ("BCR-ABL1", 0.0032, 0.0041, None, 0.0032), ("Osmolality", 280, 299.6, 275.5, 299.5), ("Specific gravity", 1.01, 1.003, 1.005, 1.03),
+            ("TSH", 1.5, 3.745, 0.358, 3.74), ("Sodium", 140, 150, 135.0, 145.0))))
+        s = self.preview_of(pid, sections=["out_of_range", "trends"], since=d(-30), labs=["BCR-ABL1"])
+        want = {"BCR-ABL1": "≤ 0.0032", "Osmolality": "275.5–299.5", "Specific gravity": "1.005–1.03", "TSH": "0.358–3.74", "Sodium": "135–145"}
+        self.assertEqual({r["name"]: r["range"] for r in s["out_of_range"]}, want)
+        self.assertEqual({r["name"]: r["value"] for r in s["out_of_range"] if r["name"] in ("BCR-ABL1", "Sodium")}, {"BCR-ABL1": "0.0041", "Sodium": "150"})
+        (t,) = s["trends"]
+        self.assertEqual((t["then"]["value"], t["now"]["range"], t["change"]), ("0.0032", "≤ 0.0032", "+0.0009"))
+        text = text_of(self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", headers=H,
+                                            json=self.opts(appointment=None, sections=["out_of_range", "trends"], since=d(-30), labs=["BCR-ABL1"])).content)[1]
+        for x in ("275.5–299.5", "1.005–1.03", "0.358–3.74", "<= 0.0032 on report"):
+            self.assertIn(x, text)
+        self.assertEqual([summary.fmt_num(v) for v in (0, 0.0, 0.0041, -0.0009, 0.00001234, 0.01, 0.126, 5)], ["0", "0", "0.0041", "-0.0009", "0.000012", "0.01", "0.13", "5"])
+
     def test_conditions_capped_and_never_dropped_silently(self):   # #1373
         rows = [{**COND, "name": f"Fictional condition {i:02d}", "status": "Resolved", "src": "Maple Street Clinic"} for i in range(1, 17)]
         pid = self.problems_profile("Many PDF (fictional)", rows)
@@ -1289,6 +1356,22 @@ class PreviewHeadline(unittest.TestCase):
         if r.returncode:
             raise AssertionError(r.stderr)
         return json.loads(r.stdout)
+
+    def test_a_trends_count_is_headed_as_one(self):
+        """The preview's trends: how many results a lab has since the day is under "How many since", not "Since" over a 1."""
+        from pagejs import page_js
+        page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+                "document = stub; var window = stub, MutationObserver = stub, ResizeObserver = stub, CFG = {units: {}}, BOX = null;"
+                "var el = (tag, attrs, ...kids) => ({tag, text: (attrs || {}).text, kids: kids.flat(Infinity).filter(Boolean)}), scrollBox = (a, t) => t, thHidden = t => el('th', {text: t}),"
+                " keepDates = t => [t], fmtD = d => d, dayTs = d => d, unitsSaid = x => x, unitAfter = (l, u) => u, sayIn = () => {}, pdfCharsSaid = () => '', labelCells = () => {}, ckSpark = () => null, ckPosStrip = () => null, ckPt = (...a) => a, zParse = d => d;"
+                "$ = q => q === '#prevBody' ? {replaceChildren: (...k) => { BOX = k; }, querySelectorAll: () => []} : stub; var present = (...a) => a.filter(Boolean);")
+        side = {"value": "4.1", "flag": "", "date": "2026-09-20", "range": "3.5\u20135.1"}
+        s = {"profile": "Robin (fictional)", "prepared": "2026-10-01", "since": {"date": "2026-09-11", "label": ""}, "pages": 1, "fits": True, "for": None, "sections": ["trends"], "charts": False,
+             "results": {"since": 1, "all": 2}, "notice": "", "notes": {},
+             "trends": [{"label": "Potassium", "unit": "mmol/L", "then": side, "now": side, "change": "0", "since": 1, "spark": []}]}
+        got = page_js("(OPTS = {sections: [{id: 'trends', label: 'Trends'}]}, renderPreview(%s), (go => go(BOX))(function go(x) { return !x || typeof x !== 'object' ? [] : Array.isArray(x) ? x.flatMap(go)"
+                      " : [...(x.tag === 'th' ? [x.text] : []), ...go(x.kids)]; }))" % json.dumps(s), ["ranges.js", "summary.js"], page)
+        self.assertEqual(got, ["Test", "Then", "Now", "Change", "How many since", "Chart", "Now's range"])
 
     def test_no_results_said_first(self):
         s = {"out_of_range": [], "trends": [], "medications": [], "sections": ["out_of_range", "trends", "medications"]}

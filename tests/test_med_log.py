@@ -9,6 +9,7 @@ phone's (Apple Health's Medications, through the watch receiver) beside the type
 """
 import io, json, os, re, shutil, sys, tempfile, unittest, zipfile
 from datetime import date, datetime, timedelta
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-medlog-test-")
@@ -24,7 +25,7 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
-from server import accounts, db as dbm, main, measures, med_log, profiles as prof, records, share_links   # noqa: E402
+from server import accounts, db as dbm, main, measures, med_log, medications, profiles as prof, records, share_links, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -41,7 +42,7 @@ def client():
     return TestClient(main.app, base_url="http://testserver")
 
 
-PAGE_FILES = ("dates.js", "doserow.js", "meds.js", "medlog.js")   # the page's scripts these tests load, in its order
+PAGE_FILES = ("ranges.js", "dates.js", "doserow.js", "meds.js", "medlog.js")   # the page's scripts these tests load, in its order
 GOLDEN = os.path.join(ROOT, "tests", "fixtures", "today_doses.json")   # todayDoses() as drawn before household 2 (#1669)
 # the page's globals todayDoses and its rows reach, stubbed: el() gives {tag, attrs, kids}; api answers at once
 PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)};"
@@ -144,6 +145,25 @@ class Log(unittest.TestCase):
         r = self.c["lee"].delete(self.path(f"/{j['id']}"), headers=H)
         self.assertEqual(r.json(), {"ok": True, "removed": [j["id"]]})
 
+    def test_a_correction_from_an_older_page_is_refused(self):
+        """Two correct one dose from pages read before either saved: the second is refused, in a sentence, and the first's
+        stays; read again, theirs saves; one that sends no version is saved as before"""
+        did = self.log()["id"]
+        read = lambda who: next(d for d in self.c[who].get(self.path()).json()["doses"] if d["id"] == did)   # noqa: E731
+        fix = lambda who, was, **kw: self.c[who].put(self.path(f"/{did}"), headers=H, json={   # noqa: E731
+            "med": "fictionamide", "t": D(-1) + "T08:05", "status": "taken", **({"was": was} if was is not None else {}), **kw})
+        a, b = read("robin"), read("lee")
+        self.assertEqual(fix("robin", a["rev"], note=NOTE).status_code, 200)
+        r = fix("lee", b["rev"], status="skipped")
+        self.assertEqual((r.status_code, r.json()["detail"][:44]), (409, "Someone changed this since you opened it: lo"))
+        now = read("lee")
+        self.assertEqual((now["status"], now["note"], now["changed_by"]), ("taken", NOTE, "robin"))
+        r = fix("lee", now["rev"], status="skipped", note=NOTE)
+        self.assertEqual((r.status_code, r.json()["doses"][0]["rev"]), (200, read("robin")["rev"]))
+        self.assertEqual(fix("robin", None).status_code, 200)
+        self.assertEqual(self.data()["doses"][0]["rev"], read("kim")["rev"], "as the records list it")
+        self.assertEqual(self.c["lee"].put(self.path("/999999"), json={"med": "fictionamide", "t": D(-1) + "T08:05", "status": "taken", "was": "x"}, headers=H).status_code, 404)
+
     def test_replies_say_the_records_revision(self):
         """#405: each change's reply says the records' revision after it, as the page's data does, so the offline copy
         can follow the change"""
@@ -209,6 +229,40 @@ class Log(unittest.TestCase):
         with unittest.mock.patch.object(once.time, "time", lambda: later):
             self.assertNotEqual(post("k1").json()["id"], a.json()["id"])
         self.assertEqual(count(), 8)
+
+    def test_a_create_sent_again_after_access_ended_is_refused(self):
+        """The first's reply is given again only while its sender still has what it was let in by: once removed, lowered
+        to viewer, disabled or signed out, the repeat is refused as any request is, and nothing more is made; with the
+        access unchanged, or raised, it's the first's reply."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        uid = accounts.create(db, "nia", password="a long fictional phrase")[0]
+        role = lambda r: db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?) ON CONFLICT(user_id, profile_id) "
+                                    "DO UPDATE SET role=excluded.role", (uid, self.pid, r))
+        body = {"med": "fictionamide", "t": D(-1) + "T08:06", "status": "taken"}
+        count = lambda: db.execute("SELECT COUNT(*) FROM med_doses WHERE profile_id=?", (self.pid,)).fetchone()[0]
+        ends = {"removed": (404, lambda: db.execute("DELETE FROM memberships WHERE user_id=?", (uid,))),
+                "viewer": (403, lambda: role("viewer")),
+                "disabled": (401, lambda: db.execute("UPDATE users SET disabled=1 WHERE id=?", (uid,))),
+                "signed out": (401, lambda: db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))),
+                "the same": (201, lambda: None), "raised": (201, lambda: role("owner"))}
+        for how, (want, end) in ends.items():
+            db.execute("UPDATE users SET disabled=0 WHERE id=?", (uid,))
+            role("editor")
+            c = client()
+            self.assertEqual(c.post("/api/login", json={"username": "nia", "password": "a long fictional phrase"}, headers=H).status_code, 200)
+            post = lambda: c.post(self.path(), json=body, headers={**H, "X-Sanguity-Once": "same key"})
+            first, n = post(), count()
+            self.assertEqual(first.status_code, 201, first.text)
+            end()
+            r = post()
+            self.assertEqual(r.status_code, want, f"{how}: {r.text[:150]}")
+            self.assertEqual(r.headers.get("x-sanguity-repeat"), "1" if want == 201 else None, how)
+            self.assertEqual(count(), n, f"{how}: made once")
+            if want == 201:
+                self.assertEqual(r.json(), first.json())
+        db.execute("DELETE FROM users WHERE id=?", (uid,))
+        db.execute("DELETE FROM med_doses WHERE created_by IS NULL AND profile_id=?", (self.pid,))
 
     def test_every_create_on_the_closing_checks_list_is_one_the_rule_covers(self):   # #1206
         """server/once.py remembers the creates answered 201: each the double-post check found doubled answers so"""
@@ -529,6 +583,208 @@ class Log(unittest.TestCase):
         for word in ("due", "should", "missed", "adherence"):
             self.assertNotIn(word, json.dumps(b).lower())
 
+    def lines(self):
+        """The profile's schedule lines, none left from another test."""
+        db = dbm.connect()
+        db.execute("DELETE FROM med_reminders")
+        db.close()
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        body = {"med": "fictionamide", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                "start": D(-30), "tz": "UTC", "on": False}
+        r = self.c["lee"].post(base, json=body, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        line = r.json()["reminders"][0]
+        def change(code=200, **kw):
+            line.update(next(x for x in self.c["kim"].get(base).json()["reminders"] if x["id"] == line["id"]))
+            r = self.c["robin"].put(f"{base}/{line['id']}", json={**body, "start": line["from"], "until": line["until"], "was": line["rev"], **kw}, headers=H)
+            self.assertEqual(r.status_code, code, r.text)
+            return [(x["times"], x["days"], x["from"], x["until"], x["by"]) for x in r.json()["reminders"]]
+        return change
+
+    def test_a_dose_keeps_the_zone_its_time_is_in(self):
+        """Its person's, or its schedule line's when logged at the line's own time; kept by a correction, whoever makes it"""
+        zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)
+        self.addCleanup(zone, "")
+        self.assertEqual(self.log(t=D(-1) + "T07:00")["doses"][0]["tz"], "", "none set, none said")
+        zone("America/New_York")
+        lines = f"/api/profiles/{self.pid}/medications/reminders"
+        rid = self.c["robin"].post(lines, headers=H, json={"med": "fictionamide", "times": ["08:00"], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"],
+                                                           "start": D(-5), "tz": "Europe/London"}).json()["id"]
+        self.addCleanup(self.c["robin"].delete, f"{lines}/{rid}", headers=H)
+        a = self.log(t=D(-1) + "T08:00", slot="08:00")["doses"][0]
+        b = self.log(t=D(-1) + "T09:30", slot="08:00")["doses"][0]
+        self.assertEqual((a["tz"], b["tz"]), ("Europe/London", "America/New_York"))
+        r = self.c["lee"].put(self.path(f"/{b['id']}"), json={"med": "fictionamide", "t": D(-1) + "T09:31", "status": "taken", "slot": "08:00"}, headers=H)
+        self.assertEqual(r.json()["doses"][0]["tz"], "America/New_York")
+        from server import export
+        x = {"med": "a", "t": D(-1) + "T08:00", "status": "taken"}
+        self.assertEqual([export._dose({**x, "tz": z}).get("tz") for z in ("Europe/London", "Nowhere/Else", 7, None)], ["Europe/London", None, None, None])
+
+    def test_a_schedule_edited_counts_from_the_change_on(self):
+        """A line's times, amounts or days changed: the days before keep what it gave, so the doses taken of those stay
+        counted, and the change counts from today"""
+        every = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM med_reminders")
+        taken = lambda: measures.blocks(measures.Ctx({"tz": "UTC"}, self.data(), {}), ["medlog"], lambda d: D(-30) <= d <= D(-1))["medlog"]["lead"]   # noqa: E731
+        change = self.lines()
+        for n in range(1, 31):
+            self.log(t=D(-n) + "T08:05", slot="08:00")
+        whole = ["Fictionamide 10 mg tablet: 30 of 30 scheduled doses taken"]
+        self.assertEqual(taken(), whole)
+        self.assertEqual(change(times=["09:00"]), [(["09:00"], every, D(0), None, "lee"), (["08:00"], every, D(-30), D(-1), "lee")])
+        self.assertEqual(taken(), whole, "its time moved")
+        self.assertEqual(change(times=["09:00"], days=["mo"]), [(["09:00"], ["mo"], D(0), None, "lee")], "changed again the same day: in place")
+        self.assertEqual(taken(), whole)
+        for n, kw in enumerate(({"days": ["mo", "tu", "we", "th", "fr"]}, {"times": ["08:00", "20:00"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2},
+                                {"amounts": [{"amount": 2, "unit": "tablet"}]}, {"times": [], "amounts": None, "asneeded": True})):
+            change = self.lines()
+            self.assertEqual([x[2:4] for x in change(**kw)], [(D(0), None), (D(-30), D(-1))], kw)
+            self.assertEqual(taken(), whole, kw)
+
+    def test_a_schedule_edited_after_todays_dose_counts_from_tomorrow(self):
+        """Today's dose logged, taken or skipped, typed or by the phone: today keeps its times, so nothing is asked for twice"""
+        self.addCleanup(self.lines)
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        two = {"times": ["08:00", "20:00"], "amounts": [None, None]}
+        def edited(doses=(), phone=(), first=None, **kw):
+            db = dbm.connect()
+            db.execute("DELETE FROM med_doses")
+            db.close()
+            change = self.lines()
+            if first:
+                change(**first)
+            for d in doses:
+                self.log(**d)
+            with mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": list(phone)}):   # weakened: stands in for the phone's file; how a line is kept is what's tested
+                return [(x[0], *x[2:4]) for x in change(**{"times": ["09:00"], **kw})]
+        today, kept = [(["09:00"], D(0), None), (["08:00"], D(-30), D(-1))], [(["09:00"], D(1), None), (["08:00"], D(-30), D(0))]
+        self.assertEqual(edited(), today, "none logged")
+        self.assertEqual(edited([{"t": D(-1) + "T08:00", "slot": "08:00"}]), today, "yesterday's")
+        self.assertEqual(edited([{"t": D(0) + "T00:00", "asneeded": True}]), today, "an As needed one")
+        for d in ({"slot": "08:00"}, {"slot": "08:00", "status": "skipped"}, {}):
+            self.assertEqual(edited([{"t": D(0) + "T00:00", **d}]), kept, d)
+        self.assertEqual(edited(phone=[[D(0) + "T08:03:00Z", "Fictionamide 10 mg tablet", "taken"]]), kept)
+        at = {"t": D(0) + "T00:00", "slot": "08:00"}
+        self.assertEqual(edited([at], start=D(-3)), kept, "a From put in the past")
+        self.assertEqual(edited([at], start=D(4)), [(["09:00"], D(4), None), (["08:00"], D(-30), D(3))], "a later From given")
+        self.assertEqual(edited([at], until=D(0)), [(["08:00"], D(-30), D(0))], "ending today: today as it was")
+        self.assertEqual(edited([at], first=two, times=["09:00", "21:00"], amounts=[None, None]),
+                         [(["09:00", "21:00"], D(1), None), (["08:00", "20:00"], D(0), D(0))], "one of two logged: this evening's stays at 20:00")
+        lines = self.c["kim"].get(base).json()["reminders"]
+        self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(0)))], ["08:00", "20:00"])
+        self.assertEqual([t for t, _ in med_log.scheduled(lines, date.fromisoformat(D(1)))], ["09:00", "21:00"])
+
+    def test_remind_me_changed_with_the_times_counts_for_the_rest_of_today(self):
+        """Today keeps its times when a dose of it is logged, but Remind me given in the same save is for those too"""
+        left = dbm.connect()
+        self.addCleanup(left.close)
+        self.addCleanup(left.execute, "DELETE FROM med_reminders")
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        two = {"times": ["00:01", "23:40"], "amounts": [None, None]}
+        for was, on in ((True, False), (False, True), (True, True), (False, False)):
+            left.execute("DELETE FROM med_doses")
+            change = self.lines()
+            change(**two, on=was)
+            left.execute("UPDATE med_reminders SET remind=?", (int(was),))
+            self.log(t=D(0) + "T00:00", slot="00:01")
+            change(times=["09:00", "21:00"], amounts=[None, None], on=on)
+            lines = self.c["kim"].get(base).json()["reminders"]
+            today = [(x["times"], x["on"]) for x in lines if x["from"] <= D(0) and (x["until"] or D(0)) >= D(0)]
+            self.assertEqual(today, [(two["times"], on)], (was, on))
+            self.assertEqual([(x["from"], x["on"]) for x in lines if x["times"] == ["09:00", "21:00"]], [(D(1), on)])
+        # made As needed, its form has no Remind me and sends it off: this evening's keeps the line's
+        for until in (None, D(0)):
+            for was in (True, False):
+                left.execute("DELETE FROM med_doses")
+                change = self.lines()
+                change(**two)
+                left.execute("UPDATE med_reminders SET remind=?", (int(was),))
+                self.log(t=D(0) + "T00:00", slot="00:01")
+                change(times=[], amounts=None, asneeded=True, until=until, on=False)
+                lines = self.c["kim"].get(base).json()["reminders"]
+                self.assertEqual([(x["on"], x["until"]) for x in lines if x["times"] == two["times"]], [(was, D(0))], (until, was))
+
+    def test_an_as_needed_line_given_times_counts_them_from_today(self):
+        """It ends yesterday, still As needed, so the days before have no doses scheduled: today's logged or not, paused or not"""
+        left = dbm.connect()
+        self.addCleanup(left.close)
+        self.addCleanup(left.execute, "DELETE FROM med_reminders")
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        days = [date.fromisoformat(D(-n)) for n in range(1, 31)]
+        def given(doses=(), phone=(), since=D(-30), paused=False, **kw):
+            """The lines [(As needed, from, until)] of one As needed for 30 days, changed; and the doses scheduled in those days"""
+            left.execute("DELETE FROM med_doses")
+            left.execute("DELETE FROM med_reminders")
+            r = self.c["lee"].post(base, headers=H, json={"med": "fictionamide", "times": [], "asneeded": True, "dose": {"amount": 1, "unit": "tablet"},
+                                                          "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": since, "tz": "UTC", "on": False})
+            self.assertEqual(r.status_code, 201, r.text)
+            line = r.json()["reminders"][0]
+            for d in doses:
+                self.log(**d)
+            patch = lambda v: self.assertEqual(self.c["lee"].patch(f"{base}/{line['id']}", json={"paused": v}, headers=H).status_code, 200)   # noqa: E731
+            if paused:
+                patch(True)
+            now = next(x for x in self.c["lee"].get(base).json()["reminders"] if x["id"] == line["id"])
+            with mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": list(phone)}):   # weakened: stands in for the phone's file; how a line is kept is what's tested
+                r = self.c["robin"].put(f"{base}/{line['id']}", headers=H, json={"med": "fictionamide", "times": ["08:00"], "days": now["days"], "start": now["from"],
+                                                                                "tz": "UTC", "on": True, "was": now["rev"], **kw})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("tomorrow", r.json())
+            if paused:
+                patch(False)
+            lines = self.c["lee"].get(base).json()["reminders"]
+            return [(x["asneeded"], x["from"], x["until"]) for x in r.json()["reminders"]], sum(len(med_log.scheduled(lines, d)) for d in days)
+        split = ([(False, D(0), None), (True, D(-30), D(-1))], 0)
+        self.assertEqual(given(), split)
+        self.assertEqual(given([{"t": D(0) + "T00:00", "asneeded": True}]), split, "one logged As needed today")
+        self.assertEqual(given([{"t": D(0) + "T00:00"}]), split, "one logged with no more said")
+        self.assertEqual(given(phone=[[D(0) + "T00:00:00Z", "Fictionamide 10 mg tablet", "taken"]]), split, "one the phone sent")
+        self.assertEqual(given(paused=True), split, "paused, then resumed")
+        self.assertEqual(given([{"t": D(0) + "T00:00"}], start=D(1)), ([(False, D(1), None), (True, D(-30), D(0))], 0), "from tomorrow, by its From")
+        self.assertEqual(given(start=D(-40)), ([(False, D(0), None), (True, D(-40), D(-1))], 0), "a From put earlier")
+        self.assertEqual(given(times=[], asneeded=True, dose={"amount": 2, "unit": "tablet"}), ([(True, D(-30), None)], 0), "its usual amount alone: in place")
+        self.assertEqual(given(since=D(0)), ([(False, D(0), None)], 0), "set today: in place")
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_edit_form_says_from_when_a_change_counts(self):
+        expr = "(() => {" + SCENE + """
+          const says = (r, ds = []) => { DOSES = ds; return mrCounts(r, MEDS[0]); }, r = DATA.reminders[0], d = (t, kw) => dose(7, "a", "Fictionamide 10 mg tablet", t, kw);
+          return {open: says(r), logged: says(r, [d("2026-12-11T08:12")]), skipped: says(r, [d("2026-12-11T08:12", {slot: "08:00", status: "skipped"})]),
+                  far: says(r, [d("2026-12-11T04:00")]), needed: says(r, [d("2026-12-11T08:12", {asneeded: true})]), before: says(r, [d("2026-12-10T08:12")]),
+                  begun: says({...r, from: "2026-12-11"}), ahead: says({...r, from: "2026-12-12"}), paused: says({...r, paused: true}),
+                  given: ((n, ds) => [says(n), says(n, ds), says({...n, paused: true})])({...r, times: [], amounts: [], asneeded: true}, [d("2026-12-11T08:12")]),
+                  later: says({...r, times: [], amounts: [], asneeded: true, from: "2026-12-12"})}; })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        for k in ("open", "needed", "before", "begun"):
+            self.assertTrue(got[k].startswith("A change to its times, amounts or days counts from today"), (k, got[k]))
+        for k in ("logged", "skipped", "far"):
+            self.assertTrue(got[k].startswith("From tomorrow: today's dose is already logged."), (k, got[k]))
+        self.assertEqual((got["ahead"], got["paused"], got["later"]), ("", "", ""))
+        self.assertEqual(got["given"], ["Times given to it count from today, or from a later From you give. The days before stay As needed."] * 3)
+
+    def test_which_changes_to_a_schedule_are_made_in_place(self):
+        self.addCleanup(self.lines)
+        self.assertEqual([x[2:4] for x in self.lines()(on=True)], [(D(-30), None)], "Remind me alone")
+        self.assertEqual([x[2:4] for x in self.lines()(until=D(-3))], [(D(-30), D(-3))], "its end alone")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(-20))], [(D(-20), None)], "its From alone, put right")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(-5), times=["09:00"])], [(D(-5), None), (D(-30), D(-6))], "a change the person dates")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(4), times=["09:00"])], [(D(4), None), (D(-30), D(3))], "and one to come")
+        self.assertEqual([x[2:4] for x in self.lines()(start=D(-40), times=["09:00"])], [(D(0), None), (D(-40), D(-1))], "its From put earlier")
+        change = self.lines()
+        change(until=D(-10))
+        self.assertEqual([x[2:4] for x in change(times=["09:00"], until=D(-10))], [(D(-30), D(-10))], "a line that ended, put right")
+        change = self.lines()
+        change(start=D(5))
+        self.assertEqual([(x[0], *x[2:4]) for x in change(start=D(10), times=["09:00"])], [(["09:00"], D(10), None)], "one not begun, put off: nothing before it")
+        change = self.lines()
+        change(times=["09:00"])
+        self.assertEqual([x[2:4] for x in change(start=D(4), times=["10:00"])], [(D(4), None), (D(0), D(3))], "one begun today, put off: given till then")
+        change = self.lines()
+        change(until=D(-10))
+        self.assertEqual([x[2:4] for x in change(times=["07:00"], until=None)], [(D(0), None), (D(-30), D(-10))], "taken up again: from today")
+
     def test_a_dose_matches_across_midnight(self):   # #1581
         """A 23:30 dose taken at 00:10 the next day, and a 00:30 dose taken at 23:50 the evening before: each the
         dose it's nearest, within two hours, either side of midnight, so taken and not "other", in the week's counts
@@ -701,7 +957,467 @@ class Log(unittest.TestCase):
         self.assertEqual([(d["t"], d["status"], d["dose"], d["app"], d["amount"], d["unit"]) for d in got],
                          [("2026-11-16T08:05", "taken", "1 count", "Apple Health", 1, "count"), ("2026-11-16T20:00", "skipped", "", "Apple Health", None, "")])
 
+    # a medication as listed: its key, its name, whether it's taken now
+    PHONE_MEDS = [[["fictionamide", "Fictionamide 10 mg tablet", True]], [["own:aa11aa11", "Fictionamide", True]],
+                  [["fictionamide", "Fictionamide 10 mg tablet", False], ["own:aa11aa11", "Fictionamide 10 mg", True]],
+                  [["own:aa11aa11", "Fictionamide 10 mg", True], ["fictionamide", "Fictionamide 10 mg tablet", True]],
+                  [["own:aa11aa11", "Fictionamide 5 mg", True], ["own:bb22bb22", "Fictionamide 10 MG  tablet", True]],
+                  [["own:aa11aa11", "Fictionamide 5 mg", True], ["own:bb22bb22", "Fictionamide 20 mg", True]],
+                  [["own:aa11aa11", "Examplol", True]], []]
+    PHONE_KEYS = ["fictionamide", "own:aa11aa11", "own:aa11aa11", "fictionamide", "own:bb22bb22", "fictionamide", "fictionamide", "fictionamide"]
+
+    def test_a_phones_dose_is_of_your_own_medication_too(self):
+        """Matched by its name: a medication typed in, whose key is its own, a current one before a past one; of two typed
+        in that it fits alike, neither"""
+        for meds, key in zip(self.PHONE_MEDS, self.PHONE_KEYS):
+            of = med_log.phone_med([{"key": k, "name": n, "spans": [{"open": now}]} for k, n, now in meds])
+            self.assertEqual(of("Fictionamide 10 mg tablet"), key, meds)
+        self.assertEqual(med_log.phone_med(None)("Examplol 5 mg"), "examplol")
+        # the visit summary's counts and rows, one of the records of the same name hidden by hand
+        data = {"medications": [{"key": "own:aa11aa11", "name": "Fictionamide", "spans": [{"from": D(-9), "open": True}]}],
+                "hiddenMeds": [{"key": "fictionamide", "name": "Fictionamide 10 mg tablet"}],
+                "reminders": [{"med": "own:aa11aa11", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}],
+                               "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": D(-2), "until": None, "asneeded": False}]}
+        watch = {"tz": "UTC", "med_doses": [[D(-1) + "T08:05:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]]}
+        b = measures.blocks(measures.Ctx(watch, data, {}), ["medlog"], lambda d: D(-2) <= d <= D(-1))["medlog"]
+        self.assertEqual((b["lead"], len(b["rows"])), (["Fictionamide: 1 of 2 scheduled doses taken"], 1))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_finds_a_phones_dose_as_the_server(self):
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          WATCH = {med_doses: [["2026-12-11T08:05:00-05:00", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"]]};
+          return %s.map(meds => { MEDS = meds.map(([key, name, open]) => ({key, name, spans: [{from: "2026-10-01", open}], fills: []})); medLogLoad(); return DOSES[0].key; });
+        })()""" % json.dumps(self.PHONE_MEDS)
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), self.PHONE_KEYS)
+
+    # two medications a phone's name fits: (key, name, from, to or None while taken, title), and doses by (name, day): whose
+    PHONE_DAYS = [([["fictionamide", "Fictionamide 10 mg tablet", "2026-08-01", "2026-11-20", ""], ["own:aa11aa11", "Fictionamide", "2026-11-22", None, ""]],
+                   [["2026-08-01", "fictionamide"], ["2026-11-20", "fictionamide"], ["2026-11-21", "fictionamide"], ["2026-11-22", "own:aa11aa11"]]),
+                  ([["fictionamide", "Fictionamide 10 mg tablet", "2026-08-01", "2026-11-20", ""], ["own:aa11aa11", "Fictionamide", "2026-08-01", None, "Fictionamide 10 mg"]],
+                   [["2026-11-01", "fictionamide"], ["2026-11-21", "own:aa11aa11"]]),
+                  ([["own:aa11aa11", "Fictionamide", "2026-08-01", "2026-11-20", "Fictionamide 10 mg"], ["own:bb22bb22", "Fictionamide", "2026-11-21", None, "Fictionamide 20 mg"]],
+                   [["2026-11-20", "own:aa11aa11"], ["2026-11-21", "own:bb22bb22"]]),
+                  ([["own:aa11aa11", "Fictionamide", "2026-08-01", None, "Fictionamide 20 mg"], ["own:bb22bb22", "Fictionamide", "2026-08-01", None, "Fictionamide 10,000 mcg"]],
+                   [["2026-11-20", "own:bb22bb22"]]),
+                  ([["own:aa11aa11", "Fictionamide", "2026-08-01", None, "Fictionamide 20 mg"], ["own:bb22bb22", "Fictionamide", "2026-08-01", None, "Fictionamide 5 mg"]],
+                   [["2026-11-20", "fictionamide"]])]
+
+    def test_a_phones_dose_stays_with_the_medication_taken_that_day(self):
+        """A past one's doses aren't moved to the one that came after it; two strengths typed in are told apart by the one said"""
+        for meds, days in self.PHONE_DAYS:
+            of = med_log.phone_med([{"key": k, "name": n, "spans": [{"from": a, "to": b, "open": not b, "title": t}]} for k, n, a, b, t in meds])
+            self.assertEqual([of("Fictionamide 10 mg tablet", d) for d, _ in days], [k for _, k in days], meds)
+        self.assertEqual(med_log.strengths("Calmora 1,000 mcg/5 ml B12"), {(1000.0, "mcg"), (5.0, "ml")})
+        line = lambda key, a, b: {"med": key, "times": ["08:00"], "amounts": [None], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": a, "until": b, "asneeded": False}   # noqa: E731
+        data = {"medications": [{"key": "fictionamide", "name": "Fictionamide 10 mg tablet", "stop": D(-10), "spans": [{"from": D(-60), "to": D(-10), "open": False}]},
+                                {"key": "own:aa11aa11", "name": "Fictionamide", "start": D(-9), "spans": [{"from": D(-9), "open": True, "title": "Fictionamide 20 mg"}]}],
+                "reminders": [line("fictionamide", D(-60), None), line("own:aa11aa11", D(-9), None)]}
+        watch = {"tz": "UTC", "med_doses": [[D(-n) + "T08:03:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"] for n in range(11, 21)]}
+        b = measures.blocks(measures.Ctx(watch, data, {}), ["medlog"], lambda d: D(-20) <= d <= D(-11))["medlog"]
+        self.assertEqual(b["lead"], ["Fictionamide 10 mg tablet: 10 of 10 scheduled doses taken"])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_reads_the_strengths_a_name_says_as_the_server(self):
+        said = {"Calmora 1,000 units": [(1000, "unit")], "Fictorin 2.5 mg": [(2500, "mcg")], "Fictorin 2,5 mg": [(2500, "mcg")], "Fictorin 0.5 mL": [(0.5, "ml")],
+                "Fictorin 25 mg-100 mg": [(25000, "mcg"), (100000, "mcg")], "Fictorin 5/325 mg": [(325000, "mcg")], "Fictorin 5-325 mg": [(325000, "mcg")],
+                "Fictorin 1.250 mg": [(1250, "mcg")], "Fictorin 10,000 mcg/5 ml": [(5, "ml"), (10000, "mcg")], "Fictorin 5%25 mg": [(5, "%"), (25000, "mcg")], "Fictorin B12": []}
+        for t, want in said.items():
+            self.assertEqual(med_log.strengths(t), set(want), t)
+        got = page_js("%s.map(t => [...doseStrengths(t)].map(x => x.split(' ')))" % json.dumps(list(said)), PAGE_FILES, PAGE)
+        self.assertEqual([{(float(n), u) for n, u in x} for x in got], [set(x) for x in said.values()])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_keeps_a_phones_dose_with_the_medication_taken_that_day(self):
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          return %s.map(([meds, days]) => { MEDS = meds.map(([key, name, from, to, title]) => ({key, name, spans: [{from, to, open: !to, title}], fills: []}));
+            WATCH = {med_doses: days.map(([d]) => [d + "T08:05:00-05:00", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"])};
+            medLogLoad(); return DOSES.map(d => d.key); });
+        })()""" % json.dumps(self.PHONE_DAYS)
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), [[k for _, k in days] for _, days in self.PHONE_DAYS])
+
+    # two medications a phone's name fits, each (key, its spans), and doses by day: whose. still, until: medications.runs
+    TWO = lambda *spans: [["own:aa11aa11", [["2026-08-01", None, {"open": True}]]], ["own:bb22bb22", list(spans)]]   # noqa: E731
+    PHONE_RUNS = [([["fictionamide", [["2026-08-01", "2026-11-01", {"still": True}], ["2026-11-01", "2026-11-20", {}]]], ["own:aa11aa11", [["2026-08-01", None, {"open": True}]]]],
+                   [["2026-11-10", "fictionamide"], ["2026-12-01", "fictionamide"]], "the earlier strength goes on"),
+                  ([["fictionamide", [["2026-08-01", "2026-11-01", {"still": True, "until": "2026-11-25"}], ["2026-11-01", "2026-11-20", {}]]], ["own:aa11aa11", [["2026-08-01", None, {"open": True}]]]],
+                   [["2026-11-24", "fictionamide"], ["2026-11-26", "own:aa11aa11"]], "until its own end"),
+                  (TWO(["2026-08-01", "2026-11-01", {"still": True}], ["2026-11-01", "2026-11-20", {}]), [["2026-12-01", "fictionamide"]], "both taken: neither"),
+                  (TWO(["2026-08-01", "2030-01-01", {"until": "2030-01-01"}]), [["2026-12-01", "fictionamide"]], "a stop to come, taken till then as the other: neither")]
+
+    def phone_runs(self):
+        return [[[{"key": k, "name": "Fictionamide 10 mg tablet", "spans": [{"from": a, "to": b, "open": False, **more} for a, b, more in spans]} for k, spans in meds],
+                 [d for d, _ in days]] for meds, days, _ in self.PHONE_RUNS]
+
+    def test_a_phones_dose_is_of_the_medication_current_that_day(self):
+        """An earlier strength that goes on after a later one stopped is taken that day, and current, as everywhere else"""
+        for (meds, days), (_, want, why) in zip(self.phone_runs(), self.PHONE_RUNS):
+            of = med_log.phone_med(meds)
+            self.assertEqual([of("Fictionamide 10 mg tablet", d) for d in days], [k for _, k in want], why)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_gives_a_phones_dose_to_the_medication_current_that_day(self):
+        expr = """(() => {
+          useDates("America/New_York", "ymd");
+          return %s.map(([meds, days]) => { MEDS = meds.map(m => ({...m, fills: []}));
+            WATCH = {med_doses: days.map(d => [d + "T08:05:00-05:00", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"])};
+            medLogLoad(); return DOSES.map(d => d.key); });
+        })()""" % json.dumps(self.phone_runs())
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;"), [[k for _, k in days] for _, days, _ in self.PHONE_RUNS])
+
+    def test_a_phones_dose_of_a_strength_taken_beside_others_isnt_anothers(self):
+        """Three strengths the records list as active: a dose of the middle one is this medication's (no reminder to take it again)"""
+        spans = [{"from": "2026-08-01", "to": "2026-09-01", "still": True, "title": "Fictionamide 1 mg capsule", "lead": True},
+                 {"from": "2026-09-01", "to": "2026-10-01", "still": True, "title": "Fictionamide 0.5 mg capsule"},
+                 {"from": "2026-10-01", "open": True, "title": "Fictionamide 5 mg capsule"}]
+        m = {"key": "fictionamide", "name": "Fictionamide 1 mg capsule", "spans": spans}
+        self.assertEqual([med_log.told(m, f"Fictionamide {n} mg") for n in ("1", "0.5", "5", "20")], [1, 1, 1, 0])
+
+    # the records' own and one typed in, each (from, to, status, strength), and doses by (name, day): whether it's the records'
+    GONE = "Last on a visit's list 2026-11-20"
+    PHONE_STRENGTHS = [
+        ("no longer listed, its schedule goes on", ("2026-08-01", "2026-11-20", GONE, "5 mg"), ("2026-10-01", None, "", "1 mg"),
+         [["Fictionamide 5 mg", "2026-12-01", True], ["Fictionamide 1 mg", "2026-12-01", False], ["Fictionamide", "2026-12-01", False], ["Fictionamide", "2026-11-19", True],
+          ["Fictionamide 1 mg", "2026-09-01", True]]),
+        ("no longer listed, of the same strength as the one typed in since", ("2026-08-01", "2026-11-20", GONE, "5 mg"), ("2026-10-01", None, "", "5 mg"), [["Fictionamide 5 mg", "2026-12-01", False]]),
+        ("no longer listed, the one typed in stopped", ("2026-08-01", "2026-11-20", GONE, "5 mg"), ("2026-10-01", "2026-11-25", "Stopped", "1 mg"), [["Fictionamide", "2026-12-01", True]]),
+        ("stopped, not only no longer listed", ("2026-08-01", "2026-11-20", "Stopped", "5 mg"), ("2026-10-01", None, "", "1 mg"), [["Fictionamide 5 mg", "2026-12-01", False]]),
+        ("both taken", ("2026-08-01", None, "Active", "5 mg"), ("2026-10-01", None, "", "1 mg"),
+         [["Fictionamide 1 mg", "2026-12-01", False], ["Fictionamide 1000 mcg", "2026-12-01", False], ["Fictionamide 5 mg", "2026-12-01", True], ["Fictionamide", "2026-12-01", True],
+          ["Fictionamide 2 mg", "2026-12-01", True], ["Fictionamide 1 mg", "2026-09-01", True]]),
+        ("both taken, in one strength", ("2026-08-01", None, "Active", "5 mg"), ("2026-10-01", None, "", "5 mg"), [["Fictionamide 5 mg", "2026-12-01", True]]),
+        ("both taken, the records' without a strength", ("2026-08-01", None, "Active", ""), ("2026-10-01", None, "", "1 mg"), [["Fictionamide 1 mg", "2026-12-01", True]])]
+
+    def phone_strengths(self):
+        def m(key, name, a, b, status, mg):
+            title = f"Fictionamide {mg}".strip()
+            return {"key": key, "name": name or title, "fills": [], "spans": [{"from": a, "to": b, "open": not b, "stopped": status == "Stopped", "status": status, "title": title}]}
+        return [(why, [m("fictionamide", "", *theirs), m("own:aa11aa11", "Fictionamide", *own)], [d[:2] for d in days],
+                 ["fictionamide" if d[2] else "own:aa11aa11" for d in days]) for why, theirs, own, days in self.PHONE_STRENGTHS]
+
+    def test_a_phones_dose_is_of_the_one_of_its_strength(self):
+        """Of two taken that day, the one of the strength the phone says, when the other is of another: before the records' own. One
+        its source only no longer lists is taken still, as its schedule goes on: on Household too, whose spans say no status."""
+        for why, meds, doses, want in self.phone_strengths():
+            brief = [{**m, "unlisted": medications.unlisted(m["spans"][0]), "spans": [{k: v for k, v in s.items() if k not in ("status", "stopped")} for s in m["spans"]]} for m in meds]
+            for listed in (meds, brief):
+                of = med_log.phone_med(listed)
+                self.assertEqual([of(*d) for d in doses], want, why)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_gives_a_phones_dose_to_the_one_of_its_strength(self):
+        rows = self.phone_strengths()
+        expr = """(() => { useDates("UTC", "ymd"); Date.now = () => zParse("2026-12-11T09:00");
+          return %s.map(([meds, doses]) => { const of = phoneMed(meds); return doses.map(d => of(...d)); }); })()""" % json.dumps([[meds, doses] for _, meds, doses, _ in rows])
+        for (why, _, _, want), got in zip(rows, page_js(expr, PAGE_FILES, PAGE + "var WATCH = null;")):
+            self.assertEqual(got, want, why)
+
+    def test_a_phones_dose_of_one_no_longer_listed_ends_its_reminder(self):
+        """The records' 5 mg, no longer listed, still reminded; a 1 mg of the person's own beside it. The phone's dose of the 5 mg
+        is its dose: no reminder of it after, and logged on Household."""
+        from server import household, med_reminders, notify, watch_store
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        who, today, zone = {"id": self.uid["robin"], "username": "robin"}, date.fromisoformat(D(0)), med_reminders._zone("UTC")
+        pid = prof.create_profile(db, "The phone's dose (fictional)", owner_id=who["id"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "g", "t": D(-90), "k": "med", "title": "Gonemed 5 mg tablet"}],
+                                    "details": {"g": {"type": "med", "instructions": "1 daily", "status": "Last on a visit's list " + D(-20)}}}, "upload")
+            med_reminders.add(db, pid, who, {"med": "gonemed", "name": "Gonemed", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS),
+                                             "from": D(-60), "until": None, "tz": "UTC", "asneeded": False, "dose": None}, True)
+        r = self.c["robin"].post(f"/api/profiles/{pid}/medications/own", headers=H, json={"name": "Gonemed", "strength": "1 mg", "start": D(-60)})
+        self.assertEqual(r.status_code, 201, r.text)
+        at = notify._at(today, "08:00", zone)
+
+        def says():
+            household._digests.clear()
+            return (len(notify._open_doses(db, pid, notify._dose_times(db, pid, at, at))),
+                    [(d["name"], bool(d["logged"])) for d in household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, zone)["doses"]])
+        self.assertEqual(says(), (1, [("Gonemed 5 mg tablet", False)]))
+        with mock.patch.object(watch_store, "load", return_value={"med_doses": [[D(0) + "T08:02:00+00:00", "Gonemed 5 mg", "taken", 1, "tablet", "Phone"]]}):   # weakened: a phone's dose as the store gives it; the store has its own tests
+            self.assertEqual(says(), (0, [("Gonemed 5 mg tablet", True)]))
+
+    def test_today_and_household_list_what_a_reminder_goes_out_for(self):
+        """A medicine only no longer listed by its source keeps the schedule set for it: each reminder of it due today is a
+        dose on Today, online or not, and on Household, and logged there it's done. Its line ended, paused or with Remind me
+        off, the medicine stopped by the person or by its records' stop date: on none of them. The day it stops, its last doses
+        are on them; none once Stopped taking is pressed that day."""
+        from server import household, med_reminders, notify
+        last, today = "Last on a visit's list " + D(-20), date.fromisoformat(D(0))
+        meds = {"Gonemed": last, "Livemed": "Active", "Endmed": last, "Offmed": last, "Pausemed": last, "Selfmed": "Active", "Sourcemed": "Active", "Needmed": last, "Halfmed": last,
+                "Lastmed": "Active", "Planmed": "Active", "Quitmed": "Active"}
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        who = {"id": self.uid["robin"], "username": "robin"}
+        pid = prof.create_profile(db, "No longer listed (fictional)", owner_id=who["id"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": n, "t": D(-90), "k": "med", "title": f"{n} 5 mg tablet"} for n in meds],
+                                    "details": {n: {"type": "med", "instructions": "1 daily", "status": status, **({"end": D(-1 if n == "Sourcemed" else 0)} if n in ("Sourcemed", "Lastmed") else {})}
+                                                for n, status in meds.items()}}, "upload")
+            line = lambda n, at="08:00", on=True, **more: med_reminders.add(db, pid, who, {   # noqa: E731
+                "med": n.lower(), "name": n, "times": [at] if at else [], "amounts": [{"amount": 1, "unit": "tablet"}] if at else [], "days": list(med_reminders.DAYS),
+                "from": D(-60), "until": None, "tz": "UTC", "asneeded": not at, "dose": None, **more}, on)
+            for n in meds:
+                if n not in ("Endmed", "Offmed", "Needmed"):
+                    rid = line(n, "23:59" if n == "Quitmed" else "08:00")
+                    if n == "Pausemed":
+                        med_reminders.change(db, pid, rid, who, paused=True)
+            line("Endmed", until=D(-1))
+            line("Offmed", on=False)
+            line("Halfmed", "20:00", on=False)
+            line("Needmed", None)
+        stop = lambda n, day: self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": n, "day": day}).status_code, 200)   # noqa: E731
+        stop("selfmed", D(-1))
+        stop("quitmed", D(0))
+        with mock.patch("server.db.now", return_value=dbm.now() - 3 * 86400):   # weakened: said three days ago, for today
+            stop("planmed", D(0))
+
+        def due():
+            zone = med_reminders._zone("UTC")
+            return sorted((r["name"], hm) for t in ("08:00", "20:00", "23:59") for at in [notify._at(today, t, zone)] for r, _, hm, _ in notify._open_doses(db, pid, notify._dose_times(db, pid, at, at)))
+
+        def listed():
+            return household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, med_reminders._zone("UTC"))
+
+        def shown():
+            got = listed()
+            rows = sorted((d["name"].split()[0], d["at"]) for d in got["doses"] if not d["logged"])
+            self.assertEqual(got["asneeded"], [])
+            if shutil.which("node") or os.environ.get("CI"):
+                data = self.c["robin"].get(f"/api/profiles/{pid}/data").json()
+                page = page_js("""(() => { useDates("UTC", "ymd"); Date.now = () => zParse(%s); DATA = %s; medsLoad(); medLogLoad();
+                  const all = (x, out = []) => { if (x && typeof x === "object") { if (x.attrs?.class?.split(" ").includes("dose-today")) out.push(x); (x.kids || []).forEach(k => all(k, out)); } return out; };
+                  const text = x => x == null || x === false ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).join(" ");
+                  return [false, true].map(off => { OFFLINE.on = off; return all(todayDoses()).filter(x => !x.attrs.class.split(" ").includes("logged")).map(text); }); })()"""
+                               % (json.dumps(D(0) + "T12:00"), json.dumps({k: data.get(k) for k in ("medications", "reminders", "doses")})), PAGE_FILES,
+                               PAGE + "var WATCH = null, byId = new Map(), medLogControls = () => {};")
+                for got in page:
+                    self.assertEqual(sorted(next(n for n in meds if n in t) for t in got), [n for n, _ in rows], got)
+            return rows
+        self.assertEqual(due(), [(n, "08:00") for n in ("Gonemed", "Halfmed", "Lastmed", "Livemed", "Planmed")])
+        self.assertEqual(shown(), due())
+        # logged from there: on it as logged, and no reminder of it
+        r = self.c["robin"].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={"med": "gonemed", "t": D(0) + "T00:00", "status": "taken", "slot": "08:00", "day": D(0), "seen": []})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual((due(), shown()), ([(n, "08:00") for n in ("Halfmed", "Lastmed", "Livemed", "Planmed")],) * 2)
+        self.assertEqual([d["name"] for d in listed()["doses"] if d["logged"]], ["Gonemed 5 mg tablet"])
+
+    def places(self, db, pid):
+        """The medicines (their name's first word) with a dose today: (reminded, in the calendar feed, on Household, on the page's Today)."""
+        from server import household, med_reminders, notify
+        today, zone = date.fromisoformat(D(0)), med_reminders._zone("UTC")
+        household._digests.clear()
+        data = self.c["robin"].get(f"/api/profiles/{pid}/data").json()
+        name = {m["key"]: m["name"].split()[0] for m in data["medications"]}
+        due = [x for t in ("08:00", "23:59") for x in notify._dose_times(db, pid, *[notify._at(today, t, zone)] * 2)]
+        out = [[name[r["med"]] for r, *_ in notify._open_doses(db, pid, due)],
+               [e["summary"].split()[0] for e in med_reminders.feed_events(db, pid, True, today)[0]],
+               [name[d["med"]] for d in household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, zone)["doses"]]]
+        if shutil.which("node") or os.environ.get("CI"):
+            out.append([name[k] for k in page_js("""(() => { useDates("UTC", "ymd"); Date.now = () => zParse(%s); DATA = %s; medsLoad();
+              return MEDS.filter(mrOnToday).flatMap(m => mrDoses(m, zToday(), mrToday(m)).map(() => m.key)); })()"""
+                                                 % (json.dumps(D(0) + "T12:00"), json.dumps({k: data.get(k) for k in ("medications", "reminders")})), PAGE_FILES, PAGE + "var WATCH = null;")])
+        return [sorted(x) for x in out]
+
+    def scheduled(self, db, pid, *keys, at="08:00"):
+        from server import med_reminders
+        with dbm.transaction(db):
+            for k in keys:
+                med_reminders.add(db, pid, {"id": self.uid["robin"], "username": "robin"}, {
+                    "med": k, "name": k, "times": [at], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS),
+                    "from": D(-20), "until": None, "tz": "UTC", "asneeded": False, "dose": None}, True)
+
+    def test_whats_reminded_is_whats_listed_today_whatever_the_status_and_stop(self):
+        """Every status by every kind of stop day, by the records and by the person (a change of the records', of ones they have as
+        completed, an entry of their own), alone or with a course of another strength that ends in three days: a dose today is
+        reminded, in the calendar feed, on Household and on Today, or on none of them. On hold or completed there's none, on a stop day still to come neither, nor on the stop day."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for who, two in [(w, t) for t in (False, True) for w in ("records", "a change", "a change of a completed one", "own")][:-1]:   # (a profile each: Household lists only so many)
+            pid = prof.create_profile(db, "Every status (fictional)", owner_id=self.uid["robin"])
+            p, events, details, edits, own, want, why = f"/api/profiles/{pid}/medications", [], {}, [], [], [], {}
+            for i, st in enumerate(("Active", "On hold", "Completed", "Stopped", "")):
+                for j, stop in enumerate((None, -5, 0, 9)):
+                    k, day = "Fict" + "abcde"[i] + "abcd"[j], {} if stop is None else {"stop": D(stop)}
+                    why[k] = (st, stop)
+                    if who == "own":
+                        own.append({"name": k, "start": D(-30), "status": st, **day})
+                    else:
+                        events.append({"id": k, "t": D(-30), "k": "med", "title": k + " 5 mg tablet"})
+                        details[k] = {"type": "med", "instructions": "1 daily", "status": {"records": st, "a change": "Active"}.get(who, "Completed"),
+                                      **({"end": D(stop)} if who == "records" and day else {})}
+                        if two:
+                            events.append({"id": k + "2", "t": D(-20), "k": "med", "title": k + " 1 mg tablet"})
+                            details[k + "2"] = {"type": "med", "instructions": "1 daily", "status": "Active", "end": D(3)}
+                        if who != "records" and (st or day):   # (its stop cleared: taken still)
+                            edits.append({"key": k.lower(), "was": "", **({"status": st} if st else {}), **({"stop": ""} if st == "Active" else {}), **day})
+                    # one the records have as stopped was over by that record, whatever end they give; with no status given, theirs stands.
+                    # With a course beside it: taken still by the records' word, and what a change is of where the other is completed
+                    over = ("On hold", "Completed", *(["Stopped"] if who == "records" else [""] if who == "a change of a completed one" and not two else []))
+                    if two and who == "records" or st not in over and (st != "Stopped" if stop is None else stop >= 0):
+                        want.append(k)
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": events, "details": details}, "upload")
+            for b in edits:
+                r = self.c["robin"].put(p + "/listed", headers=H, json=b)
+                self.assertEqual(r.status_code, 200, (b, r.text))
+            for b in own:
+                r = self.c["robin"].post(p + "/own", headers=H, json=b)
+                self.assertEqual(r.status_code, 201, (b, r.text))
+            self.scheduled(db, pid, *(e["id"].lower() for e in events if e["id"] in why), *(m["key"] for m in medications.listing(db, pid) if m["own"]))
+            for where, got in zip(("reminded", "calendar", "Household", "Today"), self.places(db, pid)):
+                with self.subTest(who=who, two=two, where=where):
+                    self.assertEqual([why[k] for k in got], [why[k] for k in sorted(want)])
+
+    def test_on_hold_is_every_strengths(self):
+        """5 mg, and a 1 mg course that ends in 3 days; On hold or completed by the person, their stop day after that: neither is
+        current, has a dose or is on the emergency card. A strength over before keeps its days; a planned stop leaves both."""
+        from server import emergency
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for status, there in (("On hold", False), ("Completed", False), ("Stopped", True)):
+            with self.subTest(status=status):
+                pid = prof.create_profile(db, "Two on hold (fictional)", owner_id=self.uid["robin"])
+                one = lambda i, n, mg, **k: ({"id": i, "t": D(n), "k": "med", "title": f"Fictorin {mg} mg tablet"}, {"type": "med", "instructions": f"take {mg}", "status": "Active", **k})   # noqa: E731
+                rows = [one("a", -60, 2, end=D(-40)), one("b", -30, 5), one("c", -20, 1, end=D(3))]
+                with dbm.transaction(db):
+                    records.store(db, pid, {"events": [e for e, _ in rows], "details": {e["id"]: d for e, d in rows}}, "upload")
+                self.scheduled(db, pid, "fictorin")
+                r = self.c["robin"].put(f"/api/profiles/{pid}/medications/listed", headers=H, json={"key": "fictorin", "status": status, "stop": D(9), "was": ""})
+                self.assertEqual(r.status_code, 200, r.text)
+                (m,) = self.c["robin"].get(f"/api/profiles/{pid}/data").json()["medications"]
+                got = self.places(db, pid)
+                self.assertEqual((medications.current(m, D(0)), m["stop"], got), (there, D(9), [["Fictorin"] * there] * len(got)))
+                self.assertEqual([(s["from"], s["to"]) for s in m["spans"]][::2], [(D(-60), D(-40)), (D(-20), D(3))])
+                self.assertEqual(len([x for x in emergency.suggestions(db, pid, self.uid["robin"]) if x["section"] == "medications"]), 2 * there)
+
+    def test_one_no_longer_listed_with_an_earlier_time_is_in_the_calendar(self):
+        """Another strength, or the same one, that ended, then one its source only no longer lists: reminded, on Household and on Today,
+        and in the calendar feed, with no end."""
+        from server import med_reminders
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for mg in (2, 5):
+            with self.subTest(mg=mg):
+                pid = prof.create_profile(db, "Listed twice (fictional)", owner_id=self.uid["robin"])
+                with dbm.transaction(db):
+                    records.store(db, pid, {"events": [{"id": "a", "t": D(-60), "k": "med", "title": f"Fictorin {mg} mg tablet"}, {"id": "b", "t": D(-10), "k": "med", "title": "Fictorin 5 mg tablet"}],
+                                            "details": {"a": {"type": "med", "instructions": "1 daily", "status": "Completed", "end": D(-30)},
+                                                        "b": {"type": "med", "instructions": "2 daily", "status": "Last on a visit's list " + D(-5)}}}, "upload")
+                self.scheduled(db, pid, "fictorin")
+                got = self.places(db, pid)
+                self.assertEqual(got, [["Fictorin"]] * len(got))
+                (event,) = med_reminders.feed_events(db, pid, True, date.fromisoformat(D(0)))[0]
+                self.assertNotIn("UNTIL", " ".join(event["lines"]))
+
+    def test_a_medicine_on_hold_keeps_its_schedule_and_stop_day(self):
+        """On hold with a stop day to come: nothing of it today, and the page says so of its schedule; its status taken away, its doses are back, to that day."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "On hold (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "a", "t": D(-30), "k": "med", "title": "Fictorin 5 mg tablet"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+        self.scheduled(db, pid, "fictorin")
+        was = ""
+        for status, there in (("On hold", False), ("", True)):
+            r = self.c["robin"].put(f"/api/profiles/{pid}/medications/listed", headers=H, json={"key": "fictorin", "status": status, "stop": D(9), "was": was})
+            self.assertEqual(r.status_code, 200, r.text)
+            was = medications.change_rev(db, pid, "fictorin")
+            got = self.places(db, pid)
+            self.assertEqual(got, [["Fictorin"] * there] * len(got))
+            data = self.c["robin"].get(f"/api/profiles/{pid}/data").json()
+            self.assertEqual((data["medications"][0]["stop"], len(data["reminders"])), (D(9), 1))
+            if len(got) > 3:
+                self.assertEqual(page_js("(() => { DATA = %s; medsLoad(); return mrState(mrAll(MEDS[0])[0], MEDS[0]).text; })()" % json.dumps({k: data.get(k) for k in ("medications", "reminders")}), PAGE_FILES, PAGE + "var WATCH = null;"),
+                                 "Remind me on: in the calendar feed" if there else "Not on Today or in the calendar feed while its status is On hold")
+
+    def test_undo_of_started_again_keeps_the_moment_stopped_taking_was_pressed(self):
+        """Stopped taking today, Started again today, Undo: the rest of today's doses stay off, as before Started again. Stopped again
+        and both undone, the same; Undo of Stopped taking itself brings them back."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Undo (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "a", "t": D(-30), "k": "med", "title": "Fictorin 5 mg tablet"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+        self.scheduled(db, pid, "fictorin", at="23:59")
+
+        def press(what):
+            r = self.c["robin"].post(f"/api/profiles/{pid}/medications/{what}", headers=H, json={"key": "fictorin", "day": D(0), **({"ahead": False} if what == "stopped" else {})})
+            self.assertEqual(r.status_code, 200, r.text)
+            return r.json()["was"]
+
+        def undo(was):
+            self.assertEqual(self.c["robin"].put(f"/api/profiles/{pid}/medications/taking", headers=H, json={"key": "fictorin", "was": was}).status_code, 200)
+
+        def listed(there):
+            got = self.places(db, pid)
+            self.assertEqual([got[0], *got[2:]], [["Fictorin"] * there] * (len(got) - 1))
+        listed(True)
+        first = press("stopped")
+        listed(False)
+        second = press("again")
+        listed(True)
+        undo(second)
+        listed(False)
+        second = press("again")
+        third = press("stopped")
+        listed(False)
+        undo(third)
+        listed(True)
+        undo(second)
+        listed(False)
+        undo(first)
+        listed(True)
+
+    def test_a_stop_day_to_come_isnt_taken_as_pressed_that_day(self):
+        """"ahead": false sent for a day that's still to come wherever one is: the doses until that day are reminded and listed."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Not that day yet (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [{"id": "a", "t": D(-30), "k": "med", "title": "Fictorin 5 mg tablet"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+        self.scheduled(db, pid, "fictorin", at="23:59")
+        self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "fictorin", "day": D(5), "ahead": False}).status_code, 200)
+        got = self.places(db, pid)
+        self.assertEqual(got, [["Fictorin"]] * len(got))
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_stopped_taking_hides_a_line_of_another_clocks_doses_too(self):
+        """Stopped taking pressed at 02:00 for today, a line on Los Angeles time (still yesterday there): none of its doses that day
+        on Household or Today. Given ahead of the day, each has them."""
+        from server import household
+        line = {"id": 1, "med": "k", "times": ["08:00"], "amounts": [None], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "from": "2026-08-01", "until": None,
+                "asneeded": False, "on": True, "paused": False, "tz": "America/Los_Angeles"}
+        for more, want in (({}, []), ({"ahead": True}, ["08:00"])):
+            marked = {"day": "2026-12-11", "at": int(datetime.fromisoformat("2026-12-11T02:00:00+00:00").timestamp()), **more}
+            m = {"key": "k", "name": "Fictionamide 5 mg", "start": "2026-08-01", "stop": "2026-12-11", "change": {"marked": marked}, "fills": [],
+                 "spans": [{"from": "2026-08-01", "to": "2026-12-11", "until": "2026-12-11", "open": False, "stopped": True, "title": "Fictionamide 5 mg", "status": "Stopped"}]}
+            self.assertEqual([d["at"] for d in household.today_doses({"k": m}, [line], [], date(2026, 12, 11), "UTC")[0]], want)
+            self.assertEqual(page_js("""(() => { useDates("UTC", "ymd"); Date.now = () => zParse("2026-12-11T09:00"); DATA = {reminders: %s}; const m = %s;
+              return [mrOnToday(m), mrDoses(m, zToday(), mrToday(m)).map(d => d.at)]; })()""" % (json.dumps([line]), json.dumps(m)), PAGE_FILES, PAGE + "var WATCH = null;"), [bool(want), want])
+
+    def test_stopped_taking_knows_a_day_still_to_come(self):
+        """As the page says it; else by the person's own time zone: the day it is in Kiritimati is still to come in Pago Pago."""
+        from zoneinfo import ZoneInfo
+        day, db = datetime.now(ZoneInfo("Pacific/Kiritimati")).date().isoformat(), dbm.connect()
+        self.addCleanup(db.close)
+        zone = lambda v: self.c["robin"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)   # noqa: E731
+        self.addCleanup(zone, "")
+        for tz, more, want in (("Pacific/Kiritimati", {}, False), ("Pacific/Pago_Pago", {}, True), ("Pacific/Pago_Pago", {"ahead": False}, False), ("Pacific/Kiritimati", {"ahead": True}, True)):
+            with self.subTest(tz=tz, **more):
+                self.assertEqual(zone(tz).status_code, 200)
+                pid = prof.create_profile(db, "A day to come (fictional)", owner_id=self.uid["robin"])
+                with dbm.transaction(db):
+                    records.store(db, pid, {"events": [{"id": "a", "t": D(-90), "k": "med", "title": "Fictorin 5 mg"}], "details": {"a": {"type": "med", "status": "Active"}}}, "upload")
+                r = self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "fictorin", "day": day, **more})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual("ahead" in medications.listing(db, pid)[0]["marked"], want)
+
     def test_summary_and_share_links_only_when_ticked(self):
+        zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)   # noqa: E731
+        self.addCleanup(zone, "")
+        zone("Asia/Tokyo")
         self.log(t=D(-1) + "T08:05", note=NOTE)
         self.log(t=D(-2) + "T08:10", status="skipped")
         # the visit summary offers it, unticked
@@ -726,6 +1442,9 @@ class Log(unittest.TestCase):
         tok = self.c["robin"].post(f"/api/profiles/{self.pid}/links", json={"sections": ["medlog"]}, headers=H).json()["path"].split("#")[1]
         view = client().post("/api/share/view", json={"token": tok}, headers=H).json()
         self.assertIn(NOTE, json.dumps(view))
+        self.assertIn('"tz": "Asia/Tokyo"', json.dumps(self.data()["doses"]), "kept with the dose, for those on the profile")
+        self.assertNotIn("Tokyo", json.dumps(view), "and not in what a link shows")
+        self.assertNotIn("Tokyo", json.dumps(measures.blocks(measures.Ctx({"tz": "UTC"}, self.data(), {}), ["medlog"], lambda d: True)), "nor in the visit summary")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
@@ -789,6 +1508,19 @@ class TodayRows(unittest.TestCase):
         self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]], ["storePut", "doses"]])
         self.assertEqual(got["said"], ["Not logged. (fictional)", True])
 
+    def test_a_correction_says_which_it_was_and_a_refusal_can_be_loaded_again(self):
+        expr = "(async () => {" + SCENE + """
+          DATA.doses = [{id: 7, med: "a", name: "Fictionamide 10 mg tablet", t: "2026-12-11T08:12", status: "taken", rev: "r1"}]; medLogLoad();
+          drawerForget = () => {}; medAgain = () => {}; drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+          let send, drawn = [], stale = null; doseSheet = o => { send = o.send; drawn.push(o.d.status); return {form: {}, first: {focus() {}}}; };
+          staleSaid = (msg, said, again) => { stale = [said, again]; };
+          api = async (p, o) => { CALLS.push([p, o.method, JSON.parse(o.body).was]); return {ok: false, status: 409, json: async () => ({detail: "Someone changed this (fictional)."})}; };
+          doseForm(MEDS[0], DOSES[0]); await send({med: "a", t: "2026-12-11T08:12", status: "late"}, {});
+          DATA.doses = [{...DATA.doses[0], status: "skipped", rev: "r2"}]; medLogLoad(); stale[1]();
+          return {calls: CALLS, said: stale[0], drawn}; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"calls": [["profiles/1/medications/doses/7", "PUT", "r1"]], "said": "Someone changed this (fictional).",
+                                                          "drawn": ["taken", "skipped"]})
+
     def test_todays_rows_say_only_what_they_draw(self):   # #1669
         """A dose logged from Today's rows says which of the day's doses the list drew, not one that came since; those of
         rows the Overview leaves out are named on the medication's own row"""
@@ -808,6 +1540,38 @@ class TodayRows(unittest.TestCase):
         self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin", got["first"])
         self.assertIn("Also logged today: 5:00\u00a0AM, skipped, by lee; 8:12\u00a0AM, taken, by robin", got["on"])
 
+    def test_a_viewers_overview_shows_each_logged_dose_on_its_row(self):
+        """The Overview's few rows are, for a viewer, those with something logged first; an editor's stay from the latest time
+        that has come"""
+        expr = "(() => {" + SCENE + """
+          const make = el; el = (...a) => { const x = make(...a); x.append = (...k) => x.kids.push(...k); return x; };
+          const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs && x.attrs.text, ...(x.kids || [])].map(text).filter(Boolean).join(" ");
+          DATA.reminders = [line(1, "a", ["07:30", "18:00"]), line(2, "b", ["12:00", "20:00"])]; MEDS = MEDS.slice(0, 2);
+          DOSES = [dose(7, "a", "Fictionamide 10 mg tablet", "2026-12-11T13:28", {status: "skipped", slot: "07:30"})];
+          Date.now = () => zParse("2026-12-11T18:30");
+          const rows = role => { PROFILE.role = role; const got = [], card = todayDoses({few: 2});
+            (function go(x) { if (x && typeof x === "object") { if (x.attrs && x.attrs["data-dose-row"]) got.push([x.attrs["data-dose-row"], text(x)]); (x.kids || []).forEach(go); } })(card);
+            return {keys: got.map(x => x[0]), first: got[0][1], also: got.some(x => x[1].includes("Also logged")), more: card.attrs["data-more"]}; };
+          return {viewer: rows("viewer"), editor: rows("editor")}; })()"""
+        got = page_js(expr, PAGE_FILES, PAGE)
+        self.assertEqual((got["viewer"]["keys"], got["viewer"]["also"], got["viewer"]["more"]), (["a 07:30", "a 18:00"], False, 2))
+        self.assertIn("Skipped · 1:28\u00a0PM", got["viewer"]["first"])
+        self.assertEqual((got["editor"]["keys"], got["editor"]["also"]), (["a 18:00", "b 20:00"], True))
+
+    def test_a_log_says_which_of_the_phones_doses_the_page_showed(self):
+        """From Today's rows and from the drawer's form, for the day picked; one named by a refusal stays known after a save"""
+        expr = "(async () => {" + SCENE + """
+          const at = Date.parse("2026-12-11T13:03:00Z") / 6e4;
+          find(todayDoses(), x => x.attrs && x.attrs["aria-label"] === "Mark taken: Examplol 5 mg tablet, 1 tablet at 8:00\u00a0AM, second of 2").attrs.onclick();
+          await null; const row = CALLS[0][2].seen_phone.map(x => x - at);
+          drawerForget = () => {}; medAgain = () => {}; drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+          let send; doseSheet = o => { send = o.send; return {form: {}, first: {focus() {}}}; };
+          const form = []; api = async (p, o) => { form.push(JSON.parse(o.body).seen_phone?.map(x => x - at) ?? null); return {ok: false, status: 400, json: async () => ({})}; };
+          doseForm(MEDS[1], null); await send({med: "b", t: "2026-12-11T09:00"}, {}); await send({med: "b", t: "2026-12-10T09:00"}, {});
+          DOSE_AT.set("1/x", {pid: 1, med: "b", ids: [-5, 12]}); doseSaved(1, {id: 60, doses: []});
+          return {row, form, own: [...DOSE_OWN.get(1)].filter(x => x < 0 || x === 12)}; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"row": [0], "form": [[0], None], "own": [-5]})
+
     def test_a_reply_after_the_profile_changed_isnt_put_in_the_shown_one(self):
         """Taken on Ben's list, the profile switched before the answer: Ben's doses never land in the profile shown"""
         expr = "(async () => {" + SCENE + """
@@ -819,6 +1583,32 @@ class TodayRows(unittest.TestCase):
           return CALLS;
         })()"""
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [["profiles/1/medications/doses", "POST"]])
+
+    def test_a_medication_with_no_dose_today_is_never_offered_as_any_time(self):
+        """A schedule that gives nothing today (another day's, one that starts later, paused): said, with no Mark taken. Any
+        time stays for one with no schedule, and where another time zone's line gives a dose of the day beside, maybe due"""
+        expr = "(() => {" + SCENE + """
+          const all = (x, out = []) => { if (x && typeof x === "object") { if ((x.attrs?.class || "").split(" ").includes("dose-today")) out.push(x); (x.kids || []).forEach(k => all(k, out)); } return out; };
+          const slot = r => find(r, x => x.attrs?.class === "dose-slot"), said = x => x.attrs.text || x.kids.find(k => typeof k === "string");
+          const row = (lines, day = "2026-12-11T09:00") => { Date.now = () => zParse(day); MEDS = [m("a", "Med")]; DATA = {reminders: lines}; DOSES = [];
+            return all(todayDoses()).map(r => [said(slot(r)), !!find(r, x => x.attrs?.text === "Mark taken")]); };
+          const mon = {days: ["mo"]};   // (the scene's day is a Friday)
+          return {weekly: row([line(1, "a", ["08:00"], mon)]), ahead: row([line(1, "a", ["08:00"], {from: "2026-12-12"})]),
+            needAhead: row([line(1, "a", [], {asneeded: true, from: "2026-12-12"})]), none: row([]),
+            paused: row([line(1, "a", ["08:00"], {paused: true})]), onePaused: row([line(1, "a", ["08:00"], {paused: true}), line(2, "a", ["09:00"], mon)]),
+            monday: row([line(1, "a", ["08:00"], mon)], "2026-12-14T09:00"),
+            berlin: row([line(1, "a", ["02:00"], {...mon, tz: "Europe/Berlin"})], "2026-12-13T19:00"),   // Sunday evening: due in an hour
+            berlinMidweek: row([line(1, "a", ["02:00"], {...mon, tz: "Europe/Berlin"})], "2026-12-16T09:00")}; })()"""
+        no, yes = [["Not today", False]], [["Any time", True]]
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"weekly": no, "ahead": no, "needAhead": no, "none": yes, "paused": [["Paused", False]], "onePaused": no,
+                                                          "monday": [["8:00\u00a0AM", True]], "berlin": yes, "berlinMidweek": no})
+
+    def test_one_with_no_dose_today_comes_after_those_to_take(self):
+        expr = "(() => {" + SCENE + """
+          MEDS = [m("a", "Weekly"), m("b", "Cream"), m("c", "Daily")]; DOSES = []; DATA = {reminders: [line(1, "a", ["08:00"], {days: ["mo"]}), line(2, "c", ["08:00"])]};
+          const names = c => { const out = []; find(c, x => { if (x.attrs?.class === "cell-btn dose-med") out.push(x.attrs.text); return false; }); return out; };
+          return [names(todayDoses()), names(todayDoses({few: 2}))]; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [["Daily", "Cream", "Weekly"], ["Daily", "Cream"]], "the Overview's few rows too")
 
     def test_no_profile_draws_without_buttons(self):
         """With no profile (PROFILE null, as drawer.js canEdit allows): no role, so no buttons, and drawing doesn't fail"""
@@ -1000,6 +1790,17 @@ class DoseRows(unittest.TestCase):
           return got; })()"""
         self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), [1, 1, 1, 1, 2])
 
+    def test_a_page_left_open_reads_again_while_its_in_view(self):
+        expr = "(() => {" + ROWS + """
+          let every = null, ms = 0, now = 1e12, reads = 0, menu = null, busy = null; Date.now = () => now;
+          setInterval = (f, n) => { every = f; ms = n; }; document.addEventListener = () => {};
+          document.querySelector = q => q.includes("aria-expanded") ? menu : q.includes("data-sending") ? busy : null;
+          onShownAgain(() => true, () => { reads++; }); const got = [], go = () => { now += ms; every(); got.push(reads); };
+          go(); go(); document.hidden = true; go(); document.hidden = false; menu = {}; go(); menu = null; busy = {}; go(); busy = null;
+          document.activeElement = {matches: q => q.includes("input")}; go(); document.activeElement = null; go();
+          return [ms >= 60000 && ms <= 300000, got]; })()"""
+        self.assertEqual(page_js(expr, ROW_FILES, ROW_PAGE), [True, [1, 2, 2, 2, 2, 2, 3]])
+
     def test_a_refusal_is_said_in_the_lists_line(self):
         expr = "(async () => {" + ROWS + """
           named(list().scheduled(med, s, null), TAKEN).attrs.onclick(); ANSWER(403, {detail: "You can only view this profile."}); await tick();
@@ -1014,6 +1815,22 @@ class DoseRows(unittest.TestCase):
         got = page_js(expr, ROW_FILES, ROW_PAGE)
         self.assertEqual((got["row"], got["slot"], got["sheets"]), ("o ", "As needed 4 mg", [["o", {"amount": 4, "unit": "mg", "asneeded": True}]]))
         self.assertIn("Nothing logged", got["viewer"])
+
+    def test_a_time_in_another_zone_says_which(self):
+        """The row, what was logged on it and the form: a schedule line's, or a dose's, whose zone isn't the reader's"""
+        expr = "(() => {" + ROWS + """
+          const at = "2026-12-11T08:00", d = {id: 7, status: "taken", t: at, ts: zParse(at), amount: null, unit: "", note: ""}, form = o => text(doseSheet({med, send() {}, cancel() {}, ...o}).form);
+          const li = list().scheduled(med, {...s, tz: "Europe/London"}, null), far = {...d, tz: "Europe/London"}, near = {...d, tz: "America/New_York"};
+          return {name: !!named(li, "Mark taken: Fictionamide 10 mg tablet, 1 tablet at 8:00\\u00a0AM London time"), slot: text(li), same: text(list().scheduled(med, {...s, tz: "America/New_York"}, null)),
+                  logged: [text(list().logged(far)), text(list().logged(near))], fresh: form({zones: ["Europe/London", "America/New_York"]}), mine: form({zones: ["America/New_York", ""]}), old: form({d: far})}; })()"""
+        got = page_js(expr, ROW_FILES, SHEET_PAGE)
+        self.assertTrue(got["name"])
+        self.assertIn("8:00\u00a0AM London time", got["slot"])
+        self.assertNotIn("time", got["same"])
+        self.assertEqual(got["logged"], ["✓ Taken · 8:00\u00a0AM London time", "✓ Taken · 8:00\u00a0AM"])
+        self.assertIn("Give the time in New York time, your time zone. Its schedule is in London time.", got["fresh"])
+        self.assertIn("This time is in London time, the time zone it was logged in.", got["old"])
+        self.assertNotIn("time zone", got["mine"])
 
     def test_the_sheet_logs_and_corrects_without_the_drawer(self):
         expr = "(() => {" + ROWS + """

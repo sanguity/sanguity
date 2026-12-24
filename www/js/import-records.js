@@ -30,17 +30,17 @@
       ["start", "Started", "date"], ["stop", "Stopped", "date", OPT], ["prescriber", "Prescribed by"],
       ["status", "Status", "select", [["", "–"], ["Active", "Active"], ["Stopped", "Stopped"], ["On hold", "On hold"], ["Completed", "Completed"]]]]],
     rx: ["Pharmacy fill", [["date", "Filled", "date"], ["drug", "Drug"], ["pharmacy", "Pharmacy"], ["supply", "Days' supply", "number", OPT],
-      ["billed", "Billed", "money", OPT], ["paid", "Insurance paid", "money", OPT], ["owe", "You paid", "money", OPT], ["insurer", "Insurer", "text", OPT]]],
+      ["billed", "Billed", "money", OPT], ["paid", "Paid by insurance", "money", OPT], ["owe", "You paid", "money", OPT], ["insurer", "Insurer", "text", OPT]]],
     problem: ["Problem or diagnosis", [["name", "Problem or diagnosis"], ["status", "Status", "select", [["Active", "Active"], ["Resolved", "Resolved"], ["Inactive", "Inactive"]]],
       ["since", "Since", "date", OPT], ["type", "Type", "select", [["Diagnosis", "Diagnosis"], ["Problem", "Problem"], ["Allergy", "Allergy"]]]]],
     immunization: ["Immunization", [["date", "Date given", "date"], ["vaccine", "Vaccine", "text", "Flu shot, Tdap…"],   // #179
       ["dose", "Dose number", "text", OPT], ["site", "Site", "text", "Left arm"], ["lot", "Lot number", "text", OPT],
       ["who", "Given by", "text", OPT], ["where", "Where", "text", "Clinic or pharmacy"]]],
     claim: ["Insurance claim", [["date", "Date of service", "date"], ["provider", "Provider"], ["title", "Service", "text", "Office visit"],
-      ["billed", "Billed", "money"], ["paid", "Plan paid", "money"], ["owe", "You owe", "money"], ["ded", "Toward the deductible", "money", OPT],
+      ["billed", "Billed", "money"], ["paid", "Paid by insurance", "money"], ["owe", "You owe", "money"], ["ded", "Toward the deductible", "money", OPT],
       ["status", "Status", "select", [["", "–"], ["Paid", "Paid"], ["Processed", "Processed"], ["Pending", "Pending"], ["Denied", "Denied"]]],
       ["insurer", "Insurer"], ["claim", "Claim #", "text", OPT], ["category", "Type of care", "select", [["", "Work it out"], ...CATS.map(c => [c, c])]]]],
-    payment: ["Out-of-pocket payment", [["date", "Date", "date"], ["payee", "Paid to"], ["amount", "Amount", "money"],
+    payment: ["Out-of-pocket payment", [["date", "Date", "date"], ["payee", "Paid to"], ["amount", "Amount", "text", "-15.00 for a refund"],   // (text: a phone's number keys have no minus)
       ["group", "For", "select", ["Medical bills", "Pharmacy", "Health insurance premiums", "Dental", "Vision", "Equipment & supplies", "Other medical"].map(g => [g, g])],
       ["account", "Paid with", "text", "HSA card, check… (optional)"], ["hsa", "HSA or FSA", "select", [["", "Neither"], ["HSA", "HSA"], ["FSA", "FSA"]]],
       ["memo", "Memo", "text", OPT], ["file", "Receipt (optional)", "file"]]],   // #55: the receipt is kept as a document
@@ -224,7 +224,7 @@
   /* ---------------------------------------------------------------- a document's file: sent as an upload of its own */
   async function call(path, opts) {
     const r = await api(path, opts);
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && (opts?.method || "GET") === "GET") { location.replace("login.html"); throw new Error("signed out"); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || "The server answered " + r.status + ".");
     return j;
@@ -304,7 +304,7 @@
     busy: () => cards().some(c => c.dataset.sending),
     count: () => cards().length,
     onchange: f => { changed = f; },
-    saved() { cards().forEach(c => { c.dataset.saved = "1"; c.remove(); }); },
+    saved(again) { cards().forEach(c => { c.dataset.saved = "1"; c.remove(); }); if (again) add(again, false); },   // (again: that kind's form, new)
     reset() {   // another profile: what's typed stays, but a file was uploaded to the one before, so it's chosen again
       for (const c of cards()) {
         if (!c.dataset.upload && !c.dataset.sending) continue;

@@ -16,9 +16,9 @@ const lmUnit = u => u ? ` (${unitSaid(u)})` : "";   // as people write it (util-
 const lmPlural = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 async function lmCall(path, method = "GET", body) {
   const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+  if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : noAnswer(r)), {status: r.status});
   return j;
 }
 /* the picker: o.title; o.name, the test as charted now (null: picked here too, Add); o.tests [{name, unit}] the

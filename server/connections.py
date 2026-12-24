@@ -43,7 +43,7 @@ was for, and refuses any host the source's setup doesn't name (#97).
 """
 import hashlib, ipaddress, json, re, secrets, time, urllib.parse
 
-from . import activity, clock, config, crypto, db as dbm, outside, settings, smart
+from . import activity, clock, config, crypto, db as dbm, nesting, outside, settings, smart
 
 PENDING_SECONDS = 600          # a sign-in must come back within this
 EARLY = 60                     # renew an access token this long before it runs out
@@ -75,7 +75,7 @@ KINDS = {
     # #228: appointments, allergies, pharmacy fills and immunizations, each a kind of its own, so a connection made
     # before asks to sign in again only when one is turned on (their scopes are new)
     "appointments": ("Appointments", "Upcoming appointments booked with the practice.", ("Appointment",)),
-    "problems": ("Problems", "The problem list: diagnoses and health concerns.", ("Condition",)),
+    "problems": ("Conditions", "The problem list: diagnoses and health concerns.", ("Condition",)),
     "allergies": ("Allergies", "Allergies and intolerances, with the reactions and severity recorded.",
                   ("AllergyIntolerance",)),
     "medications": ("Medications", "Prescriptions, with their instructions and status.", ("MedicationRequest",)),
@@ -308,7 +308,7 @@ GUIDES = {
                      "URL), copy the client ID and secret, and use this sandbox FHIR base with Blue Button's synthetic "
                      "beneficiaries.", "paste": ["sandbox"]},
             {"title": "Wait for the plan's review, if it has one",
-             "text": "Many plans approve an app before it works with real members, and some take only organisations. "
+             "text": "Many plans approve an app before it works with real members, and some take only organizations. "
                      "Meanwhile, add the plan below with Waiting for the vendor's review ticked, so people know it's "
                      "coming and upload their plan's export instead."},
         ],
@@ -694,7 +694,7 @@ def _claims(token):
         return {}
     try:
         import base64
-        c = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+        c = nesting.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
         return c if isinstance(c, dict) else {}
     except ValueError:
         return {}

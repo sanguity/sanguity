@@ -257,11 +257,12 @@ class Also(Case):
         with mock.patch.object(watch_store, "load", lambda db, p: WATCH if p == pid else None):   # weakened: what a watch's import leaves there
             said, got = self.also(pid)
         self.assertEqual(said, "They're in every backup and export.")
-        self.assertEqual(got, {"claim": "1 claim", "undated": "1 record without a date", "other": "1 other record", "journal": "2 journal entries",
+        self.assertEqual(got, {"claim": "1 claim", "undated": "1 record without a date", "journal": "2 journal entries",
                                "appointments": "1 appointment", "payments": "3 payments", "bills": "1 bill", "insurance": "1 insurance plan", "family": "1 family history entry",
                                "problems": "1 problem or allergy", "followups": "1 follow-up", "contacts": "1 emergency contact",
                                "workouts": "1 workout", "ecgs": "2 ECGs", "rhythm": "1 irregular rhythm notification",
                                "activity": "2 days of activity data", "readings": "1 reading taken at home"})
+        self.assertEqual(phone_more._in_page({"events": [{"k": "x"}]})["other"], 1, "one of a kind that's not known, saved by an earlier version: a file's is a study")
         later = tl.ask(pid)["counts"]["later"]
         self.assertEqual(later, 3, "a claim and two journal entries: each is in the list above")
 
@@ -1098,13 +1099,13 @@ class WaysOut(Made):
         pid = profile(NAME, CLINIC)
         self.spoil("events", "body", pid)
         busy, full = sqlite3.OperationalError("database is locked"), sqlite3.OperationalError("database or disk is full")
-        busy.sqlite_errorcode, full.sqlite_errorcode = sqlite3.SQLITE_BUSY, sqlite3.SQLITE_FULL
+        busy.sqlite_errorcode, full.sqlite_errorcode, full.sqlite_errorname = sqlite3.SQLITE_BUSY, sqlite3.SQLITE_FULL, "SQLITE_FULL"
         for e in (busy, full, OSError(28, "No space left on device"), MemoryError()):
             for on, path in ((pt, "timeline"), (phone_more, "profile"), (phone_more, "also"), (phone_more, "changes")):
                 name = {"timeline": "_ready", "profile": "_fields", "also": "_also", "changes": "_changes"}[path]
                 with mock.patch.object(on, name, side_effect=e):   # weakened: a phone in that state as it's asked
                     r = inside("GET", f"/api/profiles/{pid}/phone/{path}")
-                    self.assertEqual(r.status_code, 503 if e is busy else 500, (e, path))   # (busy: main.read_only_database's)
+                    self.assertEqual(r.status_code, 503 if e is busy else 500 if isinstance(e, MemoryError) else 507, (e, path))   # (main.read_only_database's, full_phone's)
                     self.assertNotIn(b'"damaged"', r.body)
 
     def test_what_was_saved_is_answered_as_saved(self):

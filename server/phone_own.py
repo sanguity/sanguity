@@ -69,10 +69,10 @@ def _in_journal(db, pid, b):
     return bool(b.get("name") and _of(db, pid, "journal", "med", b["name"]) and b["name"] not in [n for k, n in med_log.medications(db, pid).items() if k != b["key"]])
 
 
-def _kept(db, pid, b):
+def _kept(db, pid, uid, b):
     """Why entry b can't be removed, or None."""
     why = DOSED if _of(db, pid, "med_doses", "med", b["key"]) else IN_JOURNAL if _in_journal(db, pid, b) else None
-    if why and phone_meds._current(_med(b)) and not b.get("again"):   # (one started again isn't ended by its stop: PAUSE)
+    if why and medications.current(_med(b), settings.local_now(db, uid).date().isoformat()) and not b.get("again"):   # (one started again isn't ended by its stop: PAUSE)
         why += END_IT
     return why
 
@@ -113,7 +113,7 @@ def page(db, pid, uid, name):
         except Refused:
             continue
         if phone_meds.ref(b["key"]) == name:
-            why = _kept(db, pid, b)
+            why = _kept(db, pid, uid, b)
             return {"id": i, "fields": {k: b.get(k) or "" for k in FIELDS}, "was": stale.rev(r),
                     "remove": {"asks": None if why else _asks(db, pid, uid, r, b), "refused": why}}
     return None
@@ -179,7 +179,7 @@ def remove(db, pid, s, ip, eid):
     """The entry gone, with what hangs on it by its key alone; or Refused, and nothing is."""
     with dbm.transaction(db):
         r, b = _entry(db, pid, eid)
-        if why := _kept(db, pid, b):
+        if why := _kept(db, pid, s["id"], b):
             raise Refused(409, why)
         for i in _of(db, pid, "med_reminders", "med", b["key"]):
             med_reminders.remove(db, pid, i)

@@ -36,7 +36,13 @@ lists them by the same names (lab_names: {name, label}, its boxes' values the se
              for it (#1648), offered beside it. The owner's list says where a test shown has some in a unit the link
              doesn't show (other_units); the link never does (_picked)
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
-             are also only those from the day of the view on. Days and times are those of the owner who made the link
+             are also only those from the day of the view on. With a "to", what the records say after
+             it isn't shown: a medication reads as it was that day (medications.as_on), a dose names it so (_named_then), a stay
+             that ended after it has no end (_stay_then), and a target set after it is left out.
+             A medication's change typed in since is shown: it may be a correction of what was so then, which can't be
+             told from a later change; a journal entry's medication is the one its person picked, whenever it was
+             written. Insurance cards have no date and show as they are now. What else can still come from after it, the
+             form says (share-links.js slLater). Days and times are those of the owner who made the link
              (their time zone, #1671), as their pages say them; a time worked out in it says its offset ("UTC−8"),
              never the zone, whose name can tell the maker's city.
   seenAs     (#1678) the name the link's page is headed by, where its maker gave one other than the profile's;
@@ -55,9 +61,9 @@ A link marked for the internet as it's made (internet, #1339; only while a shari
 the sharing port too; any other answers there as a wrong token does, and opens only on the app's own port.
 """
 import json, re, unicodedata
-from datetime import date
+from datetime import date, datetime
 
-from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, units
+from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary, targets, units
 from .importers import common
 
 SECTIONS = [   # #576: each line names everything its page shows, and _build sends nothing more (test_share_links.py ties them)
@@ -71,7 +77,7 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
                 "a trend line and a chart of each test's history, all in the unit shown"),   # (#302; no issue number in the words, #650; #1236: a result in words, no
                 # longer than it was: one more line under the heading moved a printed year's page breaks, #501)
     ("medications", "Medications", "the name and its status in the records, its strength, the instructions, and the dates it was started "
-                    "and stopped; each one taken in the dates chosen, so one started before them is listed too"),
+                    "and stopped; each one taken in the dates chosen, so one started before them is listed too, as it was on the last of them, with any change typed in to it since"),
     ("procedures", "Procedures, imaging and reports", "the date, the kind (procedure, imaging or report) and the title only: "
                    "not who did it or where, not the reports' text, and no documents"),
     ("appointments", "Upcoming appointments", "the date and time, the title, with whom and where"),
@@ -401,6 +407,32 @@ def _text(v, n=500):
     return " ".join(bidi.strip(str(v or "")).split())[:n]   # (#1747) shown as typed, whatever was stored
 
 
+def _named_then(then, to, tz):
+    """({key: name} of then, the medications as they were on day to, a link's last (medications.as_on); name(dose)). A dose
+    carries its medication's name as it was when the dose was logged or last changed, given by the app and not picked:
+    that name when it was by then (tz: the link's maker's zone), else the medication's on that day, or, of one not listed
+    by then, its name without a strength or form."""
+    at = {m["key"]: m["name"] for m in then}
+
+    def name(dose):
+        was, when = str(dose.get("name") or ""), dose.get("changed") or dose.get("at")
+        if not when or datetime.fromtimestamp(when, tz).date().isoformat() <= to:
+            return was
+        return at.get(dose.get("med")) or medications.bare_name(was)
+    return at, name
+
+
+_LATER = re.compile(r"\d+ nights?|last inpatient result .*|inpatient results .*|transferred to .*", re.I)
+
+
+def _stay_then(e, end, to):
+    """A visit's (last day, details) as far as day to, a link's last: of one that ended after it, neither its end nor
+    what its details say of it (its nights, its last inpatient result, a transfer to another hospital)."""
+    if not to or not end or end <= to:
+        return e.get("end"), e.get("sub")
+    return None, " · ".join(x for x in str(e.get("sub") or "").split(" · ") if not _LATER.fullmatch(x.strip()))
+
+
 def shows(link, section):
     """Whether section is one of the link's long ones, which its Show all may ask for in full (#498)."""
     return section in LONG and section in json.loads(crypto.dec(link["scope"]))["sections"]
@@ -451,11 +483,19 @@ def _build(db, link, today, section):
            "expires": link["expires"], "from": scope["from"], "to": scope["to"],
            "sections": [{"id": s, "label": l, "what": SHORT[s]} for s, l, _ in SECTIONS if s in scope["sections"]]}   # #1375
     want = set(scope["sections"])
+    # with a last day, the medications as they were then, every strength by itself, where a section names one
+    then = medications.as_on(data, scope["to"], tz) if scope["to"] and want & {"medications", "medlog"} else []
+    listed, named = _named_then(then, scope["to"], tz) if scope["to"] else ({}, None)
 
     def rows(kinds, more):   # more: a visit's end and details, which its page shows; a procedure's page shows neither (#576)
-        got = [{**(when(e.get("t")) if more and not e.get("end") else {"t": at(e.get("t"))}), "kind": e.get("k"), "title": _text(e.get("title"), 300),
-                **({"end": at(e.get("end")) or None, "sub": _text(e.get("sub"), 300)} if more else {})}
-               for e in events if e.get("k") in kinds and _in(day(e.get("t")), scope)]
+        got = []
+        for e in events:
+            if e.get("k") in kinds and _in(day(e.get("t")), scope):
+                end, sub = _stay_then(e, day(e.get("end")), scope["to"])
+                if "sub_t" in e and not _in(day(e["sub_t"]), scope):   # (from a visit merged in, edits._merge: said only when that one is in the link's dates)
+                    sub = ""
+                got.append({**(when(e.get("t")) if more and not e.get("end") else {"t": at(e.get("t"))[:10 if e.get("end") and not end else None]}), "kind": e.get("k"), "title": _text(e.get("title"), 300),
+                            **({"end": at(end) or None, "sub": _text(sub, 300)} if more else {})})
         return sorted(got, key=lambda r: r["t"], reverse=True)
 
     if "visits" in want:
@@ -464,18 +504,31 @@ def _build(db, link, today, section):
         out["procedures"] = rows(PROCEDURE_KINDS, False)
     if "medications" in want:   # the medications the page shows (medications.py: your own among them, your changes
         meds = []               # made, those hidden left out, #1091), each from its first listing to its stop
-        for m in data.get("medications") or []:
+        on = scope["to"] or today   # (current or not on that day)
+        for m in then if scope["to"] else data.get("medications") or []:
             spans = [x for x in m.get("spans") or [] if isinstance(x, dict)]
-            start, stop = (spans[0].get("from") if spans else None), m.get("stop")
+            known = medications.lead(spans) if spans else None
+            # (one only no longer listed goes to the day it last was, which its status says)
+            start, stop = (spans[0].get("from") if spans else None), m.get("stop") or (known.get("to") if known and medications.unlisted(known) else None)
             if not start or (scope["to"] and start > scope["to"]) or (scope["from"] and stop and stop < scope["from"]):
                 continue
             # (#1358) the strength typed in (an own entry's, or a change's to a record's listing), as the drawer shows
             # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
-            typed = _text((m.get("own") or m.get("change") or {}).get("strength"), 100)
-            meds.append({"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
-                         "instructions": _text(spans[-1].get("dose")),
-                         "since": start, "until": stop, "status": _text(spans[-1].get("status"), 40)})
-        out["medications"] = sorted(meds, key=lambda m: (m["name"].lower(), m["since"]))
+            typed = _text(medications.typed_strength(m), 100)
+            off = medications.restarts(m)   # (#1161: its first day alone would hide the time it wasn't taken)
+            # another strength current beside it, or other instructions listed together: a row of its own, each from its own first day
+            more = [s for s in medications.beside(spans) if medications.runs(s, on)]
+            mine = [(known, {"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
+                             "instructions": _text(known.get("dose")),
+                             "since": known["from"] if more else start, "until": stop, "status": _text(known.get("status"), 40),
+                             **({"gaps": off} if off and not more else {})})]
+            mine += [(s, {"name": _text(s.get("title") or "Medication", 200), "instructions": _text(s.get("dose")),
+                          "since": s["from"], "until": s.get("until"), "status": _text(s.get("status"), 40)}) for s in more]
+            if unsure := medications.unsure(m, [s for s, _ in mine if medications.runs(s, on)], min(on, today)):
+                mine = [(s, {**r, "listed": medications.listed_on(s), "note": unsure} if medications.runs(s, on) else r) for s, r in mine]
+            row = {id(s): r for s, r in mine}
+            meds.append([row[id(s)] for s in medications.newest_first([s for s, _ in mine], spans)])
+        out["medications"] = [r for g in sorted(meds, key=lambda g: (g[0]["name"].lower(), g[0]["since"])) for r in g]
     cfg = None
 
     def owners():   # the settings of the owner who made the link: their units (#225) and the profile's names for labs (#289)
@@ -494,7 +547,7 @@ def _build(db, link, today, section):
         for s in summary.each(summary._series(rdata, day=day)):   # a lab in two units: each (#781), a result twice once (ranges.copies)
             name = s["name"]
             pts = [{**when(p["t"]), "value": summary.value_text(p), "v": p["v"], "range": summary.range_text(p),
-                    "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"edge": p["edge"]} if p["edge"] else {}),
+                    "lo": p["lo"], "hi": p["hi"], "flag": summary.out_of_range(p), **({"critical": True} if p.get("critical") else {}), **({"edge": p["edge"]} if p["edge"] else {}),
                     **({"reported": _text(p["reported"], 120)} if p.get("reported") else {}),   # (#1540: shown in another unit)
                     **({"ahead": True} if p["d"] > today else {})}   # dated ahead of its maker's today: never a latest
                    for p in s["pts"] if _in(p["d"], scope)]   # (edge: "<" where its range is "<5", leaving 5 out, #780)
@@ -555,7 +608,14 @@ def _build(db, link, today, section):
                               key=lambda c: c["t"], reverse=True)
     mw = [s for s in scope["sections"] if s in measures.IDS]
     if mw:   # (#225) in the units of the owner who made the link
-        c = measures.context(db, pid, data, owners())
+        had = owners()
+        if scope["to"] and (goals := targets.of(had)):   # a target set after the link's last day isn't shown
+            had = {**had, "person": {**had["person"], "targets": {k: t for k, t in goals.items() if (t.get("on") or "") <= scope["to"]}}}
+        held = data
+        if named:   # each medication, and each dose of one, by its name on that day: none here for one listed later
+            held = {**data, "medications": [{**m, "name": listed.get(m.get("key"))} for m in data.get("medications") or [] if isinstance(m, dict)],
+                    "doses": [{**d, "name": named(d)} for d in data.get("doses") or [] if isinstance(d, dict)]}
+        c = measures.context(db, pid, held, had)
         out.update(measures.blocks(c, mw, lambda d: _in(d, scope), most=measures.LINK_MOST))
     if "insurance" in want:   # insurance cards (#1137), only when the owner ticked them: not dated, so every plan
         out["insurance"] = [insurance.shared(c) for c in insurance.listing(db, pid)]   # (#1168: its card's fields, no links)

@@ -26,7 +26,8 @@ import collections, hashlib, io, json, logging, os, re, subprocess, sys, time, w
 from datetime import datetime
 
 from . import pdf_layouts
-from .common import canonical_lab, comparator, Handed, lab_day_sub, lab_day_title, loinc_of, opened, range_part, range_text, report_flag, value_number
+from .common import (Check, Handed, canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, opened, range_part, range_text, series_name,
+                     value_number, whose)
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -272,7 +273,56 @@ def _when(m):
     return f"{y:04d}-{mo:02d}-{d:02d}T{h:02d}:{mi:02d}:00" + _TZ.get((m.groupdict().get("tz") or "").upper(), "")
 
 
-def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
+def _superseded(reports):
+    """The results a later report of the same specimen gives another value (a corrected report beside the original), as
+    {id(result): the result that replaces it}: by when each report says it was reported; where that isn't said, or is
+    the same, none is."""
+    of = collections.defaultdict(list)
+    for rep in reports:
+        for r in rep["results"]:
+            if r.get("reported") and (r.get("specimen") or rep["meta"]["specimen"]):
+                of[(rep["layout"].NAME, r.get("specimen") or rep["meta"]["specimen"], r["t"], r["panel"].lower(), r["name"].lower())].append(r)
+    out = {}
+    for rs in of.values():
+        last = max(rs, key=lambda r: r["reported"])
+        out.update({id(r): last for r in rs if r["reported"][:16] < last["reported"][:16] and (r["value"], r["unit"]) != (last["value"], last["unit"])})
+    return out
+
+
+# a report's status, on a line of its own among the results
+_STATUS = re.compile(r"(?:Report )?Status:\s*(\w+)|(\w+) Report", re.I)
+_STATUSES = {"final": "Final", "preliminary": "Preliminary", "partial": "Partial", "corrected": "Corrected", "amended": "Amended"}
+_CHANGED = ("Corrected", "Amended")
+_IS = "(?:" + "|".join(_STATUSES) + ")"
+_REPORT = r"(?:lab(?:oratory)? )?report"
+_DATED = (r"(?: issued| dated?)?:?(?: (?:#|no\.? )?\d{1,4}(?:[/.-]\d{1,4}){0,2}"   # "03/16/2026", "Issued 03/16/2026 10:30 AM EST", "#2"
+          r"(?:,? \d\d?:\d\d(?::\d\d)?)?(?: ?[AP]M)?(?: ?[ECMP][SD]T)?)?")
+# where a header says the report's own status: after "status", or as all a cell (they're parted by "|" here) says before a
+# comma, a dash or its end: "CORRECTED REPORT 03/16/2026", "PRELIMINARY - not all tests complete", "This report has been corrected"
+_SAYS_STATUS = re.compile(rf"(?:\breport |(?:^|\|)[*\-: ]*)status[ :|-]*({_IS}(?:[ ,/&(-]+{_IS})*)\b"
+                          rf"|(?:^|\|)[*\-: ]*(?:(?:this is an? )?({_IS}(?:(?: {_REPORT})?[ ,/&-]+{_IS})*)(?: (?:{_REPORT}|results?|copy){_DATED})?"
+                          rf"|(?:this )?{_REPORT}(?: is| has been)?:? ({_IS}){_DATED})[* ]*(?=$|[|(,;:.-])", re.I)
+
+
+def _status(line):
+    """The status a report's header gives the report on a line, or None: "Report Status: Corrected", "** PRELIMINARY
+    REPORT **", "PRELIMINARY" alone. The first it gives, but corrected or amended before all ("CORRECTED FINAL"). Never a
+    word in a sentence about other reports or results ("This report supersedes any preliminary report")."""
+    found = _SAYS_STATUS.findall("|".join(re.split(r"\s{2,}", line.strip())))
+    said = [_STATUSES[w] for of in found for w in re.findall(r"\w+", " ".join(of).lower()) if w in _STATUSES]
+    return next((s for s in said if s in _CHANGED), said[0] if said else None)
+
+
+def _name_begun(line, name, lay):
+    """Whether a line alone in its row, not read, is the start of the test name printed under it, so the name read is only
+    its end: it's cut at a slash, or the two together are a listed lab that the name read isn't ("NON HDL" over
+    "CHOLESTEROL"). Any other line may be a comment on the result under it ("VERIFIED BY REPEAT ANALYSIS"), which is kept."""
+    if len(line) > 60 or not lay.PANEL.fullmatch(line):
+        return False
+    return line.endswith("/") or any(canonical_lab(f"{line}{gap}{name}") not in (None, canonical_lab(name)) for gap in (" ", ""))
+
+
+def _read_report(rel, pages, lay, at=None, seen=None, heading=None, owns=None):
     """(results, meta, problems) for one report. problems: {"unmatched": ["page 1 line 14", ...], "undated": n,
     "unreadable_pages": [n, ...]}.
 
@@ -281,26 +331,48 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
     ("undated", page, line), each heading `heading(page, text)` refused ("heading", page, line), and each line outside
     the table, other than the headings and an END line: ("above", page, line) before the page's first headings and
     ("outside", page, line) after an END line; and each line not read at the panels' level ("loose", page, line). A
-    refused heading names no panel: the rows after it keep the panel before it."""
+    refused heading names no panel: the rows after it keep the panel before it.
+
+    With `owns` a list (a PDF's own text), each result appended also appends what its own report's header says:
+    {"provider", "specimen", "reported", "status"}; a second report's rows never take the first's collection time."""
     results, meta = [], {"provider": "", "specimen": ""}
-    unmatched, undated, bad_pages = [], 0, []
+    unmatched, undated, bad_pages, untabled = [], 0, [], []
     collected, panel = None, ""
+    # what the report being read says of itself: a PDF may hold several (meta is the first's)
+    own = {**meta, "reported": "", "status": ""}
     for p, text in enumerate(pages, 1):
         if text is None:
             bad_pages.append(p)
             continue
-        in_table, header_indent, headed = False, 0, False
+        in_table, header_indent, headed, dated, begun, top = False, 0, False, False, "", {}   # top: what this page's header says
+        sure = 0   # how plainly it says its status: corrected or amended, then "Report Status: ...", then a final heading, then any other
+        if not any(lay.HEADER.match(line) for line in _lines(text)):   # (True: it may hold results)
+            untabled.append((p, not text.strip() or any(lay.row(re.split(r"\s{2,}", line.strip())) for line in _lines(text))))
         for n, line in enumerate(_lines(text), 1):
             stripped = line.strip()
             indent = len(line) - len(line.lstrip())
             if not in_table:
                 m = lay.COLLECTED.search(line)
                 if m:
-                    collected = _when(m) or collected
+                    collected, dated = _when(m) or (None if owns is not None and own["specimen"] != meta["specimen"] else collected), True
                 for field, rx in (("provider", getattr(lay, "PROVIDER", None)), ("specimen", getattr(lay, "SPECIMEN", None))):
                     m = rx and rx.search(line)
-                    if m and not meta[field]:
-                        meta[field] = m.group(1).strip()
+                    if not m:
+                        continue
+                    got = m.group(1).strip()
+                    if field == "specimen" and own[field] and got != own[field]:   # another report starts: nothing of the one before
+                        own.update({"provider": "", "reported": "", "status": "", **top})
+                        collected = collected if dated or owns is None else None   # (a scan's number may be a misreading)
+                    top[field], meta[field] = got, meta[field] or got
+                    own.update(top)
+                if said := _status(line):
+                    how = 3 if said in _CHANGED else 2 if "status" in line.lower() else 1 if said == "Final" else 0
+                    if how >= sure:
+                        top["status"], sure = said, how
+                m = getattr(lay, "REPORTED", None) and lay.REPORTED.search(line)
+                if m:
+                    top["reported"] = _when(m) or ""
+                own.update(top)
                 if lay.HEADER.match(line):
                     in_table, header_indent, headed = True, indent, True
                 elif seen is not None:
@@ -312,8 +384,14 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                 continue
             if lay.HEADER.match(line) or any(rx.search(line) for rx in getattr(lay, "IGNORE", [])):
                 continue
+            if owns is not None and _status(line) and _STATUS.fullmatch(stripped):
+                own["status"] = _status(line)
+                continue
             cells = re.split(r"\s{2,}", stripped)
-            r = lay.row(cells)
+            r, over, begun = lay.row(cells), begun, ""
+            if r and over and _name_begun(over, r["name"], lay):
+                unmatched.append((p, n, stripped))
+                continue
             if r:
                 if not collected:
                     undated += 1
@@ -323,6 +401,8 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                 if indent <= header_indent + 1:   # a lone test, printed at the panels' level: its own order
                     panel = ""
                 results.append({**r, "t": collected, "panel": panel})
+                if owns is not None:
+                    owns.append(dict(own))
                 if at is not None:
                     at.append((p, n))
             elif len(cells) == 1 and indent <= header_indent + 1 and lay.PANEL.fullmatch(stripped):
@@ -335,9 +415,10 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                     seen.append(("panel", p, n))
             else:
                 unmatched.append((p, n, stripped))
+                begun = stripped if len(cells) == 1 else ""
                 if seen is not None and indent <= header_indent + 1:
                     seen.append(("loose", p, n))
-    return results, meta, {"unmatched": unmatched, "undated": undated, "bad_pages": bad_pages}
+    return results, meta, {"unmatched": unmatched, "undated": undated, "bad_pages": bad_pages, "untabled": untabled}
 
 
 def _quote(s):
@@ -381,10 +462,31 @@ def _labels():
 def _refusal(rel, pages):
     """Why a PDF was refused: no text at all (a scan), or a layout no template knows."""
     if not any((t or "").strip() for t in pages):
-        return (f"{rel} has no text in it: it looks like a scan or a photo of a report. Sanguity can't read scanned "
-                f"reports yet. Download the report from the lab's patient portal as a PDF instead, or type the results in.")
+        return (f"{rel} has no text in it: it looks like a scan or a photo of a report. Upload files can't read scanned reports yet: "
+                f"add it as a document and choose “Read lab results from this…” in it, download the report from the lab's patient portal "
+                f"as a PDF, or type the results in.")
     return (f"{rel} isn't a lab report layout Sanguity knows. It can read reports from {_labels()}. If yours is from "
             f"one of those labs, its layout may have changed: please open an issue with an anonymised sample.")
+
+
+_PATIENT = re.compile(r"^[ \t]*Patient(?: Name)?:[ \t]*(\S.*?)(?:\s{2,}|\s*\bDOB:|$)", re.I | re.M)
+_PATIENT_UNDER = re.compile(r"^[ \t]*Patient Information\b[^\n]*\n[ \t]*(\S[^\n]*?)(?:\s{2,}|$)", re.I | re.M)   # Quest's first page
+_DOB = re.compile(r"\bDOB:\s*(\d{2})/(\d{2})/(\d{4})", re.I | re.ASCII)
+
+
+def _whose(pages):
+    """Notes whose reports it says they are (common.whose): each name printed as the patient's, with the birth date nearest
+    after it (before it, where the file names one alone). A name isn't one word nor starts small ("Patient: fasting")."""
+    text = "\n".join("\n".join(_lines(p)) for p in pages if p)
+    name = lambda m: len(m[1].split()) > 1 and not m[1][0].islower()   # noqa: E731
+    found = [m for m in _PATIENT.finditer(text) if name(m)] or [m for m in _PATIENT_UNDER.finditer(text) if name(m)]
+    births = list(_DOB.finditer(text))
+    date = lambda b: f"{b[3]}-{b[1]}-{b[2]}" if b else ""   # noqa: E731
+    if not found:
+        whose("", date(births[0]) if births else "")
+    for m, then in zip(found, [*found[1:], None]):
+        born = next((b for b in births if b.start() >= m.end(1) and (then is None or b.start() < then.start())), None)
+        whose(m[1], date(born or (births[0] if births and len(found) == 1 else None)))
 
 
 # ------------------------------------------------------------------ parse
@@ -415,12 +517,22 @@ def parse(files):
             warnings.append(f"{rel} is the same file as {seen[digest]} and was read once.")
             continue
         seen[digest] = rel
-        results, meta, problems = _read_report(rel, pages, lay)
+        owns = []
+        results, meta, problems = _read_report(rel, pages, lay, owns=owns)
+        results = [{**r, **own} for r, own in zip(results, owns)]
         warnings += _report_warnings(rel, lay, problems)
+        for may in (True, False) if results else ():
+            ps = [str(p) for p, m in problems["untabled"] if m == may]
+            if ps:
+                many = len(ps) != 1
+                said = (f"{rel}: page{'s' if many else ''} {', '.join(ps[:-1]) + ' and ' if many else ''}{ps[-1]}: no results table was read on "
+                        f"{'them' if many else 'it'}")
+                warnings.append(Check(f"{said}, so any results there were left out. Check {'them' if many else 'it'} in the PDF.") if may else said + ".")
         if not results:
             refused.append(f"{rel} looks like a {lay.LABEL} report, but no results could be read from it."
                            + ("" if problems["unmatched"] or problems["undated"] else " It has no collection date or results table."))
             continue
+        _whose(pages)
         reports.append({"rel": rel, "layout": lay, "results": results, "meta": meta, "digest": digest})
     if not reports:
         raise ValueError(" ".join(refused))
@@ -450,8 +562,16 @@ def _build(reports, warnings, document=True, scan=None):
 
     # results across reports, each once: the same result in two reports of one specimen (a corrected copy) is one
     rows, dupes, seen = [], 0, set()
+    late = _superseded(reports)
+    if late:
+        said = [f"{r['name']} {r['value']} ({late[id(r)]['value']} in the report of {late[id(r)]['reported'][:10]})"
+                for rep in reports for r in rep["results"] if id(r) in late]
+        warnings.append(Check(f"Left out {len(said)} result{'s' if len(said) != 1 else ''} that a later report of the same specimen gives another value: "
+                              + ", ".join(said[:5]) + (f" and {len(said) - 5} more" if len(said) > 5 else "") + "."))
     for rep in reports:
         for r in rep["results"]:
+            if id(r) in late:
+                continue
             ident = (rep["layout"].NAME, r["t"], r["panel"].lower(), r["name"].lower(), r["value"], r["unit"])
             if ident in seen:
                 dupes += 1
@@ -465,8 +585,8 @@ def _build(reports, warnings, document=True, scan=None):
             lo, hi, edge = range_text(r["range"], mark, whole=True)
             # the point's flag by the one rule (common.report_flag, #817): H or L as printed; a printed "A", "Abnormal"
             # or "Critical" by the range, else kept "A"; none printed, the range's. The row keeps the flag as printed
-            rows.append({**r, "rep": rep, "x": x, "lo": lo, "hi": hi, "edge": edge,
-                         "dir": report_flag(r["flag"], x, lo, hi, comparator(r["value"]), edge)})
+            rows.append({**rep["meta"], **r, "rep": rep, "x": x, "lo": lo, "hi": hi, "edge": edge,
+                         "dir": kept_flag(r["flag"], x, lo, hi, comparator(r["value"]), edge)})
     if dupes:
         warnings.append(f"Left out {dupes} result{'s' if dupes != 1 else ''} that appeared twice (same test, time and value).")
     kept = {"value": lambda n: f"{n} value{'s' if n != 1 else ''} couldn't be read as a number, so {'they were' if n != 1 else 'it was'} "
@@ -490,19 +610,26 @@ def _build(reports, warnings, document=True, scan=None):
     groups = collections.OrderedDict()   # (layout, specimen, time, panel) -> rows: one labitem each
     for r in sorted(rows, key=lambda r: (r["t"], r["rep"]["layout"].NAME, (r["panel"] or r["name"]).lower())):
         rep = r["rep"]
-        groups.setdefault((rep["layout"].NAME, rep["meta"]["specimen"], r["t"], r["panel"] or r["name"]), []).append(r)
-    days = collections.OrderedDict()
+        groups.setdefault((rep["layout"].NAME, r["specimen"], r["t"], r["panel"] or r["name"]), []).append(r)
+    days, used, own = collections.OrderedDict(), set(), {(g[0], g[1], g[3].lower()) for g in groups}
     for (lay_name, specimen, t, order), rs in groups.items():
         rep = rs[0]["rep"]
-        lay, meta = rep["layout"], rep["meta"]
-        key = f"{NAME}:{lay_name}:{specimen}|{order.lower()}" if specimen else _hkey(lay_name, t, order)
-        det = {"type": "result", "order": order, "name": order, "collected": _display(t), "provider": meta["provider"] or None,
-               "lab": lay.LABEL, "specimen": meta["specimen"] or None, "status": "Final", "dx": [],
+        lay, provider = rep["layout"], next((r["provider"] for r in rs if r["provider"]), "")
+        # a second report's panel in one PDF keeps the key it had when all were taken for the first's, so a file added before
+        # is found as here; its own specimen's where the first report has that panel too
+        first = rep["meta"]["specimen"]
+        keyed = specimen if (lay_name, first, order.lower()) in own or f"{NAME}:{lay_name}:{first}|{order.lower()}" in used else first
+        key = f"{NAME}:{lay_name}:{keyed}|{order.lower()}" if specimen else _hkey(lay_name, t, order)
+        if key in used:   # one specimen number at two times
+            key = f"{key}|{t}|{order}"
+        used.add(key)
+        det = {"type": "result", "order": order, "name": order, "collected": _display(t), "provider": provider or None,
+               "lab": lay.LABEL, "specimen": specimen or None, "status": next((r["status"] for r in rs if r.get("status") not in (None, "", "Final")), "Final"), "dx": [],
                "rows": [[r["name"], r["value"], r["unit"], r["range"], r["flag"]] for r in rs],
                "report": [], "comments": [], "src": lay.SOURCE}
         if scan is not None:
             det["scan"] = dict(scan)
-        sub = " · ".join(x for x in (lay.LABEL, meta["provider"]) if x)
+        sub = " · ".join(x for x in (lay.LABEL, provider) if x)
         eid = add(t, "labitem", order, sub, det, key=key, abn=sum(1 for r in rs if r["flag"]), hidden=1, src=lay.SOURCE)
         days.setdefault(t[:10], []).append((eid, rs))
     for day, items in days.items():
@@ -519,14 +646,15 @@ def _build(reports, warnings, document=True, scan=None):
     spelling = {}   # a name lab-aliases.json doesn't know, in any letter case, is one series ("LDL" and "Ldl")
     for r in sorted(rows, key=lambda r: (r["t"], r["name"])):
         spelling.setdefault(r["name"].lower(), r["name"])
-    base = {r["name"]: canonical_lab(r["name"]) or spelling[r["name"].lower()] for r in rows}
+    # (a listed lab's name in a urinalysis, or another panel of what isn't blood, is told apart: common.series_name)
+    base = {(r["name"], r["panel"]): series_name(r["name"], None, r["panel"]) if canonical_lab(r["name"]) else spelling[r["name"].lower()] for r in rows}
     units = collections.defaultdict(collections.Counter)
     for r in rows:
         if r["x"] is not None:
-            units[base[r["name"]]][_unit_key(r["unit"])] += 1
+            units[base[(r["name"], r["panel"])]][_unit_key(r["unit"])] += 1
     series = collections.OrderedDict()
     for r in sorted(rows, key=lambda r: (r["t"], r["name"].lower())):
-        b = base[r["name"]]
+        b = base[(r["name"], r["panel"])]
         c = units.get(b)
         main = c.most_common(1)[0][0] if c else _unit_key(r["unit"])
         u = _unit_key(r["unit"])

@@ -49,7 +49,7 @@ WORDS = {   # what's counted there: (one, many), in this order
 EVENTS = {"claim": "claim", "exercise": "workouts", "ecg": "ecgs", "rhythm": "rhythm", "journal": "journal", "mood": "journal", "cycle": "cycle"}
 # every part of the records beside those (importers.OPTIONAL_KEYS): counted as, or None where it's shown or counted elsewhere
 PARTS = {"upcoming": "appointments", "outOfPocket": "payments", "problems": "problems", "clinicWeights": "weights", "familyHistory": "family",
-         "milestones": None, "watch": None}   # (Labs' marked days; _also's watch data)
+         "milestones": None, "watch": None, "imports": None}   # (Labs' marked days; _also's watch data; which import each came from)
 # every table: those with a screen in the app (records in the Timeline, Labs, Medications, Documents, the profile,
 # More itself), …
 ON_SCREEN = frozenset(("profiles", "imports", "import_undos", "events", "series", "results", "documents", "document_text", "doc_links", "doc_catalog", "doc_tags",

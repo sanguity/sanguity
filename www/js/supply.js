@@ -47,8 +47,9 @@ function supplyRowSays(e) {
   if (e.basis === "none") return "not counted: " + supplyLc(e.why_none || "");
   return e.end ? supplyLeft(e) : `about ${supplyAmount(e.left, e.unit)} left, by the doses logged`;
 }
-/* a Current row's words after its last fill: " · about 5 days left"; nothing with no end, turned off or ended */
-const supplyCurrentSays = e => !e || e.off || e.ended || !e.end ? "" : " · " + (e.days_left >= 1 ? `about ${supplyN(e.days_left, "day", "days")} left` : `counted to ${supplyDay(e.end)}`);
+/* a Current row's words after its last fill: " · about 5 days left"; nothing with no end, turned off or ended.
+   One counted from a fill's quantity says so, as the row's "last fill for 30 days" may give another day */
+const supplyCurrentSays = e => !e || e.off || e.ended || !e.end ? "" : " · " + (e.days_left >= 1 ? `about ${supplyN(e.days_left, "day", "days")} left${e.basis === "units" ? ", by the schedule and the doses logged" : ""}` : `counted to ${supplyDay(e.end)}`);
 /* where a count comes from (row: the medication's own numbers, DATA.supply's): its fill and its days' supply, or the
    usual one set; a fill's quantity, or the usual one, by the schedule and the doses logged; the latest count noted */
 function supplyFrom(e, row) {
@@ -88,16 +89,18 @@ function supplyDrawerSays(e, row, words) {
   }
   return out;
 }
-/* (a viewer's) what owners and editors set for it */
-function supplyOwnSays(row) {
+/* Remind me on, as said: in the feed, or, while it waits (server/supply.py _waits), that it's on and why nothing is there */
+const supplyRemindOn = e => e?.waits ? "Remind me on. " + supplyRemindSays(e) : SUPPLY_REMIND_SAID[0];
+/* (a viewer's) what owners and editors set for it; e: its count */
+function supplyOwnSays(row, e) {
   if (!row) return [];
   return [row.usual_days ? `Usual days' supply: ${supplyN(row.usual_days, "day", "days")}.` : "", row.usual_qty ? `Usual quantity: ${row.usual_qty.amount} ${row.usual_qty.unit}.` : "",
     row.lead ? `Said to be running low from ${supplyN(row.lead, "day", "days")} before it ends.` : "",
-    row.remind && !row.off ? SUPPLY_REMIND_SAID[0] : ""].filter(Boolean);   // (not counted: nothing in the feed)
+    row.remind && !row.off ? supplyRemindOn(e) : ""].filter(Boolean);   // (not counted: nothing in the feed)
 }
 /* (refill 6, 7) what Remind me puts in the feed (server/supply.py remind_day, FEED) and the notifications' day
-   (notify.due_refills): nothing once the count has ended (an end before today), its days before the end, or nothing with no end counted */
-const supplyRemindSays = e => e.end && e.days_left < 0 ? "The count has ended, so nothing is in the feed." : e.end ? `An all-day event ${supplyN(e.lead, "day", "days")} before the count ends, in each calendar feed of this profile that shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the morning, a notification too, to each person who turned on Running low for this profile (Settings → You → Notifications).` : "There's no end day counted, so nothing is in the feed.";
+   (notify.due_refills): nothing once the count has ended (an end before today), its days before the end, or nothing with no end counted or while it waits (server/supply.py _waits) */
+const supplyRemindSays = e => e.end && e.days_left < 0 ? "The count has ended, so nothing is in the feed." : e.waits && e.unsure ? "The records say that the strength last filled has stopped, but not whether that was before or after the fill or count this goes by, so nothing is in the feed until they do, or until its schedule is set or turned on." : e.waits ? "One listing of this medication has stopped since the fill or count this goes by, so nothing is in the feed until a later fill or count, or until its schedule is set or turned on." : e.end ? `An all-day event ${supplyN(e.lead, "day", "days")} before the count ends, in each calendar feed of this profile that shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full. On that day, from 9 in the morning, a notification too, to each person who turned on Running low for this profile (Settings → You → Notifications).` : "There's no end day counted, so nothing is in the feed.";
 /* a form's fields as typed, checked for their kind as the server checks it (its bounds stay its own, refused in its
    words) -> {body} or {bad: the field's name, said} */
 const SUPPLY_WHOLE = /^\d{1,6}$/, SUPPLY_NUM = /^\d{1,6}(?:\.\d{1,4})?$/;
@@ -148,7 +151,7 @@ function supplyLoad() {
 async function supplyRead(pid, day, n) {
   let r, j;
   try { r = await api(`profiles/${pid}/medications/supply`); j = await r.json().catch(() => ({})); }
-  catch (err) { return supplyRefused(pid, day, n, "Couldn't reach the server: " + err.message); }
+  catch (err) { return supplyRefused(pid, day, n, noServer()); }
   if (!r.ok) return supplyRefused(pid, day, n, typeof j?.detail === "string" ? j.detail : `Couldn't count the supply (${r.status}).`);
   if (pid !== PROFILE?.id) return;
   if (n <= supplyHeld) { supplyOld = true; return; }   // (a write answered after it was asked: its count is newer; read again)
@@ -277,7 +280,7 @@ function supplyPart(m) {
   const held = {row, off: !!e.off};   // what this section sends from: as drawn, moved on by its own saves (drawerKeep leaves a section alone while another form holds words)
   sect.append(...supplyDrawerSays(e, row, have.words).map((t, i) => el("p", {class: i ? "hint" : "sup-now"}, ...keepDates(t),
     ...(!i && e.low ? [" ", el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"})] : []))));
-  if (!write) sect.append(...supplyOwnSays(row).map(t => el("p", {class: "hint", text: t})));
+  if (!write) sect.append(...supplyOwnSays(row, e).map(t => el("p", {class: "hint", text: t})));
   const counts = (row?.counts || []).map((c, i) => [c, i]).reverse();   // (i: its place, oldest first, as the DELETE names it)
   if (counts.length) sect.append(el("ul", {class: "sup-counts", "aria-label": "Counts noted"}, counts.map(([c, i]) => el("li", {"data-count": i},
     el("span", {}, ...keepDates(supplyCountSays(c))),
@@ -299,7 +302,7 @@ function supplyRemindPart(m, e, held, msg) {
   const hint = el("p", {class: "hint", id: "sup-remind-" + uidNext(), text: supplyRemindSays(e)});
   const b = el("button", {class: "toggle sup-remind needs-server", type: "button", text: SUPPLY_REMIND, "aria-pressed": !!held.row?.remind,
     "aria-describedby": hint.id, onclick: () => { const on = !held.row?.remind;
-      supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), remind: on, was: held.row ? held.row.rev : ""}, msg, SUPPLY_REMIND_SAID[on ? 0 : 1], held)
+      supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), remind: on, was: held.row ? held.row.rev : ""}, msg, on ? supplyRemindOn(e) : SUPPLY_REMIND_SAID[1], held)
         .then(j => { if (j) b.setAttribute("aria-pressed", String(!!held.row?.remind)); }); }});
   const feeds = ME?.calendar_feeds || 0;
   return [el("div", {class: "btns"}, b), hint, ...(feeds ? [] : [el("p", {class: "hint"}, "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under ",
@@ -364,7 +367,7 @@ async function supplySend(m, how, body, msg, said, held = null) {
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${pid}/medications/supply${how.path || ""}`, {method: how.method, body: JSON.stringify({med: m.key, ...body})}); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return null; }
   free();
   if (!r.ok) {
     const s = typeof j?.detail === "string" ? j.detail : `Couldn't save the supply (${r.status}).`;
@@ -400,7 +403,7 @@ async function supplyRemove(m, row, c, i, msg, held = null) {
 async function supplyUndo(pid, key, c) {
   let r, j;
   try { r = await api(`profiles/${pid}/medications/supply/counts`, {method: "POST", body: JSON.stringify({med: key, day: c.day, amount: c.amount, unit: c.unit})}); j = await r.json().catch(() => ({})); }
-  catch (err) { toast("Couldn't reach the server: " + err.message); return false; }
+  catch (err) { toast(noServer()); return false; }
   if (!r.ok) { toast(typeof j?.detail === "string" ? j.detail : `Couldn't note the count again (${r.status}).`); return false; }
   supplyPut(pid, key, j);
   const m = medShown();

@@ -33,7 +33,9 @@ What an export changes is told by the rows export.restore writes, in a transacti
 second reading of its rules, which could say something else than what's then saved. The file's records are stored in it as
 well, and all the app's pages built of them once: a file they can't be built of is refused there (phone_try.py).
 
-What changes a medication already here is said first, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
+Whose records the files say they hold, where they do, is the first of the notes, open unless it's the profile's own person (_whose).
+
+What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
 schedule lines, and what the file's records make of it. Doses later than now are left out, and said to be.
 
 A result dated after today is said to be ("ahead"), after those that aren't, and "to" leaves it out. Days are the
@@ -43,8 +45,8 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, med_reminders, medications, phone, phone_meds, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
-from .importers import _payments, common, csv_labs
+               jobs, keydocs, labmap, med_reminders, medications, phone, phone_meds, phone_move, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
+from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
 LINE, NOTE = 120, 400   # a name's or an option's characters at most, a note's
@@ -149,7 +151,7 @@ _WHOLE = [(re.compile(p, re.S), w) for p, w in (
     (r"^Sanguity didn't recognise these files\..*", NOT_KNOWN),
     (r"^" + re.escape(jobs.INTERRUPTED), "This was stopped before it finished, and nothing was saved. Add the files again."),
     (r"^" + re.escape(jobs.NOTHING), EMPTY), (r"^" + re.escape(jobs.NOTHING_NEW), ALL_HERE), (r"^" + re.escape(jobs.ALL_HERE), ALL_HERE),
-    (r"^The .*?importer returned records Sanguity can't load: ?.*?(?= Nothing was saved\.|$)", "These files couldn't be read as health records."),
+    (r"^The .*?importer returned records Sanguity can't load: ?.*$", phone_try.CANT),
     (r"^Without the duplicates, the .* records couldn't be loaded: .*?(?= Nothing was saved\.|$)", "What's new in these files couldn't be put together on its own."),
     (r"^There's no importer called .*?(?= Nothing was saved\.|$)", "Sanguity can't read this kind of file."),
     (r"^There isn't room to read this upload: .*", "There isn't enough free space on this phone to read these files. Nothing was saved."),
@@ -188,6 +190,7 @@ _PARTS = [(re.compile(p), w) for p, w in (
     (r"outside the upload's folder", "outside the folder it came in"),
     (r"\b([Nn])o such upload\b", r"\1o such files"), (r"\bNothing was uploaded\b", "Nothing was added"), (r"can be uploaded\b", "can be added"),
     (r"\bThis upload (isn't|is|was)\b", lambda m: "These files " + {"isn't": "aren't", "is": "are", "was": "were"}[m[1]]),
+    (r"\bThis upload says its\b", "These files say their"), (r"\bThis upload holds\b", "These files hold"), (r"\bThis upload gives\b", "These files give"),
     (r"finish the upload again", "add the files again"),
     (r"\b(?:the|this|an) upload\b", "these files"), (r"(?<![\w./\\-])Upload(?![\w/\\-]|\.\w)", "Add"), (r"(?<![\w./\\-])upload(?![\w/\\-]|\.\w)", "add"),
     (r"until an admin checks it", "until it's checked"),
@@ -297,14 +300,14 @@ def _day(t, zone):
     return d.isoformat() if d else None
 
 
-def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=()):
+def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=(), fill=None):
     """What the review shows of a read that its summary hasn't: {"rows": {group: [[what, value, time, its place in labs]]}, the
     latest ROWS of those before today, about today and after, so which is the latest is said right whenever it's asked;
     "vitals": how many of the results are vital signs; "weights", "other": beyond's; "shown_as": [[kind, the one the
     records show it as, n]]; "possible": how many results may be another source's; "from", "to": the first and the last
     day in the file, none after today; "chosen": _as_chosen's; "back", "meds", "until": what an export puts back, _put_back's}. name: the
-    importer's; data: the records read, their names as matched; dups: preview.find's; watch: the wearable's data that's new; own, names: jobs._report's.
-    Raises jobs.Failed for a file that holds something the app can't show."""
+    importer's; data: the records read, their names as matched; dups: preview.find's; watch: the wearable's data that's new; own, names: jobs._report's; fill:
+    phone_move.Move's, of the settings that come with it. Raises jobs.Failed for a file that holds something the app can't show."""
     today = clock.today()
     now, soon = today.isoformat(), (today + timedelta(days=1)).isoformat()
     lots, times, vitals, kilos = collections.defaultdict(lambda: ([], [], [])), set(), 0, _owners(db, pid, "units").get("weight") == "kg"
@@ -378,7 +381,7 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
     return {"rows": {g: [[line(what), said(v), t[:40], i] for n, lot in enumerate(ls) for t, _, what, v, i in first(g, lot, n > 0)] for g, ls in lots.items()},
             "vitals": vitals, **beyond(data, dups), "shown_as": [[*k, n] for k, n in shown_as.items()], "possible": possible,
             "from": min(days, default=None), "to": max(days, default=None), "chosen": _as_chosen(db, pid, name, data, dups),
-            **_put_back(db, pid, name, data, dups, own, names)}
+            **_put_back(db, pid, name, data, dups, own, names, fill)}
 
 
 def _weight(pounds, kilos):
@@ -395,7 +398,8 @@ class _Records:
     def __init__(self, db, pid, data, shown):
         self.zone = zone_of(db, pid)
         self.here = records.assemble(db, pid, raw=True) or {}   # by their keys as imported
-        self.mine = _medications(shown)
+        self.day = settings_today(db, pid)
+        self.mine = _medications(shown, self.day)
         self.seen = {e["id"]: e for e in shown.get("events") or []}
         self.as_, self.then = {}, {}
         self.new = data
@@ -474,7 +478,7 @@ class _Records:
         have another name by then, which is what the file's own parts may have it under."""
         def ids(data):   # {a medication's key: the records it's made of}
             return {m["key"]: [*(i for s in m["spans"] for i in s["ids"]), *(f["id"] for f in m["fills"])] for m in medications.history(data)}
-        was, self.then = {i: key for key, of in ids(shown).items() for i in of}, _medications(after)
+        was, self.then = {i: key for key, of in ids(shown).items() for i in of}, _medications(after, self.day)
         for key, of in ids(after).items():
             if key not in self.mine and (here := next((was[i] for i in of if was.get(i) in self.mine), None)):
                 self.as_[key] = here
@@ -540,11 +544,11 @@ _ADDED = ("journal", "photos", "doses", "reminders", "ownMeds", "costPlans", "co
 _REFUSALS = (insurance.InsuranceError, costplan.PlanError, appeals.AppealError, doccat.CatalogError)
 
 
-def _put_back(db, pid, name, data, dups, own, names):
+def _put_back(db, pid, name, data, dups, own, names, fill=None):
     """{"back": what an export puts back (None: nothing), found by export.restore itself, undone after (export.tried): {"fix":
     {"said": [the first CORRECTIONS changes in words, those to records already here first], "more", "more_here"}, "adds":
     {_ADDED's: n}, "of": {_KEPT_BY's: the names of the medications not here that some of those are for}, "left": what it can't, "here": how many are here as they are}; "meds": what changes about the medications
-    here, in words, each of it; "until": the time doses are put back until; "cant": why none of the file can be saved, or
+    here, in words, each of it; "until": the time doses are put back until; "logged": how many typed doses it adds, those of its day that can stand for a time of the schedule, and those it has for a time hours ahead (med_log.beside); "cant": why none of the file can be saved, or
     None}. own: jobs._own_shown's; names: the files read. Raises jobs.Failed for what can't be shown (phone_try.py), and never
     a ValueError: jobs._explain would show its text."""
     groups, unread = own or (None, False)
@@ -552,21 +556,21 @@ def _put_back(db, pid, name, data, dups, own, names):
         if own or export.brings(data) else None
     owner = _owner(db, pid)
     uid = owner["id"] if owner else phone.person_id(db)
-    out = {"back": back, "meds": [], "until": f"{settings.local_now(db, uid):%Y-%m-%dT%H:%M}", "cant": None}
+    out = {"back": back, "meds": [], "until": f"{settings.local_now(db, uid):%Y-%m-%dT%H:%M}", "logged": [0, 0, 0], "cant": None}
     whole = groups or export.brings(data)
-    if not whole and not (preview.adds_anything(preview.trim(data, dups)) or preview.changes(dups) or preview.updates(dups)):
+    if not whole and not fill and not (preview.adds_anything(preview.trim(data, dups)) or preview.changes(dups) or preview.updates(dups)):
         return out
     try:
         with phone_try.aside(db) as db:
             shown = json.loads(records.served(db, pid) or b"{}")   # (kept with the records)
             if whole:
-                return _found(db, pid, uid, name, data, dups, groups, names, out, shown)
+                return _found(db, pid, uid, name, data, dups, groups, names, out, shown, fill)
             rang = _reminding(db, pid, shown, out["until"][:10])
             with export.undone(db):
-                after = phone_try.tried(db, pid, uid, name, data, dups)
+                after = phone_try.tried(db, pid, uid, name, data, dups, fill)
                 left = _reminding(db, pid, shown, out["until"][:10])
                 again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10]))
-            return _with_meds(out, _Meds(), shown, after, left, again)
+            return _with_meds(out, _Meds(), shown, after, left, again, settings_today(db, pid))
     except _REFUSALS as e:
         return {**out, "cant": line(str(e), 1000)}
     except phone_try.Unshown:
@@ -591,13 +595,13 @@ def _again(was, now):
     return {k for k, on in now.items() if on and was.get(k)}
 
 
-def _with_meds(out, meds, shown, after, left, again):
-    meds.compare(_medications(shown), _medications(after or shown), left, again)
+def _with_meds(out, meds, shown, after, left, again, day):
+    meds.compare(_medications(shown, day), _medications(after or shown, day), left, again)
     said = meds.told()
     return {**out, "cant": TOO_MANY_MEDS} if len(said) + sum(map(len, ((out["back"] or {}).get("of") or {}).values())) > MEDS else {**out, "meds": said}
 
 
-def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
+def _found(db, pid, uid, name, data, dups, groups, names, out, shown, fill=None):
     """_put_back's. Only what's gone after it's tried is fetched then, and it's all put in words once it's undone: where the
     database is the app's own (phone_try.aside), nothing else can write meanwhile."""
     rec, had = _Records(db, pid, data, shown), []
@@ -613,7 +617,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
         every = edits._rows(db, pid) if rows["edits"] else []
         shown_as = labmap.refiled_as(db, pid)
         bare = bare_preps(db, pid, preps)
-        after = phone_try.tried(db, pid, uid, name, data, dups)
+        after = phone_try.tried(db, pid, uid, name, data, dups, fill)
         kept_for = _reminding(db, pid, shown, out["until"][:10], last["med_reminders"])
         again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10], last["med_reminders"]))
     lines = _Lines()
@@ -621,15 +625,16 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
         lines.meds.add(words)
     rec.meet(shown, after or {})
     kept, of = lines.meds.kept(rec, rows, out["until"])
-    _changes(lines, rec, data, rows, *([_hits(_corrected(every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
+    _changes(lines, rec, data, rows, *([_hits(_corrected(db, pid, every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
     _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
     mine = {t: sum(bool(_open_row(r["body"]).get("own")) for r in rows[t]) for t in ("med_entries", "family_entries")}
     n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had), "prepBare": bare}
+    out["logged"] = [n["doses"], sum(_open_row(r["body"])["t"][:10] == out["until"][:10] for r in rows["med_doses"]) - n["dosesBeside"], n["dosesFar"]]
     n.update(doses=n["doses"] - kept["med_doses"], reminders=n["reminders"] - kept["med_reminders"])   # (those said each)
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["back"]["left"])}}
-    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for, again)
+    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for, again, rec.day)
 
 
 def last_prep(db):
@@ -666,14 +671,15 @@ class _Lines:
 
 # ---------------------------------------------------------------- what changes about the medications here
 
-def _medications(data):
-    """{key: {"name", "now": whether it's taken now, "dose": how its latest listing says to take it, "hidden"}} of the
-    medications in the records as they're seen, those hidden by hand too."""
+def _medications(data, day):
+    """{key: {"name", "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "also": and each
+    listed together with it (medications.each_directions), "hidden"}} of the medications in the records as they're seen, those hidden by hand too."""
     out = {}
     for m in data.get("medications") or []:
-        span = (m.get("spans") or [{}])[-1]
-        out[m["key"]] = {"name": m.get("name"), "now": bool(span.get("open")), "dose": span.get("dose") or "", "hidden": False}
-    return {**{m["key"]: {"name": m.get("name"), "now": False, "dose": "", "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
+        spans = m.get("spans") or []
+        dose, *also = medications.each_directions(spans, day) if spans else [""]
+        out[m["key"]] = {"name": m.get("name"), "now": medications.current(m, day), "dose": dose, "also": also, "hidden": False}
+    return {**{m["key"]: {"name": m.get("name"), "now": False, "dose": "", "also": [], "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
 
 
 class _Meds:
@@ -739,13 +745,15 @@ class _Meds:
                 continue
             if m["hidden"] != x["hidden"] and key not in again:
                 self.add(f"{name}, which you hid, will be listed in your medications again")
+            also = x.get("also") or []
             be = "will be" if x["now"] else "won't be"
             for field, words in (("now", f"{name} {be} among the medications you take now"),
                                  ("name", f"{name} will be called {quoted(x['name'])}"),
-                                 ("dose", f"{name} will say to take it so: {quoted(x['dose'])}" if x["dose"] else f"{name} won't say how it's taken any more")):
+                                 ("dose", f"{name} will say to take it so: {'; also listed: '.join(map(quoted, [x['dose'], *also]))}" if x["dose"] else f"{name} won't say how it's taken any more")):
                 # said by the person's own change (_MED) where that's what it comes to, but for whether it's taken now, which the
                 # file's records decide with it
-                if m[field] != x[field] and (field == "now" or told.get(field) != x[field]) and not m["hidden"]:
+                other = field == "dose" and also != (m.get("also") or [])
+                if (m[field] != x[field] or other) and (field == "now" or told.get(field) != x[field] or other and also) and not m["hidden"]:
                     self.add(words)
 
     def told(self):
@@ -790,12 +798,12 @@ def _brought(data, dups, source=None):
             "details": data.get("details"), "imports": {"new": source or {"origin": "upload", "format": "sanguity"}}}
 
 
-def _corrected(rows, data):
+def _corrected(db, pid, rows, data):
     """({id: its kind before} of data's events, data with the corrections rows (edits._rows') applied to them: edits.apply). Copies."""
     events = [dict(e) for e in data.get("events") or []]
     details = {i: dict(d) if isinstance(d, dict) else d for i, d in (data.get("details") or {}).items()}
     encounters.tidy(events, details)
-    return {e["id"]: e.get("k") for e in events}, edits.apply(None, None, {"events": events, "details": details, "imports": data.get("imports")}, rows)
+    return {e["id"]: e.get("k") for e in events}, edits.apply(db, pid, {"events": events, "details": details, "imports": data.get("imports")}, rows)
 
 
 def _hits(data):
@@ -813,7 +821,7 @@ def _as_chosen(db, pid, name, data, dups):
     if any(r["action"] == "merge" for r in rows):   # with a record here, it may be
         new = _beside(records.assemble(db, pid, raw=True) or {}, new)
     mine = {e["id"] for e in new["events"] if e["imp"] == "new"}
-    was, out = _corrected(rows, new)
+    was, out = _corrected(db, pid, rows, new)
     left = [e for e in out["events"] if e["id"] in mine]
     into = {x["other_id"]: x["ids"][0] for x in out["edits"] if x["action"] == "merge" and x["found"]}
     n = collections.Counter((was[i], JOINED if i in into else None) for i in mine - {e["id"] for e in left})
@@ -856,8 +864,8 @@ def _said_as_chosen(chosen, counts):
 
 def brings(phone_):
     """Whether an export's own parts (prepared's) change or add anything, or say why they can't."""
-    back = phone_["back"] or {}
-    return bool(phone_["meds"] or phone_["cant"] or back and (back["adds"] or back["fix"]["said"]))
+    back, about = phone_["back"] or {}, phone_.get("about") or {}
+    return bool(phone_move.adds(about) or phone_["meds"] or phone_["cant"] or back and (back["adds"] or back["fix"]["said"]))
 
 
 def _open_row(sealed):
@@ -1026,7 +1034,8 @@ def _asks(summary, mod):
         return _column_asks(summary["columns"], bool(summary.get("match_again"))), True
     if summary.get("choices") and (not summary.get("choice") or getattr(mod, "ALL_FIRST", False) and not summary.get("by_hand")):
         return _payment_asks(summary, mod), True
-    return _unit_asks(summary.get("units")) + _name_asks(summary.get("labs")) + (_payment_asks(summary, mod) if summary.get("choices") else []) \
+    born = phone_move.born_ask((summary.get("phone") or {}).get("about") or {})
+    return ([born] if born else []) + _unit_asks(summary.get("units")) + _name_asks(summary.get("labs")) + (_payment_asks(summary, mod) if summary.get("choices") else []) \
         + _sign_asks(summary.get("signs")) + _again_ask(summary), False
 
 
@@ -1301,11 +1310,14 @@ def _worded(db, pid, r, summary, job):
         n = shown or s["later"]
         out["headline"] = _n(n, "record", "records") + " added" if n else "Your records are updated"
         return {**out, "import": r["import_id"], "stays": phone_undo.left(db, pid, r["import_id"]), "later": _later(counts, job.get("restored") or {}),
-                "notes": _capped(_said_after(job), _said_by_import(job, names))}, [], False
+                "notes": _capped(_said_after(job, summary.get("about") or []), _said_by_import(job, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))
+    if asks and asks[0]["kind"] == "born" and asks[0]["ask"]["picked"] in (None, "other"):   # whose it is comes before all else of it
+        del asks[1:]
     todo, again = _open(asks), first or any(_changed(asks, k) for k in ("pay", "sign", "columns"))
     out["asks"], unseen = _shown_asks(asks)
+    whose = _whose(phone_, any(q["kind"] == "born" for q in asks))
     if first:
         n = len([q for q in asks if q["ask"]["must"]])
         twice = _twice(asks)
@@ -1315,22 +1327,24 @@ def _worded(db, pid, r, summary, job):
                    else "One question first" if n == 1 else f"{n:,} questions first",
                    can_add=not (todo or twice or none), said=TWICE if twice else NONE_TO_CHOOSE[1] if none else None,
                    button=None if none else "Read the spreadsheet" if kind == "columns" else "Read the payments",
-                   notes=_capped(unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(job), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(job), _said_by_import(job, names)))
         return out, asks, True
     if again:   # (what's to be read by other answers isn't known yet)
         out.update(headline="Read again with your changes", button="Pick the columns" if _changed(asks, "columns") else "Read the payments", can_add=not todo,
-                   notes=_capped(unseen + _set_aside(job), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen + _set_aside(job), _said_by_import(job, names)))
         return out, asks, True
     fix, adds, meds = back.get("fix") or {}, back.get("adds") or {}, phone_.get("meds") or []
-    changes = bool(fix.get("said") or meds)
+    changes, about = bool(fix.get("said") or meds), phone_.get("about") or {}
+    born = next((q["ask"]["picked"] for q in asks if q["kind"] == "born"), None)
+    more, about = phone_move.adds(about), phone_move.answered(about, born)
     out.update({"from": phone_.get("from"), "to": phone_.get("to")}, later=_later(counts, adds),
-               groups=_groups(db, pid, counts, phone_, _names_as_saved(asks, summary.get("units"))),
+               groups=([phone_move.group(db, pid, about)] if about.get("rows") else []) + _groups(db, pid, counts, phone_, _names_as_saved(asks, summary.get("units"))),
                already=f"{s['skipped']:,} {'is' if s['skipped'] == 1 else 'are'} here already and won't be added again" if s["skipped"] else None)
     fresh = max(0, shown - s["same"] - s["copies"]) if shown else s["later"]   # (of what the button counts)
     updated = s["updates"] + s["changed"]
     out["headline"] = (_n(fresh, "new record", "new records") if fresh else f"{_n(s['same'], 'result', 'results')} that may be here already" if s["same"]
                        else f"{_n(updated, 'record', 'records')} to update" if updated else f"{_n(s['copies'], 'result', 'results')} here already, with more said of {'it' if s['copies'] == 1 else 'them'}" if s["copies"]
-                       else "Changes to your records" if changes else "More from your export" if adds else "Nothing new")
+                       else "Changes to your records" if changes else "More from your export" if adds or about.get("rows") or about.get("doses") or more and born != "keep" else "Nothing new")
     adds = shown or s["later"]
     button = (f"Add {_n(adds, 'record', 'records')}" if adds else f"Update {_n(updated, 'record', 'records')}" if updated
               else "Make these changes" if changes else "Add these")
@@ -1338,15 +1352,19 @@ def _worded(db, pid, r, summary, job):
     if fix.get("more"):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
-    out["notes"] = _capped([(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + _set_aside(job), _said_by_import(job, names))
+    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + (phone_move.notes(about) if about else []) + _said_of_today(phone_, about, settings_today(db, pid)) + _set_aside(job), _said_by_import(job, names))
     if phone_.get("cant"):
         return {**out, "said": line(plain(phone_["cant"]), 1000)}, asks, False
     if state == "review" and not job["new"]:
         if summary.get("choices"):
             return {**out, "headline": "Nothing new", "said": "None of the payments you chose are new."}, asks, False
         return {**out, "state": "nothing", "headline": "Nothing new", "said": ALL_HERE if s["here"] or back.get("here") else EMPTY, "groups": [], "asks": []}, [], False
+    if born == "keep" and more and out["headline"] == "Nothing new" and not (out["groups"] or out["later"]):   # (all it had was another birth date, or what goes with that)
+        return {**out, "said": phone_move.NOTHING}, asks, False
     checked = not (getattr(mod, "READS_SCAN", False) and jobs._undecided(summary.get("scan")))
     out.update(button=button, can_add=not todo and checked, said=None if checked else plain(jobs.SCAN_UNDECIDED))
+    if any(q["kind"] == "born" and q["ask"]["picked"] == "other" for q in asks):
+        out.update(can_add=False, said=phone_move.NOT_THEIRS)
     return (out if state == "review" else {**out, "button": None, "can_add": False}), asks, False
 
 
@@ -1430,21 +1448,38 @@ def _said_of_export(back):
     return out
 
 
-def _listed(words, names):
-    """words and every one of names, in as many notes as they need."""
+def _said_of_today(phone_, about, today):
+    """[(open, words)] of the logged doses of an export that are of today (ISO). Typed and a watch's: one can stand for a dose of the
+    schedule, whose reminder then doesn't come. Typed for a time hours ahead: it never does. Those counted on an earlier day are of
+    today no more."""
+    (n, typed, far), (day, sent) = phone_.get("logged") or (0, 0, 0), about.get("today") or (None, 0)
+    if str(phone_.get("until"))[:10] != today:
+        typed = far = 0
+    k = typed + (sent if day == today else 0)
+    one = n + (about.get("doses") or 0) == 1
+    out = [(True, f"{'The logged dose this export adds is' if one else f'{k:,} of the logged doses this export adds ' + ('is' if k == 1 else 'are')} from today, "
+                  "so a reminder of today may not come.")] if k else []
+    if far:
+        out.append((True, f"{_n(far, *BRINGS['doses'][:2])} in this export {'is for a time' if far == 1 else 'are for times'} more than two hours ahead. "
+                          f"{'Its reminder still comes' if far == 1 else 'Their reminders still come'}, so look at today's doses after adding."))
+    return out
+
+
+def _listed(words, names, end="."):
+    """words, every one of names and end, in as many notes as they need."""
     out, some = [], []
     for name in names:
-        if some and len(words + _and([*some, name])) > NOTE - 2:
-            out.append(f"{words}{_and(some)}.")
+        if some and len(words + _and([*some, name]) + end) > NOTE - 1:
+            out.append(f"{words}{_and(some)}{end}")
             some = []
         some.append(name)
-    return [*out, f"{words}{_and(some)}."] if some else out
+    return [*out, f"{words}{_and(some)}{end}"] if some else out
 
 
-def _said_after(job):
-    """[(open, words)] of what an export did once it's added (jobs._save)."""
+def _said_after(job, about=()):
+    """[(open, words)] of what an export did once it's added (jobs._save). about: phone_move.Move's said."""
     out, back = [], job.get("restored") or {}
-    if said := [_n(back[k], *w[:2]) for k, w in {"corrections": ("change", "changes", True), **BRINGS}.items() if w[2] and back.get(k)]:
+    if said := [*about] + [_n(back[k], *w[:2]) for k, w in {"corrections": ("change", "changes", True), **BRINGS}.items() if w[2] and back.get(k)]:
         out.append((True, f"Also from this export: {_and(said)}."))
     if job.get("prepOwnNote"):
         out.append((True, plain(job["prepOwnNote"])))
@@ -1459,6 +1494,26 @@ def _said_after(job):
 
 
 _LEFT_OUT = re.compile(r"\b(?:left out|skipped|(?:weren't|wasn't) read|dated after today)\b", re.I)   # import-jobs.js SAYS_LEFT_OUT, and a date to look at
+
+
+def in_quotes(people, called):
+    """(people, called) of _people.said's, each name there is in quotes."""
+    name = lambda n: quoted(n, _people.NAME_MAX) if n else ""   # noqa: E731
+    return [{**p, "name": name(p["name"])} for p in people], name(called)
+
+
+def _whose(phone_, asked=False):
+    """[(open, words)]: whose records the files say they hold, where they say (_people.said), as the page has it over what's new:
+    open, to be seen before adding, where that's another than the profile's own person or can't be told. Several notes where it's
+    long, so nothing of it is cut off. asked: a question gives the two birth dates (phone_move.born_ask), so no note does."""
+    out, whose = [], phone_.get("whose") or {}
+    text = [x for x in whose.get("text") or [] if not (asked and x.startswith("This profile's birth date is another"))]
+    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in text)):
+        if out and len(out[-1]) + 1 + len(part) <= NOTE:
+            out[-1] += " " + part
+        elif part:
+            out.append(part)
+    return [(not whose.get("sure"), x) for x in out]
 
 
 def _said_by_import(job, names=()):

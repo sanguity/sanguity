@@ -31,6 +31,7 @@ order. Fictional data only.
 """
 import datetime
 import random
+import re   # (owner OK 2026-12-24)
 
 UNITS = {"Potassium": "mmol/L", "Sodium": "mmol/L", "Folate": "ng/mL", "Magnesium": "mg/dL", "Hemoglobin": "g/dL",
          "Amylase": "U/L", "Lipase": "U/L", "Chloride, Blood": "mmol/L", "Creatinine": "mg/dL"}
@@ -298,14 +299,16 @@ def listed(flag, given, unit):
     return (MARK[flag] + " " if flag else "") + f"{given} {unit}"
 
 
-def panel(judged):
+def panel(judged, unplaced=0):   # (owner OK 2026-12-24)
     """The lab panel's "Inside own range", its row of those flagged by mark and "No range on the report" (by their keys,
     in, out and norange) for results judged so ([flag, low, high, ...] each): inside its range, one with a range and no ▲
-    or ▼ (a ◆ is placed by its range where it can be: inside it); a flagged result with no range has none."""
+    or ▼ (a ◆ is placed by its range where it can be: inside it); a flagged result with no range has none. unplaced of them, bounds
+    that may be in or out of their range (in_or_out), are counted apart (owner OK 2026-12-24)."""
     ranged = [lo is not None or hi is not None for _, lo, hi, *_ in judged]
-    inside = sum(1 for (f, *_), r in zip(judged, ranged) if r and f not in ("H", "L"))
+    inside = sum(1 for (f, *_), r in zip(judged, ranged) if r and f not in ("H", "L")) - unplaced   # (owner OK 2026-12-24)
+    placed = sum(ranged) - unplaced   # (owner OK 2026-12-24)
     out = [f"{MARK[k]} {n} {w}" for k, w in (("H", "above"), ("L", "below"), ("A", "flagged")) for n in [sum(1 for f, *_ in judged if f == k)] if n]
-    want = {"in": f"{inside} of {sum(ranged)} ({int(inside / sum(ranged) * 100 + .5)}%)" if any(ranged) else "None has a range"}
+    want = {"in": f"{inside} of {placed} ({int(inside / placed * 100 + .5)}%)" + (f"; {unplaced} may be in or out of {'its' if unplaced == 1 else 'their'} range" if unplaced else "") if any(ranged) else "None has a range"}   # (owner OK 2026-12-24)
     if any(ranged) or out:
         want["out"] = " · ".join(out) or "None"
     if not all(ranged):
@@ -554,6 +557,36 @@ def records(today=None):
     return {"built": day(0, today)[:10], "source": "fictional", "events": events, "details": details, "costs": [], "upcoming": [], "labs": labs}
 
 
+# (owner OK 2026-12-24) two notes the pages add to a result, worked out here from the results themselves: "critical on its
+# report" beside one whose flag as stored says critical (Calcium's "HH", "LL" and "AA"; ALT's "Critical" and "AA",
+# which its spreadsheet's importer keeps as "AA"), and in a lab day's sentence how many are given as a
+# bound that may be in or out of their range
+CRITICAL_NOTE = "critical on its report"   # (owner OK 2026-12-24)
+
+
+def critical(today=None):   # (owner OK 2026-12-24)
+    """{lab: whether each of its results is flagged critical, by its flag as stored} (records())."""
+    return {s["name"]: [bool(re.fullmatch(r"HH|LL|AA|(critical|panic)( .+)?", p[4], re.I)) for p in s["pts"]] for s in records(today)["labs"]}   # (owner OK 2026-12-24)
+
+
+def in_or_out(given, flag, lo, hi, edge=""):   # (owner OK 2026-12-24)
+    """Whether a result given as a bound ("<110") and not flagged may be inside its range or outside it: of the values
+    it may be (none under 0), tried at, just under and just over each number in it, some are inside and some aren't."""
+    m = re.fullmatch(r"([<>]=?)(\d+(?:\.\d+)?)", given)   # (owner OK 2026-12-24)
+    if not m or flag or lo is None and hi is None:   # (owner OK 2026-12-24)
+        return False   # (owner OK 2026-12-24)
+    at = float(m[2])   # (owner OK 2026-12-24)
+    may = {"<": lambda x: x < at, "<=": lambda x: x <= at, ">": lambda x: x > at, ">=": lambda x: x >= at}[m[1]]   # (owner OK 2026-12-24)
+    inside = lambda x: (lo is None or (x > lo if ">" in edge else x >= lo)) and (hi is None or (x < hi if "<" in edge else x <= hi))   # (owner OK 2026-12-24)
+    tried = [x + d for x in (0, at, lo, hi) if x is not None for d in (-.001, 0, .001)]   # (owner OK 2026-12-24)
+    return len({inside(x) for x in tried if x >= 0 and may(x)}) == 2   # (owner OK 2026-12-24)
+
+
+def day_in_or_out(d):   # (owner OK 2026-12-24)
+    """How many of a draw day's results may be in or out of their range (in_or_out, as JUDGED)."""
+    return sum(in_or_out(CASES[n][i][5], *JUDGED[n][i][:3], edges(n)[i]) for n, i in day_results(d))   # (owner OK 2026-12-24)
+
+
 def share_judged(lab):
     """What a share link says of each result (its report's range and flag only: it never sends a range from Settings)."""
     return [[f, lo, hi, R] if src == R else ["", None, None, R] for f, lo, hi, src in JUDGED[lab]]
@@ -764,7 +797,7 @@ def copies(imp, today=None, cases=None):
 # High, its change from the result before it, never "no change" from its own copy) and its list of what's outside its
 # range; Labs' chart (one mark at that time, a ▲, never under a dot) and its table (one row); the heatmap (one cell,
 # counted once); and the drawer (each import's lab day flags its row). LATEST: as COPIES; LATEST_JUDGED each result's
-# [flag, low, high] on Labs; LATEST_TILES the tile's [flag, value, change as a signed figure, and in words for a screen reader (#1316)]; LATEST_OUT the Overview's list's [value
+# [flag, low, high] on Labs; LATEST_TILES the tile's [flag, value, change, and as a screen reader hears it (#1316)]; LATEST_OUT the Overview's list's [value
 # with its flag, range]; LATEST_DAYS each import's lab day of the latest, (import, days back): its rows' labs and flags
 LATEST = {
     ("Potassium", "mmol/L"): {1: [(200 - 10 * i, v, 3.5, 5.1, "", f"{v:.1f}") for i in range(19) for v in [round(3.8 + i % 5 * .2, 1)]]
@@ -775,7 +808,7 @@ LATEST = {
 }
 LATEST_LABS = [n for n, _ in LATEST]
 LATEST_JUDGED = {"Potassium": [["", 3.5, 5.1]] * 19 + [["H", 3.5, 5.1]], "Sodium": [["", 135, 145]] * 19 + [["H", 135, 145]]}
-LATEST_TILES = {"Potassium": ["▲ High", "5.2", "+0.8", "↑ 0.8"], "Sodium": ["▲ High", "150", "+9", "↑ 9"]}
+LATEST_TILES = {"Potassium": ["▲ High", "5.2", "↑ 0.8", "↑ 0.8"], "Sodium": ["▲ High", "150", "↑ 9", "↑ 9"]}   # (owner OK 2026-12-24)
 LATEST_OUT = {"Potassium": ["5.2 mmol/L ▲ High", "ref 3.5–5.1"], "Sodium": ["150 mmol/L ▲ High", "ref 135–145"]}
 LATEST_DAYS = {(1, 2): [("Potassium", "H"), ("Sodium", "H")], (2, 2): [("Potassium", "H"), ("Sodium", "H")]}
 
@@ -965,6 +998,9 @@ RESENT_RANGES = RESENT_RANGES[:3] + ["<20"] + RESENT_RANGES[3:]
 RESENT_LABS = ["ALT", "CRP"] + RESENT_LABS[1:]
 RESENT_TRENDS = {("ALT", "U/L"): RESENT_TRENDS[("ALT", "U/L")], ("CRP", "mg/L"): [None, [">10", None], "< 20"],
                  **{k: v for k, v in RESENT_TRENDS.items() if k[0] != "ALT"}}
+# (owner OK 2026-12-24) each lab day's results that may be in or out of their range (in_or_out), as sent again
+RESENT_IN_OR_OUT = {k: sum(in_or_out(str(RESENT[n][2]), f, *RESENT[n][3][1][1:3], "<" if re.match("<(?!=)", RESENT[n][3][1][0] or "") else "") for n, f in rows)   # (owner OK 2026-12-24)
+                    for k, rows in RESENT_DAYS.items()}   # (owner OK 2026-12-24)
 
 
 def resent(k, today=None):

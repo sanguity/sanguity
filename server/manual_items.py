@@ -24,7 +24,8 @@ drawer, Trends, Health and Costs show them as they show imported records. Every 
                                                            care category given or worked out by _claims.care_category;
                                                            ded, the part of what you owe toward the deductible
                                                            (#1163), is the row's "ded" (costplan.py)
-  payment    DATE PAYEE AMOUNT group account memo hsa      an entry of outOfPocket.payments; hsa "HSA" or "FSA" tags it
+  payment    DATE PAYEE AMOUNT group account memo hsa      an entry of outOfPocket.payments, a refund a negative amount
+                                                           ("-15", "(15)"), as a payments file's; hsa "HSA" or "FSA" tags it
              upload file                                   (oop.py, #55); with a receipt (upload and file, as a
                                                            document's), also a "document" event "Receipt: <payee>"
                                                            opening it, which the payment names by key ("receipt")
@@ -257,16 +258,18 @@ class Reader:
             return self.bad(f, f"has a {what or CAPTION.get(f, f)} that isn't a number ({s})")
         return x
 
-    def money(self, f):
+    def money(self, f, refund=False):   # refund: "-15" or "(15)", money that came back, is an amount too
         s = self.v.get(f, "")
         if not s:
             return None
         t = s.replace("$", "").replace("USD", "").strip()
+        if refund and (back := re.fullmatch(r"\(([^()]*)\)|[-\u2212]([^-]*)", t)):
+            t = "-" + (back[1] or back[2] or "").strip()
         try:   # a comma or space read as on Costs (common.money_text, release 0.3.0): "12,5000" was 12.5
             x = common.money_text(t) if re.search(r"[,\s]", t) else csv_labs.number(t)
         except common.MoneyCommas as e:
             return self.bad(f, f"has an {CAPTION.get(f, f)} that can't be read ({s}): {e}")
-        if x is None or x < 0:
+        if x is None or x < 0 and not refund:
             return self.bad(f, f"has an {CAPTION.get(f, f)} that isn't an amount ({s})")
         if common.too_much_money(x):   # (release 0.3.0) sums of such amounts were Infinity, which the page can't read
             return self.bad(f, f"has an {CAPTION.get(f, f)} too large to be one ({s}): at most ${common.MAX_MONEY:,.0f}")
@@ -448,7 +451,7 @@ def _claim(r):
     title = v["title"] or v["provider"]
     pharmacy = v["category"] == "Pharmacy"
     cat = v["category"] or _claims.care_category("medical", title, [], v["provider"], t[:10])
-    denied = bool(re.search(r"denied|rejected", v["status"], re.I))
+    denied = bool(re.search(r"denied|rejected|not covered", v["status"], re.I))
     det = {"type": "claim", "insurer": v["insurer"] or None, "kind": "Pharmacy" if pharmacy else "Medical",
            "provider": v["provider"] or None, "claimId": v["claim"] or None, "billed": billed, "paid": paid, "owe": owe,
            "status": v["status"], "lines": [], "src": SOURCE,
@@ -467,7 +470,7 @@ def _payment(r):
     v = r.v
     t = r.when("date")
     r.need("payee", "amount")
-    amount = r.money("amount")
+    amount = r.money("amount", refund=True)
     if v["hsa"] and v["hsa"] not in ("HSA", "FSA"):
         r.bad("hsa", f"has an account type Sanguity doesn't know ({v['hsa']}): HSA, FSA or none")
     stored, ext = _file(r) or (None, None) if v["upload"] else (None, None)
@@ -478,13 +481,14 @@ def _payment(r):
          "account": v["account"], "memo": v["memo"], "est": False, "key": key}
     if v["hsa"]:
         p["hsa"] = v["hsa"]
+    said = f"${amount:,.2f}" if amount >= 0 else f"${-amount:,.2f} refund"
     parts = {"payments": [p]}
     if stored:   # the receipt: a document of its own, which the payment names
         det = {"type": "file", "url": f"{int(v['upload'])}/{v['file']}", "ext": ext, "src": SOURCE}
         p["receipt"] = _hkey("receipt", t[:10], v["payee"], amount, v["file"])
-        parts.update(events=[_event(t, "document", f"Receipt: {v['payee']}", f"${amount:,.2f} · {SOURCE}", det, p["receipt"])],
+        parts.update(events=[_event(t, "document", f"Receipt: {v['payee']}", f"{said} · {SOURCE}", det, p["receipt"])],
                      files={det["url"]: stored})
-    return parts, _join(_d(t[:10]), v["payee"], f"${amount:,.2f}", p["group"], v["hsa"], "receipt " + v["file"] if stored else ""), key
+    return parts, _join(_d(t[:10]), v["payee"], said, p["group"], v["hsa"], "receipt " + v["file"] if stored else ""), key
 
 
 def _file(r):
@@ -802,6 +806,19 @@ def build(records, base_id=0):
         watch = {"metrics": list(metrics.values()), "exercise": sorted(workouts, key=lambda w: w["start"])}
         watch.update({lst: sorted(rows, key=lambda q: q[0]) for lst, rows in readings.items()})   # typed in at home (#224)
     return {"data": data, "watch": watch, "files": files, "heights": [h for _, h in heights]}, origin
+
+
+def own_payment_keys(data, have):
+    """In place: each payment of data saved again on purpose (its key is one of have's, the profile's, or an earlier one's
+    here) gets a key of its own, ":2", ":3"..., as a payments file's second row the same does: a second copay of a day is a
+    payment of its own (oop._again), and what's said of one isn't said of the other."""
+    have = set(have)
+    for p in (data.get("outOfPocket") or {}).get("payments") or []:
+        key, n = p["key"], 1
+        while p["key"] in have:
+            n += 1
+            p["key"] = f"{key}:{n}"
+        have.add(p["key"])
 
 
 def watch_duplicates(have, origin, tz=None):

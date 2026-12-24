@@ -137,6 +137,11 @@
  "notes": [
   {
    "open": true,
+   "said": "These files say their records are of “Robin Example”. This profile has another name: “Rosalind Fictional”.",
+   "read": false
+  },
+  {
+   "open": true,
    "said": "maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it.",
    "read": true
   }

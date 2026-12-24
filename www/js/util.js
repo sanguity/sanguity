@@ -122,7 +122,39 @@ document.addEventListener("submit", ev => {
    reads: a POST that changes nothing, only asks in its body (a live preview, a search), sent by the page on its own
    as often as not: it holds no button. (Flake 18: the visit summary's preview, sent from its timer just after a
    click on Reset to defaults, held that button, and the next click on it did nothing till the preview's answer) */
+/* a #'s name (the address's, unless given), decoded; one ending in a malformed % ("#100%") is no name, not an error that stops the page */
+const hashName = (h = location.hash) => { try { return decodeURIComponent(h.slice(1)); } catch (e) { return ""; } };
 const apiHeard = [];
+/* an answer that failed with no words of its own (the server's 500, a proxy's 502), in plain words with what to do */
+const noAnswer = r => r.status >= 500 ? `The server couldn't answer just now (${r.status}). Try again in a moment.` : `The server answered ${r.status}.`;
+/* the server not reached (no answer: no signal, or it's off), in the same words everywhere, never the browser's own "Failed
+   to fetch"; near: the message line they go in, a form's saying what's typed in it is still there */
+const noServer = near => "Couldn't reach the server: check the connection and try again."
+  + (near?.closest?.("form")?.querySelector("textarea, select, input") ? " What you typed is still here." : "");
+/* a change refused because the sign-in has ended (the server's "Not signed in.", not a wrong password's 401): its answer
+   says so in the same words on every page, and the page stays, with what's typed on it, rather than going to the
+   sign-in page. sayIn() and toast() give those words their link, the sign-in in a new tab (signInWords) */
+const SIGN_IN_AGAIN = "Sign in again in a new tab";
+const SIGNED_OUT = `Your sign-in has ended. ${SIGN_IN_AGAIN}, then try again: this page stays as it is.`;
+async function signedOutAnswer(r) {
+  if (r.status !== 401) return r;
+  const j = await r.clone().json().catch(() => null);
+  if (j?.detail !== "Not signed in.") return r;
+  signInGone();
+  return new Response(JSON.stringify({...j, detail: SIGNED_OUT}), {status: 401, headers: {"Content-Type": "application/json"}});
+}
+/* from then on the next sign-in in this browser may be someone else's: before the next change is sent (and as the tab is
+   shown again, pwa.js SgIdle same()), who's signed in is asked. The page's own person: it's sent. Someone else: the page
+   leaves, and it isn't. send: sends the change, -> its answer */
+let signInLost = 0, signInTurn = 0;   // (0: known to be its own person's; else which time it came into doubt, so an answer asked for before that doesn't settle it)
+const signInUnsure = () => { signInLost = ++signInTurn; };
+function signInGone() {
+  signInUnsure();
+  if (typeof SgOffline !== "undefined") SgOffline.forget();   // (the records kept on this device go with the sign-in, though the page stays: pwa.js)
+}
+const asSelf = send => !signInLost || typeof SgIdle === "undefined" || !SgIdle ? send() : SgIdle.same().then(r => r || send());
+const signInWords = text => !String(text).includes(SIGNED_OUT) ? [text] : String(text).split(SIGN_IN_AGAIN)
+  .flatMap((t, i) => i ? [el("a", {href: "login.html", target: "_blank", rel: "noopener", text: SIGN_IN_AGAIN}), t] : [t]);
 const DEMO_TOAST_MS = 10000;
 let demoSaidAt = 0;
 function sgDemoSaid(words) {
@@ -133,8 +165,10 @@ function sgDemoSaid(words) {
 const api = (path, {reads = false, ...opts} = {}) => {
   const change = !!opts.method && opts.method !== "GET" && opts.method !== "HEAD";
   const once = change ? onceKey(path, opts) : {}, mine = once["X-Sanguity-Once"] ? ONCE : null;
-  const got = fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
+  const send = () => fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
     headers: {...(change ? {"X-Sanguity": "1", "Content-Type": "application/json", ...once} : {}), ...opts.headers}});
+  const sent = change && path !== "logout" ? asSelf(send) : send();   // (signing out is anyone's to do)
+  const got = change ? sent.then(signedOutAnswer) : sent;
   if (mine) got.then(() => { if (ONCE === mine) ONCE = null; }, () => {});   // answered: the same again is a create of its own
   if (change && !reads && !opts.headers?.["X-Sanguity-Background"]) sendingFrom(got);
   // (demo mode) a change a person made that the demo refuses says so, once; the page's own (background) calls never do
@@ -308,7 +342,7 @@ function sayIn(m, text, bad = false, {repeat = true, say = true} = {}) {
   if (!m) return;
   if (m.getAttribute("role") === "status") m.removeAttribute("role");
   const was = m.textContent;
-  m.replaceChildren(...[].concat(text == null ? [] : text).map(t => typeof t === "string" ? plainText(t) : t));   // (#1818) a name in it shown as typed
+  m.replaceChildren(...[].concat(text == null ? [] : text).flatMap(t => typeof t === "string" ? signInWords(t) : t).map(t => typeof t === "string" ? plainText(t) : t));   // (#1818) a name in it shown as typed
   m.classList.toggle("bad", !!bad);
   if (say && m.textContent && (repeat || m.textContent !== was)) announce(m.textContent, {error: !!bad});
   if (was && m.textContent !== was) announce.unsay(was);   // (#1744: the old words, an error say, aren't left to be heard beside the new)
@@ -408,7 +442,10 @@ function openDialog(d, {as = "center", modal = true} = {}) {
    toast's Undo, it would show that toast under its own buttons, and Tab from them would land on it. */
 function liveFollow() {
   const modal = [...document.querySelectorAll("dialog:modal")].at(-1), home = modal || document.body;
-  for (const r of document.querySelectorAll(".sg-follow:not(#sgToasts)")) if (r.parentElement !== home) home.append(r);
+  for (const r of document.querySelectorAll(".sg-follow:not(#sgToasts)")) if (r.parentElement !== home) {
+    if (modal && r.id === "sgAlert") r.textContent = "";   // an error said before the dialog opened isn't part of it
+    home.append(r);
+  }
   const t = document.getElementById("sgToasts"), to = modal || document.querySelector("dialog:is(.sg-dlg-side,.sg-dlg-sheet)[open]") || document.body;
   if (!t || t.parentElement === to || modal?.matches(".sg-ask")) return;
   const had = t.contains(document.activeElement) ? document.activeElement : null;
@@ -463,6 +500,7 @@ function wireDialog(d) {
    pointer moves onto it, never covers its element (above it, or below where there's no room: CSS anchor positioning,
    or placed from here where the browser has none), and Escape puts it away without moving the pointer or focus
    (WCAG 1.4.13); a press on its element puts it away too (on one that's off, shows it: #986), and it has no timer.
+   Focus a tap moved shows none: it would lie over what the tap opened.
    While shown it is the element's description (aria-describedby), unless the element's name or description already
    says each line of it (#358: a screen reader would hear it twice). It's for what can take focus, or for hovering
    what's said elsewhere too: a tip on a span or a cell, which the keyboard, a tap and a screen reader don't reach, has
@@ -474,7 +512,7 @@ function wireDialog(d) {
    nav.js), measured by the script, as custom properties app.css's @supports not (anchor-name: --a) rules read */
 const placeAt = (node, at) => { for (const [k, v] of Object.entries(at)) node.style.setProperty(k, v + "px"); };
 (() => {
-  let box = null, on = null, by = null, wait = 0, gone = 0;
+  let box = null, on = null, by = null, wait = 0, gone = 0, tapped = false;   // tapped: the last press was a finger's, no key since
   const norm = s => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
   const textOf = ids => (ids || "").split(" ").filter(x => x && x !== "sgTip").map(x => document.getElementById(x)?.textContent || "").join(" ");
   // what the element says already: its name (aria-labelledby, aria-label, its label's words or its own) and description
@@ -539,11 +577,11 @@ const placeAt = (node, at) => { for (const [k, v] of Object.entries(at)) node.st
   document.addEventListener("focusin", ev => {
     const t = ev.target;
     // brought wholly into view first, in a strip or table that scrolls sideways: focus leaves one half out (#372)
-    if (t.matches && t.matches("[data-tip]:focus-visible")) { t.scrollIntoView({block: "nearest", inline: "nearest"}); show(t, "focus"); }
+    if (t.matches && t.matches("[data-tip]:focus-visible")) { t.scrollIntoView({block: "nearest", inline: "nearest"}); if (!tapped) show(t, "focus"); }
     else if (on && by === "focus") hide();
   });
   document.addEventListener("focusout", ev => { if (ev.target === on && by !== "hover") hide(); });
-  document.addEventListener("pointerdown", ev => { if (on && !box.contains(ev.target)) hide(); }, true);
+  document.addEventListener("pointerdown", ev => { tapped = ev.pointerType === "touch"; if (on && !box.contains(ev.target)) hide(); }, true);
   // a press on a control that's off (aria-disabled) shows why, its tip, beside it (a tap's until the next one): a tap has
   // no hover (#986: a reminder's only time's Remove said why in the form's status line, out of sight). Before offline.js
   // stops a press on what needs the server
@@ -551,6 +589,7 @@ const placeAt = (node, at) => { for (const [k, v] of Object.entries(at)) node.st
     if (t && t !== on) show(t, ev.pointerType === "mouse" ? "hover" : "press"); }, true);
   // Escape: away it goes; one shown by hovering or a press takes the key, so the panel or menu behind stays open
   document.addEventListener("keydown", ev => {
+    tapped = false;
     if (ev.key !== "Escape" || !on) return;
     const hovered = by !== "focus";
     hide();
@@ -781,6 +820,7 @@ const toast = (() => {
   return (text, {action, onAction, actions = [], timeout = 10000} = {}) => {
     make();
     if (!list) { announce(text); return {close() {}, node: null}; }
+    if (!action && String(text).includes(SIGNED_OUT)) [action, onAction] = ["Sign in", () => { window.open("login.html", "_blank", "noopener"); }];
     const acts = [...(action ? [{text: action, onClick: onAction}] : []), ...actions];
     const words = el("p", {class: "sg-toast-text", text});
     let left = Math.max(10000, timeout), start = 0, timer = 0, over = false, t = null;

@@ -52,7 +52,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     (sgConnected(ME) ? "a portal or health plan set up, " : "") + "or anything else about the whole server, ask your admin.";   // (#1096: portals while they're on)
   let told = null, ready = false, locked = false;
   function whyNot(hash = location.hash) {
-    const h = decodeURIComponent(hash.slice(1)), role = main.dataset.role, g = GROUPS.find(x => x.id === h || x.has.includes(h));
+    const h = hashName(hash), role = main.dataset.role, g = GROUPS.find(x => x.id === h || x.has.includes(h));
     if (told || !ready || !g) return;
     const why = g.admin ? !ME.user.is_admin && NOT_ADMIN() : role && g.why && RANK[role] < RANK[g.needs] && g.why;
     if (!why) return;

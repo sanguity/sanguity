@@ -426,9 +426,29 @@ def _no_phrase(db):
     return dbm.meta_get(db, offsite.RECOVERY_META) is None
 
 
-def _local():
-    """The backups in the backups folder, oldest first, by name (the time each was made)."""
-    return [os.path.basename(p) for p in backup.list_backups()]
+def _local(now=None):
+    """The backups in the backups folder, oldest first, by name (the time each was made); any dated ahead of the clock
+    first of all (backup.ahead): the newest is never one while there's another."""
+    names = [os.path.basename(p) for p in backup.list_backups()]
+    return sorted(names, key=lambda n: (not backup.ahead(n, now), n))
+
+
+def _named_at(name):
+    """The time in a copy's name, 0 where that is no day of the calendar."""
+    try:
+        return backup.made_at(name)
+    except ValueError:
+        return 0
+
+
+def _newest_sent(db, tid, now):
+    """(the newest copy's name, when the last was sent) at a target, (None, None) without one. Copies dated ahead of the
+    clock don't count: they'd hold every new backup back until that date. For a time sent noted by a clock ahead, the one in
+    the copy's name: taken as now, it would put the next copy off, and late, at every look."""
+    rows = [r for r in db.execute("SELECT name, uploaded FROM offsite_copies WHERE target=?", (tid,))
+            if not backup.ahead(r["name"], now)]
+    return (max((r["name"] for r in rows), default=None),
+            max((min(r["uploaded"] if r["uploaded"] <= now + backup.AHEAD else _named_at(r["name"]), now) for r in rows), default=None))
 
 
 def _retry_at(db):
@@ -437,7 +457,7 @@ def _retry_at(db):
     n, last = 0, None
     for r in db.execute("""SELECT state, origin, message, created, finished FROM offsite_runs WHERE kind='upload'
                            AND state IN ('done', 'failed') ORDER BY id DESC"""):
-        if r["state"] == "done":
+        if r["state"] == "done" or r["created"] > dbm.now() + backup.AHEAD:   # (or noted by a clock that was ahead)
             break
         if r["origin"] == "schedule" and r["message"] != Refused.OFF:
             n += 1
@@ -449,14 +469,14 @@ def _to_send(db, cfg, tid, now):
     """The backups due to be sent now, oldest first: the newest alone to a target that has none; then with "every"
     each one newer than the newest copy there; with "daily" or "weekly" the newest, when it's newer than the newest
     copy there and that was sent SEND_EVERY ago or more."""
-    local = _local()
-    newest = db.execute("SELECT MAX(name), MAX(uploaded) FROM offsite_copies WHERE target=?", (tid,)).fetchone()
+    local = _local(now)
+    newest = _newest_sent(db, tid, now)
     if not local:
         return []
     if newest[0] is None:
         return [local[-1]]
     if cfg.send == "every":
-        return [n for n in local if n > newest[0]]
+        return [n for n in local if n > newest[0] and not backup.ahead(n, now)]
     return [local[-1]] if local[-1] > newest[0] and now - newest[1] >= SEND_EVERY[cfg.send] else []
 
 
@@ -1552,8 +1572,8 @@ def _check_at(db, cfg, tid):
 
 def _next_send(db, cfg, tid, now):
     """When the schedule next sends a copy (now, if one is waiting), or None until a newer backup is made."""
-    newest = db.execute("SELECT MAX(name), MAX(uploaded) FROM offsite_copies WHERE target=?", (tid,)).fetchone()
-    local = _local()
+    newest = _newest_sent(db, tid, now)
+    local = _local(now)
     if not local or (newest[0] is not None and local[-1] <= newest[0]):
         return None
     at = now if newest[0] is None or cfg.send == "every" else max(now, newest[1] + SEND_EVERY[cfg.send])
@@ -1621,7 +1641,7 @@ def _warnings(db, cfg, tid, now):
     if bad:
         failed.append(Warn.NOT_GOOD.format(n=bad, copies=_plural(bad, "copy", "copies"), are=_plural(bad, "is", "are"),
                                            them=_plural(bad, "it", "them")))
-    sent = max((r["uploaded"] for r in rows), default=None)
+    sent = _newest_sent(db, tid, now)[1]
     if sent is not None and now - sent > LATE[cfg.send]:
         late.append(Warn.LATE.format(age=backup_jobs._age(now - sent)))
     return failed, lease, missing, late, rows

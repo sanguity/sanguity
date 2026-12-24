@@ -15,6 +15,8 @@ A layout module (docs/importers.md, "PDF lab reports", has the full version):
     IGNORE = [re.compile(...)]        lines inside the table that are neither results nor panels (page footers)
     PANEL = re.compile(...)           a panel heading: one cell, at the headings' indent, fully matching this
     COLLECTED = re.compile(...)       the collection date: groups date (MM/DD/YYYY), and optionally time, ampm, tz
+    REPORTED = re.compile(...)        when it was reported, with COLLECTED's groups (optional): a corrected report's
+                                      results replace the original's in one upload
     PROVIDER = re.compile(...)        the ordering provider, group 1 (optional)
     SPECIMEN = re.compile(...)        the specimen or accession number, group 1 (optional)
     def row(cells) -> dict or None    one table line, split into cells where the text has a gap of 2+ spaces:
@@ -58,8 +60,11 @@ def layouts():
 _NUMERIC_VALUE = re.compile(rf"(?:{BOUNDS})?\s*{NUMBER}")   # a number as printed, a bound's too: read by number_text (#870)
 _OTHER_VALUE = re.compile(r"\d+\+|1:\d+|[A-Za-z][A-Za-z ,'/-]{0,39}")   # "2+", "1:40", "NON-REACTIVE", "Yellow"
 NOT_VALUES = {"see note", "see below", "see comment", "tnp", "dnr", "qns", "cancelled", "canceled", "pending",
-              "not performed", "test not performed", "comment", "note"}
-_UNIT = re.compile(r"[A-Za-z%µμ][A-Za-z0-9%µμ/.*^ ]*|[x×]?10\^?[Ee]?\d+/[A-Za-z]+")
+              "not performed", "test not performed", "comment", "note", "not reported", "test not reported", "duplicate", "duplicate order",
+              "specimen hemolyzed", "sample hemolyzed"}
+PER_FIELD = re.compile(r"/[HL]PF", re.I)   # cells or casts seen per microscope field
+_FIELD_VALUE = re.compile(r"\d{1,3} ?- ?\d{1,3}")   # ... as a count: "10-20"
+_UNIT = re.compile(r"/[HhLl][Pp][Ff]|[A-Za-z%µμ][A-Za-z0-9%µμ/.*^ ]*|[x×]?10\^?[Ee]?\d+/[A-Za-z]+")
 _UNIT_WORDS = re.compile(r"(?i)fl|pg|sec|seconds|ratio|index|units?|copies|mm|cm|kg|lbs?|titer|cells|mosm|mIU|IU|U")
 NOT_ESTABLISHED = re.compile(r"(?i)not estab(?:lished|\.)?")
 
@@ -78,6 +83,11 @@ def is_value(s):
     if not s or s.lower() in NOT_VALUES:
         return False
     return is_number(s) or bool(_OTHER_VALUE.fullmatch(s))
+
+
+def is_field_value(s, unit):
+    """A count per microscope field ("10-20", "/HPF"): a value only with that unit, as "0-5" alone may be the range."""
+    return bool(PER_FIELD.fullmatch((unit or "").strip()) and _FIELD_VALUE.fullmatch((s or "").strip()))
 
 
 def is_text_value(s):
@@ -111,7 +121,7 @@ def range_and_unit(s):
     cell (pdf_labs.py)."""
     s = (s or "").strip()
     rng, rest = range_part(s)
-    if rng and (not rest or re.fullmatch(r"[A-Za-z%µμ][^<>]*", rest)):
+    if rng and (not rest or re.fullmatch(r"[A-Za-z%µμ][^<>]*", rest) or PER_FIELD.fullmatch(rest)):
         return rng, rest
     if is_unit(s):
         return "", s

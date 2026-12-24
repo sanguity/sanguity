@@ -12,7 +12,7 @@ flag, units and reference may be empty; the last cell is the performing lab's nu
 """
 import re
 
-from . import is_range, is_unit, is_value
+from . import is_field_value, is_range, is_unit, is_value
 
 NAME = "labcorp"
 LABEL = "Labcorp"
@@ -27,6 +27,7 @@ IGNORE = [re.compile(r"^\s*Page \d+ of \d+\s*$", re.I),
 PANEL = re.compile(r"[A-Z][A-Za-z0-9 ,/()&+.%-]*")   # no colon: "Please Note:" isn't a panel
 COLLECTED = re.compile(r"Date Collected:\s*(?P<date>\d{2}/\d{2}/\d{4})(?:.*?Time Collected:\s*(?P<time>\d{1,2}:\d{2})"
                        r"(?:\s*(?P<ampm>[AP]M)\b)?(?:\s*(?P<tz>[ECMP][SD]T)\b)?)?", re.ASCII)
+REPORTED = re.compile(r"Date Reported:\s*(?P<date>\d{2}/\d{2}/\d{4})", re.ASCII)
 PROVIDER = re.compile(r"Ordering Physician:\s*(\S.*?)(?:\s{2,}|$)")
 SPECIMEN = re.compile(r"Specimen ID:\s*([0-9][0-9-]{5,})")
 
@@ -44,8 +45,6 @@ def row(cells):
     if len(cells) < 3 or not _LAB_CODE.fullmatch(cells[-1]):
         return None
     name, value, rest = cells[0], cells[1], list(cells[2:-1])
-    if not is_value(value):
-        return None
     flag = rest.pop(0) if rest and _FLAG.fullmatch(rest[0]) else ""
     unit = rng = ""
     if len(rest) == 2:
@@ -60,5 +59,7 @@ def row(cells):
         else:
             return None
     elif rest:
+        return None
+    if not is_value(value) and not is_field_value(value, unit):
         return None
     return {"name": name, "value": value, "flag": flag, "unit": unit, "range": rng}

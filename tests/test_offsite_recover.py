@@ -243,6 +243,17 @@ class Envelopes(unittest.TestCase):
         keys = offsite_recover.keys_from(self.t, self.t.list(), P1)
         self.assertEqual(keys, [K1])
 
+    def test_a_damaged_one_isnt_said_to_be_wrong_words(self):
+        """The right words with the only key envelope damaged, or no envelope at all by its size: said so, not that the words
+        are wrong."""
+        whole = offsite.seal_envelope(P1, [K1], "u1", int(time.time()))
+        for blob in (whole[:-1] + bytes([whole[-1] ^ 1]), whole[:20], b"x" * (offsite._ENVELOPE_MOST + 1)):
+            self.fake.put_object("sanguity/sanguity-keys.sge", blob)
+            with self.assertRaises(offsite_recover.Refused) as cm:
+                offsite_recover.keys_from(self.t, self.t.list(), P1)
+            self.assertEqual(str(cm.exception), offsite_recover.Refused.ENVELOPE_DAMAGED)
+        self.assertIn("the words may still be right", offsite_recover.Refused.ENVELOPE_DAMAGED)
+
     def test_at_most_256_read(self):
         now = int(time.time())
         self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K1], "u1", now))

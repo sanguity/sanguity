@@ -17,7 +17,7 @@ const MM_MAX = {name: 200, strength: 100, dose: 500, route: 100, prescriber: 200
 const MM_STATUS = ["Active", "On hold", "Stopped"];
 /* what the records say of one, as its fields (server/medications.listed): what Edit starts from */
 function mmListed(m) {
-  const s = m.spans.at(-1) || {}, x = m.listed || {name: m.name, dose: s.dose, start: m.spans[0]?.from || m.start, stop: m.stop, status: s.status, prescriber: s.prescriber};
+  const s = medLead(m) || {}, x = m.listed || {name: m.name, dose: s.dose, start: m.spans[0]?.from || m.start, stop: m.stop, status: s.status, prescriber: s.prescriber};
   return Object.fromEntries(MM_FIELDS.map(([k]) => [k, x[k] || ""]));
 }
 /* its fields as they are now: your own entry's, or the records' with your changes over them */
@@ -37,7 +37,7 @@ async function mmSend(method, path, body, msg, base = "medications", again = nul
   if (msg) sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/${base}/${path}`, {method, body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
+  catch (err) { free(); say(noServer(msg), true); return null; }
   if (!r.ok) {
     free();
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
@@ -91,16 +91,17 @@ function medHiddenCard() {
 /* in a medication's drawer (meds.js openMedication): your entry, or your change beside what the records list, and
    Edit, Put back as listed and Remove for owners and editors */
 function medMineSection(m) {
-  const out = [], changed = mmChanged(m);
+  // (its status is of the time before, once it's started again: "Stopped" isn't said of one taken now)
+  const out = [], changed = mmChanged(m), past = k => k === "status" && mrStarted(m) && m.spans.some(s => s.again), shown = changed.filter(([k]) => !past(k));
   if (m.own) {
     out.push(el("div", {class: "sect", text: "Your own entry"}),
-      drawerFacts([...MM_FIELDS.filter(([k]) => !["name", "start", "stop", "reason"].includes(k)).map(([k, l]) => [l, m.own[k] || ""]), ["Added by", m.own.by || ""]]));
-  } else if (changed.length) {
+      drawerFacts([...MM_FIELDS.filter(([k]) => !["name", "start", "stop", "reason"].includes(k) && !past(k)).map(([k, l]) => [l, m.own[k] || ""]), ["Added by", m.own.by || ""]]));
+  } else if (shown.length) {
     const was = mmListed(m);
     out.push(el("div", {class: "sect", text: "Your change"}),
       scrollBox({class: "tablewrap", "aria-label": "Your change and what the records list"}, el("table", {class: "data"},
         el("thead", {}, el("tr", {}, ["", "Your change", "As listed"].map(h => el("th", {text: h})))),
-        el("tbody", {}, changed.map(([k, l]) => el("tr", {}, el("th", {scope: "row", text: l}), el("td", {text: mmSays(k, m.change[k])}), el("td", {text: mmSays(k, was[k])})))))),
+        el("tbody", {}, shown.map(([k, l]) => el("tr", {}, el("th", {scope: "row", text: l}), el("td", {text: mmSays(k, m.change[k])}), el("td", {text: mmSays(k, was[k])})))))),
       el("p", {class: "hint", text: `By ${m.change.changed_by || m.change.by}. The records stay as they are, and a later pull doesn't undo it.`}));
   }
   const again = m.spans.filter(s => s.again);   // (#1161) the times it was started again, each after the time before
@@ -108,10 +109,10 @@ function medMineSection(m) {
     ...again.map(s => el("li", {}, el("b", {text: fmtD(s.ts)}), ` – ${s.open ? "no end date" : fmtD(s.te)}` + (s.reason ? ` · Why it stopped: ${s.reason}` : "")))));
   if (!canEdit()) return out;
   const btn = (text, onclick, more = {}) => el("button", {class: "btn needs-server", type: "button", text, onclick, ...more});
-  const last = m.spans.at(-1);
+  const cur = mrCurrent(m);
   out.push(el("div", {class: "btns"}, btn("Edit", () => medEditForm(m), {"aria-label": `Edit ${m.name}`}),
-    last && last.open ? btn("Stopped taking", () => mmTakingForm(m, true), {"aria-label": `Stopped taking ${m.name}`, "data-tip": "Mark it stopped: its history is kept, its schedule ends"})
-      : last ? btn("Started again", () => mmTakingForm(m, false), {"aria-label": `Started ${m.name} again`, "data-tip": "Taken again from a day: the time before is kept"}) : null,
+    cur ? btn("Stopped taking", () => mmTakingForm(m, true), {"aria-label": `Stopped taking ${m.name}`, "data-tip": "Mark it stopped: its history is kept, its schedule ends"})
+      : m.spans.length ? btn("Started again", () => mmTakingForm(m, false), {"aria-label": `Started ${m.name} again`, "data-tip": "Taken again from a day: the time before is kept"}) : null,
     changed.length ? btn("Put back as listed", () => mmPutBack(m), {"data-tip": "Undo your changes: as the records list it"}) : null,
     btn("Remove", () => mmRemove(m), {"aria-label": `Remove ${m.name}`, "data-tip": m.own ? "Delete your entry" : "Hide it here; its records are kept"})));
   return out;
@@ -159,7 +160,7 @@ function mmTakingForm(m, stop) {
   const body = drawerHead("med", stop ? `Stopped taking ${m.name}` : `Started ${m.name} again`, stop ? "Its history is kept, and its schedule ends that day" : "The time before is kept");
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"});
-  const last = m.spans.at(-1), min = stop ? last.from : last.to || last.from;
+  const min = stop ? medStopFrom(m) : m.stop || medLead(m).to || medLead(m).from;   // (no stop: the day it was last listed)
   const day = el("input", {type: "date", id: `mt-day-${uid}`, required: true, min, value: zToday() < min ? min : zToday()});
   const why = stop ? el("textarea", {id: `mt-why-${uid}`, rows: 3, maxlength: MM_MAX.reason}) : null;
   const back = () => openMedication(MEDS.find(x => x.key === m.key) || m);
@@ -173,8 +174,8 @@ function mmTakingForm(m, stop) {
     ev.preventDefault();
     refused.clear();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day.value)) return refused.at("Give the day.", day);
-    if (day.value < min) return refused.at(`${stop ? "It was taken from" : "It stopped on"} ${fmtD(dayTs(min))}: give that day or a later one.`, day);
-    const at = drawerNow(), j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim()} : {})}, msg);
+    if (day.value < min) return refused.at(`${stop ? "It was taken from" : m.stop ? "It stopped on" : "It was last listed on"} ${fmtD(dayTs(min))}: give that day or a later one.`, day);
+    const at = drawerNow(), j = await mmSend("POST", stop ? "stopped" : "again", {key: m.key, day: day.value, ...(stop ? {reason: why.value.trim(), ahead: day.value > zToday()} : {})}, msg);
     if (!j) return;
     const name = m.name, said = stop ? `Marked ${name} as stopped on ${fmtD(dayTs(day.value))}.` : `Marked ${name} as started again on ${fmtD(dayTs(day.value))}.`;
     if (drawerSaved(form, at)) mmOpen(m.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
@@ -212,7 +213,7 @@ async function mmOftenFirst(key, name, sched) {
   try {
     const r = await api(`profiles/${PROFILE.id}/medications/reminders`, {method: "POST", body: JSON.stringify({med: key, ...sched})});
     if (!r.ok) { const j = await r.json().catch(() => ({})); said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`; }
-  } catch (err) { said = "Couldn't reach the server: " + err.message; }
+  } catch (err) { said = noServer(); }
   if (said) try { sessionStorage.setItem(MM_OFTEN_LOST, `${name} is added, but its schedule isn't saved: ${said} Add a schedule in its drawer sets it.`); } catch (e) {}
 }
 function medOftenLost() {
@@ -258,13 +259,15 @@ function medEditForm(m) {
     stopped = el("div", {class: "mm-stopped", hidden: ""}, ...stopFields, reason);
     stopped.box = box;
   }
+  // a new one's Started has today's date in it: said under it, and to a screen reader, till the date is changed
+  const startToday = m ? null : el("p", {class: "hint", id: `mm-today-${uid}`, text: "Today's date is filled in: change it if it was started earlier."});
   const oftenShown = () => { if (often) often.hidden = stopped.box.checked || !!status.value && status.value !== "Active"; };
   status.addEventListener("change", () => { statusHand = true; statusByBox = false; oftenShown(); });
   const form = el("form", {class: "jform", novalidate: true},
     own ? null : el("p", {class: "hint", text: "The records stay as they are; what you change here is kept over them, and a later pull doesn't undo it. Put back as listed takes it away."}),
     field("name", "Name", Object.assign(text("name"), {required: true})), field("strength", "Strength (optional)", text("strength")),
     field("dose", "Dose and instructions (optional)", text("dose")), m ? field("route", "Route (optional)", text("route")) : null,
-    m ? el("div", {class: "jwhen"}, field("start", own ? "Started" : "Started (optional)", el("input", {type: "date", required: own})), stopFields[0]) : field("start", "Started", el("input", {type: "date", required: true})),
+    m ? el("div", {class: "jwhen"}, field("start", own ? "Started" : "Started (optional)", el("input", {type: "date", required: own})), stopFields[0]) : field("start", "Started", el("input", {type: "date", required: true, "aria-describedby": startToday.id})), startToday,
     m ? stopFields[1] : el("div", {class: "btns"}, el("label", {class: "toggle"}, stopped.box, "It has stopped")), stopped,
     m?.spans.some(s => s.again) ? el("p", {class: "hint", text: `These dates are the first time it was taken; it was started again on ${fmtD(m.spans.find(s => s.again).ts)}.`}) : null,
     m ? reason : null, often,
@@ -314,6 +317,12 @@ function medEditForm(m) {
     if (drawerSaved(form, at)) mmOpen(j.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(m ? "Saved." : `${out.name} added.`);
   };
+  if (startToday) inp.start.addEventListener("input", () => {
+    if (!startToday.isConnected) return;
+    startToday.remove();
+    const ids = (inp.start.getAttribute("aria-describedby") || "").split(" ").filter(x => x && x !== startToday.id);
+    if (ids.length) inp.start.setAttribute("aria-describedby", ids.join(" ")); else inp.start.removeAttribute("aria-describedby");
+  });
   // (#1683) a new one's How often From follows its start (a later start: from then; as Add a schedule's), till it's changed
   if (line) inp.start.addEventListener("input", () => { if (!line.fromSet() && /^\d{4}-\d{2}-\d{2}$/.test(inp.start.value)) line.from.value = inp.start.value > zToday() ? inp.start.value : zToday(); });
   body.append(form);

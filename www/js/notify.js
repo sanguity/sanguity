@@ -65,7 +65,7 @@ function drawNotifyServer(sec, d, note, at = NOTIFY?.at) {
   card.replaceChildren(...present(
     el("div", {class: "set-hd"}, el("h2", {id: "gen-notify-hd", tabindex: -1, text: sec.title})),
     helpNodes(sec.help), msg, notifyReauth(), urlRow, tokRow,
-    ro("Test", d.url ? `Sends a test notification to your own topic there now: subscribe to it under Settings, Notifications.` : "Set the notification server, and save it, first.",
+    ro("Test", d.url ? `Sends a test notification to your own topic there now: subscribe to it under Settings → You → Notifications.` : "Set the notification server, and save it, first.",
       d.url ? el("div", {class: "row"}, test, testMsg) : el("p", {text: "Not set up yet."})),   // (#1119: said, never a disabled button)
     ro("What each says", (d.click ? `Tapping one opens ${d.click}.` : "Tapping one opens nothing until a public address is set under Host.") +
       ` ${d.people ? `${plural(d.people, "person")} turned some on.` : "Nobody has turned any on yet."}`,

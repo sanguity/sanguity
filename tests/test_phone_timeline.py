@@ -414,8 +414,8 @@ class Pages(unittest.TestCase):
         got = ask(pid)
         n = {x["kind"]: (x["label"], x["n"]) for x in got["counts"]["kinds"]}
         self.assertEqual(n, {"stay": ("Hospital stays", 1), "visit": ("Visits", 2), "lab": ("Labs", 3), "immunization": ("Immunizations", 1),
-                             "message": ("Messages", 1), "letter": ("Letters & docs", 1), "med": ("Medications", 2)})
-        self.assertEqual((got["counts"]["all"], got["counts"]["later"]), (11, 2), "a claim and a journal entry; no hidden claim, none of no kind")
+                             "study": ("Reports & studies", 1), "message": ("Messages", 1), "letter": ("Letters & docs", 1), "med": ("Medications", 2)})
+        self.assertEqual((got["counts"]["all"], got["counts"]["later"]), (12, 2), "a claim and a journal entry, no hidden claim; one of no kind is a report")
         self.assertEqual({r["kind"] for r in rows(got)}, set(n))
         visits = ask(pid, kind="visit")
         self.assertEqual([r["title"] for r in rows(visits)], ["Office visit", "Visit"])
@@ -638,7 +638,7 @@ class Record(unittest.TestCase):
     def test_only_what_is_listed(self):
         other = made_up()
         by = {(e["k"], e["title"]): e["id"] for e in json.loads(records.page(DB, self.pid)[0])["events"]}
-        for i in (by["claim", "Office visit"], by["labitem", "GLUCOSE"], by["mystery", "Of no kind"], 0, -1, 10 ** 30, one(other, "Office visit")["id"]):
+        for i in (by["claim", "Office visit"], by["labitem", "GLUCOSE"], 0, -1, 10 ** 30, one(other, "Office visit")["id"]):
             self.assertEqual(inside("GET", f"/api/profiles/{self.pid}/phone/records/{i}").status_code, 404, i)
         with self.assertLogs(pm.main.audit):   # a profile that isn't theirs is an event, as on a server
             self.assertEqual(inside("GET", "/api/profiles/99999/phone/timeline").status_code, 404)

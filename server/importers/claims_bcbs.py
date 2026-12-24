@@ -13,7 +13,7 @@ Source keys: "bcbs:<claimId>" ("|<service date>" added when one claim number app
 import posixpath
 
 from .common import says_a_date, says_impossible_dates
-from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_json, money, claim_keys
+from ._claims import Claims, deductible, hkey, head, iso, json_candidates, load_all, money, claim_keys, unread
 
 NAME = "bcbs"
 LABEL = "Blue Cross Blue Shield claims (claims.json)"
@@ -23,21 +23,20 @@ SIGNATURES = ('"memberPayableAmount"', '"billedChargeAmount"', '"serviceFromDate
 
 
 def _find(files):
+    """(file, its head) for each of the upload's BCBS exports, claims.json first."""
     for rel in json_candidates(files):
         h = head(files[rel])
         if h.lstrip().startswith("{") and '"details"' in h and sum(s in h for s in SIGNATURES) >= 2:
-            return rel, h
-    return None, ""
+            yield rel, h
 
 
 def reads(files):
-    """(importers.unread) The one claims.json read."""
-    rel = _find(files)[0]
-    return {rel} if rel else set()
+    """(importers.unread) Every BCBS export of the upload."""
+    return {rel for rel, _ in _find(files)}
 
 
 def detect(files):
-    rel, h = _find(files)
+    rel, h = next(_find(files), (None, ""))
     if not rel:
         return 0.0
     score = 0.95 if '"bcbsnePaidAmount"' in h or all(s in h for s in SIGNATURES) else 0.85
@@ -46,25 +45,29 @@ def detect(files):
 
 @says_impossible_dates
 def parse(files, insurer=None):
-    """Claims from a BCBS claims.json. `insurer` names the plan on the Costs tab (default "Blue Cross Blue Shield")."""
+    """Claims from an upload's BCBS claims.json, or several of them, a claim in more than one counted once as the insurer's latest
+    word has it (_claims.Claims.settled). `insurer` names the plan on the Costs tab (default "Blue Cross Blue Shield")."""
     insurer = insurer or INSURER
-    rel, _ = _find(files)
-    if not rel:
+    rels = [rel for rel, _ in _find(files)]
+    if not rels:
         raise ValueError("This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found.")
-    raw = load_json(files, rel)
-    if not isinstance(raw, dict) or not isinstance(raw.get("details"), dict):
-        raise ValueError(f"{rel} isn't a Blue Cross Blue Shield claims export: it has no \"details\" of claims.")
+    read, notes = load_all(files, rels, lambda raw: isinstance(raw, dict) and isinstance(raw.get("details"), dict),
+                           "isn't a Blue Cross Blue Shield claims export: it has no \"details\" of claims.")
     out, no_date = Claims(NAME), 0
-    claim_key = claim_keys(NAME, [(c.get("claimId"), (c.get("serviceFromDate") or "")[:10]) for c in raw["details"].values() if isinstance(c, dict)])
-    for dk, c in raw["details"].items():
-        if not isinstance(c, dict):
-            continue
+    came = [(rel, c.get("claimId") or dk,
+             {"t": (c.get("serviceFromDate") or "")[:10], "status": c.get("claimStatus") or "", "billed": money(c.get("billedChargeAmount")),
+              "paid": money(c.get("bcbsnePaidAmount")), "owe": money(c.get("memberPayableAmount")), "denied": bool(c.get("isClaimDenied"))}, (dk, c))
+            for rel, raw in read for dk, c in raw["details"].items() if isinstance(c, dict)]
+    claims = out.latest(came)
+    claim_key = claim_keys(NAME, [(c.get("claimId"), (c.get("serviceFromDate") or "")[:10]) for _, c in claims])
+    for dk, c in claims:
         date = (c.get("serviceFromDate") or "")[:10]
         if not iso(date):   # none, or not on the calendar (#1360: said once, by the parse's own warning)
             no_date += not says_a_date(date)
             continue
         billed, paid, owe = money(c.get("billedChargeAmount")), money(c.get("bcbsnePaidAmount")), money(c.get("memberPayableAmount"))
         status = c.get("claimStatus") or ""
+        out.unread += unread(c.get("billedChargeAmount"), c.get("bcbsnePaidAmount"), c.get("memberPayableAmount"))
         prov = ((c.get("renderingProvider") or {}).get("fullName") or "").title()
         cid = claim_key(c.get("claimId"), date)
         key = out.key(cid, f"{NAME}:id:{dk}", hkey(NAME, date, c.get("claimType"), prov, c.get("drugName"), billed, paid, owe))
@@ -74,6 +77,9 @@ def parse(files, insurer=None):
         ded = deductible(c)   # the part toward the deductible, where the file gives one (#1163)
         if ded is None and any(x is not None for x in line_ded):
             ded = round(sum(x or 0.0 for x in line_ded), 2)
+        if out.dead({"status": status, "t": date, "billed": billed, "owe": owe}):   # after its key, which its amounts may be part of
+            out.voided += 1
+            billed, paid, owe, ded = 0.0, 0.0, 0.0, None if ded is None else 0.0
         if c.get("claimType") == "Pharmacy":
             drug = (c.get("drugName") or "Prescription").title()
             i = out.add(iso(date), "rx", drug, f"Pharmacy fill · {insurer}",
@@ -91,5 +97,6 @@ def parse(files, insurer=None):
                     abn=1 if c.get("isClaimDenied") else None)
         out.cost(i, date, insurer, billed, paid, owe, st, "medical", out.category(title, lines, prov, date), prov, title, ded=ded)
     if not out.events and not no_date:
-        raise ValueError(f"{rel} has no claims in it.")
+        raise ValueError(f"{read[0][0]} has no claims in it.")
+    out.warnings += notes
     return out.result(no_date)
