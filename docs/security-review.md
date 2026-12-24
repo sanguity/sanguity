@@ -2565,6 +2565,13 @@ plain on purpose (`AtRest`).
   and `reread`, the web page's, aren't open. `add` has a file read again with the answers too, which saves nothing. Where a
   spreadsheet was read with columns remembered from an earlier one, the review says which, and picking them again is one of
   its answers.
+- **Typing in:** `GET` and `POST /api/profiles/{pid}/phone/type` (`routes_phone_type.py`), and adding, changing and removing a
+  medication of their own (`/medications/own`). Each asks for the person's role on the profile. Results and a visit are taken
+  as text alone, a hundred results at most, each field with a limit and without control characters and direction controls, and
+  saved only with the mark of the answer that said them, so what's said back is what's kept. An answer to a question counts
+  only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
+  own (`routes_phone_own.py`), which cleans its texts the same way and hands it to the server's. The text of a body that can't
+  be read isn't repeated in the refusal, on either.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2615,7 +2622,7 @@ plain on purpose (`AtRest`).
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
-  `tests/test_phone_documents.py`.
+  `tests/test_phone_documents.py`, `tests/test_phone_type.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

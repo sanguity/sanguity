@@ -2681,6 +2681,8 @@ app.include_router(__import__("server.routes_offsite", fromlist=["router"]).rout
 app.include_router(__import__("server.routes_person", fromlist=["router"]).router)    # about this person: birth date, sex, height (#194)
 app.include_router(__import__("server.routes_cycle", fromlist=["router"]).router)     # menstrual cycle tracking, opt-in (#183)
 app.include_router(__import__("server.routes_family", fromlist=["router"]).router)    # family history (#1134)
+if config.PHONE:   # before the server's of the same paths
+    app.include_router(__import__("server.routes_phone_own", fromlist=["router"]).router)   # a medication of their own, typed on the phone
 app.include_router(__import__("server.routes_meds", fromlist=["router"]).router)      # medication reminders (#162) and log (#235)
 app.include_router(__import__("server.routes_notify", fromlist=["router"]).router)    # notifications to the install's own server (#1130)
 app.include_router(__import__("server.routes_insurance", fromlist=["router"]).router)  # insurance cards (#1137)
@@ -2701,6 +2703,7 @@ if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone_overview", fromlist=["router"]).router)   # its Overview
     app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
     app.include_router(__import__("server.routes_phone_documents", fromlist=["router"]).router)   # its Documents, one, its pages
+    app.include_router(__import__("server.routes_phone_type", fromlist=["router"]).router)   # results and visits typed in
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

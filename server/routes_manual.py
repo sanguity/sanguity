@@ -51,7 +51,7 @@ the profile has another for (#822: the phone's scale's, an export's, or one type
 history (routes_person.apply, in the same transaction, logged as that setting's change), not the import: undo leaves
 it; a save of heights alone makes no import (import_id None). One dated before the birth date is refused here.
 """
-import collections, hashlib, json, os
+import collections, hashlib, json, os, types
 from datetime import timedelta
 from typing import Any, Dict, List, Literal, Optional
 
@@ -455,18 +455,27 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
 
 
 def _manual(pid, body, request, s, db, attached):
+    c = checked(db, pid, body, attached)
+    return save(db, pid, body, s, c, attached, request, _client_ip(request)) if body.save else c.answer
+
+
+def checked(db, pid, body, attached, own=None):
+    """What body's rows and items became, as save() takes it, "answer" the readback; nothing is saved. own: {row number: the
+    series its results go in whatever the list or a remembered match says of its test's name, which is that series' own}."""
+    own = own or {}
     records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
     if any(len(k) > 20 for k in body.units):
         raise HTTPException(400, "Invalid unit choice reference.")
     got = read(body.rows)
     kept = labmap.as_reported(db, pid)   # (#1337) names typed as a choice remembered for them, never renamed by the list
-    kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])]
+    kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])] + sorted({n for n in own.values() if common.canonical_lab(n) not in (None, n)})
     with common.as_reported(kept):
         matched = _matched(db, pid, got)
         results = [r for _, r, p, _ in got if r and not p]
         raw_lab = csv_labs.build(results, source=SOURCE, sub=SOURCE) if results else {}
         lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, raw_lab) if results else ({}, {}, [])
         row_series = _row_series(got, raw_lab, results)
+        lab = _as_own(lab, raw_lab, row_series, own)
     unit_plan = _unit_plan(db, pid, lab)
     unit_rows = {e["ref"]: sorted({n for i in e["of"] for n in row_series.get(i, ())}) for e in unit_plan["asked"]}
     unit_keys = {e["ref"]: _unit_key(e) for e in unit_plan["asked"]}
@@ -492,8 +501,23 @@ def _manual(pid, body, request, s, db, attached):
     bad += [f"Record {r['n']} ({(r.get('label') or 'record').lower()}) {'; '.join(r['problems'])}." for r in recs if r["problems"]]
     n_dups = sum(1 for d in dup_rows.values() if d) + sum(1 for d in found.values() if d == "all")
     answer = {"rows": shown, "items": items, "units": public_units, "problems": bad, "duplicates": n_dups}
-    if not body.save:
-        return answer
+    return types.SimpleNamespace(answer=answer, got=got, recs=recs, shown=shown, items=items, bad=bad, n_dups=n_dups, results=results, raw_lab=raw_lab, lab=lab,
+                                 matches=matches, row_series=row_series, unit_plan=unit_plan, unit_rows=unit_rows, unit_keys=unit_keys, built=built,
+                                 origin=origin, data=data, dups=dups, dup_rows=dup_rows, copy_rows=copy_rows, found=found, seen=seen)
+
+
+def _as_own(lab, raw_lab, row_series, own):
+    """lab with the series a remembered match named, all of whose rows are own's (checked), under the name they came with."""
+    back = {f"s:{i}": raw_lab["labs"][i]["name"] for i, ns in row_series.items() if all(n in own for n in ns)}
+    return labmap.apply(lab, {ref: name for ref, name in back.items() if lab["labs"][int(ref[2:])]["name"] != name})
+
+
+def save(db, pid, body, s, c, attached, request=None, ip=None):
+    """Save what checked() read of body (c) as one import, for the account s: the answer, or a JSONResponse saying why
+    nothing was saved. request: for a height's entry in the activity log alone, so none where there's no height."""
+    got, recs, shown, items, bad, results, lab, unit_plan = c.got, c.recs, c.shown, c.items, c.bad, c.results, c.lab, c.unit_plan
+    unit_rows, unit_keys, built, origin, data, dups, dup_rows, found = c.unit_rows, c.unit_keys, c.built, c.origin, c.data, c.dups, c.dup_rows, c.found
+    answer, n_dups, raw_lab, matches, seen = c.answer, c.n_dups, c.raw_lab, c.matches, c.seen
     if not got and not recs:
         return JSONResponse({"detail": "There's nothing to save: type a result first.", **answer}, status_code=400)
     if bad:
@@ -584,7 +608,7 @@ def _manual(pid, body, request, s, db, attached):
             activity.log(db, "import", s, pid, {"importer": NAME, "counts": counts,
                                                 **({"skipped": skipped} if skipped else {}),
                                                 **({"units": picks["n"]} if picks["n"] else {})},
-                         ip=_client_ip(request))
+                         ip=ip)
             from . import notify   # (#1670, whats-new 4) new records: a heads-up for everyone who wants it, not to whoever typed it
             notify.imported(db, pid, iid)
     return {"import_id": iid, "counts": counts, "range": summary["range"], "rows": shown, "items": items,
