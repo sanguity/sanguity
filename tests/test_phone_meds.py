@@ -619,6 +619,55 @@ class Doses(unittest.TestCase):
                 self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_meds.NEW_DAY), "the day before yesterday")
         settle()
 
+    def test_taken_late_after_midnight(self):
+        """23:30's dose, taken at 00:10 and logged at 00:12: never kept as yesterday's 00:10, but as today's, which is then
+        yesterday's 23:30's. A dose with a time given by hand is said with that time and its day."""
+        pid = simple(("23:30",))
+        with now("2026-12-12T00:12"):
+            page = page_of(pid, meds_of(pid)["now"][0]["key"])["log"]
+            late = page["yesterday"]["open"][0]
+            r = tap(pid, late["id"], "late", at="00:10", seen=late["seen"])
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, "That's before its scheduled time, 11:30\u00a0PM. If it was after midnight, log it as today's."))
+            self.assertEqual(logged(pid), [])
+            r = tap(pid, page["dose"]["id"], "late", at="00:10", seen=page["dose"]["seen"])
+            self.assertEqual((r.status_code, r.json()["logged_said"]), (201, "Logged for 12:10\u00a0AM on Dec 12, 2026 (today). Taken late: Fictionamide 10 mg tablet."))
+            self.assertIn("for yesterday's 11:30\u00a0PM", r.json()["any_time"][0]["logged"][0]["said"])
+            inside("DELETE", f"/api/profiles/{pid}/phone/doses/{r.json()['logged_id']}")
+            r = tap(pid, late["id"], at="00:10", seen=late["seen"])   # taken ahead, or a slip: the day is said
+            self.assertEqual((r.status_code, r.json()["logged_said"]),
+                             (201, "Logged for 12:10\u00a0AM on Dec 11, 2026 (yesterday). Taken: Fictionamide 10 mg tablet, 1 tablet at 11:30\u00a0PM, yesterday."))
+            inside("DELETE", f"/api/profiles/{pid}/phone/doses/{r.json()['logged_id']}")
+            self.assertEqual(tap(pid, late["id"], "late", at="23:30", seen=late["seen"]).status_code, 201)
+        with now(NOON):
+            pid = simple(("11:00",))
+            row = meds_of(pid)["today"][0]
+            r = tap(pid, row["id"], "late", at="10:30", seen=[])
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, "That's before its scheduled time, 11:00\u00a0AM."))
+            self.assertEqual(tap(pid, row["id"], "late", at="11:30", seen=[]).status_code, 201)
+
+    def test_another_zone_between_the_list_and_the_tap(self):
+        """Shown in Tokyo on the 12th and tapped in New York, where it's the 11th, and the other way: the day shown is the day
+        stored, and one shown as yesterday's is never logged at the time it is now."""
+        self.addCleanup(settle)
+        t = at("2026-12-11T19:00")   # 09:00 on the 12th in Tokyo
+        with mock.patch.object(clock, "time", lambda: t):
+            for shown, tapped in (("Asia/Tokyo", NY), (NY, "Asia/Tokyo")):
+                settle(shown)
+                pid = simple(("08:00",), tz=NY)
+                got = meds_of(pid)
+                page = page_of(pid, got["now"][0]["key"])["log"]
+                settle(tapped)
+                west = tapped == NY
+                self.assertEqual([page["dose"]["day"], page["yesterday"]["day"]], ["2026-12-12", "2026-12-11"] if west else ["2026-12-11", "2026-12-10"])
+                gone = [got["today"][0]["id"], page["yesterday"]["open"][0]["id"], *([page["dose"]["id"]] if west else [page["yesterday"]["id"]])]
+                for did in gone:
+                    self.assertEqual((tap(pid, did, at="07:00", seen=[]).status_code, logged(pid)), (409, []), (tapped, did))
+                still = page["yesterday" if west else "dose"]   # the 11th's: yesterday's as shown, or by now
+                r = tap(pid, still["id"], seen=[])
+                self.assertEqual((r.status_code, r.json()["detail"]), (400, "Give the time it was, as HH:MM."), tapped)
+                self.assertEqual(tap(pid, still["id"], at="15:00", seen=[]).status_code, 201)
+                self.assertEqual(logged(pid), [("2026-12-11T15:00", "taken", None)])
+
     def test_a_time_to_come_the_nights_the_clocks_change(self):
         for wall, fold, at_, status in (("2026-11-01T01:30", 0, "01:45", 400), ("2026-11-01T01:30", 1, "01:45", 201), ("2026-11-01T01:30", 1, "02:00", 400),
                                         ("2026-03-08T01:45", 0, "02:30", 400), ("2026-03-08T03:10", 0, "02:30", 201), ("2026-03-08T03:10", 0, "03:15", 400)):
@@ -677,7 +726,8 @@ class Doses(unittest.TestCase):
         row = meds_of(pid)["today"][0]
         name = row["id"][:-16]
         for body, status in (({"dose": None}, 404), ({"dose": 7}, 404), ({"dose": "2026-12-11"}, 404), ({"dose": name + "f" * 16}, 404), ({"at": "12:01"}, 400), ({"dose": row["id"] + "\n"}, 404),
-                             ({"state": "eaten"}, 400), ({"state": ["taken"]}, 400), ({"state": None}, 400), ({"at": "25:00"}, 400), ({"at": "9:00"}, 400), ({"at": 900}, 400),
+                             ({"state": "eaten"}, 400), ({"state": ["taken"]}, 400), ({"state": None}, 400), ({"at": "25:00"}, 400), ({"at": "9:00"}, 400), ({"at": 900}, 400), ({"at": "08:0\u0663"}, 400), ({"at": "12:0\u0663"}, 400), ({"at": "\u0661\u0662:00"}, 400),
+                             ({"dose": row["id"].replace("2026", "202\u0666")}, 404),
                              ({"seen": "all"}, 400), ({"seen": [True]}, 400), ({"seen": [1] * 1001}, 400), ({"dose": row["id"].replace("T08:00", "T09:00")}, 409),
                              ({"dose": row["id"].replace(".1.", ".2.")}, 409), ({"dose": row["id"].replace(".1.", ".0.")}, 409)):
             r = inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": row["id"], "state": "taken", **body})

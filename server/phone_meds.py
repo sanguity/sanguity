@@ -12,7 +12,8 @@ browser's), and a schedule's times are wall-clock times: 8:00 is 8:00 when the c
 
 A dose is named by its day, time, place among those at one time, a hash of what its row says, and medication, so its id
 stays while the day and those words do: "2026-12-11T08:00.1.<said>.<medication>", or with no time "2026-12-11.<said>.<medication>".
-One of a medication's own page ends in ".p": its Log a dose, which is no row's, and yesterday's doses still open. A medication is
+One of a medication's own page ends in ".p", its Log a dose, which is no row's; or shown as yesterday's in ".y", that and
+the doses still open. A medication is
 named by a hash of its grouping key, which may hold any character: letters and digits only, safe in a path.
 
 It says what a schedule gives and what was logged; never that a dose should be taken, or that one was missed.
@@ -31,13 +32,15 @@ AGAIN = "If you gave another, log it again."
 UNDONE = "Undone: the dose is gone from the log."
 NO_MED, NO_DOSE = "No such medication.", "No such dose in the log."
 NOT_YET = "That time hasn't come yet."
+EARLY = "That's before its scheduled time, {}."
+AS_TODAYS = " If it was after midnight, log it as today's."
 WHEN = "Give the time it was, as HH:MM."
 SEEN_MOST = 1000   # as routes_meds.Dose's
 
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WALL = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
-_HM = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
-_ID = re.compile(r"(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}\.\d{1,4})?\.([0-9a-f]{8}\.([0-9a-f]{16}))(\.p)?")
+_HM = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+_ID = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(T[0-9]{2}:[0-9]{2}\.[0-9]{1,4})?\.([0-9a-f]{8}\.([0-9a-f]{16}))(\.[py])?")
 _EPOCH = datetime(1970, 1, 1)
 DAY = 86400
 NTH = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
@@ -208,9 +211,9 @@ def _logged(b, d, slot=None):
     return {"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": said + (f" · from {d['app']}" if d.get("phone") else "")}
 
 
-def _id(day, slot, said, m, page=False):
+def _id(day, slot, said, m, end=""):
     """A dose's id: said, what its row said, so one tapped after the schedule, an amount or a name changed isn't it."""
-    return f"{day}{slot}.{hashlib.sha256(said.encode('utf-8', 'surrogatepass')).hexdigest()[:8]}.{ref(m['key'])}" + (".p" if page else "")
+    return f"{day}{slot}.{hashlib.sha256(said.encode('utf-8', 'surrogatepass')).hexdigest()[:8]}.{ref(m['key'])}{end}"
 
 
 def _ids(b, m, day):
@@ -235,7 +238,7 @@ def _scheduled(b, m, day, page=False):
         what = f"{m['name']}, {amount + ' at ' if amount else ''}{_hm_said(at)}" + (f", {NTH[n - 1] if n <= len(NTH) else n} of {of}" if of > 1 else "") \
             + (", yesterday" if day < b.iso else "")
         was = _logged(b, d) if d else {"id": None, "state": None, "logged_at": None, "said": None}
-        rows.append({"id": _id(day, f"T{at}.{n}", what, m, page), "key": ref(m["key"]), "name": m["name"], "at": at, "at_said": _hm_said(at),
+        rows.append({"id": _id(day, f"T{at}.{n}", what, m, ".y" if page else ""), "key": ref(m["key"]), "name": m["name"], "at": at, "at_said": _hm_said(at),
                      "amount_said": amount or None, "state": was["state"], "logged_at": was["logged_at"], "said": was["said"], "logged_id": was["id"],
                      "what": what, "seen": seen})
     also = [_logged(b, d) for d in other if d["t"][:10] == day] \
@@ -572,7 +575,7 @@ def _log_rows(b, m, after):
 
 def _to_log(b, m, day):
     """What its page's Log a dose logs on the day, with the doses of that day it shows."""
-    return {"day": day, "id": _id(day, "", m["name"], m, True), "seen": _ids(b, m, day)}
+    return {"day": day, "id": _id(day, "", m["name"], m, ".y" if day < b.iso else ".p"), "seen": _ids(b, m, day)}
 
 
 def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
@@ -633,6 +636,8 @@ def _asked(b, dose, state, at, seen):
         row = next((r for r in rows if r["id"] == dose), None)
         if row is None:
             raise Refused(409, CHANGED, **_today(b))
+        if at and state == "late" and at < row["at"]:   # after midnight it's on the day after: the id's would be a day early
+            raise Refused(400, EARLY.format(row["at_said"]) + (AS_TODAYS if before else ""))
         if before:   # taken, or skipped, at its own time
             if not at and state == "late":
                 raise Refused(400, WHEN)
@@ -643,9 +648,9 @@ def _asked(b, dose, state, at, seen):
         a = [a for hm, a in sched if hm == row["at"]][int(slot.split(".")[1]) - 1] or {}
         return m, row, {"t": f"{day}T{t}", "slot": row["at"], "asneeded": False, "amount": a.get("amount"), "unit": a.get("unit") or ""}
     row, need = ({"id": _to_log(b, m, day)["id"]}, None) if page else _untimed(b, m, bool(rows))   # medlog.js doseForm(m, null): As needed only from its row
-    if row["id"] != dose or not page and not household.started(m, day):
+    if row["id"] != dose and (not page or row["id"][:-1] != dose[:-1]) or not page and not household.started(m, day):
         raise Refused(409, CHANGED, **_today(b))
-    if before and not at:
+    if (before or page == ".y") and not at:   # (shown as yesterday's: in a zone further east, it can be today by now)
         raise Refused(400, WHEN)
     usual = need and need.get("dose") or {}
     return m, None, {"t": f"{day}T{at or b.hm}", "slot": None, "asneeded": bool(need), "amount": usual.get("amount"), "unit": usual.get("unit") or ""}
@@ -658,7 +663,7 @@ def _between(b, m, row, dose, day, seen):
     mine = [d for d in b.doses.get(m["key"], []) if d["id"] is not None and d["t"][:10] == day]
     if seen is not None:
         return [d for d in mine if d["id"] not in seen]
-    if row is None and dose.endswith(".p"):
+    if row is None and dose.endswith((".p", ".y")):
         return mine
     rows, also = _scheduled(b, m, day)
     here = {r["logged_id"] for r in rows if r["at"] == row["at"]} if row else {x["id"] for x in also}
@@ -679,7 +684,7 @@ def log(db, pid, s, ip, dose, state, at=None, seen=None):
     with dbm.transaction(db):   # what's there is asked in the transaction that adds it, so of two taps at once one is logged
         b.take(med_log.listing(db, pid))
         if row:
-            row = next(r for r in _scheduled(b, m, day, dose.endswith(".p"))[0] if r["id"] == dose)
+            row = next(r for r in _scheduled(b, m, day, dose.endswith(".y"))[0] if r["id"] == dose)
         if row and row["state"]:
             there = [{"id": row["logged_id"], "state": row["state"], "logged_at": row["logged_at"], "said": row["said"]}]
             raise Refused(409, LOGGED, doses=there, **_today(b))
@@ -689,7 +694,8 @@ def log(db, pid, s, ip, dose, state, at=None, seen=None):
         did = med_log.add(db, pid, s, d)
         activity.log(db, "medication", s, pid, med_log.log_detail("add", d), ip)
     b.take(med_log.listing(db, pid))
-    return {**_today(b), "logged_id": did, "logged_said": f"Logged. {med_log.LABEL[state]}: {row['what'] if row else m['name'] + (', yesterday' if day < b.iso else '')}."}
+    when = f" for {_hm_said(at)} on {b.dates.on(day)} ({'yesterday' if day < b.iso else 'today'})" if at else ""   # a time given by hand is said
+    return {**_today(b), "logged_id": did, "logged_said": f"Logged{when}. {med_log.LABEL[state]}: {row['what'] if row else m['name'] + (', yesterday' if day < b.iso else '')}."}
 
 
 def undo(db, pid, s, ip, did):
