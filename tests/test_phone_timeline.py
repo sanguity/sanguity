@@ -22,6 +22,7 @@ from test_phone_mode import ROOT, TMP, database, inside, person_id
 sys.path[:0] = [os.path.join(ROOT, "tools")]
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
+from server.importers import common   # noqa: E402
 from server import crypto, db as dbm, edits, importers, journal, labmap, ocr, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, series, settings   # noqa: E402
 
 END = "2026-11-15"   # the ten-year fixture's last day, as tests/test_performance.py has it
@@ -267,9 +268,11 @@ def in_order(page):
 class Agrees(unittest.TestCase):
     maxDiff = 3000
 
-    def agrees(self, pids, ways=WAYS, queries=QUERIES, results=True):
-        """Each profile's list as the page has it, for each search; -> (rows, results) held to it."""
-        pages, runs, mine, n, m = [], [], [], 0, 0
+    def agrees(self, pids, ways=WAYS, queries=QUERIES, results=True, spelled=()):
+        """Each profile's list as the page has it, for each search; -> (rows, results) held to it. spelled: the results whose
+        unit is written another way than there, the one difference there may be: the page's draw keeps each report's own
+        spelling ("260 K/µL"), where this says it as Labs does, and as the page's Labs does ("260 10³/µL")."""
+        pages, runs, mine, n, m, other = [], [], [], 0, 0, set()
         for name, pid in pids.items():
             pages.append((records.served(DB, pid) or b'{"events":[],"details":{},"labs":[],"imports":{}}').decode())
             for units, zone in ways:
@@ -288,6 +291,11 @@ class Agrees(unittest.TestCase):
                 self.assertEqual([{k: v for k, v in r.items() if k != "docs"} for r in a], b, (at, q))
                 n += len(a)
             for i, want in page["draws"]:
+                for x, w in zip(draws[i], want):
+                    (v, _, u), (pv, _, pu) = x["said"].partition(" "), w[1].partition(" ")
+                    if u != pu and v == pv and common.unit_key(u) == common.unit_key(pu):
+                        other.add((x["said"], w[1]))
+                        w[1] = x["said"]
                 self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and x["range_said"][6:]] for x in draws[i]], [w[:4] for w in want], (at, i))
                 for x, (*_, place) in zip(draws[i], want, strict=True):   # (the page's in tenths of a percent)
                     self.assertEqual(x["place"] is None, place is None, (at, i, x))
@@ -295,6 +303,7 @@ class Agrees(unittest.TestCase):
                 m += len(want)
             for i, want, got in page["facts"]:
                 self.assertEqual(got, want, (at, i))
+        self.assertEqual(other, set(spelled))
         return n, m
 
     def all(self, pid, q):
@@ -331,6 +340,13 @@ class Agrees(unittest.TestCase):
         self.assertEqual({r["title"]: r["under"] for r in every(pid, q="hemoglobin")}["4 lab results"], "1 out of range · CBC w/o diff, Vitamin D, 25-hydroxy")
         self.assertEqual(under["Influenza vaccine"], "Immunization", "its kind where nothing else is said")
         self.assertEqual(under["Visit"], "")
+
+    def test_a_unit_written_two_ways(self):
+        made = [of(report(1, f"2026-06-1{n}T08:00:00", "CBC", [["Platelet Count", v, u, "150-400", ""]]),
+                   ev(2, "lab", f"2026-06-1{n}T08:00:00", "1 lab result", "CBC", {"type": "labday", "ids": [1]}),
+                   labs=[lab("Platelet Count", u, [[f"2026-06-1{n}T08:00:00", float(v), 150, 400, "", v]], "CBC")])
+                for n, (v, u) in enumerate((("250", "10*3/uL"), ("260", "K/uL")))]
+        self.agrees({"two ways": profile("Two ways", *made)}, spelled=[("260 10³/µL", "260 K/µL")])
 
     def test_with_corrections_and_a_result_said_the_same(self):
         pid = made_up()
@@ -548,6 +564,25 @@ class Record(unittest.TestCase):
         mag = next(x for x in opened(self.pid, "2 lab results")["lines"] if x["label"] == "Magnesium")
         self.assertEqual((mag["said"], mag["flag"], mag["range_said"]), ("2.6 mg/dL", "high", "Range 1.6–2.4 (range from settings)"))
 
+    def test_a_result_on_no_point_costs_its_own_row_alone(self):
+        def all_():
+            records.forget(self.pid)
+            return ask(self.pid), {r["id"]: inside("GET", f"/api/profiles/{self.pid}/phone/records/{r['id']}").json() for r in every(self.pid)}
+
+        def lost(*of):
+            """The series with no result on the platelets' point, and points for results that aren't there."""
+            return [s._replace(points=tuple(p._replace(copies=()) for p in s.points) + tuple(s.points[0]._replace(copies=c) for c in (((0, 99),), ((99, 0), (-1, -1)))))
+                    if s.recorded == "Platelet Count" else s for s in series_ready(*of)]
+        series_ready, (was, opened_) = series.ready, all_()
+        with unittest.mock.patch.object(series, "ready", lost):
+            now, got = all_()
+        self.assertEqual(now, was)
+        changed = [(i, a, b) for i, r in opened_.items() for a, b in zip(r["lines"], got[i]["lines"], strict=True) if a != b]
+        self.assertEqual([(a["said"], a["place"], b["said"], b["place"], b["range_said"]) for _, a, b in changed],
+                         [("250 10³/µL", .45, "250 10³/µL", None, "Range 150–400")], "as its report has it")
+        with unittest.mock.patch.object(series, "ready", lambda *a: [s._replace(points=s.points[::-1]) for s in series_ready(*a)][::-1]):
+            self.assertEqual(all_()[1], opened_, "whatever order they're in")
+
     def test_words_with_no_way_out(self):
         letter = opened(self.pid, "After-visit letter")
         self.assertEqual(said(letter, "Letter"), ["Plan\nIron, daily. More\n<b> as typed"])
@@ -636,7 +671,7 @@ class Record(unittest.TestCase):
             data["labs"] = [{**labmap.series_body(s), "pts": pt._list(s.get("pts"))} for s in data["labs"]]   # (as they're stored and read)
             times = pt._Times(zoneinfo.ZoneInfo("Asia/Tokyo"))
             ids = [[[s["name"], "", "", ""]] for s in data["labs"]]
-            got = pt._Ready(data, cfg, times, ids, series._make(data, cfg, frozenset(), times, ids))
+            got = pt._Ready(data, cfg, times, series._make(data, cfg, frozenset(), times, ids))
             self.assertIn("Visit", [r["title"] for r in got.rows])
             for r in got.rows:
                 got.under(r)

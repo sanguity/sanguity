@@ -14,6 +14,7 @@ import base64
 import datetime
 import json
 import re
+from typing import NamedTuple
 
 from . import edits, keydocs, ocr, ranges, records, series, settings, summary, units
 from .importers import common
@@ -80,41 +81,38 @@ def _value_key(t):
     return t if x is None else (ranges.comparator(t), float(x))
 
 
-class _Result:
-    """A result as an import brought it, and as Labs shows it (series.Point): what its report's row in a draw is found by."""
-    __slots__ = ("imp", "t", "day", "raw", "off", "shown", "unit")
+class _Result(NamedTuple):
+    """A result as an import brought it, what its report's row in a draw is found by; and as Labs shows it."""
+    imp: int | None
+    day: str
+    raw: object                   # its value as reported (_value_key)
+    off: bool                     # its report was hidden by hand
+    shown: series.Point | None    # None: on no chart, so its row reads as its report has it
+    unit: str                     # as Labs writes it
 
-    def __init__(self, imp, t, day, raw, off):
-        self.imp, self.t, self.day, self.raw, self.off, self.shown, self.unit = imp, t, day, raw, off, None, ""
 
-
-def _labs(data, cfg, times, ids, ready):
+def _labs(data, times, ready):
     """([(a test's name, its import, its results, the instants it has words at)], as the records hold them, and [(the name,
-    panel, [(a result, each import whose report of it wasn't hidden by hand)])], one for each of ready's series, in its
-    order. series.ready says a result once and without its import, so the same steps are taken again here, only to
-    tell which of its results is which; nothing's judged, converted or worded but there."""
-    labs, held = series._prepared(data, ranges.config(cfg), times, ids), []
-    came = (s for s in data["labs"] if isinstance(s, dict) and not s.get("watch") and isinstance(s.get("name"), str)) if labs else ()
-    for s, x in zip(labs, came, strict=True):
-        unlisted, mine = _dict(x.get("unlisted")), []
-        as_it_came = [(n, p) for n, p in enumerate(x.get("pts") or []) if isinstance(p, list) and p and times.instant(p[0]) is not None]
-        for p, (n, q) in zip(s["pts"], as_it_came, strict=True):
-            raw = q[5] if len(q) > 5 and q[5] not in (None, "") else q[1] if len(q) > 1 else ""
-            p["imp"] = _Result(p["imp"], p["t"], times.day(p["t"]), _value_key(raw), bool(unlisted.get(str(n))))   # (carried through the join)
-            mine.append(p["imp"])
-        held.append((s["test"], x.get("imp"), mine, {times.instant(w[0]) for w in _list(x.get("txt")) if isinstance(w, list) and w}))
-    series._in_units(labs, cfg.get("units") or {})
-    for s in labs:
-        s["unit"] = units.said(s["unit"]) or ""
+    panel, [(a result as Labs shows it, each import whose report of it wasn't hidden by hand)])] of ready's series). Which
+    results a point stands for, one that came twice as one, is series.py's to say (Point.copies)."""
+    labs, held, results = _list(data.get("labs")), [], {}
+    shown = {c: (p, s.unit) for s in ready for p in s.points for c in p.copies}
+    for i, s in enumerate(labs):
+        if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str):
+            continue
+        unlisted, mine = _dict(s.get("unlisted")), []
+        for n, p in enumerate(_list(s.get("pts"))):
+            t = times.instant(p[0]) if isinstance(p, list) and p else None
+            if t is not None:
+                raw = p[5] if len(p) > 5 and p[5] not in (None, "") else p[1] if len(p) > 1 else ""
+                r = results[i, n] = _Result(s.get("imp"), times.day(t), _value_key(raw), bool(unlisted.get(str(n))), *shown.get((i, n), (None, "")))
+                mine.append(r)
+        held.append((s["name"], s.get("imp"), mine, {times.instant(w[0]) for w in _list(s.get("txt")) if isinstance(w, list) and w}))
     joined = []
-    for s, shown in zip([s for s in series._joined(labs) if s["pts"] or s["txt"]], ready, strict=True):
-        pts = []
-        for p, q in zip(s["pts"], shown.points, strict=True):
-            copies = [p["imp"], *p["also"]]
-            for c in copies:   # one that came twice is shown once in Labs, and in each draw it's of
-                c.shown, c.unit = q, shown.unit
-            pts.append((copies[0], [c.imp for c in copies if not c.off]))
-        joined.append((s["test"], s["panel"] or "", pts))
+    for s in ready:
+        first = labs[s.labs[0]].get("panel") if s.labs else None
+        joined.append((s.recorded, first if isinstance(first, str) else "",
+                       [(p, [r.imp for c in p.copies if (r := results.get(c)) and not r.off]) for p in s.points]))
     return held, joined
 
 
@@ -160,9 +158,9 @@ def _panels(sub, titles):
 
 class _Ready:
     """What the answers are made from, kept with the records (records.made)."""
-    def __init__(self, data, cfg, times, ids, ready):
+    def __init__(self, data, cfg, times, ready):
         self.times = times
-        self.labs, joined = _labs(data, cfg, times, ids, ready)
+        self.labs, joined = _labs(data, times, ready)
         self.nick, self.names = cfg.get("labNicknames") or {}, data.get("labNames")
         self.imports = _dict(data.get("imports"))
         self.edits, self.possible = _list(data.get("edits")), _list(data.get("possible"))
@@ -213,7 +211,7 @@ class _Ready:
             words += [*titles, *names, *map(self.nice, names), *(name for name, _, _, at in self.labs if at & times)]
             sub = _panels(sub, titles)
         return {"id": e["id"], "k": k, "kind": KIND_OF[k], "title": title or LABEL[k], "sub": sub, "at": at, "day": self.times.day(at),
-                "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [(n, p.shown.flag) for n, _, p in res if p.shown.flag],
+                "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [(n, p.flag) for n, _, p in res if p.flag],
                 "abn": e["abn"] if isinstance(e.get("abn"), int) and not isinstance(e.get("abn"), bool) else 0}
 
     def under(self, r, tests=None):
@@ -239,12 +237,11 @@ def _place(r):
 
 
 def _ready(db, pid, uid):
-    cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
-    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), series._machine()], sort_keys=True)
-
     def make(page, ids):
-        return _Ready(json.loads(page), cfg, _Times(tz), ids, series.ready(db, pid, datetime.date.today(), uid))
-    with records._snapshot(db):   # (the series and the records of one moment)
+        return _Ready(json.loads(page), cfg, _Times(tz), series.ready(db, pid, datetime.date.today(), uid))
+    with records._snapshot(db):   # (the settings, the series and the records of one moment)
+        cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
+        stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), series._machine()], sort_keys=True)
         return records.made(db, pid, ("timeline", uid), stamp, make)
 
 
@@ -360,7 +357,8 @@ def _dash(t):
 
 
 def _row_result(got, d, i, came):
-    """drawer.js rowPoint: (the test's name, the result) a report's row i shows, or None: of its import, on its day, with its value."""
+    """drawer.js rowPoint: (the test's name, the result) a report's row i shows, of its import, on its day, with
+    its value; None for one there's none of, or that's on no chart."""
     name = _list(d.get("series"))[i] if i < len(_list(d.get("series"))) else None
     name, (imp, t), value = name if isinstance(name, str) else d["rows"][i][0], came, _value_key(d["rows"][i][1])
     at = got.times.instant(t)
@@ -373,7 +371,7 @@ def _row_result(got, d, i, came):
         on = [p for p in results if p.day == day]
         p = next((p for p in on if p.raw == value), on[0] if len(on) == 1 else None)
         if p:
-            return test, p
+            return (test, p) if p.shown else None
     return None
 
 
