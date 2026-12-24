@@ -401,8 +401,8 @@ class Running(unittest.TestCase):
 
                 def no(*a, **k):
                     raise self.full()
-                with mock.patch.object(jobs, "AGAIN", 0.05), mock.patch.object(dbm, "connect", connect), \
-                        mock.patch.object(jobs, "_read", no), self.assertLogs("sanguity.jobs", logging.ERROR) as log:   # weakened: SQLite's own error on a full phone
+                soon, full = mock.patch.object(jobs, "AGAIN", 0.05), mock.patch.object(dbm, "connect", connect)   # weakened: SQLite's own error on a full phone
+                with soon, full, mock.patch.object(jobs, "_read", no), self.assertLogs("sanguity.jobs", logging.ERROR) as log:   # weakened: the same
                     jid = adding.sent(self.pid, {"labs.csv": adding.CSV}).json()["id"]
                     self.until(lambda: len(tries) > (3 if whole else 6))
                     self.assertEqual(self.row(jid), ("queued" if whole else "running", None))

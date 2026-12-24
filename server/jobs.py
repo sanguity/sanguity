@@ -215,7 +215,7 @@ def _work(q):
             with updater.hold("an import"):   # (F7, #1598) waits out an update's freeze; counted while it runs
                 run(jid)
             again.pop(jid, None)
-        except Exception as e:   # run() records its own failures; this is only for a failure to record one
+        except Exception as e:   # weakened: as before; run() records its own failures, this is only for a failure to record one
             if jid not in again:   # (once for each job: with what it failed of first)
                 log.exception("import job %s", jid)
             if config.PHONE:

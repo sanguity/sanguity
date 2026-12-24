@@ -514,8 +514,8 @@ class Export(Made):
         self.assertIn("There isn't enough space on this phone.", r.json()["detail"])
         self.assertEqual(left(), [])
         for e in (OSError(28, "No space left on device", "/secret/Robin"), OSError(5, "I/O", "/secret/Robin"), MemoryError()):
-            with mock.patch.object(phone_export, "_written", side_effect=e), self.assertLogs("sanguity", logging.ERROR) if not isinstance(e, OSError) or e.errno == 5 \
-                    else contextlib.nullcontext() as log:   # weakened: a phone that fails as it's written
+            logged = self.assertLogs("sanguity", logging.ERROR) if not isinstance(e, OSError) or e.errno == 5 else contextlib.nullcontext()
+            with mock.patch.object(phone_export, "_written", side_effect=e), logged as log:   # weakened: a phone that fails as it's written
                 r = inside("POST", path)
             self.assertEqual(r.status_code, 507 if getattr(e, "errno", 0) == 28 else 500)
             self.assertNotIn("Robin", r.body.decode() + str(getattr(log, "output", "")))
