@@ -424,9 +424,15 @@ function mrDoses(m, day, lines = mrOf(m)) {
     .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i], ...(r.tz ? {tz: r.tz} : {})})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
 }
-/* whether it has a schedule, with times, that gives nothing on a day it gives no dose: a line not ended by then, on other
-   days of the week or from a later day (medlog.js: "Not today", never "Any time") */
-const mrNotToday = (m, day) => mrToday(m).some(r => !r.asneeded && !(mrEnds(r, m) && mrEnds(r, m).day < day));
+/* what Today says of a current medication whose schedule (its lines not ended by then) gives no dose that day: "Paused" when
+   all of it is, else "Not today" (other days of the week, or it starts later); "" ("Any time") with no such line, or while
+   one in another time zone gives a dose of the day before or after, which can be due by the person's own clock */
+function mrIdle(m, day) {
+  const lines = mrAll(m).filter(r => !(mrEnds(r, m) && mrEnds(r, m).day < day)), on = lines.filter(r => !r.paused);
+  const beside = n => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  if ([-1, 1].some(n => mrDoses(m, beside(n), on).some(s => zoneElse(s.tz)))) return "";
+  return on.length ? "Not today" : lines.length ? "Paused" : "";
+}
 /* its As needed line that day, or null */
 const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
 function medReminderSection(m) {

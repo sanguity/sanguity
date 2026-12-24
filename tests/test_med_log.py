@@ -1584,6 +1584,25 @@ class TodayRows(unittest.TestCase):
         })()"""
         self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [["profiles/1/medications/doses", "POST"]])
 
+    def test_a_medication_with_no_dose_today_is_never_offered_as_any_time(self):
+        """A schedule that gives nothing today (another day's, one that starts later, paused): said, with no Mark taken. Any
+        time stays for one with no schedule, and where another time zone's line gives a dose of the day beside, maybe due"""
+        expr = "(() => {" + SCENE + """
+          const all = (x, out = []) => { if (x && typeof x === "object") { if ((x.attrs?.class || "").split(" ").includes("dose-today")) out.push(x); (x.kids || []).forEach(k => all(k, out)); } return out; };
+          const slot = r => find(r, x => x.attrs?.class === "dose-slot"), said = x => x.attrs.text || x.kids.find(k => typeof k === "string");
+          const row = (lines, day = "2026-12-11T09:00") => { Date.now = () => zParse(day); MEDS = [m("a", "Med")]; DATA = {reminders: lines}; DOSES = [];
+            return all(todayDoses()).map(r => [said(slot(r)), !!find(r, x => x.attrs?.text === "Mark taken")]); };
+          const mon = {days: ["mo"]};   // (the scene's day is a Friday)
+          return {weekly: row([line(1, "a", ["08:00"], mon)]), ahead: row([line(1, "a", ["08:00"], {from: "2026-12-12"})]),
+            needAhead: row([line(1, "a", [], {asneeded: true, from: "2026-12-12"})]), none: row([]),
+            paused: row([line(1, "a", ["08:00"], {paused: true})]), onePaused: row([line(1, "a", ["08:00"], {paused: true}), line(2, "a", ["09:00"], mon)]),
+            monday: row([line(1, "a", ["08:00"], mon)], "2026-12-14T09:00"),
+            berlin: row([line(1, "a", ["02:00"], {...mon, tz: "Europe/Berlin"})], "2026-12-13T19:00"),   // Sunday evening: due in an hour
+            berlinMidweek: row([line(1, "a", ["02:00"], {...mon, tz: "Europe/Berlin"})], "2026-12-16T09:00")}; })()"""
+        no, yes = [["Not today", False]], [["Any time", True]]
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"weekly": no, "ahead": no, "needAhead": no, "none": yes, "paused": [["Paused", False]], "onePaused": no,
+                                                          "monday": [["8:00\u00a0AM", True]], "berlin": yes, "berlinMidweek": no})
+
     def test_no_profile_draws_without_buttons(self):
         """With no profile (PROFILE null, as drawer.js canEdit allows): no role, so no buttons, and drawing doesn't fail"""
         expr = "(() => {" + SCENE + """
