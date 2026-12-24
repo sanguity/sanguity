@@ -2350,7 +2350,7 @@ plain on purpose (`AtRest`).
   a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
   `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
   is refused the same way.
-- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and the six
+- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and the ten
   below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
 - **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
@@ -2378,6 +2378,15 @@ plain on purpose (`AtRest`).
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
+- **Medications:** four more of its own (`routes_phone_meds.py`): `GET /api/profiles/{pid}/phone/medications` and
+  `…/medications/{key}`, `POST …/phone/doses` and `DELETE …/phone/doses/{did}`. Each asks for the person's role on the
+  profile: a viewer to read, an editor to log a dose or take one back. A medication is named by a hash of its name, so no
+  path holds one. A refusal never repeats what was sent, and the activity log keeps what was done, not the medication.
+- **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
+  person's own profiles, and a backup's, for the phone's own notifications. Each says what a server's notification says: the
+  profile's name, never a medication. Its id is a keyed hash. On a phone a schedule's times are the phone's own clock,
+  whatever zone a line was saved with, for reminders as on Today. A profile or a line that can't be read costs only its own
+  reminders: the answer names the profile, and the log holds the profile's number and the error's type.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
@@ -2498,7 +2507,7 @@ plain on purpose (`AtRest`).
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
-  `tests/test_phone_restore.py`, `tests/test_phone_reader.py`.
+  `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

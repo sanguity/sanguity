@@ -381,6 +381,10 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/phone/backup/done"): ALLOW,
     ("GET", "/api/phone/backup/password"): ALLOW, ("POST", "/api/phone/backup/password"): ALLOW,
     ("DELETE", "/api/phone/backup/password"): ALLOW,
+    ("GET", "/api/phone/reminders"): ALLOW,   # when the phone's own notifications come, over all profiles (phone_reminders.py)
+    # Medications and today's doses (phone_meds.py)
+    ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/doses"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"): ALLOW,
 }
 
 

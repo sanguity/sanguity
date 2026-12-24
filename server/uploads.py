@@ -1098,7 +1098,8 @@ def cleanup(db, now=None):
     removed. Only the first is safe while the app runs (sweep_stale, hourly too): the rest assumes nothing writes."""
     now = now or dbm.now()
     stale = sweep_stale(db, now)
-    for r in orphaned(db, now):
+    from . import phone
+    for r in phone.clean_up(lambda: orphaned(db, now)) or ():   # one that can't be told leaves the rest below to do
         db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (r,))
         db.execute("DELETE FROM upload_files WHERE upload_id=?", (r,))
     live = {(r["profile_id"], r["id"]) for r in db.execute("SELECT id, profile_id FROM uploads WHERE state != 'discarded'")}

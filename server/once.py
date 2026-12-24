@@ -5,7 +5,8 @@ request sent again while it's the last change this page made. The server remembe
 answered 201 Created, by the sign-in, method, path and key: the same again is answered with that same reply (its
 body and headers, X-Sanguity-Repeat: 1 added), and nothing is made twice. One that comes while the first is still
 being answered waits for it. Only creates are remembered (201), so a refused one (400, 409) is tried again as sent;
-a request without the key, or without a sign-in, is answered as it always was.
+a request without the key, or without a sign-in, is answered as it always was. In phone mode (phone.py) there is no
+sign-in to tell apart: every request let through is its one person's, and PHONE stands for theirs.
 
 Kept in memory, in this one process (both of its servers, HTTP and HTTPS, share it): a restart forgets them, which
 is fine for a key that lives seconds. At most MOST are kept; the oldest go first.
@@ -20,11 +21,18 @@ HEADER = "x-sanguity-once"
 KEEP = 600        # seconds a reply is remembered
 WAIT = 120        # seconds a repeat waits for the first to be answered, at most
 MOST = 2000       # replies kept at most
+PHONE = "phone"   # the token of phone mode's one person
 BIGGEST = 1 << 20  # a reply bigger than this isn't kept (a create's reply is the rows it made)
 
 _lock = threading.Lock()
 _done = {}        # key -> (until, status, body, raw headers), oldest first
 _running = set()  # keys being answered now
+
+
+def forget():
+    """The replies kept so far: with other records under the same ids (phone_backup._forget) they say what isn't in them."""
+    with _lock:
+        _done.clear()
 
 
 def _key(request, token):
@@ -50,7 +58,7 @@ def _fresh(key, now):
 
 
 async def handle(request, call_next, token):
-    """call_next(request), or the reply to the same create made before (see above). token: the sign-in's cookie."""
+    """call_next(request), or the reply to the same create made before (see above). token: the sign-in's cookie, or PHONE."""
     key = _key(request, token)
     if key is None:
         return await call_next(request)
