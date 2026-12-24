@@ -36,7 +36,7 @@ On a phone (phone mode) the phone app's Today and reminders take the times as th
 import json, math, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
-from . import bidi, calendar, config, crypto, medications, stale
+from . import bidi, calendar, config, crypto, med_log, medications, stale
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
@@ -244,7 +244,7 @@ def listing(db, pid, ids=None, damaged=None, strict=False):
     put in damaged (a list) as {id, med: None where that isn't known}; strict: it raises instead, as on a server."""
     out, pass_over = [], config.PHONE and not strict
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
-    for r in db.execute(f"""SELECT id, body, remind, paused, created_name, created, changed_name, changed FROM med_reminders
+    for r in db.execute(f"""SELECT id, body, remind, paused, created_by, created_name, created, changed_name, changed FROM med_reminders
                            WHERE profile_id=?{only} ORDER BY id""", (pid, *(ids or ()))):
         try:
             x = _read(r)
@@ -269,7 +269,7 @@ def _read(r):
             "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
             "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
             "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
-            "changed_by": r["changed_name"], "rev": stale.rev(r, REV)}
+            "changed_by": r["changed_name"], "rev": stale.rev(r, REV), **med_log.filed(r)}
 
 
 def log_detail(change_, r=None):

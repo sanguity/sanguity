@@ -4,14 +4,18 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
              logged_at, said, logged_id, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said}],
-             "now_next", "ended": [{key, name, under}], "ended_next", "damaged"}; ?now=<now_next>, ?ended=<ended_next>: the ones that follow
+             "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "damaged"}; ?now=<now_next>,
+             ?ended=<ended_next>: the ones that follow
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
-             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}, "damaged"}; ?after=<log's next>, ?listings=, ?changes= and
+             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}, "damaged"}; a line of the schedule and a logged dose have
+             "from_said": "From a file" or "From a file, by “…”" where an import brought it, else null, or for a dose what else is
+             said of where it's from; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
   POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?}: 201 with "day", "today", "any_time" and
-             "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day, the
-             schedule changed, it's logged already or others came in between ("doses"), with those as they are now
+             "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day (also
+             for the page's "dose" of the day before, whatever time is given), the schedule changed, it's logged already or
+             others came in between ("doses"), with those as they are now
   DELETE /api/profiles/{pid}/phone/doses/{did}         a logged one (logged_id) taken back: as the POST, without logged_id
 
 dose: a row's id, or a medication's page's (its "dose", its "yesterday" or one of those "open"), which holds its day; state:
@@ -30,7 +34,7 @@ that isn't known. Each is removed as any line, one with no key under any medicat
 
 Its schedule (phone_schedule.py), under /api/profiles/{pid}/phone/medications/{key}/schedule:
 
-  GET            {"lines": [{"id", "said", "state", "state_said", "can", "times": [{"at", "amount", "unit"}], "days", "from",
+  GET            {"lines": [{"id", "said", "state", "state_said", "from_said", "can", "times": [{"at", "amount", "unit"}], "days", "from",
                  "until", "asneeded", "usual": {"amount", "unit"} | null, "on", "paused", "was"}], "new": the form's fields as a
                  new line starts, or null where none can be set, "units", "days": [{"id", "said"}]}. can: which of "edit",
                  "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount. One with the state

@@ -44,19 +44,20 @@ WORDS = {   # what's counted there: (one, many), in this order
     "targets": ("target for home readings", "targets for home readings"), "details": ("other detail about the person", "other details about the person"),
     "followups": ("follow-up", "follow-ups"), "requests": ("records request", "records requests"),
     "preps": ("visit prepared for", "visits prepared for"), "prep": ("question or note for a visit", "questions and notes for visits"),
-    "documents": ("document's details", "documents' details"), "tags": ("document tag", "document tags"), "rules": ("document rule", "document rules"),
+    "rules": ("document rule", "document rules"),
     "undated": ("record without a date", "records without a date"), "other": ("other record", "other records")}
 EVENTS = {"claim": "claim", "exercise": "workouts", "ecg": "ecgs", "rhythm": "rhythm", "journal": "journal", "mood": "journal", "cycle": "cycle"}
 # every part of the records beside those (importers.OPTIONAL_KEYS): counted as, or None where it's shown or counted elsewhere
 PARTS = {"upcoming": "appointments", "outOfPocket": "payments", "problems": "problems", "clinicWeights": "weights", "familyHistory": "family",
          "milestones": None, "watch": None}   # (Labs' marked days; _also's watch data)
-# every table: those with a screen in the app (records in the Timeline, Labs, Medications, the profile, More itself), …
-ON_SCREEN = frozenset(("profiles", "imports", "import_undos", "events", "series", "results", "documents", "document_text", "doc_links",
+# every table: those with a screen in the app (records in the Timeline, Labs, Medications, Documents, the profile,
+# More itself), …
+ON_SCREEN = frozenset(("profiles", "imports", "import_undos", "events", "series", "results", "documents", "document_text", "doc_links", "doc_catalog", "doc_tags",
                        "uploads", "upload_files", "jobs", "med_reminders", "med_doses", "med_entries", "med_supply", "edits", "same_results", "settings"))
 # … those counted here, each as one of WORDS …
 IN_ALSO = {"journal": "journal", "journal_photos": "photos", "journal_spots": "spots", "cost_bills": "bills", "cost_plans": "plans",
            "cost_marks": "costs", "claim_appeals": "appeals", "insurance_plans": "insurance", "family_entries": "family", "followups": "followups",
-           "records_requests": "requests", "visit_preps": "preps", "visit_prep_items": "prep", "doc_catalog": "documents", "doc_tags": "tags",
+           "records_requests": "requests", "visit_preps": "preps", "visit_prep_items": "prep",
            "doc_rules": "rules"}
 # … and those with none of the person's records: accounts, how files were read, what was looked at, and what a server alone has
 NO_RECORDS = frozenset((

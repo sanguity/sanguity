@@ -8,7 +8,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from . import activity, config, crossmatch, db as dbm, edits, look, medications, phone_timeline, records, units
+from . import activity, config, crossmatch, db as dbm, edits, look, medications, phone_timeline, phone_undo, records, units
 from .importers import common
 from .main import _client_ip, get_db, need, user
 from .route_policy import NOT_FOUND_SAID
@@ -185,7 +185,7 @@ def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=De
         if gone is None:
             raise HTTPException(404, "No such edit.")
         if meds is not None:   # (#954) what the rename moved goes back; what hangs on a medication gone with it follows
-            medications.back(db, pid, gone["moved"])
+            medications.back(db, pid, phone_undo.still(db, pid, gone["moved"]) if config.PHONE else gone["moved"])
             medications.follow(db, pid, meds, gone_only=True)
         if gone["action"] == "result_day":
             activity.log(db, "edit", s, pid, {"action": "result_day", "undone": True, "n": gone["n"]}, _client_ip(request))

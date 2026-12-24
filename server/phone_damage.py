@@ -301,17 +301,16 @@ def met(db):
 
 
 def answer(scope, method, e):
-    """What a route that names a profile answers in place of the unexpected error e where that's damage (is_damage): 409, with
-    "damaged": true, for the app to offer the export and a backup; a removal says that nothing was removed. Without a name where
-    that can't be read. None where e isn't damage, or there's no such profile. It looks only then, so it costs nothing while all is
-    well."""
-    pid = str((scope.get("path_params") or {}).get("pid") or "")
-    if not config.PHONE or not pid.isdecimal() or len(pid) > 18:
+    """What a route that names a profile, or a job of one that's lost (Gone), answers in place of the unexpected error e where
+    that's damage (is_damage): 409, with "damaged": true, for the app to offer the export and a backup; a removal says that
+    nothing was removed. Without a name where that can't be read. None where e isn't damage, or there's no such profile. It
+    looks only then, so it costs nothing while all is well."""
+    pid, name, lost = str((scope.get("path_params") or {}).get("pid") or ""), None, isinstance(e, Gone)
+    pid = int(pid) if pid.isdecimal() and len(pid) <= 18 else None
+    if not config.PHONE or pid is None and not lost:
         return None
-    pid, name = int(pid), None
     try:
         with contextlib.closing(dbm.connect()) as db:
-            lost = isinstance(e, Gone)
             if not lost and not is_damage(db, pid, e):
                 return None
             with contextlib.suppress(*ERRORS):

@@ -67,8 +67,11 @@ def taken():
     path = os.path.join(folder, TAKEN + secrets.token_hex(8))
     try:
         os.rename(os.path.join(folder, FOLDER), path)
-    except OSError:
+    except FileNotFoundError:
         path = None
+    except OSError:   # there, and it won't move: as on a full phone, and nothing plain is left all the same
+        _remove(os.path.join(folder, FOLDER))
+        raise Refused(FULL_SAID, 507) from None
     try:
         yield path
     except (OSError, sqlite3.Error) as e:

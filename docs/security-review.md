@@ -660,7 +660,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.3.5 | Access to sensitive data audited | Met | Views and document opens are logged once per session per profile (a session's id is never another's, and the account must match too, #588), share-link views every time, PDFs and exports each time, readable by owners (`activity.once`, `activity.log`). |
 | 8.3.6 | Sensitive data cleared from memory | N/A | Python offers no reliable way. |
 | 8.3.7 | Sensitive data encrypted | Met | As V6. |
-| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:746`, `server/offsite_jobs.py:1035-1100`). |
+| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held (one that failed, in the phone app, its files' name too), never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:746`, `server/offsite_jobs.py:1035-1100`). |
 
 ## V9 Communications
 
@@ -2350,7 +2350,7 @@ plain on purpose (`AtRest`).
   a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
   `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
   is refused the same way.
-- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and those named
+- **Routes:** deny by default; only `route_policy.PHONE` answers: `GET /api/me`, `POST /api/profiles` and those named
   below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
 - **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
@@ -2363,7 +2363,8 @@ plain on purpose (`AtRest`).
   path opens (`atrest.key_opens`): one damaged value isn't a lost key. `phone.holds_records` tells the app, without the
   key, whether the folder holds a profile, and counts a database it can't read as holding some, so no new key is made
   over records. So does an empty or missing database with SQLite's log, the copy below or a profile's files beside it,
-  and a start then stops before it opens anything (`phone.check_install`).
+  and a start then stops before it opens anything (`phone.check_install`). A journal beside one counts too, but for
+  that of a new database's very first write, which says that nothing was there before it (`phone._first_write`).
 - **Updates:** a database a newer version wrote stops the start (`phone.Newer`), unchanged. An older one is copied to
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
@@ -2425,7 +2426,7 @@ plain on purpose (`AtRest`).
   rules (`med_reminders.check`, `stale.check`) and found only by its own profile and medication; one changed since is refused.
   The activity log keeps what was done and how many times a day.
 - **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
-  person's own profiles, and a backup's, for the phone's own notifications. Each says what a server's notification says: the
+  person's own profiles, and a backup's, and those of the last 12 hours that still stand, for the phone's own notifications. Each says what a server's notification says: the
   profile's name, never a medication. Its id is a keyed hash. On a phone a schedule's times are the phone's own clock,
   whatever zone a line was saved with, for reminders as on Today. A profile or a line that can't be read costs only its own
   reminders: the answer names the profile, and the log holds the profile's number and the error's type.
@@ -2439,6 +2440,29 @@ plain on purpose (`AtRest`).
   `PUT /api/profiles/{pid}/latest/seen`, the web page's, which marks the results as looked at. Each asks for the person's
   role on the profile, a viewer's. A lab is named by a hash of its name, code, unit and source, so no path holds one. A
   choice there isn't is refused without repeating it.
+- **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
+  `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
+  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup.
+- **Documents:** six more of its own (`routes_phone_documents.py`): the list, one in words, how many pages it has, a page of
+  it as a picture, a plain copy and that the copy is done with. Each asks for a viewer's role, and answers only for a
+  document of that profile's own list: any other, one whose records are hidden among them, is a 404. The server's routes
+  that give a file whole or delete one aren't open. Opening a document, a page of it or its copy is logged as on the web
+  page; a search isn't.
+- **A document's page** is drawn by the phone's own code, called where every file is read (`ocr.picture_of`, through
+  `sandbox.run`): on Android in the reader's process, never in the app's. What comes back is another's word: at most 12 MB
+  in all, and by its first 33 bytes a PNG of at most 4096 by 4096 pixels, or it isn't shown (`phone_documents.is_picture`).
+  The rest of it isn't looked at here: the phone's own decoder reads it, in the app's process. The reader is told the file's
+  type, not its name. A page waits at most 10 seconds for a file that's being read, never stops it, and is then done or
+  refused within 30. How many pages a PDF has is counted there too, in 10 seconds after a wait of at most 5, only when
+  asked, and one that couldn't be counted isn't tried again until those pages are dropped. The last pages, 30 MB at most,
+  are kept in memory alone: `phone_documents.forget()` drops them, for the phone app to call as it locks, and so does its
+  stop.
+- **A document's text** is shown as plain text, its controls and direction marks taken out. A web page or any other type isn't
+  shown at all.
+- **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode
+  700, the file 600), one at a time, and deleted when the app says it's done with it, even once the person's access has
+  ended, before the next, when its profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
+  nothing is shown, and no part of a copy is left.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
@@ -2531,20 +2555,51 @@ plain on purpose (`AtRest`).
   | A frame: its kind, its length, and all it may send in all | `sandbox._Answer._next`, `heard`: each kind only where it may come, its length before any of it is read, 64 MB for an answer, 64 KB for words |
   | JSON | `reader.decode`: its size in memory estimated first, only the values `encode` writes, no `NaN`, never a span of a file |
   | Its time | `sandbox._Answer._wait`: 10 minutes of the app's own running time (longer only for an export being downloaded). A wait counts as 2 s at most, so a phone that pauses the app doesn't use it up |
-  | A refusal's words | `sandbox.told`: 4,000 characters at most, without control characters and direction controls, a tab as a space; shown as text. The same for a review's notes, a zip's refusal and a job's message (`jobs._explain`) |
+  | A refusal's words | `sandbox.told`: 4,000 characters at most, without control characters and direction controls, a tab as a space; shown as text. The same for a review's notes, a zip's refusal and a job's message (`jobs._explain`). Only what the app's own code said: an error of Python's or of a parser's is a general sentence (`tracebacks.said_by_the_app`) |
   | Where it crashed | `sandbox._places`: only the engine's own file names and line numbers reach the log |
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
+  | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
+  | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
   | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
   | Cycle records | `jobs._check_answer`: taken out unless tracking is on |
   | Payments: what to choose from, what was chosen, the signs | `_payments.offered`, `clean_choice`, `jobs._check_answer`: only what the person asked for is remembered |
   | An export's photos, of the journal and of insurance cards | `journal_photos.taken`: as many as asked for, each the kind of picture it was by its first bytes alone, and at most 64 bytes longer than it was. Shown only as a picture of that kind |
-  | Someone's own Only me items | `visitprep.own_groups` as they're put back, as on a server |
+  | Someone's own Only me items | `visitprep.own_groups` at the review, which counts them (one person is here, so they're no secret from anyone else), and as they're put back. At the save they're read again, and put back only if they're what the review was told (`jobs._save`) |
 
-  Nothing is saved before the person has seen the review and agreed.
+- **What the review tells:** nothing is saved before the person has seen it and agreed. What an export's corrections and
+  other parts would change is found by putting them back as a save does (`export.restore`) in a transaction that's
+  undone (`export.tried`), and told from the rows that wrote (`phone_review._put_back`): each change to a record names
+  it as it is here, the file's names in quotes with none inside them, twenty at most and the rest counted. What changes
+  a medication already here comes first and is never only counted (`phone_review._Meds`): its own changes, its
+  supply settings, and each schedule line, the doses and the side effects the file adds to it, with their amounts and
+  times, whether the export has it under the name it has here or the one it has once the export is in
+  (`phone_review._Records.whose`). Those for a medication that isn't here are counted, and it's named. Whether one is among
+  those taken now is always said where that changes (`compare`). An export with more of these than can be shown can't be
+  added. A dose later than now is left out, and said (`med_log.ahead`). A dose or a schedule line that
+  came from a file says so where it's shown, whoever the file says wrote it (`med_log.filed`). The try is in
+  a copy of the database (`phone_try.aside`): SQLite's own temporary one, gone as it's closed, its values sealed as they
+  are, in memory or past 64 MB in a file without a name. No other write waits for it. Where there's no room for a copy
+  it's in the database itself, and only what's gone after the try is fetched in it: the words are worked out once it's
+  undone. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
+  the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
+  words stand in quotes in the app's sentences, a reader's own reason for refusing the file (`jobs._names_quoted`)
+  included, and among the choices, and each choice says whether it's the app's own
+  (`"own"`).
+- **While an import is saved** other writes wait, on a phone for up to 30 seconds (`db.PHONE_WAIT`): it's one transaction,
+  and its pages are built from what it wrote before that's kept. One that still can't get in answers 503 with
+  `"busy": true` and a sentence, and can be asked again.
+- **An answer lands on what it said:** an option made of the records' or the file's names has a value that stands for what
+  it means, hashed with the app's key (`phone_review._values`), never for its place in the list. Where another import
+  changed the list meanwhile, an answer goes to the option it was given for, or answers 400 where that's gone.
+- **Agreed to as it was seen:** each review has a mark, a digest of what it shows and asks and of what's picked
+  (`phone_review._marked`). `add` has to send it back: without it, or with one that isn't the review's any more, it answers 409
+  with the review as it is, and saves nothing. So a second tap never saves what a first one had read again. It's looked at once
+  more when the import's turn to be saved comes (`jobs._save_agreed`).
+- **A body's JSON:** NaN, a number past any float's and more than 32 levels are a 400 for every route (`main._json_kept`).
 - **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
   reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health
   export can't be read or has no cycle records, and that file then keeps what it held, or give a photo back with its details
@@ -2561,19 +2616,33 @@ plain on purpose (`AtRest`).
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
   are read by the reader (`journal_photos.stripping`).
-- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and eight that every import has: its jobs, their
-  `confirm`, `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
+- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
+  `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
-  `POST /api/phone/reading/stop` ends the reading there is.
+  `POST /api/phone/reading/stop` ends one import, being read or waiting: by its job, which asks for the editor's role on that
+  job's profile, or by the key the app gave the add that isn't answered yet. It never ends another, one being saved, or a
+  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked; `confirm`
+  and `reread`, the web page's, aren't open. `add` has a file read again with the answers too, which saves nothing. Where a
+  spreadsheet was read with columns remembered from an earlier one, the review says which, and picking them again is one of
+  its answers.
+- **Typing in:** `GET` and `POST /api/profiles/{pid}/phone/type` (`routes_phone_type.py`), and adding, changing and removing a
+  medication of their own (`/medications/own`). Each asks for the person's role on the profile. Results and a visit are taken
+  as text alone, a hundred results at most, each field with a limit and without control characters and direction controls, and
+  saved only with the mark of the answer that said them, so what's said back is what's kept. An answer to a question counts
+  only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
+  own (`routes_phone_own.py`), which cleans its texts the same way and hands it to the server's. The text of a body that can't
+  be read isn't repeated in the refusal, on either.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
   measured and again when it's opened.
 - **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
   part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
-  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged.
+  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged. A job that's
+  turned down, or stopped while no file of it is being read, keeps no name.
 - **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of
-  it: they're taken before anything of the request is looked at, so a profile that isn't one, or a phone too full for its
+  it (one that can't be renamed is removed where it stands, and the phone is said to be full): they're taken before anything
+  of the request is looked at, so a profile that isn't one, or a phone too full for its
   database, leaves none either (507, in words). A refusal, a full phone, a file that can't be read or a person who stops
   it leaves no upload: in phone mode nothing is set aside to offer as a document (`jobs._sets_aside`). A file nothing
   could be read from, beside one that was, stays sealed in the import's upload and goes with its undo. A process ended at
@@ -2581,20 +2650,32 @@ plain on purpose (`AtRest`).
   (`phone_add.clear`), then the upload it was making (`phone_add.sweep`, by a note in `meta` that's there until its import
   is queued), and marks a job that was being read as failed, with nothing saved. One that was being saved is back at its
   review.
-- **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
-  memory together.
-- **Undo:** an export can bring corrections, same-result decisions and marks, also for records that were there before it.
-  What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
-  back what the person had there, in the undo's own transaction (`phone_undo.py`), each row only while it's still as the import
-  left it, whatever its id: what the person has changed since stays. Where a later import has replaced it, what the person had
-  goes to that import's note, so undoing them in any order ends the same. One the
-  person removed and a later import brought again goes with the later. A match or choice made at a review stays while an import
-  that made it or was read with it does, and none is put back once those are undone. The note is read as data: its tables are a fixed
-  list, its columns only those the table has, and whatever isn't as the app writes it is passed over.
-- **What undo leaves:** the rest an export can bring, its journal, reminders, logged doses, the person's own medications, bills
-  and plans, visit notes and document tags among it. Every import that brought any has its entry in the history, which says so by
-  kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on. The words say what was
-  brought, so they're true whatever the person has deleted since.
+- **One reader at a time** (`sandbox._in_turn`): a second file waits, in the queue or to be unpacked, so two never take a
+  phone's memory together. They go in the order they asked, and a document's page or count only when no import waits. A turn is
+  given back whatever ending its reader does.
+- **Undo:** it takes back everything an import wrote for the profile, in every table, while it's still as the import left it
+  (`phone_undo.py`): an export's corrections, journal, doses, schedule lines, medications and changes to them, supply settings,
+  bills and plans, family history, insurance cards, questions for visits (the person's own too) and document details, tags,
+  links and rules, and what was chosen at its review. The tables are read from the schema: those left out are a short list, each
+  with its reason (`NOT_NOTED`), and a test holds the schema to it. What an import wrote is noted with it, sealed
+  (`imports.note`); its undo deletes what it brought, and puts back what the person had where it changed or removed that, in
+  the undo's own transaction. What it only found here already goes with the import that brought it. Where a later import has
+  replaced a row, what was there before goes to that import's note, so undoing them in any order ends the same. One the person
+  removed and a later import brought again goes with the later. A match or choice made at a review stays while an import that
+  made it or was read with it does, and none is put back once those are undone. A photo's or a card's file is removed once
+  that's committed, unless another row names it.
+- **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
+  they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
+  answer say so alike, by kind and number (`phone_undo.left`).
+- **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
+  so. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
+  person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
+  since goes with its medication when that gets its name back. Where the medication goes with the import, it stays and is said
+  by the medication's name.
+- **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
+  refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
+  is read as data: its tables are those noted, its columns only those the table has. Where the profile's records can't be put
+  together, undo goes on without what it would have asked them, that note too: it's the way out.
 - **More** (`routes_phone_more.py`): seven routes, each asking for the person's role on the profile. `GET …/phone/changes` lists the
   corrections and same-result decisions from their own tables, so one whose record is hidden or gone can still be undone; its
   sentences hold what an export says, as plain text. `GET …/phone/also` counts what has no screen.
@@ -2641,7 +2722,9 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_more.py`, `tests/test_phone_steady.py`, `tests/test_phone_losses.py`.
+  `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
+  `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`, `tests/test_phone_steady.py`,
+  `tests/test_phone_losses.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

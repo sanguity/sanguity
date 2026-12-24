@@ -569,14 +569,27 @@ def record(db, pid, uid, eid):
     Each of these lists as far as BESIDE_BYTES goes."""
     got = _ready(db, pid, uid)
     r = got and got.by_id.get(eid)
-    if not r:
-        return None
+    return _record(db, pid, got, r, _doc_list(db, pid)) if r else None
+
+
+def sound(db, pid, uid, ids):
+    """Builds the page of each of these records there is: raises what one can't be built for (phone_try.py)."""
+    if got := _ready(db, pid, uid):
+        docs = _doc_list(db, pid)
+        for i in ids:
+            if r := got.by_id.get(i):
+                _record(db, pid, got, r, docs)
+
+
+def _record(db, pid, got, r, listed):
+    """record()'s, of the row r. listed: _doc_list's."""
+    eid = r["id"]
     e, ids = got.events[eid], [eid, *(x["id"] for x, _ in got.listed.get(eid, ()))]
     made = {}
     for n in range(0, len(ids), records.DETAILS_MAX):
         made.update(json.loads(records.details(db, pid, ids[n:n + records.DETAILS_MAX])[0])["details"])
     end = got.times.instant(e.get("end"))
-    docs = [_doc(doc, x) for doc, x in _doc_list(db, pid).items()
+    docs = [_doc(doc, x) for doc, x in listed.items()
             if eid in x["events"] or any(y.get("type") == "event" and y.get("id") in ids for y in x.get("links") or ())]
     same, possible = [], []
     for i in ids:

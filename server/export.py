@@ -771,7 +771,7 @@ def brings(data):
     return {k: n for k, n in out.items() if n}
 
 
-def restore(db, pid, data, photo, written, own=None, owner=None):
+def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone
     like any made here), the journal with its photos, the medication log and reminders. Call inside the transaction
@@ -782,18 +782,23 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
 
     Nothing of the profile's own is changed: a correction of the same record (the same kind of edit), a decision on
     the same pair, a mark on the same payment, or the same entry (written by the same person at the same moment) is
-    left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
+    left as the profile has it, and counted as "here". What hangs on a medication that a correction renames goes with it
+    (_follow). Returns {"corrections", "journal", "photos", "doses",
     "reminders", "supply", "here", "photos_missing"}: what was put back.
 
     (#1673) Appeals of claims and disputes of bills, after the records requests, their prev and bills through idmap.
 
     (visit-prep 8) Visit prep, after the follow-ups and records requests (its references found through them):
     data.json's "prep", shared; own (an uploaded export's prep/only-me.json, read by jobs._prep_own) only for owner,
-    the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none."""
+    the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none.
+
+    until (phone mode): the person's wall-clock time, YYYY-MM-DDTHH:MM: a dose later than that is left out, as none can be
+    logged there before it's taken (med_log.ahead), and counted ("dosesAhead")."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
+                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing",
+                       *(("dosesAhead",) if until else ())), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -825,7 +830,12 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["corrections"] += 1
         return True
 
+    # (#954) as a person's rename of a medication does: what hangs on it by its key follows it
+    meds = medications.of_records(db, pid) if any(e[0] == "rename" for _, e in got["edits"]) else None
+    last = db.execute("SELECT IFNULL(MAX(id), 0) FROM edits").fetchone()[0]
     for x, (action, key, other, value, moved) in got["edits"]:
+        if action == "rename":   # (what it took along there: rows of the other install)
+            value = {k: v for k, v in value.items() if k != "moved"}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
             value.setdefault("batch", secrets.token_hex(8))   # undoing the rule undoes the entries it moved with it
@@ -838,6 +848,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
                 if add_edit("kind", k, None, {"was": edits._was(e), "k": value["k"], "batch": value["batch"],
                                               **({"by": value["by"]} if value.get("by") else {})}, _stamp(x.get("at"))):
                     n["corrections"] -= 1   # counted with its rule
+    if meds:
+        _follow(db, pid, meds, last)
     pairs = {r[0] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=?", (pid,))}
     for x, (a, b, same, value) in got["same"]:
         pair = crossmatch.pair_hash(a, b)
@@ -926,6 +938,9 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             by, at, changed, changed_by = _who(x)
             if _here(kept, at, by):
                 n["here"] += 1
+                continue
+            if table == "med_doses" and until and med_log.ahead(body["t"], until):
+                n["dosesAhead"] += 1
                 continue
             if table == "med_reminders":   # one turned off in an export from before #1094 (no "paused") is paused
                 old = "paused" not in x and x.get("on") is False
@@ -1078,6 +1093,42 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
                           "requests", "appeals", "docLinks")):
         records._bump(db, pid)
     return n
+
+
+def _follow(db, pid, meds, last):
+    """What hung on the medications that corrections put back since (ids after last) rename (meds: medications.of_records before
+    them) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
+    takes back what it took along."""
+    moved = medications.follow(db, pid, meds)
+    if not moved:
+        return
+    by = {i: x["id"] for x in (records.assemble(db, pid) or {}).get("edits") or [] if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
+    for m in meds:
+        if (eid := by.get(medications._newest(m))) is not None:
+            edits.moved(db, pid, eid, {k: own for k, xs in moved.items()
+                                       if (own := [x for x in xs if (medications.med_key(x[1]) if k == "journal" else x[1]) == m["key"]])})
+
+
+class _Undone(Exception):
+    """A try of restore() is over (tried)."""
+
+
+@contextlib.contextmanager
+def undone(db):
+    """A transaction whose writes are there for what's inside to read, and undone after it, whatever happens."""
+    with contextlib.suppress(_Undone), dbm.transaction(db):
+        yield
+        raise _Undone
+
+
+@contextlib.contextmanager
+def tried(db, pid, data, photo, own=None, owner=None, until=None):
+    """(phone mode) What restore() would write now, there for what's inside to read and undone after it, whatever happens,
+    so a review says what an export changes by its rows and never by a second reading of its rules. Yields restore()'s
+    counts. photo(file) gives None for each, so no picture is written. No one else can write meanwhile: only fetch inside, and try
+    what the save itself would write next (phone_try.py)."""
+    with undone(db):
+        yield restore(db, pid, data, photo, [], own=own, owner=owner, until=until)
 
 
 def _enc(obj):

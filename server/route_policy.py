@@ -381,6 +381,9 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/phone/backup/done"): ALLOW,
     ("GET", "/api/phone/backup/password"): ALLOW, ("POST", "/api/phone/backup/password"): ALLOW,
     ("DELETE", "/api/phone/backup/password"): ALLOW,
+    # an import's review in words, its answers, and its save (phone_review.py)
+    ("GET", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/add"): ALLOW,
     ("GET", "/api/phone/reminders"): ALLOW,   # when the phone's own notifications come, over all profiles (phone_reminders.py)
     # Medications and today's doses (phone_meds.py)
     ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
@@ -389,6 +392,11 @@ PHONE: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW, ("POST", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW,
     ("PUT", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW, ("PATCH", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
     ("DELETE", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
+    # a medication of their own, added, changed (routes_phone_own.py, over routes_meds.py's) and removed (routes_meds.py)
+    ("POST", "/api/profiles/{pid}/medications/own"): ALLOW, ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
+    # results and visits typed in (phone_type.py); taken away by the import's undo
+    ("GET", "/api/profiles/{pid}/phone/type"): ALLOW, ("POST", "/api/profiles/{pid}/phone/type"): ALLOW,
     # the Timeline and one record (phone_timeline.py), and the corrections made there (routes_edits.PHONE_EDITS alone) with
     # their undo; the same result from two sources, or not, and its undo
     ("GET", "/api/profiles/{pid}/phone/timeline"): ALLOW, ("GET", "/api/profiles/{pid}/phone/records/{event}"): ALLOW,
@@ -397,11 +405,18 @@ PHONE: dict[Route, Verdict] = {
     # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
     ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
     ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
+    # the Overview (phone_overview.py), and that what a file brought has been seen there (routes_news.py)
+    ("GET", "/api/profiles/{pid}/phone/overview"): ALLOW, ("PUT", "/api/profiles/{pid}/news/seen"): ALLOW,
+    # Documents, one in words, how many pages it has, a page of it as a picture, and a plain copy for the save sheet (phone_documents.py). Deleting
+    # one isn't open: it goes with its import's undo
+    ("GET", "/api/profiles/{pid}/phone/documents"): ALLOW, ("GET", "/api/profiles/{pid}/phone/documents/{doc}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages"): ALLOW, ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy"): ALLOW, ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy/done"): ALLOW,
     # files picked, as an import (phone_add.py), then its review, save and undo as any import's
     ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
     ("GET", "/api/uploads/limits"): ALLOW,
     ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
-    ("POST", "/api/profiles/{pid}/jobs/{jid}/confirm"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): ALLOW,
+    # (saved, and read again, by /add alone, which refuses while something is still asked: never by /confirm or /reread)
     ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
     ("GET", "/api/profiles/{pid}/imports"): ALLOW, ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): ALLOW,
     # More (phone_more.py): what was changed, what has no screen, the profile's fields, one of a few at a time; the profile

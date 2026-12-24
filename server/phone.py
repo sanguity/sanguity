@@ -89,9 +89,28 @@ def _opened(mode, path=None):
 def _looked_at(path):
     """The database at path, as _opened("ro"), leaving nothing beside it: reading one in WAL mode makes a log and its index
     where there are none, and only a connection that may write takes them away again. With neither a log nor a journal there
-    it's whole in its file and nothing is writing to it, so SQLite is told that it can't change."""
+    it's whole in its file and nothing is writing to it, so SQLite is told that it can't change. So it is of one stopped at
+    its first write (_first_write), whose journal only a connection that may write can undo: it's read as that write left it."""
     alone = not any(os.path.lexists(path + end) for end in ("-wal", "-journal"))
-    return _opened("ro&immutable=1" if alone else "ro", path)
+    return _opened("ro&immutable=1" if alone or _first_write(path) else "ro", path)
+
+
+def _first_write(path):
+    """Whether the database at path was stopped at the very first write to it, as a new phone's first start can be: it's empty,
+    or one page, and the journal beside it is SQLite's header alone, saying that there were no pages before. So the journal
+    has nothing of anyone's to put back. Any other may, as may a log, and one that can't be read."""
+    try:
+        with open(path + "-journal", "rb") as f:
+            head = f.read(65537)   # a byte more than the longest header
+        if _size(path + "-wal"):
+            return False
+        # 8 bytes of SQLite's mark, zeros until the rest is on disk; then numbers of 4 bytes: the pages kept, a random one, the
+        # pages there were, the header's length and a page's; then zeros
+        kept, _, were, length, page = (int.from_bytes(head[n:n + 4]) for n in range(8, 28, 4))
+        return (head[:8] in (bytes.fromhex("d9d505f920a163d7"), bytes(8)) and not (kept or were or any(head[28:]))
+                and len(head) == length and _size(path) in (0, page))
+    except OSError:
+        return False
 
 
 def _own_or_stop(mode):
@@ -202,10 +221,11 @@ def may_hold():
 
 def folder_holds():
     """Whether the data folder's database has a profile, or may: one that can't be read, or an empty or missing one with
-    records beside it (_records_beside). What else lies beside one with no profile is may_hold's to ask."""
+    records beside it (_records_beside), but for the journal of its very first write, which holds none. What else lies beside
+    one with no profile is may_hold's to ask."""
     try:
         if not _size(config.DB_PATH):
-            return _records_beside("-wal", "-journal")
+            return _records_beside("-wal", *(() if _first_write(config.DB_PATH) else ("-journal",)))
     except OSError:
         return True
     return _profile_in(config.DB_PATH)

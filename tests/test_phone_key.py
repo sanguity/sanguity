@@ -6,7 +6,7 @@ server/phone.py): the phone app keeps the key in the phone's secure storage and 
   start stops (NoKey) with every file as it was, on an empty folder too. A key refused is never quoted. A server still
   reads its file.
 - Records: whether the folder holds any is told without the key, and data that can't be read counts as some. So does
-  what lies beside an empty or missing database, which no start replaces. A database from a newer version stops the
+  what lies beside an empty or missing database, which no start replaces, but not what a first start cut short leaves. A database from a newer version stops the
   start (Newer), unchanged.
 - Update: an older database is copied before it's brought up to date, the copy whole or not there, gone after 30 days.
 - Start: a clean-up that fails doesn't stop it, an index that doesn't match its table is made again and only then, and
@@ -16,7 +16,7 @@ Fictional data only.
 
   python3 tests/test_phone_key.py
 """
-import base64, contextlib, errno, json, os, shutil, sqlite3, stat, subprocess, sys, time, unittest
+import base64, contextlib, errno, json, os, shutil, signal, sqlite3, stat, subprocess, sys, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -472,6 +472,76 @@ class Records(unittest.TestCase):
         self.assertIsNone(start(tmp)["stopped"])
         self.assertEqual(names(path(tmp, "before-update.db")), [])
         self.assertFalse(phone_holds(tmp))
+
+    def cut_short(self, many):
+        """The data folder as a first start leaves it, killed after each of its first many changes to the files there: it stops
+        itself at each (Linux's directory notes), and is copied."""
+        tmp, first = folder("cut-short-"), """import fcntl, os, signal
+at = os.open({!r}, os.O_RDONLY)
+fcntl.fcntl(at, fcntl.F_SETSIG, signal.SIGSTOP)
+fcntl.fcntl(at, fcntl.F_NOTIFY, fcntl.DN_CREATE | fcntl.DN_MODIFY | fcntl.DN_DELETE | fcntl.DN_MULTISHOT)"""
+        script = SCRIPT.format(root=mode.ROOT, keys=[A], first=first.format(tmp), then="        pass")
+        p = subprocess.Popen([sys.executable, "-c", script], env={**os.environ, **mode.data_env(tmp)},
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        copies = []
+        try:
+            for n in range(many):
+                _, status = os.waitpid(p.pid, os.WUNTRACED)
+                self.assertTrue(os.WIFSTOPPED(status), (n, status))
+                copies.append(shutil.copytree(tmp, path(folder("cut-short-"), "data")))
+                os.kill(p.pid, signal.SIGCONT)
+        finally:
+            p.kill()
+            p.wait()
+        return copies
+
+    def test_a_first_start_killed_at_any_of_its_first_writes_holds_none(self):   # else a new person may be asked for a key
+        seen = set()
+        for n, tmp in enumerate(self.cut_short(12)):
+            sizes = tuple(os.path.getsize(path(tmp, name)) if os.path.exists(path(tmp, name)) else None
+                          for name in ("sanguity.db", "sanguity.db-journal"))
+            before = mode.files(tmp)
+            self.assertFalse(phone_holds(tmp), (n, sizes))
+            self.assertEqual(mode.files(tmp), before)
+            if sizes not in seen:   # and the next start opens, with the new key it's then given
+                said = start(tmp, (B,), {"TMPDIR": tmp}, f"from server import phone_backup; phone_backup.before_start([{B!r}])")
+                self.assertIsNone(said["stopped"], (n, sizes, said))
+                self.assertEqual(names(path(tmp)), [])
+            seen.add(sizes)
+        self.assertLessEqual({(0, 512), (4096, 512), (4096, None)}, seen)   # within that first write, and past it
+
+    def test_only_the_journal_of_a_first_write_holds_none(self):
+        ready = bytes.fromhex("d9d505f920a163d7 00000000 12345678 00000000 00000200 00001000") + bytes(484)   # SQLite's own
+        tmp, other = folder("first-write-"), folder("pages-")
+        for name, sql in (("empty", "PRAGMA journal_mode=WAL"), ("view", "CREATE VIEW a_view AS SELECT 1")):
+            with opened(path(other, name)) as db:
+                db.execute(sql)
+        page, view = mode.files(other)["empty"], mode.files(other)["view"]   # one page each, with nothing in it and with something
+
+        def holds(database, journal):
+            for name, body in (("sanguity.db", database), ("sanguity.db-journal", journal)):
+                with open(path(tmp, name), "wb") as f:
+                    f.write(body)
+            before = mode.files(tmp)
+            held = phone_holds(tmp)
+            self.assertEqual(mode.files(tmp), before)
+            return held
+        firsts = ((b"", bytes(8) + ready[8:]), (b"", ready), (page, ready))   # its mark is written once the rest is on disk
+        for n, files in enumerate(firsts):
+            self.assertFalse(holds(*files), n)
+        for what, database, journal in (
+                ("more than the header", b"", ready + bytes(4)), ("pages kept", b"", ready[:11] + b"\1" + ready[12:]),
+                ("pages before", b"", ready[:19] + b"\1" + ready[20:]), ("pages before, one there", page, ready[:19] + b"\1" + ready[20:]),
+                ("half a header", b"", ready[:100]), ("something after it", page, ready[:-1] + b"\1"), ("another mark", b"", b"x" + ready[1:]),
+                ("zeros", b"", bytes(512)), ("two pages", page * 2, ready), ("something in the page", view, ready)):
+            self.assertTrue(holds(database, journal), what)
+        for name in ("sanguity.db-wal", "before-update.db", "profiles/1"):
+            os.makedirs(os.path.dirname(path(tmp, name)), exist_ok=True)
+            with open(path(tmp, name), "w") as f:
+                f.write("not empty")
+            for n, files in enumerate(firsts):
+                self.assertTrue(holds(*files), (name, n))
+            os.remove(path(tmp, name))
 
     def test_holds_records(self):
         self.assertFalse(phone_holds(os.path.join(mode.TMP, "none")))   # no folder

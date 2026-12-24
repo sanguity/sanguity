@@ -1,6 +1,6 @@
 """Tracebacks as the app logs them (#203): where, never what. Imported by main.py's log filter and by the child
 process an upload is read in (sandbox.py), which sends its own to the server this way."""
-import re, traceback
+import dis, re, traceback
 
 _OWN = re.compile(r"(?:^|/)(server/(?:[a-z_]+/)*[a-z0-9_]+\.py)$")   # one of the engine's files, wherever a phone has it
 
@@ -25,6 +25,18 @@ def places(exc):
         if isinstance(getattr(e, "child_traceback", None), str):   # (sandbox._places: such places alone)
             out[-1] += "; in the reader: " + e.child_traceback
     return "\nthen ".join(out)
+
+
+def said_by_the_app(exc):
+    """Whether an error was raised by a line of the app's own code (a `raise`), so its message is in the app's words: Python's
+    own ("not enough values to unpack") comes from a line that raises nothing itself, or from a library's."""
+    tb = exc.__traceback__
+    if tb is None:
+        return False
+    while tb.tb_next:
+        tb = tb.tb_next
+    return tb.tb_frame.f_globals.get("__name__", "").split(".")[0] == __name__.split(".")[0] and \
+        dis.opname[tb.tb_frame.f_code.co_code[tb.tb_lasti]] == "RAISE_VARARGS"
 
 
 def quiet_traceback(exc):

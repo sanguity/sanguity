@@ -1103,7 +1103,9 @@ class WaysOut(Made):
             for on, path in ((pt, "timeline"), (phone_more, "profile"), (phone_more, "also"), (phone_more, "changes")):
                 name = {"timeline": "_ready", "profile": "_fields", "also": "_also", "changes": "_changes"}[path]
                 with mock.patch.object(on, name, side_effect=e):   # weakened: a phone in that state as it's asked
-                    self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/{path}").status_code, 500, (e, path))
+                    r = inside("GET", f"/api/profiles/{pid}/phone/{path}")
+                    self.assertEqual(r.status_code, 503 if e is busy else 500, (e, path))   # (busy: main.read_only_database's)
+                    self.assertNotIn(b'"damaged"', r.body)
 
     def test_what_was_saved_is_answered_as_saved(self):
         pid = rich(NAME, "Robinia")

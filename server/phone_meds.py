@@ -13,7 +13,7 @@ browser's), and a schedule's times are wall-clock times: 8:00 is 8:00 when the c
 A dose is named by its day, time, place among those at one time, a hash of what its row says, and medication, so its id
 stays while the day and those words do: "2026-12-11T08:00.1.<said>.<medication>", or with no time "2026-12-11.<said>.<medication>".
 One of a medication's own page ends in ".p", its Log a dose, which is no row's; or shown as yesterday's in ".y", that and
-the doses still open. A medication is
+the doses still open. Only a ".y" is taken once its day is over, and that the day after. A medication is
 named by a hash of its grouping key, which may hold any character: letters and digits only, safe in a path.
 
 It says what a schedule gives and what was logged; never that a dose should be taken, or that one was missed.
@@ -21,7 +21,7 @@ It says what a schedule gives and what was logged; never that a dose should be t
 import decimal, hashlib, json, os, re
 from datetime import date, datetime, timedelta, timezone
 
-from . import activity, clock, db as dbm, household, med_log, med_reminders, medications, phone, records, settings, summary, supply, watch_store
+from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, records, settings, summary, supply, watch_store
 
 PAGE = 50   # logged doses, fills, listings or dose changes in one answer of a medication's page
 MEDS = 100  # medications taken now, or ended, in one answer
@@ -464,7 +464,7 @@ def _line(b, m, r):
     else:
         state, said = ("remind", "Remind me on") if r["on"] else ("quiet", "Remind me off")
     return {"id": r["id"], "said": f"{_line_said(r)}, from {d(r['from'])}" + (f" until {d(r['until'])}" if r.get("until") else ", no end date"),
-            "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None}
+            "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None, "from_said": _filed(r) if r.get("filed") else None}
 
 
 def _schedule_said(b, m, damaged=False):
@@ -568,19 +568,26 @@ def _damaged_said(lines):
 
 
 def listing(db, pid, uid, now=0, ended=0):
-    """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next). Today's
-    doses are never cut. Whether they may is the caller's to check (main.need)."""
+    """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next);
+    ended_n: how many ended in all. Today's doses are never cut. Whether they may is the caller's to check (main.need)."""
     b = _Book(db, pid, uid)
     est = supply.estimate(db, pid, b.today) if any(_current(m) for m in b.meds) else {}
     current, now_next = _part([m for m in b.meds if _current(m)], now, MEDS)
     lost = damaged(db, pid, b)
     of = {x["key"] for x in lost}
-    over, ended_next = _part(sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m)), ended, MEDS)
+    past = sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m))
+    over, ended_next = _part(past, ended, MEDS)
     return {**_today(b), "now": [
         {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m, ref(m["key"]) in of),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None} for m in current],
         "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
-        "damaged": _damaged_said(lost)}
+        "ended_n": len(past), "damaged": _damaged_said(lost)}
+
+
+def _filed(x):
+    """Where a dose or a schedule line that came in a file is from: whom the file names isn't said to be the person."""
+    by = x.get("by")
+    return "From a file" + (f", by {bidi.quoted(by)}" if by and by != phone.PERSON else "")
 
 
 def _log_rows(b, m, after):
@@ -593,7 +600,7 @@ def _log_rows(b, m, after):
     rows = []
     for d in all_[:n]:
         slot = f"scheduled at {_hm_said(d['slot'])}" if d.get("slot") else ""
-        by = f"From {d['app']}" if d.get("phone") else "" if d.get("by") == phone.PERSON else f"Logged by {d.get('by') or 'someone'}"
+        by = f"From {d['app']}" if d.get("phone") else _filed(d) if d.get("filed") else "" if d.get("by") == phone.PERSON else f"Logged by {d.get('by') or 'someone'}"
         said = _dots(by, slot)
         rows.append({"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": _dots(med_log.LABEL[d["status"]], b.dates.both(b.dates.instant(d["t"])), _amount(d)),
                      "from_said": said[:1].upper() + said[1:] or None, "note": d.get("note") or None})
@@ -610,9 +617,21 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
     each of those, for the ones that follow."""
     b = _Book(db, pid, uid)
     m = b.med(name)
-    if m is None:
-        return None
-    est = supply.estimate(db, pid, b.today).get(m["key"]) if _current(m) else None
+    return None if m is None else _one(b, m, supply.estimate(db, pid, b.today) if _current(m) else {}, after, listings, changes, fills,
+                                         damaged(db, pid, b))
+
+
+def sound(db, pid, uid):
+    """Builds every medication's page: raises what one can't be built for (phone_try.py)."""
+    b = _Book(db, pid, uid)
+    left = supply.estimate(db, pid, b.today) if any(map(_current, b.meds)) else {}
+    for m in b.meds:
+        _one(b, m, left)
+
+
+def _one(b, m, left, after=None, listings=0, changes=0, fills=0, lost=()):
+    """one()'s, of the medication m of the book b. left: supply.estimate's; lost: damaged()'s."""
+    est = left.get(m["key"]) if _current(m) else None
     row = next((r for r in b.data.get("supply") or [] if r.get("med") == m["key"]), None) or {}
     lines, of_it = b.lines_of(m, paused=True), b.doses.get(m["key"], [])
     log = {"week_said": _week(b, [m]) if of_it or any(not r["asneeded"] and not r["paused"] for r in lines) else None, **_log_rows(b, m, after)}
@@ -621,14 +640,14 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
         if household.started(m, before):
             log["yesterday"] = {**_to_log(b, m, before), "open": [{k: r[k] for k in ("id", "at", "at_said", "amount_said", "what", "seen")}
                                                                   for r in _scheduled(b, m, before, True)[0] if not r["state"]]}
-    return {"key": name, "name": m["name"], "kind_said": "Your own entry" if m.get("own") else "Medication history", "current": _current(m),
+    return {"key": ref(m["key"]), "name": m["name"], "kind_said": "Your own entry" if m.get("own") else "Medication history", "current": _current(m),
             "dose_said": _listed(m) or None, "since_said": _since_said(b, m) if _current(m) else None, "found": _found(b, m),
             "facts": _facts(b, m), "change": _change(b, m), "again": _again(b, m), "listings": _paged(_listings(b, m), listings),
             "changes": _paged([{"day": c["t"], "said": f"{c['from']} → {c['to']}", "when": b.dates.on(c["t"])} for c in m.get("changes") or []], changes),
             "fills": _paged(_fills(b, m), fills), "schedule": [_line(b, m, r) for r in lines],
             "supply": None if est is None else {"lines": _supply_lines(b, est, row), "low_said": supply.WORDS["running_low"] if _low(est) else None,
                                                 "counts": [f"{_num(c['amount'])} {c['unit']} left on {b.dates.on(c['day'])}" for c in reversed(row.get("counts") or [])]},
-            "log": log, "damaged": _damaged_said([x for x in damaged(db, pid, b) if x["key"] in (name, None)])}
+            "log": log, "damaged": _damaged_said([x for x in lost if x["key"] in (ref(m["key"]), None)])}
 
 
 # ---------------------------------------------------------------- a dose logged, and taken back
@@ -640,7 +659,8 @@ def _come(b, t):
 
 def _asked(b, dose, state, at, seen):
     """(its medication, its row or None for one with no time, the dose to log) of what the phone sent. The day is the id's
-    own: today, or from a medication's page yesterday; a time is on that day, and never one still to come."""
+    own: today, or yesterday if a medication's page showed it as that (".y"). One shown as today's is taken on no other day:
+    after midnight 00:05 would be logged a day early. A time is on the id's day, and never one still to come."""
     x = _ID.fullmatch(dose) if isinstance(dose, str) else None
     if x is None:
         raise Refused(404, NO_DOSE)
@@ -651,7 +671,7 @@ def _asked(b, dose, state, at, seen):
         raise Refused(400, "Give the time as HH:MM.")
     if seen is not None and not (isinstance(seen, list) and len(seen) <= SEEN_MOST and all(type(i) is int for i in seen)):
         raise Refused(400, "Send the doses shown as today's list gave them.")
-    if day != b.iso and not (page and day == _shift(b.iso, -1)):   # a day's list tapped after that day ended
+    if day != b.iso and not (page == ".y" and day == _shift(b.iso, -1)):   # a day's list tapped after that day ended, or its page's Log a dose
         raise Refused(409, NEW_DAY, **_today(b))
     m = b.med(name)
     if m is None or not _current(m):   # (stopped since the list was shown)

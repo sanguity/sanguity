@@ -7,7 +7,8 @@ undone through the engine's own routes, by a caller in its own process.
 - The files are the only thing taken from disk: no link, no folder, none but those named; a name is only shown.
 - One file is read at a time, and a reading can be stopped.
 - Undo takes back an import's records, and puts the corrections, same-result decisions and marks back as they were, on
-  records that were there before too, whatever the order imports are undone in (server/phone_undo.py). It says what stays.
+  records that were there before too, whatever the order imports are undone in (server/phone_undo.py). What else it takes back
+  is tests/test_phone_undo.py's.
 
 Fictional data only.
 
@@ -22,7 +23,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phone_mode as mode   # noqa: E402  (first: it points the app at a data folder of its own, in phone mode)
 
 from server import atrest, config, crypto, crossmatch, csvmap, db as dbm, edits, history, jobs, main, med_reminders, phone, phone_add, phone_undo   # noqa: E402
-from server import export, labmap, oop, reader, records, routes_phone_add, sandbox, unitchoices, uploads   # noqa: E402
+from server import export, labmap, oop, reader, records, routes_phone_add, rowprint, sandbox, unitchoices, uploads   # noqa: E402
 import given   # noqa: E402
 
 TMP = mode.TMP
@@ -82,11 +83,11 @@ def new_profile():
     return inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
 
 
-def sent(pid, files):
-    """files ({name: bytes}, or pairs) left and added: the answer."""
+def sent(pid, files, once=None):
+    """files ({name: bytes}, or pairs) left and added: the answer. once: the request's key."""
     pairs = list(files.items() if isinstance(files, dict) else files)
     leave([raw for _, raw in pairs])
-    return inside("POST", f"/api/profiles/{pid}/phone/add", {"names": [name for name, _ in pairs]})
+    return inside("POST", f"/api/profiles/{pid}/phone/add", {"names": [name for name, _ in pairs]}, {"x-sanguity-once": once} if once else None)
 
 
 def job(pid, jid):
@@ -103,9 +104,16 @@ def ended(pid, jid, *states):
     return j
 
 
-def saved(pid, jid, **body):
-    r = inside("POST", f"/api/profiles/{pid}/jobs/{jid}/confirm", body)
-    assert r.status_code == 202, r.body
+def pressed(pid, jid):
+    """Add pressed at the review there is now: the answer."""
+    at = f"/api/profiles/{pid}/jobs/{jid}"
+    return inside("POST", at + "/add", {"mark": inside("GET", at + "/review").json()["mark"]})
+
+
+def saved(pid, jid):
+    """Add pressed at the review, with no question open."""
+    r = pressed(pid, jid)
+    assert r.status_code == 200, r.body
     return ended(pid, jid)
 
 
@@ -137,8 +145,8 @@ class Adding(unittest.TestCase):
         self.assertEqual(j["state"], "preview", j)
         return j
 
-    def added(self, pid, files, **body):
-        j = saved(pid, self.reviewed(pid, files)["id"], **body)
+    def added(self, pid, files):
+        j = saved(pid, self.reviewed(pid, files)["id"])
         self.assertEqual(j["state"], "done", j)
         return j
 
@@ -212,6 +220,20 @@ class Add(Adding):
             self.nothing_left(pid)
         self.assertGreater(n, 5, "both files' copies, and what the zip held")
         self.assertEqual(ended(pid, r.json()["id"], "preview")["state"], "preview")
+
+    def test_a_folder_that_cant_be_taken(self):
+        """Its rename fails, with the folder there: what's in it is removed where it stands, and the phone is said to be full."""
+        pid, real = new_profile(), os.rename
+        for code in (errno.ENOSPC, errno.EIO, errno.EACCES):
+            def full(a, b, *more, **k):
+                if str(a).endswith("adding"):
+                    raise OSError(code, os.strerror(code))
+                return real(a, b, *more, **k)
+            with self.subTest(code), mock.patch.object(os, "rename", full):   # weakened: the real one, but for this folder's
+                r = sent(pid, {"a.csv": CSV, "b.csv": CSV_B})
+            self.assertEqual((r.status_code, r.json()["detail"]), (507, phone_add.FULL_SAID), code)
+            self.nothing_left(pid)
+        self.assertEqual(self.reviewed(pid, {"a.csv": CSV})["title"], "a.csv")
 
     def test_no_room_said_before_it_starts(self):
         pid = new_profile()
@@ -302,8 +324,10 @@ class Add(Adding):
             before = records.served(db, pid)
         j = self.reviewed(pid, {"labs again.csv": CSV})
         self.assertEqual((j["new"], j["duplicates"]["results"]), (False, 2), j)
-        j = saved(pid, j["id"])
-        self.assertEqual((j["state"], j["import_id"], j["title"]), ("discarded", None, "labs again.csv"), j)
+        self.assertEqual(pressed(pid, j["id"]).status_code, 409)   # nothing to add: only turned down
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
+        j = job(pid, j["id"])
+        self.assertEqual((j["state"], j["import_id"], "title" in j), ("discarded", None, False), j)
         with mode.database() as db:
             self.assertEqual(records.served(db, pid), before)
         self.assertEqual(len(inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]), 1)
@@ -318,15 +342,19 @@ class Add(Adding):
         pid = new_profile()
         j = self.reviewed(pid, {"labs.csv": CSV})
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
-        self.assertEqual((held(pid), sealed_files(pid), job(pid, j["id"])["title"]), ([], [], "labs.csv"))
+        self.assertEqual((held(pid), sealed_files(pid), job(pid, j["id"]).get("title")), ([], [], None))
+        with mode.database() as db:   # nor anywhere in the job's row
+            row = rowprint.opened("jobs", dict(db.execute("SELECT * FROM jobs WHERE id=?", (j["id"],)).fetchone()))
+        self.assertNotIn("labs.csv", json.dumps(row))
 
     def test_columns_matched_keep_the_title(self):
         pid = new_profile()
         j = self.reviewed(pid, {"odd.csv": b"When,What,How much,Of\n2025-04-01,Ferritin,41,ng/mL\n"})
         self.assertEqual((list(j["columns"]), j["title"]), (["odd.csv"], "odd.csv"), j)
-        r = inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/reread",
-                   {"columns": {"odd.csv": {"0": "date", "1": "test", "2": "value", "3": "unit"}}})
-        self.assertEqual(r.status_code, 202, r.body)
+        at = f"/api/profiles/{pid}/jobs/{j['id']}"
+        r = inside("POST", f"{at}/review", {"answers": {f"column:0:{field}": str(i) for i, field in enumerate(("date", "test", "value", "unit"))}})
+        self.assertEqual((r.status_code, r.json().get("can_add")), (200, True), r.body)
+        self.assertEqual(pressed(pid, j["id"]).status_code, 200)   # read again with them
         j = ended(pid, j["id"], "preview")
         self.assertEqual((j["state"], j["title"], j["counts"]["results"]), ("preview", "odd.csv", 1), j)
 
@@ -469,8 +497,10 @@ class Gate:
 
 
 class Reading(Adding):
-    def stop(self):
-        return inside("POST", "/api/phone/reading/stop").json()
+    def stop(self, **name):
+        r = inside("POST", "/api/phone/reading/stop", name)
+        self.assertEqual(r.status_code, 200, r.body)
+        return r.json()
 
     def gate(self):
         g = Gate()
@@ -481,30 +511,169 @@ class Reading(Adding):
         return g
 
     def test_stopped(self):
-        self.assertEqual(self.stop(), {"stopped": False})
+        self.assertEqual((self.stop(job=10**6), self.stop(once="none")), ({"stopped": False},) * 2)
         pid, g = new_profile(), self.gate()
         jid = sent(pid, {"labs.csv": CSV}).json()["id"]
         self.assertTrue(g.started.acquire(timeout=20))
-        self.assertEqual(self.stop(), {"stopped": True})
+        self.assertEqual((self.stop(job=jid + 1), self.stop(once="k")), ({"stopped": False},) * 2)
+        self.assertEqual(self.stop(job=jid), {"stopped": True})
         j = ended(pid, jid)
         self.assertEqual((j["state"], j["message"], j["title"]), ("failed", "You stopped it. Nothing was saved.", "labs.csv"))
         self.assertEqual((held(pid), sealed_files(pid)), ([], []))
+        self.assertEqual(self.stop(job=jid), {"stopped": False}, "it's over")
         jid = sent(pid, {"letter.pdf": PDF}).json()["id"]
         self.assertTrue(g.started.acquire(timeout=20))
-        self.stop()
+        self.stop(job=jid)
         self.assertEqual((ended(pid, jid)["state"], held(pid), sealed_files(pid)), ("failed", [], []), "a document neither")
         g.go.set()
         self.added(pid, {"labs.csv": CSV})
 
     def test_stopped_while_unpacking(self):
         pid, g, out = new_profile(), self.gate(), []
-        t = threading.Thread(target=lambda: out.append(sent(pid, {"MyChart.zip": MYCHART})))
+        t = threading.Thread(target=lambda: out.append(sent(pid, {"MyChart.zip": MYCHART}, "the zip")))
         t.start()
         self.assertTrue(g.started.acquire(timeout=20))
-        self.assertEqual(self.stop(), {"stopped": True})
+        self.assertEqual(self.stop(once="another"), {"stopped": False})
+        self.assertEqual(self.stop(once="the zip"), {"stopped": True})
         t.join(20)
         self.assertEqual((out[0].status_code, out[0].json()["detail"]), (409, "You stopped it."))
         self.nothing_left(pid)
+
+    def three(self):
+        """An import being read, one in the queue and one whose zip waits to be unpacked: (profile, gate, the two jobs, the
+        thread that adds the third, its answers)."""
+        pid, g, out = new_profile(), self.gate(), []
+        first = sent(pid, {"labs.csv": CSV}).json()["id"]
+        self.assertTrue(g.started.acquire(timeout=20))
+        second = sent(pid, {"more.csv": CSV_B}).json()["id"]
+        t = threading.Thread(target=lambda: out.append(sent(pid, {"MyChart.zip": MYCHART}, "the zip")))
+        t.start()
+        end = time.monotonic() + 20
+        while len(sandbox._answers) < 2:
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.01)
+        return pid, g, first, second, t, out
+
+    def test_each_stopped_by_its_name(self):
+        """Whichever is stopped, being read or waiting, the other two go on."""
+        for which in ("read", "queued", "adding"):
+            with self.subTest(which):
+                pid, g, first, second, t, out = self.three()
+                name = {"read": {"job": first}, "queued": {"job": second}, "adding": {"once": "the zip"}}[which]
+                self.assertEqual(self.stop(**name), {"stopped": True})
+                if which == "queued":   # at once: its turn needn't come
+                    j = job(pid, second)
+                    self.assertEqual((j["state"], j["message"], "title" in j), ("discarded", "You stopped it. Nothing was saved.", False))   # (no name kept, as of one turned down)
+                    self.assertEqual(self.stop(**name), {"stopped": False})
+                g.go.set()
+                t.join(60)
+                self.assertEqual(out[0].status_code, 409 if which == "adding" else 202, out[0].body)
+                if which == "adding":
+                    self.assertEqual(out[0].json(), {"detail": "You stopped it."})
+                if which == "read":
+                    self.assertEqual(ended(pid, first)["state"], "failed")
+                left = [x for x, w in ((first, "read"), (second, "queued"), (out[0].json().get("id"), "adding")) if w != which]
+                self.assertEqual([ended(pid, x, "preview")["state"] for x in left], ["preview"] * 2)
+                self.assertEqual(len(held(pid)), 2)
+
+    def test_stopped_as_its_adding_ends(self):
+        """Between two readings, or once its import is queued: it's still the one that was named, and ends."""
+        pid, add = new_profile(), phone_add.add
+
+        def late(*args):
+            jid = add(*args)
+            ended(pid, jid, "preview")
+            self.assertEqual(self.stop(once="k"), {"stopped": True})
+            return jid
+        with mock.patch.object(phone_add, "add", late):   # weakened: the same, with a stop just before its answer
+            r = sent(pid, {"labs.csv": CSV}, "k")
+        self.assertEqual((r.status_code, r.json()), (409, {"detail": "You stopped it."}))
+        self.assertEqual((held(pid), sealed_files(pid)), ([], []))
+        self.assertEqual([j["state"] for j in inside("GET", f"/api/profiles/{pid}/jobs").json()], ["discarded"])
+
+    def test_a_stopped_add_is_always_answered_alike(self):
+        """Also as an Apple Health export is written again without what isn't kept."""
+        pid, g, out = new_profile(), self.gate(), []
+        health = b'<?xml version="1.0"?>\n<!DOCTYPE HealthData>\n<HealthData locale="en_US">\n</HealthData>\n'
+        t = threading.Thread(target=lambda: out.append(sent(pid, {"export.xml": health}, "k")))
+        t.start()
+        self.assertTrue(g.started.acquire(timeout=20))
+        self.assertEqual(self.stop(once="k"), {"stopped": True})
+        t.join(20)
+        self.assertEqual((out[0].status_code, out[0].json()), (409, {"detail": "You stopped it."}))
+        self.nothing_left(pid)
+
+    def test_stopped_as_its_only_me_items_are_read(self):
+        """The last of an export's readings: its reader ends too, and the turn is another's."""
+        pid, shown, reading = new_profile(), jobs._own_shown, threading.Event()
+        files = {"README.txt": b"Sanguity export: a fictional one\n", "data.json": json.dumps({
+            "events": [{"id": 1, "t": "2025-04-01T10:00:00", "k": "visit", "title": "A visit"}], "details": {}, "labs": [], "costs": []}).encode(),
+                 export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [{"kind": "question", "text": "Is it a fictional question?"}]}]).encode()}
+        g = Gate()
+
+        def slow(*args):
+            sandbox.reader = g   # (this reading alone is held)
+            reading.set()
+            return shown(*args)
+        self.addCleanup(setattr, sandbox, "reader", sandbox.reader)
+        self.addCleanup(g.go.set)
+        with mock.patch.object(jobs, "_own_shown", slow):   # weakened: the same, its reader held
+            jid = sent(pid, {"export.zip": zipped(files)}).json()["id"]
+            self.assertTrue(reading.wait(20))
+            self.assertTrue(g.started.acquire(timeout=20))
+            self.assertEqual(self.stop(job=jid), {"stopped": True})
+            j = ended(pid, jid)
+        self.assertEqual((j["state"], j["message"]), ("failed", "You stopped it. Nothing was saved."))
+        end = time.monotonic() + 10
+        while sandbox._reading is not None:
+            self.assertLess(time.monotonic(), end, "its reader goes on")
+            time.sleep(0.01)
+        self.assertEqual((g.now, held(pid)), (0, []))
+
+    def test_stopped_between_its_readings(self):
+        pid, plans, stops = new_profile(), jobs._plans, []
+
+        def late(db, at, *args, **kw):
+            stops.append(self.stop(job=jobs.recent(db, at)[0]["id"]))
+            return plans(db, at, *args, **kw)
+        with mock.patch.object(jobs, "_plans", late):   # weakened: the same, with a stop once the file has been read
+            jid = sent(pid, {"labs.csv": CSV}).json()["id"]
+            j = ended(pid, jid, "preview")
+        self.assertEqual((stops, j["state"], j["message"]), ([{"stopped": True}], "discarded", "You stopped it. Nothing was saved."))
+        self.assertEqual((held(pid), sealed_files(pid)), ([], []))
+
+    def test_one_thats_read_or_being_saved_isnt_stopped(self):
+        pid = new_profile()
+        jid = self.reviewed(pid, {"labs.csv": CSV})["id"]
+        self.assertEqual(self.stop(job=jid), {"stopped": False})
+        for state in ("queued", "running"):   # as while it's saved, which its review was asked for
+            with mode.database() as db:
+                db.execute("UPDATE jobs SET state=?, stage='saving' WHERE id=?", (state, jid))
+                self.assertEqual(self.stop(job=jid), {"stopped": False})
+                db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (jid,))
+        self.assertEqual(saved(pid, jid)["state"], "done")
+
+    def test_a_stop_that_names_nothing(self):
+        for body in ({}, None, [], "x", {"job": "1"}, {"job": True}, {"job": 0}, {"job": -1}, {"job": 1.5}, {"job": 2**63}, {"job": None}, {"once": ""}, {"once": 5},
+                     {"once": "k" * 101}, {"job": 1, "once": "k"}, {"job": 1, "more": 1}, {"other": 1}):
+            r = inside("POST", "/api/phone/reading/stop", body)
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": "Say which one to stop."}), body)
+
+    def test_only_who_may_add_stops_it(self):
+        pid, g = new_profile(), self.gate()
+        jid = sent(pid, {"labs.csv": CSV}).json()["id"]
+        self.assertTrue(g.started.acquire(timeout=20))
+        with mode.database() as db:
+            who = db.execute("SELECT user_id, role FROM memberships WHERE profile_id=?", (pid,)).fetchone()
+            for role, status in (("viewer", 403), (None, 409), (None, 404)):   # (409: someone's access names it, so its row was lost)
+                if status == 404:
+                    db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
+                with mock.patch.object(main, "role_of", return_value=role):   # weakened: a role nobody on a phone has, as every profile is the person's
+                    r = inside("POST", "/api/phone/reading/stop", {"job": jid})
+                self.assertEqual((r.status_code, r.json().get("damaged")), (status, True if status == 409 else None))
+            db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(?, ?, ?)", (pid, *who))
+        g.go.set()
+        self.assertEqual(ended(pid, jid, "preview")["state"], "preview")
 
     def test_one_at_a_time(self):
         """A second file waits its turn, in the queue or to be unpacked, and both are read."""
@@ -580,7 +749,8 @@ class Stopped(unittest.TestCase):
 {point}
     jid = add(pid, "MyChart.zip")
     until(pid, jid, "preview")
-    inside("POST", f"/api/profiles/{{pid}}/jobs/{{jid}}/confirm")
+    at = f"/api/profiles/{{pid}}/jobs/{{jid}}"
+    inside("POST", at + "/add", {{"mark": inside("GET", at + "/review").json()["mark"]}})
     return until(pid, jid)""")
         self.assertIsNone(got, "the process wasn't ended where it was meant to be")
         return tmp, plain
@@ -610,7 +780,7 @@ class Stopped(unittest.TestCase):
                                  [("failed", "MyChart.zip", jobs.INTERRUPTED)] if job_left else [])
 
     def test_a_stop_while_saving(self):
-        tmp, plain = self.ended_at("    records.store = ended")
+        tmp, plain = self.ended_at("    from server import labmap\n    labmap.remember = ended")   # (called by the save alone, its records written)
         now = app(tmp, NEXT)
         self.assertEqual([(j["state"], j["title"]) for j in now["jobs"]], [("preview", "MyChart.zip")])
         self.assertEqual((os.listdir(plain), now["records"], self.on_disk(tmp)[0]), ([], 0, ["ready"]))
@@ -679,12 +849,17 @@ CORRECTIONS = {
     "units": [{"test": "HGB-X", "unit": "g/dL", "loinc": None, "choice": "apart", "to_unit": "g/L"}]}
 
 
+# the corrections, decisions and marks an import can bring, each with the columns a profile has one row of
+MARKS = {"edits": "", "same_results": "pair", "cost_marks": "target", "look_marks": "target", "labmaps": "lookup", "csv_maps": "lookup",
+         "unit_choices": "lookup", "labmap_changes": ""}
+
+
 def state(pid):
     """Everything an undo is to put back: the records as served, the marks' rows as they open, the documents, the files."""
     with mode.database() as db:
-        marks = {t: {i: {k: v for k, v in phone_undo._opened(t, r).items() if k != "used"} for i, r in rows.items()}
-                 for t, rows in phone_undo.rows(db, pid).items()}
-        docs = [phone_undo._opened("documents", dict(r)) for r in db.execute("SELECT * FROM documents WHERE profile_id=? ORDER BY id", (pid,))]
+        marks = {t: {i: {k: v for k, v in rowprint.opened(t, r).items() if k != "used"} for i, r in rows.items()}
+                 for t, rows in phone_undo.rows(db, pid).items() if t in MARKS}
+        docs = [rowprint.opened("documents", dict(r)) for r in db.execute("SELECT * FROM documents WHERE profile_id=? ORDER BY id", (pid,))]
         return {"records": json.loads(records.served(db, pid)), "marks": marks, "documents": docs, "files": sorted(sealed_files(pid))}
 
 
@@ -723,7 +898,7 @@ class Undo(Adding):
                 titles = {e["title"] for e in now["records"]["events"]}
                 self.assertNotIn("Annual physical (fictional)", titles)
                 self.assertTrue({"My own title", "Otheramide 5 mg tablet"} <= titles, "the person's own title was left")
-                for t in phone_undo.TABLES:
+                for t in MARKS:
                     self.assertGreater(len(now["marks"][t]), len(before["marks"][t]), t)
                 self.undo(pid, j)
                 self.assertEqual(state(pid), before)
@@ -797,7 +972,9 @@ class Undo(Adding):
             kb = crossmatch.point_key(held, held["pts"][0])
             crossmatch.decide(db, pid, mode.person_id(), ka, kb, False, [])
         before = state(pid)["marks"]["same_results"]
-        j = saved(pid, j["id"], same=[match["ref"]])
+        with mode.database() as db:   # (the engine's own: the phone app links two results on their record, not here)
+            jobs.confirm(db, pid, j["id"], mode.person_id(), same=[match["ref"]])
+        j = ended(pid, j["id"])
         self.assertEqual((j["state"], j["linked"]), ("done", 1), j)
         now = state(pid)["marks"]["same_results"]
         self.assertEqual(sorted(x["same"] for x in now.values()), [1, 1], "the decision was changed")
@@ -833,9 +1010,9 @@ class Undo(Adding):
         self.assertEqual(state(pid), before)
 
     def test_a_brought_row_changed_or_gone_whatever_its_id(self):
-        """In each table: a row it brought goes, under another id too; one the person changed stays, and so does one of
-        theirs that got the id of one they removed."""
-        for t in phone_undo.TABLES:
+        """In each table: a row it brought goes, under another id too where a profile has one of a kind; one the person changed
+        stays, and so does one of theirs that got the id of one they removed."""
+        for t in MARKS:
             for how in ("as it was, its id another", "changed", "removed, its id another's"):
                 with self.subTest(t, how=how):
                     pid, _ = self.there_before()
@@ -843,20 +1020,21 @@ class Undo(Adding):
                     with mode.database() as db, dbm.transaction(db):
                         row = dict(db.execute(f"SELECT * FROM {t} WHERE profile_id=? ORDER BY id DESC LIMIT 1", (pid,)).fetchone())
                         i = row["id"]
+                        to = i + 1000 if MARKS[t] else i
                         if how.startswith("as it was"):
-                            db.execute(f"UPDATE {t} SET id=?, created_by=NULL WHERE id=?", (i + 1000, i))
+                            db.execute(f"UPDATE {t} SET id=?, created_by=NULL WHERE id=?", (to, i))
                         else:
                             col = {"labmaps": "target", "csv_maps": "mapping"}.get(t, "value")
                             v = crypto.dec(row[col])
                             row[col] = crypto.enc("Fictional test" if col == "target" else json.dumps({**json.loads(v), "by": "someone since"}))
-                            if how.startswith("removed") and (one := phone_undo.TABLES[t] or ("target" if "target" in row else None)):
+                            if how.startswith("removed") and (one := MARKS[t] or ("target" if "target" in row else None)):
                                 row[one] = os.urandom(16).hex()
                             db.execute(f"DELETE FROM {t} WHERE id=?", (i,))
                             db.execute(f"INSERT INTO {t}({', '.join(row)}) VALUES({', '.join('?' * len(row))})", list(row.values()))
                     self.undo(pid, j)
                     left = [dict(r) for r in rows_of(pid, t).values()]
                     if how.startswith("as it was"):
-                        self.assertNotIn(i + 1000, [r["id"] for r in left])
+                        self.assertNotIn(to, [r["id"] for r in left])
                     else:
                         self.assertIn(row, left, "the person's")
 
@@ -932,13 +1110,13 @@ class Undo(Adding):
                     for n in range(len(order)):
                         if n:
                             with mode.database() as db, dbm.transaction(db):
-                                for t in phone_undo.TABLES:
+                                for t in MARKS:
                                     db.executemany(f"DELETE FROM {t} WHERE id=?", [(i,) for i in rows_of(pid, t) if i not in own[t]])
                         data = {**FILE, "events": [*FILE["events"], {**EXTRA, "id": 20 + n, "key": f"f:v{20 + n}", "t": f"2025-07-0{n + 1}"}], "corrections": stamped}
                         ids.append(self.added(pid, {"export.zip": zipped({"data.json": json.dumps(data)})})["import_id"])
                         brought.append(self.prints(pid))
                 self.assertEqual(brought, brought[:1] * len(order), "the very same")
-                for t in phone_undo.TABLES:
+                for t in MARKS:
                     self.assertGreater(len(brought[0][t]), len(own[t]), t)
                 left = set(range(len(order)))
                 for k in order:
@@ -955,21 +1133,23 @@ class Undo(Adding):
 
     def prints(self, pid):
         with mode.database() as db:
-            return {t: sorted(phone_undo._print(phone_undo._opened(t, r)) for r in rows.values()) for t, rows in phone_undo.rows(db, pid).items()}
+            return {t: sorted(phone_undo._of(t, r) for r in rows.values()) for t, rows in phone_undo.rows(db, pid).items() if t in MARKS}
 
-    COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value", "panel"), ("date", "test", "value", "lab"))]
+    COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value"), ("date", "unit", "value", "test"))]
 
     def matched(self, pid, n, columns=None):
         """A spreadsheet of the same headers, its nth, added through the routes: its columns matched as COLUMNS[columns] at
-        its review, or read as they were matched before (None). -> its import"""
-        at = lambda j: f"/api/profiles/{pid}/jobs/{j['id']}/reread"   # noqa: E731
+        its review, or read as they were matched before (None). -> its import."""
+        def answered(j, answers):
+            r = inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/review", {"answers": answers})
+            self.assertEqual((r.status_code, r.json().get("can_add")), (200, True), r.body)
+            self.assertEqual(pressed(pid, j["id"]).status_code, 200)   # read again with them
+            return ended(pid, j["id"], "preview")
         j = self.reviewed(pid, {"odd.csv": f"When,What,How much,Of\n2025-0{n + 1}-01,Ferritin,4{n},ng/mL\n".encode()})
         if columns is not None:
             if not j["columns"]:
-                self.assertEqual(inside("POST", at(j), {"match_again": True}).status_code, 202)
-                j = ended(pid, j["id"], "preview")
-            self.assertEqual(inside("POST", at(j), {"columns": {"odd.csv": self.COLUMNS[columns]}}).status_code, 202)
-            j = ended(pid, j["id"], "preview")
+                j = answered(j, {"columns": "yes"})
+            j = answered(j, {"column:0:unit": "none", **{f"column:0:{f}": i for i, f in self.COLUMNS[columns].items()}})
         self.assertFalse(j["columns"], j)
         j = saved(pid, j["id"])
         self.assertEqual(j["state"], "done", j)
@@ -1057,59 +1237,7 @@ class Undo(Adding):
         self.undo(pid, first)
         now = state(pid)
         self.assertEqual([e["title"] for e in now["records"]["events"]], [EXTRA["title"]])
-        self.assertEqual(now["marks"], {t: {} for t in phone_undo.TABLES})
-
-    def test_what_stays_is_said(self):
-        """What an export brings that undo leaves is said in the history and in undo's answer, reminders first; and what
-        was written has an import to undo, though it's nothing else."""
-        more = {"journal": [{"kind": "note", "t": f"2025-05-0{n}T09:00", "note": "A fictional note", "at": 1700000000 + n, "by": "robin"} for n in (1, 2, 3)],
-                "reminders": [{"med": "fictionamide", "name": "Fictionamide", "times": [f"0{n}:00"], "days": ["mo", "fr"], "from": "2025-04-01", "tz": "UTC", "at": 1700000000 + n, "by": "robin"}
-                              for n in (7, 8)],
-                "doses": [{"med": "fictionamide", "name": "Fictionamide", "t": "2025-05-01T08:00", "status": "taken", "at": 1700000000, "by": "robin"}]}
-        item = {"kind": "question", "text": "Is it a fictional question?"}
-        own = {"README.txt": b"Sanguity export: a fictional one\n", export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [item]}]).encode()}
-        for brought, beside, said in (
-                ({k: more[k] for k in ("journal", "reminders")}, {}, "2 medication reminders and 3 journal entries. Undo doesn't remove those: delete any you don't want."),
-                (more, {}, "2 medication reminders, 3 journal entries and 1 logged dose. Undo doesn't remove those: delete any you don't want."),
-                ({"reminders": more["reminders"]}, {}, "2 medication reminders. Undo doesn't remove those: delete any you don't want."),
-                ({"journal": more["journal"][:1]}, {}, "1 journal entry. Undo doesn't remove it: delete it if you don't want it."),
-                ({"doses": more["doses"]}, {}, "1 logged dose. Undo doesn't remove it: delete it if you don't want it."),
-                ({}, own, "1 question or note for a visit. Undo doesn't remove it: delete it if you don't want it."),
-                ({"corrections": CORRECTIONS}, {}, None)):
-            with self.subTest(said):
-                pid, _ = self.there_before()
-                before, kept = state(pid), len(held(pid))
-                j = self.added(pid, {"export.zip": zipped({"data.json": json.dumps({**FILE, **brought}), **beside})})
-                self.assertIsNotNone(j["import_id"], "something to undo")
-                note = f"This import also brought {said}" if said else None
-                entry = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"][0]
-                self.assertEqual((entry["id"], entry["note"]), (j["import_id"], note))
-                with mode.database() as db, dbm.transaction(db):   # true whatever the person has deleted since
-                    db.execute("DELETE FROM med_reminders WHERE profile_id=?", (pid,))
-                r = undone(pid, j["import_id"])
-                self.assertEqual((r.status_code, r.json()["note"]), (200, note), r.body)
-                self.assertEqual(inside("GET", f"/api/profiles/{pid}/imports").json()["imports"][0]["note"], note)
-                self.assertEqual((state(pid)["marks"], len(held(pid))), (before["marks"], kept))
-
-    def test_a_note_that_isnt_one(self):
-        """As only a backup made by hand has: the undo goes on, and changes nothing the note has no word on."""
-        row = {"id": 10**30, "pair": "x", "same": 7, "value": [1], "created_by": 99, "at": None, "no_such": 1}
-        for note in ("no JSON", "[]", "7", '{"brought": 1, "replaced": {}, "hung": []}', '{"brought": {"users": ["x"], "edits": 5, "look_marks": [[1, 2]]}}',
-                     json.dumps({"replaced": [1, [], ["users", {}, "x"], ["edits", {}, "x"], [[], {}, "x"], ["same_results", [], "x"]]}),
-                     json.dumps({"hung": {"journal": [10**30, "x", None], "users": 5}}), '{"made": 1, "used": {"labmaps": 5, "edits": ["x"], "csv_maps": [[1], null]}}',
-                     '{"made": {"edits": ["x"], "unit_choices": [7, "x"]}, "used": []}', "sealed", "[" * 5000, "its row"):
-            with self.subTest(note[:60]):
-                pid, _ = self.there_before()
-                before = state(pid)
-                j = self.added(pid, {"data.json": json.dumps({**FILE, "events": [*FILE["events"], EXTRA]}).encode()})
-                with mode.database() as db, dbm.transaction(db):
-                    if note == "its row":   # a row the table won't take, in place of one that's there
-                        (there,) = rows_of(pid, "same_results").values()
-                        note = json.dumps({"replaced": [["same_results", row, phone_undo._print(phone_undo._opened("same_results", there))]]})
-                    db.execute("UPDATE imports SET note=? WHERE id=?",
-                               (crypto.enc(note)[:-8] + "AAAAAAA=" if note == "sealed" else crypto.enc(note), j["import_id"]))
-                self.undo(pid, j)
-                self.assertEqual(state(pid), before)
+        self.assertEqual(now["marks"], {t: {} for t in MARKS})
 
     def test_an_undo_that_fails_changes_nothing(self):
         pid, _ = self.there_before()

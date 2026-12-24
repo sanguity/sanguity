@@ -17,8 +17,10 @@ Undo removes everything the import added, and only that, in one transaction:
     ("lab_matches"), for the question asked first
   - the spreadsheet columns its review matched by hand and the unit choices it made (look.forget: csvmap.py,
     unitchoices.py, #1671, #1648), unless another import has been read with them since
-In phone mode, also what it changed of the corrections, same-result decisions and marks (phone_undo.py), and its entry says
-what else it brought, which stays (phone_undo.stays).
+In phone mode, also everything else it wrote for the profile, in every table, while it's still as the import left it
+(phone_undo.py): that goes back first, then what's asked is asked. Its entry says what stays, as the person has changed it
+since (phone_undo.left), and names a medication that goes while a schedule or a dose of it is left, as undo's answer does. Undo
+is the way out of an import whose records can't be put together: there it goes on without what it would have asked them.
 It never touches anything else stored apart from the import's rows: settings, other imports, corrections (#33); but what a
 medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes back with it.
 
@@ -165,7 +167,7 @@ def _entry(db, pid, imp):
             "connection": _source(db, imp["connection_id"]), "connection_id": imp["connection_id"],   # (#1309: its row on Portals)
             "changed": summary.get("changed"),
             "state": "active", "can_undo": origin != "build",
-            "note": phone_undo.stays(summary) if config.PHONE and origin == "upload" else NOTES.get(origin)}
+            "note": phone_undo.left(db, pid, iid) if config.PHONE and origin == "upload" else NOTES.get(origin)}
 
 
 def _source(db, cid):
@@ -275,7 +277,8 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         raise Refused("This import was undone already." if gone else "No such import. It may have been undone already.", 404)
     if imp["origin"] == "build":
         raise Refused("This import is the setup build's and can't be undone here: " + NOTES["build"])
-    why = None if check is not None else in_use(db, pid, iid)   # a caller with a check asked its own first (doc_add.delete)
+    # a caller with a check asked its own first (doc_add.delete); in phone mode only once what it brought is taken back
+    why = None if check is not None or config.PHONE else in_use(db, pid, iid)
     if why:
         raise Refused(why)
     entry = _entry(db, pid, imp)
@@ -287,7 +290,22 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
                 raise Refused("No such import. It may have been undone already.", 404)
             if check is not None:
                 check(db)
-            why = in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
+            from . import medications, sync
+            meds = had = None
+            if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
+                had = phone_undo.readable(lambda: medications.of_records(db, pid))   # None: its records can't be put together
+                try:
+                    noted = phone_undo.noted(db, iid)
+                except phone_undo.Unreadable:
+                    if had is not None:
+                        raise Refused(phone_undo.UNREADABLE) from None
+                    noted = {**phone_undo.NONE}   # (undo is the way out)
+                stays = phone_undo.take_back(db, pid, iid, noted)
+                if imp["origin"] == "upload":
+                    entry["note"] = stays
+            elif sync.renamed(db, iid):   # (#960) a medication it renamed
+                meds = medications.of_records(db, pid)
+            why = phone_undo.readable(lambda: in_use(db, pid, iid)) if config.PHONE else in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
             if why:
                 raise Refused(why)
             from . import jobs   # (#1398) a document's lab results read from it: refused while one is open, else its copies go too
@@ -300,19 +318,16 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             ups = [r[0] for r in db.execute("SELECT DISTINCT upload_id FROM jobs WHERE import_id=?", (iid,))]
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
-            from . import medications, sync
-            # (#960) a medication it renamed (in phone mode by a correction too)
-            hung = phone_undo.hung(db, iid) if config.PHONE else None
-            meds = medications.of_records(db, pid) if sync.renamed(db, iid) or hung is not None else None
-            if config.PHONE:   # the person's corrections, decisions and marks as they were before it
-                phone_undo.take_back(db, pid, iid)
             sync.unapply(db, iid)
+            mid = phone_undo.named_since(db, pid, had) if had else {}   # while the import's own listings are still here
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
             look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
             records.drop(db, pid, [iid])   # events, series, results, documents: by cascade
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
-                medications.follow(db, pid, meds, gone_only=True, leave=hung)
+                medications.follow(db, pid, meds, gone_only=True)
+            if config.PHONE:   # the same, each the way it came; a schedule or a dose left without its medication, by name
+                entry["note"] = " ".join(x for x in (entry["note"], phone_undo.settle(db, pid, noted, had or (), mid)) if x) or None
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)

@@ -31,7 +31,8 @@ MAY_SAID = "Some records may be missing from the file: part of what this phone k
 TOO_SAID = " Other things may be missing too."
 # what's said of a table with rows that couldn't be read; of any other with something of the person's, OTHER
 KINDS = {"events": "records (visits, reports and the like)", "series": "lab results", "results": "lab results",
-         "imports": "where records came from, problems, payments and family history", "documents": "documents", "uploads": "added files",
+         "imports": "where records came from, problems, payments and family history", "documents": "documents", "doc_catalog": "documents' details",
+         "doc_tags": "documents' details", "uploads": "added files",
          "journal": "journal entries", "journal_photos": "photos", "med_reminders": "medication reminders", "med_doses": "logged doses",
          "med_entries": "medications you added or changed", "med_supply": "supply settings", "edits": "corrections", "same_results": "corrections",
          "labmaps": "lab names you matched", "csv_maps": "spreadsheet columns you matched", "unit_choices": "units you chose",

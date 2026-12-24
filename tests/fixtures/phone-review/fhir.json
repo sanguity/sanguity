@@ -1,0 +1,127 @@
+{
+ "state": "review",
+ "title": "Health records",
+ "from": "2025-04-10",
+ "to": "2025-10-02",
+ "headline": "10 new records",
+ "already": null,
+ "groups": [
+  {
+   "name": "Medications",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Atorvastatin 20 mg tablet",
+     "value": null,
+     "day": "2025-08-28",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Pharmacy fills",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Atorvastatin 20 mg tablet",
+     "value": null,
+     "day": "2025-09-01",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Allergies",
+   "n": 2,
+   "rows": [
+    {
+     "what": "Allergy: Peanuts (Anaphylaxis, Rash)",
+     "value": null,
+     "day": "2019-03-08",
+     "ahead": false
+    },
+    {
+     "what": "Allergy: Penicillin G (Hives)",
+     "value": null,
+     "day": "2010-07-01",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Vaccines",
+   "n": 2,
+   "rows": [
+    {
+     "what": "Influenza vaccine",
+     "value": null,
+     "day": "2025-10-02",
+     "ahead": false
+    },
+    {
+     "what": "Hepatitis B vaccine",
+     "value": null,
+     "day": "2025-04-10",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Procedures",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Colonoscopy",
+     "value": null,
+     "day": "2025-06-20",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Imaging and other reports",
+   "n": 2,
+   "rows": [
+    {
+     "what": "Chest X-ray, 2 views",
+     "value": null,
+     "day": "2025-07-09",
+     "ahead": false
+    },
+    {
+     "what": "Knee X-ray, 3 views",
+     "value": null,
+     "day": "2025-05-03",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  },
+  {
+   "name": "Appointments",
+   "n": 1,
+   "rows": [
+    {
+     "what": "Annual physical",
+     "value": null,
+     "day": "2027-02-12",
+     "ahead": false
+    }
+   ],
+   "more": 0
+  }
+ ],
+ "later": null,
+ "notes": [],
+ "asks": [],
+ "button": "Add 10 records",
+ "can_add": true,
+ "said": null,
+ "stays": null,
+ "import": null
+}

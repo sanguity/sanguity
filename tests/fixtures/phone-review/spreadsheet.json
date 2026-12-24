@@ -1,0 +1,64 @@
+{
+ "state": "review",
+ "title": "Lab results spreadsheet",
+ "from": "2025-03-14",
+ "to": "2025-04-02",
+ "headline": "7 new records",
+ "already": null,
+ "groups": [
+  {
+   "name": "Lab results",
+   "n": 7,
+   "rows": [
+    {
+     "what": "Hemoglobin",
+     "value": "13.8 g/dL",
+     "day": "2025-04-02",
+     "ahead": false
+    },
+    {
+     "what": "CRP",
+     "value": "<5 mg/L",
+     "day": "2025-04-02",
+     "ahead": false
+    },
+    {
+     "what": "Hemoglobin",
+     "value": "12.9 g/dL",
+     "day": "2025-03-14",
+     "ahead": false
+    }
+   ],
+   "more": 4
+  }
+ ],
+ "later": null,
+ "notes": [
+  {
+   "open": true,
+   "said": "Skipped 1 row with no test name: us_comma.csv line 10.",
+   "read": true
+  },
+  {
+   "open": true,
+   "said": "Skipped 1 row with a date that couldn't be read: us_comma.csv line 11 ('04/31/2025').",
+   "read": true
+  },
+  {
+   "open": true,
+   "said": "Skipped 1 row with no value: us_comma.csv line 12.",
+   "read": true
+  },
+  {
+   "open": false,
+   "said": "1 value isn't a number, so it was kept as a text result, not charted: us_comma.csv line 6 ('Negative').",
+   "read": true
+  }
+ ],
+ "asks": [],
+ "button": "Add 7 records",
+ "can_add": true,
+ "said": null,
+ "stays": null,
+ "import": null
+}
