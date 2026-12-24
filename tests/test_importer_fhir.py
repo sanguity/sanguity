@@ -848,6 +848,26 @@ class ImpossibleDates(unittest.TestCase):
                        "entry": [obs("hdl", "HDL Cholesterol", when)] + ([] if alone else [obs("ldl", "LDL Cholesterol", "2025-01-10")])}, f)
         return fhir.parse({"b.json": p})
 
+    def test_a_medication_with_no_date_is_said(self):
+        """One with no date at all was dropped without a word: it's named, with what to do, unless another record of it has a
+        date. Not one entered in error, nor one whose date isn't on the calendar, which has a note of its own."""
+        def out(*meds):
+            tmp = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, tmp, True)
+            p = os.path.join(tmp, "b.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {"resourceType": "MedicationStatement", "id": f"m{i}", "status": "active",
+                           "medicationCodeableConcept": {"text": name}, **more}} for i, (name, more) in enumerate(meds)]}, f)
+            r = fhir.parse({"b.json": p})
+            return [e["title"] for e in by_kind(r["data"], "med")], r["warnings"]
+        dated = ("Fictorin 5 mg", {"effectiveDateTime": "2025-01-10"})
+        self.assertEqual(out(dated, ("Placebex 10 mg", {}), ("Examplo 1 mg", {"status": "entered-in-error"}), ("Fictorin 5 mg", {})),
+                         (["Fictorin 5 mg"], ["The medication records: left out Placebex 10 mg: it has no start date. Add it under Medications, "
+                                              "with the date it was started, to keep it."]))
+        self.assertIn(" and 5 more: they have no start date.", out(dated, *((f"Placebex {n} mg", {}) for n in range(25)))[1][0])
+        got, notes = out(dated, ("Placebex 10 mg", {"effectiveDateTime": "2025-02-30"}))
+        self.assertEqual((got, len(notes), "exist on the calendar" in notes[0]), (["Fictorin 5 mg"], 1, True))
+
     def test_iso_refuses_what_isnt_on_the_calendar(self):
         for s in self.BAD:
             self.assertIsNone(fhir.iso(s), s)
