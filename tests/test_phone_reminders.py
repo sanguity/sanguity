@@ -207,7 +207,7 @@ class When(Case):
                 for d in day:
                     with now(d + "T12:00", zone):
                         want |= {came(d, r["at"]) for r in made.meds_of(pid)["today"]}
-                with now(start, zone), mock.patch.object(phone_reminders, "MOST", 10 ** 6):
+                with now(start, zone), mock.patch.object(phone_reminders, "MOST", 10 ** 6):   # weakened: only how many are listed, so that 60 days are; the rule for each stays
                     got = set(doses(day[-1]))
                 self.assertGreater(len(got), 450)
                 self.assertEqual(got, {w for w in want if w > f"{datetime.datetime.fromtimestamp(made.at(start, zone), datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"})
@@ -294,7 +294,7 @@ class Which(Case):
         bring(pid, listed(med("Fictionamide 10 mg", "2026-01-01")))
         line(pid, KEY, ["08:00"], on=False)
         saved("2026-12-11T11:00")
-        with now("2026-12-11T12:00"), mock.patch.object(records, "served", side_effect=AssertionError("its records were put together")):
+        with now("2026-12-11T12:00"), mock.patch.object(records, "served", side_effect=AssertionError("its records were put together")):   # weakened: never called is what is asked
             self.assertEqual(answer(), [])
 
     def test_a_profile_that_isnt_the_persons(self):
@@ -465,7 +465,7 @@ class Broken(Case):
         for name, spoil in [("not to be decrypted", self.unreadable)] + [
                 (str(c), lambda rid, c=c: self.body(rid, **c)) for c in (
                     {"times": ["8:00"]}, {"times": ["25:00"]}, {"times": ["09:00", None]}, {"times": []}, {"times": None}, {"times": "09:00"}, {"days": ["xx"]}, {"days": 5},
-                    {"from": None}, {"from": "soon"}, {"from": 5}, {"until": 5}, {"until": "x"}, {"med": None}, {"med": ["a"]}, {"amounts": ["2"]}, {"amounts": [{"amount": "2"}]})]:
+                    {"from": None}, {"from": "soon"}, {"from": 5}, {"until": 5}, {"until": "x"}, {"from": "9999-99-99"}, {"until": "2020-99-99"}, {"from": "2026-02-30"}, {"med": None}, {"med": ["a"]}, {"amounts": ["2"]}, {"amounts": [{"amount": "2"}]})]:
             with self.subTest(name):
                 self.setUp()
                 maya, bad, _ = self.two()
@@ -497,10 +497,13 @@ class Broken(Case):
         self.assertRegex(log[0], rf"^ERROR:sanguity.phone_reminders:the reminders of profile {maya} couldn't be worked out: \w+$")
 
     def test_the_databases_own_trouble_is_no_profiles(self):
-        """The database busy or out of reach fails the answer, so the app keeps the reminders it has set."""
+        """The database busy, damaged or out of reach fails the answer, met at a line or at the records, so the app keeps the
+        reminders it has set."""
         self.two()
-        with mock.patch.object(records, "served", side_effect=sqlite3.OperationalError("database is locked")):
-            self.assertEqual(inside("GET", PATH).status_code, 500)
+        for e in (sqlite3.OperationalError("database is locked"), sqlite3.DatabaseError("database disk image is malformed"), OSError(5, "no"), MemoryError()):
+            for module, name in ((records, "served"), (made.med_reminders, "listing")):
+                with self.subTest(error=type(e).__name__, at=name), mock.patch.object(module, name, side_effect=e):   # weakened: the trouble is made up; what's asked is that it isn't a line's
+                    self.assertEqual(inside("GET", PATH).status_code, 500)
 
 
 class Size(Case):
