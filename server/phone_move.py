@@ -11,7 +11,8 @@ units its person looks at ("_display" in settings.json).
 
 - The settings come only into a profile without records of any kind (bare), beside those the person chose there: what they
   chose stays, by name where the export says something else, and what comes has to fit with it. Any other profile keeps its
-  own, and the review says so. The units are the person's, for every profile, so they come only while they've chosen none.
+  own, and the review says so. The units are the person's, for every profile: each comes only while they've chosen none
+  there. Own ranges are theirs or the export's as a whole, since two sets can say two things of one test.
 - Where both say a birth date and it isn't the same, the review asks first whose export it is (born), and nothing else
   until that's answered.
 - The file is anyone's: a setting or an entry that isn't as Sanguity has it is left out alone, and said by a name of the app's.
@@ -29,6 +30,7 @@ VALUES = 1_000      # numbers in one day's value at most (a glucose sensor's day
 NO_SETTINGS = "This export's settings couldn't be read, so they're left out."
 NO_WATCH = "This export's watch data and home readings couldn't be read, so they're left out."
 STAY = "This profile's own settings stay as they are."
+RANGES = "The export's own ranges don't come, as you have your own here."
 EVERYONE = "The units are for every profile on this phone."
 NOTHING = "With this answer there's nothing to add."
 NOT_THEIRS = "Then this isn't added here. Open the profile it's for, or make one, and add it there."
@@ -50,6 +52,8 @@ def read(files, base, data, spent, exported=True):
             data["watch"], left = clean({k: v for k, v in data["watch"].items() if k != "med_doses"})
             if left:
                 notes.append(_odd(left, "file"))
+        if parts := _beside(files, at):
+            notes.append(f"This export's {parts} are left out: Sanguity's README.txt isn't with them.")
         return [common.Check(n) for n in notes]
     data.pop("watch", None)
     if (rel := at("settings.json")) in files:
@@ -71,6 +75,15 @@ def read(files, base, data, spent, exported=True):
                 notes.append(f"The recording{'' if lost == 1 else 's'} of {lost:,} ECG{'' if lost == 1 else 's'} in this export couldn't be read, so "
                              + ("it's" if lost == 1 else "they're") + " left out.")
     return [common.Check(n) for n in notes]
+
+
+def _beside(files, at):
+    """What of an export lies beside a data.json that has no README.txt of one, in words; "" with nothing."""
+    is_set, watch = False, at("watch", "daily.json") in files
+    if (rel := at("settings.json")) in files:
+        with common.opened(files[rel]) as f:   # (with more in it than its format)
+            is_set = re.match(rb'\s*\{\s*"_format"\s*:\s*"sanguity-settings/\d+"\s*,', f.read(200)) is not None
+    return "settings, watch data and home readings" if is_set and watch else "settings" if is_set else "watch data and home readings" if watch else ""
 
 
 def _odd(n, what):
@@ -337,6 +350,9 @@ _WORDS = {"person.birthDate": ("Birth date", "birth date", None), "person.sex": 
           "keyDocs": ("Key documents", "key document", "key documents"), "units": ("Units", "units", None)}
 
 
+_UNIT = {part: f"{part} unit" for part in settings.UNIT_CHOICES}   # one of the units, where it stays and others come
+
+
 def _long(day):
     """14 March 1986."""
     d = datetime.fromisoformat(day)
@@ -368,8 +384,8 @@ def _rows(values, units):
 def _names(keys):
     """The settings' names, in the app's order."""
     from .phone_review import quoted
-    keys = [k for k in settings.SETTINGS if k in keys and k != "units"] + ["units"] * ("units" in keys)
-    return [_WORDS[k][2] or _WORDS[k][1] if k in _WORDS else quoted(settings.get_def(k).label) for k in keys]
+    keys = [k for k in settings.SETTINGS if k in keys and k != "units"] + [k for k in ("units", *_UNIT) if k in keys]
+    return [_UNIT[k] if k in _UNIT else _WORDS[k][2] or _WORDS[k][1] if k in _WORDS else quoted(settings.get_def(k).label) for k in keys]
 
 
 def _many(names):
@@ -413,14 +429,14 @@ def stamp(db, pid):
 # ---------------------------------------------------------------- into a profile
 
 class Move:
-    """What of a file's settings (about: cleaned's) and logged doses goes into profile pid, as it is now: values, units, and watch as it's to
-    be saved. born: (the birth date the file has, the profile's) where those differ, else None; pick: what was answered of it."""
+    """What of a file's settings (about: cleaned's) and logged doses goes into profile pid, as it is now: values, units
+    (units_new: those of them that come), and watch as it's to be saved. born: (the birth date the file has, the profile's) where those differ, else None; pick: what was answered of it."""
 
     def __init__(self, db, pid, about, watch=None, pick=None):
         about = about or {"values": {}, "units": None, "left": [], "unknown": 0}
         self.uid, self.bare, self.file, self.refused = phone.person_id(db), bare(db, pid), about, []
         have, rows = settings.stored(db, "profile", pid), [r for r in _set_rows(db, pid) if _chosen(r)]
-        chosen, units_chosen = {r["key"] for r in rows if r["profile_id"] is not None}, any(r["key"] == "units" for r in rows)
+        chosen, seen = {r["key"] for r in rows if r["profile_id"] is not None}, settings.stored(db, "user", uid=self.uid).get("units")
         theirs, own = about["values"].get("person.birthDate"), have.get("person.birthDate")
         self.born = (theirs, own) if theirs and own and theirs != own else None
         self.may = self.born and _together({**have, "person.birthDate": theirs})   # (the file's day can be this profile's)
@@ -429,13 +445,21 @@ class Move:
             chosen.discard("person.birthDate")
         self.values = {k: v for k, v in about["values"].items() if k not in chosen} if self.bare else {"person.birthDate": theirs} if self.becomes else {}
         self.unfit = _fit(self.values, {k: v for k, v in have.items() if k in chosen}) if self.bare else []
-        self.units = about["units"] if self.bare and not units_chosen else None
+        try:   # (a part it lacks is as reported)
+            seen = seen and settings.get_def("units").clean(seen)
+        except BROKEN:
+            seen = None
+        shut = seen is None and any(r["key"] == "units" for r in rows)   # (theirs can't be read: all of them stay)
+        asked, mine = {p: x for p, x in (about["units"] or {}).items() if x != "reported"}, seen or settings.get_def("units").default
+        self.units_new = {p: x for p, x in asked.items() if mine[p] == "reported"} if self.bare and not shut else {}
+        self.units = {**mine, **self.units_new} if self.units_new else None
         self.everyone = bool(self.units) and _others(db, pid)
         # what the export says otherwise than the profile, and doesn't change
         differs = [k for k, v in _choices(about["values"]).items() if have.get(k) != v and (k in chosen or not self.bare)]
-        if about["units"] and (units_chosen or not self.bare) and settings.stored(db, "user", uid=self.uid).get("units") != about["units"]:
-            differs.append("units")
-        self.stay, self.stays = bool(differs) and not self.bare, differs if self.bare else []
+        self.stay = not self.bare and bool(differs or asked and seen != about["units"])
+        self.ranges_stay = self.bare and "ranges.overrides" in differs and any(x not in have.get("ranges.overrides", ()) for x in about["values"]["ranges.overrides"])
+        units_stay = [p for p, x in asked.items() if shut or mine[p] not in ("reported", x)]
+        self.stays = [k for k in differs if k != "ranges.overrides"] + (units_stay if self.units_new else ["units"] * bool(units_stay)) if self.bare else []
         doses = (watch or {}).get("med_doses") or []
         self.doses, self.watch, self.doses_stay = len(doses) if self.bare else 0, watch, 0
         if doses and not self.bare:
@@ -458,12 +482,12 @@ class Move:
             settings.put(db, "units", self.units, "user", uid=self.uid)
 
     def rows(self):
-        return _rows({k: v for k, v in _choices(self.values).items() if k not in self.refused}, self.units)
+        return _rows({k: v for k, v in _choices(self.values).items() if k not in self.refused}, self.units_new)
 
     def told(self):
         """For the review's summary."""
         return {"rows": [[what, value] for what, value, _ in self.rows()], "doses": self.doses, "doses_stay": self.doses_stay, "stay": self.stay,
-                "stays": _names(self.stays), "unfit": _names(self.unfit), "everyone": self.everyone, "becomes": self.becomes if not self.bare else None,
+                "stays": _names(self.stays), "unfit": _names(self.unfit), "ranges_stay": self.ranges_stay, "everyone": self.everyone, "becomes": self.becomes if not self.bare else None,
                 "left": _names([*self.file["left"], *self.refused]) if self.bare else [], "unknown": self.file["unknown"] if self.bare else 0,
                 "born": list(self.born) if self.born else None, "may": bool(self.may)}
 
@@ -489,7 +513,7 @@ def answered(about, pick):
     other = about.get("export") or about
     if pick == "export":
         return other
-    return {**about, "rows": [x for x in about["rows"] if x in other["rows"]], "stay": False, "stays": [], "unfit": []}
+    return {**about, "rows": [x for x in about["rows"] if x in other["rows"]], "stay": False, "stays": [], "unfit": [], "ranges_stay": False}
 
 
 def adds(about):
@@ -519,6 +543,8 @@ def notes(about):
         out.append(STAY)
     if stays:
         out += _listed("Your ", stays, " here stay as they are." if _many(stays) else " here stays as it is.")
+    if about["ranges_stay"]:
+        out.append(RANGES)
     if unfit:
         out += _listed("The export's ", unfit, " don't fit with what you chose here, so they're left out." if _many(unfit)
                        else " doesn't fit with what you chose here, so it's left out.")

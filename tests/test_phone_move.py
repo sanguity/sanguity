@@ -341,7 +341,7 @@ class Whose(unittest.TestCase):
         """Settings typed in More before their own export is added: those stay, and are named where the export says something else."""
         want = settings.from_file(ABOUT)
         for chosen, stays in (({"birthDate": BORN}, None), ({"sex": "female"}, "Your sex here stays as it is."), ({"sex": "female", "birthDate": BORN, "bloodType": "O+"}, "Your sex here stays as it is."),
-                              ({"sex": "female", "units.weight": "lb"}, "Your sex and units here stay as they are."), ({"units.weight": "lb"}, "Your units here stay as they are.")):
+                              ({"sex": "female", "units.weight": "lb"}, "Your sex and weight unit here stay as they are."), ({"units.weight": "lb"}, "Your weight unit here stays as it is."), ({"units.weight": "kg"}, None)):
             with self.subTest(chosen):
                 no_units()
                 pid = new_profile()
@@ -352,9 +352,10 @@ class Whose(unittest.TestCase):
                 self.assertEqual([x for x in said(r) if "stay" in x], [stays] if stays else [])
                 self.assertEqual({k: own(pid).get(k) for k in want}, {**want, **{k: v for k, v in was.items() if k in want}})
                 self.assertEqual({k: own(pid)[k] for k in was}, was)
-                self.assertEqual(units(), had if had else UNITS)
-                self.assertEqual({k: k in about_of(r) for k in ("Birth date", "Sex", "Units", "Own ranges")},
-                                 {"Birth date": "birthDate" not in chosen, "Sex": "sex" not in chosen, "Units": not had, "Own ranges": True})
+                self.assertEqual(units(), {**UNITS, "weight": (had or UNITS)["weight"]})   # (each unit by itself)
+                self.assertEqual(about_of(r)["Units"], "mmol/L, g/L (SI), °C, cm" if had else "mmol/L, g/L (SI), kg, °C, cm")
+                self.assertEqual({k: k in about_of(r) for k in ("Birth date", "Sex", "Own ranges")},
+                                 {"Birth date": "birthDate" not in chosen, "Sex": "sex" not in chosen, "Own ranges": True})
                 self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))   # (doses go by the records alone)
                 self.assertEqual(watch_store.load(made.DB, pid), WATCH)
                 undone(pid, out["import"])   # only what came
@@ -366,6 +367,37 @@ class Whose(unittest.TestCase):
         field(pid, "sex", "")
         brought(pid, files_of(about=ABOUT))
         self.assertEqual(own(pid)["person.sex"], "male")
+
+    def test_units_all_chosen_or_unread(self):
+        """With none that comes, they're named as one; a row that can't be read is all theirs, and isn't written over."""
+        mine, note = {"lab": "conventional", "weight": "lb", "temperature": "F", "height": "ftin"}, "Your units here stay as they are."
+        made.put(units=mine)
+        r, _ = brought(new_profile(), files_of(about=ABOUT))
+        self.assertEqual(([x for x in said(r) if "stay" in x], about_of(r).get("Units"), units()), ([note], None, mine))
+        self.assertNotIn("The units are for every profile on this phone.", said(r))
+        r, _ = brought(new_profile(), files_of(about={**ABOUT, "_display": {"units": {"weight": "kg", "height": "ftin"}}}))   # (what it leaves as reported says nothing)
+        self.assertEqual(([x for x in said(r) if "stay" in x], units()), ([note], mine))
+        for value, stays, after in (("[", note, "["), ('{"weight": [], "x": 1}', note, '{"weight": [], "x": 1}'),
+                                    ('{"weight": "lb"}', "Your weight unit here stays as it is.", json.dumps({**UNITS, "weight": "lb"}, separators=(",", ":")))):
+            with self.subTest(value), dbm.transaction(made.DB):
+                made.DB.execute("UPDATE settings SET value=? WHERE key='units' AND user_id=?", (value, made.UID))
+            r, _ = brought(new_profile(), files_of(about=ABOUT))
+            self.assertEqual([x for x in said(r) if "stay" in x], [stays])
+            self.assertEqual(made.DB.execute("SELECT value FROM settings WHERE key='units' AND user_id=?", (made.UID,)).fetchone()[0], after)
+
+    def test_own_ranges_are_one_set(self):
+        """Theirs or the export's, never both, as two sets can say two things of a test; and it's said that the export's don't come."""
+        note, theirs = "The export's own ranges don't come, as you have your own here.", ABOUT["ranges"]["overrides"]
+        for mine, told in (([{**RANGE, "low": 30}], True), (theirs[:1], True), (theirs, False), ([*theirs, {**RANGE, "lab": "Quixotin"}], False)):
+            with self.subTest(mine):
+                pid = new_profile()
+                with dbm.transaction(made.DB):
+                    settings.put(made.DB, "ranges.overrides", mine, "profile", pid)
+                was = own(pid)["ranges.overrides"]
+                r, _ = brought(pid, files_of(about=ABOUT))
+                self.assertEqual([x for x in said(r) if "ranges" in x], [note] if told else [])
+                self.assertEqual((own(pid)["ranges.overrides"], own(pid)["person.birthDate"]), (was, BORN))
+        self.assertNotIn(note, said(brought(new_profile(), files_of(about=ABOUT))[0]))
 
     def test_one_they_chose_that_cant_be_read(self):
         """It's theirs all the same: it isn't written over, and all else comes."""
@@ -655,6 +687,19 @@ class Hostile(unittest.TestCase):
         files = {"data.json": json.dumps({**json.loads(files["data.json"]), "watch": {**WATCH, "bp_readings": [*WATCH["bp_readings"], ["2026-03-01T12:53", "132", 78, None]]}})}
         r, _ = brought(new_profile(), files)
         self.assertIn("1 entry of this file's watch data and home readings isn't as Sanguity has it, so it's left out.", said(r))
+
+    def test_an_export_without_its_readme(self):
+        """Zipped again without it: the records come alone, and what's left out is said."""
+        end = " are left out: Sanguity's README.txt isn't with them."
+        for about, watch, readme, want in ((ABOUT, WATCH, None, "This export's settings, watch data and home readings"), (ABOUT, None, None, "This export's settings"), (None, WATCH, None, "This export's watch data and home readings"),
+                                           (ABOUT, None, "Notes of my own", "This export's settings"), (None, None, None, None), ({"_format": settings.FORMAT}, None, None, None), ({"theme": "dark"}, None, None, None)):
+            with self.subTest(want, readme=readme):
+                pid = new_profile()
+                files = files_of(about=about, watch=watch)
+                del files["README.txt"]
+                r, _ = brought(pid, {**files, **({"README.txt": readme} if readme else {})})
+                self.assertEqual([x for x in said(r) if x.endswith(end)], [want + end] if want else [])
+                self.assertEqual((about_of(r), own(pid), units(), watch_store.load(made.DB, pid)), (None, {}, None, None))
 
     def test_what_data_json_names_itself(self):
         """Settings and watch data are read from their own files, and settings of an export alone."""

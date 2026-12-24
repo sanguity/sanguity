@@ -2751,8 +2751,10 @@ plain on purpose (`AtRest`).
   - **The settings change how results read** (own ranges, sex, units), so they're part of what the review shows and what its mark
     stands for: one changed meanwhile has the review read again before anything is saved (`phone_move.stamp`). The pages are built
     once with them, as with the records, before they're kept.
-  - **The units** are the person's, not the profile's, so they come only while the person has chosen none, and the review says
-    they're for every profile where there's another.
+  - **The units** are the person's, not the profile's, so each comes only while the person has chosen none there, and the review
+    says they're for every profile where there's another. Own ranges are the person's or the export's as a whole, never both, as two
+    sets can contradict each other; the review says when the export's don't come.
+  - **An export without its README.txt** brings its records alone, and the review says its settings and watch data are left out.
   - **What doesn't come:** the phone's own settings (time zone, lock, reminders on or off) and any other of an account's, which an
     export doesn't hold and which count as unknown in a file that names them; and cycle records, which are taken out of an export
     as it's added (`export.strip_uploads`).
