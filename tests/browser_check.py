@@ -21820,7 +21820,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
               and sorted(w for _, w in mu) == sorted([phrase, "mu (fictional)"]), [len(held), on_way, theirs, mu])
 
         # ---- Apply to existing documents…: with none holding its words, said under the card, no question; then a letter
-        # titled with them (Details, through the API: so filed, its Kind the person's), asked first, applied, undone
+        # titled with them (Details, through the API: so filed, with no Kind chosen: the rule sets it too), asked first, applied, undone
         apply_btn = f"#docrulesBody button[aria-label='Apply to existing documents: {phrase}']"
         page.click(apply_btn)
         page.wait_for_function("document.getElementById('docrulesMsg').textContent.startsWith('No document')", timeout=10000)
@@ -21857,11 +21857,11 @@ def doc_rules_1402_check(check, browser, base, cookies):
         tagged = on_documents()
         check("…Apply to existing documents… with no document holding its words says “No document would change: none has its words, or each one "
               "that has them is set already.” under the card, with no question, focus kept on it; a letter titled with them, Apply asks “Apply "
-              "“Example Health Plan (fictional)” to existing documents?”, “It would tag 1 document. What someone set by hand stays as it is.” "
+              "“Example Health Plan (fictional)” to existing documents?”, “It would change 1 document: tag 1 and set the Kind of 1. What someone set by hand stays as it is.” "
               "(Cancel, Apply; axe finds nothing serious in it, light and dark); applied, the toast “Changed 1 document.” with Undo, focus back on "
               "Apply, and the Documents page shows the letter tagged (documents 4, #1402)",
               nothing == ["No document would change: none has its words, or each one that has them is set already.", False, f"Apply to existing documents: {phrase}"]
-              and retitled == 200 and asked_apply == [f"Apply “{phrase}” to existing documents?", "It would tag 1 document. What someone set by hand stays as it is.", ["Cancel", "Apply"]]
+              and retitled == 200 and asked_apply == [f"Apply “{phrase}” to existing documents?", "It would change 1 document: tag 1 and set the Kind of 1. What someone set by hand stays as it is.", ["Cancel", "Apply"]]   # (owner OK pending)
               and not found and applied == [f"Apply to existing documents: {phrase}", ["Undo"], "Changed 1 document."] and tagged == [tag],
               [nothing, retitled, asked_apply, found, applied, tagged])
         page.click("#sgToasts button:text-is('Undo')")
