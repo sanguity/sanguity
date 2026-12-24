@@ -1300,6 +1300,18 @@ class InTheRecords(unittest.TestCase):
                 len(household.part(db, {"id": pid, "name": "x", "role": "owner"}, clock.today(), zone)["doses"]),
                 bool(med_reminders.feed_events(db, pid, True, clock.today())[0]))
 
+    def test_a_strength_stopped_with_an_end_ahead_ends_the_schedule(self):
+        """5 mg listed as active, then 10 mg listed as stopped already, its end still to come: a schedule from before ended on
+        the day of the record that says so, as the medication's own stop would, with no reminder, dose or calendar entry since."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = self.scheduled_med(db, med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 daily", status="Active"),
+                                 med("b", iso(-30), "Fictorin 10 mg tablet", instructions="2 daily", status="Stopped", end=iso(20)))
+        (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+        self.assertEqual((m["name"], m["stop"], m["ended"], self.doses_today(db, pid)), ("Fictorin 5 mg tablet", None, iso(-30), (0, 0, False)))
+
     def test_one_the_records_stopped_has_no_doses_until_their_end(self):
         """A medicine its records have as stopped, on hold or completed, their end for it still to come: it stopped by the
         latest record, so its schedule, reminders and calendar give nothing after that. A stop day the person gave stands."""
