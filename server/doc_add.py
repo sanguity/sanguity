@@ -207,7 +207,10 @@ def title_of(name):
     """A document's title from a file's name: without its extension (only one of _EXT's), its whitespace folded, control
     and format characters (a right-to-left override, a bell) taken out but for an emoji's joiners, at most TITLE_MAX characters; "Document" when
     none is left."""
-    name = re.split(r"[/\\]", name or "")[-1]
+    return _titled(re.split(r"[/\\]", name or "")[-1])
+
+
+def _titled(name):
     name = re.sub(r"\s+", " ", _EXT.sub("", name))
     name = "".join(c for i, c in enumerate(name) if not unicodedata.category(c).startswith("C") or documents.joins_emoji(name, i))
     return re.sub(r" {2,}", " ", name).strip()[:TITLE_MAX].strip() or "Document"
@@ -288,7 +291,7 @@ def _link_ref(db, pid, link):
         raise Refused(str(e), doccat.status_of(e)) from None
 
 
-def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None):
+def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None, paper=None):
     """Add the named files of ready upload upload_id (of profile pid; who: the account's row) as documents: each a
     document of its own or, one, one PDF of them as pages in this order, titled title. {"added": [{"doc", "event",
     "import", "title"}], "skipped": [{"file", "doc", "title", "t"}]}: skip_known, the files already here are skipped
@@ -303,7 +306,9 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     profile's 404, what isn't a record 400, a link past doccat's caps 400: nothing added). The reply then also has
     "linked": the ids of the documents linked to it now (one linked already, by a person or the import, named without
     a row written), and the Add's log line one more, {"change": "link", "count": a person's links written}, and one
-    {"change": "link", "count", "import": true} for the import's links a person hid, shown again."""
+    {"change": "link", "count", "import": true} for the import's links a person hid, shown again.
+    paper: with one, the phone app's scan (phone_add.scan): (its title as it was typed, the paper's own day as YYYY-MM-DD or
+    None for t's)."""
     files = list(files)
     records.typed([title, at, files])   # (#1561, #1892) a lone surrogate typed: 400 (main.unsavable_text), never U+FFFD
     if not files:
@@ -350,7 +355,10 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
                 raise Refused(f"{shown(bad.name)} is a kind of JPEG that can't be a page: add it as a document of its "
                               "own.") from None
             del pages
-            docs = [_written(db, pid, who, made, files[0], title_of(title or files[0]), "pdf", data, t)]
+            named = title_of(title or files[0])
+            if paper:   # (a title that was typed is no path: "Results 5/3")
+                named, t = _titled(paper[0]), paper[1] + t[10:] if paper[1] else t
+            docs = [_written(db, pid, who, made, files[0], named, "pdf", data, t)]
         else:   # each file checked, then written to its own upload, before the next is read: one held at a time
             docs, by_sha = [], {}
             for n in files:

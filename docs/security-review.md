@@ -2513,6 +2513,7 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
+  | A document's words | `phone_words._sound`: the state, the source and the reason each among their own words, whole numbers for the pages, and a text of 200,000 characters at most without control characters; 2 MB for the whole answer. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
@@ -2567,7 +2568,8 @@ plain on purpose (`AtRest`).
 - **Left on disk while reading:** nothing plain with a name. What's unpacked is sealed as it arrives, and gone if the zip is
   refused.
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
-  its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
+  its place and camera out. The server's route isn't open on a phone: there it's only the pages the app has just scanned, JPEGs
+  it wrote itself, of which nothing is decoded. An export's photos
   are read by the reader (`journal_photos.stripping`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
   `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
@@ -2585,6 +2587,21 @@ plain on purpose (`AtRest`).
   only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
   own (`routes_phone_own.py`), which cleans its texts the same way and hands it to the server's. The text of a body that can't
   be read isn't repeated in the refusal, on either.
+- **Scanned pages:** `POST /api/profiles/{pid}/phone/scan`, an editor's (`phone_add.scan`): the JPEGs the app left in `scan/` of
+  its temporary folder, `0`, `1`, …, become one document of that profile, an import of its own with its undo. The request holds
+  a title (200 characters, controls and direction marks taken out) and the paper's day; no path. The folder and each page are
+  opened without following a link; anything in it that isn't a page, or one missing, refuses the whole. A hundred pages at most.
+  What it can be made to do is add a document whose words and picture are the sender's; none of it becomes a record.
+- **A scan's plain pages** stay when it can't be saved, on purpose: the paper may be gone by then. They go once it's saved, when
+  the person gives them up (`POST /api/phone/scan/done`, which only removes that folder), and at the next start
+  (`phone_add.clear`). Of a refused scan no upload, document or sealed page is left (`phone_add._drop`).
+- **Words in documents:** read in the background (`phone_words.py`) by the phone's own code where every file is read
+  (`ocr.words`, `ocr.read_handed`), one document at a time and only while nothing else is read or added: an import, a page to
+  look at and the app leaving the screen each end it at once (`sandbox.run`'s `gives_way`), so a file made to be slow to read
+  holds nothing up. On an iPhone one long call goes on to its end, unheard, and the next reading starts after 2 s at most. A
+  document that ends its reader three times isn't read again. The words are kept sealed as on a server, used to find the
+  document and never made a record or shown as its data. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
+  of that profile's documents wait. The log holds the kind of an error alone.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2629,7 +2646,7 @@ plain on purpose (`AtRest`).
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
   is read as data: its tables are those noted, its columns only those the table has. Where the profile's records can't be put
   together, undo goes on without what it would have asked them, that note too: it's the way out.
-- **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
+- **Outside contact:** none; `net` refuses every connection, and only the import worker and the reading of documents' words start.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
   (`phone.quiet_start`). A backup that fails logs its error's kind alone.
@@ -2639,7 +2656,7 @@ plain on purpose (`AtRest`).
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
-  `tests/test_phone_documents.py`, `tests/test_phone_type.py`.
+  `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_words.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

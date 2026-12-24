@@ -414,6 +414,9 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy"): ALLOW, ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy/done"): ALLOW,
     # files picked, as an import (phone_add.py), then its review, save and undo as any import's
     ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
+    # pages scanned, as one document, and that they were given up; how many documents' words are being read (phone_words.py)
+    ("POST", "/api/profiles/{pid}/phone/scan"): ALLOW, ("POST", "/api/phone/scan/done"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/words"): ALLOW,
     ("GET", "/api/uploads/limits"): ALLOW,
     ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
     # (saved, and read again, by /add alone, which refuses while something is still asked: never by /confirm or /reread)

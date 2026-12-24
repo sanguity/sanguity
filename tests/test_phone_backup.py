@@ -854,7 +854,7 @@ class Asking(Case):
         self.assertEqual(set(writes) - moved, STILL)
         # and the tables not written here, most of them for what a phone hasn't got: they count all the same
         self.assertEqual(counted - {t.split(",")[0] for t in writes}, {
-            "connections", "document_text", "memberships", "notify_optins", "notify_topics", "oidc_identities", "passkeys",
+            "connections", "memberships", "notify_optins", "notify_topics", "oidc_identities", "passkeys",
             "recovery_codes", "smart_clients", "sync_changes", "sync_removed", "sync_skipped", "users", "visit_preps"})
         self.assertEqual(tables - counted, phone_backup.NOT_COUNTED & tables)
 

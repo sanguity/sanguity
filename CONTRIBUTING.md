@@ -145,6 +145,7 @@ python tests/test_phone_undo.py        # undo in the phone app: every table and 
 python tests/test_phone_overview.py    # the phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so
 python tests/test_phone_documents.py   # the phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with
 python tests/test_phone_type.py        # results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is
+python tests/test_phone_words.py       # scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures

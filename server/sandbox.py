@@ -91,6 +91,13 @@ class Busy(ValueError):
         super().__init__(BUSY_SAID if imports else DRAWING_SAID)
 
 
+class GaveWay(ValueError):
+    """(phone mode) What was read in the background made way (run's gives_way): nothing is wrong with the file."""
+
+    def __init__(self):
+        super().__init__("something else is being read")
+
+
 class Crashed(RuntimeError):
     """The function raised something other than a ValueError in the child. child_traceback: where, as the child's
     tracebacks.quiet_traceback has it (frames and the exception's type, not its message), which the log adds."""
@@ -172,7 +179,7 @@ except BaseException as e:
 """
 
 
-def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESULT, wait=None):
+def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESULT, wait=None, gives_way=None):
     """The function named by target ("package.module:name"), called as fn(send, *args) in a child process: what it
     returns, or the ValueError it raised (its message), here. send(message) calls on_message(message) here, in the
     caller's thread, while fn goes on. Raises Refused when it needs more than `memory` bytes (MEMORY) or `seconds`
@@ -181,10 +188,13 @@ def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESU
     `most` is the most bytes its messages may take in all, and NoReader and Stopped are raised too.
     wait: for a page to look at or a count of them, which is no import's: it lets each import that waits go first, and is Busy
     without its turn after that many seconds; stop() leaves it alone, and it says nothing but bytes and a short result. None,
-    an import's: it waits its turn however long that takes. `seconds` count from its turn."""
+    an import's: it waits its turn however long that takes. `seconds` count from its turn.
+    gives_way: for what's read in the background, a function that says whether it may go on, asked holding _turns: it never
+    waits for a turn, and raises GaveWay unless nothing else is read or added (quiet), or as soon as anything else is, or
+    give_way() is called. It says nothing but its result, of `most` bytes."""
     seconds, memory = seconds or SECONDS, memory or MEMORY
     if config.PHONE:
-        return _by_reader(target, args, on_message or (lambda message: None), seconds, most, wait)
+        return _by_reader(target, args, on_message or (lambda message: None), seconds, most, wait, gives_way)
     if os.name == "nt":
         module, name = target.split(":")
         return getattr(importlib.import_module(module), name)(on_message or (lambda message: None), *args)
@@ -291,6 +301,7 @@ def named(name):
     its, before = _Name(name), getattr(_mine, "name", None)
     with _turns:
         _names.add(its)
+        _make_way()
     _mine.name = its
     try:
         yield its
@@ -298,21 +309,45 @@ def named(name):
         _mine.name = before
         with _turns:
             _names.discard(its)
+            _turns.notify_all()
 
 
 def stop(name=None):
     """(phone mode) End the import of this name (named), or with None every one: how many readings it ended, being read or
-    waiting their turn, each raising Stopped; None where there's no import of that name. Never a page being drawn, nor a
-    count."""
+    waiting their turn, each raising Stopped; None where there's no import of that name. Never a page being drawn, a count, nor
+    what's read in the background."""
     with _turns:
         names = [n for n in _names if name is None or n.name == name]
         for n in names:
             n.stopped = True
-        ending = [a for a in _answers if a.wait is None and (name is None or a.name in names)]
+        ending = [a for a in _answers if a.imports and (name is None or a.name in names)]
         for a in ending:
             a.stop()
         _turns.notify_all()
         return len(ending) if ending or names else None
+
+
+def _quiet():
+    return _reading is None and not _waiting and not _names
+
+
+def quiet(may):
+    """(phone mode) Waits until nothing is being read or added, or until may() says no (told by give_way): may()'s answer."""
+    with _turns:
+        _turns.wait_for(lambda: not may() or _quiet())
+        return may()
+
+
+def give_way():
+    """(phone mode) End what's being read in the background, and have quiet ask again."""
+    with _turns:
+        _make_way()
+        _turns.notify_all()
+
+
+def _make_way():
+    if _reading is not None and _reading.gives_way:
+        _reading.stop()
 
 
 def _files_of(value):
@@ -340,13 +375,16 @@ def _in_turn(answer):
     """One reader at a time, answer's from here until the block ends and its reader with it (_Answer.close)."""
     global _reading
     with _turns:
+        if answer.gives_way and not (_quiet() and answer.gives_way()):
+            raise GaveWay()
         _waiting.append(answer)
+        _make_way()
         try:
             came = _turns.wait_for(lambda: answer.stopped or _next() is answer, answer.wait)
             if answer.stopped:
-                raise Stopped()
+                raise answer.ended()
             if not came:
-                raise Busy(any(a.wait is None for a in _answers))
+                raise Busy(any(a.imports for a in _answers))
             _reading = answer
         finally:
             _waiting.remove(answer)
@@ -362,13 +400,13 @@ def _in_turn(answer):
                 _turns.notify_all()
 
 
-def _by_reader(target, args, on_message, seconds, most, wait):
+def _by_reader(target, args, on_message, seconds, most, wait, gives_way):
     from . import reader as frames
     if reader is None:
         raise NoReader()
     job = frames.encode({"target": target, "args": args, "settings": {k: config.setting(k) for k in _GIVEN},
                          "clock": clock.OFFSET})
-    with _Answer(wait, getattr(_mine, "name", None)) as answer, _in_turn(answer):
+    with _Answer(wait, getattr(_mine, "name", None), gives_way) as answer, _in_turn(answer):
         with nameless() as (f, job_fd), nameless() as (_, none):
             f.write(job)
             f.close()
@@ -385,7 +423,7 @@ def _by_reader(target, args, on_message, seconds, most, wait):
             with _turns:
                 _answers.discard(answer)
                 if answer.stopped:   # as its last word came, whatever that was: stop() said that this ended
-                    raise Stopped()
+                    raise answer.ended()
 
 
 def _now():
@@ -397,8 +435,9 @@ class _Answer:
     Refused. The time it may take is the app's own running time: a phone can pause an app for an hour, so the wait is in
     slices of SLICE, each counted as at most SLICE_MOST however long the clock says it was."""
 
-    def __init__(self, wait=None, name=None):
-        self.wait, self.name = wait, name   # (run's; named's)
+    def __init__(self, wait=None, name=None, gives_way=None):
+        self.wait, self.name, self.gives_way = wait, name, gives_way   # (run's; named's; run's)
+        self.imports = wait is None and gives_way is None
         self.pipe, self.end, self.stopped = None, None, False
         self.woken, self.wake = os.pipe()   # stop(), from another thread, ends a wait at once
         self.spent, self.last = 0.0, _now()
@@ -406,7 +445,7 @@ class _Answer:
     def __enter__(self):
         with _turns:
             _answers.add(self)
-            if self.wait is None and self.name and self.name.stopped:
+            if self.imports and self.name and self.name.stopped:
                 self.stop()
         return self
 
@@ -434,6 +473,9 @@ class _Answer:
             self.stopped = True
             os.write(self.wake, b"x")
 
+    def ended(self):
+        return GaveWay() if self.gives_way else Stopped()
+
     def _wait(self, limit):
         """Until the pipe has something to read, or has ended; False past the limit, in seconds counted."""
         waiting = select.poll()
@@ -444,7 +486,7 @@ class _Answer:
             now = _now()
             self.spent, self.last = self.spent + min(max(now - self.last, 0), SLICE_MOST), now
             if self.stopped:
-                raise Stopped()
+                raise self.ended()
             if self.spent > limit:
                 return False
             if ready:
@@ -488,6 +530,8 @@ class _Answer:
                        frames.RESULT: MAX_RESULT, frames.WORDS: MOST_WORDS, frames.CRASHED: MOST_WORDS}
             if self.wait is not None:
                 longest.update({frames.MESSAGE: -1, frames.RESULT: ASIDE_RESULT})   # (no JSON that would take memory)
+            if self.gives_way:
+                longest.update({frames.MESSAGE: -1, frames.PIECE: -1, frames.RESULT: most})
             kind, body = self._next(seconds, longest)   # (its "refused", and anything unknown, is refused there)
             if kind == frames.PIECE:
                 value = bytes(body)

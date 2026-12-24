@@ -9,16 +9,25 @@ and gives the ending the importers go by (clean).
 A plain copy is gone at every end: each as soon as it's sealed, the folder once the request ends, whatever came of it,
 and what a stop leaves at the next start (clear, before anything else there). A refusal leaves no upload either; what a
 stop leaves of one, sealed, is cleared at the next start too (sweep): nobody could go on with it.
-"""
-import contextlib, logging, os, re, secrets, shutil, sqlite3, stat, tempfile, unicodedata
 
-from . import activity, bidi, config, crypto, cycle_tracking, db as dbm, export, jobs, phone_backup, sandbox, uploads
+scan() makes one document of pages the app scanned, left as scan/0, scan/1, … in the same way: an import of its own, with its
+Undo. Those stay when it fails, as the paper may be out of reach by then, until it's saved, the person gives them up
+(scan_done) or the next start.
+"""
+import contextlib, datetime, logging, os, re, secrets, shutil, sqlite3, stat, tempfile, threading, unicodedata
+
+from . import activity, bidi, config, crypto, cycle_tracking, db as dbm, doc_add, export, jobs, phone_backup, sandbox, uploads
 
 FOLDER = "adding"             # what the app fills, in the temporary folder
+SCAN = "scan"                 # ... and where it leaves scanned pages
 TAKEN = "sanguity-adding-"    # ... and what it's renamed to once a request has it, so the app can fill the next
 NONE_SAID = "Nothing was picked, so nothing was added."
 UNREAD_SAID = "What you picked couldn't be read, so nothing was added. Pick it again."
 FULL_SAID = "There isn't enough room on this phone to add this. Nothing was saved. Make some room, then add it again."
+NO_PAGES_SAID = "There are no scanned pages to save."
+PAGES_SAID = "The scanned pages couldn't be read, so nothing was saved. Try again, or scan them again."
+SCAN_FULL_SAID = "There isn't enough room on this phone to save this scan. Your pages are still here. Make some room, then save it again."
+DAY_SAID = "Give the date on the paper as a day of the calendar."
 ADDING = "phone_adding:"      # the meta row there is for an upload, by its id, from its first moment until its import is queued
 NAME_BYTES, ENDING_BYTES = 200, 20   # the longest a name is kept, and its ending
 log = logging.getLogger("sanguity")
@@ -55,7 +64,7 @@ def clear():
     folder = _temporary()
     with contextlib.suppress(OSError):
         for name in os.listdir(folder) if folder else ():
-            if name == FOLDER or name.startswith((TAKEN, sandbox.NAMELESS)):
+            if name in (FOLDER, SCAN) or name.startswith((TAKEN, sandbox.NAMELESS)):
                 _remove(os.path.join(folder, name))
 
 
@@ -204,6 +213,76 @@ def add(db, pid, who, names, folder):
             log.error("files picked couldn't be added: %s", type(e).__name__)   # never its words: they hold a path
             raise Refused(UNREAD_SAID) from None
         raise
+
+
+_scanning = threading.Lock()   # held while scanned pages are saved, and while they go
+
+
+def scan(db, pid, who, title=None, day=None):
+    """The scanned pages as one document of profile pid, titled title and of the paper's day (YYYY-MM-DD; None: today's):
+    {"doc", "title", "import"}. Refused in words, with nothing left of it but the pages, for whatever stops it."""
+    if day is not None:
+        try:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) or datetime.date.fromisoformat(day).year < 1900:
+                raise ValueError
+        except ValueError:
+            raise Refused(DAY_SAID) from None
+    path = os.path.join(_temporary() or "", SCAN)
+    with _scanning:
+        up = None
+        try:
+            with _folder(path) as at:
+                files = _pages(at)
+                if (need := 2 * sum(size for _, size in files)) > _free():   # (sealed as they are, then as one)
+                    raise Refused(SCAN_FULL_SAID, 507)
+                with dbm.transaction(db):
+                    up = uploads.create(db, pid, who["id"])
+                    dbm.meta_set(db, f"{ADDING}{up}", str(pid))
+                for n, (name, _) in enumerate(files):
+                    with _open(at, n) as f:
+                        uploads.add_file(db, pid, up, name, f)
+            uploads.finish(db, pid, up)
+            title = (title or "").strip() or ("Scanned page" if len(files) == 1 else f"Scan of {len(files)} pages")
+            got = doc_add.add(db, pid, who, up, [name for name, _ in files], one=True, paper=(title, day))["added"][0]
+        except BaseException as e:   # weakened: always raised again, in words where there are some
+            if up is not None:
+                _drop(db, pid, up)
+            if phone_backup._is_full(e):
+                raise Refused(SCAN_FULL_SAID, 507) from None
+            if isinstance(e, doc_add.Refused) and e.known:
+                raise Refused("This scan is here already, so it wasn't saved again.", 409) from None
+            if isinstance(e, (doc_add.Refused, uploads.UploadError)):
+                raise Refused(str(e), e.status) from None
+            if isinstance(e, FileNotFoundError) and up is None:
+                raise Refused(NO_PAGES_SAID) from None
+            if isinstance(e, OSError):
+                log.error("scanned pages couldn't be saved: %s", type(e).__name__)   # never its words: they hold a path
+                raise Refused(PAGES_SAID) from None
+            raise
+        _remove(path)
+    with contextlib.suppress(OSError, sqlite3.Error):   # (saved whatever becomes of the note: sweep clears it)
+        dbm.meta_set(db, f"{ADDING}{up}", None)
+    return {k: got[k] for k in ("doc", "title", "import")}
+
+
+def _pages(at):
+    """[(a page's name, its size)] of the pages in the open folder at: all that's in it, 0, 1, … with none missing."""
+    names = os.listdir(at)
+    if not names:
+        raise Refused(NO_PAGES_SAID)
+    if len(names) > doc_add.MAX_PAGES:
+        raise Refused(f"One document can have at most {doc_add.MAX_PAGES} pages.")
+    if set(names) != {str(n) for n in range(len(names))}:
+        raise OSError("a page is missing")
+    files = [(f"Page {n + 1}", _size(at, n)) for n in range(len(names))]
+    uploads.fits(files)
+    return files
+
+
+def scan_done():
+    """The person gave the scanned pages up: they go."""
+    with _scanning:
+        _remove(os.path.join(_temporary() or "", SCAN))
 
 
 def _free():

@@ -8,6 +8,11 @@ routes every import has (routes_jobs.py, routes_imports.py). Let through by rout
                                        is ended, whether it's being read or waits: {"stopped": true}, or false when there's
                                        nothing of that name to stop (any more): it's read, over, or being saved. 400 for
                                        anything else. A document's page being drawn goes on
+  POST /api/profiles/{pid}/phone/scan  {"title": text or null, "day": "YYYY-MM-DD", the paper's, or null}: the pages the app left
+                                       in scan/ of that folder (JPEGs named 0, 1, …) as one document: 201 {"doc", "title",
+                                       "import"}, undone by its import's undo. In words otherwise: the pages are still there
+  POST /api/phone/scan/done            those pages are given up: {}. Not needed once they're saved
+  GET  /api/profiles/{pid}/phone/words {"said": "Reading the words in 3 documents"}, or null while none are read (phone_words.py)
 
 A stopped add is answered 409 "You stopped it." A stopped job is "failed" if it was being read, "discarded" if it wasn't, and
 its message is "You stopped it. Nothing was saved." either way. Only a failed one keeps its title, a file's name.
@@ -16,11 +21,12 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from . import db as dbm, jobs, once, phone_add, sandbox
+from . import db as dbm, doc_add, jobs, once, phone_add, phone_words, sandbox
 from .main import get_db, need, user
 
 ONCE_MOST = 100   # characters of a key, as once.py takes it
 NOT_ONE_SAID = "Say which one to stop."
+TITLE_SAID = f"A title is at most {doc_add.TITLE_MAX} characters."
 router = APIRouter()
 
 
@@ -71,6 +77,33 @@ def add(pid: int, request: Request, folder=Depends(_taken), sent: bytes = Depend
     if its.stopped and _stopped(db, jid, s, ("queued", "running", "preview")):   # after its last reading, so its import was queued
         raise HTTPException(409, sandbox.STOPPED_SAID)
     return {"id": jid}
+
+
+@router.post("/api/profiles/{pid}/phone/scan", status_code=201)
+def scan(pid: int, sent: bytes = Depends(_sent), s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    body = _body(sent)
+    title, day = body.get("title"), body.get("day")
+    if not isinstance(title, (str, type(None))) or len(title or "") > doc_add.TITLE_MAX:
+        raise HTTPException(400, TITLE_SAID)
+    if not isinstance(day, (str, type(None))):
+        raise HTTPException(400, phone_add.DAY_SAID)
+    try:
+        return phone_add.scan(db, pid, s, title, day)
+    except phone_add.Refused as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+@router.post("/api/phone/scan/done")
+def scan_done(s=Depends(user)):
+    phone_add.scan_done()
+    return {}
+
+
+@router.get("/api/profiles/{pid}/phone/words")
+def words(pid: int, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    return {"said": phone_words.said(db, pid)}
 
 
 @router.post("/api/phone/reading/stop")
