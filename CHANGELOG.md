@@ -1117,6 +1117,16 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - A draw with one result, outside its range, is "The one result from the … draw", not "1 of 1 results".
 - Labs, Compare: the table, readouts and chart say "over 100%" or "under 0%" for a result just past its limit, not 100% or 0%, as the line above them does.
 - Importing a file again adds no second copy of a urine, stool or fluid result added before those had charts of their own, also once that test was matched to another; and a new result with the same time and value as one of another specimen is added, not left out.
+- A request, health link, sign-in answer or uploaded file nested too deeply is refused in words. JSON sent to the
+  server is held to the same size at every address; photos and uploads keep their own limits.
+- A request with NaN or Infinity where another value belongs is refused as any wrong value is. Settings: a value of
+  the wrong kind, or a number too large, is refused in a sentence.
+- Health summaries (C-CDA) in a text encoding Sanguity doesn't know say so instead of stopping the import with an
+  error.
+- Phone uploads: readings from a phone in a time zone the server doesn't know are kept, their days in the last one
+  known; one that names a deleted record in an odd way is answered, and the rest of it kept.
+- Body temperature: an impossibly large reading is left out, and no longer stops the updates of Body and activity or
+  an Apple Health import.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
