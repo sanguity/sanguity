@@ -2661,6 +2661,7 @@ if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone_reminders", fromlist=["router"]).router)   # when its notifications come
     app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
     app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
+    app.include_router(__import__("server.routes_phone_type", fromlist=["router"]).router)   # results and visits typed in
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

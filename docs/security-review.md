@@ -2527,6 +2527,10 @@ plain on purpose (`AtRest`).
   while something is still asked; `confirm`, the web page's, isn't open. `add` has a file read again with the
   answers too; `reread` stays open for what the review doesn't ask, to match again the columns remembered from an earlier
   spreadsheet. It saves nothing.
+- **Typing in:** `GET` and `POST /api/profiles/{pid}/phone/type` (`routes_phone_type.py`), and adding, changing and removing a
+  medication of their own (`/medications/own`, a server's own routes). Each asks for the person's role on the profile. What's typed
+  is taken as text alone, a hundred results at most, each field with a limit and without control characters and direction
+  controls, so what's said back is what's kept. A refusal of what can't be read never repeats it.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2566,7 +2570,7 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_review.py`.
+  `tests/test_phone_review.py`, `tests/test_phone_type.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a
