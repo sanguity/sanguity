@@ -208,17 +208,29 @@ class Slips(unittest.TestCase):
         for v, said in (("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "Write it without the comma: 1250, or 1.250 with a point."),
                         ("1,234.5", "Write it without the comma: 1234.5."), ("0,500", "Write it with a point, not a comma: 0.500."), ("1,234,567", "Write it without the comma: 1234567."),
                         ("1,25,5", phone_type.NOT_A_NUMBER), ("1.2,5", phone_type.NOT_A_NUMBER), ("2,5-3.5", "Write it with a point, not a comma: 2.5."),
-                        ("2,5-1,250", "Write it with a point, not a comma: 2.5."), ("6,11 and 16", "Write it with a point, not a comma: 6.11."), ("11\u066c4", "Write it with a point, not a comma: 11.4.")):
+                        ("2,5-1,250", "Write it with a point, not a comma: 2.5."), ("11\u066c4", "Write it with a point, not a comma: 11.4.")):
             self.assertEqual(self.value(value=v), [("value", said)], v)
             self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [said], v)   # (whatever the row)
         for end in ("low", "high"):
             self.assertEqual(self.value(**{end: "11, 7"}), [(end, "Write it with a point, not a comma: 11.7.")])
             self.assertEqual(self.value(**{end: "1,250"}), [(end, "Write it without the comma: 1250, or 1.250 with a point.")])
 
+    def test_a_list_is_never_made_a_number(self):
+        """"6,11 detected" is types 6 and 11 on a paper: asked about, with the list's form only where a list is taken."""
+        for v, one, two in (("6,11 detected", "6.11", "6 and 11"), ("6,11 seen", "6.11", "6 and 11"), ("16,18 positive", "16.18", "16 and 18"), ("16,18 negative", "16.18", "16 and 18"),
+                            ("6,11 reactive", "6.11", "6 and 11"), ("6, 11 detected", "6.11", "6 and 11"), ("6,11 and 16", "6.11", "6 and 11"), ("HPV 6,11", "6.11", "6 and 11")):
+            why = f"Is this a list, or one number? Write {one} for a number"
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]], [f"{why}, or {two} for a list."], v)
+            self.assertEqual(self.value(value=v), [("value", f"{why}.")], v)
+            as_list = v.replace(one.replace(".", ", "), two).replace(one.replace(".", ","), two)
+            self.assertEqual(ask(self.pid, [{"test": "HPV types", "value": as_list}])["said"][1].split("”")[0], f"HPV types “{as_list}")   # (what it says to write is taken)
+        for v in ("<0,5 detected", "0,5 detected", "-1,5 seen"):   # (never a list)
+            self.assertIn("Write it with a point, not a comma: ", self.value(value=v)[0][1])
+
     def test_a_comma_for_the_decimals_is_a_point(self):
         """Said, marked and kept as if it had been typed with a point; no comma reaches the records."""
         for v, point in (("11,4", "11.4"), ("<0,5", "<0.5"), (",5", "0.5"), ("-,5", "-0.5"), ("11,75", "11.75"), ("1,2345", "1.2345"), ("1234,5", "1234.5"), ("１１，４", "11.4"), ("11,4 H", "11.4 H"),
-                         ("11,4 g/dL", "11.4 g/dL"), ("2,5-3", "2.5-3"), ("2-3,5", "2-3.5"), ("2,5 to 3,5 seen", "2.5 to 3.5 seen"), ("<20,5 detected", "<20.5 detected"), ("none to 2,5", "none to 2.5")):
+                         ("11,4 g/dL", "11.4 g/dL"), ("2,5-3", "2.5-3"), ("2-3,5", "2-3.5"), ("6,11", "6.11"), ("11,4 g/dL H", "11.4 g/dL H"), ("none to 2,5", "none to 2.5")):
             pid = profile("Comma")
             got, want = (ask(pid, [HB | r]) for r in ({"value": v, "low": "11,7", "high": "15，5"}, {"value": point}))
             self.assertEqual([got["problems"], got], [[], want], v)
@@ -226,13 +238,15 @@ class Slips(unittest.TestCase):
             d = records.assemble(made.DB, pid)
             kept = [x for s in d["labs"] for p in [*s["pts"], *s["txt"]] for x in p] + [r for x in d["details"].values() for r in x.get("rows") or []]
             self.assertNotRegex(json.dumps(kept, ensure_ascii=False, separators=(", ", ": ")), r"\d,\d")
-            self.assertIn(point.split(" g/dL")[0], [str(x) for x in kept if isinstance(x, (str, float))])
+            self.assertIn(point if "-" in point[1:] else point.replace(" g/dL", ""), [str(x) for x in kept if isinstance(x, (str, float))])
             for again in (v, point):   # (here already, typed either way)
                 self.assertIsNotNone(ask(pid, [HB | {"value": again}])["already"], v)
         self.assertEqual(self.value(value="12,3"), [("test", "This is the same as result 1.")])
         self.assertEqual(self.value(low="15,5", high="11,7"), [("low", phone_type.TURNED)])
         for r in ({"value": "55,5", "unit": "mL/min/1.73 m2"}, {"value": "55,5 mL/min/1.73 m2"}):
             self.assertTrue(ask(self.pid, [{"test": "eGFR", **r}])["said"][1].startswith("eGFR 55.5 mL/min/1.73 m"), r)
+        self.assertEqual(ask(self.pid, [{"test": "Reticulocytes", "value": "2,5-3,5 %"}])["said"][1].split(",")[0], "Reticulocytes “2.5-3.5 %”")
+        self.assertEqual(self.value(value="2,5-3,5 %"), [("value", phone_type.OWN_FIELD)])   # (as with points, beside a unit's field that's filled in)
         self.assertIn("“Positive, weak”", ask(self.pid, [{"test": "Culture", "value": "Positive, weak"}])["said"][1])
 
     def test_a_number_written_wrong_is_never_kept_as_words(self):

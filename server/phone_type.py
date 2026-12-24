@@ -94,7 +94,7 @@ def _text(sent, field):
 
 def _with_point(v):
     """A value or a limit with a point where its number, or either of a span's, has a comma for the decimals: one comma, no point, and
-    after it figures, but not three, which could be thousands. Any other comma stays, for _comma_said or a result in words."""
+    after it figures, but not three, which could be thousands, then nothing or its unit and flag. Any other comma stays, for _comma_said or a result in words."""
     m = _FIRST.fullmatch(v) if "," in v else None
     if not m:
         return v
@@ -102,9 +102,14 @@ def _with_point(v):
     numbers = [n for n in (first, second) if n]
     if any("." in n or "," in n and not _DECIMALS.fullmatch(n) for n in numbers):
         return v
-    if re.search(r"\d", rest) and not csv_labs._after_number(rest.strip(), "", not rest[0].isspace()):   # ("6,11 and 16": a list)
+    if rest.strip() and not _measure(rest):   # ("6,11 detected": a list, two types on a paper)
         return v
     return m[1] + to.join(re.sub("^,", "0,", n).replace(",", ".") for n in numbers) + rest
+
+
+def _measure(rest):
+    """Whether what follows a number is its unit and flag and nothing else."""
+    return bool(csv_labs._after_number(rest.strip(), "", not rest[0].isspace()))
 
 
 def _figure(ch):
@@ -208,8 +213,8 @@ def _figures_said(r, numbers):
     return ALONE if said or _NAMED.fullmatch(v) else NOT_A_NUMBER
 
 
-def _comma_said(text):
-    """How to write a number with a comma in it, or None for a text with none."""
+def _comma_said(text, lists=None):
+    """How to write a number with a comma in it, or None for a text with none. lists: for a value, whether its row takes a list."""
     m = _COMMA.search(text)
     if not m:
         return None
@@ -219,6 +224,10 @@ def _comma_said(text):
         return f"Write it without the comma: {n.replace(',', '')}{either}."
     if n.count(",") == 1 and "." not in n:
         whole, part = n.split(",")
+        before, after = text[:m.start()], text[m.end():]
+        beside = re.search(r"[^\W\d_]", before) or re.match(r"\s*\(?[^\W\d_]", after) and not _measure(after)
+        if lists is not None and beside and re.fullmatch(r"[1-9]\d*", whole) and before[-1:] not in tuple("<>=≤≥"):   # (a list, maybe, as papers have types)
+            return f"Is this a list, or one number? Write {whole}.{part} for a number{f', or {whole} and {part} for a list' if lists else ''}."
         return f"Write it with a point, not a comma: {whole if re.search('[0-9]', whole) else whole + '0'}.{part}."
     return NOT_A_NUMBER
 
@@ -231,7 +240,7 @@ def _row_problems(r, got, numbers):
         if not r[f]:
             bad[f] = why
     if "value" not in bad:
-        why = _comma_said(r["value"])
+        why = _comma_said(r["value"], not (r["unit"] or r["low"] or r["high"] or numbers))
         if why is None and got and got["x"] is None:
             why = _figures_said(r, numbers) or (NOT_A_NUMBER if any(part == "value" for part, _ in got["unread"]) else None)
         if why:
