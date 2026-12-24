@@ -696,7 +696,7 @@ function docText(d, onState = null, opts = {}) {
    for each lab drawn that day (the flagged ones ticked), other labs added by name (as the visit summary's lab picker),
    and the span, up to this day; Make the PDF downloads it (server/labday.py; nothing is kept), as the visit summary's
    PDF is (summary.js), and focus goes back to the button. Viewers may make it too: it only reads */
-const LABDAY_SPANS = [["6m", "6 months"], ["1y", "1 year"], ["2y", "2 years"], ["5y", "5 years"], ["all", "Everything"]];
+const LABDAY_SPANS = [["all", "Everything"], ["5y", "5 years"], ["2y", "2 years"], ["1y", "1 year"], ["6m", "6 months"]];   // in the records bar's order (core.js PRESETS)
 function labDayPdf(e) {
   const day = isoDay(e.ts), uid = uidNext(), id = k => `ldp-${k}-${uid}`;
   const labs = DATA.labs.filter(s => !s.watch), drawn = new Map();

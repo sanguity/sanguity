@@ -18956,7 +18956,7 @@ def lab_day_pdf_check(check, browser, base, cookies):
               "each labelled, the flagged ones ticked; the span a select, 2 years at first",
               f["expanded"] == "true" and f["open"] and f["first"] and f["legend"] == "History charts of this day's labs" and f["boxes"] >= 3
               and f["flaggedTicked"] and f["labelled"] and f["span"] == "2y"
-              and f["spans"] == ["6 months", "1 year", "2 years", "5 years", "Everything"], f)
+              and f["spans"] == ["Everything", "5 years", "2 years", "1 year", "6 months"], f)   # (owner OK pending)
         for _ in range(f["boxes"] + 2):   # Tab on to the lab search
             pg.keyboard.press("Tab")
             if js("document.activeElement.hasAttribute('list')"):
