@@ -4,20 +4,21 @@ against the records page's own form and list: www/js/meds.js's mrFields and medR
 medications at the same moment. What the form is filled in with, what it refuses and in which words, what it sends, and which
 buttons each line has.
 
-Then: a line added once however often it's sent; two lines; 24 times a day; one changed since it was shown; Remind me, paused
+Then: a line changed twice with its From moved back, its days before as they were; a line added once however often it's sent; two lines; 24 times a day; one changed since it was shown; Remind me, paused
 and removed, as Today and the phone's reminders then have them; a medication stopped, not started or not listed any more;
 who may; how big an answer is. Fictional data only.
 
   python3 tests/test_phone_schedule.py
 """
-import json, os, time, unittest
+import json, os, random, time, unittest
+from datetime import date, timedelta
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_meds as made
 from pagejs import DOM_PAGE, page_js
 
-from server import clock, db as dbm, history, med_reminders, medications, phone, phone_meds, phone_schedule, records   # noqa: E402
+from server import clock, db as dbm, history, med_log, med_reminders, medications, phone, phone_meds, phone_schedule, records   # noqa: E402
 
 inside, database, now, line, bring, listed, med, meds_of = mode.inside, mode.database, made.now, made.line, made.bring, made.listed, made.med, made.meds_of
 NOON, ONE, DAILY, KEY = made.NOON, made.ONE, made.DAILY, "fictionamide"
@@ -112,13 +113,17 @@ class Case(unittest.TestCase):
     maxDiff = 6000
 
     def setUp(self):
-        made.settle()
-        with database() as db, dbm.transaction(db):   # (the reminders are over all profiles)
-            db.execute("DELETE FROM profiles")
-        made.MADE.clear()
+        self.alone()
         moment = now(NOON)
         moment.start()
         self.addCleanup(moment.stop)
+
+    def alone(self):
+        """No profile yet: the reminders are over all of them."""
+        made.settle()
+        with database() as db, dbm.transaction(db):
+            db.execute("DELETE FROM profiles")
+        made.MADE.clear()
 
     def refused(self, r, status, said, field=None):
         self.assertEqual((r.status_code, r.json()["detail"], r.json()["field"]), (status, said, field), r.body)
@@ -426,7 +431,8 @@ class Set(Case):
         x = of(pid)["lines"][0]
         for _ in range(2):
             got = ask("PUT", pid, {**x, "times": at("09:30"), "until": "2026-12-11"}, x["id"]).json()
-            self.assertEqual((got["done_said"], [(y["times"][0]["at"], y["from"], y["until"]) for y in got["lines"]]), ("Schedule saved.", [("08:00", "2026-12-01", "2026-12-11")]))
+            self.assertEqual((got["done_said"], [(y["times"][0]["at"], y["from"], y["until"]) for y in got["lines"]]),
+                             ("Schedule saved. Today's dose is already logged, so its times, amounts and days stay as they were.", [("08:00", "2026-12-01", "2026-12-11")]))
 
     def test_a_change_goes_by_the_phones_clock(self):
         """Whatever zone the line was saved in, as on Today: here a day further on in that zone."""
@@ -680,6 +686,227 @@ class Set(Case):
         self.assertEqual((r.status_code, r.json()["lines"], r.json()["done_said"]), (200, [], "Removed from the schedule."))
         self.refused(ask("DELETE", pid, rid=x["id"]), 404, "No such medication.")
         self.refused(inside("GET", path(pid)), 404, "No such medication.")
+
+
+class MovedBack(Case):
+    """A line whose days before a change are another's, changed again with its From moved back: those days stay as they were."""
+    BEFORE = " It counts from {}: the days before stay as they were."
+    FIRST = " To start earlier, first change the until date of the line that ends {}."
+    BOTH = " It counts from tomorrow: today's dose is already logged, and the days before stay as they were."
+
+    def days(self, pid):
+        """{day: the times it gives} over the days from November to the day after tomorrow, of all its lines."""
+        lines = stored(pid)
+        days = [date(2026, 11, 1) + timedelta(n) for n in range(43)]
+        return {d.isoformat(): [t for t, _ in med_log.scheduled(lines, d)] for d in days}
+
+    def test_from_moved_back(self):
+        """To today, to a month ago, to before its first day; today's dose logged or not; whatever else was changed between."""
+        between = {"nothing": {}, "until": {"until": "2026-12-31"}, "days": {"days": ["fr", "sa", "su"]}, "amounts": {"times": at(("20:00", 2, "tablets"))}, "pause": None}
+        for logged in (True, False):
+            for what, more in between.items():
+                for back in ("2026-12-11", "2026-11-11", "2026-10-01"):
+                    with self.subTest(logged=logged, between=what, back=back):
+                        self.alone()
+                        pid = made.simple(("08:00",))
+                        if logged:
+                            made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+                        rid = of(pid)["lines"][0]["id"]
+                        change = lambda **k: ask("PUT", pid, {**next(x for x in of(pid)["lines"] if x["id"] == rid), **k}, rid)   # noqa: E731
+                        self.assertEqual(change(times=at("20:00")).status_code, 200)
+                        if more is None:
+                            self.assertEqual(ask("PATCH", pid, {"paused": True}, rid).status_code, 200)
+                        elif more:
+                            self.assertEqual(change(**more).status_code, 200)
+                        before, week = self.days(pid), meds_of(pid)["week_said"]
+                        got = change(**{"times": at("21:00"), "from": back}).json()
+                        if more is None:
+                            self.assertEqual(ask("PATCH", pid, {"paused": False}, rid).status_code, 200)
+                        first = "2026-12-12" if logged else "2026-12-11"
+                        self.assertEqual([x["from"] for x in got["lines"] if x["id"] == rid], [first])
+                        after = self.days(pid)
+                        self.assertEqual({d: t for d, t in after.items() if d < first}, {d: t for d, t in before.items() if d < first})
+                        self.assertTrue(all(len(t) < 2 for t in after.values()), after)
+                        self.assertEqual(due("2026-12-12T05:00"), [] if logged else ["2026-12-12T02:00:00Z"], "one for today's dose, or none")
+                        if logged:
+                            self.assertEqual(meds_of(pid)["week_said"], week)
+                        self.assertEqual(got["done_said"].replace("\u00a0", " "), "Schedule saved." + (
+                            (self.TOMORROW if back == "2026-12-11" else self.BOTH + self.FIRST.format("Dec 11, 2026")) if logged
+                            else "" if back == first else self.BEFORE.format("today") + self.FIRST.format("Dec 10, 2026")))
+
+    TOMORROW = " It counts from tomorrow: today's dose is already logged."
+
+    def test_only_its_from(self):
+        """Nothing else changed: it stays where it was; and sent again, its answer lost, it's answered as saved."""
+        pid = made.simple(("08:00",))
+        with now("2026-12-05T12:00"):
+            self.assertEqual(ask("PUT", pid, {**of(pid)["lines"][0], "times": at("20:00")}, of(pid)["lines"][0]["id"]).status_code, 200)
+        x, before = of(pid)["lines"][0], self.days(pid)
+        self.assertEqual(x["from"], "2026-12-05")
+        for lost in (False, True, True):
+            r = ask("PUT", pid, {**x, "from": "2026-12-01"}, x["id"])
+            self.assertEqual((r.status_code, r.json()["done_said"].replace("\u00a0", " ")), (200, "Schedule saved." + self.BEFORE.format("Dec 5, 2026") + self.FIRST.format("Dec 4, 2026")), lost)
+            self.assertEqual(self.days(pid), before)
+
+    def test_changed_on_another_day_too(self):
+        """Each part of its days is kept once, however many changes there were."""
+        pid = made.simple(("08:00",))
+        rid = of(pid)["lines"][0]["id"]
+        for day, hm, back in (("2026-12-04", "09:00", "2026-12-04"), ("2026-12-07", "10:00", "2026-12-01"), ("2026-12-11", "11:00", "2026-11-01")):
+            with now(day + "T12:00"):
+                self.assertEqual(ask("PUT", pid, {**next(x for x in of(pid)["lines"] if x["id"] == rid), "times": at(hm), "from": back}, rid).status_code, 200)
+        self.assertEqual([(x["times"][0], x["from"], x["until"]) for x in sorted(stored(pid), key=lambda x: x["from"])],
+                         [("08:00", "2026-12-01", "2026-12-03"), ("09:00", "2026-12-04", "2026-12-06"), ("10:00", "2026-12-07", "2026-12-10"), ("11:00", "2026-12-11", None)])
+
+    def test_moved_on_and_then_back(self):
+        """With days between that nothing is given on: back to where its days begin, not further."""
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        rid = of(pid)["lines"][0]["id"]
+        for sent in ({"times": at("20:00")}, {"from": "2026-12-20"}, {"from": "2026-12-01"}):
+            r = ask("PUT", pid, {**next(x for x in of(pid)["lines"] if x["id"] == rid), **sent}, rid)
+            self.assertEqual(r.status_code, 200, r.body)
+        self.assertEqual([x["from"] for x in stored(pid)], ["2026-12-12", "2026-12-01"])
+        self.assertEqual(r.json()["done_said"], "Schedule saved." + self.BOTH + self.FIRST.format("Dec 11, 2026"))
+
+    def test_the_line_that_stands_in_the_way(self):
+        """The one named is the one that ends the day before as it's saved, where the change itself made one too; and once its until
+        is earlier, the line can begin earlier."""
+        pid = made.simple(("08:00",))
+        rid = of(pid)["lines"][0]["id"]
+        line_ = lambda: next(x for x in of(pid)["lines"] if x["id"] == rid)   # noqa: E731
+        with now("2026-12-05T12:00"):
+            ask("PUT", pid, {**line_(), "times": at("20:00")}, rid)
+        r = ask("PUT", pid, {**line_(), "times": at("21:00"), "from": "2026-12-01"}, rid)
+        self.assertEqual(r.json()["done_said"], "Schedule saved." + self.BEFORE.format("today") + self.FIRST.format("Dec 10, 2026"))
+        old = next(x for x in of(pid)["lines"] if x["until"] == "2026-12-10")
+        self.assertEqual(ask("PUT", pid, {**old, "until": "2026-12-08"}, old["id"]).json()["done_said"], "Schedule saved.")
+        self.assertEqual(ask("PUT", pid, {**line_(), "from": "2026-12-09"}, rid).json()["done_said"], "Schedule saved.")
+        self.assertEqual(line_()["from"], "2026-12-09")
+
+    def test_two_that_now_give_doses_on_the_same_days(self):
+        """The line with the days before given a later until, or none: saved, and said; not again for a change that adds no such day."""
+        def two(times=("20:00",), **more):
+            pid = made.simple(("08:00",))
+            x = of(pid)["lines"][0]
+            self.assertEqual(ask("PUT", pid, {**x, "times": at(*times), **more}, x["id"]).status_code, 200)
+            return (pid, *of(pid)["lines"])
+        said = lambda r: r.json()["done_said"].replace("\u00a0", " ").removeprefix("Schedule saved.")   # noqa: E731
+        for until, says in ((None, " From today, this line and the one at 8:00 PM both give doses."), ("2026-12-11", " Today, this line and the one at 8:00 PM both give doses."),
+                            ("2026-12-15", " From today to Dec 15, 2026, this line and the one at 8:00 PM both give doses."), ("2026-12-09", "")):
+            pid, new, old = two()
+            with self.subTest(until):
+                self.assertEqual(said(ask("PUT", pid, {**old, "until": until}, old["id"])), says)
+        pid, new, old = two()
+        ask("PUT", pid, {**old, "until": "2026-12-20"}, old["id"])
+        old = next(x for x in of(pid)["lines"] if x["id"] == old["id"])
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": "2026-12-18"}, old["id"])), "")
+        old = next(x for x in of(pid)["lines"] if x["id"] == old["id"])
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": None}, old["id"])), " From today, this line and the one at 8:00 PM both give doses.")
+        pid, new, old = two(days=["mo"])   # (Dec 11 is a Friday)
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": "2026-12-13"}, old["id"])), "", "none of its days")
+        self.assertEqual(said(ask("PUT", pid, {**old, "was": of(pid)["lines"][1]["was"], "until": None}, old["id"])), " From Dec 14, 2026, this line and the one at 8:00 PM both give doses.")
+        pid, new, old = two(asneeded=True, times=())
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": None}, old["id"])), "", "As needed gives none")
+
+    def test_not_beside_one_thats_paused(self):
+        pid = made.simple(("08:00",))
+        x = of(pid)["lines"][0]
+        ask("PUT", pid, {**x, "times": at("20:00")}, x["id"])
+        ask("PATCH", pid, {"paused": True}, x["id"])
+        old = of(pid)["lines"][1]
+        self.assertEqual(ask("PUT", pid, {**old, "until": None}, old["id"]).json()["done_said"], "Schedule saved.")
+
+    def test_beside_several(self):
+        pid = made.simple(("08:00",))
+        rid = of(pid)["lines"][0]["id"]
+        for day, hm in (("2026-12-04", "09:00"), ("2026-12-07", "10:00")):
+            with now(day + "T12:00"):
+                ask("PUT", pid, {**next(x for x in of(pid)["lines"] if x["id"] == rid), "times": at(hm)}, rid)
+        first = next(x for x in of(pid)["lines"] if x["from"] == "2026-12-01")
+        self.assertEqual(ask("PUT", pid, {**first, "until": None}, first["id"]).json()["done_said"].replace("\u00a0", " "),
+                         "Schedule saved. From Dec 4, 2026, this line and the ones at 9:00 AM and 10:00 AM give doses on the same days.")
+
+    def test_two_set_apart(self):
+        """Lines that always gave doses side by side aren't said to, whatever is changed of them."""
+        pid = made.simple(("08:00",))
+        line(pid, KEY, ["20:00"], [ONE], start="2026-11-01")
+        x = of(pid)["lines"][0]
+        self.assertEqual(ask("PUT", pid, {**x, "times": at("09:00")}, x["id"]).json()["done_said"], "Schedule saved.")
+
+    def test_days_before_that_end_on_no_day(self):
+        """As an imported file may have it: the line begins on the first real day after."""
+        pid = made.simple(("08:00",), start="2026-01-01", until="2026-02-28")
+        rid = line(pid, KEY, ["20:00"], [ONE], start="2026-03-01")
+        with database() as db, dbm.transaction(db):
+            old = next(x["id"] for x in med_reminders.listing(db, pid) if x["id"] != rid)
+            med_reminders.change(db, pid, old, phone.session(db), {**med_reminders.body(db, pid, old), "until": "2026-02-30"})
+        x = next(x for x in of(pid)["lines"] if x["id"] == rid)
+        r = ask("PUT", pid, {**x, "from": "2026-01-01"}, rid)
+        self.assertEqual((r.status_code, [x["from"] for x in stored(pid) if x["id"] == rid]), (200, ["2026-03-01"]))
+
+    def test_no_days_left(self):
+        """Its until on the days before too: refused at that field, with nothing changed."""
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.assertEqual(ask("PUT", pid, {**of(pid)["lines"][0], "times": at("20:00")}, of(pid)["lines"][0]["id"]).status_code, 200)
+        x, before = of(pid)["lines"][0], stored(pid)
+        r = ask("PUT", pid, {**x, "from": "2026-12-01", "until": "2026-12-10"}, x["id"])
+        self.assertEqual((r.status_code, r.json()["field"], r.json()["detail"].replace("\u00a0", " ")),
+                         (400, "until", "The days before Dec 12, 2026 stay as they were, so it can't end before then. Pick a later until date, or remove it."))
+        self.assertEqual(stored(pid), before)
+
+    def test_the_days_before_changed_themselves(self):
+        """On the line that has them; and that line gone, the days are free."""
+        pid = made.simple(("08:00",))
+        self.assertEqual(ask("PUT", pid, {**of(pid)["lines"][0], "times": at("20:00")}, of(pid)["lines"][0]["id"]).status_code, 200)
+        new, old = of(pid)["lines"]
+        self.assertIn("edit", old["can"])
+        self.assertEqual(ask("PUT", pid, {**old, "times": at("07:00"), "from": "2026-11-20"}, old["id"]).status_code, 200)
+        self.assertEqual([(x["times"], x["from"], x["until"]) for x in stored(pid)], [(["20:00"], "2026-12-11", None), (["07:00"], "2026-11-20", "2026-12-10")])
+        self.assertEqual(ask("DELETE", pid, rid=old["id"]).status_code, 200)
+        self.assertEqual(ask("PUT", pid, {**new, "from": "2026-12-01"}, new["id"]).json()["done_said"], "Schedule saved.")
+        self.assertEqual([x["from"] for x in stored(pid)], ["2026-12-01"])
+
+    def test_a_dose_on_a_line_that_ends_today(self):
+        """A new line beside it asks for that dose again as far as can be told, so it's said."""
+        pid = made.simple(("08:00",))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        self.assertEqual(ask("PUT", pid, {**of(pid)["lines"][0], "times": at("20:00")}, of(pid)["lines"][0]["id"]).status_code, 200)
+        r = ask("POST", pid, {**of(pid)["new"], "times": at("21:00")})
+        self.assertEqual(r.status_code, 201)
+        self.assertIn("You logged the 8:00 AM dose today, and Today now also has one at 9:00 PM.", r.json()["done_said"].replace("\u00a0", " "))
+
+    def test_any_walk(self):
+        """Changes with From put anywhere, doses logged, pauses, days, amounts and untils: a dose taken today is never asked for again
+        unsaid, no day before today changes, and none has two of what was one line."""
+        for seed in range(25):
+            rnd, pid = random.Random(seed), made.simple(("08:00",))
+            rid, steps = of(pid)["lines"][0]["id"], []
+            for hour in range(9, 17):
+                with self.subTest(seed=seed, steps=steps), now(f"2026-12-11T{hour:02}:00"):
+                    x = next(x for x in of(pid)["lines"] if x["id"] == rid)
+                    was, open_ = self.days(pid), [t for t in meds_of(pid)["today"] if t["state"] is None]
+                    taken = any(t["state"] in ("taken", "late") for t in meds_of(pid)["today"])
+                    do = rnd.choice(("change", "change", "change", "log", "pause"))
+                    steps.append(do)
+                    if do == "log" and open_ and not taken:
+                        made.dose(pid, KEY, f"2026-12-11T{hour:02}:00", slot=open_[0]["at"])
+                    elif do == "pause":
+                        ask("PATCH", pid, {"paused": not x["paused"]}, rid)
+                    elif do == "change":
+                        sent = {"times": at((f"{rnd.randrange(24):02}:{rnd.choice(('00', '30'))}", rnd.choice((1, 2)), "tablets")),
+                                "from": rnd.choice((x["from"], "2026-12-11", "2026-12-10", "2026-11-11", "2026-10-01", "2026-12-13")),
+                                "until": rnd.choice((None, None, "2026-12-30")), "days": rnd.choice((DAILY, DAILY, ["fr", "sa"]))}
+                        steps[-1] = sent
+                        r = ask("PUT", pid, {**x, **sent}, rid)
+                        self.assertEqual(r.status_code, 200, r.body)
+                        if taken and not x["paused"]:
+                            now_open = [t for t in r.json()["today"] if t["state"] is None]
+                            self.assertTrue(len(now_open) <= len(open_) or " You logged " in r.json()["done_said"], (now_open, r.json()["done_said"]))
+                        if any(len(t) > 1 for t in was.values()):
+                            break
+                    self.assertTrue(all(len(t) < 2 for t in self.days(pid).values()), self.days(pid))
 
 
 class Refused(Case):

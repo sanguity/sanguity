@@ -48,10 +48,12 @@ Refused too, whatever its origin, while a document of the import is still named 
 (in_use, #1861): a bill on Costs whose file it is, a payment of another import whose receipt it is, or a record of
 another import linking it. Asked before anything is read for the undo, and again under the write lock.
 """
-import collections, json, os
+import collections, json, logging, os, sqlite3
 
 from . import activity, brought, config, costplan, crypto, db as dbm, documents, edits, importers as registry, labmap, phone, phone_damage, phone_undo, records, uploads, watch_store
 from .importers import _payments
+
+log = logging.getLogger("sanguity")
 
 UNSURE = ("Some of the records on this phone may be damaged, so nothing is deleted now: undoing this import could take more "
           "than it brought.")   # (phone mode) once a fault is found in the database
@@ -523,7 +525,13 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             finish_watch(False)
         raise
     if finish_watch:
-        finish_watch(True)
+        try:
+            finish_watch(True)
+        except (OSError, sqlite3.Error) as e:   # (undone all the same: the next start tidies up, watch_store.migrate)
+            from . import phone_backup
+            if not config.PHONE or not phone_backup._is_full(e):
+                raise
+            log.error("an undone import's watch data couldn't be tidied up: %s", type(e).__name__)
     if config.PHONE:   # a plain copy made for the save sheet: its document may have gone
         from . import phone_documents
         phone_documents.undone(db, pid, who["id"])

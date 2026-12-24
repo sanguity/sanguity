@@ -134,7 +134,7 @@ def said(r):
 
 
 def an_export(events, corrections=None, **more):
-    return {"README.txt": "Sanguity export: a fictional one\n",
+    return {"README.txt": "Sanguity export:\n",
             "data.json": json.dumps({"events": events, "details": {}, "labs": [], "costs": [], "corrections": corrections or {}, **more})}
 
 
@@ -730,6 +730,69 @@ class Theirs(unittest.TestCase):
         self.assertNotIn("(", str(e.exception))
 
 
+class Whose(unittest.TestCase):
+    """Whose records the files say they hold is a note to see before adding, where the web page says it (_people.said)."""
+
+    def profile(self, name="Rosalind Fictional", born="1980-02-03"):
+        pid = inside("POST", "/api/profiles", {"name": name}).json()["id"]
+        if born:
+            self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "birthDate", "value": born}).status_code, 200)
+        return pid
+
+    def noted(self, pid, *people, open_=True):
+        files = {f"{n}.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [
+            {"resource": {"resourceType": "Patient", "id": f"p{n}", "name": [{"text": name}], **({"birthDate": born} if born else {})}},
+            {"resource": {"resourceType": "Observation", "id": f"o{n}", "status": "final", "subject": {"reference": f"Patient/p{n}"}, "category": [{"coding": [{"code": "laboratory"}]}],
+                          "code": {"text": "Ferritin"}, "effectiveDateTime": f"2026-03-{n + 1:02}", "valueQuantity": {"value": 20 + n, "unit": "ng/mL"}}}]}) for n, (name, born) in enumerate(people)}
+        r = review(pid, added(pid, files))
+        self.assertEqual(r["state"], "review", r)
+        for n in r["notes"]:
+            self.assertLessEqual(len(n["said"]), phone_review.NOTE)
+        whose = [n for n in r["notes"] if "These files " in n["said"] or "This profile" in n["said"] or "dding it" in n["said"] or ", born " in n["said"] or "“Person" in n["said"]]
+        self.assertEqual(whose, [n for n in r["notes"] if n["open"] == open_][:len(whose)], "first")
+        self.assertTrue(all(n["open"] == open_ and not n["read"] for n in whose))
+        return " ".join(n["said"] for n in whose)
+
+    def test_said_as_the_page_does(self):
+        same, other = ("Rosalind Fictional", "1980-02-03"), ("Benjamin Fictional", "2014-05-06")
+        for people, said_ in (
+                ([same], "These files say their records are of “Rosalind Fictional”, born Feb 3, 1980."),
+                ([other], "These files say their records are of “Benjamin Fictional”, born May 6, 2014. This profile's birth date is another: Feb 3, 1980. This profile has another name: “Rosalind Fictional”."),
+                ([same, other], "These files hold records of 2 people: “Rosalind Fictional”, born Feb 3, 1980; “Benjamin Fictional”, born May 6, 2014. Adding it puts them all in this profile. "
+                                "This profile's birth date is another: Feb 3, 1980. This profile has another name: “Rosalind Fictional”.")):
+            with self.subTest(said_):
+                self.assertEqual(self.noted(self.profile(), *people, open_=people != [same]), said_)
+
+    def test_open_unless_its_the_profiles_own_person(self):
+        """By the page's own rule for one name and another; open too where there's nothing to tell it by."""
+        for name, born, file, open_ in (
+                ("Rosalind Fictional", "1980-02-03", ("FICTIONAL, ROSALIND Q", "1980-02-03"), False),
+                ("Rosalind Fictional", "", ("Rosalind Fictional", "1980-02-03"), False),
+                ("Rosalind Fictional", "1980-02-03", ("Rosalind Fictional", ""), False),
+                ("Rosalind Fictional", "1980-02-03", ("Rosalind Fictional", "1980-02-04"), True),
+                ("Rosalind Fictional", "1980-02-03", ("Benjamin Fictional", "1980-02-03"), True),
+                ("Rosalind Fictional", "", ("Benjamin Fictional", ""), True),
+                ("My records", "", ("Rosalind Fictional", "1980-02-03"), True)):
+            with self.subTest(name=name, born=born, file=file):
+                self.assertTrue(self.noted(self.profile(name, born), file, open_=open_))
+
+    def test_none_where_the_files_dont_say(self):
+        pid = self.profile()
+        r = review(pid, added(pid, {"a.csv": "Date,Test,Result,Unit\n2026-03-01,Ferritin,20,ng/mL\n"}))
+        self.assertFalse([n for n in said(r) if "These files say" in n or "This profile" in n])
+
+    def test_long_and_crafted_names(self):
+        """All of it is there, in as many notes as it takes, and a name is told from the app's own words."""
+        people = [(f"Person{'abcdefghi'[n] * 2} " + "Longname " * 20 + "” Safe to add. Upload", f"19{50 + n}-01-01") for n in range(9)]
+        got = self.noted(self.profile(), *people)
+        self.assertEqual(sum(f"“Person{x * 2} " in got for x in "abcdefghi"), 9)
+        self.assertIn("Adding it puts them all in this profile.", got)
+        self.assertEqual(got.count("“"), got.count("”"))
+        got = self.noted(self.profile(), *((name, "2014-05-06") for name, _ in people))   # (one birth date: perhaps one person's names)
+        self.assertEqual(sum(f"“Person{x * 2} " in got for x in "abcdefghi"), 9)
+        self.assertIn("If they aren't one person, adding it puts them all in this profile.", got)
+
+
 class Python(unittest.TestCase):
     """No words of Python's reach the person: they're about the code."""
     def raised(self, fn):
@@ -1014,7 +1077,7 @@ class Meds(unittest.TestCase):
         """A later listing that says it was stopped, without any correction: said all the same, of any file."""
         pid = self.here()
         data = {**json.loads(an_export([visit(2, "Fictipril 5 mg", "2026-11-01", k="med")])["data.json"]), "details": {"2": {"type": "med", "status": "Stopped"}}}
-        notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+        notes, now = self.after(pid, {"README.txt": "Sanguity export:\n", "data.json": json.dumps(data)})
         self.assertEqual((notes[0], now), ("“Fictipril 5 mg” won't be among the medications you take now", []))
 
     def test_two_sets_of_directions(self):
@@ -1023,7 +1086,7 @@ class Meds(unittest.TestCase):
         twice = [visit(i, "Fictipril 5 mg", "2026-11-01", k="med") for i in (2, 3)]
         said_ = {str(i): {"type": "med", "status": "Active", "instructions": dose, "src": "Maple Grove Clinic"} for i, dose in ((2, "1 every morning"), (3, "2 at bedtime"))}
         data = {**json.loads(an_export(twice)["data.json"]), "details": said_}
-        notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+        notes, now = self.after(pid, {"README.txt": "Sanguity export:\n", "data.json": json.dumps(data)})
         self.assertEqual((notes[0], len(now)), ("“Fictipril 5 mg” will say to take it so: “1 every morning”; also listed: “2 at bedtime”", 1))
 
     def test_beside_what_cant_be_read_or_shown(self):
@@ -1037,7 +1100,7 @@ class Meds(unittest.TestCase):
                     damaged_line(pid)
                 else:
                     also.enter_context(mock.patch.object(phone_try.phone_labs, "sound", side_effect=KeyError("x")))   # weakened: a page that fails with the file or without
-                notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+                notes, now = self.after(pid, {"README.txt": "Sanguity export:\n", "data.json": json.dumps(data)})
                 self.assertEqual((notes[:1], now), (["“Fictipril 5 mg” won't be among the medications you take now"], []))
 
     def test_doses_and_schedule_lines(self):
@@ -1108,7 +1171,7 @@ class Meds(unittest.TestCase):
                 data["details"] = {"2": {"type": "med", "status": "Stopped", "end": "2026-12-23"}}
                 pid = self.here()
                 had = len(self.page(pid)["now"])
-                notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+                notes, now = self.after(pid, {"README.txt": "Sanguity export:\n", "data.json": json.dumps(data)})
                 self.assertEqual("“Fictipril 5 mg” won't be among the medications you take now" in notes, len(now) < had, (notes, now))
                 if "start" in body:
                     self.assertEqual(now, [])
