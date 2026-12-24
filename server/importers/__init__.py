@@ -35,8 +35,8 @@ THRESHOLD = 0.2      # a best score below this means no importer matched
 NOT_IMPORTERS = {"common", "scan_read"}   # modules in this package that hold shared code, not a format
 
 REQUIRED_KEYS = {"events": list, "details": dict, "labs": list, "costs": list}
-OPTIONAL_KEYS = {"upcoming": list, "problems": list, "milestones": list, "clinicWeights": list, "outOfPocket": dict,
-                 "watch": dict}   # a daily watch summary (watch_store.py), saved apart from the records
+OPTIONAL_KEYS = {"upcoming": list, "problems": list, "milestones": list, "clinicWeights": list, "familyHistory": list, "outOfPocket": dict,
+                 "imports": dict, "watch": dict}   # a daily watch summary (watch_store.py), saved apart from the records
 # (#1186) an event's title, a lab series' name and its unit, at most: no record has a longer one, and what's put
 # together from the records each time they change (encounters.tidy, the lab pages) needn't read megabytes of one
 MAX_NAME = 4096
@@ -172,7 +172,7 @@ def ahead_of_today(data, today=None):
     from .. import clock
     after = ((today or clock.today()) + timedelta(days=1)).isoformat()
     ahead = sorted(str(p[0])[:10] for s in data.get("labs") or [] if isinstance(s, dict)
-                   for p in (s.get("pts") or []) + (s.get("txt") or []) if p and isinstance(p[0], str) and p[0][:10] > after)
+                   for part in ("pts", "txt") for p in (s[part] if isinstance(s.get(part), list) else []) if isinstance(p, (list, tuple)) and p and isinstance(p[0], str) and p[0][:10] > after)
     if not ahead:
         return []
     n, days = len(ahead), sorted(set(ahead))
@@ -181,16 +181,12 @@ def ahead_of_today(data, today=None):
             f"cancel and correct the file: saved, {'they' if n != 1 else 'it'} would be shown as dated ahead of today."]
 
 
-def _said(v):
-    """Whether v is what a field of words may hold: text, or nothing."""
-    return v is None or isinstance(v, str)
-
-
 def check(out, files=None, imports=False):
     """Problems with what a parse() returned, as plain sentences; [] when it keeps to the contract. Checks the shape
     the app relies on, not the medical content. With `files`, document links must name a file in the upload. imports
     (#2041, an IMPORTS importer's): each event and lab series says which import it came from ("imp"), and a key is used
     twice only by two of one import; any other importer's upload is one import, whatever its records say."""
+    from .. import kinds
     if not isinstance(out, dict) or not isinstance(out.get("data"), dict):
         return ['parse() must return {"data": {...}, "warnings": [...]}']
     p = []
@@ -228,6 +224,8 @@ def check(out, files=None, imports=False):
             continue
         if len(str(e["title"])) > MAX_NAME:
             p.append(f"event {e['id']!r}: its title is longer than {MAX_NAME:,} characters")
+        if isinstance(e["id"], (list, dict)):   # (said by kinds.wrong, below)
+            continue
         if e["id"] in ids:
             p.append(f"event id {e['id']!r} is used twice")
         ids.add(e["id"])
@@ -238,11 +236,8 @@ def check(out, files=None, imports=False):
             p.append(f"details[{k!r}] belongs to no event")
         if d is not None and not isinstance(d, dict):
             p.append(f"details[{k!r}] must be an object")
-        elif d and not _said(d.get("type")):
-            p.append(f"details[{k!r}]: its type must be text")
         if isinstance(d, dict) and d.get("type") == "file" and files is not None:
-            if not _said(d.get("url")):
-                p.append(f"details[{k!r}]: its url must be text")
+            if not isinstance(d.get("url") or "", str):   # (said by kinds.wrong, below)
                 continue
             url = (d.get("url") or "").split("#", 1)[0]
             if url and url not in files:
@@ -251,33 +246,14 @@ def check(out, files=None, imports=False):
         if not isinstance(s, dict) or "name" not in s or not isinstance(s.get("pts", []), list):
             p.append(f"lab series {i} needs a name and a pts list")
             continue
-        odd = [f"lab series {i}: its {k} must be text" for k in ("name", "unit", "reported")
-               if (k == "name" or s.get(k) is not None) and not isinstance(s.get(k), str)]
-        if not isinstance(s.get("txt", []), list):
-            odd.append(f"lab series {i}: its txt must be a list")
-        # same, apart and unlisted are dropped at save (records.store), but a review reads the upload before it's saved
-        odd += [f"lab series {i}: its {k} must be an object" for k in ("same", "apart", "unlisted")
-                if k in s and not isinstance(s[k], dict)]   # (the page reads them as {point index: ...})
-        if odd:
-            p += odd
+        if s["name"] is None:
+            p.append(f"lab series {i}: its name must be text")
             continue
         if len(str(s["name"])) > MAX_NAME or len(str(s.get("unit") or "")) > MAX_NAME:
             p.append(f"lab series {i}: its name or unit is longer than {MAX_NAME:,} characters")
             continue
         key_ok(f"lab series {s['name']!r}", s, lab_keys)
-    # what the pages read as text or a list: one value of another kind would leave a page unable to load
-    for i, x in enumerate(data["costs"]):
-        if isinstance(x, dict) and not _said(x.get("kind")):
-            p.append(f"costs {i}: its kind must be text")
-    for i, x in enumerate(data.get("problems") or []):
-        if isinstance(x, dict) and x.get("reactions") is not None and not isinstance(x["reactions"], list):
-            p.append(f"problems {i}: its reactions must be a list")
-    watch = data.get("watch") or {}
-    if not _said(watch.get("tz")):
-        p.append("the watch data's tz must be text")
-    for i, x in enumerate(watch["metrics"] if isinstance(watch.get("metrics"), list) else []):
-        if isinstance(x, dict) and not _said(x.get("unit")):
-            p.append(f"the watch data's metric {i}: its unit must be text")
+    p += kinds.wrong(data)   # each field holding what the pages and the server read there, what is stored read by the same table
     for k in data:   # any text, at any depth (walked, not recursed: a crafted file may nest deeply)
         stack = [data[k]]
         while stack:

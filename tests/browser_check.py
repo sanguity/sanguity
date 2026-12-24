@@ -23883,6 +23883,81 @@ def upload_aside_1887_check(check, browser, base, cookies):
     return errs
 
 
+ODD_WALK = """async () => {   // every tab, each of Labs' views, two periods, and each record's drawer: what went wrong, by where
+  const bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  const go = async (what, f) => { try { await f(); } catch (e) { bad.push(what + ": " + String(e && e.message || e)); } };
+  const tabs = shownTabs();
+  for (const p of ["all", "1y"]) { await go("period " + p, () => setPeriod(p));
+    for (const t of tabs) await go("tab " + t, async () => { switchTab(t); await wait(150); }); }
+  for (const v of ["chart", "heatmap", "compare", "latest", "home"]) await go("labs " + v, async () => { switchTab("labs", v); await wait(150); });
+  switchTab("timeline");
+  const kinds = new Set();
+  for (const e of [...EV]) await go("drawer " + e.k + " " + e.id, async () => {
+    await openEvent(e);
+    if (!document.getElementById("dbody").textContent.trim()) throw Error("empty");
+    kinds.add(e.k);
+    closeDrawer({force: true}); });
+  await wait(300);
+  return {bad, tabs: tabs.length, drawers: EV.length, kinds: [...kinds].sort()}; }"""
+
+
+def odd_records_check(check, browser, base, cookies):
+    """An export with every field of every kind of record (tests/odd_records.py) uploaded and saved, as the owner whose
+    cookies are given, on a new profile of their own (deleted after); then rows stored as they are with values of other kinds
+    in the fields of each kind of record, beside it: the profile opens, with every tab and every record's drawer. Returns
+    script errors."""
+    from server import db as dbm, records, watch_store
+    from tests import odd_records as odd
+    errs, name, pid = [], "Sam's odd records (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)) if "ResizeObserver" not in str(e) else None)
+    page.on("response", lambda r: errs.append(f"HTTP {r.status} {r.url}") if r.status >= 500 else None)
+    js = page.evaluate
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[{"name": "README.txt", "mimeType": "text/plain", "buffer": b"Sanguity export: a fictional one\n"},
+                                                  {"name": "data.json", "mimeType": "application/json", "buffer": json.dumps(odd.whole()).encode()}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > 0 && /^(Ready to import|Import failed)/.test({last_card}.textContent)", timeout=30000)
+        js(f"{last_card}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({last_card}.textContent)", timeout=30000)
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                for v in odd.ODD.values():
+                    records.store(db, pid, {k: x for k, x in odd.odd(v).items() if k != "watch"}, "upload", fmt="sanguity")
+            n = db.execute("SELECT COUNT(*) FROM events WHERE profile_id=?", (pid,)).fetchone()[0]
+            watch = odd.whole()["watch"]
+            for part, x in watch.items():   # (the lists' entries, each with a value of another kind)
+                if isinstance(x, list):
+                    x += [{**y, **{k: v for k in y if k != "key"}} if isinstance(y, dict) else [v] * len(y) for y in x[:1] for v in odd.ODD.values()]
+            watch_store._write(watch_store._target(db, pid)[0], watch)
+        finally:
+            db.close()
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!DATA && DATA.events.length >= {n}", timeout=30000)
+        got = js(ODD_WALK)
+        check("Records with values of other kinds in their fields: the profile opens, each of its tabs, and a drawer of every kind of record",
+              not got["bad"] and got["tabs"] > 6 and got["drawers"] > n * .7 and len(got["kinds"]) >= 13, got)
+    except Exception as e:
+        check("Records with values of other kinds in their fields: the check ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def settled_aside_1888_check(check, browser, base, cookies):
     """(#1888) a settled import card keeps its Add as documents offer when another Sources group is shown, as the owner
     whose cookies are given, on a new profile of their own (deleted after): two uploads no importer reads fail, the
@@ -48091,6 +48166,9 @@ def main():
             check("…and no script fails in Add as documents from an upload (#1863)", not errs1863, errs1863)
             errs1887 = upload_aside_1887_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Add as documents on a saved import's card (#1887)", not errs1887, errs1887)
+            # ---- records whose fields hold values of other kinds: the pages open
+            errs_odd = odd_records_check(check, browser, base, page.context.cookies())
+            check("…and no script fails, nor any request, on a profile of such records", not errs_odd, errs_odd)
             # ---- (#1888) a settled card keeps its Add as documents offer when another group is shown
             errs1888 = settled_aside_1888_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a settled card's offer (#1888)", not errs1888, errs1888)

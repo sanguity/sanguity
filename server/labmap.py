@@ -52,7 +52,7 @@ serum, urine...) is part of it: "Ketones, Blood" isn't "Ketones" written another
 """
 import collections, copy, difflib, json
 
-from . import crypto, db as dbm, security as sec, units
+from . import crypto, db as dbm, kinds, security as sec, units
 from .importers import common
 
 SUGGESTIONS = 3            # per series, at most
@@ -199,36 +199,23 @@ def as_reported(db, pid):
 # ---------------------------------------------------------------- what's there to match to
 
 JOINED_FROM = "joinedFrom"   # (#1695) a served series charted as its lab by listed: the name it was charted under before
-WORKED_OUT = ("same", "apart", "unlisted", "onDraw", "txtFlags", units.SAVED_AS, "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS)   # a series' marks worked out
+WORKED_OUT = ("same", "apart", "unlisted", "onDraw", "txtFlags", units.SAVED_AS, "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS,
+              "uc", "out")   # a series' marks worked out
 # each time its profile's records are put together (crossmatch.apply, copies, unlisted and word_flags; units.annotate and, #1648,
-# name_apart), never kept from a file
+# name_apart) or, the last two, by the page (units.js, store.js): never kept from a file
 SRC_FMT = "src_fmt"   # (#1549) a loaded export's series: the importer it came from (records.store), for its matches
 
 
-def _as_text(v):
-    """A name, unit or reported name stored as something other than text, as text: a list of texts' words joined,
-    anything else as JSON writes it, at most importers.MAX_NAME characters."""
-    from .importers import MAX_NAME
-    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
-        return " ".join(v)[:MAX_NAME]
-    return json.dumps(v, ensure_ascii=False)[:MAX_NAME]
-
-
-def series_body(b):
+def series_body(b, left=None):
     """A series' body as stored, as it's read (None when it isn't an object): its worked-out marks dropped, a name,
-    unit or reported name that isn't text read as text (_as_text: kept, never left out, so its results are still shown
-    and exported), a txt that isn't a list as none. A series stored before importers.check refused such shapes
-    ("unlisted": ["0"], a name given as a list) made its profile's records page, Visit summary, lab-day PDF and share
-    links with Lab results answer 500 (0.3.0 security pass)."""
+    unit or reported name that isn't text read as text (kinds.NAME: kept, never left out, so its results are still shown
+    and exported), any other field of another kind than kinds.py says left out. A series stored before importers.check
+    refused such shapes ("unlisted": ["0"], a name given as a list) made its profile's records page, Visit summary,
+    lab-day PDF and share links with Lab results answer 500 (0.3.0 security pass)."""
     if not isinstance(b, dict):
         return None
-    out = {k: v for k, v in b.items() if k not in WORKED_OUT}
-    for k in ("name", "unit", "reported"):
-        if (k == "name" or out.get(k) is not None) and not isinstance(out.get(k), str):
-            out[k] = _as_text(out.get(k))
-    if not isinstance(out.get("txt", []), list):
-        out["txt"] = []
-    return out
+    b = kinds.read("series", {k: v for k, v in b.items() if k not in WORKED_OUT}, left)
+    return b if isinstance(b.get("name"), str) else {**b, "name": kinds.as_text(b.get("name"))}
 
 
 def profile_series(db, pid):

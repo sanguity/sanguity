@@ -45,7 +45,7 @@ another import linking it. Asked before anything is read for the undo, and again
 """
 import collections, json, os
 
-from . import activity, brought, crypto, db as dbm, importers as registry, labmap, records, uploads, watch_store
+from . import activity, brought, costplan, crypto, db as dbm, documents, edits, importers as registry, labmap, records, uploads, watch_store
 from .importers import _payments
 
 FILES_SHOWN = 20   # file names listed per import; the rest are counted
@@ -91,13 +91,13 @@ def _counts(db, iid, typed=False):
     out = {t: db.execute(f"SELECT COUNT(*) FROM {t} WHERE import_id=?", (iid,)).fetchone()[0]
            for t in ("events", "series", "results", "documents")}
     if typed:
-        kinds = collections.Counter(json.loads(crypto.dec(r[0])).get("k") for r in db.execute("SELECT body FROM events WHERE import_id=?", (iid,)))
+        kinds = collections.Counter((_read(r[0], records.body_of) or {}).get("k") for r in db.execute("SELECT body FROM events WHERE import_id=?", (iid,)))
         kinds = {str(k): n for k, n in sorted(kinds.items(), key=lambda x: str(x[0])) if k not in ("lab", "labitem")}
         out.update(events=sum(kinds.values()), kinds=kinds)
         # one saved before the save's counts were kept (#517): its problems, upcoming appointments and payments, which
         # are in the profile's lists (imports.meta), not rows
         r = db.execute("SELECT meta FROM imports WHERE id=?", (iid,)).fetchone()
-        meta = records._dec(r["meta"]) if r and r["meta"] else {}
+        meta = _read(r["meta"], records.meta_of) or {} if r and r["meta"] else {}
         pays = (meta.get("outOfPocket") or {}).get("payments") if isinstance(meta.get("outOfPocket"), dict) else None
         probs = [p for p in meta.get("problems") or [] if isinstance(p, dict)]
         lists = {"allergies": sum(1 for p in probs if p.get("type") == "Allergy"), "problems": sum(1 for p in probs if p.get("type") != "Allergy"),
@@ -234,18 +234,91 @@ UNDO_LINKED = ("{} is also attached to a record that came another way, so this i
                "that brought that record first.")
 UNDO_MERGED = ("{} is also shown on a record that came another way, which one of this import was merged into, so this import "
                "can't be undone. Undo that merge under All edits first.")
+UNDO_NO_HELP = "The records still can't be shown without this import, so nothing was removed."
+
+# what putting the records together from what's stored may raise; a database error or a missing key is no such case
+UNREADABLE = (TypeError, ValueError, LookupError, AttributeError)
+
+
+def _read(text, how):
+    """What how (records.body_of, detail_of or meta_of) reads of a stored row's text, or None where it can't be read."""
+    try:
+        return how(text)
+    except UNREADABLE:
+        return None
+
+
+def _can_show(db, pid):
+    """Whether the profile's records can be put together from what's stored."""
+    try:
+        records.document_list(db, pid)
+        return True
+    except UNREADABLE:
+        return False
+
+
+def _documents_named(db, pid, iid):
+    """What the import's documents are found by once it's gone: ([(how a sentence names it, its id, the keys of its
+    record, those keys' hashes)], their ids). A record that can't be read counts as one of them, by its key's hash."""
+    ids = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
+    out = []
+    for r in db.execute("SELECT body, detail, key_hash FROM events WHERE import_id=?", (iid,)).fetchall() if ids else ():
+        body, d = _read(r["body"], records.body_of), _read(r["detail"], records.detail_of) if r["detail"] is not None else {}
+        at = documents.DOC_URL.search(d["url"]) if d and isinstance(d.get("url"), str) else None
+        if d is not None and not (at and at.group(1) in ids):
+            continue
+        title = (body or {}).get("title", "").strip()
+        keys = set(edits.keys_of(body)) if body else set()
+        out.append((_document_said(title), at and at.group(1), keys, {r["key_hash"], *records.key_hashes(db, keys).values()} - {None, ""}))
+    return out, ids
+
+
+def _document_said(title):
+    return f'Its document "{title}"' if title else "One of its documents"
+
+
+def _still_named(db, pid, held):
+    """in_use's question of an import that's gone already, its documents as _documents_named found them (held): why one of
+    them is still named by what's left, or None. A key another record left has too isn't one of theirs."""
+    named, ids = held
+    if not ids:
+        return None
+    left = {}
+    for r in db.execute("SELECT id, body FROM events WHERE profile_id=?", (pid,)).fetchall():
+        for k in edits.keys_of(records.body_of(r["body"])):
+            left[k] = r["id"]
+    find = lambda k: None if not isinstance(k, str) or k in left else next(   # noqa: E731
+        (name for name, _, keys, hashes in named if k in keys or records.key_hashes(db, [k]).get(k) in hashes), None)
+    for b in costplan.bills(db, pid):
+        if name := find(b.get("file")):
+            return UNDO_BILL.format(name)
+    for r in db.execute("SELECT meta FROM imports WHERE profile_id=?", (pid,)).fetchall():
+        for p in (records.meta_of(r["meta"]).get("outOfPocket") or {}).get("payments") or []:
+            if name := find(p.get("receipt")):
+                return UNDO_RECEIPT.format(name)
+    for doc in ids & set(records.document_list(db, pid)[1]):
+        return UNDO_LINKED.format(next((name for name, one, _, _ in named if one == doc), _document_said(None)))
+    for r in db.execute("SELECT target_key, other_key FROM edits WHERE profile_id=? AND action='merge'", (pid,)).fetchall():
+        one, two = crypto.dec(r["target_key"]), crypto.dec(r["other_key"] or "")
+        if name := find(one) if two in left else find(two) if one in left else None:
+            return UNDO_MERGED.format(name)
+    return None
 
 
 def in_use(db, pid, iid):
     """Why undoing import iid of profile pid would leave something naming a file that's gone, in UNDO_*'s words, or
     None (#1861): a document of the import a bill on Costs names as its file, a payment of another import as its
     receipt (but one lent it by the same payment of this import), or a record of another import links (but one it changed in place, which the undo puts back as
-    it was: sync_changes). The Delete on Documents asks the same of one document, in its own
+    it was: sync_changes). None too where the records can't be put together: undo asks once the import is gone
+    (_still_named). The Delete on Documents asks the same of one document, in its own
     words (doc_add.why_not); a bill, never part of an import, isn't undone with it. What's linked and billed is read
     from the records as served (records.document_list, bill_events, served: kept with the records' revision, so a
     bill saved since is seen); the records' imports in one query, only when the import has a listed document."""
     mine = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
-    listed = (records.document_list(db, pid) or (None, {}))[1] if mine else {}
+    try:
+        listed = (records.document_list(db, pid) or (None, {}))[1] if mine else {}
+    except UNREADABLE:
+        return None
     docs = [(d, x) for d, x in listed.items() if d in mine]
     if not docs:
         return None
@@ -264,7 +337,7 @@ def in_use(db, pid, iid):
         event_imp[e] = iid   # changed in place by it (an attachment fetched, #101): put back as it was (sync.unapply)
     for _, x in docs:
         linked = x.get("events") or ()
-        name = f'Its document "{x["title"]}"' if x.get("title") else "One of its documents"
+        name = _document_said(x.get("title"))
         if any(e in billed for e in linked):
             return UNDO_BILL.format(name)
         if any(e in receipts for e in linked):
@@ -294,7 +367,8 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
     transaction back and is raised here). Returns the history entry, now undone. Raises Refused when there's no such import, it isn't the one asked, or it can't be undone: a setup build's, or one
     whose document something it leaves still names (in_use, #1861: asked first unless a check is given, the caller
     having asked its own, and under the lock after check, so a caller's words come first). One that brought corrections
-    (brought.py) is asked under the lock alone, once they're taken back: a merge of its own never holds its undo."""
+    (brought.py) is asked under the lock alone, once they're taken back: a merge of its own never holds its undo. Where the
+    records can't be put together, the same is asked of what's left without the import; if that can't be either, it's refused."""
     imp = db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone()
     if not imp or (at is not None and imp["at"] != at):
         gone = db.execute("SELECT 1 FROM import_undos WHERE profile_id=? AND import_id=?", (pid, iid)).fetchone()
@@ -317,11 +391,17 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             from . import medications, sync
             mine, hung, counted = brought.noted(db, iid)
             # (#960) a medication it renamed, by a correction it brought too
-            meds = medications.of_records(db, pid) if hung is not None or sync.renamed(db, iid) else None
+            meds = medications.of_records(db, pid) if (hung is not None or sync.renamed(db, iid)) and _can_show(db, pid) else None
             fixes, med_changes = brought.take_back(db, pid, iid, mine, counted)   # before what's asked next; a refusal rolls it back
+            # records that can't be put together: asked of what's left, once the import is gone
+            held = None if _can_show(db, pid) else _documents_named(db, pid, iid)
+            if held is not None:
+                meds = None
             why = in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
             if why:
                 raise Refused(why)
+            # records that can't be put together: asked of what's left, once the import is gone
+            held = None if _can_show(db, pid) else _documents_named(db, pid, iid)
             from . import jobs   # (#1398) a document's lab results read from it: refused while one is open, else its copies go too
             docs = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
             if docs and jobs.reading_jobs(db, pid, docs):   # one pass for the import's every document
@@ -332,14 +412,21 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             ups = [r[0] for r in db.execute("SELECT DISTINCT upload_id FROM jobs WHERE import_id=?", (iid,))]
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
-            sync.unapply(db, iid)
-            if hung is not None:   # found by its newest listing, which may be one of the import's: while that's still here
+            try:
+                sync.unapply(db, iid)
+            except UNREADABLE as e:
+                if held is None:
+                    raise
+                raise Refused(UNDO_NO_HELP) from e
+            if hung is not None and meds is not None:   # found by its newest listing, which may be one of the import's: while that's still here
                 medications.follow(db, pid, meds, gone_only=True, leave=hung)
                 meds = medications.of_records(db, pid)
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
             look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
             records.drop(db, pid, [iid])   # events, series, results, documents: by cascade
+            if held is not None and (why := _still_named(db, pid, held) if _can_show(db, pid) else UNDO_NO_HELP):
+                raise Refused(why)   # (all of it is put back: the transaction's)
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
                 medications.follow(db, pid, meds, gone_only=True, leave=hung)
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)

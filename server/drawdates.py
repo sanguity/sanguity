@@ -61,7 +61,8 @@ def moved(t, was, to, tz):
 def _listed(ev, details):
     own = {}
     for i, e in ev.items():
-        for c in (details.get(str(i)) or {}).get("ids") or [] if e["k"] == "lab" else []:
+        d = details.get(str(i)) if e["k"] == "lab" else None
+        for c in d["ids"] if isinstance(d, dict) and isinstance(d.get("ids"), list) else []:
             if (ev.get(c) or {}).get("k") == "labitem":
                 own.setdefault(c, i)
     return own

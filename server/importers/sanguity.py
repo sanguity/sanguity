@@ -169,9 +169,9 @@ def parse(files):
             s[SRC_FMT] = fmt   # (checked as it's saved: records.store)
 
     base, warnings, missing, outside = posixpath.dirname(rel), [], 0, 0
-    for d in data["details"].values():
-        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url"):
-            continue
+    for d in data["details"].values() if isinstance(data["details"], dict) else []:
+        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url") or not isinstance(d["url"], str):
+            continue   # (one that isn't text: importers.check refuses it)
         url, _, frag = d["url"].partition("#")
         if "://" in url or url.startswith(("/", "records/", "api/")):
             outside += 1      # build.py's records/... links and the app's own links point outside the upload

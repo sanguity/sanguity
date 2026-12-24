@@ -1137,6 +1137,8 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   review, the result and the Undo's question say what goes and what stays. Imports saved before this keep theirs
   when they're undone. When a merge you made shows one of an import's documents on another record, the refused Undo says
   to undo that merge first (#589).
+- Uploading files: an import's review checks a file's fields more closely, and names one it can't read (#2105).
+- Import history: Undo of an import works in more cases, and says when it can't help (#2105).
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that

@@ -692,10 +692,10 @@ def _own_keys(db, pid, data, also=None):
         for h in records._chunks(sorted(set(hashes.values()))):
             q = f"SELECT import_id, key_hash, body FROM events WHERE profile_id=? AND key_hash IN ({','.join('?' * len(h))})"
             for r in db.execute(q, (pid, *h)):
-                held[(None, by_hash[r["key_hash"]])].append(_source(records._dec(r["body"]) or {}, bases.get(r["import_id"])))
+                held[(None, by_hash[r["key_hash"]])].append(_source(records.body_of(r["body"]), bases.get(r["import_id"])))
     if any(path is not None for *_, path in cands):
         for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=?", (pid,)):
-            for path, items in _meta_lists(records._dec(r["meta"]) or {}).items():
+            for path, items in _meta_lists(records.meta_of(r["meta"])).items():
                 for x in items:
                     if isinstance(x, dict) and x.get("key") in wanted:
                         held[(path, x["key"])].append(_source(x, bases.get(r["id"])))
@@ -847,7 +847,7 @@ def withdrawn(db, pid, gone):
                     met(k, e, e.get("imp"), _row_ver(e, k, n), e.get("t"), " ".join(str(x) for x in d["rows"][n][:3] if x),
                         *d["rows"][n][:1])
     for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=?", (pid,)):
-        for items in _meta_lists(records._dec(r["meta"]) or {}).values():
+        for items in _meta_lists(records.meta_of(r["meta"])).values():
             for x in items:
                 if isinstance(x, dict) and isinstance(x.get("key"), str) and x["key"] in vers:
                     kin = x.get("relation")   # (a relative's family history, by who it is)
@@ -967,7 +967,7 @@ def _changed(db, pid, data, dups):
         was = events[i].get(REREAD)
         body = _versioned({x: v for x, v in events[i].items() if x not in ("id", "imp", REREAD)}, own)
         for r in here.get(hashes[k]) or []:
-            old_b, old_d = records._dec(r["body"]) or {}, records._dec(r["detail"])
+            old_b, old_d = records.body_of(r["body"]), records.detail_of(r["detail"])
             old_c = records._dec(r["cost"]) if r["cost"] is not None else None
             if not _same_source(k, body, old_b, bases.get(r["import_id"]), details.get(i), old_d, made.get(r["import_id"])) or was is None and _older(body, old_b):
                 continue
@@ -985,7 +985,7 @@ def _changed(db, pid, data, dups):
     reread = {(path, k) for path, items in lists.items() for x in items if isinstance(x, dict) and isinstance(x.get(REREAD), dict) for k in (x.get("key"), x.get(BEFORE)) if isinstance(k, str) and k.strip()}
     have = collections.defaultdict(list)   # (path, key) -> [(import id, its entry, its connection's server)], the latest first
     for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=? ORDER BY id DESC", (pid,)):
-        for path, items in _meta_lists(records._dec(r["meta"]) or {}).items():
+        for path, items in _meta_lists(records.meta_of(r["meta"])).items():
             for x in items:
                 if isinstance(x, dict) and isinstance(x.get("key"), str) and (_record_key(x["key"]) or (path, x["key"]) in reread):
                     have[(path, x["key"])].append((r["id"], x, bases.get(r["id"])))
@@ -1411,7 +1411,7 @@ def held_by(db, pid, data, dups):
     lists, have = _meta_lists(data), collections.defaultdict(set)
     if any(dups["meta"].values()):
         for r in db.execute("SELECT id, meta FROM imports WHERE profile_id=?", (pid,)):
-            for path, items in _meta_lists(records._dec(r["meta"]) or {}).items():
+            for path, items in _meta_lists(records.meta_of(r["meta"])).items():
                 for x in items:
                     have[(path, _entry(x))].add(r["id"])
     for path, ns in dups["meta"].items():
