@@ -244,7 +244,16 @@ class Undo(adding.Adding):
         return {t: ks for t, ks in keys.items() if any(ks)}
 
     def reminders(self, pid):
-        return sum(x["profile"] == pid for x in inside("GET", "/api/phone/reminders").json()["reminders"])
+        """How many reminders the phone is given for the profile, as if it were alone: it's given so many at most, of all of them, and those of
+        an earlier test's would take the places of these."""
+        with mode.database() as db, dbm.transaction(db):
+            others = [i for (i,) in db.execute("SELECT id FROM med_reminders WHERE profile_id<>? AND NOT paused", (pid,)).fetchall()]
+            db.executemany("UPDATE med_reminders SET paused=1 WHERE id=?", [(i,) for i in others])
+        try:
+            return sum(x["profile"] == pid for x in inside("GET", "/api/phone/reminders").json()["reminders"])
+        finally:
+            with mode.database() as db, dbm.transaction(db):
+                db.executemany("UPDATE med_reminders SET paused=0 WHERE id=?", [(i,) for i in others])
 
 
 class Rule(Undo):
@@ -586,6 +595,7 @@ class Medications(Undo):
             for t, body in (("journal", {"kind": "side_effect", "t": f"{NEW}T09:00", "title": "Fictional rash", "med": "Fictionamide 5 mg"}),
                             ("med_supply", {"med": "fictionamide", "usual_days": 30}), ("med_entries", {"key": "fictionamide", "note": "With food"})):
                 db.execute(f"INSERT INTO {t}(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, records._enc(body)))
+            records._bump(db, pid)
         return self.reminders(pid)
 
     ALL = lambda key, name: {"med_reminders": [key], "med_doses": [key], "med_entries": [key], "med_supply": [key], "journal": [name]}   # noqa: E731
