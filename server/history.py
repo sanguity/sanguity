@@ -19,7 +19,7 @@ Undo removes everything the import added, and only that, in one transaction:
     unitchoices.py, #1671, #1648), unless another import has been read with them since
 In phone mode, also everything else it wrote for the profile, in every table, while it's still as the import left it
 (phone_undo.py): that goes back first, then what's asked is asked. Its entry says what stays, as the person has changed it
-since (phone_undo.left), and undo's answer also names a medication that's gone while a schedule or a dose of it is left. Undo
+since (phone_undo.left), and names a medication that goes while a schedule or a dose of it is left, as undo's answer does. Undo
 is the way out of an import whose records can't be put together: there it goes on without what it would have asked them.
 It never touches anything else stored apart from the import's rows: settings, other imports, corrections (#33); but what a
 medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes back with it.

@@ -16,7 +16,7 @@ work: this puts its job in words, keeps the answers and hands them over.
 "mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
 by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_agreed).
 "headline": once it's saved, how many records were, also those an earlier choice then hides or joins with another.
-"stays": once it's saved, what undoing it leaves (phone_undo.stays), else null.
+"stays": once it's saved, what undoing it leaves, as the person has changed it since (phone_undo.left), else null.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. An option with "own" is the app's words; the others are the file's or the records',
 their names in quotes, whatever they say. Nothing is saved while one with "must" has nothing picked. An answer is kept
@@ -1187,7 +1187,7 @@ def _worded(db, pid, r, summary, job):
     if state == "saved":
         n = shown or s["later"]
         out["headline"] = _n(n, "record", "records") + " added" if n else "Your records are updated"
-        return {**out, "import": r["import_id"], "stays": phone_undo.stays(summary), "later": _later(counts, job.get("restored") or {}),
+        return {**out, "import": r["import_id"], "stays": phone_undo.left(db, pid, r["import_id"]), "later": _later(counts, job.get("restored") or {}),
                 "notes": _capped(_said_after(job), _said_by_import(job, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))

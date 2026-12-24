@@ -180,6 +180,14 @@ class Undo(adding.Adding):
     def note(self, pid, iid):
         return next(x["note"] for x in inside("GET", f"/api/profiles/{pid}/imports").json()["imports"] if x["id"] == iid)
 
+    def told(self, pid, iid):
+        """What undoing the import would leave, as its review says it once it's saved, and as the history does."""
+        with mode.database() as db:
+            jid = db.execute("SELECT id FROM jobs WHERE import_id=?", (iid,)).fetchone()[0]
+        r = inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
+        self.assertEqual((r["state"], r["import"]), ("saved", iid))
+        return r["stays"], self.note(pid, iid)
+
     def held(self, pid):
         with mode.database() as db:
             data = records.assemble(db, pid, raw=True)
@@ -291,6 +299,36 @@ class Rule(Undo):
             self.assertTrue(os.path.isfile(os.path.join(journal_photos.folder(pid), r["file"])))
         self.assertFalse([x for x in rows_of(pid, "insurance_plans").values() if "Fict Plan 2" in x["body"]])
 
+    def test_the_review_the_history_and_undo_say_the_same(self):
+        """Of an export with something of every kind: untouched, all of it goes; what the person changed or hung something on stays."""
+        def untouched(db, pid, new):
+            pass
+
+        def theirs(db, pid, new):
+            for t in ("med_reminders", "journal", "med_doses", "cost_bills"):
+                i = max(new[t])
+                db.execute(f"UPDATE {t} SET body=?, changed=? WHERE id=?", (records._enc({**json.loads(rows_of(pid, t)[i]["body"]), "note": "In my own words"}), dbm.now(), i))
+
+        def hung(db, pid, new):
+            doc = min(rows_of(pid, "doc_catalog").items(), key=lambda x: x[0])
+            db.execute("UPDATE doc_catalog SET body=? WHERE id=?", (records._enc({**json.loads(doc[1]["body"]), "tags": [max(new["doc_tags"])]}), doc[0]))
+        yours = "You changed or used part of what this import brought, and that stays: "
+        for do, said in ((untouched, None), (theirs, f"{yours}1 schedule line, 1 journal entry, 1 logged dose and 1 bill."), (hung, f"{yours}1 document tag.")):
+            with self.subTest(do.__name__):
+                pid = new_profile()
+                self.full(pid, 1)
+                names = ("med_reminders", "journal", "med_doses", "cost_bills", "doc_tags")
+                was = {t: set(rows_of(pid, t)) for t in names}
+                iid = self.full(pid, 2, self.held(pid))
+                self.assertEqual(self.told(pid, iid), (None, None), "as it's saved")
+                with mode.database() as db, dbm.transaction(db):
+                    do(db, pid, {t: set(rows_of(pid, t)) - was[t] for t in names})
+                self.assertEqual(self.told(pid, iid), (said, said))
+                self.assertEqual(self.undo(pid, iid), said)
+                left = {t: len(set(rows_of(pid, t)) - was[t]) for t in names}
+                self.assertEqual(left, {t: int(bool(said) and phone_undo.WORDS[t][0] in said) for t in names}, "and that's what is left")
+                self.assertEqual(self.note(pid, iid), said, "in the history once it's undone")
+
     def test_what_holds_something_of_the_persons_stays(self):
         """An appointment's prep with a question they added, a tag on a document of theirs, a spot of their photo."""
         pid = new_profile()
@@ -395,8 +433,9 @@ class Medications(Undo):
                 with dbm.transaction(db):
                     db.execute("INSERT INTO med_doses(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)",
                                (pid, records._enc({"med": own["key"] if more == "Fictin" else medications.med_key(more), "name": m["name"], "t": f"{NEW}T08:00", "status": "taken"})))
-                said = self.undo(pid, iid)
-                self.assertEqual(said, f"“{more}” isn't among your medications any more. Its schedule and logged doses stay.")
+                said = f"“{more}” isn't among your medications any more. Its schedule and logged doses stay."
+                self.assertEqual(self.told(pid, iid), (said.replace("isn't among your medications any more", "goes with this import"),) * 2)
+                self.assertEqual(self.undo(pid, iid), said)
                 self.assertEqual(self.note(pid, iid), said)
                 self.assertEqual(len(rows_of(pid, "med_reminders")), 2)
 

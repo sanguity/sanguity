@@ -364,14 +364,10 @@ def left(db, pid, iid):
     person's own Only me items are counted: right on a phone, with one person. A server mustn't take that over as it is, as
     every member of a profile sees its history."""
     try:
-        return _Plan(db, pid, iid, noted(db, iid)).said()
+        plan = _Plan(db, pid, iid, noted(db, iid))
     except Unreadable:
         return None
-
-
-def stays(summary):
-    """left() of an import just saved, which nobody has changed anything of yet."""
-    return None
+    return " ".join(x for x in (plan.said(), _alone_then(db, pid, iid, plan)) if x) or None
 
 
 def take_back(db, pid, iid, note):
@@ -438,13 +434,35 @@ def alone(db, pid, had):
     gone = {m["key"]: m["name"] for m in had}
     for m in readable(lambda: medications.of_records(db, pid)) or () if gone else ():
         gone.pop(m["key"], None)
+    return _said_alone(db, pid, gone, {}, "isn't among your medications any more")
+
+
+def _alone_then(db, pid, iid, plan):
+    """alone()'s words of an import not undone yet: of the medications only it has, by its records or its own entries."""
+    from . import medications
+    own = [r for r in plan.gone.get("med_entries", {}).values() if readable(lambda r=r: records._dec(r["body"]).get("own"))]
+    if not own and not any((readable(lambda b=b: records._dec(b).get("k")) in medications.MED_KINDS)
+                           for (b,) in db.execute("SELECT body FROM events WHERE import_id=?", (iid,))):
+        return None
+
+    def only_its():
+        data = json.loads(records.served(db, pid) or "{}")
+        there = {medications.med_key(str(e.get("title"))) for e in data.get("events") or [] if e.get("k") in medications.MED_KINDS and e.get("imp") != iid and not e.get("hidden")}
+        there |= {r["key"] for r in medications.listing(db, pid) if r["own"] and r["id"] not in plan.gone.get("med_entries", {})}
+        return {m["key"]: m["name"] for m in [*(data.get("medications") or []), *(data.get("hiddenMeds") or [])] if m["key"] not in there}
+    return _said_alone(db, pid, readable(only_its) or {}, plan.gone, "goes with this import")
+
+
+def _said_alone(db, pid, gone, going, does):
+    """What the schedule and the doses that stay (those not in going, {table: {id: row}}) say of the medications in gone ({key:
+    name}), in words, or None. does: what becomes of one."""
     kinds = {}
     for t, what in (("med_reminders", "schedule"), ("med_doses", "logged doses")) if gone else ():
-        for (body,) in db.execute(f"SELECT body FROM {t} WHERE profile_id=?", (pid,)):
-            if (key := readable(lambda body=body: records._dec(body).get("med"))) in gone:
+        for i, body in db.execute(f"SELECT id, body FROM {t} WHERE profile_id=?", (pid,)):
+            if i not in going.get(t, {}) and (key := readable(lambda body=body: records._dec(body).get("med"))) in gone:
                 kinds.setdefault(key, {})[what] = True
     out = []
     for key, what in kinds.items():
         name = " ".join("".join(c for c in bidi.strip(str(gone[key])) if c.isprintable() and c not in "“”\"").split())[:80]
-        out.append(f"“{name}” isn't among your medications any more. Its {_and(list(what))} {'stays' if list(what) == ['schedule'] else 'stay'}.")
+        out.append(f"“{name}” {does}. Its {_and(list(what))} {'stays' if list(what) == ['schedule'] else 'stay'}.")
     return " ".join(out) or None

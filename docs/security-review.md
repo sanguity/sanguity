@@ -2499,18 +2499,19 @@ plain on purpose (`AtRest`).
   | An export's photos, of the journal and of insurance cards | `journal_photos.taken`: as many as asked for, each the kind of picture it was by its first bytes alone, and at most 64 bytes longer than it was. Shown only as a picture of that kind |
   | Someone's own Only me items | `visitprep.own_groups` at the review, which counts them (one person is here, so they're no secret from anyone else), and as they're put back. At the save they're read again, and put back only if they're what the review was told (`jobs._save`) |
 
-  Nothing is saved before the person has seen the review and agreed. What an export's corrections and other parts would
-  change is found by putting them back as a save does (`export.restore`) in a transaction that's undone (`export.tried`),
-  and told from the rows that wrote (`phone_review._put_back`): each change to a record names it as it is here, the file's
-  names in quotes with none inside them, twenty at most and the rest counted. What changes a medication already here comes
-  first and is never only counted (`phone_review._Meds`): its own changes, and each schedule line and the doses the file adds
-  to it, with their amounts and times; an export with more of them than can be shown can't be added. A dose later than now is
-  left out, and said (`med_log.ahead`). A dose or a schedule line that came from a file says so where it's shown, whoever the
-  file says wrote it (`med_log.filed`). Only what's gone after the try is fetched in
-  it, and the words are worked out once it's undone, so a file of many corrections doesn't keep other writes waiting. Of what
-  fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of the reader's or the engine's that
-  the person wasn't shown isn't applied (`phone_review._applied`). A file's names and words stand in quotes in the app's
-  sentences and among the choices, and each choice says whether it's the app's own (`"own"`).
+- **What the review tells:** nothing is saved before the person has seen it and agreed. What an export's corrections and
+  other parts would change is found by putting them back as a save does (`export.restore`) in a transaction that's
+  undone (`export.tried`), and told from the rows that wrote (`phone_review._put_back`): each change to a record names
+  it as it is here, the file's names in quotes with none inside them, twenty at most and the rest counted. What changes
+  a medication already here comes first and is never only counted (`phone_review._Meds`): its own changes, and each
+  schedule line and the doses the file adds to it, with their amounts and times; an export with more of them than can be
+  shown can't be added. A dose later than now is left out, and said (`med_log.ahead`). A dose or a schedule line that
+  came from a file says so where it's shown, whoever the file says wrote it (`med_log.filed`). Only what's gone after
+  the try is fetched in it, and the words are worked out once it's undone, so a file of many corrections doesn't keep
+  other writes waiting. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
+  the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
+  words stand in quotes in the app's sentences and among the choices, and each choice says whether it's the app's own
+  (`"own"`).
 - **Agreed to as it was seen:** each review has a mark, a digest of what it shows and asks and of what's picked
   (`phone_review._marked`). `add` has to send it back: without it, or with one that isn't the review's any more, it answers 409
   with the review as it is, and saves nothing. So a second tap never saves what a first one had read again. It's looked at once
@@ -2571,9 +2572,9 @@ plain on purpose (`AtRest`).
   made it or was read with it does, and none is put back once those are undone. A photo's or a card's file is removed once
   that's committed, unless another row names it.
 - **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
-  they added, a tag on a document of theirs). The import's entry in the history says so by kind and number, as undo's answer does
-  (`phone_undo.left`). A schedule or a dose set since goes with its medication when that gets its name back; one left on
-  a medication that's gone is said by name.
+  they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
+  answer say so alike, by kind and number (`phone_undo.left`). A schedule or a dose set since goes with its medication when
+  that gets its name back; where the medication goes with the import, it stays and is said by the medication's name.
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
   is read as data: its tables are those noted, its columns only those the table has. Where the profile's records can't be put

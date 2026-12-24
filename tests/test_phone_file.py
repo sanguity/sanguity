@@ -223,13 +223,10 @@ class Any(unittest.TestCase):
     """One seed's files after another in a profile with records of its own."""
     N = 24
 
-    # what else an export brings that undoing its import leaves: once undo takes all of it back, none is left out here
-    LEFT = {"doses", "reminders", "medEntries", "supply", "medications", "hiddenMeds", "journal", "familyEntries", "hiddenFamily", "familyHistory", "corrections"}
-
     def held(self, pid):
         """The records, as the web page has them."""
         with database() as db:
-            return {k: v for k, v in records.assemble(db, pid).items() if k not in self.LEFT}
+            return records.assemble(db, pid)
 
     def run_seed(self, seed, n):
         rnd, ends = random.Random(seed), collections.Counter()
@@ -257,6 +254,7 @@ class Any(unittest.TestCase):
                     self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{r['import']}/undo").status_code, 200)
                     self.assertEqual({u: s for u, s in pages(pid).items() if s != 200}, {})
                     self.assertEqual(self.held(pid), was)
+                    self.assertEqual({t: len(x) for t, x in rows(pid).items()}, {t: len(x) for t, x in before.items()})
         self.assertEqual(imports(pid), 1)
         return ends
 
