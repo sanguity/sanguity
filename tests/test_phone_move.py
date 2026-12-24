@@ -746,6 +746,22 @@ class Hostile(unittest.TestCase):
                 due = [x["at"] for x in inside("GET", "/api/phone/reminders").json()["reminders"] if x["profile"] == pid]
                 self.assertEqual(due[:2], ["2026-12-25T02:00:00Z", "2026-12-25T14:00:00Z"])
 
+    def test_how_many_doses_are_todays(self):
+        """They can stand for a dose of today, whose reminder then doesn't come: said while it's still that day, by the person's clock."""
+        self.addCleanup(clock.start, rev.NOW)
+        for times, words in ((["2026-12-23T23:59:00-06:00"], "This export also adds 1 dose a phone or watch logged."),
+                             (["2026-12-24T07:30:00+00:00"], "This export also adds 1 dose a phone or watch logged. It's from today, so a reminder of today may not come."),
+                             (["2026-12-23T08:00:00-06:00", "2026-12-24T01:00:00-06:00"], "This export also adds 2 doses a phone or watch logged. 1 of them is from today, so a reminder of today may not come."),
+                             (["2026-12-23T08:00:00-06:00", "2026-12-24T08:00:00-06:00", "2026-12-24T11:00:00-06:00"],
+                              "This export also adds 3 doses a phone or watch logged. 2 of them are from today, so a reminder of today may not come.")):
+            with self.subTest(times):
+                clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+                pid = new_profile()
+                jid = added(pid, files_of(watch={**WATCH, "med_doses": [[t, *WATCH["med_doses"][0][1:]] for t in times]}))
+                self.assertEqual([x for x in said(review(pid, jid)) if "dose" in x], [words])
+                clock.start("2026-12-25T18:00:00+00:00")
+                self.assertEqual([x for x in said(review(pid, jid)) if "dose" in x], [words.split(". ")[0].rstrip(".") + "."])
+
     def test_more_doses_than_are_kept(self):
         """The pages and the reminders go through them each time: at most 100 a day and 50,000 in all, the newest, whoever says how many."""
         def doses(n, a_day):   # (oldest first, a_day of them a minute apart from noon)
@@ -794,7 +810,7 @@ class Hostile(unittest.TestCase):
                 pid = new_profile()
                 dose = ["2026-12-24T08:00:00-06:00", "Fictipril 10 mg", "taken", 1]
                 r, _ = brought(pid, files_of(events=[med], details={"1": {"type": "med", "status": "Active"}}, watch={**WATCH, "med_doses": [[*dose, unit, app, "more", "words"]]}))
-                self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))
+                self.assertIn("This export also adds 1 dose a phone or watch logged. It's from today, so a reminder of today may not come.", said(r))
                 self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], [[*dose, *kept]])
                 scheduled(pid)
                 got = inside("GET", f"/api/profiles/{pid}/phone/medications").json()

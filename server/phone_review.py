@@ -1343,7 +1343,7 @@ def _worded(db, pid, r, summary, job):
     if fix.get("more"):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
-    out["notes"] = _capped([(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + (phone_move.notes(about) if about else []) + _set_aside(job), _said_by_import(job, names))
+    out["notes"] = _capped([(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + (phone_move.notes(about, settings_today(db, pid)) if about else []) + _set_aside(job), _said_by_import(job, names))
     if phone_.get("cant"):
         return {**out, "said": line(plain(phone_["cant"]), 1000)}, asks, False
     if state == "review" and not job["new"]:

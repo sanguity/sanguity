@@ -540,6 +540,12 @@ class Move:
             self.watch = {k: v for k, v in watch.items() if k != "med_doses"}
             here = {json.dumps(d) for d in (watch_store.load(db, pid) or {}).get("med_doses") or []}
             self.doses_stay = sum(json.dumps(d) not in here for d in doses)
+        self.today = [None, 0]   # the person's day, and how many of the doses that come are of it
+        if self.doses:
+            from .phone_review import zone_of
+            zone = zone_of(db, pid)
+            day = clock.now(zone).date()
+            self.today = [day.isoformat(), sum(datetime.fromisoformat(d[0].replace("Z", "+00:00")).astimezone(zone).date() == day for d in doses)]
 
     def __bool__(self):
         return bool(_choices(self.values) or self.units or self.doses)
@@ -560,7 +566,7 @@ class Move:
 
     def told(self):
         """For the review's summary."""
-        return {"rows": [[what, value] for what, value, _ in self.rows()], "doses": self.doses, "doses_stay": self.doses_stay, "stay": self.stay,
+        return {"rows": [[what, value] for what, value, _ in self.rows()], "doses": self.doses, "today": self.today, "doses_stay": self.doses_stay, "stay": self.stay,
                 "stays": _names(self.stays), "unfit": _names(self.unfit), "ranges_stay": self.ranges_stay,
                 "judged": bool(self.values.get("ranges.overrides")) and "ranges.overrides" not in self.refused, "everyone": self.everyone, "becomes": self.becomes if not self.bare else None,
                 "left": _names([*self.file["left"], *self.refused]) if self.bare else [], "unknown": self.file["unknown"] if self.bare else 0,
@@ -608,8 +614,8 @@ def group(db, pid, about):
             "rows": [{"what": what, "value": value, "day": None, "ahead": False} for what, value in about["rows"]]}
 
 
-def notes(about):
-    """[(open, words)] of told's, beside the group."""
+def notes(about, today):
+    """[(open, words)] of told's, beside the group. today: the person's day now (ISO)."""
     from .phone_review import _listed
     out, left, n, stays, unfit = [], about["left"], about["unknown"], about["stays"], about["unfit"]
     if about["becomes"]:
@@ -628,7 +634,9 @@ def notes(about):
     if about["everyone"]:
         out.append(EVERYONE)
     if about["doses"]:
-        out.append(f"This export also adds {_doses(about['doses'])}.")
+        (day, k), whose = about["today"], "It's" if about["doses"] == 1 else f"{about['today'][1]:,} of them {'is' if about['today'][1] == 1 else 'are'}"
+        out.append(f"This export also adds {_doses(about['doses'])}."   # (one of today can stand for a dose of the schedule)
+                   + (f" {whose} from today, so a reminder of today may not come." if k and day == today else ""))
     if about["doses_stay"]:
         out.append(f"{_doses(about['doses_stay'])} {'isn' if about['doses_stay'] == 1 else 'aren'}'t added: this profile has records of its own.")
     if left:
