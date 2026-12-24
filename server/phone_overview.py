@@ -9,8 +9,8 @@ counted (news.js newsCountsLine). tests/test_phone_overview.py runs the page's o
 
 Said otherwise than the page says it, so that it never says less than Labs does beside it: results with no reference range
 are named as such, as nothing says whether they're in or out; of two results of a lab at one time the flagged one is its
-latest, also within one import; and a draw's results are those dated within two days of it, not every later one, and none
-hidden by hand but of its own day. One dated after today, in the person's zone, is never the latest, from midnight on.
+latest, also within one import; and a draw's results are those of its day, else within two days of it, not every later one,
+nor one of a draw hidden or put on another day by hand in place of its own. One dated after today, in the person's zone, is never the latest, from midnight on.
 Nothing here says what a result means.
 
 Kinds of record this version has no screen for (NO_SCREEN) aren't here, but where there's nothing else: what the records
@@ -96,12 +96,17 @@ def _expected_first(xs):
 
 
 def _from(s, clock, draw, end):
-    """(a lab's latest results in numbers from the draw, all at one time, those it has in words): dated within two days of it
-    and up to today. One hidden by hand is no draw's, but for one of the draw's own day: Labs shows it on that day, so the
-    draw isn't said to have nothing outside."""
+    """(a lab's latest results in numbers from the draw, those it has in words): those of the draw's own day, else of a draw put
+    on that day by hand, else those within two days of it; up to today, and none of a draw hidden or put elsewhere. Beside
+    them a flagged one that is, where it's the day's latest, as Labs shows it: it adds its flag and takes none away."""
     day = clock.day(draw)
-    near = lambda ps: [p for p in ps if abs(p.t - draw) <= 2 * DAY_MS and p.t < end and (not p.hidden or p.day == day)]   # noqa: E731
-    return phone_labs._latest(near(s.points)), near(s.texts)
+
+    def chosen(ps, last):
+        near = [p for p in ps if abs(p.t - draw) <= 2 * DAY_MS and p.t < end]
+        stand = [p for p in near if not p.hidden and p.moved in (None, day)]
+        got = last([p for p in stand if p.day == day and not p.moved] or [p for p in stand if p.moved] or stand)
+        return got + [p for p in phone_labs._latest([p for p in near if day in (p.day, p.moved)]) if p.flag and p not in got]
+    return chosen(s.points, phone_labs._latest), chosen(s.texts, list)
 
 
 def _finding(b, clock, results, draw):

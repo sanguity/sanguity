@@ -11,7 +11,7 @@ records; who may ask; how big an answer is and how long it takes. Fictional data
 
   python3 tests/test_phone_overview.py
 """
-import datetime, json, logging, os, re, shutil, time, unittest
+import datetime, itertools, json, logging, os, re, shutil, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -180,9 +180,11 @@ class Same(unittest.TestCase):
             return 0
         rows = [r for r in phone_labs._rows(ss, TODAY()) if phone_labs._flagged(r)]
         day = series.zone(made.DB, made.UID).day(draw)
-        near = lambda p: p.day == day or abs(p.t - draw) <= 2 * series.DAY_MS and not p.hidden   # noqa: E731
-        out = [r for r in rows if any(near(p) and p.flag in ("low", "high") for p in r.last)]
-        odd = [r for r in rows if r not in out and any(near(p) and p.flag for p in [*r.last, *filter(None, [r.words])])]
+        # from that draw: of its day, or within two days of it where the lab has none of its day
+        near = lambda r, p: p.day == day or not p.hidden and not p.moved and abs(p.t - draw) <= 2 * series.DAY_MS \
+            and all(q.day != day for q in [*r.s.points, *r.s.texts])   # noqa: E731
+        out = [r for r in rows if any(near(r, p) and p.flag in ("low", "high") for p in r.last)]
+        odd = [r for r in rows if r not in out and any(near(r, p) and p.flag for p in [*r.last, *filter(None, [r.words])])]
         if out:
             said = re.match(r"(\d+) of (\d+) results from the ", head)
             self.assertTrue(said, head)
@@ -396,6 +398,99 @@ class Headline(Same):
         self.assertEqual((plain(got["headline"]), [(r["name"], r["value"]["day"]) for r in got["outside"]]),
                          ("Nothing from the Nov 19 draw is outside its reference range", [("Zinc", a[:10])]))
         self.as_labs(pid)
+
+    def drawn_at(self, *draws, split=False):
+        """A profile with a draw at each time, of zinc at a value and iron at 6 (both 1 to 9); split: each its own import.
+        (Never iron at zinc's own number: a hidden result isn't marked where another of its draw's day has its number and unit.)"""
+        parts = []
+        for i, (t, zinc) in enumerate(draws):
+            parts.append((*self.draw_events(t, {"Zinc": str(zinc), "Iron": "6"}, 10 * i + 1), [t, zinc, 1, 9, "", str(zinc)], [t, 6, 1, 9, "", "6"]))
+        return profile("Draws", *({"events": [e for x in xs for e in x[0]], "details": {k: v for x in xs for k, v in x[1].items()},
+                                   "labs": [lab("Zinc", "mg/L", [x[2] for x in xs]), lab("Iron", "mg/L", [x[3] for x in xs])]}
+                                  for xs in ([[x] for x in parts] if split else [parts])))
+
+    def test_no_other_result_in_place_of_the_draws_own(self):
+        """One of a draw hidden or put on another day, or of none, a little later than the draw that stands: 12 is high, 5 isn't."""
+        eve, am, pm, after = "2026-11-18T08:00:00", "2026-11-19T08:00:00", "2026-11-19T17:00:00", "2026-11-20T08:00:00"
+        out, none = "1 of 2 results from the Nov {} draw is outside its reference range", "Nothing from the Nov {} draw is outside its reference range"
+        away = {"action": "date", "t": "2026-10-01"}
+        for first, then, edit, day, said in (
+                ((am, 12), (pm, 5), {"action": "hide"}, 19, out), ((eve, 12), (am, 5), away, 18, out), ((am, 12), (pm, 5), away, 19, out),
+                ((eve, 5), (am, 12), {"action": "hide"}, 18, none), ((eve, 5), (am, 12), away, 18, none),
+                # of the draw's own day Labs has the 12 as its latest, high: not said to be nothing
+                ((am, 5), (pm, 12), {"action": "hide"}, 19, out), ((am, 5), (pm, 12), away, 19, out),
+                # put on the day of the other: both are that day's
+                ((eve, 5), (am, 12), {**away, "t": eve[:10]}, 18, out), ((eve, 12), (am, 5), {**away, "t": eve[:10]}, 18, out)):
+            for split in (False, True):
+                with self.subTest(first=first, then=then, edit=edit, split=split):
+                    pid = self.drawn_at(first, then, split=split)
+                    self.edited(pid, then[0], **edit)
+                    seen_as()
+                    got = ask(pid)
+                    self.assertEqual((plain(got["headline"]), got["under"]), (said.format(day), f"Latest draw Nov {day}, 2026"))
+                    self.assertNotIn("moved", json.dumps(got) + json.dumps(phone_labs.labs(made.DB, pid, made.UID)))
+        for zinc, stray, said in ((12, 5, out), (5, 12, none)):   # the later one of no draw at all
+            events, details = self.draw_events(am, {"Zinc": str(zinc), "Iron": "5"})
+            pid = profile("Stray", {"events": events, "details": details, "labs": [
+                lab("Zinc", "mg/L", [[am, zinc, 1, 9, "", str(zinc)], [after, stray, 1, 9, "", str(stray)]]), one("Iron", am)]})
+            seen_as()
+            self.assertEqual(plain(ask(pid)["headline"]), said.format(19))
+
+    def by_hand(self, draws, edit):
+        """What the headline should be, from the draws themselves: draws [(when taken, its zinc)], edit (what, which) or None."""
+        what, which = edit or (None, None)
+        near = lambda a, b: abs(datetime.datetime.fromisoformat(a) - datetime.datetime.fromisoformat(b)) <= datetime.timedelta(2)   # noqa: E731
+        # each draw that stands: (when it's said to be, when its results are, whether its zinc is shown with it, its zinc)
+        stand = [(f"{what}T00:00:00" if i == which and what[0] == "2" else t, t, (what, which) != ("item", i), zinc)
+                 for i, (t, zinc) in enumerate(draws) if (what, which) != ("draw", i) and t < "2026-11-21"]
+        if not stand:
+            return None
+        last = max(stand)[0]
+        day, count, high, zinc_too = last[:10], 0, False, False
+        for name in ("Zinc", "Iron"):
+            of = [(on, t, zinc if name == "Zinc" else 6) for on, t, shown, zinc in stand if shown or name == "Iron"]
+            stayed = [(t, v) for on, t, v in of if on[:10] == t[:10]]
+            here = [x for x in stayed if x[0][:10] == day] or [(t, v) for on, t, v in of if on[:10] == day and near(t, last)] \
+                or [x for x in stayed if near(x[0], last)]
+            count, zinc_too = count + bool(here), bool(here) if name == "Zinc" else zinc_too
+            high = high or bool(here) and max(here)[1] == 12
+        # whatever was hidden or put elsewhere, Labs shows the day's last zinc, and the lab is counted with it where it's high
+        zincs = [(t, zinc) for i, (t, zinc) in enumerate(draws) if t[:10] == day or i == which and what == day and near(t, last)]
+        if zincs and max(zincs)[1] == 12 and not high:
+            high, count = True, count + (not zinc_too)
+        said = f"from the {'Oct' if day[5:7] == '10' else 'Nov'} {int(day[8:])} draw"
+        return count and (f"1 of {count} results {said} is outside its reference range" if high else f"Nothing {said} is outside its reference range")
+
+    def test_every_few_draws_with_one_edit(self):
+        """Two or three draws in three days, one hidden, one zinc hidden, or one draw put on another day."""
+        times, seen = ("2026-11-18T08:00:00", "2026-11-19T08:00:00", "2026-11-19T17:00:00", "2026-11-20T08:00:00", "2026-11-21T00:00:00"), set()
+        seen_as()
+        for n in (2, 3):
+            for when in itertools.combinations(times, n):
+                for zincs in itertools.product((12, 5), repeat=n):
+                    draws = list(zip(when, zincs))
+                    for split in (False, True)[:4 - n]:
+                        pid = self.drawn_at(*draws, split=split)
+                        for edit in (None, *itertools.product(("draw", "item", "2026-11-18", "2026-10-01"), range(n))):
+                            if edit and (when[edit[1]] >= "2026-11-21" or edit[0] == when[edit[1]][:10]):
+                                continue
+                            if edit:
+                                ev = next(e for e in json.loads(records.page(made.DB, pid)[0])["events"] if e["t"] == when[edit[1]]
+                                          and (e["k"], e["title"]) == (("labitem", "Zinc") if edit[0] == "item" else ("lab", "Labs")))
+                                with dbm.transaction(made.DB):
+                                    done = edits.add(made.DB, pid, made.UID, *(("date", ev["id"]) if edit[0][0] == "2" else ("hide", ev["id"])),
+                                                     **({"t": edit[0]} if edit[0][0] == "2" else {}))
+                            got, want = overview(pid), self.by_hand(draws, edit)
+                            where = (draws, split, edit, got["under"])
+                            if want:
+                                self.assertEqual(plain(got["headline"]), want, where)
+                            else:
+                                self.assertNotIn(" draw", got["headline"], where)
+                            seen.add(plain(got["headline"]))
+                            if edit:
+                                with dbm.transaction(made.DB):
+                                    edits.remove(made.DB, pid, done[0])
+        self.assertGreater(len(seen), 7)
 
     def test_hidden_only_where_every_copy_is(self):
         t = "2026-11-19T08:00:00"
