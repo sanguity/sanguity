@@ -1529,6 +1529,22 @@ with engine() as db:
         self.same(contents(data(home), [A]), Kept.want)
         self.assertEqual(beside(home), [])
 
+    def test_the_file_goes_once_its_opened(self):
+        """As the phone clears the app's temporary files: what's open is read to its end."""
+        goes = "import server.phone_backup as pb\nreal = pb._open_file\ndef opened(f, password):\n    os.remove(f.name)\n    return real(f, password)\npb._open_file = opened"
+        for replace in (False, True):
+            home = self.own(f"file-goes-{replace}")
+            said = run(home, restoring(home, then=self.THEN, replace=replace), goes)
+            self.assertEqual([said.get(k) for k in ("stopped", "kept", "names")], [None, not replace, ["Robin Fairweather"] if replace else ["Ann", "Robin Fairweather"]], said)
+            self.assertEqual(beside(home), [])
+            home = phone_like(f"file-goes-new-{replace}", None)
+            said = run(home, restoring(home, then=self.THEN, replace=replace), goes)
+            self.assertEqual([said.get(k) for k in ("stopped", "kept", "names")], [None, False, ["Robin Fairweather"]], said)
+            home = self.own(f"file-goes-locked-{replace}")   # without a right key
+            files = mode.files(data(home))
+            self.assertEqual(run(home, restoring(home, LOCKED, THEIR_PASSWORD, replace=replace), goes)["stopped"], "CannotRestore")
+            self.assertEqual((mode.files(data(home)), beside(home)), (files, []))
+
     def test_not_without_every_key_it_needs(self):   # the app stopped before it kept them: the first is the phone's own already
         file = put_together(lambda *a: None, keys=[A, C])
         for placed in (False, True):

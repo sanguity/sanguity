@@ -2675,6 +2675,11 @@ plain on purpose (`AtRest`).
   and another import's entry is worked out from what can be read. The row goes with its import, or gives way to what it replaced,
   as the person can't use it. One stays where a plain column says the person changed it, or where none could: a tag, and a
   photo's place. The list, the review and undo say by kind and number what stays; before an undo what goes is said too.
+  Nor does an import's name, its job's summary, its upload's list of files or an undone one's entry (`history._kept`): there's
+  less to say of it then. A document whose place can't be read may be in any upload, so an undo leaves the uploads' files.
+- **An undo beside another import's damage** puts what the person has set on a medication back by what can be read
+  (`phone_undo.medicines`). Where the import's own note can't be read either, it's refused, in the note's words, and changes
+  nothing.
 - **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
   so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
   reminders stop. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
@@ -2685,8 +2690,8 @@ plain on purpose (`AtRest`).
   by the medication's name.
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
-  is read as data: its tables are those noted, its columns only those the table has. Where the profile's records can't be put
-  together, undo goes on without what it would have asked them, that note too: it's the way out.
+  is read as data: its tables are those noted, its columns only those the table has. Where not even what can be read of the
+  profile's records can be put together, undo goes on without what it would have asked them, that note too: it's the way out.
 - **More** (`routes_phone_more.py`): seven routes, each asking for the person's role on the profile. `GET …/phone/changes` lists the
   corrections and same-result decisions from their own tables, so one whose record is hidden or gone can still be undone; its
   sentences hold what an export says, as plain text. `GET …/phone/also` counts what has no screen.

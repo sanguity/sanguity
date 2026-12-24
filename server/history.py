@@ -46,7 +46,7 @@ another import linking it. Asked before anything is read for the undo, and again
 """
 import collections, json, os
 
-from . import activity, config, crypto, db as dbm, importers as registry, labmap, phone, phone_undo, records, uploads, watch_store
+from . import activity, config, crypto, db as dbm, importers as registry, labmap, phone, phone_damage, phone_undo, records, uploads, watch_store
 from .importers import _payments
 
 UNSURE = ("Some of the records on this phone may be damaged, so nothing is deleted now: undoing this import could take more "
@@ -87,6 +87,18 @@ def label(fmt, origin=None):
     return mod.LABEL if mod else fmt
 
 
+NOT_KEPT = "An import whose details can't be read"   # the label of an undone one, on a phone, whose entry can't be
+
+
+def _kept(ask, instead, kind):
+    """ask()'s answer, a kind. On a phone instead of it where what it reads of the app's own is damaged: that closes neither the
+    list of imports nor an undo."""
+    if not config.PHONE:
+        return ask()
+    got = phone_undo.readable(ask)
+    return got if isinstance(got, kind) else instead
+
+
 def _counts(db, iid, typed=False):
     """An import's rows, counted, for one with no job to say what it brought. typed: records typed in (#513), counted
     as what was typed, by kind as a job counts them (kinds), and not the lab draws made for typed results or their
@@ -113,7 +125,7 @@ def _names(db, pid, upload_id, summary=None):
     """The files an import came from: its upload's, else (a payments file's, deleted once saved, #1164) those its job kept."""
     from .export import ONLY_ME_IN   # (here: export reads history's neighbours at import)
     try:
-        names = uploads.manifest(db, pid, upload_id)
+        names = _kept(lambda: uploads.manifest(db, pid, upload_id), [], list)
     except uploads.UploadError:
         names = []
     # (visit-prep 8) never an export's prep/only-me.json, its uploader's own Only me items: still there while another
@@ -132,7 +144,7 @@ def _entry(db, pid, imp):
     iid, origin = imp["id"], imp["origin"]
     job = db.execute("""SELECT j.id, j.upload_id, j.summary, j.created_by, u.username FROM jobs j
                         LEFT JOIN users u ON u.id = j.created_by WHERE j.import_id=? ORDER BY j.id LIMIT 1""", (iid,)).fetchone()
-    summary = json.loads(crypto.dec(job["summary"])) if job and job["summary"] else {}
+    summary = _kept(lambda: json.loads(crypto.dec(job["summary"])), {}, dict) if job and job["summary"] else {}
     if job and (job["username"] or origin != "sync"):
         by = job["username"] or "a removed account"
     elif origin == "manual":   # typed in: no job; the import names its account (imports.created_by, #325). None for one
@@ -151,18 +163,19 @@ def _entry(db, pid, imp):
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()
-        note = json.loads(crypto.dec(r["note"])) if r and r["note"] else None
+        note = _kept(lambda: json.loads(crypto.dec(r["note"])), None, dict) if r and r["note"] else None
     if note:
         summary = {**summary, "counts": note.get("counts")}
+    counted = lambda: _kept(lambda: _counts(db, iid, origin == "manual"), None, dict) or _counts(db, iid)   # noqa: E731  (by rows, where one typed in can't be read)
     if not summary.get("counts") and watch_store.has_import(pid, iid):   # typed in (no job): its watch data counted too (#224)
-        summary = {**summary, "counts": {**_counts(db, iid, origin == "manual"), **watch_store.import_counts(pid, iid)}}
-    own =db.execute("SELECT name FROM imports WHERE id=?", (iid,)).fetchone()   # its own name (#38), if given
-    return {"id": iid, "name": crypto.dec(own["name"]) if own and own["name"] else None, "at": imp["at"], "origin": origin, "format": imp["format"],
+        summary = {**summary, "counts": {**counted(), **watch_store.import_counts(pid, iid)}}
+    own = db.execute("SELECT name FROM imports WHERE id=?", (iid,)).fetchone()   # its own name (#38), if given
+    return {"id": iid, "name": _kept(lambda: crypto.dec(own["name"]), None, str) if own and own["name"] else None, "at": imp["at"], "origin": origin, "format": imp["format"],
             "label": (note or {}).get("label") or label(imp["format"], origin), "removal": bool(note and note.get("removed")),
             "by": by, "job": job["id"] if job else None, "upload": job["upload_id"] if job else None,
             "files": names[:FILES_SHOWN], "file_count": len(names),
             **({"not_read": not_read[:FILES_SHOWN], "not_read_count": len(not_read)} if not_read else {}),
-            "counts": summary.get("counts") or _counts(db, iid, origin == "manual"), "range": summary.get("range"),
+            "counts": summary.get("counts") or counted(), "range": summary.get("range"),
             "watch": watch_store.has_import(pid, iid), "lab_matches": labmap.forgettable(db, iid),   # (#500)
             "connection": _source(db, imp["connection_id"]), "connection_id": imp["connection_id"],   # (#1309: its row on Portals)
             "changed": summary.get("changed"),
@@ -180,21 +193,36 @@ def entries(db, pid):
     """The profile's imports, newest first: those it has, then (in the same order of time) those undone."""
     live = [_entry(db, pid, r) for r in db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE profile_id=?", (pid,))]
     gone = []
-    for r in db.execute("SELECT at, by_name, entry FROM import_undos WHERE profile_id=?", (pid,)):
-        e = json.loads(crypto.dec(r["entry"]))
+    for r in db.execute("SELECT import_id, at, by_name, entry FROM import_undos WHERE profile_id=?", (pid,)):
+        e = _kept(lambda: json.loads(crypto.dec(r["entry"])), None, dict) or _unkept(r)
         e["files"] = _shown(e.get("format"), e.get("files") or [])   # (one undone before its name was masked)
         gone.append({**e, "state": "undone", "can_undo": False, "undone_at": r["at"], "undone_by": r["by_name"]})
     return sorted(live + gone, key=lambda e: (e["at"], e["id"], e["state"] == "active"), reverse=True)
 
 
+def _unkept(r):
+    """The entry of an undone import (a row of import_undos) whose own can't be read: which, when it was undone and by whom are
+    known. When it was added isn't: at is when it was undone."""
+    return {"id": r["import_id"], "name": None, "at": r["at"], "origin": None, "format": None, "label": NOT_KEPT, "removal": False, "by": None, "job": None,
+            "upload": None, "files": [], "file_count": 0, "counts": {}, "range": None, "watch": False, "lab_matches": 0, "connection": None,
+            "connection_id": None, "changed": None, "note": None}
+
+
+def _path(r):
+    """Where a document (a row with its path) is stored; None on a phone where that can't be read."""
+    if config.PHONE and not phone_damage.opens(r["path"]):
+        return None
+    return os.path.realpath(crypto.dec(r["path"]))
+
+
 def _still_used(db, pid, iid, upload_id):
-    """Whether an import other than iid uses the upload's files: its own import of them, or a document stored there."""
+    """Whether an import other than iid uses the upload's files: its own import of them, or a document stored there, or that may be."""
     if db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND import_id IS NOT NULL AND import_id != ?", (upload_id, iid)).fetchone():
         return True
     root = os.path.realpath(uploads.folder(pid, upload_id))
     for r in db.execute("SELECT path FROM documents WHERE profile_id=? AND import_id IS NOT ?", (pid, iid)):
-        path = os.path.realpath(crypto.dec(r["path"]))
-        if path == root or path.startswith(root + os.sep):
+        path = _path(r)
+        if path is None or path == root or path.startswith(root + os.sep):
             return True
     return False
 
@@ -202,7 +230,7 @@ def _still_used(db, pid, iid, upload_id):
 def _document_uploads(db, pid, iid):
     """The uploads that hold the files of an import's documents without a job of that import reading them: a
     document typed in by hand (routes_manual.py) is a file sent on its own through the upload routes."""
-    paths = [os.path.realpath(crypto.dec(r["path"])) for r in db.execute("SELECT path FROM documents WHERE import_id=?", (iid,))]
+    paths = [p for r in db.execute("SELECT path FROM documents WHERE import_id=?", (iid,)) if (p := _path(r))]
     if not paths:
         return []
     out = []
@@ -293,7 +321,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             from . import medications, sync
             meds = had = None
             if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
-                had = phone_undo.readable(lambda: phone_undo.medicines(db, pid))   # None: its records can't be put together
+                had = phone_undo.readable(lambda: phone_undo.medicines(db, pid))   # None: not even what can be read of its records can be put together
                 try:
                     noted = phone_undo.noted(db, iid)
                 except phone_undo.Unreadable:

@@ -920,7 +920,7 @@ def restore(path, password=None, replace=False):
             if not kept:
                 half = True
                 os.mkdir(RESTORING, 0o700)
-                _unpack(pieces, os.path.getsize(path))
+                _unpack(pieces, os.fstat(f.fileno()).st_size)   # (asked of what is open: the file may be gone by now)
         if not kept:
             _make_ready(held["password"], held["updated"])
             _write_ready(held["keys"])

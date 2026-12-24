@@ -25,7 +25,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phone_add as adding   # noqa: E402  (first: it points the app at a data folder of its own, in phone mode)
 from test_phone_add import CSV, PDF, TMP, inside, job, mode, new_profile, sealed_files, undone, zipped   # noqa: E402,F401
 
-from server import atrest, crossmatch, crypto, db as dbm, edits, export, family, history, jobs, journal_photos, med_reminders, medications   # noqa: E402
+from server import atrest, crossmatch, crypto, db as dbm, doccat, edits, export, family, history, jobs, journal_photos, med_reminders, medications   # noqa: E402
 from server import phone_damage, phone_undo, records, sandbox, settings, visitprep   # noqa: E402
 
 atexit.register(shutil.rmtree, TMP, True)
@@ -33,6 +33,9 @@ OLD, NEW, SOON = ((date.today() + timedelta(days=n)).isoformat() for n in (-60, 
 BY = {"at": 1770000000, "by": "rosalind"}
 # what an import and its undo leave of themselves: the import, its upload and job, the history and the log
 BOOKS = {"imports", "uploads", "jobs", "import_undos", "activity"}
+
+
+SCRAP = crypto.FIELD + "A" * 56   # looks sealed, and opens with no key
 
 
 def setUpModule():
@@ -889,12 +892,18 @@ class Damaged(Undo):
         self.first = self.full(self.pid, 1)
         self.before = everything(self.pid)
         self.second = self.full(self.pid, 2, self.held(self.pid))
-        self.kept, copy = sqlite3.connect(":memory:"), os.path.join(TMP, "kept-files")
+        self.keep()
+        return self.second
+
+    def keep(self):
+        """again() brings back what there is now."""
+        self.kept, copy = sqlite3.connect(":memory:"), os.path.join(TMP, f"kept-files-{self.pid}")
         self.addCleanup(self.kept.close)
         self.addCleanup(shutil.rmtree, copy, True)
         with mode.database() as db:
             db.backup(self.kept)
         folder = os.path.join(TMP, "profiles", str(self.pid))
+        shutil.rmtree(copy, True)
         shutil.copytree(folder, copy)
 
         def again():
@@ -904,9 +913,8 @@ class Damaged(Undo):
             shutil.rmtree(folder)
             shutil.copytree(copy, folder)
         self.again = again
-        return self.second
 
-    def damage(self, t, i, column, value="enc:made up", **more):
+    def damage(self, t, i, column, value=SCRAP, **more):
         with mode.database() as db, dbm.transaction(db):
             sets = {column: value, **more}
             db.execute(f"UPDATE {t} SET {', '.join(f'{k}=?' for k in sets)} WHERE id=?", (*sets.values(), i))
@@ -944,7 +952,7 @@ class Damaged(Undo):
         less = {"med_doses": "Its schedule stays.", "med_reminders": "Its logged doses stay."}   # (what that says is of the very row that can't be read)
         for t, i, column in self.values():
             other = {**first, "note": first["note"].replace(both, less.get(t, both))}
-            for value in ("enc:made up", self.PLAIN) if column in ("body", "value", "mapping") else ("enc:made up",):
+            for value in (SCRAP, self.PLAIN) if column in ("body", "value", "mapping") else (SCRAP,):
                 with self.subTest(t, column=column, value=value):
                     self.again()
                     self.damage(t, i, column, value)
@@ -1021,8 +1029,8 @@ class Damaged(Undo):
         with mode.database() as db, dbm.transaction(db):
             i = max(phone_undo.noted(db, self.second)["brought"]["med_doses"])
             db.execute("DELETE FROM med_doses WHERE id=?", (i,))
-            db.execute("INSERT INTO med_doses(id, profile_id, body, created_by, created_name, created) VALUES(?, ?, 'enc:made up', ?, 'x', ?)",
-                       (i, self.pid, mode.person_id(), dbm.now() + 5))
+            db.execute("INSERT INTO med_doses(id, profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, 'x', ?)",
+                       (i, self.pid, SCRAP, mode.person_id(), dbm.now() + 5))
         self.assertIn("1 logged dose can't be read, and stays.", self.undo(self.pid, self.second))
         self.assertTrue(self.there("med_doses", i))
 
@@ -1036,7 +1044,7 @@ class Damaged(Undo):
             note = phone_undo.noted(db, self.second)   # weakened: no file is known that changes one, so what it would have noted is put there by hand
             left = phone_undo._of("followups", db.execute("SELECT * FROM followups WHERE id=?", (i,)).fetchone())
             phone_undo._note(db, self.second, {**note, "replaced": [["followups", phone_undo.rowprint.opened("followups", was), i, left]]})
-            db.execute("UPDATE followups SET body='enc:made up' WHERE id=?", (i,))
+            db.execute("UPDATE followups SET body=? WHERE id=?", (SCRAP, i))
             db.commit()
             db.execute("BEGIN")
             db.backup(self.kept)
@@ -1053,7 +1061,7 @@ class Damaged(Undo):
         self.whole()
         said, ends = phone_damage.NOT_ADDED_SAID.format(named(self.pid)), {}
         for t, i, column in self.values():
-            for value in ("enc:made up", self.PLAIN):
+            for value in (SCRAP, self.PLAIN):
                 with self.subTest(t, column=column, value=value):
                     self.again()
                     self.damage(t, i, column, value)
@@ -1068,6 +1076,106 @@ class Damaged(Undo):
             self.assertEqual(jobs._explain(KeyError("x"), "saving", db, self.pid), said)
             db.execute("UPDATE profiles SET name='' WHERE id=?", (self.pid,))
             self.assertEqual(jobs._explain(KeyError("x"), "saving", db, self.pid), phone_damage.NOT_ADDED_SOME)
+
+    def test_what_the_list_itself_reads(self):
+        """The app's own values of an import: its name, its job's, its upload's, what was typed, and an undone one's. Without them
+        there's less to say; the list, the other entries and the undo are as ever."""
+        self.whole()
+        day = {"kind": "labs", "day": "2026-03-03", "rows": [{"test": "Ferritin", "value": "40", "unit": "ng/mL"}]}
+        ask = lambda **more: inside("POST", f"/api/profiles/{self.pid}/phone/type", {**day, **more}).json()   # noqa: E731
+        typed = ask(save=True, mark=ask()["mark"])["import"]
+        third = self.added(self.pid, an_export([record(99, "Another", "2026-04-01")]))
+        self.undo(self.pid, third)
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE imports SET name=? WHERE id=?", (crypto.enc("Mine"), self.second))
+            row = db.execute("SELECT id, at FROM import_undos WHERE profile_id=?", (self.pid,)).fetchone()
+        self.keep()
+        sound, own = self.entries(), self.second
+        self.assertEqual(sound[own]["name"], "Mine")
+        gone = {"id": third, "at": row["at"], "label": history.NOT_KEPT, "state": "undone", "can_undo": False, "undone_at": row["at"], "undone_by": sound[third]["undone_by"],
+                "files": [], "file_count": 0, "counts": {}, "removal": False, "watch": False, "lab_matches": 0}
+        for t, column, one, what in (("imports", "name", own, {"name": None}), ("jobs", "summary", own, {"range": None}), ("uploads", "manifest", own, {"files": [], "file_count": 0}),
+                                     ("imports", "note", typed, {}), ("import_undos", "entry", third, {**dict.fromkeys(sound[third]), **gone})):
+            for value in (SCRAP, self.PLAIN, crypto.enc("[1]")) if column != "name" else (SCRAP,):
+                with self.subTest(t, column=column, value=value[:12]):
+                    self.again()
+                    i = row["id"] if one == third else sound[one]["upload"] if t == "uploads" else sound[one]["job"] if t == "jobs" else one
+                    self.damage(t, i, column, value)
+                    now = self.entries()
+                    self.assertEqual({k: x for k, x in now.items() if k != one}, {k: x for k, x in sound.items() if k != one})
+                    self.assertEqual({k: x for k, x in now[one].items() if k != "counts"}, {**{k: x for k, x in sound[one].items() if k != "counts"}, **{k: x for k, x in what.items() if k != "counts"}})
+                    self.assertTrue(isinstance(now[one]["counts"], dict))
+                    if one != third:
+                        files = len(sealed_files(self.pid))
+                        self.assertEqual(undone(self.pid, one).status_code, 200)
+                        self.assertEqual(self.entries()[one]["state"], "undone")
+                        self.assertEqual(len(sealed_files(self.pid)) < files, one == own, "its upload goes")
+
+    def test_a_document_whose_path_cant_be_read(self):
+        """Its file could be any, so no upload goes; no undo is refused for it."""
+        self.whole()
+        for whose in (self.first, self.second):
+            for value in (SCRAP, self.PLAIN):
+                with self.subTest(own=whose == self.second, value=value):
+                    self.again()
+                    with mode.database() as db:
+                        i = db.execute("SELECT id FROM documents WHERE import_id=?", (whose,)).fetchone()[0]
+                    self.damage("documents", i, "path", value)
+                    files = len(sealed_files(self.pid))
+                    self.undo(self.pid, self.second)
+                    self.assertEqual(len(sealed_files(self.pid)) < files, whose == self.second)
+
+    BESIDE = ("followups", "cost_bills", "cost_plans", "claim_appeals", "records_requests", "family_entries", "doc_catalog", "doc_links", "doc_rules", "events", "series",
+              "results", "imports")
+
+    def test_what_the_person_set_beside_another_imports_damage(self):
+        """Their own schedule goes back with the medication when the import that renamed it is undone, whatever of a third import
+        can't be read."""
+        self.pid = new_profile()
+        was = record(901, "Quillapril 5 mg", OLD, "med")
+        self.added(self.pid, an_export([was]))
+        third = self.full(self.pid, 1)
+        second = self.added(self.pid, an_export([record(902, "A letter", "2026-03-02", "letter")], corrections={"edits": [edit("rename", 901, was, title="Otherol 5 mg")]}))
+        m = next(m for m in self.medications(self.pid) if m["name"] == "Otherol 5 mg")
+        self.scheduled(self.pid, m["key"])
+        self.keep()
+        self.undo(self.pid, second)
+        want = self.hangs(self.pid)["med_reminders"]
+        self.assertIn("quillapril", want)
+        self.assertNotIn("otherol", want)
+        for t in self.BESIDE:
+            with self.subTest(t):
+                self.again()
+                with mode.database() as db:
+                    i = db.execute(f"SELECT max(id) FROM {t} WHERE {'id' if t == 'imports' else 'import_id'}=?", (third,)).fetchone()[0] if t in ("events", "series", "results", "imports") \
+                        else next(iter(phone_undo.noted(db, third)["brought"][t]))
+                self.damage(t, i, "meta" if t == "imports" else "body")
+                self.assertIsNone(self.undo(self.pid, second))
+                self.assertEqual(self.hangs(self.pid)["med_reminders"], want)
+
+    def test_a_note_that_cant_be_read_beside_damage(self):
+        """What the import changed can't be told, and undoing it wouldn't mend the other's: it's refused in the words for that, and
+        nothing is changed. Without a note to read, only an import whose own records can't be put together is undone."""
+        self.whole()
+        with mode.database() as db:
+            i = next(iter(phone_undo.noted(db, self.first)["brought"]["followups"]))
+        self.damage("followups", i, "body")
+        self.damage("imports", self.second, "note")
+        whole = dump()
+        r = undone(self.pid, self.second)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, phone_undo.UNREADABLE))
+        self.assertEqual(dump(), whole)
+
+    def test_a_link_of_the_persons_own(self):
+        """Damaged, under a number that was the import's: it goes with what it points to, and isn't said to stay."""
+        self.whole()
+        with mode.database() as db, dbm.transaction(db):
+            brought = phone_undo.noted(db, self.second)["brought"]
+            links, h = list(brought["doc_links"]), doccat.rec_hash(db, {"type": "journal", "id": next(iter(brought["journal"]))})
+            db.execute("UPDATE doc_links SET body=?, doc_hash='another', rec_hash=?, created_by=?, created=? WHERE id=?", (SCRAP, h, mode.person_id(), dbm.now() + 5, links[0]))
+            records._bump(db, self.pid)
+        self.assertIsNone(self.undo(self.pid, self.second))
+        self.assertFalse(self.there("doc_links", links[0]))
 
     def test_a_record_of_it(self):
         """One of its records that can't be read still refuses its undo, in words of its own, and closes no list."""

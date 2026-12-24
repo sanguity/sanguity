@@ -269,6 +269,7 @@ class _Plan:
             self._entry(*entry)
         self.back += [(t, row, None) for t, row in note["removed"]]
         self._settle()
+        self._links()
         for k, other in self.others.items() if note["moved"] else ():
             if _came_from(other["moved"], note["moved"]):
                 self.moved[k] = other
@@ -398,6 +399,19 @@ class _Plan:
                 self.gone[t].pop(i, None)
                 self.stays.setdefault(t, set()).add(i)
 
+    def linked(self):
+        """What goes that a document can be linked to: a link to it goes too, as when it's deleted by hand."""
+        return [{"type": kind, "id": i} for t, kind in LINKED.items() for i, r in self.gone.get(t, {}).items()
+                if t != "med_entries" or readable(lambda r=r: records._dec(r["body"]).get("own"))]
+
+    def _links(self):
+        """A link that goes so isn't said to stay."""
+        from . import doccat
+        links = [x["doc_links"] for x in (self.stays, self.unread) if x.get("doc_links")]
+        to = {doccat.rec_hash(self.db, ref) for ref in self.linked()} if links else ()
+        for ids in links:
+            ids -= {i for i in ids if self.db.execute("SELECT rec_hash FROM doc_links WHERE id=?", (i,)).fetchone()[0] in to}
+
     def _named(self, t, column):
         """What the rows of t that stay name in column."""
         return [r[1] for r in self.db.execute(f"SELECT id, {column} FROM {t} WHERE profile_id=? AND {column} IS NOT NULL", (self.pid,))
@@ -489,10 +503,8 @@ def take_back(db, pid, iid, note):
     for i, other in plan.moved.items():
         _note(db, i, other)
     from . import doccat
-    for t, kind in LINKED.items():   # a link to what's gone, as when it's deleted by hand
-        for i, r in plan.gone.get(t, {}).items():
-            if t != "med_entries" or readable(lambda r=r: records._dec(r["body"]).get("own")):
-                doccat.drop_links(db, pid, ref={"type": kind, "id": i})
+    for ref in plan.linked():
+        doccat.drop_links(db, pid, ref=ref)
     if plan.gone or plan.back:
         labmap._settled(db, pid)   # the records as charted changed, and a review waiting plans its lab names again
     _drop_files(db, pid, files)
@@ -630,7 +642,14 @@ def _whole(db, pid):
 
 
 def medicines(db, pid):
-    return _whole(db, pid)[0]
+    """The profile's medications; of the records that can be read, where not all can be: what an undo doesn't take away is no
+    reason to leave what the person has set on one behind."""
+    try:
+        return _whole(db, pid)[0]
+    except BROKEN:
+        from . import phone_damage
+        with phone_damage.readable(db, pid) as (rest, _):
+            return _whole(rest, pid)[0]
 
 
 def named_since(db, pid, had):
