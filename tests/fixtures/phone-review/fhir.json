@@ -117,7 +117,13 @@
   }
  ],
  "later": null,
- "notes": [],
+ "notes": [
+  {
+   "open": true,
+   "said": "These files say their records are of “Robin Example”, born Jan 1, 1980. This profile has another name: “Rosalind Fictional”.",
+   "read": false
+  }
+ ],
  "asks": [],
  "button": "Add 10 records",
  "can_add": true,

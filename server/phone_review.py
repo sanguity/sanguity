@@ -33,7 +33,9 @@ What an export changes is told by the rows export.restore writes, in a transacti
 second reading of its rules, which could say something else than what's then saved. The file's records are stored in it as
 well, and all the app's pages built of them once: a file they can't be built of is refused there (phone_try.py).
 
-What changes a medication already here is said first, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
+Whose records the files say they hold, where they do, is the first of the notes and always open (_whose).
+
+What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
 schedule lines, and what the file's records make of it. Doses later than now are left out, and said to be.
 
 A result dated after today is said to be ("ahead"), after those that aren't, and "to" leaves it out. Days are the
@@ -44,7 +46,7 @@ from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
                jobs, keydocs, labmap, med_reminders, medications, phone, phone_meds, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
-from .importers import _payments, common, csv_labs
+from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
 LINE, NOTE = 120, 400   # a name's or an option's characters at most, a note's
@@ -188,6 +190,7 @@ _PARTS = [(re.compile(p), w) for p, w in (
     (r"outside the upload's folder", "outside the folder it came in"),
     (r"\b([Nn])o such upload\b", r"\1o such files"), (r"\bNothing was uploaded\b", "Nothing was added"), (r"can be uploaded\b", "can be added"),
     (r"\bThis upload (isn't|is|was)\b", lambda m: "These files " + {"isn't": "aren't", "is": "are", "was": "were"}[m[1]]),
+    (r"\bThis upload says its\b", "These files say their"), (r"\bThis upload holds\b", "These files hold"), (r"\bThis upload gives\b", "These files give"),
     (r"finish the upload again", "add the files again"),
     (r"\b(?:the|this|an) upload\b", "these files"), (r"(?<![\w./\\-])Upload(?![\w/\\-]|\.\w)", "Add"), (r"(?<![\w./\\-])upload(?![\w/\\-]|\.\w)", "add"),
     (r"until an admin checks it", "until it's checked"),
@@ -1307,6 +1310,7 @@ def _worded(db, pid, r, summary, job):
     asks = _kept(asks, summary.get("answers"))
     todo, again = _open(asks), first or any(_changed(asks, k) for k in ("pay", "sign", "columns"))
     out["asks"], unseen = _shown_asks(asks)
+    whose = _whose(job)
     if first:
         n = len([q for q in asks if q["ask"]["must"]])
         twice = _twice(asks)
@@ -1316,11 +1320,11 @@ def _worded(db, pid, r, summary, job):
                    else "One question first" if n == 1 else f"{n:,} questions first",
                    can_add=not (todo or twice or none), said=TWICE if twice else NONE_TO_CHOOSE[1] if none else None,
                    button=None if none else "Read the spreadsheet" if kind == "columns" else "Read the payments",
-                   notes=_capped(unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(job), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(job), _said_by_import(job, names)))
         return out, asks, True
     if again:   # (what's to be read by other answers isn't known yet)
         out.update(headline="Read again with your changes", button="Pick the columns" if _changed(asks, "columns") else "Read the payments", can_add=not todo,
-                   notes=_capped(unseen + _set_aside(job), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen + _set_aside(job), _said_by_import(job, names)))
         return out, asks, True
     fix, adds, meds = back.get("fix") or {}, back.get("adds") or {}, phone_.get("meds") or []
     changes = bool(fix.get("said") or meds)
@@ -1339,7 +1343,7 @@ def _worded(db, pid, r, summary, job):
     if fix.get("more"):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
-    out["notes"] = _capped([(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + _set_aside(job), _said_by_import(job, names))
+    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + _set_aside(job), _said_by_import(job, names))
     if phone_.get("cant"):
         return {**out, "said": line(plain(phone_["cant"]), 1000)}, asks, False
     if state == "review" and not job["new"]:
@@ -1460,6 +1464,24 @@ def _said_after(job):
 
 
 _LEFT_OUT = re.compile(r"\b(?:left out|skipped|(?:weren't|wasn't) read|dated after today)\b", re.I)   # import-jobs.js SAYS_LEFT_OUT, and a date to look at
+
+
+def in_quotes(people, called):
+    """(people, called) of _people.said's, each name there is in quotes."""
+    name = lambda n: quoted(n, _people.NAME_MAX) if n else ""   # noqa: E731
+    return [{**p, "name": name(p["name"])} for p in people], name(called)
+
+
+def _whose(job):
+    """[(open, words)]: whose records the files say they hold, where they say (_people.said), as the page has it over what's new;
+    always open, to be seen before adding. Several notes where it's long, so nothing of it is cut off."""
+    out = []
+    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in (job.get("people") or {}).get("text") or [])):
+        if out and len(out[-1]) + 1 + len(part) <= NOTE:
+            out[-1] += " " + part
+        elif part:
+            out.append(part)
+    return [(True, x) for x in out]
 
 
 def _said_by_import(job, names=()):

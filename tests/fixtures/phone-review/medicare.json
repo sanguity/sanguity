@@ -24,6 +24,11 @@
  "notes": [
   {
    "open": true,
+   "said": "These files say their records are of “Jordan Example (fictional)”, born Jan 1, 1950. This profile has another name: “Rosalind Fictional”.",
+   "read": false
+  },
+  {
+   "open": true,
    "said": "Skipped 1 claim the insurer marked cancelled or entered in error.",
    "read": true
   },
