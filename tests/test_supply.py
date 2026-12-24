@@ -1240,7 +1240,7 @@ class PageWords(unittest.TestCase):
         to an editor on pressing it."""
         waits, goes = self.e(waits=True, remind=True), self.e(remind=True)
         why = self.js(f"supplyRemindSays({json.dumps(waits)})")
-        self.assertIn("nothing is in the feed until", why)
+        self.assertIn("nothing is in the feed until a later fill or count, or until its schedule is set or turned on.", why, "true with none too")
         self.assertIsNone(self.BAD.search(why))
         pre = """var SAID = null, PROFILE = {id: 1}, ME = {calendar_feeds: 1}, WRITE = true, canEdit = () => WRITE, mrCurrent = () => true, keepDates = t => [t],
           zToday = () => "2026-12-11", uidNext = () => 1, requestAnimationFrame = () => 0, drawerSect = t => el("div", {text: t}), el = (tag, attrs, ...kids) => {
