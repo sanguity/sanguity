@@ -383,6 +383,21 @@ class Backups(unittest.TestCase):
         self.assertEqual((logged[0]["actor"], logged[0]["detail"]["name"]), ("ada", run["file"]), logged)
         self.assertEqual(os.listdir(FOLDER), [run["file"]], "nothing but the backup is left in the folder")
 
+    def test_2_a_run_is_done_only_with_its_line_in_the_log(self):
+        """Someone who sees a backup or a check is done finds it in the activity log: both are written at once."""
+        seen, real = [], backup_jobs.activity.log
+
+        def watching(db, action, *a, **k):   # what another connection sees of the run as its line is written
+            other = dbm.connect()
+            try:
+                seen.append((action, other.execute("SELECT state FROM backup_runs ORDER BY id DESC LIMIT 1").fetchone()[0]))
+            finally:
+                other.close()
+            return real(db, action, *a, **k)
+        with mock.patch.object(backup_jobs.activity, "log", watching):
+            self.assertTrue(self.check(self.backup_now()["file"])["ok"])
+        self.assertEqual([x for x in seen if x[0] in ("backup.create", "backup.check")], [("backup.create", "running"), ("backup.check", "running")])
+
     # ---------------------------------------------------------------- Check a backup
 
     def test_2_check_a_good_backup_without_touching_live_data(self):
