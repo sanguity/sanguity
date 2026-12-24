@@ -522,8 +522,8 @@ def _build(db, link, today, section):
                              "since": known["from"] if more else start, "until": stop, "status": _text(known.get("status"), 40)})]
             mine += [(s, {"name": _text(s.get("title") or "Medication", 200), "instructions": _text(s.get("dose")),
                           "since": s["from"], "until": s.get("until"), "status": _text(s.get("status"), 40)}) for s in more]
-            if sum(medications.runs(s, on) for s, _ in mine) > 1:
-                mine = [(s, {**r, "listed": medications.listed_on(s), "note": medications.SEVERAL} if medications.runs(s, on) else r) for s, r in mine]
+            if unsure := medications.unsure(m, sum(medications.runs(s, on) for s, _ in mine)):
+                mine = [(s, {**r, "listed": medications.listed_on(s), "note": unsure} if medications.runs(s, on) else r) for s, r in mine]
             mine.sort(key=lambda x: medications.listed_on(x[0]), reverse=True)
             meds.append([r for _, r in mine])
         out["medications"] = [r for g in sorted(meds, key=lambda g: (g[0]["name"].lower(), g[0]["since"])) for r in g]

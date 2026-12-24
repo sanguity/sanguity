@@ -357,7 +357,7 @@ class ShareLinks(unittest.TestCase):
                  -100, both((5, -120, -120), (1, -290, -290))),
                 ("one stopped since, on a day given", [(-300, 5, "Active", None), (-290, 1, "Stopped", -30)], -100,
                  [(*r[:4], "" if "1 mg" in r[0] else "Active", *r[5:]) for r in both((1, -290, -290), (5, -300, -300))]),
-                ("one stopped by then", [(-300, 5, "Active", None), (-290, 1, "Stopped", -150)], -100, one(5, -300)),
+                ("one stopped by then", [(-300, 5, "Active", None), (-290, 1, "Stopped", -150)], -100, [(*one(5, -300)[0][:5], D(-300), False)]),   # (its day, and medications.LATER)
                 ("one begun since", [(-300, 5, "Active", None), (-20, 1, "Active", None)], -100, one(5, -300)),
                 ("one begun on that day", [(-300, 5, "Active", None), (-100, 1, "Active", None)], -100, both((1, -100, -100), (5, -300, -300))),
                 ("one no longer listed since", [(-300, 5, "Active", None), (-290, 1, last(-30), None)], -100,

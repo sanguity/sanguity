@@ -228,7 +228,7 @@ def suggestions(db, pid, uid):
         add("contacts", contact_line(c), "about")
     for m in summary._medications(data, today):
         add("medications", m["name"] + (f": {m['instructions']}" if m["instructions"] else ""), "records",   # name: with its strength
-            **({"after": f" (listed {_date(fmt, m['listed'])})", "note": medications.SEVERAL} if m.get("listed") else {}))
+            **({"after": f" (listed {_date(fmt, m['listed'])})", "note": m["note"]} if m.get("listed") else {}))
     for line in condition_lines(data):
         add("conditions", line, "records")
     for line in _providers(data):

@@ -411,6 +411,14 @@ def beside(spans):
 # said wherever more than one strength of a medication is listed as current (www/js/medications.js MED_SEVERAL too)
 SEVERAL = "The records list more than one strength and don't say whether one replaced another."
 
+# and where the one listed as current is an earlier one than a strength since stopped ("later": the page's MED_LATER)
+LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other."
+
+
+def unsure(m, listed):
+    """What's said beside those of medication m listed as current (how many): SEVERAL, LATER, or None."""
+    return SEVERAL if listed > 1 else LATER if listed and m.get("later") else None
+
 
 def listed_on(s):
     """The day of the latest record a span is from."""
@@ -437,6 +445,7 @@ def _known(m, s, was=None):
                 x["twin"] = True
     m["stop"] = _stop(spans)
     m.pop("ended", None)
+    m.pop("later", None)
     m.update(_ended(spans))
 
 
@@ -465,7 +474,7 @@ def _stop(spans):
 
 
 def _ended(spans):
-    """{"ended": the day} where the latest listing stopped while the medication is current by an earlier one ("still"), so
+    """{"ended": the day, "later": true where that one is another strength (LATER)} where the latest listing stopped while the medication is current by an earlier one ("still"), so
     that it has no stop then, or a later one; else {}. A schedule set before it ended that day, and stays so until someone
     turns it on (med_reminders.ends): the records don't say which of the two it was for."""
     known = lead(spans) if spans else None
@@ -473,7 +482,10 @@ def _ended(spans):
     if not after or not after[-1]["stopped"]:
         return {}
     stop, day = _stop(spans), _over_on(after[-1])
-    return {"ended": day} if stop is None or stop > day else {}
+    if stop is not None and stop <= day:
+        return {}
+    said = [_strengths(s.get("said") or s["title"]) for s in (known, after[-1])]
+    return {"ended": day, **({"later": True} if apart(*said) else {})}
 
 
 def _end(s, day, reason="", given=True):

@@ -118,7 +118,7 @@ const SH_DRAW = {
     "No visits or stays in this period.", "visits and stays", "share-dated"),
   procedures: shList("procedures", ["Date", "Kind", "Title"], v => [shDay(v.t), SH_KIND[v.kind] || "", v.title], "None in this period.", "records"),
   // (more than one strength listed as current: the day each one's record is from, and a sentence saying so, the server's)
-  medications: list => (t => list.some(m => m.note) ? el("div", {}, t, el("p", {class: "muted", text: list.find(m => m.note).note})) : t)(
+  medications: list => (t => list.some(m => m.note) ? el("div", {}, t, el("p", {class: "muted", text: [...new Set(list.map(m => m.note).filter(Boolean))].join(" ")})) : t)(
     shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.strength ? ` ${m.strength}` : "") + (m.status ? ` (${m.status})` : "") + (m.listed ? ` (listed ${shDay(m.listed)})` : ""),
       m.instructions, shDay(m.since), m.until ? shDay(m.until) : "—"]), "No medications in this period.")),
   results: list => shResults(list),

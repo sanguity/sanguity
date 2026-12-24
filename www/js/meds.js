@@ -225,7 +225,7 @@ function openMedication(m) {
   drawer.dataset.med = m.key;   // (medShown)
   const find = medFind(m);
   body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find),
-    ...present(medBeside(m).length ? el("p", {class: "hint", text: MED_SEVERAL}) : null));
+    ...present(medBeside(m).length || medLater(m) ? el("p", {class: "hint", text: medLater(m) ? MED_LATER : MED_SEVERAL}) : null));
   // its key facts, as every record's (#406): those the finding doesn't say
   body.append(...present(drawerFacts([["Why it stopped", m.stop && medLead(m)?.reason || ""], ["RxNorm", (m.rxnorm || []).join(", ")]], "facts")));
   body.append(...medMineSection(m));   // your own entry, or your change beside the records', and Edit (medmine.js, #1092)
@@ -345,6 +345,8 @@ const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zTod
 /* said where more than one strength of a medication is listed as current (server/medications.SEVERAL), and the day of the
    latest record a listing is from */
 const MED_SEVERAL = "The records list more than one strength and don't say whether one replaced another.";
+const MED_LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other.";   // (LATER there)
+const medLater = m => !!m.later && mrCurrent(m) && !medBeside(m).length;
 const medSeen = s => s.seen || s.from;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
