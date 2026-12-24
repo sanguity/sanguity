@@ -53486,7 +53486,7 @@ def main():
                 out, dia, res = sum(f in ("H", "L") for f in flags), sum(f == "A" for f in flags), f"result{'' if n == 1 else 's'}"
                 if bare == n and not dia:
                     return f"{n} {res} from ", ", none with a reference range."
-                return (f"{out} of {n} {res} from " if out else "Nothing from ",
+                return (("The one result from " if n == 1 else f"{out} of {n} {res} from ") if out else "Nothing from ",   # (owner OK pending)
                         (f" {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range" if out else " is outside its reference range")
                         + (f"; {dia} {'is' if dia == 1 else 'are'} flagged on {'its' if dia == 1 else 'their'} report" if dia else "")
                         + (f"; {bare} of {n} {res} came with no reference range" if bare else "")   # (owner OK 2026-12-24)
@@ -54822,7 +54822,7 @@ def main():
             day1356 = js("d => fmtD(dayTs(d)).replace(/, \\d{4}$/, '')", past1356)
             check("#1356: a lab result dated after today is never the latest draw: the Overview's headline says the draw before it (its result "
                   "outside its range), and Key labs' Latest draw is that draw's day",
-                  got1356[0] == "1 of 1 results from the " + day1356.replace(" ", "\u00a0") + " draw is outside its reference range"
+                  got1356[0] == "The one result from the " + day1356.replace(" ", "\u00a0") + " draw is outside its reference range"   # (owner OK pending)
                   and got1356[1] == past1356 and f"Latest draw {day1356}" in got1356[2], [got1356, past1356, day1356])
             # …nor Key labs' tile value nor the featured trend's end ("within its reference range since" the future one)
             feat1356 = js("() => [document.querySelector('#ovKeyLabs [data-lab=\"LDL Cholesterol\"] .val')?.textContent || '', document.getElementById('ovFeatured')?.textContent || '']")
