@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from datetime import date
 
 from . import common
-from .common import comparator, number_text, range_edge, range_text, report_flag, series_name, value_number
+from .common import comparator, kept_flag, number_text, range_edge, range_text, series_name, value_number
 
 NAME = "ccda"
 LABEL = "C-CDA health summary (XML)"
@@ -70,7 +70,6 @@ NO_KNOWN = {"416098002": "No known drug allergies", "59037007": "No known drug a
 
 VITALS = common.VITALS   # vitals by LOINC: (series name, unit), every importer's (#1102)
 WEIGHT_LOINC = "29463-7"
-WEIGHT_UNITS = {"kg": 2.20462, "lb": 1.0, "[lb_av]": 1.0, "lbs": 1.0, "g": 0.00220462, "[oz_av]": 0.0625}
 
 # encounter types: HL7 ActCode codes and the display names portals use
 VISIT_TITLES = {"AMB": "Outpatient visit", "IMP": "Hospital admission", "ACUTE": "Hospital admission", "NONAC": "Hospital admission",
@@ -214,6 +213,8 @@ def load_bytes(rel, raw):
     except ET.ParseError as e:
         raise ValueError(f"{rel} is not well-formed XML ({e}). The file may be cut short or damaged; "
                          "try downloading it from the portal again.") from None
+    except LookupError:   # (as _ofx.read_xml: an encoding nothing here knows)
+        raise ValueError(f"{rel} can't be read: it says it's written in a text encoding Sanguity doesn't know.") from None
     if root.tag != H + "ClinicalDocument":
         raise ValueError(f"{rel} is XML but not an HL7 C-CDA ClinicalDocument.")
     return root
@@ -235,7 +236,7 @@ def header_org(raw):
             pass
         root = target.root
         return org_of(root) if root is not None and root.tag == H + "ClinicalDocument" else ""
-    except (ValueError, ET.ParseError):
+    except (ValueError, LookupError, ET.ParseError):
         return ""
 
 
@@ -359,6 +360,30 @@ class Doc:
                 yield sec
 
 
+def _rows(sec):
+    """The rows of a section's table, its heading's aside: how many it lists where it has no entries."""
+    return sum(1 for tr in sec.iterfind("h:text//h:tr".replace("h:", H)) if _f(tr, "h:td") is not None)
+
+
+def unread_sections(doc, read=SECTIONS):
+    """Counter {title: entries} of the document's sections of kinds other than `read` (SECTIONS' names): what its
+    importer leaves out, to be said (sections_said). One with text alone counts 0; one with nothing in it, or that says
+    it has no information, isn't listed, nor one with neither a title nor a name for its code."""
+    known, n = {id(s) for kind in read for s in doc.sections(kind)}, collections.Counter()
+    for sec in doc.root.iter(H + "section"):
+        entries, title = len(_all(sec, "h:entry")) or _rows(sec), _txt(_f(sec, "h:title")) or doc.name(_f(sec, "h:code"))
+        if id(sec) not in known and title and not sec.get("nullFlavor") and (entries or _txt(_f(sec, "h:text"))):
+            n[title[:60]] += entries
+    return n
+
+
+def sections_said(n):
+    """Those sections in words: "Notes, Procedures (2 entries)"."""
+    names = sorted(n)
+    said = [t + (f" ({n[t]} entr{'ies' if n[t] != 1 else 'y'})" if n[t] else "") for t in names[:20]]
+    return ", ".join(said) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+
+
 def _person(el):
     """A person's name from assignedPerson/name, or the name element itself."""
     n = _f(el, ".//h:assignedPerson/h:name")
@@ -370,6 +395,13 @@ def _person(el):
     return " ".join(p for p in parts if p) or _txt(n)
 
 
+def whose(root):
+    """Notes whose records a document says it holds (common.whose): its recordTarget's name and birth date."""
+    p = _f(root, "h:recordTarget/h:patientRole/h:patient")
+    born = _f(p, "h:birthTime") if p is not None else None
+    common.whose(_person(p) if p is not None else "", born.get("value") if born is not None else "")
+
+
 # ------------------------------------------------------------------ the importer
 
 class _Out:
@@ -377,13 +409,16 @@ class _Out:
         self.events, self.details, self.eid = [], {}, 0
         self.labs, self.panel_votes = {}, collections.defaultdict(collections.Counter)
         self.problems, self.weights, self.warnings = [], {}, []
-        self.seen_visits, self.seen_meds, self.seen_problems, self.seen_results = set(), set(), set(), set()
+        self.seen_visits, self.seen_meds, self.seen_problems, self.seen_results = set(), set(), set(), {}
         self.seen_immunizations, self.seen_family, self.family = set(), set(), []
-        self.keys = set()
+        self.shared, self.withdrawn = set(), []   # ids more than one entry has; entries withdrawn: _withdraw's
+        self.keys, self.odd_units = set(), set()   # (what was measured, its unit, when, its value) of those in a unit not known
+        self.left_out = 0   # results its lab never made, or took back: counted
 
     def unique(self, key, *fields):
         """`key`, or (when another record already holds it) a content hash; a numbered suffix only for identical content."""
         if key in self.keys:
+            self.shared.add(key)
             key = _hkey(*fields)
         base, n = key, 1
         while key in self.keys:
@@ -407,17 +442,18 @@ class _Out:
         self.events.append(e)
         return self.eid
 
-    def series(self, name, unit, loinc=None, code=None):
+    def series(self, name, unit, loinc=None, code=None, panel=""):
         """The series for a test; `code` is (code system OID, code) when the code isn't LOINC. Named canonically
         when lab-aliases.json knows the test (by LOINC code, then name: common.series_name, #1954), so labs from other
         sources line up."""
-        name = series_name(name, loinc)
+        said, name = common.specimen_said(name, panel), series_name(name, loinc, panel)
+        apart = said if common.specimen_base(name) else ""   # (in its key: a blood test's of the same code keeps its own)
         s = self.labs.get(name)
         if s is not None and unit and s["unit"] and s["unit"].replace(" ", "").lower() != unit.replace(" ", "").lower():
             name = f"{name} ({unit})"        # same test reported in another unit: its own series, never mixed
             s = self.labs.get(name)
         if s is None:
-            s = self.labs[name] = {"unit": unit or "", "pts": [], "txt": [], "loinc": loinc, "code": code}
+            s = self.labs[name] = {"unit": unit or "", "pts": [], "txt": [], "loinc": loinc, "code": code, "apart": apart}
         if loinc and not s["loinc"]:
             s["loinc"] = loinc
         if code and not s["code"]:
@@ -427,7 +463,7 @@ class _Out:
     @staticmethod
     def series_key(s):
         """"loinc:<code>", else "ccda:<code system>|<code>" (made unique across series in parse())."""
-        return f"loinc:{s['loinc']}" if s["loinc"] else f"ccda:{s['code'][0]}|{s['code'][1]}" if s["code"] else None
+        return f"loinc:{s['loinc']}" if s["loinc"] else f"ccda:{s['code'][0]}|{s['code'][1]}" + (f"|{s['apart']}" if s["apart"] else "") if s["code"] else None
 
 
 def _value(obs):
@@ -479,10 +515,10 @@ def _range(doc, obs):
 
 
 def _flag(obs, x, lo, hi, raw="", edge=""):
-    """The result's flag from its interpretation codes by the one rule (common.report_flag, #817): H or L as the lab
-    flagged it; "A" or "AA" (abnormal, no way) by the range, else kept "A"; unflagged, against the range ("<0.5"
+    """The result's flag from its interpretation codes by the one rule (common.kept_flag, #817): H or L as the lab
+    flagged it ("HH" or "LL" critically); "A" or "AA" (abnormal, no way) by the range, else kept so; unflagged, against the range ("<0.5"
     against a low of 0.5 is low, #752; 5 against "<5" high, #780)."""
-    return report_flag([ic.get("code") for ic in _all(obs, "h:interpretationCode")], x, lo, hi, comparator(raw), edge)
+    return kept_flag([ic.get("code") for ic in _all(obs, "h:interpretationCode")], x, lo, hi, comparator(raw), edge)
 
 
 def _told_apart(name, code):
@@ -501,6 +537,7 @@ def _told_apart(name, code):
 
 
 _PRINTED_NUMBER = re.compile(rf"(?:{common.BOUNDS})?\s*{common.NUMBER}")
+WITHDRAWN = {"aborted", "cancelled", "nullified"}   # an organizer's or a result's statusCode
 
 
 def _results(doc, out):
@@ -513,6 +550,9 @@ def _results(doc, out):
             t_org = _when(org)
             rows, abn, t_first = [], 0, None
             for obs in obs_list:
+                if WITHDRAWN & {str(st.get("code") or "").lower() for st in (_f(org, "h:statusCode"), _f(obs, "h:statusCode")) if st is not None}:
+                    out.left_out += 1   # never made, or taken back: left out, counted
+                    continue
                 code = _f(obs, "h:code")
                 name = doc.name(code) or "?"
                 loinc = code.get("code") if code is not None and code.get("codeSystem") == "2.16.840.1.113883.6.1" else None
@@ -531,14 +571,15 @@ def _results(doc, out):
                 if not t:
                     out.warnings.append(f"{doc.rel}: skipped result {name!r} with no date.")
                     continue
-                key = (t[:16], name, raw)
-                if key in out.seen_results:     # the same result in two documents of one upload
+                kept = out.seen_results.setdefault((t[:16], name, raw), [])
+                # the same result in two documents of one upload: never another test's of its name, by its code or unit
+                if any((not a or not b or a == b) and (not u or not unit or u == unit) for a, u in kept for b in [loinc or other]):
                     continue
-                out.seen_results.add(key)
+                kept.append((loinc or other, unit))
                 t_first = min(t_first or t, t)
                 abn += bool(flag)
                 rows.append([name, raw, unit, rng, flag])
-                sname, s = out.series(name, unit, loinc, other)
+                sname, s = out.series(name, unit, loinc, other, panel)
                 out.panel_votes[sname][panel] += 1
                 if x is not None:
                     s["pts"].append([t, _clean(x), _clean(lo), _clean(hi), flag, raw, doc.src]   # "A" too (#817)
@@ -578,7 +619,7 @@ def _results(doc, out):
 
 def vital_readings(doc):
     """Each reading in a document's Vital Signs sections, as a dict: "t", "x" (in the series' unit), and either
-    "weight": True (x in pounds) or "name", "unit", "loinc" and "raw" (the value as reported, with its unit).
+    "weight": True (x in pounds; None in a unit not known, "unit") or "name", "unit", "loinc" and "raw" (the value as reported, with its unit).
     Readings without a time or a number, and codes VITALS doesn't know, are left out. epic_mychart.py reads its
     visit records (C-CDA) with this too."""
     for sec in doc.sections("vitals"):
@@ -594,11 +635,12 @@ def vital_readings(doc):
             x, raw, unit = _value(obs)
             if not t or x is None:
                 continue
-            u = unit.strip().lower()
             if c == WEIGHT_LOINC:
-                f = WEIGHT_UNITS.get(u)
-                if f and 1 < x * f < 600:   # from 1 lb: a baby's weight too (#196)
-                    yield {"t": t, "x": round(x * f, 1), "weight": True}
+                lb = common.pounds(x, unit)
+                if lb is None:
+                    yield {"t": t, "x": None, "weight": True, "unit": unit, "raw": raw}
+                elif 1 < lb < 600:   # from 1 lb: a baby's weight too (#196)
+                    yield {"t": t, "x": round(lb, 1), "weight": True}
                 continue
             v = common.vital(c, x, unit)
             if v is None:
@@ -610,6 +652,9 @@ def vital_readings(doc):
 
 def _vitals(doc, out):
     for v in vital_readings(doc):
+        if v.get("weight") and v["x"] is None:
+            out.odd_units.add(("weight", v["unit"], v["t"], v["raw"]))
+            continue
         if v.get("weight"):
             out.weights.setdefault(v["t"][:16], [v["t"], v["x"], doc.src])
             continue
@@ -618,15 +663,41 @@ def _vitals(doc, out):
         out.panel_votes[sname]["Vitals"] += 1
 
 
+def _withdraw(out, kind, key, name, day, never=False):
+    """An entry its record withdraws (nullified, entered in error, or negated: never, said of its name whatever the
+    date), so left out: kept in out.withdrawn for a reader of several visits' records, whose older copy goes too."""
+    out.withdrawn.append((kind, key, " ".join((name or "").lower().split()), None if never else (day or "")[:10]))
+
+
+def _nullified(*els):
+    return any(_f(el, "h:statusCode") is not None and _f(el, "h:statusCode").get("code") == "nullified" for el in els)
+
+
+def _in_error(status):
+    return " ".join((status or "").replace("-", " ").lower().split()) == "entered in error"
+
+
+def med_name(doc, sa):
+    mat = _f(sa, "h:consumable/h:manufacturedProduct/h:manufacturedMaterial")
+    return doc.name(_f(mat, "h:code")) or _txt(_f(mat, "h:name"))
+
+
+def med_status(sa):
+    st = _f(sa, "h:statusCode")
+    return {"active": "Active", "completed": "Completed", "aborted": "Discontinued", "suspended": "On hold"}.get(st.get("code") if st is not None else "", "")
+
+
 def _meds(doc, out):
+    """Medications into out; the names of those left out, having no start date (undated_said)."""
     skipped = []   # (#1432) named in the note, so the review says which
     for sec in doc.sections("meds"):
         for sa in sec.iter(H + "substanceAdministration"):
-            if sa.get("negationInd") == "true":
+            if sa.get("negationInd") == "true" or _nullified(sa):
+                _withdraw(out, "med", _idkey(sa), med_name(doc, sa), _when(sa, "low"))
                 continue
             mat = _f(sa, "h:consumable/h:manufacturedProduct/h:manufacturedMaterial")
             code = _f(mat, "h:code")
-            name = doc.name(code) or _txt(_f(mat, "h:name"))
+            name = med_name(doc, sa)
             if not name or (code is not None and code.get("nullFlavor") and not name):
                 continue
             t, end = _when(sa, "low"), _when(sa, "high")
@@ -641,15 +712,11 @@ def _meds(doc, out):
                         break
             if instr and instr.lower().startswith(name.lower()):   # some portals start the sig with the drug name
                 instr = instr[len(name):].lstrip(" ,;:-") or instr
-            st = _f(sa, "h:statusCode")
-            status = {"active": "Active", "completed": "Completed", "aborted": "Discontinued", "suspended": "On hold",
-                      "nullified": "Entered in error"}.get(st.get("code") if st is not None else "", "")
-            if status == "Entered in error":
+            status = med_status(sa)
+            key = (t[:10], name.lower())   # with its instructions: insulin in the morning and at bedtime are two schedules
+            if (*key, instr.lower()) in out.seen_meds or not instr and key in out.seen_meds:
                 continue
-            key = (t[:10], name.lower())
-            if key in out.seen_meds:
-                continue
-            out.seen_meds.add(key)
+            out.seen_meds |= {key, (*key, instr.lower())}
             det = {"type": "med", "instructions": instr or None, "status": status or None, "src": doc.src}
             if end and end > t:
                 det["end"] = end
@@ -657,10 +724,16 @@ def _meds(doc, out):
                 det["rxnorm"] = code.get("code")
             out.add(t, "med", name, " · ".join(x for x in [instr, status] if x), det,
                     key=_idkey(sa) or _hkey(t, "med", det.get("rxnorm") or name, instr))
-    if skipped:   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
-        one = len(skipped) == 1
-        out.warnings.append(f"{doc.rel}: left out {', '.join(dict.fromkeys(skipped))}: {'it has' if one else 'they have'} no start date. "
-                            f"Add {'it' if one else 'them'} under Medications, with the date {'it was' if one else 'each was'} started, to keep {'it' if one else 'them'}.")
+    return skipped
+
+
+def undated_said(where, skipped, unread=False):   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
+    """The note of the medicines left out for having no start date (unread: one Sanguity can't read): each name once, the first 20."""
+    names = list(dict.fromkeys(skipped))
+    one = len(names) == 1
+    said = ", ".join(n if len(n) <= 150 else n[:149] + "…" for n in names[:20]) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+    return (f"{where}: left out {said}: {'it has' if one else 'they have'} no start date{' Sanguity can read' if unread else ''}. "
+            f"Add {'it' if one else 'them'} under Medications, with the date {'it was' if one else 'each was'} started, to keep {'it' if one else 'them'}.")
 
 
 def _problem_rows(doc, kind):
@@ -673,9 +746,10 @@ def _problem_rows(doc, kind):
 
 def _problems(doc, out):
     for obs, act in _problem_rows(doc, "problems"):
-        if obs.get("negationInd") == "true":        # "no known problems"
-            continue
         v = _f(obs, "h:value")
+        if obs.get("negationInd") == "true" or _nullified(obs, act):        # "no known problems", or withdrawn
+            _withdraw(out, "problem", _idkey(act), doc.name(v), _when(obs) or _when(act), obs.get("negationInd") == "true")
+            continue
         if v is None or (v.get("nullFlavor") and not doc.name(v)):
             continue
         name = doc.name(v) or v.get("code") or ""
@@ -691,6 +765,8 @@ def _problems(doc, out):
             status = PROBLEM_STATUS.get(st.get("code") if st is not None else "", None)
             if status == "Active" and _when(obs, "high"):          # an active concern with a resolved date
                 status = "Resolved"
+        if _in_error(status):
+            _withdraw(out, "problem", _idkey(act), name, _when(obs) or _when(act))
         p = {"name": name, "type": typ.capitalize() if typ.islower() else typ,
              "date": (_when(obs) or _when(act) or "")[:10] or None, "status": status, "src": doc.src}
         if v.get("code"):
@@ -711,10 +787,15 @@ def _has_template(el, root):
 def _allergies(doc, out):
     for obs, act in _problem_rows(doc, "allergies"):
         agent = _f(obs, "h:participant/h:participantRole/h:playingEntity/h:code")
+        name = doc.name(agent) or _txt(_f(obs, "h:participant/h:participantRole/h:playingEntity/h:name"))
+        if _nullified(obs, act):
+            _withdraw(out, "allergy", _idkey(act), name, _when(obs) or _when(act))
+            continue
         if obs.get("negationInd") == "true":
             # "no known allergies" (#1126): kept, as the FHIR importer keeps one, when it names no substance (one that
             # does says it isn't an allergy to that substance: neither an allergy nor "none known")
             if agent is not None and agent.get("code") and not agent.get("nullFlavor"):
+                _withdraw(out, "allergy", _idkey(act), name, None, True)
                 continue
             kind = _f(obs, "h:value")
             said = NO_KNOWN.get(kind.get("code") if kind is not None else "", "No known allergies")
@@ -724,7 +805,6 @@ def _allergies(doc, out):
                 p["key"] = out.unique(_idkey(act) or _hkey(p["date"], "allergy", said), p["date"], "allergy", said, said)
                 out.problems.append(p)
             continue
-        name = doc.name(agent) or _txt(_f(obs, "h:participant/h:participantRole/h:playingEntity/h:name"))
         if not name:
             continue
         inner = [r for r in obs.iter(H + "observation") if r is not obs and r.get("classCode", "OBS") == "OBS"]
@@ -754,6 +834,8 @@ def _immunizations(doc, out):
             st = _f(sa, "h:statusCode")
             if sa.get("negationInd") == "true" or sa.get("moodCode", "EVN") != "EVN" or \
                     (st is not None and st.get("code") in ("nullified", "cancelled", "aborted")):
+                if _nullified(sa) or sa.get("negationInd") == "true":
+                    _withdraw(out, "immunization", _idkey(sa), med_name(doc, sa), _when(sa))
                 continue
             t = _when(sa)
             prod = _f(sa, "h:consumable/h:manufacturedProduct")
@@ -795,6 +877,9 @@ def _family(doc, out):
         for org in _all(sec, "h:entry/h:organizer"):
             rs = _f(org, "h:subject/h:relatedSubject")
             rc = _f(rs, "h:code")
+            if _nullified(org):
+                _withdraw(out, "family", _idkey(org), "", None)
+                continue
             code = rc.get("code") or "" if rc is not None and rc.get("codeSystem") in (None, common.ROLE_OID) else ""
             person = _f(rs, "h:subject")
             dead = person.find(SDTC + "deceasedInd") if person is not None else None
@@ -879,7 +964,7 @@ def parse(files):
     if not picked:
         raise ValueError("No C-CDA document was found. Upload the XML health summary from your patient portal "
                          "(often called \"Download my record\" or a CCD).")
-    out, read, errors = _Out(), 0, []
+    out, read, errors, unread = _Out(), 0, [], collections.Counter()
 
     def docs():   # each parsed as it's reached and let go once it's been read (#1186: every tree was kept)
         nonlocal read
@@ -896,14 +981,17 @@ def parse(files):
             del doc
 
     for doc in docs():
+        whose(doc.root)
         had = (len(out.events), len(out.problems))
         _visits(doc, out)
         _results(doc, out)
         _vitals(doc, out)
-        _meds(doc, out)
+        if undated := _meds(doc, out):
+            out.warnings.append(undated_said(doc.rel, undated))
         _problems(doc, out)
         _allergies(doc, out)
         _immunizations(doc, out)
+        unread.update(unread_sections(doc))
         fam = len(out.family)
         _family(doc, out)
         # (#968) each record named by its own id says whose it is, where the document says it: its custodian (else its
@@ -916,6 +1004,11 @@ def parse(files):
     if not read:
         raise ValueError("None of the C-CDA documents could be read. " + " ".join(errors))
     out.warnings[:0] = errors
+    out.warnings += common.withdrawn_said(out.left_out)
+    if out.odd_units:
+        out.warnings.append(common.units_not_known(out.odd_units))
+    if unread:
+        out.warnings.append(f"Skipped sections Sanguity doesn't import yet: {sections_said(unread)}.")
     series = []
     for name, s in out.labs.items():
         pts = sorted(s["pts"], key=lambda p: p[0])

@@ -124,6 +124,23 @@ class Insurance(unittest.TestCase):
         self.assertEqual(self.files(), [], "its photos went with it")
         self.assertEqual(self.c["robin"].delete(self.url(f"/{iid}"), headers=H).status_code, 404)
 
+    def test_a_large_photo_is_taken_where_a_plan_s_json_isnt(self):
+        """A photo past what JSON may take reaches its own route, to be read for suggestions and as a side's; a plan sent
+        to the address photos are read at is answered as any that isn't there."""
+        from unittest import mock
+        from server import routes_insurance
+        big = PHOTO[:20] + b"".join(b"\xff\xfe" + struct.pack(">H", 60_002) + b"x" * 60_000 for _ in range(3)) + PHOTO[20:]
+        seen = []
+        # weakened: the text recognition, which not every machine has; what the route was sent is what is tested
+        with mock.patch.object(routes_insurance.ocr, "available", return_value=True), \
+                mock.patch.object(routes_insurance, "_read", lambda db, s, pid, data, ip: seen.append(data) or {"state": "read", "found": {}}):
+            r = self.c["robin"].post(self.url("/read"), content=big, headers={**H, "Content-Type": "application/octet-stream"})
+        self.assertEqual((r.status_code, seen == [big]), (200, True), r.text)
+        iid = self.add()["id"]
+        self.photo(iid, data=big)
+        self.assertEqual(self.c["robin"].put(self.url(f"/{iid}"), json={"name": "Fictional Vision", "was": self.rev(iid)}, headers=H).status_code, 200)
+        self.assertEqual(self.c["robin"].put(self.url("/read"), json={"name": "Fictional Vision"}, headers=H).status_code, 422)
+
     def test_a_save_from_an_older_page_is_refused(self):   # #1563
         """A plan is listed with its version (rev); a change sent with the one its page read (was) is refused (409, in a
         sentence) once someone has saved it since, as is one sent with none, and changes nothing; with the one it has
@@ -504,6 +521,23 @@ class Insurance(unittest.TestCase):
                              "card")
         finally:
             db.close()
+
+
+class Dial(unittest.TestCase):
+    def test_a_number_with_letters_or_an_extension_dials_right(self):
+        """The link a card's phone number is, on the Insurance page and at the desk: letters as their keys, an extension
+        after a pause, words and a second number left out."""
+        from tests.pagejs import page_js
+        want = {"1-800-555-0137": "18005550137", "(800) 555-0100": "8005550100", "+1 800 555 0100": "+18005550100", "1-800-MEDICARE": "180063342273",
+                "(800) 555-0100 x12": "8005550100,12", "800-555-0100 ext. 12": "8005550100,12", "800-555-0100x12": "8005550100,12",
+                "800-555-0100 Extension 4": "8005550100,4", "1-800-555-CARE": "18005552273", "555-0100 (TTY 711)": "5550100", "800-555-0100 TTY 711": "8005550100",
+                "Toll free 800-555-0100": "8005550100", "1-800-MEDICARE (1-800-633-4227)": "180063342273", "800-555-0100 / 800-555-0199": "8005550100",
+                "800-555-0100,,3#": "8005550100,,3#", "711": "711", "": ""}
+        got = page_js(f"{json.dumps(list(want))}.map(telHref)", ["util-app.js"], "document.querySelector = () => null; var el = () => ({});")
+        self.assertEqual(dict(zip(want, got)), {k: "tel:" + v for k, v in want.items()})
+        for f in ("insurance.js", "ins-desk.js"):
+            with open(os.path.join(ROOT, "www", "js", f), encoding="utf-8") as fh:
+                self.assertIn("href: telHref(ph.number)", fh.read(), f)
 
 
 if __name__ == "__main__":

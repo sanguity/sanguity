@@ -288,6 +288,21 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   it's listed. An allergy recorded as resolved, inactive or refuted, which the Overview leaves out, is said to be on
   file, with its status. "Vaccine" finds immunizations, and "log out" finds Log out.
 - Password: a count toward the shortest password allowed as a new one is typed.
+- Import: the review says whose records a file holds, by the name and birth date in it, and says so when they aren't
+  this profile's or there is more than one person or name. It stops nothing, and isn't kept after the review.
+- Import: the review names records already here that a file marks as entered in error, cancelled or withdrawn. It
+  leaves them as they are.
+- Type records in: a payment may be a refund.
+- Documents: Undo after Mark filed and after a change to several documents at once (Kind, From, tags): each goes back
+  to what it was, in the Inbox if it waited there. One changed since is left as it is, and the message says so. Select
+  all shown chooses every document in the list at once.
+- The search box finds a document by its note, its From and its tags.
+- Household is in the sidebar's Manage and under More on a phone, for an account on two or more profiles.
+- Help answers "How do I share this with my doctor?" and "How do I add someone in my family?".
+- Waiting for you asks about a payment that may have paid part of a claim ($100 to the provider of a $250 share): "Yes, part of it" links it, so only what's left stays not yet paid; "Not this claim" is kept, isn't asked again, and can be taken back under Your answers; "It paid no claim" settles it for every claim at once. Costs counts both until you say.
+- Upload files: the review of a Sanguity export says which of its corrections change records you have, before you
+  save: "hides “Office visit”, Mar 4, 2025", changes to medications first, then unit choices, the first five by name
+  and how many more (#589).
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -421,6 +436,46 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - The getting-started guide's last step is shorter: how a medication's supply is counted opens when it's wanted.
 - Documents: search finds words in any order, some in a document's title, tags, From or notes and some in its text.
 - Document rules and the Documents search match words with or without their accents ("resume" finds "résumé").
+- Overview: the newest readings taken at home are said when they're newer than the latest draw, and today's doses come
+  first on tablets and small windows too.
+- Overview, Labs and share links say how many results came with no reference range, and when a result given as a bound
+  may be in or out of its range. Key labs and Labs' Latest head the range column "Place in its range".
+- A lab day's drawer offers "Fix a result's date…" once, not beside every result.
+- Costs, Payments and bills: the headline says what you paid and what isn't yet paid apart, and what bills ask beyond
+  their claims' shares is said beside it. Denied includes claims the insurer rejected or didn't cover.
+- Waiting for you asks about a claim that came both in an insurer's own file and in a spreadsheet, so it can be merged
+  and counted once.
+- Urine, spinal fluid and other results that aren't blood have charts of their own ("Glucose (urine)") when a file has
+  no codes but its specimen, or a panel of nothing else, says so. Urine results added before stay on the chart they
+  are on; new ones start the new chart.
+- A PDF holding two lab reports can be added, each result with its own specimen number, doctor and date, and one
+  marked Preliminary, Partial, Corrected or Amended says so on its results.
+- Urinalysis counts such as "10-20 /HPF" are read from Quest and Labcorp PDFs.
+- A scanned lab report added under Upload files says how to have it read: add it as a document, then Read lab results
+  from this….
+- Deleting a profile now asks you to confirm it's you (password, a code or a passkey), after its name is typed.
+- `server.manage import` asks before it replaces a profile's records or its own settings (`--yes` in a script).
+- The README is shorter: signing in with OIDC, connecting a phone and off-site copies each have a page in `docs/`,
+  linked from their old places.
+- Timeline: "Chart activity" is now "Calls and chart notes". The Overview and Search say "Conditions", as the visit
+  summary does. Settings and document tags use American spelling throughout.
+- Settings, Sources and messages write a place one way, with arrows and its part: Settings → You → Display. Password
+  lengths, the fresh check, the cookie and wrong tries are under Advanced in the sign-in rules; searching for one
+  opens it.
+- Documents says its name once at the top. The Overview's periods run in the same order as the other pages'.
+- Disabling another admin's account asks you to confirm it's you, as making or removing an admin does.
+- A document's Details: a field someone else changed meanwhile is shown before yours is saved over it.
+- The sign-in page gives the whole command that resets a forgotten password, to run in Sanguity's folder, with a link to how other kinds of install run it.
+- The recovery sheet says where to get Sanguity, and not to create an account before recovering.
+- Share link: medications and lab results come before visits, and the claims are folded until you open them; a print has them all.
+- New share link: the name they'll see starts as "Patient". The profile's own name is shown when you type it in or leave the field empty. Links already made stay as they are.
+- Sources: "Documents" is now "Add documents".
+- Lab spreadsheets: the review names, in one line shown open, the columns that weren't read.
+- Costs, a claim's details, Type records in and share links say "Paid by insurance" for what insurance paid.
+- The README is shorter: the server's settings and public demo mode each have a page in `docs/`, linked from their old places.
+- Key labs say a change as every other page does: "↑ 0.8", "↓ 0.4" or "no change", no longer "+0.8" or "±0".
+- A share link's lab results head the range column "Place in its range", as Labs and the Overview do.
+- PDF of this day's results lists its spans in the order of the other pages' periods: Everything, 5 years, 2 years, 1 year, 6 months.
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -795,6 +850,295 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   the results are where a patient's column has more than one value.
 - C-CDA documents: a result such as "1,250", kept as text because its comma could be either kind, is named in the
   import's notes.
+- A newer result given in words is a test's latest on the Overview, Labs' Latest and share links. An older number is
+  no longer called its latest; where that number was flagged it is still said, with its value, flag and date.
+- The Overview's and Labs' headline counts every result of the days it names, and of two results of one test at the
+  same time the flagged one is read.
+- A result a spreadsheet or PDF report calls critically high or low says so beside its flag.
+- A lab day's drawer shows a result given in words with its own words and flag, where the same test also has a number
+  that day. A result flagged inside its range is read out as flagged on its report, and one result is no longer said
+  to have "stayed" in range. With one lab on file, Labs' Chart shows it.
+- Opening a tile or Open Costs on the Overview no longer changes the period on the other tabs, and the Weight tile's
+  line starts where its number's comparison does.
+- Import: lab results and reports their source marks as cancelled, withdrawn or entered in error are left out, and the
+  notes say how many.
+- Import: an older export no longer puts back a lab value a newer one corrected, where the files say when each was
+  changed or made. The review names each result it updates, old value and new, with a box to leave it as it is, and
+  says where nothing tells which is newer.
+- Import: where a FHIR result has several reference ranges, the one for the person's sex and age is used; where that
+  can't be told, none is, and the report's row says them all.
+- Import: a result or problem that is in one FHIR upload twice, as first sent and as corrected, is read once, the
+  newer. Two hospitals' records with the same number are both kept.
+- Import: a lab's note on a FHIR result is among its comments, and a dose given only in parts is said in words ("2.5
+  mg, by mouth, once a day"); the notes say when one couldn't be read. A panel's heading isn't counted as a result,
+  and a result with no value starts no trend.
+- Fix the date: a result moved to another day by hand stays there when its source corrects its value, and when that
+  import is undone.
+- Possibly the same result: one evening draw that a source writes in local time and another in UTC, a day later, is
+  offered.
+- Undo an import: the question says how many of its allergies, results, problems and other records a later import's
+  file had too, and that importing that file again brings them back.
+- Blood counts in cells/µL and in thousands (K/µL), or in units whose spelling Sanguity doesn't know, are no longer
+  offered as the same unit.
+- When an original and a corrected lab PDF are added together, the corrected value is kept, and the review says what
+  it replaced. It also names the pages on which no results table was read.
+- A test name printed on two lines in a lab PDF ("NON HDL" over "CHOLESTEROL") is no longer charted as the test its
+  second line names: both lines are named as left out. "NOT REPORTED", "DUPLICATE" and "SPECIMEN HEMOLYZED" are no
+  longer kept as results.
+- Claims and payments spreadsheets: the review names the columns it didn't read, and payments marked declined, failed
+  or cancelled are left out.
+- Costs: a claim that several files of one upload give is counted once, as the insurer's latest word has it, whatever
+  the files are called, and one voided and sent again under its own number counts. A claim voided after it was saved
+  is updated when a later file says so. Estimates and prior authorizations in an insurer's file aren't counted as
+  claims, and a claim the insurer reversed or voided no longer stays as not yet paid.
+- Costs: a share paid in instalments that add up to it, or by the amount of its bill, is counted once; two pharmacies
+  are no longer taken for one another; a share's HSA or FSA tag stays once its payment arrives.
+- Costs: a bill's Its claim offers the claims around the date you type and keeps the one you chose, what a plan year
+  leaves of a calendar year is named by its own days, and a plan year someone else changed is no longer saved over.
+- Payments spreadsheet: contributions and deposits into an HSA are left out, also where only the category or memo
+  names them, and no longer turn the payments into refunds; a deposit that was paid back is a refund.
+- Type records in: a second copay of the same day saved on purpose counts.
+- Appeals: one with no notice date says which date to add to see its file-by date.
+- Insurance card: phone numbers with letters or an extension dial the right number.
+- Emergency card and visit summary: where records of one allergy disagree, the worst severity and criticality is shown
+  with the source that gives it, and what the others say beside it, one that calls it resolved among them. A severity
+  that can't be ranked is said to be so.
+- Two strengths of one medication that the records list as active are both current: on the visit summary, the
+  emergency card's suggestions, share links and Medications. Each has its own name and the day it was listed, a
+  sentence says that the records don't say whether one replaced another, and the medication is counted once. One
+  prescription listed by two sources, or one strength written two ways, is listed once.
+- A strength no longer on your newest visit's list doesn't end, rename or re-date one that still is, and isn't said to
+  be stopped.
+- A schedule that ended when the records stopped a later strength stays ended, with its reminders, until someone
+  presses Turn on; the days between aren't counted as missed.
+- A medication with a stop day still to come (a course of antibiotics, a planned stop) stays current until that day
+  everywhere, unless it's on hold: Medications, its schedule, Supply, Household and the FHIR export. A planned stop
+  can be moved sooner with Stopped taking.
+- A medication you set to On hold or Completed no longer reminds you or shows in the calendar feed, also with a stop day
+  still to come.
+- Today and Household list a dose wherever its reminder goes out: for a medication your source no longer lists while
+  the schedule you set goes on, and on the day a medication stops. Pressing Stopped taking ends both that day, and the
+  calendar's entries for the times still to come.
+- A medication your records have as stopped, completed or on hold no longer reminds you until an end date still to
+  come, and one source's older list no longer keeps one going that another source says has ended.
+- Stopped taking counts from the moment you press it, for a schedule in another time zone too, and a later record that
+  only says stopped or on hold doesn't bring that day's dose back.
+- A medication's schedule edited counts from the day of the change, or from the next day when that day's dose is
+  already logged: the days before keep the schedule they had, and so does the supply count. One that was As needed and
+  is given times counts them from that day, and the days before stay As needed.
+- No "a dose is due" notification for a dose already logged, typed in or from the phone. One logged with no time of
+  the schedule counts for a time still to come only within the half hour before it; when it may be another dose, the
+  notification is sent.
+- A dose the phone sent is matched to the medication taken that day and of the strength it names, one you typed in
+  yourself or one your source no longer lists too, on Today, Household, Supply, the visit summary and in
+  notifications.
+- Correcting a logged dose that someone else corrected meanwhile is refused and says so, with Load it again. Today and
+  Household read the doses again every two minutes while open, and logging a dose the phone has sent since is refused
+  once, saying so.
+- Household shows each dose's buttons once, says which medications are running low, and has Undo on a logged dose and
+  on a follow-up marked done.
+- For someone who can only view, the Overview shows a logged dose on its own row. Doses say which time zone a time is
+  in when it isn't yours.
+- Reference ranges on the visit summary, share links, What's new and visit prep are printed with the digits they have
+  ("1.005–1.03", not "1–1.03"), and a very small change is no longer "+0".
+- Visit summary: with nothing out of range, it says how many results came with no reference range. It and the lab
+  day's PDF say which lines the PDF's fonts can't print, such as a name in Arabic, as the emergency card does.
+- A record of no known food, drug or environmental allergies is said as that on the emergency card and visit summary,
+  and isn't counted as an allergy on the Overview; each kind has its own line and sources.
+- Emergency card: a high criticality is said with the allergy it's recorded for. The suggested blood type says when
+  another result gives a different one, and neither it nor the weight comes from a day still to come.
+- Share links: a medication that's no longer listed says the day it last was.
+- Apple Health: a medicine stopped or a condition resolved since your last export is offered as a change when you add
+  the newer one. An older export never puts it back, and where Sanguity can't tell which is newer, nothing changes.
+- MyChart exports: medicines, problems, allergies, vaccines and family history in the visit records come in, each
+  once, as the newest visit that has it says. Two health systems' entries are never taken for one, and a visit's file
+  added by itself gives the same records as the export it's from.
+- MyChart exports: a medicine on an earlier visit's list but not on the newest one in the same export isn't counted as
+  current. Its record says when it was last listed, and the import's notes name it and say what to do if it's still
+  taken. Where the records don't make it certain, it stays current; listed again in a newer export, it's current
+  again.
+- CareSpace exports: allergies, vaccines and family history come in where the health summary has them as entries.
+- MyChart, CareSpace and C-CDA files: the notes name each section that isn't read, with how many entries it has.
+  Entries the records withdraw or mark as entered in error are left out.
+- C-CDA documents: a medicine with two schedules from the same day (insulin in the morning and at bedtime) keeps both,
+  and two tests of one name with the same value at the same time (glucose in blood and in urine) are both kept. The
+  same lab value measured twice in one day is two results, from CareSpace and MyChart exports too.
+- Weights and temperatures are read by their unit: a CareSpace temperature in Celsius is no longer charted as
+  Fahrenheit, nor a weight in "kgs" or ounces as pounds. A weight in a unit Sanguity doesn't know is left out, and the
+  notes say so.
+- Fix date on a lab draw or a report moves its results too: Labs, the visit summary, share links, visit prep and the
+  lab day's PDF say the date the Timeline does. Dates you fixed before this update move their results as well. A draw
+  already on that day stays as it is, a report you dated on its own stays there, hiding or showing a draw or report
+  never changes a date, and Undo puts everything back.
+- Putting one lab result on another day no longer moves the other results of its report or draw, and a draw no longer
+  stays on the Timeline with nothing in it.
+- Merge with… no longer hides a document without saying so: it's refused when one of the two documents couldn't be
+  shown, unless they're the same file. Records merged before stay merged; each says that its other document isn't
+  shown, and Undo brings it back.
+- Hiding a lab draw leaves a report you'd moved to another day on the Timeline. Draws hidden before this version keep
+  hidden what they hid.
+- Visit prep says so when a result's fixed date was changed since it was added, rather than that it's no longer in the
+  records.
+- A visit you typed in stays a visit, whatever its title ("Results review", "Lab follow-up"), and one moved back to
+  Visit no longer says it wasn't one.
+- Two brothers with no name in the records stay two in Family history and the visit summary when anything tells them
+  apart, and the newest record says whether a relative is living.
+- A share link that ends on a date shows each medication as it was that day (name, dose, strength, status), in the
+  medication log too, and no later stop, hospital stay's end or target. Its page says the day the medications are as
+  on. A change you typed in since is still shown, and the form and the link's page say so.
+- A share link shows a one-day visit's date once, instead of "Feb 14, 2026 – Feb 14, 2026".
+- A change to a profile's settings asks for the editor's role again at the moment it's saved, as every other change
+  does, and a create sent twice is answered with the first's reply only while the person still has the access it was
+  made with.
+- An uploaded file with a value of the wrong kind (a list where text belongs) is refused at the review, naming the
+  field, and a file saved earlier with such a value no longer stops the profile's pages from loading.
+- Invisible control and direction characters are left out of a new account's username, as they are of a profile's
+  name; the name as it was typed still signs in. Accounts there already keep theirs.
+- An allergy's reaction saved as one text is shown on the Overview and the emergency card.
+- The records page says when your settings, watch data or cycle tracking couldn't be loaded, with Try again. Without
+  your settings, results your reports flag are still said to be out of range, and that there may be more.
+- The records page says it's loading, and opens without waiting more than 2 seconds for what's new or the
+  explanations.
+- Records kept on a device open while the server is off or restarting behind a proxy, and stay open until it's back;
+  they go as soon as the server says the sign-in has ended.
+- Household, Settings, the profile's page, Sources, Getting started and Help say when Sanguity can't be reached,
+  instead of staying blank.
+- When your sign-in has ended, saving says so on every page, with a link to sign in again in a new tab, and with no
+  connection it says so in plain words. What you typed stays, and Save works again after.
+- When someone signs in, a page left open first makes sure it's still you before it saves or is shown again. If
+  someone else has signed in, the page closes with what was typed.
+- A page left open while Sanguity was updated offers to load again.
+- What's new and an import's card link readings taken at home to Body and activity, where they are. Data from an
+  iPhone is no longer said to come from Health Connect.
+- Body and activity no longer prints "null" above the workouts when no workout rule is set.
+- Signing out also takes the names of labs you switched to a table out of the browser.
+- An address ending in a stray % opens its page.
+- A restore cut off part-way (a power cut, a kill) is noticed: Sanguity doesn't start on what is left, says where your
+  data is, and running the restore again, or `restore --put-back`, brings it back. That folder is never deleted
+  meanwhile.
+- Backups and off-site copies go on after the server's clock was ahead for a while: ones dated in the future don't
+  count as the newest, and Backups says so.
+- A full disk, or a save that waited too long for another, is said in words instead of "Internal Server Error".
+- Backups says which folder it couldn't read when a backup fails on that, and how many files a backup lacks because
+  they're gone from the data folder. An export's README.txt counts them too.
+- Check a backup shows the backup's own time, the same as the list, and why it has no phone and watch data. A backup
+  with a damaged manifest, or a database that isn't the version it says, is refused in words before anything changes.
+- The watch receiver, stopped while it puts a restored backup's data back, goes on at its next start.
+- Several starts or commands at once on an older version's database no longer stop on an error.
+- The command line says in words what is in its way: no room, a missing path, a number that isn't one, an unreadable
+  key file. Off-site recovery says when the key envelope is damaged, instead of that the words are wrong.
+- Labs' charts, share links and the visit summary's charts say a lab's reference range also when every result is past
+  its limit and the range itself is off the chart's scale.
+- Labs, Compare: the line under the heading says in words where in its range each lab's latest result is ("in the
+  lower third (20%)", "above it (117%)"), and the band keeps its name in larger text.
+- Labs, Latest: the columns' names stand over their columns; on a phone, a line says what the two pictures under each
+  lab are. Two results of a lab no longer draw a lone dot in place of a trend.
+- Screen readers: Labs' headings have each lab's name alone, without its Rename button, the Timeline has a heading for
+  each month, and a question such as Discard your changes? no longer has the error before it inside it.
+- The Overview's steps calendar says each color's steps beside it.
+- A problem or allergy whose record says "entered-in-error", with hyphens, is left out of the Overview and Search
+  records, as one spelled with spaces is.
+- What a test measures: valproic acid, tacrolimus, cyclosporine, beta-hCG and hs-CRP say their main use, and fasting
+  glucose says water is allowed.
+- A medication's drawer lists its newest pharmacy fill first, each date once, under its schedule and supply. An ⓘ
+  beside Current says what the bars, triangles and lines in the 6 months strips are, and days left that are counted
+  from a fill's quantity say they're by the schedule and the doses logged.
+- Add a medication says that Started is filled in with today's date.
+- Forms: a choice to tick (It has stopped, As needed, Extension used) shows an empty box before it's ticked.
+- On a phone, a tap no longer leaves a tooltip over what it opened, and Search no longer shows the switch for the "/"
+  key.
+- A profile with no records no longer offers a period over its empty tabs.
+- Undoing an import says first that a records request linked to it stays marked received.
+- Read lab results from this…: on a server without text recognition, a scanned PDF says that's why it can't be read,
+  not that no words were found.
+- FHIR export: a record of no known allergies (or no known drug, food or environmental ones) goes out with the code
+  that says so, unless the records or the emergency card name an allergy. Each document's file is named by its date
+  and title with its extension, so it opens.
+- Visit summary: Add a question, Add a note and Add from since the last visit no longer touch each other, and the
+  preview heads the count of a lab's results "How many since".
+- Share link: a very long test name wraps in Lab results instead of running past the table, or over the result on a
+  phone.
+- A document filed without choosing a Kind can get one from a document rule. Those filed before this update keep
+  Other. Undo of a document rule works also when the rule's tag was deleted in the meantime.
+- Two visits merged: when the first names no clinician or clinic, the second's show under its title. A share link
+  shows them only when the second visit's own day is in the link's dates.
+- Cycle tracking: a day marked "none" in one app keeps the flow another recorded, of two apps' flows the heaviest is
+  the day's, and a period two apps logged with different dates is shown once, with each app's own dates.
+- Body and activity: a sleep stage the watch didn't send is no longer said as 0 minutes, average steps a day leave out
+  today, and a reading typed in says how to put it right.
+- Names in Arabic, Hebrew and other right-to-left scripts read in their own direction. The day and month in a date's
+  badge (Up next, Latest imports, Medications, shared visits) follow your date format.
+- A claim's details show its day without a time, and explain "Denied" and "Provider denied" each as itself. Workout
+  rules say "Match a pattern".
+- Search finds "what I owe", "undo upload", "caregiver", "family access", "how I feel", "next appointment", "upcoming"
+  and "download my records".
+- Type records in: after a home reading is saved, its form is ready for the next one.
+- Costs: importing again a file whose amounts were read wrong (1.250 as 1.25) corrects the claims and payments saved
+  from it, none added twice. The review lists each; nothing else about them changes.
+- Costs: the review of a claims or payments file says when amounts are in another currency, as Costs converts none.
+  "1.250" in a file with decimal commas is read as 1,250, and an amount an insurer's file writes as text ("$1,250.00")
+  is read; one that can't be is said.
+- OFX, QFX and QIF files: the review says when most of the chosen payments read as refunds, as some cards write
+  charges as plus amounts.
+- Loading an export leaves out a plan year that overlaps one the profile has, and says so.
+- Costs: a limit with cents to go is no longer said as reached, refunds above what you paid are said in the headline,
+  and one claim reads "1 claim". Add a bill's file has the same button as other forms.
+- Appeals and disputes: Undo of a removed appeal links the next level to it again; a date past your own days says so;
+  a letter draft for an external review, a hearing or a court says "the decision"; an approved dispute says its bill
+  still counts as typed in; disputes of removed bills show their amount and reference.
+- Getting started: Type records in, offered after a refused file, keeps the way back to the guide, and the Backups
+  step reminds you to copy the key if you haven't.
+- Sources → Waiting for you: where two payments came from reads as one sentence, "Both from a payments file you
+  uploaded" when it's the same for both.
+- The profile's page: the line over Emergency card, Export everything and Activity says who can see or use that page.
+  Deleting a profile says when the page now shows another of yours.
+- Household: a long profile name wraps instead of widening the page, and the arrow beside it keeps its shape with
+  large text.
+- Targets of your own: a measure with no target shows Add a target instead of its empty fields.
+- Settings → Install → About no longer says a new server's settings were taken in by 0.2.0, and says the sign-in
+  provider's secret and the notification token are set in Settings, or kept with the deployment.
+- The released image carries Leptonica's license beside Tesseract's and Sanguity's own, in `/app/licenses`.
+- Costs: a payment you link by hand to a claim for part of your share leaves the rest counted as not yet paid ($100 paid, $150 left), on the claim, in the year's figures and in the HSA and FSA totals; before, the whole share was taken as paid. Several linked payments add up, a claim whose bill asks less is paid once they reach the bill, and another payment that is exactly what's left settles it. A bill for only the balance doesn't hide what's still owed, and a refund you link is taken off what was paid.
+- Costs: a payment linked to a claim keeps its link when it turns out to be a copy of one already here.
+- A document you added on Documents no longer says "From the import", nor do results typed in from a document or a bill you typed.
+- Type records in: "Saved 1 result" is said once; the notice beside it names what was added.
+- The visit summary says a range of your own is set under Labs and ranges, not Settings; Medications' link to the time zone says Settings → You → Display.
+- A share link's empty section says there's nothing in this period, not "in this range".
+- "Colored" is spelled one way in the words about ranges.
+- A document's note, title, From or Kept at with spaces or line breaks at its start is saved like any other, not refused as someone else's change.
+- A document filed with no Kind chosen can still get one from a document rule.
+- Body temperature says °C is chosen under Settings → You → Display → Units, and Costs says "1 of 15 claims doesn't say".
+- Wallet card: when it can't hold everything, care team, insurance and key documents give way first, then the longest of the rest; critical alerts and allergies last. Each section says how many lines are on the full-page card only, and a one-line section such as the blood type isn't given up where that frees no room.
+- A schedule set before the records stopped a later strength ends on the day of the record that says so, not at an end date still to come, on Today, in Household, reminders and the calendar.
+- A schedule someone set, changed or turned on goes on past a stop or a planned end the records gave then, and ends when any strength taken then stops since, or a later record says one stopped, also with three strengths or more.
+- Supply: Remind me gives no "running low" for a fill or count from before a strength was stopped, unless the fill was of a strength still current, until a later fill or count, or until the schedule is set or turned on. It waits too where the records say the strength stopped and not when. The page says which.
+- Where a strength is listed as current and a later one was stopped, Medications, the visit summary, the emergency card's suggestions and share links give the day it was listed and say that the records don't tell whether one replaced the other.
+- CareSpace, FHIR and Apple Health records: a medication left out for having no date is named in the import's notes, with what to do. These notes, C-CDA's and MyChart's too, name the first 20 and say how many more; CareSpace's, FHIR's and Apple Health records' say when there is a date that Sanguity can't read.
+- A result a FHIR, C-CDA or CareSpace file calls critical, or a spreadsheet or PDF report marks "Critical", "AA" or "Panic", says "critical on its report" beside its flag, and the FHIR export says so too. Importing a file again asks nothing about results already here; for a file imported before, undo that import first, then import it again.
+- Hemoglobin from a urinalysis, or a stool or fluid test, has a chart of its own ("Hemoglobin (urine)"), as glucose and blood cells do. Results added before stay on the chart they are on.
+- A lab's panel: "Inside own range" no longer counts a result given only as above or below a number that may be in or out of its range, and says how many there are; "Latest inside its range" says "None for certain" where only such results could be.
+- A draw with one result, outside its range, is "The one result from the … draw", not "1 of 1 results".
+- Labs, Compare: the table, readouts and chart say "over 100%" or "under 0%" for a result just past its limit, not 100% or 0%, as the line above them does.
+- Importing a file again adds no second copy of a urine, stool or fluid result added before those had charts of their own, also once that test was matched to another; and a new result with the same time and value as one of another specimen is added, not left out.
+- A request, health link, sign-in answer or uploaded file nested too deeply is refused in words. JSON sent to the
+  server is held to the same size at every address; photos and uploads keep their own limits.
+- A request with NaN or Infinity where another value belongs is refused as any wrong value is. Settings: a value of
+  the wrong kind, or a number too large, is refused in a sentence.
+- Health summaries (C-CDA) in a text encoding Sanguity doesn't know say so instead of stopping the import with an
+  error.
+- Phone uploads: readings from a phone in a time zone the server doesn't know are kept, their days in the last one
+  known; one that names a deleted record in an odd way is answered, and the rest of it kept.
+- Body temperature: an impossibly large reading is left out, and no longer stops the updates of Body and activity or
+  an Apple Health import.
+- Import history: undoing the import of a Sanguity export also takes back the corrections it put in the profile (records
+  hidden, renamed, dated, merged or moved to another category, same-result decisions, Costs marks, lab name matches and
+  answers) and its changes to medications (hidden, stopped, edited, supply settings), on records that were there before
+  it too. One you changed since stays, and so do the journal, doses, reminders and bills it brought. An export that brings only corrections is now listed there, to undo, and the
+  review, the result and the Undo's question say what goes and what stays. Imports saved before this keep theirs
+  when they're undone. When a merge you made shows one of an import's documents on another record, the refused Undo says
+  to undo that merge first (#589).
+- Uploading files: an import's review checks a file's fields more closely, and names one it can't read (#2105).
+- Import history: Undo of an import works in more cases, and says when it can't help (#2105).
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
@@ -864,6 +1208,11 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - A backup made by 0.3.7 or earlier has no seal: Check a backup says it can't tell whether it was changed, and a
   restore asks you to type yes.
 - This update can't be made with one click: update by hand, as the README's Updating says.
+- If you added an HSA's export with contributions, an insurer's file with estimates or prior authorizations, or
+  overlapping payments files in one upload before, undo that import, then add the file again: Costs counts them right
+  from then on.
+- A critically high or low flag in a spreadsheet or PDF report imported before is shown once that import is undone and
+  the file added again.
 
 ## [0.3.7] - 2026-12-12
 

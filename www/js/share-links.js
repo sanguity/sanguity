@@ -8,7 +8,8 @@
 const SL_HOURS = [[1, "1 hour"], [24, "1 day"], [72, "3 days"], [168, "7 days"], [720, "30 days"], [2160, "90 days"]];
 /* (#1678) profile names that don't say whose records they are: the form says to put the person's name where the name
    the link's page is headed by is one of these (the setup build's "My records", server/profiles.py DEFAULT_NAME) */
-const SL_GENERIC = new Set(["my records", "records", "my profile", "profile", "me", "myself", "mine", "default"]);
+const SL_GENERIC = new Set(["my records", "records", "my profile", "profile", "me", "myself", "mine", "default", "patient"]);
+const SL_SEEN = "Patient";   // what the form starts with: the profile's own name is shown when it's typed in or the field is left empty
 const SL_SEEN_MAX = 80;   // the name a link's page is headed by: at most so many characters (server/share_links.py NAME_MAX)
 const slGeneric = name => SL_GENERIC.has(String(name || "").trim().replace(/\s+/g, " ").toLowerCase());
 const SL_STATE = {active: "working", expired: "expired", revoked: "revoked", maker_not_owner: "stopped (its maker is no longer an owner)"};
@@ -34,6 +35,10 @@ function slOther(others) {
   const labs = [...new Set(others.map(o => o.lab))].map(lab => `${lab} has results ${units(lab)}`);
   return `${labs.join("; ")} that this link doesn't show. To show them, make a new link.`;
 }
+/* on the form, for a link with a last day: what may still come from after it (server/share_links.py's "from, to") */
+const slLater = to => to ? el("p", {class: "muted", text: "With a last day, a few details can still come from what was added or changed after it: the group a test is listed under, " +
+  "a change typed in to a medication, its status left blank, how many doses were scheduled, the medication and strength a journal entry names, " +
+  "a claim's amounts, which of the scale's weights are left out as unlikely, and the name the phone gives a dose."}) : null;
 function slRange(from, to) {
   return from && to ? `dated ${fmtD(dayTs(from))} to ${fmtD(dayTs(to))}` : from ? `dated ${fmtD(dayTs(from))} or later`
     : to ? `dated up to ${fmtD(dayTs(to))}` : "of any date";
@@ -152,11 +157,11 @@ function shareLinksPanel(p, {open = false} = {}) {
 
   function form() {
     const label = el("input", {maxlength: 80, placeholder: "Dr. Rivera, or Mum"});
-    // (#1678) the name the link's page is headed by, the profile's to start with; empty: the profile's (the server's)
-    const seenHint = el("small", {class: "muted", id: `sl-seen-${p.id}`, text: "This name doesn't say whose records these are. Put the person's name, so they know."});
+    // (#1678) the name the link's page is headed by, a neutral one to start with (SL_SEEN); empty: the profile's (the server's)
+    const seenHint = el("small", {class: "muted", id: `sl-seen-${p.id}`, text: "This name doesn't say whose records these are. To let them know, put the person's name here."});
     // (no maxlength: the server's 80 is said if it's passed; the checks find the link's own name as the form's one input[maxlength='80'])
     const seenLong = el("small", {class: "msg bad", id: `sl-seen-long-${p.id}`, hidden: true, text: `The name they'll see can be at most ${SL_SEEN_MAX} characters.`});   // (the server's words)
-    const seen = el("input", {value: p.name, autocomplete: "off", "aria-describedby": `${seenHint.id} ${seenLong.id}`});
+    const seen = el("input", {value: SL_SEEN, autocomplete: "off", "aria-describedby": `${seenHint.id} ${seenLong.id}`});
     const checks = info.sections.map(s => ({s, input: el("input", {type: "checkbox", value: s.id, "aria-labelledby": `sl-t-${p.id}-${s.id}`, "aria-describedby": `sl-w-${p.id}-${s.id}`, checked: ["visits", "results", "medications"].includes(s.id)})}));
     const allLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`, checked: true});
     const someLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`});
@@ -214,6 +219,7 @@ function shareLinksPanel(p, {open = false} = {}) {
         ` can read, without signing in, the name “${plainText(seenName)}” and these records ${slRange(c.from, c.to)}` +
         `${c.to ? "" : " (including records added later)"}${c.sections.includes("appointments") ? "; appointments only from the day it's opened on" : ""}:`),
         c.sections.length ? el("ul", {}, ...items) : el("p", {class: "muted", text: "Choose at least one section."}),
+        slLater(c.to) || "",
         el("p", {class: "muted", text: `Nothing else: no documents, no other sections or dates, no settings, no other profile, and nothing ` +
           `can be changed. It works until ${ends}, or until an owner revokes it, and stops if you stop being an owner. ` +
           "Each time it's opened is logged in this profile's activity, with the address it came from. Send it only to the person it's for."}));

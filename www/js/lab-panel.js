@@ -28,9 +28,16 @@ const labOpener = (s, cls, text = nice(s.name)) => el("button", {class: `cell-bt
    flag, as the table and the chart's marks show it (ranges.js FLAG_OF: its report's, else the one worked out against
    its range, applyRangeOverrides, #752), so a result with a range and no flag is inside it, and so is a ◆, a flag its
    report gives that says neither way, which is placed by its range where the range can place it (#817, #845: it was
-   counted as not inside; and a flagged result with no range as one with a range) */
+   counted as not inside; and a flagged result with no range as one with a range). One given as a bound its range can't
+   place (ranges.js rangeUnplaced: "<60" against 15–60) isn't: it may be either */
 const labRanged = p => p[2] != null || p[3] != null;
-const labIn = p => labRanged(p) && !flagOut(p[4]);
+const labIn = p => labRanged(p) && !flagOut(p[4]) && !rangeUnplaced(p);
+/* "Inside own range": of the results their ranges can place, "11 of 12 (92%)", and how many they can't */
+const labInWords = (st, k = st.ranged - st.unplaced) => !st.ranged ? "None has a range"
+  : (k ? `${st.inside} of ${k}${labPct(st.inside, k)}` : "None can be placed") + labMayBe(st);
+const labMayBe = st => st.unplaced ? `; ${st.unplaced} may be in or out of ${st.unplaced === 1 ? "its" : "their"} range` : "";
+/* "Latest inside its range": that result (at), or that there is none, or none that can be told */
+const labLastIn = (st, at) => !st.ranged ? "" : st.lastIn ? at(st.lastIn) : st.unplaced ? "None for certain" + labMayBe(st) : "None in this period";
 /* the results' counts and positions, from the results the lab's table lists for the period (pts, oldest first) */
 function labStats(pts) {
   if (!pts.length) return null;
@@ -52,7 +59,7 @@ function labStats(pts) {
     ? {a, b, text: signed(d, labChgAmt(a, b)), pct: pct == null ? "" : ` (${signed(pct, Math.abs(pct))}%)`} : {a, b, text: "", pct: ""};
   const change = first.ts === last.ts ? null : ckAt(pts, first.ts).flatMap(a => ckAt(pts, last.ts).map(b => chg(a, b)));
   return {n, first, last, low: ext(Math.min), high: ext(Math.max), median, bounds: n - m, where, ranged: pts.filter(labRanged).length,
-    inside: pts.filter(labIn).length, flagged: pts.filter(p => FLAG_OF(p[4])).length, change,
+    inside: pts.filter(labIn).length, unplaced: pts.filter(rangeUnplaced).length, flagged: pts.filter(p => FLAG_OF(p[4])).length, change,
     lastIn: pts.findLast(labIn) || null, fromSettings: pts.filter(p => p.rs === "settings").length};
 }
 const labPct = (a, b) => b ? ` (${Math.round(a / b * 100)}%)` : "";
@@ -91,7 +98,7 @@ function openLab(s) {
     body.append(el("dl", {class: "facts lab-facts"}, ...[
       ["Results", String(st.n), "n"],
       ["Median", st.median == null ? `None: ${st.n > 1 ? `all ${st.n}` : "its one"} given as a bound` : `${st.median} ${u}` + (st.bounds ? ` (${st.bounds} given as a bound left out)` : ""), "median"],
-      ["Inside own range", st.ranged ? `${st.inside} of ${st.ranged}${labPct(st.inside, st.ranged)}` : "None has a range", "in"],
+      ["Inside own range", labInWords(st), "in"],
       ["First to latest", labChange(st, u, val), "change"],
     ].map(([k, v, key]) => el("div", {class: key === "change" && st.change?.length > 1 ? "wide" : null}, el("dt", {text: k}), el("dd", {"data-k": key, text: v})))));   // two changes: a row of their own (#982)
     body.append(drawerSect("Every result against its range"), labStrip(s, pts));
@@ -99,7 +106,7 @@ function openLab(s) {
       ...row("First", atAll(st.first), "first"), ...row("Latest", atAll(st.last), "latest"),
       ...row("Lowest", at(st.low.p) + (st.low.more ? `, and ${st.low.more} more time${st.low.more > 1 ? "s" : ""}` : ""), "low"),
       ...row("Highest", at(st.high.p) + (st.high.more ? `, and ${st.high.more} more time${st.high.more > 1 ? "s" : ""}` : ""), "high"),
-      ...row("Latest inside its range", st.ranged ? (st.lastIn ? at(st.lastIn) : "None in this period") : "", "lastin"),
+      ...row("Latest inside its range", labLastIn(st, at), "lastin"),
       ...row(capFirst(flaggedWords(pts.map(p => p[4]), "its")), st.ranged || st.flagged ? (out.length ? out.map(([k, m, word]) => `${m} ${w[k]} ${word}`).join(" · ") : "None") : "", "out"),   // (#819)
       ...row("No range on the report", st.n > st.ranged ? `${st.n - st.ranged} result${st.n - st.ranged > 1 ? "s" : ""}` : "", "norange"),
       ...row("Reference range", rangesDiffer(pts) ? `${rangesDiffer(pts)} ${u}: each result's own` : st.ranged && pts.some(rangeWords) ? `${rangeWords(pts.find(rangeWords))} ${u}` : "", "range"),

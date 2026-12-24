@@ -37,7 +37,7 @@ asked again under the undo's write lock.
 import collections, datetime, io, os, re, time, unicodedata
 
 from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
-from . import activity, doc_sha, doccat, documents, edits, history, profiles as prof, records, uploads, watch_store
+from . import activity, doc_sha, doccat, documents, edits, history, kinds, profiles as prof, records, uploads, watch_store
 
 MAX_PAGES = 100
 MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
@@ -576,7 +576,7 @@ def _deletable(db, pid, doc):
         return Refused("No such document.", 404)
     from . import jobs
     if jobs.reading_job(db, pid, doc):
-        return Refused("Its lab results are being read: finish or discard that under Sources, Waiting for you, then "
+        return Refused("Its lab results are being read: finish or discard that under Sources → Waiting for you, then "
                        "delete it.", 409)
     why = why_not(db, pid, {doc: listed[doc]}).get(doc)
     if why == "bill":
@@ -600,7 +600,7 @@ def _drop_catalogue(db, pid, iid):
     title and date (its rename and date edits), and the links other documents have to it as a record (by its rec_hash)."""
     keys = set()
     for r in db.execute("SELECT body FROM events WHERE profile_id=? AND import_id=?", (pid, iid)):
-        body = records._dec(r["body"])
+        body = kinds.unnoted("event", records._dec(r["body"]))
         if isinstance(body, dict):
             keys.update(edits.keys_of(body))
     for k, h in records.key_hashes(db, keys).items():

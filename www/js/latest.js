@@ -101,7 +101,7 @@ function ltRow({s, pts, last}, id, newIn) {
   const vals = last.map((p, i) => { const f = FLAG_OF(p[4]), v = cells[i].val;
     v.insertBefore(document.createTextNode(" "), v.lastChild);
     return el("span", {class: "lt-v" + (f ? " out" : "")}, i ? el("span", {class: "vh", text: "; "}) : null, v,
-      f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null); });
+      f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null, p.crit ? el("span", {class: "lt-crit"}, el("span", {class: "vh", text: ", "}), CRITICAL_SAID) : null); });
   const origs = cells.map(c => c.orig).filter(Boolean);
   // at its charts' own address (#1026); opened in a new tab or window (the browser's), the lab is among those charted there
   const elsewhere = () => { state.sel.add(s.name); save(); };
@@ -183,12 +183,16 @@ function renderLatest() {
     const of = show === "new" ? pts.filter(ltIsNew) : show === "day" ? pts.filter(p => isoDay(p.ts) === day) : pts;
     if (of.length) {
       const last = ckLast(of), w = said(s).filter(w => show === "new" ? ltIsNew(w) : show !== "day" || isoDay(w.ts) === day).reduce((a, w) => !a || w.ts > a.ts || w.ts === a.ts && w.f ? w : a, null);
-      rows.push({s, pts, last, words: w && (w.f || w.unknown) && w.ts >= last[0].ts ? w : null});   // (#1236: listed with the words, as well as its row)
+      if (w && w.ts > last[0].ts) words.push({s, last: w, before: last});   // its latest is the words: listed by them, the number before it beside them
+      else rows.push({s, pts, last, words: w && (w.f || w.unknown) && w.ts === last[0].ts ? w : null});   // (#1236: listed with the words, as well as its row)
     }
     else if (show === "new") { if (s.pts.some(ltIsNew) && !words.some(w => w.s === s)) out++; }
     else if ((show === "all" || !pts.length) && !words.some(w => w.s === s)) none++;
   }
-  const wordsShown = words.filter(w => ltMatch(w.s, f.q) && (!f.flagged || w.last.f));   // (#1236: Flagged only keeps those their report flags)
+  // the number before a latest result in words, flagged, said whatever the period or Show leaves out, in the view's line too
+  const flaggedB = flaggedBeforeWords(state.to).filter(x => words.some(w => testOf(w.s) === x.test) && !rows.some(r => testOf(r.s) === x.test && ltFlagged(r)));
+  for (const w of words) { const x = flaggedB.find(x => x.test === testOf(w.s) && x.ts === w.last.ts); if (x) [w.before, w.unit, w.flagged] = [ckLast(x.s.pts.filter(p => p.ts <= x.p.ts)), x.s.unit, true]; }
+  const wordsShown = words.filter(w => ltMatch(w.s, f.q) && (!f.flagged || w.last.f || w.flagged));   // (#1236: Flagged only keeps those their report flags)
   const shown = rows.filter(r => ltMatch(r.s, f.q) && (!f.flagged || ltFlagged(r))), n = rows.length + words.length, k = shown.length + wordsShown.length;
   const fresh = show === "new" ? 0 : shown.filter(r => (show === "day" ? r.last : r.pts).some(ltIsNew)).length + wordsShown.filter(w => ltIsNew(w.last)).length;   // as New alone counts them
   $("#ltQn").textContent = (k < n ? `${k || "None"} of ${n} lab${n === 1 ? "" : "s"}` : `${n} lab${n === 1 ? "" : "s"}`) + (f.flagged ? ", flagged only" : "");
@@ -217,22 +221,24 @@ function renderLatest() {
   // filters (lab-ledger.js labsOutWords; ◆, a flag that says neither way, said apart)
   const nw = show === "new" ? " new" : "", outR = rows.filter(r => r.last.some(p => flagOut(p[4]))).length, oddR = rows.filter(ltFlagged).length - outR + words.filter(w => w.last.f).length;
   const unsure = expectedFirst([...words.filter(w => w.last.unknown), ...rows.filter(r => r.words?.unknown)], x => (x.words || x.last).other).map(x => nice(x.s.name));
-  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure);
+  const find = labsOutWords(n, outR, oddR, k => `at ${k > 1 ? "their" : "its"} latest${nw} result${k > 1 ? "s" : ""}`, false, unsure, rows.filter(r => !r.last.some(labHasRange)).length, rows.filter(r => r.last.some(rangeUnplaced)).length, flaggedBeforeSaid(flaggedB));
   $("#ltFind").textContent = find ? find + "." : "";
   $("#ltFind").hidden = !find;
   ltSaid = says.filter(x => typeof x === "string" && !/^\s*·?\s*$/.test(x)).join("").trim(); ltN = n;
   const by = new Map(shown.map(r => [r.s, r])), groups = labGroups(byFrequency(shown.map(r => r.s)));
   const panelH = panel => { const h = el("h3", {class: "ov-panel lab-panel", text: panel}), b = explainPanelButton(panel); return b ? el("div", {class: "panel-h"}, h, b) : h; };
   $("#ltRows").replaceChildren(...!n ? []
-    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? `No lab's ${show === "new" ? "new result" : "latest result"}${unsure.length ? " given in numbers" : ""} in this period is flagged${unsure.length ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
+    : !k ? [el("p", {class: "hint", text: f.flagged && !f.q ? RANGES_LOST ? rangesUnsaid(`any lab's ${show === "new" ? "new" : "latest"} result in this period`) + "." : `No lab's ${show === "new" ? "new result" : "latest result"}${unsure.length ? " given in numbers" : ""} in this period is flagged${unsure.length ? `; ${wordsNotJudged(unsure)}` : ""}.` : "No lab matches these filters."})]
     : groups.flatMap(({panel, labs}) => [groups.length > 1 ? panelH(panel) : null,
       // each panel's columns named over its rows, as Key labs' (#1297)
-      el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Within its range", "6 months", "Change"].map(t => el("span", {text: t}))),
+      el("div", {class: "lab-cols lt-cols", "aria-hidden": "true"}, ...["Lab", "Latest", "Place in its range", "6 months", "Change"].map(t => el("span", {text: t})),
+        el("span", {class: "lt-key", text: "Under each lab: its place in its range, then 6 months"})),   // (in their place where the rows are stacked)
       el("ul", {class: "lt-list"}, ...labs.map(s => el("li", {}, ltRow(by.get(s), ids.get(s), show === "new" ? null : show === "day" ? by.get(s).last : by.get(s).pts))))].filter(Boolean)));
   wordsShown.push(...shown.filter(r => r.words?.f).map(r => ({s: r.s, last: r.words})));
   $("#ltWordsBox").replaceChildren(...wordsShown.length ? [el("h3", {class: "ov-panel lab-panel", text: "Results given in words"}),
-    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last}) =>
-      el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), last.f ? [" ", el("span", {class: "st " + last.f.cls, text: `${last.f.mark} ${last.f.word}`})] : "", ", ", el("span", {class: "s", text: fmtD(last.ts)}))))] : []);
+    el("ul", {class: "lt-words", id: "ltWords"}, ...wordsShown.sort((a, b) => nice(a.s.name).localeCompare(nice(b.s.name))).map(({s, last, before, unit}) =>
+      el("li", {}, el("span", {class: "n", text: nice(s.name)}), ": ", el("span", {class: "v", text: last.v}), last.f ? [" ", el("span", {class: "st " + last.f.cls, text: `${last.f.mark} ${last.f.word}`})] : "", ", ", el("span", {class: "s", text: fmtD(last.ts)
+      + (before ? ` (before it: ${before.map(p => flaggedNumber(p[5] || fmtNum(p[1]), unit ?? s.unit, p[4], p.crit).trim()).join("; ")}, ${fmtD(before[0].ts)})` : "")}))))] : []);
 }
 /* the latest draw day's line (#1259): its date, and a link to its drawer, each lab day of it (a day of two imports has
    two, each named by where it came from, numbered where that's the same), where its results are and its PDF (#1258) */

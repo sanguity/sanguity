@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, export, main, med_supply, profiles as prof, records, units, uploads   # noqa: E402
+from server import accounts, crypto, db as dbm, export, main, manage, med_reminders, med_supply, profiles as prof, records, settings, units, uploads   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -265,6 +265,29 @@ class Export(unittest.TestCase):
             db.close()
         got = [(e["kind"], e["title"], e["severity"]) for e in self.data(pid)["journal"]]
         self.assertEqual(got, [("symptom", "Itch (fictional)", None)])
+
+    def test_a_line_edited_since_the_copy_doesnt_double_its_days_there(self):
+        """A schedule edited keeps its earlier days as a line of their own, made when it was: loaded into a copy that has the
+        line from before the edit, neither is added, so no past day has its doses twice. A new profile gets both"""
+        db = dbm.connect()
+        try:
+            data = export.plan(db, self.pid)["data"]
+            line = {**data["reminders"][0], "times": ["08:00"], "amounts": [None], "from": D(-30), "until": None}
+            def load(pid, lines):
+                with dbm.transaction(db):
+                    return export.restore(db, pid, {**data, "reminders": lines}, lambda f: None, [])["reminders"]
+            edited = [{**line, "times": ["09:00"], "from": D(0)}, {**line, "until": D(-1)}]
+            copy, new = (prof.create_profile(db, f"{n} (fictional)", owner_id=self.uid["robin"]) for n in ("Copy", "New"))
+            self.assertEqual((load(copy, [line]), load(copy, edited), load(copy, edited)), (1, 0, 0))
+            self.assertEqual([(x["times"], x["from"], x["until"]) for x in med_reminders.listing(db, copy)], [(["08:00"], D(-30), None)])
+            self.assertEqual((load(new, edited), load(new, edited)), (2, 0))
+            # another medication's line set at the same moment is one of its own: put back when it isn't there
+            other = {**line, "med": "calmora", "name": "Calmora 5 mg tablet"}
+            both = prof.create_profile(db, "Both (fictional)", owner_id=self.uid["robin"])
+            self.assertEqual((load(both, [line]), load(both, [*edited, other]), load(both, [*edited, other])), (1, 1, 0))
+            self.assertEqual([(x["med"], x["times"]) for x in med_reminders.listing(db, both)], [(line["med"], ["08:00"]), ("calmora", ["08:00"])])
+        finally:
+            db.close()
 
     def test_an_older_export_of_the_same_profile_adds_no_second_copy(self):   # #1214
         """An export from last month uploaded to the same profile added the old version of every entry written here and
@@ -2550,6 +2573,95 @@ class HtmlParts(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(b"".join(export.stream(p, "robin")))) as z:
             got = [n for n in z.namelist() if n.startswith("documents/")]
         self.assertEqual(got, ["documents/d1/visit.html", "documents/d1/x.png"])
+
+
+
+class CommandLineImport(unittest.TestCase):
+    """server.manage import over a profile that has records: it says what it replaces, and asks."""
+
+    def test_the_readme_counts_files_that_are_gone(self):
+        """An uploaded file or a journal photo gone from the server is counted in the export's README.txt, as a document
+        is; one left out on purpose (cycle records not ticked in) isn't."""
+        here = os.path.join(TMP, "here.csv")
+        with open(here, "w") as f:
+            f.write("fictional")
+        gone = os.path.join(TMP, "never-there")
+        p = {"name": "Zq7", "data": None, "docs": {}, "settings": {}, "watch": None, "activity": None,
+             "uploads": [(1, "labs.csv", here), (1, "scan.pdf", gone)], "photos": [(3, "jpg", gone), (4, "png", gone)]}
+
+        def readme(p):
+            z = zipfile.ZipFile(io.BytesIO(b"".join(export.stream(p, "robin"))))
+            return z.read("README.txt").decode(), z.namelist()
+        said, names = readme(p)
+        self.assertIn("uploads/1/labs.csv", names)
+        self.assertIn("\n1 uploaded file(s) and 2 photo(s) are no longer on the server and are left out.\n", said)
+        self.assertNotIn("no longer on the server", readme({**p, "uploads": p["uploads"][:1], "photos": []})[0])
+
+    def test_it_asks_before_replacing_records(self):
+        dbm.init()
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = db.execute("INSERT INTO profiles(name, created) VALUES('Asked (fictional)', 1)").lastrowid
+        folder = tempfile.mkdtemp(dir=TMP)
+
+        def data(title):
+            with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+                json.dump({"events": [{"id": 1, "t": "2026-02-05T09:00:00", "k": "visit", "title": title}], "details": {},
+                           "labs": [], "costs": []}, f)
+        titles = lambda: [records._dec(r["body"])["title"] for r in db.execute("SELECT body FROM events WHERE profile_id=?", (pid,))]   # noqa: E731
+
+        def run(*args, answer=None):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: answer is not None)), \
+                    mock.patch("builtins.input", side_effect=[answer]):
+                try:
+                    manage.run(["import", *args])
+                except SystemExit as e:
+                    return out.getvalue(), str(e.code)
+            return out.getvalue(), None
+        data("First visit")
+        said, stopped = run(str(pid), folder)
+        self.assertIsNone(stopped, "an empty profile: nothing to ask")
+        db.execute("UPDATE profiles SET linked_build=1 WHERE id=?", (pid,))
+        data("Second visit")
+        for how in ({}, {"answer": "no"}):
+            said, stopped = run(str(pid), folder, **how)
+            self.assertIn(f'Profile {pid}, "Asked (fictional)", has 1 record and 0 documents.', said)
+            self.assertIn("replaces all of them, records typed in or uploaded included", said)
+            self.assertEqual(stopped, "Nothing changed. (Add --yes to import without being asked.)")
+            self.assertEqual(titles(), ["First visit"])
+        self.assertEqual(db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0], 1)
+        self.assertIsNone(run(str(pid), folder, answer="yes")[1])
+        self.assertEqual(titles(), ["Second visit"])
+        data("Third visit")
+        self.assertIsNone(run(str(pid), folder, "--yes")[1])
+        self.assertEqual(titles(), ["Third visit"])
+        self.assertIn("import PROFILE_ID DIR|EXPORT.zip", run(str(pid), folder, "--force")[1])
+
+        # settings of its own and nothing else: asked when the import has a settings.json, which replaces them
+        pid = db.execute("INSERT INTO profiles(name, created) VALUES('Settings only (fictional)', 1)").lastrowid
+        mine = [{"date": "2020-01-02", "label": "Mine"}]
+        settings.put(db, "milestones", mine, "profile", pid)
+        with open(os.path.join(folder, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"milestones": []}, f)
+        archive = os.path.join(TMP, "settings-only.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            for n in ("data.json", "settings.json"):
+                z.write(os.path.join(folder, n), n)
+        for src in (folder, archive):
+            said, stopped = run(str(pid), src)
+            self.assertIn("has 0 records and 0 documents, and settings of its own.", said)
+            self.assertEqual(stopped, "Nothing changed. (Add --yes to import without being asked.)")
+            self.assertEqual((settings.stored(db, "profile", pid)["milestones"], titles()), (mine, []))
+        broken = os.path.join(TMP, "broken.zip")
+        with open(broken, "w") as f:
+            f.write("not a zip")
+        self.assertIn("Couldn't import", run(str(pid), broken)[1])
+        os.remove(os.path.join(folder, "settings.json"))
+        self.assertIsNone(run(str(pid), folder)[1], "nothing of the profile's is replaced: not asked")
+        self.assertEqual(settings.stored(db, "profile", pid)["milestones"], mine)
+        self.assertIsNone(run(str(pid), archive, "--yes")[1])
+        self.assertNotIn("milestones", {k: v for k, v in settings.stored(db, "profile", pid).items() if v})
 
 
 if __name__ == "__main__":

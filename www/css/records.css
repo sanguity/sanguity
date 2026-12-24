@@ -172,7 +172,7 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 .lt-row>.v{grid-area:val;text-align:right}
 .lt-v{display:block}
 .lt-v>.st{display:block;margin:0;font-size:var(--fs-1)}
-.lt-row>.v>.lt-day{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
+.lt-row>.v>.lt-day,.lt-v>.lt-crit{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
 .lt-row>.lt-orig{grid-area:orig;text-align:right;font-size:var(--fs-1);color:var(--muted)}
 .lt-row>.lt-pos{grid-area:pos;display:grid;gap:var(--sp-1)}
 .lt-row>.c{grid-area:chg;text-align:right;font-size:var(--fs-2);color:var(--ink2);font-variant-numeric:tabular-nums}
@@ -183,14 +183,12 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 .panel-h>.lab-panel{max-width:100%}
 #labsLatest{container-type:inline-size}
 @media (max-width:640px){
-  .lab-cols.lt-cols{display:none}
   .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 /* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
    lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
    5em and 9em), so 200% text stacks the rows sooner */
 @container (width < calc(394px + 18em)){
-  .lab-cols.lt-cols{display:none}
   .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
 }
 @container (width < 13em){     /* (these rules' comment is in app.css, with the first of them) */
@@ -511,14 +509,6 @@ details.res summary .res-t{font-family:var(--font-ui,system-ui,sans-serif)}
    break-word with max-width keeps an ordinary word whole (#1365): only a word wider than its row is broken */
 #view-medications :is(.cell-btn,.n,.name,.s,b),#dtitle{overflow-wrap:break-word;max-width:100%}
 #view-medications :is(.ov-row,.dose-row,li){min-width:0}
-/* (#1291) Today: all three buttons beside each dose; on a phone, each dose one line as the Overview's (#440): its time,
-   its name, Taken and the ⋯ with Taken late and Skipped (medlog.js todayDoses), every dose still listed */
-@media not (max-width:700px){ #medToday .dose-narrow{display:none} }
-@media (max-width:700px){
-  #medToday .dose-wide{display:none}
-  #medToday .dose-slot{flex-basis:64px}
-  #medToday :not(.logged)>.dose-med{flex-basis:min-content}   /* its longest word is its least room: where that and the time and buttons don't fit one line, the name goes on a line of its own, breaking at spaces (#1365); with doses logged, they wrap under it, as on the Overview */
-}
 #medToday>.dose-week{font-weight:var(--fw-regular);color:var(--muted);font-size:var(--fs-3)}   /* this week's count in the card's hint style */
 /* ---- a medication's schedule and its reminders (#1094, #162, meds.js) */
 .mr-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-2)}
@@ -577,7 +567,7 @@ details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:v
 #view-costs .ov-card-h>.set-hd{min-width:0}
 .cost-hd-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-left:auto}
 #view-costs h4.sub{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:0 0 var(--sp-1);color:var(--ink2)}
-.cost-year{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
+.cost-year{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
 .cost-from{display:inline-flex;align-items:center;gap:var(--sp-1);max-width:100%}   /* where the claims came from, its ⓘ beside it (#1301) */
 /* (#1304) a Costs view in two columns where there's room, as the Overview's (.ov-grid): its figures, chart and list on
    the left (.cost-main), the cards beside them on the right (.cost-side), the list under the left's top (.cost-foot) so
@@ -869,27 +859,27 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 
 /* ---- the Overview's layout (overview.js renderOverview): the headline (the page header's, above), then two columns
    where there's room, the labs and readings on the left (.ov-main); on the right Up next (.ov-side-next), today's
-   doses (.ov-side-top), then the follow-ups and the record (.ov-side-rec). Narrower, beside the rail, the labs across
-   the page, then Up next and the doses beside the record; on a phone one column, today's doses first (#440: ovOrder
-   puts them first in the page there, after Up next wider) */
+   doses (.ov-side-top), then the follow-ups and the record (.ov-side-rec). Narrower, beside the rail, today's doses
+   first and the labs under them, each across the page, then Up next beside the record; on a phone one column, today's
+   doses first (#440: ovOrder puts them first in the page in both, after Up next wider) */
 .ov-grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 var(--sp-5);align-items:start}
 .ov-main{grid-column:1;grid-row:1 / span 3}
 .ov-side-next{grid-column:2;grid-row:1}
 .ov-side-top{grid-column:2;grid-row:2}
 .ov-side-rec{grid-column:2;grid-row:3}
 @media (max-width:1299px){   /* the main column across the page where it hasn't the room beside the side one: narrower, Key labs' names broke letter by letter */
-  .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
-  .ov-main{grid-column:1 / -1;grid-row:1}
-  .ov-side-next{grid-column:1;grid-row:2}
-  .ov-side-top{grid-column:1;grid-row:3}
-  .ov-side-rec{grid-column:2;grid-row:2 / span 2}
+  .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none}
+  .ov-side-top{grid-column:1 / -1;grid-row:1}
+  .ov-main{grid-column:1 / -1;grid-row:2}
+  .ov-side-next{grid-column:1;grid-row:3}
+  .ov-side-rec{grid-column:2;grid-row:3}
 }
 @media (max-width:1899px){   /* docked, the drawer takes up to 600 px more: so too until there's the room 1300 px has undocked */
-  html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
-  html.sg-docked .ov-main{grid-column:1 / -1;grid-row:1}
-  html.sg-docked .ov-side-next{grid-column:1;grid-row:2}
-  html.sg-docked .ov-side-top{grid-column:1;grid-row:3}
-  html.sg-docked .ov-side-rec{grid-column:2;grid-row:2 / span 2}
+  html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none}
+  html.sg-docked .ov-side-top{grid-column:1 / -1;grid-row:1}
+  html.sg-docked .ov-main{grid-column:1 / -1;grid-row:2}
+  html.sg-docked .ov-side-next{grid-column:1;grid-row:3}
+  html.sg-docked .ov-side-rec{grid-column:2;grid-row:3}
 }
 @media (max-width:1299px){ html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none} html.sg-docked :is(.ov-main,.ov-side){grid-column:1;grid-row:auto} }
 @media (max-width:700px){   /* a phone: one column, in the page's order */
@@ -925,9 +915,10 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 .lab-ref{flex-basis:100%;font-size:var(--fs-2);color:var(--muted);font-weight:var(--fw-regular)}
 .tiles.lab-list .lab-row>.val small{font-weight:var(--fw-regular)}
 .lab-row>.val>.asof{flex-basis:100%;text-align:right;font-size:var(--fs-1);font-weight:var(--fw-regular);color:var(--muted);line-height:1.2}   /* "as of Sep 4": a value older than the latest draw, under it */
+.tiles.lab-list .lab-row>.val.in-words{white-space:normal;overflow-wrap:anywhere;text-align:right}   /* its latest given in words: wrapped, never past the column */
 .tiles.lab-list .lab-row:has(.st.hi,.st.lo,.st.flag)>.val{color:var(--crit)}
 .tiles.lab-list .lab-row>svg.ck-pos{grid-area:pos;margin:0}
-.tiles.lab-list .lab-row>.delta>.sgn{font-size:var(--fs-2);white-space:nowrap}   /* the change, "+0.4": the column's figure, its date under it smaller */
+.tiles.lab-list .lab-row>.delta>.sgn{font-size:var(--fs-2);white-space:nowrap}   /* the change, "↑ 0.4": the column's figure, its date under it smaller */
 .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){grid-area:spark;width:128px;height:30px;margin:0}
 @media (max-width:640px){
   .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){width:110px;justify-self:end}
@@ -1000,6 +991,7 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 #docFacets:empty{display:none}
 .doc-facet{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
 .doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
+.doc-counts{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3)}
 .doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-reading{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-reading:empty{margin:0}
@@ -1111,7 +1103,8 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 .sup-row>.btn{flex:none}
 .sup-off{margin-top:var(--sp-2);font-size:var(--fs-3)}
 #medSupply>:is(.sup-state,.sup-none){margin:var(--sp-2) 0 0;color:var(--ink2);font-size:var(--fs-3)}   /* what it says of the count: its content, under its one line of hint (#280) */
-#ovDoses>.ov-supply{margin:0 0 var(--sp-2);font-weight:var(--fw-medium)}
+#ovDoses>.ov-supply{margin:0 0 var(--sp-1);font-weight:var(--fw-medium)}
+#ovSupply>a{display:block;width:fit-content;max-width:100%;overflow-wrap:anywhere;padding:var(--sp-1) 0}   /* a 24 px target, alone on its line (2.5.8) */
 section.sup .sup-now{margin:var(--sp-1) 0;font-weight:var(--fw-medium)}
 section.sup .sup-counts{list-style:none;margin:var(--sp-2) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
 section.sup .sup-counts>li,section.sup .sup-qty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}

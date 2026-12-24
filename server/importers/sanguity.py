@@ -13,7 +13,7 @@ their keys are unique only within it (IMPORTS, importers.check).
 """
 import json, posixpath
 
-from .common import Check, finite_json, load_json, NOT_FINITE, opened, under
+from .common import Check, NOT_FINITE, finite_json, load_json, opened, under, whose
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -131,6 +131,20 @@ def _left_out(files, base):
     return " and its ".join(out)
 
 
+def _whose(files, base):
+    """Notes the profile an export says it's of (common.whose): its README's first line, and its settings' birth date."""
+    name, own = "", {}
+    try:
+        with opened(files[posixpath.join(base, "README.txt")], "r", "utf-8") as f:
+            first = f.readline(1000)
+        name = first.partition(":")[2] if first.startswith("Sanguity export:") else ""
+        own = load_json(files[posixpath.join(base, "settings.json")], "settings.json", **finite_json([0]))
+    except (KeyError, OSError, ValueError, RecursionError):   # (none, or not read: nothing is said of it)
+        pass
+    of = own.get("person") if isinstance(own, dict) else None
+    whose(name, of.get("birthDate") if isinstance(of, dict) else "")
+
+
 def parse(files):
     rel = _data_file(files)
     if not rel:
@@ -155,9 +169,9 @@ def parse(files):
             s[SRC_FMT] = fmt   # (checked as it's saved: records.store)
 
     base, warnings, missing, outside = posixpath.dirname(rel), [], 0, 0
-    for d in data["details"].values():
-        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url"):
-            continue
+    for d in data["details"].values() if isinstance(data["details"], dict) else []:
+        if not isinstance(d, dict) or d.get("type") != "file" or not d.get("url") or not isinstance(d["url"], str):
+            continue   # (one that isn't text: importers.check refuses it)
         url, _, frag = d["url"].partition("#")
         if "://" in url or url.startswith(("/", "records/", "api/")):
             outside += 1      # build.py's records/... links and the app's own links point outside the upload
@@ -171,7 +185,9 @@ def parse(files):
         d["url"] = inside + ("#" + frag if frag else "")
     # an export's corrections, journal, medication log and reminders (#589): checked now, put back when it's saved
     # (export.restore); each journal photo names its file in the upload
-    from .. import export, one_import
+    from .. import export, kinds, one_import
+    if problems := kinds.wrong({"events": [], "details": {}, "labs": [], "costs": [], **{k: data[k] for k in kinds.KEPT if isinstance(data.get(k), list)}}):
+        raise ValueError(f"{rel} can't be loaded: " + "; ".join(problems[:5]) + ".")   # (before their own checks, which count on these kinds)
     export.check_parts(data)
     one_import.join(data)   # (#2041) before the records' imports go
     _numbered(data)
@@ -204,4 +220,5 @@ def parse(files):
     if outside:
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
+    _whose(files, base)
     return {"data": data, "warnings": warnings}

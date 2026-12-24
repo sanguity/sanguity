@@ -30,9 +30,9 @@ table once at start-up (migrate_files), then deleted (#934). A setup build's set
 only seeds a linked profile's settings the first time the build is loaded into it, filling what isn't set; after
 that a rebuild never changes settings, and says so in the log when the build's settings.json differs from them.
 """
-import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sqlite3, threading, time, urllib.parse
+import collections, contextlib, copy, datetime, hashlib, json, os, re, sqlite3, threading, time, urllib.parse
 
-from . import clock, config, crypto, db as dbm, security
+from . import clock, config, crypto, db as dbm, nesting, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
 from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
 from .server_settings import LOCAL_SUFFIXES, local_host   # (#1554, #1339) one rule for the local network: notify's and the sharing address's
@@ -327,7 +327,7 @@ def workout_rules(most=50):
             if regex is None:
                 regex = bool(_REGEX_SIGNS.search(match))
             if not isinstance(regex, bool):
-                raise SettingError("“Regular expression” must be on or off.")
+                raise SettingError("“Match a pattern” must be on or off.")
             if regex:
                 safe_regex(match)
             else:
@@ -347,7 +347,7 @@ def whole(lo, hi, what):
     """hi may be a function, read at each check (a limit of the server's that can change: ceiling_mb)."""
     def check(v):
         top = hi() if callable(hi) else hi
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not lo <= v <= top:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()) or not lo <= v <= top:
             raise SettingError(f"{what} must be a whole number from {lo} to {top}.")
         return int(v)
     check.lo, check.hi = lo, hi   # (#1001) its bounds, for the page's field (Setting.public)
@@ -626,7 +626,7 @@ define("notify.url", "notify", "Notification server", "", notify_url, scope="ins
        help="Your ntfy server's address, like https://ntfy.example.com. https:// only, unless the server is on your "
             "local network (like http://192.168.1.20, or http://ntfy.lan). Empty: nothing is sent.\nChanging it to "
             "another server (another scheme, name or port) makes every person's topic new: each sees the new address "
-            "under Settings, Notifications, and subscribes to it again.")
+            "under Settings → You → Notifications, and subscribes to it again.")
 
 
 # ---------------------------------------------------------------- Accounts and sign-in → Sign-in rules (#1001)
@@ -830,7 +830,7 @@ def _rules_still_safe(v):
 
 define("visitWorkouts", "health", "Visits that count as workouts", [], workout_rules(), kind="rules", reread=_rules_still_safe,
        help="Past visits whose title contains the text count as a workout of that many minutes, once a day per rule.\n"
-            "The text is matched ignoring case. Tick “Regular expression” to match a pattern instead (an advanced option).")
+            "The text is matched ignoring case. Tick “Match a pattern” to match a regular expression instead (an advanced option).")
 
 
 # ---------------------------------------------------------------- #39 milestones
@@ -941,7 +941,7 @@ define("textSize", "appearance", "Text size", "normal", one_of(TEXT_SIZES, "The 
 CHOICES["textSize"] = TEXT_SIZES
 TONES = {"warm": "Warm", "cool": "Cool"}   # (#1316) the neutrals: data-tone on <html> when cool, util.js applyTheme; warm the default
 define("tone", "appearance", "Tone", "warm", one_of(TONES, "The tone"), scope="user", kind="choice", private=False,
-       help="The page's greys, warm or cool, in light and dark alike. The data's colours stay the same.")
+       help="The page's grays, warm or cool, in light and dark alike. The data's colors stay the same.")
 CHOICES["tone"] = TONES
 IN_RANGE = {"grey": "Blue", "green": "Green"}   # (#1108) the heatmap's in-range cells: data-inrange on <html>, util.js applyTheme;
 # "grey" the reference band's blue wash since #1300 (the key kept, as people have it saved)
@@ -1005,7 +1005,7 @@ DATE_FORMATS = {"mdy": "Nov 15, 2026", "dmy": "15 Nov 2026", "ymd": "2026-11-15"
 
 
 def date_format(v):
-    if v == "" or v in DATE_FORMATS:
+    if isinstance(v, str) and (v == "" or v in DATE_FORMATS):
         return v
     raise SettingError("The date format must be one of: " + ", ".join(DATE_FORMATS.values()) + ".")
 
@@ -1117,7 +1117,7 @@ def unit_prefs(v):
     out = {}
     for part, choices in UNIT_CHOICES.items():
         x = v.get(part, "reported")
-        if x not in choices:
+        if not isinstance(x, str) or x not in choices:
             raise SettingError(f"There's no {part} unit called “{str(x)[:20]}”.")
         out[part] = x
     return out
@@ -1147,7 +1147,7 @@ def _range_check(f):
 
 
 section("ranges", "Reference ranges", "Your own ranges, used only for results whose report gives none.\nEach is "
-        "labelled “range from settings” wherever it colours a result; a range printed on a report is always the one used.")
+        "labeled “range from settings” wherever it colors a result; a range printed on a report is always the one used.")
 define("ranges.overrides", "ranges", "Ranges for results without one", [], _range_check(_ranges.check_overrides),
        kind="ranges", help="By the lab's name in the records and its unit. Leave the age empty for every age.\n"
                            "A result in another unit gets none, and nothing is converted. A row for female or male wins over "
@@ -1177,7 +1177,7 @@ define("person.birthDate", "person", "Birth date", "", _person_check(_person.che
 define("person.sex", "person", "Sex used for reference ranges", "", _person_check(_person.check_sex), kind="rangesex",
        screen=False, help="What labs base their reference ranges on: female, male, or not set. Not gender identity.")
 define("person.heights", "person", "Height", [], _person_check(_person.check_heights), kind="heights", screen=False,
-       help="Dated heights, in centimetres, each with the unit it was typed in.")
+       help="Dated heights, in centimeters, each with the unit it was typed in.")
 from . import hrzones as _hrzones   # #197: a measured maximum heart rate, for heart rate zones on workouts
 
 
@@ -2117,7 +2117,7 @@ def from_file(obj, scope="profile", where=""):
 
 
 def read_file(path):
-    return json.loads(crypto.read_file(path))
+    return nesting.loads(crypto.read_file(path), os.path.basename(path))
 
 
 def to_file(db, pid):

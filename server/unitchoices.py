@@ -28,7 +28,7 @@ nothing outside the profile reads them.
 
 Export everything carries each by its test, unit and code, never its hash (for_export). check_export reads neither the
 database nor the pepper (it runs in the importer's sandboxed child, export.check_parts); restore() hashes them with
-this install's pepper, noting no import (no Undo takes them).
+this install's pepper, noting no import: its Undo takes them as the export's other corrections (brought.py).
 """
 import json
 
@@ -191,7 +191,7 @@ def check_export(data):
 
 def restore(db, pid, checked):
     """Put an export's choices (check_export's) back in profile pid, inside the transaction that loads it, noting no
-    import (no Undo takes them), by whom kept by name. A test and unit the profile has a choice for already is left as
+    import (its Undo takes them, brought.py), by whom kept by name. A test and unit the profile has a choice for already is left as
     it is. Returns (added, here)."""
     added = here = 0
     for x, (test, unit, code, choice, to_unit) in checked:

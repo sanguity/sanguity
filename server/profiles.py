@@ -14,7 +14,7 @@ the tables at start-up, then deletes it (#934).
 import contextlib, json, logging, os, secrets, shutil, threading
 from urllib.parse import quote
 
-from . import activity, bidi, config, crypto, db as dbm, edits, milestones, records, settings
+from . import activity, bidi, config, crypto, db as dbm, edits, milestones, nesting, records, settings
 
 log = logging.getLogger("sanguity.profiles")   # (#1065) where it failed, never the message (main.QuietTracebacks)
 _lock = threading.Lock()
@@ -82,7 +82,7 @@ def document_url(pid, doc, path, ext):
 
 def read_json(path):
     """A JSON file Sanguity wrote (encrypted) or was given (plaintext)."""
-    return json.loads(crypto.read_file(path))
+    return nesting.loads(crypto.read_file(path), os.path.basename(path))
 
 
 def _check(data):

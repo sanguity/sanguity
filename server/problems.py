@@ -7,45 +7,186 @@ invented and nothing is judged. Malformed rows are skipped, never raised. Standa
 """
 import re
 
-NKA_CODES = {"716186003", "409137002", "429625007", "428607008"}   # SNOMED CT: no known allergy, drug, food, environmental
+# SNOMED CT's codes for none known, each in words for a record whose own don't say it (the Overview's ovNoneKnown too)
+NKA_CODES = {"716186003": "No known allergies", "409137002": "No known drug allergies", "429625007": "No known food allergies",
+             "428607008": "No known environmental allergies"}
 _NKA = re.compile(r"^\s*(no known|nka\b|nkda\b|no allerg)", re.I)
-_ENDED = re.compile(r"^(resolved|inactive|refuted|entered in error)$", re.I)
+_WRONG = re.compile(r"^(refuted|entered[ -]in[ -]error)$", re.I)
+_ENDED = re.compile(r"^(resolved|inactive)$", re.I)
 
 
 def _text(v):
     return " ".join(str(v or "").split())
 
 
-def allergies(data):
-    """(allergies [{name, reactions, severity, criticality, date, src}], the words of a record saying there are none or "",
-    that record's source or "").
+# how bad an allergy's recorded severity or criticality says it is, by the words it contains: FHIR's, C-CDA's ("Life
+# threatening severity"), SNOMED's ("Severe (severity modifier)") and those people use for them
+_SEVERITY = ((7, r"fatal|lethal"), (6, r"life[\s-]*threat"), (5, r"severe|serious|high"), (3, r"moderate|medium"), (1, r"mild|minor|low"))
+_CRITICALITY = ((2, r"high|crith"), (1, r"low|critl"))
+_SEVERE = 5
+_NOT = re.compile(r"\b(?:non|not|no|never|without)\b", re.I)
+_NO_WORD = re.compile(r"^(?:unknown|unable to (?:assess|determine)|critu|unspecified|undetermined|not (?:known|recorded|specified|assessed|available|applicable)|"
+                      r"no information|none|other|n/?a)$", re.I)   # says nothing of how bad
+_TAG = re.compile(r"\s*\((?:severity modifier|qualifier value|finding|disorder)\)\s*$", re.I)
 
-    One row per substance, its reactions together, the first severity and criticality given, the newest record's date and
-    source; resolved and ended ones left out; sorted by name."""
-    seen, nka, nka_src = {}, "", ""
+
+def plain(words):
+    """A severity's or criticality's words without what the code lists add: "Severe (severity modifier)" and "Severe
+    severity" are "Severe", "High criticality" and "CRITH" "High"."""
+    w = _text(_TAG.sub("", words))
+    w = {"crith": "High", "critl": "Low", "critu": "Unable to assess"}.get(w.casefold(), w)
+    return _text(re.sub(r"\b(?:severity|criticality|reaction)\b", "", w, flags=re.I)) or w
+
+
+def _grade(words, grades):
+    """How bad the words say it is; between two ("moderate to severe") just under the worse. 0: they give no grade."""
+    w = plain(words)
+    got = [] if _NOT.search(w) else [g for g, rx in grades if re.search(rf"\b(?:{rx})", w, re.I)]
+    return max(got, default=0) - (0.5 if len(got) > 1 else 0)
+
+
+def grave(severity):
+    """Whether a severity's words say severe or worse."""
+    return _grade(severity, _SEVERITY) >= _SEVERE
+
+
+def high(criticality):
+    """Whether a criticality's words say high."""
+    return _grade(criticality, _CRITICALITY) >= 2
+
+
+def unranked(said, words):
+    """Whether words, among those records give ([[words, sources]], "said" of allergies), say how bad it is in a way that
+    can't be put in order beside the first's."""
+    grade = lambda w: _grade(w, _SEVERITY) or _grade(w, _CRITICALITY)   # noqa: E731
+    return bool(grade(said[0][0]) and not grade(words) and not _NO_WORD.match(plain(words).replace("-", " ")))
+
+
+def ended_words(a):
+    """"also recorded as resolved (Hospital B)", for an allergy other records say has ended; else ""."""
+    return ("also recorded as " + ", ".join(w + (f" ({', '.join(srcs)})" if srcs else "") for w, srcs in a["ended"])) if a.get("ended") else ""
+
+
+def _worst(said, grades):
+    """What records say of one thing [(words, date, source)], as [[words, sources]], the worst first, each once; the
+    sources newest first."""
+    out = {}
+    for words, _, src in sorted(said, key=lambda x: x[1], reverse=True):
+        srcs = out.setdefault(plain(words).replace("-", " ").casefold(), [words, []])[1]
+        if src and src not in srcs:
+            srcs.append(src)
+    return sorted(out.values(), key=lambda x: (-_grade(x[0], grades), bool(_NO_WORD.match(plain(x[0]).replace("-", " ")))))
+
+
+def _allergy_name(p):
+    return _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
+
+
+def _says_none(p):
+    """The words of a record of no known allergies, or ""."""
+    name = _allergy_name(p)
+    return name if _NKA.match(name) else NKA_CODES.get(str(p.get("code") or ""), "")
+
+
+def _none_kind(words):
+    """What a record of none known is of, so that two of one kind are one line: food, drug, environment, all; else its words."""
+    kinds = [k for k, rx in (("food", r"food|nkfa"), ("drug", r"drug|medic|nkda"), ("environment", r"environment")) if re.search(rf"\b(?:{rx})", words, re.I)]
+    if len(kinds) == 1:
+        return kinds[0]
+    return "all" if re.match(r"(?:no known allerg\w*|no allerg\w*|nka)[^a-z]*$", words, re.I) else words.casefold()
+
+
+_NONE_ALONE = re.compile(r"nka|nkda|nkfa|no(?: known)? (?:(?:drug|medication|medicine|food|environmental) )?allerg(?:y|ies)", re.I)
+
+
+def none_code(p):
+    """The SNOMED CT code (NKA_CODES) for an allergy record whose whole words say none is known, of all kinds or of one;
+    None where they say anything else or more ("No known drug allergies except penicillin"), or the record was taken back.
+    Of the record alone: has_allergy says whether others disagree."""
+    words = _allergy_name(p)
+    if not _NONE_ALONE.fullmatch(words) or _WRONG.match(_text(p.get("status"))):
+        return None
+    return {"all": "716186003", "drug": "409137002", "food": "429625007", "environment": "428607008"}.get(_none_kind(words))
+
+
+def has_allergy(data):
+    """Whether any record that isn't ended or taken back may be of an allergy: an allergy record that doesn't only say none
+    is known, or a condition named as one ("Allergy to penicillin")."""
+    return any(isinstance(p, dict) and not _WRONG.match(_text(p.get("status"))) and not _ENDED.match(_text(p.get("status")))
+               and (p.get("type") == "Allergy" or "allerg" in _text(p.get("name")).lower())
+               and not none_code(p) and str(p.get("code") or "") not in NKA_CODES for p in (data or {}).get("problems") or [])
+
+
+def none_known(data):
+    """What the records say there are no known allergies of, [(words, [sources])]: one for each kind (_none_kind)."""
+    out = {}
     for p in (data or {}).get("problems") or []:
-        if not isinstance(p, dict) or p.get("type") != "Allergy" or _ENDED.match(_text(p.get("status"))):
+        if isinstance(p, dict) and p.get("type") == "Allergy" and not _WRONG.match(_text(p.get("status"))) and not _ENDED.match(_text(p.get("status"))) \
+                and (words := _says_none(p)):
+            srcs = out.setdefault(_none_kind(words), (words, []))[1]
+            if (src := _text(p.get("src"))) and src not in srcs:
+                srcs.append(src)
+    return list(out.values())
+
+
+def reactions(p):
+    """An allergy's reactions as a list: a text alone, as a file once saved may have it, is one; any other kind, none."""
+    told = p.get("reactions")
+    return told if isinstance(told, list) else [told] if isinstance(told, str) and told.strip() else []
+
+
+def allergies(data):
+    """(allergies [{name, reactions, severity, criticality, date, src}], the words of the records saying there are none or
+    "" (none_known; "No known food allergies (as recorded by Clinic A); NKDA"), the last one's sources or "").
+
+    One row per substance, its reactions together, the newest record's date, and the worst severity and criticality any
+    record gives, with the source that gives them (the newest record's where none gives either). Where records disagree
+    on one, "said" has every word given, {"severity" or "criticality": [[words, [sources]]]}, the worst first, so none is
+    lost. One whose records are all resolved or inactive is left out; beside one that isn't, theirs count as well, and
+    "ended" has what they say, [[status, [sources]]]. Sorted by name."""
+    seen = {}
+    rows = [p for p in (data or {}).get("problems") or [] if isinstance(p, dict) and p.get("type") == "Allergy" and not _WRONG.match(_text(p.get("status")))]
+    ended = lambda p: bool(_ENDED.match(_text(p.get("status"))))   # noqa: E731
+    for p in sorted(rows, key=ended):
+        if _says_none(p):
             continue
-        name = _text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _text(p.get("name")))
-        src = _text(p.get("src"))
-        if str(p.get("code") or "") in NKA_CODES or _NKA.match(name):
-            if not nka:
-                nka, nka_src = (name if _NKA.match(name) else "No known allergies"), src
+        name, src = _allergy_name(p), _text(p.get("src"))
+        if not name or (ended(p) and name.lower() not in seen):
             continue
-        if not name:
-            continue
-        a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": ""})
-        for r in p.get("reactions") or []:
+        a = seen.setdefault(name.lower(), {"name": name, "reactions": [], "severity": "", "criticality": "", "date": "", "src": "", "_said": {"severity": [], "criticality": []}})
+        for r in reactions(p):
             r = _text(r)
             if r and r.lower() not in (x.lower() for x in a["reactions"]):
                 a["reactions"].append(r)
-        a["severity"] = a["severity"] or _text(p.get("severity"))
-        a["criticality"] = a["criticality"] or _text(p.get("criticality"))
         d = str(p.get("date") or "")[:10]
+        for k, words in a["_said"].items():
+            if _text(p.get(k)):
+                words.append((_text(p.get(k)), d, src))
+        if ended(p):
+            status = _text(p.get("status")).lower()
+            srcs = a.setdefault("ended", {}).setdefault(status, [status, []])[1]
+            if src and src not in srcs:
+                srcs.append(src)
+            continue
         if d > a["date"]:
             a["date"], a["src"] = d, src or a["src"]
         a["src"] = a["src"] or src
-    return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, nka_src
+    for a in seen.values():
+        if "ended" in a:
+            a["ended"] = list(a["ended"].values())
+        given = a.pop("_said")
+        given = {k: _worst(given[k], g) for k, g in (("severity", _SEVERITY), ("criticality", _CRITICALITY)) if given[k]}
+        for k, words in given.items():
+            a[k] = words[0][0]
+        # (one that can't be ranked beside the worst may be worse: its source is named too)
+        a["src"] = ", ".join(dict.fromkeys(srcs[0] for words in given.values() for i, (w, srcs) in enumerate(words)
+                                           if srcs and (not i or unranked(words, w)))) or a["src"]
+        if several := {k: words for k, words in given.items() if len(words) > 1}:
+            a["said"] = several
+    # (the last one's source is told apart: summary.allergy_none says it, as with one)
+    none = none_known(data)
+    nka = "; ".join(w if i == len(none) else w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for i, (w, srcs) in enumerate(none, 1))
+    return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, ", ".join(none[-1][1]) if none else ""
 
 
 _LEFT_OUT = ("entered in error", "refuted")

@@ -62,6 +62,8 @@ function rsDrawIn(sec, typed = {}) {
 /* in its card, after the card's own rows (before a message last in it): there again once the card's own script has drawn it */
 function rsPlace(card, box) {
   if (!RS_BOX[card.id]?.lastChild.childElementCount) { box.remove(); return; }
+  const fold = card.querySelector(".gs-more");   // Sign-in rules': with its rarer ones
+  if (fold) { if (box.parentElement !== fold) fold.append(box); return; }
   const last = card.lastElementChild;
   if (box.parentElement === card && (last === box || box.nextElementSibling === last && last.matches(".msg"))) return;
   if (last && last !== box && last.matches(".msg")) last.before(box); else card.append(box);

@@ -27,6 +27,7 @@ function joinSeries(labs) {
     s.pts.forEach((p, n) => { p.imp = s.imp; p.same = (s.same && s.same[n]) || null; p.also = null; p.apart = s.apart?.[n] ?? null;
       p.rangeFrom = s.rangeFrom?.[n] ?? null;   // (#834: the import whose copy's report gave its range, drawer.js resultTable)
       p.editedDay = s.editedDay?.[n] || null;   // (needs-a-look 8, #1671: result_day edit applied)
+      p.draw = s.onDraw?.[n] ? [[s.imp, s.onDraw[n]]] : null;   // (its import's draw, where a fixed date put two on its day)
       p.off = s.unlisted?.[n] ? [s.imp] : null; });   // (#950: the imports whose copy's reports were hidden by hand, util-app.js labDraws)
     (s.txt || []).forEach((p, n) => { p.editedDay = s.editedDay?.["t" + n] || null;
       p.flag = s.txtFlags?.[n]?.flag || ""; p.range = s.txtFlags?.[n]?.range || ""; p.unknown = !!s.txtFlags?.[n]?.unknown; p.other = !!s.txtFlags?.[n]?.other;
@@ -44,11 +45,11 @@ function joinSeries(labs) {
     if (flagged || other) for (const p of ps) p.unknown = p.other = other;
   }
   for (const s of out) {
-    if (s.imps.length > 1) s.pts.sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);
+    if (s.imps.length > 1 || !s.watch) s.pts = [...s.pts].sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);   // (one import too: two results of a day, from a spreadsheet with dates alone; a new list, as the records' marks go by their own's order)
     const at = new Map(), pts = s.watch ? s.pts : s.pts.filter(p => {   // at: the points kept at a time
       const there = at.get(p.ts), was = there?.find(q => isCopy(q, p));
       if (!there) at.set(p.ts, [p]); else if (!was) there.push(p);
-      if (was) { (was.also ||= []).push(p.imp); if (p.off) (was.off ||= []).push(p.imp); }
+      if (was) { was.crit ||= p.crit; (was.also ||= []).push(p.imp); if (p.off) (was.off ||= []).push(p.imp); if (p.draw) (was.draw ||= []).push(...p.draw); }
       return !was;
     });
     if (s.imps.length > 1 || pts.length < s.pts.length) { s.pts = pts; s.n = pts.length; }
@@ -85,7 +86,7 @@ async function sendSame(path, opts, msg, reopen) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`, true); return; }
     afterEdit({...reopen, focus: reopen.focus === "link" ? () => document.querySelector(`#dbody [data-link="${j.id}"] button[aria-label^="Undo link"]`) : reopen.focus === "apart" ? apartFocus(document.getElementById("dbody").firstElementChild) : null}, j, msg, at);
-  } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
+  } catch (err) { sayIn(msg, noServer(msg), true); }
 }
 /* the lab day an event's result is listed in, to reopen once the records are back (the result itself may be gone by then) */
 function dayOf(eid) {

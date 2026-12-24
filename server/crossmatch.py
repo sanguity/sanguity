@@ -225,12 +225,20 @@ def _day(t):
     return str(t or "")[:10]
 
 
+def _days(t):
+    """The days a time is looked for on: as written, and its day in UTC where it says its offset and that's another
+    (21:30-05:00 is 02:30Z the day after: one draw, written on two days)."""
+    w = _when(t)
+    utc = w[1].astimezone(timezone.utc).date().isoformat() if w and w[1] and w[1].tzinfo else None
+    return list(dict.fromkeys([_day(t), utc or _day(t)]))
+
+
 def _tests(s):
     return {"n:" + _canon(s)} | ({"c:" + _code(s)} if _code(s) else set())
 
 
 def _buckets(labs):
-    """{(day, test): [(series index, point index)]}: a point goes in one bucket for its canonical name and one for its
+    """{(day, test): [(series index, point index)]}, on each of its _days: a point goes in one bucket for its canonical name and one for its
     LOINC code, so two series compare when either agrees (match() then decides)."""
     out = collections.defaultdict(list)
     for i, s in enumerate(labs):
@@ -239,8 +247,9 @@ def _buckets(labs):
         tests = _tests(s)
         for n, p in enumerate(s.get("pts") or []):
             if isinstance(p, list) and p:
-                for t in tests:
-                    out[(_day(p[0]), t)].append((i, n))
+                for d in _days(p[0]):
+                    for t in tests:
+                        out[(d, t)].append((i, n))
     return out
 
 
@@ -337,7 +346,7 @@ def pairs(labs, leave=(), decided=None):
             if not (isinstance(p, list) and p) or (i, n) in leave:
                 continue
             found = set()
-            for k in ((_day(p[0]), t) for t in tests):
+            for k in ((d, t) for d in _days(p[0]) for t in tests):
                 if k not in by:
                     continue
                 if k not in near:
@@ -429,7 +438,8 @@ def _rows_of(rows, s, p):
     values = (_shown(p).strip(), _value(p) or None)
     canon = _canon_name(s)
     name = str(units.test_of(s) or "").strip().lower()   # (its test's, #1648: as the report named the row)
-    named = rows.of(values, ("name", name), ("name", canon.lower()))
+    base = common.specimen_base(canon)   # ("Glucose (urine)": the urinalysis printed "Glucose")
+    named = rows.of(values, ("name", name), ("name", canon.lower()), *([("name", base.lower())] if base else []))
     if named:
         return named, []
     rule = units.unit_rule(canon)
@@ -458,7 +468,8 @@ def unlisted(data, hidden):
         if not isinstance(s, dict) or s.get("watch"):
             continue
         marks = {("" if field == "pts" else "t") + str(n): 1 for field in ("pts", "txt") for n, p in enumerate(s.get(field) or [])
-                 if isinstance(p, list) and p and _at(gone, s, p) and not _at(shown, s, p)}
+                 if isinstance(p, list) and p and ((s.get(edits.ON_DRAW) or {}).get(("" if field == "pts" else "t") + str(n)) == 0
+                                                   or _at(gone, s, p) and not _at(shown, s, p))}
         if marks:
             labs[i] = {**s, "unlisted": marks}
 
@@ -562,7 +573,8 @@ def word_flags(data, hidden=None):
                 name = str(row[0] or "").strip()
                 rows[(imp, fold(row[1]))].append(({fold(name), fold(common.canonical_lab(name))} - {""}, day, when[eid], row))
     said = lambda row: ranges.read_flag(row[4] if len(row) > 4 else "", None, None, None, row[1])   # noqa: E731
-    called = {i: {fold(x) for x in (units.test_of(s), _canon_name(s), s.get("reported"), s.get(units.SAVED_AS))} - {""}
+    called = {i: {fold(x) for x in (units.test_of(s), _canon_name(s), s.get("reported"), s.get(units.SAVED_AS),
+                                 common.specimen_base(_canon_name(s)))} - {""}
               for i, s in enumerate(labs) if isinstance(s, dict) and not s.get("watch")}
     known = set().union(*called.values())
     texts = collections.defaultdict(list)   # (import, words) -> [(series index, point index, time)]
@@ -687,14 +699,19 @@ def lab_faults(data, day=None):
     # a procedure's or a study's own results are in its rows, no lab day's
     other = _rows({"events": [{**e, "k": "labitem"} for e in events.values() if e.get("k") not in ("lab", "labitem")], "details": details})
     labs = [(n, s) for n, s in enumerate(data.get("labs") or []) if isinstance(s, dict) and not s.get("watch") and s.get("panel") != "Vitals"]
+    of_draw = _of_draw(labs, {e["id"] for e in days})
     shown, found = collections.defaultdict(set), set()   # shown: lab day id -> {(series index, point index)} its rows show
     for n, s in labs:
         for field in ("pts", "txt"):
             for k, p in enumerate(s.get(field) or []):
                 if not (isinstance(p, list) and p):
                     continue
+                if (s.get(edits.ON_DRAW) or {}).get(("" if field == "pts" else "t") + str(k)) == 0 and _unlisted(s, field, k):
+                    continue   # (hidden, beside another draw's of its value that day)
                 named, alike = _rows_of(rows, s, p)   # (one result in two reports of its day: CareSpace's, a row in each)
                 at = named or (alike if len(alike) == 1 else [])
+                if len(at) > 1 and (own := of_draw.get((n, field, k))) is not None:   # of two lab days on its day, its own's
+                    at = [x for x in at if own in (listed.get(x[0]) or ())] or at
                 if not at:   # (#950: one whose reports were hidden by hand has none, on purpose: unlisted)
                     if on(p[0]) and not any(_rows_of(other, s, p)) and not _unlisted(s, field, k):
                         out.append(f"{s.get('name')} at {p[0]} (import {s.get('imp')}): no row")
@@ -720,12 +737,18 @@ def _folded(e):
     return [(x[0], _day(x[1]), x[2]) for x in edits.folded(e) if len(x) == 3 and isinstance(x[2], list) and all(isinstance(n, str) for n in x[2])]
 
 
+def _of_draw(labs, days):
+    """{(series index, field, index): its lab day (an id in days)} of the results marked with it (edits.ON_DRAW)."""
+    return {(n, "txt" if k.startswith("t") else "pts", int(k.lstrip("t"))): d
+            for n, s in labs for k, d in (s.get(edits.ON_DRAW) or {}).items() if d in days}
+
+
 def _draws(events, details, days, labs):
     """util-app.js labDraws over the records, as the page counts a lab day's results (its badge, #905): {lab day id:
     {(series index, point index)}}. A result whose row a lab event merged into another holds (#972: _folded, by its
     import, day and series) is the lab day's that lists that one; else the lab day's (the nearest in time of several)
-    that lists a lab event of its import on its day, else one of its import that day, else every lab day of its day;
-    one whose reports were hidden by hand (#950: unlisted) is no lab day's."""
+    that lists a lab event of its import on its day, else one of its import that day, else every lab day of its day; one
+    marked with its lab day (edits.ON_DRAW) is that one's; one whose reports were hidden by hand (#950: unlisted) is no lab day's."""
     def when(t):
         try:
             x = datetime.fromisoformat(str(t).replace("Z", "+00:00"))
@@ -746,9 +769,13 @@ def _draws(events, details, days, labs):
     def near(e, t):
         return min(abs(a - t) for a in ([when(x.get("t")) for x in items[e["id"]]] or [when(e.get("t")) or 0]))
     out = {e["id"]: set() for e in days}
+    of_draw = _of_draw(labs, out)
     for n, s in labs:
         for k, p in enumerate(s.get("pts") or []):
             if not (isinstance(p, list) and p) or _unlisted(s, "pts", k):
+                continue
+            if (own := of_draw.get((n, "pts", k))) is not None:
+                out[own].add((n, k))
                 continue
             t, d = when(p[0]) or 0, _day(p[0])
             mine = fold.get((d, s.get("imp"), s.get("name"))) or held.get((d, s.get("imp"))) or by.get((d, s.get("imp")))
@@ -917,11 +944,15 @@ def apply(db, pid, data):
             # EDITED_DAY's indexes follow the points left once a linked one before them is left out
             old_ed = s.get(edits.EDITED_DAY) if isinstance(s.get(edits.EDITED_DAY), dict) else None
             new_ed = {k: v for k, v in old_ed.items() if k.startswith("t")} if old_ed else None
+            draw = s.get(edits.ON_DRAW)   # and ON_DRAW's
+            new_draw = {k: v for k, v in draw.items() if k.startswith("t")} if draw else None
             for n, p in enumerate(s.get("pts") or []):
                 if (i, n) in hidden:
                     continue
                 if old_ed and str(n) in old_ed:
                     new_ed[str(len(pts))] = old_ed[str(n)]
+                if draw and str(n) in draw:
+                    new_draw[str(len(pts))] = draw[str(n)]
                 if (i, n) in same:
                     marks[str(len(pts))] = same[(i, n)]
                 pts.append(merged.get((i, n), p))
@@ -930,6 +961,8 @@ def apply(db, pid, data):
             s = {**s, "pts": pts, "n": len(pts)}
             if marks:
                 s["same"] = marks
+            if draw:
+                s[edits.ON_DRAW] = new_draw
             if new_ed is not None:
                 if new_ed:
                     s[edits.EDITED_DAY] = new_ed
@@ -988,10 +1021,11 @@ def _carry(kp, ks, p, s):
     was = (_num(have[1]), _num(have[2]), ranges.read_flag(have[3], _num(have[0]), _num(have[1]), _num(have[2]), have[4], have[6]),
            str(have[6] or ""))
     got = ranges.copies(was, (lo, hi, pf, p[7]))
-    if got == was:
+    flag = common.still_critical(got[2], have[3], p[4])   # (either's report says critical: said of the one kept)
+    if got == was and flag in (got[2], have[3]):
         return kp
     kp += [None] * (5 - len(kp))
-    kp[2:5] = got[:3]
+    kp[2:5] = *got[:2], flag
     if got[3] or len(kp) > 7:   # its edge after the source tag (null in its place where there's none)
         kp += [None] * (8 - len(kp))
         kp[7] = got[3] or None
@@ -1054,6 +1088,11 @@ def _tidy(data, folded):
 def not_same(db, pid):
     """The pairs of results the person said aren't the same result (#833): their pair hashes (pair_hash), for copies()."""
     return {r["pair"] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=? AND same=0", (pid,))}
+
+
+def linked(db, pid):
+    """The point keys (a_key, b_key) of the results the person said are the same as another."""
+    return {crypto.dec(r[k]) for r in db.execute("SELECT a_key, b_key FROM same_results WHERE profile_id=? AND same=1", (pid,)) for k in ("a_key", "b_key")}
 
 
 def said(p):
@@ -1158,7 +1197,7 @@ def copies(data, apart=()):
                     continue
                 kp = list(labs[i]["pts"][n])
                 kp += [None] * (5 - len(kp))
-                kp[2:5] = got[:3]
+                kp[2:5] = *got[:2], common.still_critical(got[2], kp[4])
                 if got[3] or len(kp) > 7:   # its edge after the source tag (null in its place where there's none)
                     kp += [None] * (8 - len(kp))
                     kp[7] = got[3] or None
@@ -1187,8 +1226,7 @@ def for_preview(db, pid, data, dups):
 
     def first_match(s, p):
         rule = units.unit_rule(_canon_name(s))
-        for t in _tests(s):
-            k = (_day(p[0]), t)
+        for k in ((d, t) for d in _days(p[0]) for t in _tests(s)):
             if k not in by:
                 continue
             if (k, rule) not in near:

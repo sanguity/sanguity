@@ -3,7 +3,7 @@
    name, t (wall-clock YYYY-MM-DDTHH:MM), status, note, slot (the scheduled time it was logged against), amount, unit,
    by, at, changed, changed_by}] (server/med_log.py); the phone's (Apple Health's Medications, sent by Health Auto Export) come with the
    watch data as WATCH.med_doses = [[time with offset, name, "taken" | "skipped", dosage, units, app]], matched to a
-   medication by the same key as the records' (medKeyOf, meds.js) and read only.
+   medication, the records' or your own, by its name (phoneMed) and read only.
    Where they show: the medication's drawer (its log, a weekly count, Log a dose), today's doses (each dose its
    schedule gives today, #1095) on the Medications tab's Today (medications.js, #275), where the log lives, and on the
    Overview, marks on the medication's span in the Timeline's and the Medications tab's lane, and a row under the Labs
@@ -17,18 +17,49 @@
 "use strict";
 let DOSES = [];   // typed and the phone's, oldest first: {id (typed) | null, key, name, t, ts, status, note, slot, amount, unit, phone, app, dose}
 
+/* the strengths a medication's name or title says, one written two ways alike ("1 mg", "1000 mcg") (server/med_log.strengths),
+   each number read by the page's one reader (ranges.js valueRead): "2,5" is 2.5, and of "5/325" and "5-325" the last */
+const DOSE_MCG = {g: 1e6, mg: 1e3, mcg: 1, "µg": 1, "μg": 1, ug: 1};
+function doseStrengths(text) {
+  return new Set([...String(text || "").replace(/(?<=\d),(?=\d{3}(?!\d))/g, "").matchAll(/(\d+(?:(?![%'])\p{Po}\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])/giu)].map(([, t, u]) => {
+    const n = (valueRead(t) || valueRead(t.split(/\D/).at(-1))).x; u = u.toLowerCase();
+    return DOSE_MCG[u] ? +(n * DOSE_MCG[u]).toFixed(6) + " mcg" : n + " " + u.replace(/s$/, "");
+  }));
+}
+/* (name, day "YYYY-MM-DD") -> the key of the medication a phone's dose of that name, that day, is of (server/med_log.phone_med):
+   the records' by its name's key, your own, whose key is its own, by its name; one taken that day before one that wasn't,
+   one only no longer listed since (meds.js medUnlisted: its schedule goes on) taken too; then the one of the strength said
+   where the others taken are of another; then one listed that day, then the records' own, then by the strength said, then a
+   current one (medRuns), then the one named exactly so; two it fits alike, neither, as which it was isn't known */
+function phoneMed(meds) {
+  const fits = new Map(), plain = t => String(t || "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+  for (const m of meds) for (const k of new Set([m.key, medKeyOf(m.name)])) fits.set(k, [...(fits.get(k) || []), m]);
+  const told = (m, name) => { const mine = new Set([m.name, m.spans?.at(-1)?.title, ...(m.spans || []).filter(s => s.open || s.still || s.until).map(s => s.title)].flatMap(t => [...doseStrengths(t)])), said = doseStrengths(name), both = [...mine].filter(x => said.has(x)).length;
+    return !mine.size || !said.size ? 1 : both === mine.size && both === said.size ? 2 : both ? 1 : 0; };
+  /* 2 taken that day, 1 only no longer listed by then, 0 neither */
+  const when = (m, day) => m.spans?.some(s => (s.from || "") <= day && (medRuns(s, day) || day <= (s.to || ""))) ? 2 : m.spans?.length && medUnlisted(m) && m.spans.some(s => (s.from || "") <= day) ? 1 : 0;
+  return (name, day) => {
+    const k = medKeyOf(name), taken = (fits.get(k) || []).filter(m => when(m, day));
+    const only = m => taken.includes(m) && told(m, name) === 2 && !taken.some(o => o !== m && told(o, name));
+    const rank = m => 128 * !!when(m, day) + 64 * only(m) + 32 * (when(m, day) === 2) + 16 * (m.key === k) + 4 * told(m, name)
+      + 2 * !!m.spans?.some(s => medRuns(s)) + (plain(m.name) === plain(name));
+    const best = [...(fits.get(k) || [])].sort((a, b) => rank(b) - rank(a));
+    return !best.length || best.length > 1 && rank(best[0]) === rank(best[1]) ? k : best[0].key;
+  };
+}
 function medLogLoad() {
+  const of = phoneMed(MEDS);
   const typed = (Array.isArray(DATA.doses) ? DATA.doses : []).filter(d => d && DOSE_LABEL[d.status] && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.t || ""))
     .map(d => ({...d, key: d.med, ts: zParse(d.t), phone: false}));
   const sent = (typeof WATCH === "object" && WATCH && Array.isArray(WATCH.med_doses) ? WATCH.med_doses : [])
     .filter(r => Array.isArray(r) && (r[2] === "taken" || r[2] === "skipped") && r[1] && isFinite(zParse(String(r[0]))))
-    .map(r => ({id: null, key: medKeyOf(r[1]), name: String(r[1]), t: String(r[0]), ts: zParse(String(r[0])), status: r[2], note: "",
+    .map(r => ({id: null, key: of(r[1], isoDay(zParse(String(r[0])))), name: String(r[1]), t: String(r[0]), ts: zParse(String(r[0])), status: r[2], note: "",
       dose: typeof r[3] === "number" ? `${r[3]} ${r[4] || ""}`.trim() : "", phone: true, app: r[5] || "phone"}));
   DOSES = [...typed, ...sent].filter(d => isFinite(d.ts)).sort((a, b) => a.ts - b.ts);
   medLogControls();
 }
 const dosesOf = m => DOSES.filter(d => d.key === m.key);
-const doseWhen = d => fmtDT(d.ts);
+const doseWhen = d => fmtDT(d.ts) + zoneElse(d.tz);
 const doseSay = d => `${DOSE_LABEL[d.status]}, ${d.name}, ${doseWhen(d)}` + (doseAmt(d) ? `, ${doseAmt(d)}` : "");
 
 /* ---- counting: weeks from Monday, in this person's zone; counts of what was logged, never of what was expected */
@@ -86,10 +117,10 @@ function doseMatch(sched, ds) {
    the day before them and the day after matched too, so a dose taken across midnight is the one it's nearest:
    {sched: those days' [{day, at, amount, unit}], got: [the dose logged for each, or null], other: the doses logged on
    those days that aren't one of them, away: [{d, s}] those logged on those days for the day before's or after's s} */
-function doseMatchDays(m, days) {
+function doseMatchDays(m, days, lines = mrOf(m)) {
   const shift = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10), on = new Set(days);
   const around = [shift(days[0], -1), ...days, shift(days.at(-1), 1)], near = new Set(around);
-  const all = around.flatMap(day => mrDoses(m, day).map(s => ({...s, day})));
+  const all = around.flatMap(day => mrDoses(m, day, lines).map(s => ({...s, day})));
   const {got, other} = doseMatch(all, dosesOf(m).filter(d => near.has(doseDay(d))));
   const mine = all.map((s, i) => i).filter(i => on.has(all[i].day));
   return {sched: mine.map(i => all[i]), got: mine.map(i => got[i]), other: other.filter(d => on.has(doseDay(d))),
@@ -194,9 +225,11 @@ function doseForm(m, d, preset = {}) {
   if (drawerHeld(doseForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", d ? "Correct a dose" : "Log a dose", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // the medication's import undone: closed (app.js, #517)
-  const held = DOSES, knew = doseKnew(day => doseSeen(held, m.key, day));   // (#1669) what the page held as the form opened
-  const {form, first} = doseSheet({med: m, d, preset, send: (out, msg) => doseSend(d ? `/${d.id}` : "",
-      {method: d ? "PUT" : "POST", body: JSON.stringify(d ? out : {...out, seen: knew.seen(out.t.slice(0, 10))})}, msg, {med: m.key, named: knew.named}),
+  const held = DOSES, knew = doseKnew(day => doseSeen(held, m.key, day), day => dosePhoneSeen(held, m.key, day));   // (#1669) what the page held as the form opened
+  const {form, first} = doseSheet({med: m, d, preset, zones: mrOf(m).filter(r => !r.asneeded).map(r => r.tz), send: (out, msg) => doseSend(d ? `/${d.id}` : "",
+      {method: d ? "PUT" : "POST", body: JSON.stringify(d ? {...out, was: d.rev} : {...out, seen: knew.seen(out.t.slice(0, 10)), ...doseSentSeen(knew.phone(out.t.slice(0, 10)))})}, msg, {med: m.key, named: knew.named, again: d && (() => {   // refused: someone corrected it since (stale.py), or removed it
+        const now = MEDS.find(x => x.key === m.key), dose = DOSES.find(x => x.id === d.id);
+        if (now && dose) doseForm(now, dose); else if (now) openMedication(now); else closeDrawer(); })}),
     cancel: ev => { drawerForget(ev.target); openMedication(m); }});   // (Cancel: what's typed is given up, drawer.js)
   body.append(form);
   showDrawer();
@@ -204,6 +237,8 @@ function doseForm(m, d, preset = {}) {
 }
 /* (#1669) the ids of a medication's typed doses on a day among ds: what a dose logged says the person was shown */
 const doseSeen = (ds, key, day) => ds.filter(d => d.id != null && d.key === key && d.t.slice(0, 10) === day).map(d => d.id);
+/* and the phone's, which have none, by their minute (doserow.js) */
+const dosePhoneSeen = (ds, key, day) => ds.filter(d => d.phone && d.key === key && doseDay(d) === day).map(doseSentAt);
 /* (#1669) the profile's typed doses read again and, if they changed, put in the records in place; not over a change that
    came meanwhile, or another profile. One that fails leaves the page as it is */
 async function doseRead() {
@@ -223,14 +258,18 @@ async function doseSend(path, opts, msg, after) {
   let r, j;
   const pid = PROFILE.id;
   try { r = await api(`profiles/${pid}/medications/doses${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); sayIn(msg, noServer(msg), true); return; }
   free();
   if (r.status === 409 && Array.isArray(j.unseen)) {   // (#1669) said in the form, kept as typed; pressed again, it's logged
     sayIn(msg, j.detail, true);
     after.named?.(j.unseen);
     return doseRead();
   }
-  if (!r.ok) { sayIn(msg, typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`, true); return; }
+  if (!r.ok) {
+    const said = typeof j.detail === "string" ? j.detail : `Couldn't save the dose (${r.status}).`;
+    if (r.status === 409 && after.again) staleSaid(msg, said, after.again); else sayIn(msg, said, true);
+    return;
+  }
   // saved from the drawer (its form, msg's, forgotten: drawer.js); drawn again only if it still shows what it was sent
   // from, not over a form opened meanwhile (review round 3: Log a dose, opened while a Remove was on its way)
   const same = after.med && drawerSaved(msg, at);
@@ -240,7 +279,7 @@ async function doseSend(path, opts, msg, after) {
   announce(opts.method === "DELETE" ? "Dose removed from the log." : "Dose logged.");
 }
 /* ---------------------------------------------------------------- today's doses: the Medications tab's and the Overview's
-   For each current medication: a row for each dose its schedule gives today (#1095, meds.js mrDoses: every line whose
+   For each current medication, and one no longer listed, or on its last day, with a dose to remind of (meds.js mrToday): a row for each dose its schedule gives today (#1095, meds.js mrDoses: every line whose
    days have today, between from and its end), two at one time two, each with its amount, logged one by one; a row
    As needed when its schedule has that line (Log a dose, with its usual amount); else one row when it has no schedule
    ("Any time"). Each logged dose of today beside the scheduled one it is (doseMatch: logged against its time, or the
@@ -252,7 +291,7 @@ async function doseSend(path, opts, msg, after) {
    few (the Overview's, #440, so Upcoming stays on a phone's first screen): each row with nothing logged one line, Taken
    its one button and Taken late and Skipped under its ⋯ (one with doses logged wraps them under its name, as the
    Medications tab's do: .logged, #468); and only that many rows, from the latest scheduled time that has come (the
-   first while none has), the number left out in the card's data-more (the Overview links to the rest). Without few
+   first while none has; a viewer's, those with something logged first), the number left out in the card's data-more (the Overview links to the rest). Without few
    (the Medications tab's, #1291), all three buttons, and on a phone the same one line as the Overview's: Taken late
    and Skipped (.dose-wide) give way to the ⋯ (.dose-narrow) by the page's width, app.css, with no row left out */
 /* (#1206) the day today's doses were drawn for: when the person's day changes (their midnight passed with the page
@@ -270,7 +309,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) dose
 onShownAgain(() => DOSE_DAY && PROFILE && DATA && !document.querySelector("dialog:modal"), () => doseRead());   // (#1669) not under a dialog
 function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication doses"}), few = 0} = {}) {
   const today = zToday();
-  const cur = MEDS.filter(mrStarted);   // (#1359) one not started yet: not today's
+  const cur = MEDS.filter(mrOnToday);   // (#1359) one not started yet: not today's
   let shown = DOSES.some(d => doseDay(d) === today);   // something logged on the list (#1581: or the evening before, for today's)
   if (!cur.length) return null;
   // offline (offline.js: the kept copy, read-only) the buttons stay, each saying why it does nothing, as Add's Log a dose does
@@ -281,12 +320,12 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   const open = m => el("button", {class: "cell-btn dose-med", type: "button", text: m.name, "data-tip": "Its details and log", onclick: () => openMedication(m)});
   const pid = PROFILE?.id, L = doseList({pid, role: PROFILE?.role, day: today, away, scope: () => document.querySelector(`#view-${state.tab}`), open,
     sheet: (m, preset) => doseForm(m, null, preset), saved: j => { if (PROFILE && PROFILE.id === pid) storePut("doses", j); }, newDay: doseNewDay,
-    seen: key => doseSeen(held, key, today), again: doseRead});   // (#1669) which of the day's the person was shown, as Household's
+    seen: key => doseSeen(held, key, today), seenPhone: key => dosePhoneSeen(held, key, today), again: doseRead});   // (#1669) which of the day's the person was shown, as Household's
   const write = L.write, rows = [], held = DOSES;   // [its time, its row, {key, li, button, ds: the doses it draws}]
   const add = (time, m, li, button, ds) => rows.push([time, li, {key: m.key, li, button, ds}]);
   for (const m of cur) {
     // (#1581) yesterday's and tomorrow's matched too: a dose logged today for one of theirs is listed under Also, saying which
-    const {sched, got, other: rest, away: theirs} = doseMatchDays(m, [today]), need = mrAsNeeded(m, today);
+    const {sched, got, other: rest, away: theirs} = doseMatchDays(m, [today], mrToday(m)), need = mrStarted(m) && mrAsNeeded(m, today);
     shown ||= got.some(Boolean);
     const other = [...rest, ...theirs.map(x => x.d)], also = () => [...rest.map(d => L.logged(d)), ...theirs.map(x => L.logged(x.d, x.s))];
     const nth = {}, at = {};
@@ -306,18 +345,23 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   // by time ("HH:MM"), its Also after its medication's last ("HH:MM~"), those with none last ("~"); stable, so a
   // medication's own keep their order
   rows.sort((a, b) => (a[0] > b[0]) - (a[0] < b[0]));
-  let from = 0, n = rows.length;
+  let pick = rows;
   if (few && rows.length > few) {
     const hm = doseHM({ts: Date.now()}), came = rows.filter(r => r[0].length === 5 && r[0] <= hm).at(-1);
-    from = Math.min(came ? rows.findIndex(r => r[0] === came[0]) : 0, rows.length - few); n = few;
+    const from = Math.min(came ? rows.findIndex(r => r[0] === came[0]) : 0, rows.length - few);
+    pick = rows.slice(from, from + few);
+    if (!write) {   // a viewer's: those with something logged first (the latest), so each is on its own row; then the rest
+      const got = rows.filter(r => r[2].ds.some(Boolean)).slice(-few), on = new Set([...got, ...pick.filter(r => !got.includes(r))].slice(0, few));
+      pick = rows.filter(r => on.has(r));
+    }
   }
   // (#1669) those of rows the Overview leaves out, named on the medication's own
-  const made = rows.slice(from, from + n).map(r => r[2]), drawn = new Set(made.flatMap(r => r.ds));
+  const made = pick.map(r => r[2]), drawn = new Set(made.flatMap(r => r.ds));
   doseAlso(made, Object.fromEntries([...new Set(made.map(r => r.key))].map(k => [k, held.filter(d => d.key === k && doseDay(d) === today && !drawn.has(d)).sort((a, b) => a.ts - b.ts)])));
-  return el("div", {class: "card", id, "data-more": rows.length - n || null}, head,
+  return el("div", {class: "card", id, "data-more": rows.length - pick.length || null}, head,
     el("p", {class: "hint", text: !write ? (shown ? "What was logged for today." : "Nothing logged today.") : away ? "Logging a dose needs the server: you're offline."
       : "For your own record: taken, late or skipped."}),
-    rows.length ? el("ul", {class: "doselist today" + (few ? " few" : "")}, ...rows.slice(from, from + n).map(r => r[1])) : null,
+    rows.length ? el("ul", {class: "doselist today" + (few ? " few" : "")}, ...pick.map(r => r[1])) : null,
     el("p", {class: "dose-week", text: doseWeekSaid(cur)}),
     aboutWords({name: "today's medication doses"}, `The times and amounts are those of the schedule set on each medication (its details, ${id === "ovDoses" ? "on the Medications tab" : "below"}). This keeps what is logged, nothing more. Doses logged in Apple Health's Medications come with the phone's data when Health Auto Export sends them, each beside the scheduled dose within two hours of it. This isn't medical advice.`),   // (#447: on the Medications tab, they're below it; one name on both, #460)
     L.msg);

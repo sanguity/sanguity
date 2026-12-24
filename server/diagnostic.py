@@ -11,7 +11,7 @@ A new field, or a new install or restart setting, is added here in the slice tha
 it doesn't know. An Invalid error names the section and field, never the value."""
 import collections, datetime, logging, math, os, platform, random, re, sqlite3, sys, traceback
 
-from . import (accounts, backup_jobs, clock, config, connections, db as dbm, demo, general, offsite_jobs, oidc, outside, records,
+from . import (accounts, backup_jobs, clock, config, connections, db as dbm, demo, general, kinds, offsite_jobs, oidc, outside, records,
                server_settings, settings, share_links, watch_store)
 
 log = logging.getLogger("sanguity")
@@ -403,7 +403,7 @@ def _backups(db, now):
     if last is not None:
         out["last_ok"] = last["state"] == "done"
     fs = backup_jobs.files()
-    if fs:
+    if fs and not fs[0].get("ahead"):
         out["days_since_last"] = max(0, (now - fs[0]["at"]) // 86400)
     out.update(offsite_late=offsite_jobs.late(db), offsite_copies=offsite_jobs.copies(db))
     return out
@@ -442,13 +442,25 @@ def _keyed(values, fixed):
     return out
 
 
+def _odd(db, pid):
+    """The ids of the events saved as a kind Sanguity doesn't have. A page shows one as a report (kinds.shown); here it's "other"."""
+    out = set()
+    for r in db.execute("SELECT id, body FROM events WHERE profile_id=?", (pid,)):
+        body = records.dec_or_none(r["body"])
+        k = body.get("k") if isinstance(body, dict) else None
+        if not (isinstance(k, str) and k in kinds.RECORDS):
+            out.add(r["id"])
+    return out
+
+
 def _profile(db, pid, role, uid):
     """What a profile holds, as counts by kind: never its name, its id or anything typed in it. A profile that can't be
     read is its role and readable: false (_profiles). uid: the reporting account; visit prep items are the ones it
     sees, never another's private ones (#1668)."""
     from . import med_supply, visitprep
     data = records.assemble(db, pid) or {}
-    events = [e.get("k") for e in data.get("events") or [] if isinstance(e, dict)]
+    odd = _odd(db, pid)
+    events = ["other" if e.get("id") in odd else e.get("k") for e in data.get("events") or [] if isinstance(e, dict)]
     payments = (data.get("outOfPocket") or {}).get("payments") or []
     imports = db.execute("SELECT origin, format FROM imports WHERE profile_id=?", (pid,)).fetchall()
     states = db.execute("SELECT state, COUNT(*) FROM connections WHERE profile_id=? GROUP BY state", (pid,)).fetchall()

@@ -46,7 +46,12 @@ function gsDraw(d, note, typed = {}) {
     row.classList.toggle("set-changed", input.value !== String(st.value));
     return row;
   });
-  body.replaceChildren(...rows);
+  // the rarer ones folded, all still here: open again if it was, or while one in it is changed and not saved
+  const at = GS.settings.findIndex(st => st.key === "security.passwordMin"), was = body.querySelector(".gs-more"), rs = document.getElementById("rsIn-signin-rules");
+  const more = el("details", {class: "more gs-more", id: "gs-more"}, el("summary", {text: "Advanced: password lengths, the fresh check, the cookie and wrong tries"}), ...rows.slice(at));
+  more.open = !!was?.open || rows.slice(at).some(r => r.classList.contains("set-changed"));
+  body.replaceChildren(...rows.slice(0, at), more);
+  if (rs) more.append(rs);   // (password checks at once: restart.js rsPlace, whichever is drawn first)
   body.onkeydown = ev => { if (ev.key === "Enter" && ev.target.matches(".set-num")) { ev.preventDefault(); $("#setBar .btn.primary")?.click(); } };   // Enter: the bar's Save (#991)
   gsCount();
   if (note) sayIn($("#genSecMsg"), note, false, {say: false});
@@ -144,7 +149,7 @@ async function loadRequireTf() {
       if (without.some(u => u.id === ME.user.id)) {
         req.checked = false;
         say("#reqTfMsg", ["To require it for everyone, first turn on two-factor sign-in (the authenticator app) or add a passkey " +
-          "for your own account, under ", el("a", {href: "#security", text: "Settings → Sign-in and security"}), "."], true);
+          "for your own account, under ", el("a", {href: "#security", text: "Settings → You → Sign-in and security"}), "."], true);
         return;
       }
       if (n && !await ask({title: "Require two-factor sign-in for everyone?", danger: true, action: "Require it", message: [

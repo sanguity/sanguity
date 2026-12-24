@@ -18,7 +18,7 @@ read, one item per test and unit, Keep apart, the same unit written another way 
 
   python3 tests/test_look.py
 """
-import json, os, shutil, sqlite3, sys, tempfile, unittest
+import json, os, shutil, sqlite3, sys, tempfile, time, unittest
 from datetime import date
 from unittest import mock
 
@@ -975,6 +975,159 @@ class Visits(Profiles):
         self.assertEqual(look.same_visits({"events": [None, "x (fictional)", 3, {"k": "visit"}], "imports": None}), [])
         self.assertEqual(look.same_visits({}), [])
 
+    def test_one_claim_from_two_kinds_of_file(self):
+        def row(n, imp, key, d="2026-05-01", billed=142.0, owe=40.0, prov="Dr. Rowan Pike", **e):
+            return {"id": n, "imp": imp, "t": d + "T12:00:00", "k": "claim", "title": "Office visit", "key": key, **e}, {"id": n, "d": d, "billed": billed, "owe": owe, "prov": prov}
+        data = lambda *rs: {"events": [e for e, _ in rs], "costs": [c for _, c in rs], "imports": {"1": {"name": "A"}, "2": {"name": "B"}}}   # noqa: E731
+        a = row(1, 1, "claims-uhc:X1")
+        (x,) = look.same_claims(data(row(2, 2, "claims-csv:EX-1", prov="ROWAN PIKE MD"), a))
+        self.assertEqual((x["kind"], x["k"], x["a"], x["b"]), ("visit", "claim", {"event": 1, "label": "A"}, {"event": 2, "label": "B"}))
+        for what, b in (("one format", row(2, 2, "claims-uhc:X2")), ("one import", row(2, 1, "claims-csv:1")), ("another day", row(2, 2, "claims-csv:1", d="2026-05-02")),
+                        ("another share", row(2, 2, "claims-csv:1", owe=41.0)), ("another provider", row(2, 2, "claims-csv:1", prov="Dr. Ana Moss")),
+                        ("hidden", row(2, 2, "claims-csv:1", hidden=1)), ("nothing billed", row(2, 2, "claims-csv:1", billed=0))):
+            with self.subTest(what):
+                self.assertEqual(look.same_claims(data(a, b)), [])
+        self.assertEqual(look.same_claims(data(a, row(2, 2, "claims-csv:EX-1")), frozenset({lookmarks.target("event", "claims-uhc:X1", "claims-csv:EX-1")})), [])
+        self.assertEqual(look.same_claims({"events": [None], "costs": [None, 3]}), [])
+        with mock.patch.object(lookmarks, "target", side_effect=AssertionError):   # one import's rows aren't gone through pair by pair
+            self.assertEqual(look.same_claims(data(*[row(n, 1, f"{'ab'[n % 2]}:{n}") for n in range(1, 41)])), [])
+        with mock.patch.object(look, "PAIRS_MOST", 7):   # weakened: a low ceiling, so few rows reach it; many copies are found up to it
+            self.assertEqual(len(look.same_claims(data(*[row(n, 1 + n % 2, f"{'ab'[n % 2]}:{n}") for n in range(1, 41)]))), 7)
+
+    def test_a_claim_from_two_files_is_listed_until_answered(self):
+        """In Waiting for you, answered Not the same (kept) or gone once merged; Costs counts it once then."""
+        def store(key, name):
+            e = {"id": 1, "t": "2026-05-01T12:00:00", "k": "claim", "title": "Office visit", "key": key}
+            c = {"id": 1, "d": "2026-05-01", "billed": 142.0, "paid": 102.0, "owe": 40.0, "prov": "Dr. Rowan Pike", "title": "Office visit"}
+            self.store({"events": [e], "details": {}, "labs": [], "costs": [c]}, name)
+        store("claims-uhc:X1", "Claims A")
+        store("claims-csv:EX-1", "Claims B")
+        (x,) = self.visits()
+        self.assertEqual((x["k"], self.listing()[0]["counts"]["same"]), ("claim", 1))
+        self.edit(event=x["a"]["event"], action="merge", other=x["b"]["event"])
+        self.assertEqual(self.visits(), [])
+        self.assertEqual(sum(c["owe"] for c in self.data()["costs"]), 40.0)
+
+    def part_pay(self, *pays, claims=((1, "2026-03-10", 250.0),)):
+        """A profile with claims (id, day, share) of one provider and payments (day, amount) to it; its ids by key."""
+        self.store({"events": [{"id": i, "t": d + "T12:00:00", "k": "claim", "title": f"MRI {i}", "key": f"c:{i}"} for i, d, _ in claims], "details": {}, "labs": [],
+                    "costs": [{"id": i, "d": d, "billed": 900.0, "paid": 500.0, "owe": owe, "prov": "Harbor Imaging", "title": f"MRI {i}"} for i, d, owe in claims]}, "Claims")
+        self.store({"events": [], "labs": [], "costs": [], "outOfPocket": {"payments": [
+            {"d": d, "payee": "Harbor Imaging", "amount": a, "group": "Medical bills", "key": f"pay:{n}"} for n, (d, a) in enumerate(pays)]}}, "Payments")
+        return {e["key"]: e["id"] for e in self.data()["events"]}
+
+    def parts(self):
+        return [x for x in self.part()["same"] if x["kind"] == "part"]
+
+    def owed(self):
+        return self.data()["oop"]["years"][0]["notPaid"]
+
+    def put_mark(self, **body):
+        r = self.robin.put(f"/api/profiles/{self.pid}/costs/mark", json=body, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def no(self, ref, status=201, c=None):
+        r = (c or self.robin).post(f"/api/profiles/{self.pid}/look/marks", json={"ref": ref, "kind": "not_same_visit"}, headers=H)
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def test_a_payment_that_may_be_part_of_a_share_is_asked_about(self):
+        """Costs counts both until it's answered; Yes links it and leaves the rest, and can be undone."""
+        ids = self.part_pay(("2026-04-01", 100.0))
+        (x,) = self.parts()
+        self.assertEqual({k: x[k] for k in ("key", "amount", "payee", "d", "claim")},
+                         {"key": "pay:0", "amount": 100.0, "payee": "Harbor Imaging", "d": "2026-04-01",
+                          "claim": {"event": ids["c:1"], "title": "MRI 1", "d": "2026-03-10", "owe": 250.0, "left": 250.0}})
+        got = self.listing()[0]
+        self.assertEqual((self.owed(), got["counts"]["same"], got["parts"], got["counts"]["total"]), (250.0, 1, 1, 1))
+        self.put_mark(payment=x["key"], claim=x["claim"]["event"])
+        self.assertEqual((self.parts(), self.owed()), ([], 150.0))
+        self.put_mark(payment=x["key"], claim=-1)
+        self.assertEqual(([y["ref"] for y in self.parts()], self.owed()), ([x["ref"]], 250.0))
+
+    def test_it_paid_no_claim_settles_a_payment_at_once(self):
+        """However many claims it may be of, one answer; taken back, it's asked about again."""
+        self.part_pay(("2026-04-01", 100.0), claims=((1, "2026-03-10", 250.0), (2, "2026-03-20", 180.0), (3, "2026-03-28", 300.0)))
+        (x,) = self.parts()
+        self.put_mark(payment=x["key"], claim=0)
+        self.assertEqual((self.parts(), self.owed()), ([], 730.0))
+        self.put_mark(payment=x["key"], claim=-1)
+        self.assertEqual(self.parts(), [x])
+
+    def test_a_link_stays_once_two_are_the_same_payment(self):
+        """Yes on the later copy, then Same payment: the claim is still paid in part, and nothing is asked; matched again, the
+        copy's link is forgotten too."""
+        ids = self.part_pay(("2026-04-01", 100.0))
+        self.store({"events": [], "labs": [], "costs": [], "outOfPocket": {"payments": [
+            {"d": "2026-04-03", "payee": "Harbor Imaging", "amount": 100.0, "group": "Medical bills", "key": "pay:again"}]}}, "Payments again")
+        self.assertEqual({x["key"] for x in self.parts()}, {"pay:0", "pay:again"})
+        self.put_mark(payment="pay:again", claim=ids["c:1"])
+        self.put_mark(payment="pay:again", same=True)
+        self.assertEqual((self.parts(), self.owed()), ([], 150.0))
+        self.put_mark(payment="pay:0", claim=-1)
+        self.assertEqual(([x["key"] for x in self.parts()], self.owed()), (["pay:0"], 250.0))
+
+    def test_no_isnt_asked_again_and_is_heeded(self):
+        """No is kept, sealed, by both keys: figures stay, the payment is never matched to that claim after it, though it's then
+        exactly what's left, nor by an export loaded elsewhere; Ask again takes it back."""
+        ids = self.part_pay(("2026-04-01", 100.0), ("2026-04-02", 150.0))
+        self.put_mark(payment="pay:1", claim=0)   # (else the two add up to the share, and are matched)
+        (x,) = self.parts()
+        for c, status in ((self.kim, 403), (self.lee, 404)):
+            self.no(x["ref"], status, c)
+        got = self.no(x["ref"])
+        self.no(x["ref"], 409)
+        self.assertEqual((self.parts(), self.owed()), ([], 250.0))
+        self.put_mark(payment="pay:1", claim=-1)
+        self.assertEqual(([y["key"] for y in self.parts()], self.owed()), (["pay:1"], 250.0), "not put together with it as parts")
+        self.put_mark(payment="pay:1", claim=ids["c:1"])
+        self.assertEqual((self.parts(), self.owed()), ([], 100.0), "nor taken as what's left")
+        db = self.db()
+        (row,) = db.execute("SELECT target, value FROM look_marks WHERE profile_id=?", (self.pid,)).fetchall()
+        self.assertTrue(row["value"].startswith(crypto.FIELD))
+        self.assertEqual(row["target"], x["ref"])
+        kept = lookmarks.for_export(db, self.pid)
+        self.assertEqual([(k["of"], k["key"], k["other"]) for k in kept], [("payment", "pay:0", "c:1")])
+        self.assertEqual([c[:4] for _, c in lookmarks.check_export({"corrections": {"look": kept}})], [("not_same_visit", "payment", "pay:0", "c:1")])
+        with dbm.transaction(db):   # the claim's key moved: the answer with it
+            self.assertEqual(lookmarks.move_keys(db, self.pid, {"c:1": "c:9"}), 1)
+        self.assertEqual(lookmarks.said(db, self.pid)["not_same_visit"], {lookmarks.target("payment", "pay:0", "c:9")})
+        with dbm.transaction(db):
+            lookmarks.move_keys(db, self.pid, {"c:9": "c:1"})
+        (said,) = self.listing()[0]["said"]["items"]
+        self.assertEqual((said["id"], said["of"], said["title"], said["t"], said["label"]), (got["id"], "payment", "MRI 1", "2026-03-10", "2026-04-01 Harbor Imaging"))
+        r = self.robin.delete(f"/api/profiles/{self.pid}/look/marks/{got['id']}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.owed(), 0.0, "asked again: it's exactly what's left, so it settles the share")
+        log = self.robin.get(f"/api/profiles/{self.pid}/activity?action=edit").json()
+        said = [e["detail"] for e in (log["entries"] if isinstance(log, dict) else log) if e["detail"]["action"] == "not_same_visit"]
+        self.assertEqual(said, [{"action": "not_same_visit", "title": "MRI 1", "of": "payment", "undone": True}, {"action": "not_same_visit", "title": "MRI 1", "of": "payment"}])
+
+    def test_which_payments_are_asked_about(self):
+        """The nearest claim first, the next once that is answered No; not one of another day, provider or a larger amount, nor a
+        premium, a refund or one said to pay no claim; and many of a day in a bounded time."""
+        from server import oop
+        def ask(pays, claims=(("2026-03-10", 250.0),), no=frozenset()):   # pays: (day, amount, payee, what oop says of it)
+            data = {"costs": [{"id": n, "d": d, "prov": "Harbor Imaging"} for n, (d, _) in enumerate(claims)],
+                    "outOfPocket": {"payments": [{"d": d, "amount": a, "payee": w} for d, a, w, _ in pays]},
+                    "oop": {"claims": [{"id": n, "key": f"c{n}", "owe": owe, "counted": owe} for n, (_, owe) in enumerate(claims)],
+                            "payments": [{"i": n, "key": f"p{n}", **k} for n, (*_, k) in enumerate(pays)]}}
+            return [(x["key"], x["claim"]["event"]) for x in look.part_payments(data, no)]
+        two, pay = (("2026-03-10", 250.0), ("2026-03-28", 180.0)), ("2026-04-01", 100.0, "Harbor", {})
+        self.assertEqual(ask([pay], two), [("p0", 1)])
+        self.assertEqual(ask([pay], two, {lookmarks.target("payment", "p0", "c1")}), [("p0", 0)])
+        self.assertEqual(ask([pay], two, {lookmarks.target("payment", "p0", f"c{n}") for n in (0, 1)}), [])
+        self.assertEqual(ask([("2026-03-08", 100.0, "Harbor", {})], two), [("p0", 0)], "up to 3 days before the claim")
+        for what, p in (("before it", ("2026-03-01", 100.0, "Harbor", {})), ("long after", ("2026-12-01", 100.0, "Harbor", {})), ("another payee", ("2026-04-01", 100.0, "Oak Dental", {})),
+                        ("as much", ("2026-04-01", 250.0, "Harbor", {})), ("a refund", ("2026-04-01", -100.0, "Harbor", {})), ("a premium", (*pay[:3], {"premium": True})),
+                        ("no claim", (*pay[:3], {"noClaim": True})), ("a claim's", (*pay[:3], {"claim": 3})), ("a bill's", (*pay[:3], {"bill": 3})), ("counted once", (*pay[:3], {"dup": 0}))):
+            with self.subTest(what):
+                self.assertEqual(ask([p]), [])
+        start = time.process_time()
+        self.assertEqual(len(ask([pay] * 5000, (("2026-03-10", 250.0),) * 5000)), 5000)
+        self.assertLessEqual(len(ask([pay] * 5000, (("2026-03-10", 50.0),) * 5000)), 0)   # none has room: each looked at up to the ceiling
+        self.assertLess(time.process_time() - start, 5)
+
     def test_listed_and_counted(self):
         ia, ib = self.two()
         data = self.data()
@@ -1249,7 +1402,7 @@ class UnitChoices(Profiles):
         look_up = unitchoices.lookup("Vitamin D, 25-OH", "1989-3", "nmol/L")
         self.assertEqual(unitchoices.chosen(db, self.pid), {look_up: {"id": cid, "choice": "apart", "to_unit": "ng/mL"}})
         row = db.execute("SELECT * FROM unit_choices WHERE id=?", (cid,)).fetchone()
-        for words in ("Vitamin", "nmol", "robin", "1989"):
+        for words in ("Vitamin", "nmol", "robin", "1989-3"):   # (owner OK 2026-12-24)
             self.assertNotIn(words, row["value"])
             self.assertNotIn(words, row["lookup"])
         self.assertEqual((row["created_by"], row["changed"], row["changed_by"], row["used"], row["import_id"]), (self.uid, None, None, 0, None))

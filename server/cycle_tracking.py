@@ -759,7 +759,9 @@ def summary_rows(db, pid, data, since, now):
     st = status(db, pid, "editor")
     if not st["on"] or (st["deletion"] and not st["deletion"]["done"]):
         return []
-    rows = [{"when": s["from"], "title": s["title"], "text": s["text"]} for s in st["spans"] if s["to"] > since]
+    from .summary import fmt_date   # (each app's own dates, in the summary's date format)
+    rows = [{"when": s["from"], "title": s["title"], "text": cycle.words(s, fmt_date)[1]} for s in st["spans"]
+            if max(p["to"] for p in s.get("periods") or [s]) > since]
     rows += [{"when": m["day"], "title": m["title"], "text": m.get("app") or ""} for m in st["marks"] if m["day"] > since]
     return sorted(rows, key=lambda r: r["when"], reverse=True)
 

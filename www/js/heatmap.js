@@ -76,7 +76,8 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const allPts = state.labQ ? all.map(hmDays) : cellPts, allN = state.labQ ? allPts.map(outOf) : outN;
   const hmOdd = m => [...m.values()].every(ps => ps.every(p => !hmLevel(p)));   // ◆ alone: no cell above or below its range (its level, not a flag's letter, #845)
   const outL = allN.filter(n => n).length, oddL = allPts.filter((m, i) => allN[i] && hmOdd(m)).length;
-  const find = allPts.some(m => m.size) ? labsOutWords(all.length, outL - oddL, oddL, k => k ? "on at least one draw day" : "on any draw day") : null;
+  const find = allPts.some(m => m.size) ? labsOutWords(all.length, outL - oddL, oddL, k => k ? "on at least one draw day" : "on any draw day", false, [],
+    allPts.filter(m => m.size && ![...m.values()].some(ps => ps.some(labHasRange))).length) : null;
   $("#hmFind").textContent = find ? find + "." : "";
   $("#hmFind").hidden = !find;
   $("#hmBack")?.remove();
@@ -124,8 +125,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
     el("span", {title: "How far outside its range, as a share of the range's width"}, "a little out ", sw(1), sw(2), sw(3), sw(4), " far out"),
     el("span", {class: "hm-key", title: dia ? "◆: flagged by its report, as neither above nor below" : null}, el("b", {"aria-hidden": "true", text: "▲"}), " above, ",
       el("b", {"aria-hidden": "true", text: "▼"}), " below", dia ? [", ", el("b", {"aria-hidden": "true", text: "◆"}), " flagged"] : null,
-      thin ? " (zoom in or show the table to see them)" : null),
-    hmInfo));   // (wrapped on a phone, all of it said)
+      thin ? " (zoom in or show the table to see them)" : null, " ", hmInfo)));   // (wrapped on a phone, all of it said; the ⓘ after the last words, not on a line of its own)
   // the counts' heading, "Outside", "Outside or flagged" with a ◆ (#819), right of the names' column on the first
   // panel's line: on as many lines as its room there takes, each word whole, the rows lower to make room over it (#849:
   // at 200% text on a phone its one line widened the grid past its box, which cut the counts off)

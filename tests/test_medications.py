@@ -7,6 +7,7 @@ correction applied; and the FHIR importer's prescriber, end date and RxNorm code
   python3 tests/test_medications.py
 """
 import json, os, shutil, sys, tempfile, unittest
+from datetime import timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-meds-test-")
@@ -18,10 +19,11 @@ os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records
 for d in ("records", "keys", "build", "config"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, main, medications, records   # noqa: E402
+from server import accounts, db as dbm, main, medications, records, summary   # noqa: E402
 from server.importers import fhir   # noqa: E402
 import logging   # noqa: E402
 
@@ -87,6 +89,71 @@ class Rules(unittest.TestCase):
                          [("Amlodipine 5 mg tablet", 1, True, 0), ("Amlodipine 5 mg-benazepril 20 mg capsule", 1, True, 0), ("Fictorin 5 mg tablet", 1, True, 0),
                           ("Potassium chloride ER 10 mEq tablet", 2, True, 1), ("Vitamin B12 1000 mcg tablet", 1, True, 0), ("Vitamin B6 50 mg tablet", 1, True, 0)],
                          "each current; potassium chloride's strength a dose change")
+
+    def test_a_medicine_last_on_an_earlier_visits_list_isnt_current_nor_said_to_be_stopped(self):
+        """The newest visit's list hasn't got it: its history ends on the day it was last listed, and nothing says it was
+        stopped. Where any listing still has it, that one is its latest, and it's current."""
+        last = "Last on a visit's list 2026-03-14"
+
+        def spans(*rows):
+            data = records_of(*[med(i, t, "Fictorin 5 mg tablet", instructions=dose, status=status, **more)
+                                for i, (t, dose, status, more) in enumerate(rows)])
+            (m,) = medications.history(data)
+            return [(s["from"], s["to"], s["open"], s["stopped"], s["status"]) for s in m["spans"]], bool(summary._medications({**data, "medications": [m]}, "2026-12-20"))
+        self.assertEqual(spans(("2025-01-10", "1 daily", last, {})), ([("2025-01-10", "2026-03-14", False, False, last)], False))
+        self.assertEqual(spans(("2025-01-10", "1 daily", last, {"end": "2027-01-10"})), ([("2025-01-10", "2026-03-14", False, False, last)], False),
+                         "an end date its list since then no longer gives")
+        self.assertEqual(spans(("2025-01-10", "1 daily", last, {"end": "2025-02-10"}))[0][0][1:4], ("2025-02-10", False, True), "it ended before")
+        for name, t in (("dated earlier", "2024-06-01"), ("the same day", "2025-01-10"), ("dated later", "2026-06-14")):
+            with self.subTest(name):
+                got, current = spans(("2025-01-10", "1 daily", last, {}), (t, "2 daily", "Active", {}))
+                self.assertEqual(([s for s in got if s[2]], current), ([(t, None, True, False, "Active")], True))
+        for one, two in ((last, "Active"), ("Active", last)):
+            self.assertEqual(spans(("2025-01-10", "1 daily", one, {}), ("2025-01-10", "1 daily", two, {})),
+                             ([("2025-01-10", None, True, False, "Active")], True), "another source still lists it")
+        self.assertEqual([medications.last_listed(s) for s in (last, "Active", "", None, "Last on a visit's list")], ["2026-03-14", None, None, None, None])
+
+    def test_a_strength_last_listed_beside_others(self):
+        """One strength last on an earlier visit's list is never current, ends none that's listed still, and isn't said to be
+        stopped; the medication is known by one that's current, else by the one listed last, its history from its first day."""
+        def last(day):
+            return "Last on a visit's list " + day
+        A, on = "Active", "2026-03-14"
+
+        def m(*rows):
+            (one,) = medications.history(records_of(*[med(i, t, f"Fictorin {n} mg tablet", instructions=f"{n} daily", status=status, **({"end": end[0]} if end else {}))
+                                                      for i, (t, n, status, *end) in enumerate(rows)]))
+            return one
+        for why, rows, known, current, stop, ended in (
+                ("dated after a live one", [("2025-01-10", 5, A), ("2025-06-01", 10, last(on))], 5, [5], None, None),
+                ("dated before it", [("2025-01-10", 10, last(on)), ("2025-06-01", 5, A)], 5, [5], None, None),
+                ("the same strength, dated after", [("2025-01-10", 5, A), ("2025-03-01", 10, A), ("2025-06-01", 5, last(on))], 10, [5, 10], None, None),
+                ("the same strength alone", [("2025-01-10", 5, A), ("2025-06-01", 5, last(on))], 5, [5], None, None),
+                ("between two live ones", [("2025-01-10", 5, A), ("2025-02-01", 5, last(on)), ("2025-03-01", 10, A)], 10, [5, 10], None, None),
+                ("both last listed", [("2025-01-10", 5, last("2025-05-01")), ("2025-06-01", 10, last(on))], 10, [], None, None),
+                ("both, the earlier one listed later", [("2025-01-10", 5, last(on)), ("2025-06-01", 10, last("2025-09-01"))], 5, [], None, None),
+                ("another stopped after it", [("2025-01-10", 5, last(on)), ("2025-06-01", 10, "Stopped", "2025-09-01")], 5, [], None, "2025-09-01"),
+                ("the same strength stopped after it", [("2025-01-10", 5, last(on)), ("2025-06-01", 5, "Stopped", "2025-09-01")], 5, [], "2025-09-01", None),
+                ("one stopped before it", [("2025-01-10", 5, "Stopped", "2025-02-01"), ("2025-06-01", 10, last(on))], 10, [], None, None),
+                ("a live one, one stopped, one last listed", [("2025-01-10", 5, A), ("2025-03-01", 10, "Stopped", "2025-04-01"), ("2025-06-01", 20, last(on))], 5, [5], None, "2025-04-01"),
+                ("a live one with an end to come", [("2025-01-10", 5, A, "2027-06-01"), ("2025-06-01", 10, last(on))], 5, [5], "2027-06-01", None)):
+            with self.subTest(why):
+                one = m(*rows)
+                self.assertEqual((one["name"], one["start"], one["stop"], one.get("ended")), (f"Fictorin {known} mg tablet", "2025-01-10", stop, ended))
+                self.assertEqual([s["from"] for s in one["spans"]], sorted(s["from"] for s in one["spans"]))
+                self.assertEqual(medications.periods(one)[0][0], "2025-01-10")
+                self.assertEqual(sorted(int(s["title"].split()[1]) for s in one["spans"] if medications.runs(s, "2026-12-20")), current)
+                gone = [s for s in one["spans"] if medications.last_listed(s["status"])]
+                self.assertEqual([(s["stopped"], s["open"], medications.till(s)) for s in gone], [(False, False, "")] * len(gone))
+                self.assertEqual([s["to"] for s in gone if s is medications.lead(one["spans"])], [on] * bool(gone and not current and not stop))
+                self.assertEqual(sorted(r["name"] for r in summary._medications({"medications": [one]}, "2026-12-20")), sorted(f"Fictorin {n} mg tablet" for n in current))
+        # of one listing from two sources, one that still has it stands, whichever is read first; of two that don't, the later day
+        for one, two, want in ((last(on), "", ""), ("", last(on), ""), (last(on), last("2025-02-01"), last(on)), (last("2025-02-01"), last(on), last(on))):
+            (s,) = m(("2025-01-10", 5, one), ("2025-01-10", 5, two))["spans"]
+            self.assertEqual((s["status"], s["open"]), (want, not want))
+        for one, two in ((last(on), A), (A, last(on))):
+            (s,) = m(("2025-01-10", 5, one, *["2026-06-01"] * (one != A)), ("2025-01-10", 5, two, *["2026-06-01"] * (two != A)))["spans"]
+            self.assertEqual((s["status"], s["open"]), (A, True), "an end only the list that hasn't got it since gave")
 
     def test_start_dose_change_and_stop_as_spans_with_fills_marked(self):
         data = records_of(
@@ -187,6 +254,169 @@ class Rules(unittest.TestCase):
             med(2, "2025-04-01", "Fictorin 5 mg", instructions="Twice daily")))
         self.assertEqual([(s["from"], s["to"], s["stopped"]) for s in m["spans"]], [("2025-01-01", "2025-04-01", False), ("2025-04-01", None, False)])
         self.assertEqual(len(m["changes"]), 1)
+
+    def test_one_strength_written_two_ways_is_one(self):
+        """RxNorm's spellings beside a clinic's (UNT and unit, MG/G or MG/ML and %), a count, or a pack's size only
+        one gives: one strength, so one current listing; strengths that differ stay two."""
+        apart = lambda a, b: medications.apart(medications._strengths(a), medications._strengths(b))   # noqa: E731
+        for a, b in (("Insulin glargine 100 UNT/ML Injectable Solution", "Insulin glargine 100 unit/mL"), ("Vitamin D3 1,000 IU", "Vitamin D3 1000 unit capsule"),
+                     ("Mupirocin 20 MG/G Topical Ointment", "Mupirocin 2% ointment"), ("Hydrocortisone 10 MG/G Topical Cream", "Hydrocortisone 1% cream"),
+                     ("Timolol 5 MG/ML Ophthalmic Solution", "Timolol 0.5% eye drops"), ("Metformin 500 mg (#60)", "Metformin 500 mg (#180)"),
+                     ("Heparin 5000 UNT/ML", "Heparin 5,000 units/mL"), ("Lispro 100 [IU]/mL", "Lispro 100 unit/mL"), ("Lispro 100 unit/mL 3 mL pen", "Lispro 100 unit/mL"),
+                     ("Tacrolimus 1mg capsule, 90 day supply", "Tacrolimus 1 mg capsule 30 ct"), ("Levothyroxine 0.05 MG", "Levothyroxine 50 mcg"),
+                     ("Morphine 10 MG/ML", "Morphine 10 mg"), ("Lisinopril 10", "Lisinopril 10 mg tablet"), ("Lisinopril", "Lisinopril 10 mg")):
+            self.assertEqual((apart(a, b), apart(b, a)), (False, False), (a, b))
+        for a, b in (("Tacrolimus 1 mg", "Tacrolimus 0.5 mg"), ("Insulin 100 unit/mL", "Insulin 300 unit/mL"), ("Insulin 100 UNT/ML", "Insulin 300 unit/mL"), ("Humalog Mix 75/25", "Humalog Mix 50/50"),
+                     ("Humalog Mix 75/25 100 unit/mL", "Humalog Mix 50/50 100 unit/mL"), ("Hydrocortisone 1%", "Hydrocortisone 2.5%"), ("Hydrocortisone 10 MG/G", "Hydrocortisone 2.5%"),
+                     ("Amlodipine-benazepril 5-20 mg", "Amlodipine-benazepril 10-20 mg"), ("Warfarin 5 mg (#30)", "Warfarin 1 mg (#30)"), ("Lisinopril 10", "Lisinopril 20"),
+                     ("Lisinopril 10", "Lisinopril 20 mg"), ("Amoxicillin 125 mg/5 mL", "Amoxicillin 250 mg/5 mL")):
+            self.assertEqual((apart(a, b), apart(b, a)), (True, True), (a, b))
+        from server import summary
+        data = records_of(med(1, "2026-01-05", "Insulin glargine 100 UNT/ML Injectable Solution", status="Active"), med(2, "2026-03-05", "Insulin glargine 100 unit/mL", status="Active"))
+        data["medications"] = medications.history(data)
+        self.assertEqual([x["since"] for x in summary._medications(data, "2026-11-29")], ["2026-03-05"])
+
+    def test_two_strengths_are_never_taken_for_one(self):
+        """However a title writes a strength, another is another: what can't be read makes two differ, as a strength left out
+        is worse than one listed twice. One strength in two ways that are read is one."""
+        apart = lambda a, b: medications.apart(medications._strengths(a), medications._strengths(b))   # noqa: E731
+        for a, b in (("Sinemet 25 mg-100 mg tablet", "Sinemet 25 mg-250 mg tablet"), ("Losartan-hydrochlorothiazide 100 mg-12.5 mg", "Losartan-hydrochlorothiazide 100 mg-25 mg"),
+                     ("Lisinopril-hydrochlorothiazide 20 mg-12.5 mg", "Lisinopril-hydrochlorothiazide 20 mg-25 mg"), ("Exforge HCT 5-160-12.5 mg", "Exforge HCT 5-160-25 mg"),
+                     ("Prednisone 2,5 mg", "Prednisone 25 mg"), ("Levothyroxine 12,5 mcg", "Levothyroxine 125 mcg"), ("Digoxin 0,125 mg", "Digoxin 125 mg"), ("Vitamin C 1.000 mg", "Vitamin C 1 mg"),
+                     ("Insulin glargine 100u/mL", "Insulin glargine 300u/mL"), ("Warfarin 5mgs", "Warfarin 1mgs"), ("Levothyroxine 100mcgs", "Levothyroxine 25mcgs"), ("Warfarin 5-mg tablet", "Warfarin 1-mg tablet"),
+                     ("Enoxaparin 100 mg/mL 0.4 mL syringe", "Enoxaparin 100 mg/mL 0.6 mL syringe"), ("Enoxaparin 40 mg/0.4 mL", "Enoxaparin 60 mg/0.6 mL"), ("Lispro 100 unit/mL 3 mL pen", "Lispro 100 unit/mL 10 mL vial"),
+                     ("Warfarin 2½ mg", "Warfarin 2 mg"), ("Warfarin 2 1/2 mg", "Warfarin 2 mg"), ("Warfarin ½ mg", "Warfarin 5 mg"), ("Morphine 20 mg/mL", "Morphine 20 mg/5 mL"),
+                     # the same numbers another way round, or one of them twice
+                     ("Perindopril arginine 5 mg/10 mg", "Perindopril arginine 10 mg/5 mg"), ("Vytorin 10-10 mg", "Vytorin 10-20 mg"), ("Lamotrigine 25mg/100mg starter", "Lamotrigine 100 mg"), ("Novolin 70/30 100 unit/mL", "Novolin 100 unit/mL"),
+                     # a unit that isn't known, and numbers that can't be told
+                     ("Thyroid 5 grains", "Thyroid 5 mg"), ("Thyroid 1 grain", "Thyroid 2 grain"), ("Penicillin 1.2 million units", "Penicillin 2.4 million units"), ("Heparin 1 000 units", "Heparin 2 000 units"),
+                     ("Fictorin 5\u338e", "Fictorin 1\u338e"), ("Fictorin 1e3 mg", "Fictorin 2e3 mg"), ("Fictorin 5 mg 2 widgets", "Fictorin 5 mg 3 widgets"), ("Fictorin 9" + "9" * 400, "Fictorin 8" + "9" * 400),
+                     ("Metoprolol 50 ER", "Metoprolol 100 ER"), ("Tylenol #3", "Tylenol #4")):
+            self.assertEqual((apart(a, b), apart(b, a)), (True, True), (a, b))
+        for a, b in (("hydrochlorothiazide 12.5 MG / lisinopril 10 MG Oral Tablet", "Lisinopril-hydrochlorothiazide 10-12.5 mg tablet"), ("Carbidopa-levodopa 25 mg-100 mg", "Carbidopa-levodopa 25-100 mg"), ("Amoxicillin 250 mg/5 mL", "Amoxicillin 250 mg per 5 mL"), ("Amoxicillin 250 mg/5 mL", "Amoxicillin 250 MG / 5 ML"),
+                     ("Ezetimibe 10 MG / simvastatin 10 MG", "Ezetimibe-simvastatin 10-10 mg"), ("Levothyroxine 50 mcg (0.05 mg)", "Levothyroxine 50 mcg"), ("Vitamin D3 25 mcg (1000 units)", "Vitamin D3 25 mcg"),
+                     ("Humalog Mix 75/25 100 unit/mL", "Humalog Mix 75/25 KwikPen"), ("Prednisone 5 mg 30 tablets", "Prednisone 5 mg"), ("Fictorin 5 widgets", "Fictorin 5 widgets")):
+            self.assertEqual((apart(a, b), apart(b, a)), (False, False), (a, b))
+        ways = [lambda n: f"Fictorin {n:g} mg tablet", lambda n: f"FICTORIN {n:g}MG TAB", lambda n: f"Fictorin {n:g}-mg", lambda n: f"Fictorin {n * 1000:.9g} mcg", lambda n: f"Fictorin {n * 1000:.9g}µg (#30)",
+                lambda n: f"Fictorin {n / 1000:.7f} g", lambda n: f"Fictorin ({n:g} milligrams) capsule", lambda n: f"Fictorin {n:g}".replace(".", ",") + " mgs", lambda n: f"Fictorin {n:g}", lambda n: f"Fictorin {n:g} MG/ML"]
+        for x in (0.25, 1, 2.5, 5, 12.5, 25, 125, 1500):
+            for y in (0.25, 1, 2.5, 5, 12.5, 25, 125, 1500):
+                for a in ways:
+                    for b in ways:
+                        self.assertEqual(apart(a(x), b(y)), x != y, (a(x), b(y)))
+        for title in ("9" * 200000, "½" * 200000, "5 mg/" * 40000, "1," * 100000, "a" * 200000):   # (read once through)
+            medications._strengths("Fictorin 1 mg " + title)
+
+    def test_one_prescription_from_two_portals_is_listed_once(self):
+        """The same strength listed from the same day by two sources, in each one's words, is one current medicine on the
+        summary, the card, a share link and the page; two strengths from the same day are two."""
+        from server import summary
+
+        def current(*rows):
+            data = records_of(*rows)
+            data["medications"] = medications.history(data)
+            m = data["medications"][0]
+            shared = [medications.lead(m["spans"]), *medications.beside(m["spans"])]
+            got = sorted(x["name"] for x in summary._medications(data, "2026-11-29"))
+            self.assertEqual(sorted(s["title"] for s in shared), got)
+            if shutil.which("node") or os.environ.get("CI"):
+                from pagejs import page_js
+                self.assertEqual(page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), [medLead(MEDS[0]), ...medBeside(MEDS[0])].map(s => s.title).sort()",
+                                         ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;"), got)
+            return got
+        a = lambda i=1, t="2026-01-05", **k: med(i, t, "Lisinopril 10 mg tablet", **{"instructions": "Take 1 tablet by mouth daily", "status": "Active", "src": "Clinic A", **k})   # noqa: E731
+        b = lambda i=2, t="2026-01-05", **k: med(i, t, "LISINOPRIL 10 MG TAB", **{"instructions": "1 po qd", "status": "Active", "src": "Hospital B", **k})   # noqa: E731
+        five = lambda i, t="2026-01-05", **k: med(i, t, "Lisinopril 5 mg tablet", **{"instructions": "1 at night", "status": "Active", **k})   # noqa: E731
+        self.assertEqual(current(a(), b()), ["LISINOPRIL 10 MG TAB"])
+        self.assertEqual(current(a(), b(), med(3, "2026-01-05", "Lisinopril", status="Active", instructions="daily")), ["Lisinopril"])
+        self.assertEqual(current(a(), b(), five(3)), ["LISINOPRIL 10 MG TAB", "Lisinopril 5 mg tablet"])
+        # the two of them beside a later strength, taken or stopped
+        self.assertEqual(current(a(), b(), five(3, "2026-03-05")), ["LISINOPRIL 10 MG TAB", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(), b(), five(3, "2026-03-05", status="Stopped")), ["LISINOPRIL 10 MG TAB"])
+        data = records_of(a(), b(status="Intended"))
+        self.assertEqual([x["name"] for x in summary._medications({**data, "medications": medications.history(data)}, "2026-11-29")], ["Lisinopril 10 mg tablet"], "one not said to be taken hides none")
+        # stopped by one of the two only: the one that says it's taken, beside another strength too, whichever is first
+        self.assertEqual(current(a(), b(status="Stopped")), ["Lisinopril 10 mg tablet"])
+        self.assertEqual(current(a(), b(status="Stopped"), five(3, "2026-03-05")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(2), b(1, status="Stopped"), five(3, "2026-03-05")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        # an end given by one of the two only (to come, or past), or by both: the one that's taken the longest
+        for end in ("2999-01-01", "2026-06-01"):
+            self.assertEqual(current(a(), b(end=end)), ["Lisinopril 10 mg tablet"])
+            self.assertEqual(current(a(2), b(1, end=end)), ["Lisinopril 10 mg tablet"])
+            self.assertEqual(current(a(), b(end=end), five(3, "2026-03-05")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(end="2999-01-02"), b(end="2999-01-01")), ["Lisinopril 10 mg tablet"])
+        # a strength with an end to come beside one without, and two with one each
+        self.assertEqual(current(a(), five(3, "2026-03-05", end="2999-01-01")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(end="2999-01-02"), five(3, "2026-03-05", end="2999-01-01")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        self.assertEqual(current(a(instructions="1 daily"), five(3, "2026-03-05", instructions="1 daily", end="2999-01-01")), ["Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+        # a schedule from before one of them ended still ends with it, though the other goes on
+        for words in ("1 daily", "2 daily"):
+            (m,) = medications.history(records_of(a(instructions="1 daily"), five(3, "2026-03-05", instructions=words, end="2026-06-01")))
+            self.assertEqual((m["name"], m["stop"], m["ended"]), ("Lisinopril 10 mg tablet", None, "2026-06-01"))
+        # one with no strength given doesn't stand for two
+        self.assertEqual(current(a(), five(2), med(3, "2026-01-05", "Lisinopril", status="Active", instructions="daily")), ["Lisinopril", "Lisinopril 10 mg tablet", "Lisinopril 5 mg tablet"])
+
+    def test_one_on_hold_isnt_taken_until_its_stop(self):
+        """On hold with a stop still to come is still on hold: not current anywhere, whether it's one's own entry, a listing
+        set to On hold with a stop, or one the records have on hold that is given one."""
+        from server import summary
+        now, ahead = "2026-11-29", "2026-12-08"
+        row = {"id": 1, "key": "methotrexate", "own": False}
+        def listed(status, *more):   # noqa: E306
+            return medications.history(records_of(med(1, "2026-01-05", "Methotrexate 2.5 mg", instructions="weekly", status=status), *more))[0]
+        for word in ("On hold", "held", "Suspended", "Completed"):
+            for m in (medications._own_med({"key": "own:0a1b2c3d", "name": "Methotrexate", "start": "2026-01-05", "stop": ahead, "status": word}),
+                      medications.apply(listed("Active"), {**row, "status": word, "stop": ahead}), medications.apply(listed(word), {**row, "stop": ahead}),
+                      medications.apply(listed("Active", med(2, "2026-03-05", "Methotrexate 10 mg", instructions="weekly", status="Active")), {**row, "status": word, "stop": ahead})):
+                self.assertEqual((medications.current(m, now), summary._medications({"medications": [m]}, now)), (False, []), (word, m["spans"]))
+        for word in ("Stopped", "Active", ""):   # a planned stop
+            m = medications.apply(listed("Active"), {**row, "status": word, "stop": ahead})
+            self.assertEqual((medications.current(m, now), len(summary._medications({"medications": [m]}, now))), (True, 1), word)
+
+    def test_two_strengths_listed_as_active_are_both_current(self):
+        """A listing the records give as active isn't ended by a later one of another strength: which it is, taken together
+        or a dose changed, can't be told, so the summary and the card list both. One the records stopped, or one listed
+        again in its own strength, isn't."""
+        from server import summary
+        T1 = med(1, "2026-02-01", "Tacrolimus 1 mg capsule", instructions="2 capsules twice daily", status="Active", src="Clinic A")
+        T2 = med(2, "2026-03-10", "Tacrolimus 0.5 mg capsule", instructions="1 capsule every morning", status="Active", src="Clinic A")
+
+        def current(*rows, now="2026-11-29"):
+            data = records_of(*rows)
+            data["medications"] = medications.history(data)
+            return data["medications"][0], [(x["name"], x["instructions"], x["since"]) for x in summary._medications(data, now)]
+        m, got = current(T1, T2)
+        self.assertEqual(got, [("Tacrolimus 0.5 mg capsule", "1 capsule every morning", "2026-03-10"), ("Tacrolimus 1 mg capsule", "2 capsules twice daily", "2026-02-01")])
+        self.assertEqual((m["stop"], medications.current(m, "2026-11-29")), (None, True))
+        # the later one stopped: the first is still what's taken, by its own name, with no stop
+        m, got = current(med(1, "2026-01-05", "Warfarin 5 mg tablet", instructions="1 tablet daily", status="Active"),
+                         med(2, "2026-04-01", "Warfarin 1 mg tablet", instructions="1 tablet with the 5 mg", status="Stopped"))
+        self.assertEqual((got, m["name"], m["stop"], medications.current(m, "2026-11-29"), medications.gaps(m), medications.listed(m)["dose"]),
+                         ([("Warfarin 5 mg tablet", "1 tablet daily", "2026-01-05")], "Warfarin 5 mg tablet", None, True, [], "1 tablet daily"))
+        # with the same instructions: listed both, while the later one isn't stopped
+        same = {"instructions": "1 tablet daily", "status": "Active"}
+        self.assertEqual(len(current(med(1, "2026-01-05", "Warfarin 5 mg tablet", **same), med(2, "2026-04-01", "Warfarin 2 mg tablet", **same))[1]), 2)
+        # listed on one day; each listed again; an end of its own given
+        self.assertEqual(len(current(T1, ({**T2[0], "t": "2026-02-01"}, T2[1]))[1]), 2)
+        again = [({**e, "id": e["id"] + 2, "t": f"2026-0{4 + n}-01"}, d) for n, (e, d) in enumerate((T1, T2))]
+        self.assertEqual([x[2] for x in current(T1, T2, *again)[1]], ["2026-05-01", "2026-04-01"])
+        ends = (T1[0], {**T1[1], "end": "2026-06-30"})
+        self.assertEqual([len(current(ends, T2, now=d)[1]) for d in ("2026-06-01", "2026-07-01")], [2, 1])
+        # the page counts it as the server does
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            m = current(T1, T2)[0]
+            w = current(med(1, "2026-01-05", "Warfarin 5 mg tablet", instructions="1 tablet daily", status="Active"),
+                        med(2, "2026-04-01", "Warfarin 1 mg tablet", instructions="1 tablet with the 5 mg", status="Stopped"))[0]
+            both = json.dumps([m, w, current(ends, T2)[0]])
+            self.assertEqual(page_js(f"DATA.medications = {both}, medsLoad(), MEDS.map(m => [mrCurrent(m), mrStarted(m), medListed(m), mrOff(m, '2026-05-01')])",
+                                     ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"),
+                             [[True, True, "Tacrolimus 0.5 mg capsule · 1 capsule every morning (listed Mar 10, 2026); also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily (listed Feb 1, 2026)", False],
+                              [True, True, "1 tablet daily (listed Jan 5, 2026)", False], [True, True, "1 capsule every morning", False]])   # (owner OK 2026-12-24)
+        # replaced: stopped by the records, the same strength said another way, or none given to tell by
+        for a, b in (((T1[0], {**T1[1], "status": "Completed"}), T2), (T1, ({**T2[0], "title": "TACROLIMUS 1000MCG CAP"}, T2[1])),
+                     (T1, ({**T2[0], "title": "Tacrolimus capsule"}, T2[1]))):
+            self.assertEqual([x[0] for x in current(a, b)[1]], [b[0]["title"]])
 
     def test_fills_alone_and_hidden_records(self):
         data = records_of(med(1, "2025-01-01", "Examplomab 10 mg"), rx=[fill(2, "2025-02-01", "Fictazole 2 mg"), fill(3, "2025-03-01", "Fictazole 2 mg")])
@@ -820,6 +1050,1121 @@ class InTheRecords(unittest.TestCase):
             profiles.delete_profile(db, pid)
         finally:
             db.close()
+
+    def test_two_strengths_stopped_and_shared(self):
+        """Two strengths of a medication the records list as active: Stopped taking ends both, and Undo brings both back; a
+        share link, Household and the emergency card list both; with the later one stopped, it's current by the earlier
+        one: a schedule can be set, and Stopped taking ends it."""
+        from server import crypto, household, med_reminders, profiles, share_links, summary
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Two strengths (fictional)", owner_id=uid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(
+                med("a", "2026-02-01T08:00:00", "Fictorin 5 mg tablet", instructions="2 daily", status="Active", src="Fictional clinic"),
+                med("b", "2026-03-01T08:00:00", "Fictorin 1 mg tablet", instructions="1 at night", status="Active", src="Fictional clinic"),
+                med("c", "2026-02-01T08:00:00", "Placebex 5 mg tablet", instructions="1 daily", status="Active", src="Fictional clinic"),
+                med("d", "2026-04-01T08:00:00", "Placebex 1 mg tablet", instructions="1 for 2 weeks", status="Stopped", src="Fictional clinic")), "connection:9", fmt="fhir")
+        p = f"/api/profiles/{pid}"
+
+        def current():
+            return [x["name"] for x in summary._medications(self.c.get(p + "/data").json(), "2026-11-29")]
+        every = ["Fictorin 1 mg tablet", "Fictorin 5 mg tablet", "Placebex 5 mg tablet"]
+        self.assertEqual(current(), every)
+        self.assertEqual({k: m["current"] for k, m in med_reminders.current(db, pid).items()}, {"fictorin": True, "placebex": True})
+        self.assertTrue(all(household.started(m, "2026-11-29") for m in household._meds(db, pid, None).values()))
+        link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                "profile_name": "Two strengths (fictional)", "created_by": uid, "label": None, "expires": "", "created": ""}
+        self.assertEqual([x["name"] for x in share_links._build(db, link, "2026-11-29", None)["medications"]], every)
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "placebex", "times": ["21:00"], "days": ["mo"], "start": "2026-11-01"})
+        self.assertEqual(r.status_code, 201, r.text)
+        for key, left in (("fictorin", every[2:]), ("placebex", every[:2])):
+            r = self.c.post(p + "/medications/stopped", headers=H, json={"key": key, "day": "2026-11-10"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(current(), left)
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": key, "day": "2026-11-11"}).status_code, 400, "stopped already")
+            (m,) = [m for m in self.c.get(p + "/data").json()["medications"] if m["key"] == key]
+            self.assertEqual(m["stop"], "2026-11-10")
+            self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": key, "was": r.json()["was"]}).status_code, 200)
+            self.assertEqual(current(), every)
+        profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_name_and_its_instructions_are_one_listings(self):
+        """Whatever the person does to a medication in two strengths, its name, instructions and day are one listing's, on the
+        summary, the card, a share link, Medications and in the calendar feed; and Stopped taking, or On hold, is every strength's."""
+        import datetime as dt
+        from server import clock, crypto, emergency, med_reminders, profiles, share_links
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        said = {"Fictorin 5 mg tablet": ("1 tablet daily", iso(-300)), "Fictorin 1 mg tablet": ("3 tablets daily", iso(-60)), "Fictorin 20 mg tablet": ("2 daily", iso(-2)),
+                "Fictorin 5 mg tablet 7 mg": ("as I take it", iso(-300))}
+        five = med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 tablet daily", status="Active")
+        one = med("b", iso(-60), "Fictorin 1 mg tablet", instructions="3 tablets daily", status="Stopped")
+        course = med("c", iso(-2), "Fictorin 20 mg tablet", instructions="2 daily", status="Active", end=iso(8))
+        made = []
+
+        def of(*rows):   # a profile with these records -> its address, and what each place says is current, the same in all
+            pid = profiles.create_profile(db, f"One listing {len(made)} (fictional)", owner_id=uid)
+            made.append(pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            p = f"/api/profiles/{pid}"
+
+            def places():
+                s = self.c.post(p + "/summary/preview", json={"appointment": None, "since": None, "sections": ["medications"], "labs": []}, headers=H).json()["medications"]
+                card = [x["text"].split(" (listed")[0] for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"]
+                link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                        "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+                share = [(" ".join(x for x in (m["name"], m.get("strength")) if x), m["instructions"], m["since"], m["until"], m["status"]) for m in share_links._build(db, link, iso(0), None)["medications"]]
+                got = [(m["name"], m["instructions"], m["since"]) for m in s]
+                for name, dose, since in got + [x[:3] for x in share]:
+                    self.assertEqual((dose, since), said[name])
+                self.assertEqual(card, [f"{n}: {d}" for n, d, _ in got])
+                self.assertEqual([x[:3] for x in share if not x[3] or x[3] > iso(0)], got)
+                (m,) = self.c.get(p + "/data").json()["medications"]
+                known = medications.lead(m["spans"])
+                self.assertEqual(said[" ".join(x for x in (m["name"], medications.typed_strength(m)) if x)][0], known["dose"])
+                for e in med_reminders.feed_events(db, pid, True, today)[0]:
+                    self.assertEqual((e["summary"], e["dose"]), (m["name"], known["dose"]))
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    page = page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), (m => [mrCurrent(m), [medLead(m), ...medBeside(m)].map(s => [s.title, s.dose]), medLead(m).dose, medStopFrom(m), medLead(m).reason || ''])(MEDS[0])",
+                                   ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+                    self.assertEqual((page[0], page[2]), (bool(got), known["dose"]))
+                    self.assertEqual(sorted(map(tuple, page[1])), sorted({(n, d) for n, d, _ in got} or {(known["title"], known["dose"])}))
+                    places.page = page
+                return [n.replace("Fictorin ", "").replace(" tablet", "") for n, _, _ in got], share
+            return p, places
+
+        def stop(p, n, code=200, **k):
+            r = self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(n), **k})
+            self.assertEqual(r.status_code, code, r.text)
+            return r.json()
+
+        def edit(p, **k):
+            r = self.c.put(p + "/medications/listed", headers=H, json={"key": "fictorin", "start": iso(-300), "was": "", **k})
+            self.assertEqual(r.status_code, 200, r.text)
+        # a later strength stopped by the records: a stop planned, then a sooner one, then started again
+        p, places = of(five, one)
+        self.assertEqual(self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["21:00"], "days": every, "start": iso(0)}).status_code, 201)
+        was = stop(p, 5, reason="My own words")["was"]
+        self.assertEqual(places(), (["5 mg"], [("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), iso(5), "Stopped")]))
+        if hasattr(places, "page"):
+            self.assertEqual(places.page[4], "My own words")
+        self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": "fictorin", "was": was}).status_code, 200)
+        stop(p, -10)
+        self.assertEqual(places(), ([], [("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), iso(-10), "Stopped")]))
+        self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-20)}).status_code, 400)
+        self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-3)}).status_code, 200)
+        said["Fictorin 5 mg tablet"] = ("1 tablet daily", iso(-3))
+        self.assertEqual([m["instructions"] for m in self.c.post(p + "/summary/preview", json={"appointment": None, "since": None, "sections": ["medications"], "labs": []}, headers=H).json()["medications"]], ["1 tablet daily"])
+        said["Fictorin 5 mg tablet"] = ("1 tablet daily", iso(-300))
+        # a course with an end to come beside it: listed in every place, until its end; stopped, both are
+        p, places = of(five, course)
+        both = [("Fictorin 20 mg tablet", "2 daily", iso(-2), iso(8), "Active"), ("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), None, "Active")]
+        self.assertEqual(places(), (["20 mg", "5 mg"], both))
+        self.assertIn(iso(-2), stop(p, -10, 400)["detail"], "the course hadn't begun")
+        stop(p, 3)
+        self.assertEqual(places()[0], ["20 mg", "5 mg"])
+        self.assertEqual({x[3] for x in places()[1]}, {iso(3)})
+        stop(p, 0)
+        self.assertEqual(places(), ([], [("Fictorin 5 mg tablet", "1 tablet daily", iso(-300), iso(0), "Stopped")]))
+        # two with an end to come each; the strength and the words typed in stay with the listing they're for, stopped too
+        p, places = of((five[0], {**five[1], "end": iso(30)}), course)
+        self.assertEqual(places()[0], ["20 mg", "5 mg"])
+        edit(p, strength="7 mg", dose="as I take it")
+        self.assertEqual(places()[0], ["20 mg", "5 mg 7 mg"])
+        stop(p, 0)
+        self.assertEqual(places(), ([], [("Fictorin 5 mg tablet 7 mg", "as I take it", iso(-300), iso(0), "Stopped")]))
+        # a name or a strength typed in for one, whatever it says, neither hides the other nor makes two of what two portals list as one
+        twin = med("d", iso(-300), "FICTORIN 5MG TAB", instructions="1 po qd", status="Active", src="Hospital B")
+        for typed in ({"name": "My pill"}, {"strength": "20 mg"}, {"name": "My pill", "strength": "7 mg"}):
+            p, places = of(five, twin, course)
+            edit(p, dose="as I take it", **typed)
+            mine = " ".join([typed.get("name", "FICTORIN 5MG TAB"), typed.get("strength", "")]).strip()
+            said[mine], n = ("as I take it", iso(-300)), mine.replace("Fictorin ", "")
+            self.assertEqual(places()[0], ["20 mg", n], typed)
+            stop(p, -1)
+            self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(0)}).status_code, 200)
+            said[mine] = ("as I take it", iso(0))
+            self.assertEqual([m["name"] for m in self.c.get(p + "/data").json()["medications"]], [typed.get("name", "FICTORIN 5MG TAB")])
+        # On hold: neither is taken
+        for rows in ((five, course), ((five[0], {**five[1], "end": iso(30)}), course), (five, one)):
+            p, places = of(*rows)
+            edit(p, status="On hold")
+            got = places()
+            self.assertEqual((got[0], [x[0::4] for x in got[1]]), ([], [("Fictorin 5 mg tablet", "On hold")]))
+        for pid in made:
+            profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_stop_is_the_day_of_the_listing_its_known_by(self):
+        """A later listing the records have as on hold or completed, with an end still to come, neither puts off the day a
+        medication stops (on a share link, Medications, its schedule and the calendar feed) nor counts as a time it was taken."""
+        import datetime as dt
+        from server import clock, crypto, household, med_log, med_reminders, profiles, share_links
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        made = []
+
+        def of(*rows):   # its address, and what's said of it: (the share link's until, Medications' words, the days it gives a dose, the feed's last)
+            pid = profiles.create_profile(db, f"A stop's day {len(made)} (fictional)", owner_id=uid)
+            made.append(pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            p = f"/api/profiles/{pid}"
+            self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["08:00"], "days": every, "start": iso(-9)})
+
+            def said():
+                link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                        "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+                (row,) = share_links._build(db, link, iso(0), None)["medications"]
+                m, lines = med_reminders.current(db, pid)["fictorin"], med_reminders.listing(db, pid)
+                self.assertEqual((row["name"], row["instructions"], m["stop"]), ("Fictorin 5 mg tablet", "1 daily", row["until"]))
+                days = [n for n in range(-9, 50) if med_log.scheduled(lines, today + dt.timedelta(days=n), m["stop"], medications.gaps(m), m["start"], m.get("ended"))]
+                feed = " ".join(x for e in med_reminders.feed_events(db, pid, True, today)[0] for x in e["lines"])
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    page = page_js(f"DATA.medications = {json.dumps([m])}, DATA.reminders = {json.dumps(lines)}, medsLoad(), {json.dumps([iso(n) for n in range(-9, 50)])}.flatMap((d, i) => mrDoses(MEDS[0], d).length ? [i - 9] : [])",
+                                   ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+                    self.assertEqual(page, days)
+                    where = page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), (m => [medPastWhen(m).join('').split(' – ')[1], medSince(m) === dayTs(m.spans.findLast(s => s.open)?.from || m.spans[0].from), mrStarted(m)])(MEDS[0])",
+                                    ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});")
+                    self.assertEqual(where[1:], [True, household.started(household._meds(db, pid, None)["fictorin"], iso(0))])
+                    if m["stop"]:
+                        d = dt.date.fromisoformat(m["stop"])
+                        self.assertEqual(where[0].split(" · ")[0], f"{d:%b} {d.day}, {d.year}")
+                return row["until"], days, feed
+            return p, said
+        five = med("a", iso(-100), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")
+        for status in ("On hold", "Completed"):
+            other = med("b", iso(-60), "Fictorin 2 mg tablet", instructions="2 daily", status=status, end=iso(40))
+            for n in (0, 3):
+                p, said = of(five, other)
+                self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(n), "reason": "why"}).status_code, 200)
+                until, days, feed = said()
+                self.assertEqual((until, days), (iso(n), list(range(-9, n + 1))))
+                self.assertNotIn(iso(40).replace("-", "")[:6], feed)
+            # stopped, then started again: the days between aren't days it was taken
+            p, said = of(five, other)
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(-6)}).status_code, 200)
+            self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-2)}).status_code, 200)
+            self.assertEqual(said()[:2], (None, [n for n in range(-9, 50) if n not in range(-5, -2)]))
+            # nothing pressed: ended by the records, that day; then started again
+            p, said = of((five[0], {**five[1], "end": iso(-20)}), other)
+            self.assertEqual(said()[0], iso(-20))
+            self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "fictorin", "day": iso(-2)}).status_code, 200)
+            self.assertEqual(said()[0], None)
+            m = self.c.get(p + "/data").json()["medications"][0]
+            self.assertEqual(medications.gaps(m), [(iso(-19), iso(-3))])
+        # the FHIR export has the end the records give, not the next listing's day, of one whose words the person changed
+        from server import fhir_export
+        (m,) = medications.history(records_of((five[0], {**five[1], "end": iso(20)}), med("b", iso(-60), "Fictorin 2 mg tablet", status="Completed")))
+        medications.apply(m, {"id": 1, "key": "fictorin", "own": False, "dose": "as I take it"})
+        self.assertEqual([(s["dose"], fhir_export._med_said(s)["end"]) for s in m["spans"]], [("as I take it", iso(20)), ("", iso(-60))])
+        # "Since" is from the first day of one that's taken still, whatever stopped after it
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            (m,) = medications.history(records_of(five, med("b", iso(-60), "Fictorin 1 mg tablet", status="Stopped"), med("c", iso(-30), "Fictorin 2 mg tablet", status="On hold", end=iso(40))))
+            (k,) = medications.history(records_of(five, med("b", iso(-60), "Fictorin 1 mg tablet", status="Stopped"), med("c", iso(-30), "Fictorin 2 mg tablet", status="Active")))
+            self.assertEqual(page_js(f"DATA.medications = {json.dumps([m, k])}, medsLoad(), MEDS.map(m => medSince(m) === dayTs({json.dumps(iso(-100))}))", ["dates.js", "meds.js", "medications.js"],
+                                     "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"), [True, True])
+        for pid in made:
+            profiles.delete_profile(db, pid)
+        db.close()
+
+    def scheduled_med(self, db, *rows):
+        """A new profile with these records of Fictorin and a dose of it at 08:00 every day, reminded: its id."""
+        from server import clock, med_reminders, profiles
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Scheduled (fictional)", owner_id=uid)
+        self.addCleanup(profiles.delete_profile, db, pid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            med_reminders.add(db, pid, {"id": uid, "username": "robin"}, {
+                "med": "fictorin", "name": "Fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS),
+                "from": (clock.today() - timedelta(days=60)).isoformat(), "until": None, "tz": "UTC", "asneeded": False, "dose": None}, True)
+        return pid
+
+    def doses_today(self, db, pid):
+        """(how many of its reminders go out today, how many doses Household lists, whether its calendar goes on)"""
+        from server import clock, household, med_reminders, notify
+        zone = med_reminders._zone("UTC")
+        at = notify._at(clock.today(), "08:00", zone)
+        return (len(notify._open_doses(db, pid, notify._dose_times(db, pid, at, at))),
+                len(household.part(db, {"id": pid, "name": "x", "role": "owner"}, clock.today(), zone)["doses"]),
+                bool(med_reminders.feed_events(db, pid, True, clock.today())[0]))
+
+    def test_a_strength_stopped_with_an_end_ahead_ends_the_schedule(self):
+        """5 mg listed as active, then 10 mg listed as stopped already, its end still to come: a schedule from before ended on
+        the day of the record that says so, as the medication's own stop would, with no reminder, dose or calendar entry since."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = self.scheduled_med(db, med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 daily", status="Active"),
+                                 med("b", iso(-30), "Fictorin 10 mg tablet", instructions="2 daily", status="Stopped", end=iso(20)))
+        (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+        self.assertEqual((m["name"], m["stop"], m["ended"], self.doses_today(db, pid)), ("Fictorin 5 mg tablet", None, iso(-30), (0, 0, False)))
+
+    def press(self, db, pid, rid, how):
+        """Someone turns a schedule line on, changes it, or removes it and sets a new one, through the app."""
+        from server import clock, med_reminders
+        path, start = f"/api/profiles/{pid}/medications/reminders", lambda n: (clock.today() - timedelta(days=n)).isoformat()
+        line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 2, "unit": "tablet"}], "days": list(med_reminders.DAYS), "start": start(60)}
+        if how == "on":
+            r = self.c.patch(f"{path}/{rid}", headers=H, json={"on": True, "paused": False})
+        elif how == "changed":
+            r = self.c.put(f"{path}/{rid}", headers=H, json={**line, "was": med_reminders.listing(db, pid, [rid])[0]["rev"]})
+        else:
+            self.assertEqual(self.c.delete(f"{path}/{rid}", headers=H).status_code, 200)
+            r = self.c.post(path, headers=H, json={**line, "start": start(0), "on": True})
+        self.assertIn(r.status_code, (200, 201), r.text)
+
+    def test_a_schedule_goes_by_what_was_known_when_it_was_set(self):
+        """med_reminders.stopped_on's rule, for a line never touched, turned on, changed, and a new one, with records that change
+        or arrive on the way: 5 mg active, 10 mg stopped or with an end planned. What was known when the line was set doesn't
+        end it, nor the planned end when it comes, nor a later end of the same record; a stop that came later does. The page the same."""
+        from server import clock, household, med_reminders
+        first, was = clock.today(), clock.OFFSET
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        self.addCleanup(setattr, clock, "OFFSET", was)
+        days, pages = (0, 1, 4, 5, 9, 10, 11, 14, 15, 16, 19, 20, 21, 30, 35, 36, 41, 60), []
+
+        def rec(t, mg, status, end=None):
+            return med(f"r{t}-{mg}", iso(t), f"Fictorin {mg} mg tablet", instructions=f"{mg} mg daily", status=status, **({} if end is None else {"end": iso(end)}))
+        five, stopped, planned = rec(-300, 5, "Active"), rec(-30, 10, "Stopped"), rec(-30, 10, "Active", 20)
+
+        def gives(how, *steps, on=0):   # steps: (from this day, the records then); on: the day it's pressed, or days -> the days it gives its dose on
+            clock.OFFSET, got = was, []
+            pid = self.scheduled_med(db, *steps[0][1])
+            (rid,) = [x["id"] for x in med_reminders.listing(db, pid)]
+            for n in days:
+                clock.OFFSET = was + n * 86400
+                now, changed = [rows for d, rows in steps if d <= n][-1], [rows for d, rows in steps if d <= max([x for x in days if x < n], default=-1)][-1:]
+                if changed and changed[0] is not now:   # (as its source sends them again: the ones before gone)
+                    with dbm.transaction(db):
+                        db.execute("DELETE FROM events WHERE profile_id=?", (pid,))
+                        records.store(db, pid, records_of(*now), "connection:9", fmt="fhir")
+                records._cache.clear()
+                if how and n in (on if isinstance(on, tuple) else (on,)):
+                    self.press(db, pid, rid, how)
+                    rid = max(x["id"] for x in med_reminders.listing(db, pid)) if how == "new" else rid
+                sent, listed, feed = self.doses_today(db, pid)
+                self.assertEqual((sent, listed), (1, 1) if sent else (0, 0), n)
+                self.assertTrue(feed or not sent, n)
+                m, lines = med_reminders.current(db, pid)["fictorin"], med_reminders.listing(db, pid)
+                if lines:
+                    pages.append((iso(n), m, lines, bool(sent), (how, n, steps[-1])))
+                got += [n] * sent
+            clock.OFFSET = was
+            return got
+
+        def upto(n, frm=0):
+            return [d for d in days if frm <= d <= n]
+        every, new, twenty = days[-1], rec(10, 10, "Stopped"), rec(-60, 20, "Active")
+        for name, steps, untouched, set_, on in (
+                ("1 stopped, its end ahead", [(0, [five, rec(-30, 10, "Stopped", 20)])], [], upto(every), 0),
+                ("1 its source moves that end", [(0, [five, rec(-30, 10, "Stopped", 20)]), (10, [five, rec(-30, 10, "Stopped", 35)])], [], upto(every), 0),
+                ("1 or takes it back", [(0, [five, rec(-30, 10, "Stopped", 20)]), (10, [five, stopped])], [], upto(every), 0),
+                ("2 stopped, no end; one added later", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Stopped", 20)])], [], upto(every), 0),
+                ("2 stopped, an end behind added", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Stopped", -3)])], [], upto(every), 0),
+                ("3 an end planned", [(0, [five, planned])], upto(20), upto(every), 0),
+                ("3 moved later", [(0, [five, planned]), (10, [five, rec(-30, 10, "Active", 35)])], upto(35), upto(every), 0),
+                ("3 moved earlier", [(0, [five, planned]), (10, [five, rec(-30, 10, "Active", 15)])], upto(15), upto(15), 0),
+                ("3 listed again with that end", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Active", 20)])], upto(20), upto(every), 0),
+                ("3 prescribed again to a later end", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Active", 35)])], upto(35), upto(35), 0),
+                ("4 stopped by a new record", [(0, [five, planned]), (10, [five, planned, new])], upto(10), upto(10), 0),
+                ("4 with an end before", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Stopped", 5)])], upto(10), upto(10), 0),
+                ("4 with an end after", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Stopped", 35)])], upto(10), upto(10), 0),
+                ("4 with that same end", [(0, [five, planned]), (10, [five, planned, rec(10, 10, "Stopped", 20)])], upto(10), upto(10), 0),
+                ("4 dated before the line was set", [(0, [five, planned]), (10, [five, planned, rec(-1, 10, "Stopped")])], upto(9), upto(9), 0),
+                ("5 its own record stopped", [(0, [five, planned]), (10, [five, stopped])], upto(9), upto(9), 0),
+                ("5 its end as it was", [(0, [five, planned]), (10, [five, rec(-30, 10, "Stopped", 20)])], upto(9), upto(9), 0),
+                ("5 its end that day", [(0, [five, planned]), (10, [five, rec(-30, 10, "Stopped", 10)])], upto(9), upto(9), 0),
+                ("5 its end later", [(0, [five, planned]), (10, [five, rec(-30, 10, "Stopped", 35)])], upto(9), upto(9), 0),
+                ("6 stopped, listed again, stopped again", [(0, [five, stopped]), (5, [five, stopped, rec(5, 10, "Active")]), (10, [five, stopped, rec(5, 10, "Active"), new])], upto(10, 5), upto(10), 0),
+                ("7 the 5 mg stops too", [(0, [five, stopped]), (10, [five, stopped, rec(10, 5, "Stopped")])], upto(10, 10), upto(10), 0),   # (the last day of the medicine itself)
+                ("7 by its own record", [(0, [five, stopped]), (10, [rec(-300, 5, "Stopped"), stopped])], [], upto(9), 0),
+                ("7 and the 10 mg to its end", [(0, [five, planned]), (10, [rec(-300, 5, "Stopped"), planned])], upto(20), upto(20), 0),
+                # set only once the planned end had come: its record's status, or a later end, says nothing more; another's stop does
+                ("set after its end", [(0, [five, planned])], upto(20), upto(20) + upto(every, 30), 30),
+                ("set after its end, then marked stopped", [(0, [five, planned]), (35, [five, stopped])], upto(20), upto(20) + upto(every, 30), 30),
+                ("set after its end, then another stops", [(0, [five, planned]), (35, [five, planned, rec(35, 10, "Stopped")])], upto(20) + [35], upto(20) + upto(35, 30), 30),
+                # three strengths, a later one stopped already: another that was taken stops too
+                ("8 an earlier one's own record stopped", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Stopped"), stopped])], [], upto(9), 0),
+                ("8 its end that day", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Stopped", 10), stopped])], [], upto(9), 0),
+                ("8 its end ahead", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Stopped", 35), stopped])], [], upto(9), 0),
+                ("8 an end planned for it", [(0, [five, twenty, stopped]), (10, [five, rec(-60, 20, "Active", 15), stopped])], [], upto(15), 0),
+                ("8 by a new record", [(0, [five, twenty, stopped]), (10, [five, twenty, stopped, rec(10, 20, "Stopped")])], upto(10, 10), upto(10), 0),
+                ("8 by one that came late", [(0, [five, twenty, stopped]), (10, [five, twenty, stopped, rec(-40, 20, "Stopped")])], [], upto(9), 0),
+                ("8 while a later one is taken still", [(0, [five, twenty, planned]), (10, [five, rec(-60, 20, "Stopped"), planned])], upto(20), upto(20), 0),
+                ("8 the first of them", [(0, [five, twenty, stopped]), (10, [rec(-300, 5, "Stopped"), twenty, stopped])], [], upto(every), 0),
+                ("8 two of one day", [(0, [five, rec(-30, 20, "Active"), rec(-30, 40, "Stopped")]), (10, [five, rec(-30, 20, "Stopped"), rec(-30, 40, "Stopped")])], [], upto(9), 0),
+                ("8 and nothing more stops", [(0, [five, twenty, stopped]), (10, [five, twenty, rec(-30, 10, "Completed", 5)])], [], upto(every), 0),
+                # pressed again while its record said active: what was kept before is replaced
+                ("9 listed again, set, stopped again", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Active")]), (10, [five, stopped])], upto(9, 5), upto(9), (0, 9)),
+                ("9 the same in new records, and one before", [(0, [five, stopped]), (5, [five, rec(-30, 10, "Active")]), (10, [five, stopped, rec(-45, 20, "Stopped")])], upto(9, 5), upto(9), (0, 9)),
+                # a record gone, and what's left was known
+                ("10 the latest stop's record gone", [(0, [five, rec(-60, 10, "Stopped"), rec(-30, 20, "Stopped")]), (10, [five, rec(-60, 10, "Stopped")])], [], upto(every), 0),
+                ("10 the record of one taken gone, stopped before", [(0, [five, rec(-60, 20, "Stopped"), rec(-30, 20, "Active")]), (10, [five, rec(-60, 20, "Stopped")])], upto(9), upto(every), 0),
+                ("10 the same, that one to have ended later", [(0, [five, rec(-60, 20, "Stopped", -20), rec(-30, 20, "Active")]), (10, [five, rec(-60, 20, "Stopped", -20)])], upto(9), upto(every), 0),
+                # the planned end came, and its record says so
+                ("11 then Completed", [(0, [five, planned]), (21, [five, rec(-30, 10, "Completed", 20)])], upto(20), upto(every), 0),
+                ("11 Completed, a later end", [(0, [five, planned]), (21, [five, rec(-30, 10, "Completed", 21)])], upto(20), upto(every), 0),
+                ("11 Completed before it, an earlier end", [(0, [five, planned]), (10, [five, rec(-30, 10, "Completed", 5)])], upto(9), upto(9), 0),
+                ("11 Completed, with no end", [(0, [five, planned]), (10, [five, rec(-30, 10, "Completed")])], upto(9), upto(9), 0),
+                ("11 one with no end planned", [(0, [five, rec(-30, 10, "Active")]), (10, [five, rec(-30, 10, "Completed", 10)])], upto(9), upto(9), 0),
+                ("11 of an earlier strength", [(0, [five, rec(-60, 20, "Active", 20), stopped]), (21, [five, rec(-60, 20, "Completed", 20), stopped])], [], upto(every), 0),
+                # an old record that comes late
+                ("12 before the stop known", [(0, [five, stopped]), (10, [five, stopped, rec(-60, 20, "Stopped")])], [], upto(every), 0),
+                ("12 before the one with an end planned", [(0, [five, planned]), (10, [five, planned, rec(-60, 20, "Stopped")])], upto(20), upto(every), 0),
+                ("12 after the only one", [(0, [five]), (10, [five, rec(-60, 20, "Stopped")])], upto(9), upto(9), 0)):
+            for how in (None, "on", "changed", "new"):
+                with self.subTest(name, how=how):
+                    self.assertEqual(gives(how, *steps, on=on), set_ if how else untouched)
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            for k in range(0, len(pages), 100):
+                part = pages[k:k + 100]
+                got = page_js("CS.map(([day, m, lines]) => { Date.now = () => Date.parse(day + 'T12:00:00Z'); DATA.medications = [m]; DATA.reminders = lines; medsLoad(); "
+                              "return [mrDoses(MEDS[0], zToday()).length > 0, lines.every(r => mrState(r, MEDS[0]).cls === 'ended')]; })", ["dates.js", "meds.js"],
+                              "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null; var CS = " + json.dumps([x[:3] for x in part]) + ";")
+                for x, y in zip(part, got):   # (its dose, and a line with none is said to have ended)
+                    self.assertEqual((y[0], x[3] or y[1]), (x[3], True), x[4])
+
+    def test_a_schedule_turned_on_stays_on_past_an_end_ahead(self):
+        """5 mg active, 10 mg listed as stopped already, its end still to come: a schedule turned on (or set, or changed) today
+        gives its dose before that end, on it and after it, with nothing pressed, as the drawer says. One not turned on
+        stays off, and a later record that stops a strength, on that very end too, ends it again."""
+        from server import clock, export, med_log, med_reminders, supply
+        first = clock.today()
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        end, node = 20, shutil.which("node") or os.environ.get("CI")
+        rows = [med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 daily", status="Active"),
+                med("b", iso(-30), "Fictorin 10 mg tablet", instructions="2 daily", status="Stopped", end=iso(end))]
+        def walk(does, later=None, stale=False):   # the days after today it gives a dose on, in every place
+            pid, was = self.scheduled_med(db, *rows), clock.OFFSET
+            (rid,) = [x["id"] for x in med_reminders.listing(db, pid)]
+            if does:
+                self.press(db, pid, rid, does)
+            got = []
+            try:
+                for n in (1, 5, end - 1, end, end + 1, end + 2, end + 20):
+                    clock.OFFSET = was + n * 86400
+                    if not stale:
+                        records._cache.clear()
+                    if later is not None and n >= later:
+                        with dbm.transaction(db):
+                            records.store(db, pid, records_of(med("c", iso(later), "Fictorin 10 mg tablet", instructions="2 daily", status="Stopped")), "connection:9", fmt="fhir")
+                    today, lines = clock.today(), med_reminders.listing(db, pid)
+                    m = med_reminders.current(db, pid)["fictorin"]
+                    gives = [bool(med_log.scheduled(lines, today + timedelta(days=d), m["stop"], medications.gaps(m), m["start"], m.get("ended"), m.get("ended_by"))) for d in (0, 1)]
+                    self.assertEqual((self.doses_today(db, pid), gives), ((1, 1, True), [True, n != later]) if gives[0] else ((0, 0, False), [False, False]))
+                    self.assertEqual(bool(supply.use_on(lines, today, m, "tablet")), gives[0])
+                    for x in lines:
+                        self.assertEqual([export._reminder(x).get(k) for k in med_reminders.KNOWN], [x.get(k) for k in med_reminders.KNOWN])
+                    if node:
+                        from pagejs import page_js
+                        js = page_js(f"Date.now = () => Date.parse('{today.isoformat()}T12:00:00Z'), DATA.medications = {json.dumps(self.c.get(f'/api/profiles/{pid}/data').json()['medications'])}, "
+                                     f"DATA.reminders = {json.dumps(lines)}, medsLoad(), [mrDoses(MEDS[0], zToday()).length > 0, mrDoses(MEDS[0], {json.dumps(iso(-10))}).length > 0, "
+                                     "mrAll(MEDS[0]).map(r => mrState(r, MEDS[0]).cls).filter(c => c !== 'ended').length > 0]",
+                                     ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+                        self.assertEqual([js[0], js[2]], [gives[0]] * 2)
+                        if does in ("on", "new"):
+                            self.assertFalse(js[1], "none for the days before it was turned on")
+                    if gives[0]:
+                        got.append(n)
+            finally:
+                clock.OFFSET = was
+                records._cache.clear()
+            return got
+        every = [1, 5, end - 1, end, end + 1, end + 2, end + 20]
+        for does in ("on", "changed", "new"):
+            for stale in (False, True):   # (stale: the records as put together today, kept until they change)
+                with self.subTest(does=does, stale=stale):
+                    self.assertEqual(walk(does, stale=stale), every)
+        self.assertEqual(walk(None), [])
+        for later in (5, end, end + 2):   # a later record: that day's dose the last again
+            with self.subTest(later=later):
+                self.assertEqual(walk("on", later), [n for n in every if n <= later])
+
+    def test_a_supply_reminder_waits_after_a_strength_stopped(self):
+        """5 mg active, 10 mg stopped since its last fill: Supply's Remind me gives no notification or calendar entry for that
+        fill's count, as the schedule gives no dose, until a later fill or count, or the schedule is turned on."""
+        from server import clock, med_reminders, med_supply, supply
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        robin = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}
+
+        def waits(filled, *then, stopped=-20):   # a 90-day fill this many days ago -> (whether it's running low, waits, is reminded of)
+            pid = self.scheduled_med(db, med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 daily", status="Active"),
+                                     med("b", iso(-200), "Fictorin 10 mg tablet", instructions="2 daily", status="Active"))
+            data = {"events": [fill("f", iso(filled), "FICTORIN 10MG TAB")], "details": {"f": {"type": "claim", "kind": "Pharmacy", "daysSupply": -filled + 5}}}
+            e, d = med("c", iso(stopped), "Fictorin 10 mg tablet", instructions="2 daily", status="Stopped")
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [*data["events"], e], "details": {**data["details"], "c": d}}, "connection:9", fmt="fhir")
+                med_supply.put(db, pid, robin, med_supply.with_settings(None, "fictorin", "Fictorin", {"remind": True}))
+            for f in then:
+                f(pid)
+            (e,) = supply.estimate(db, pid, clock.today()).values()
+            due = [x["key"] for x in supply.remind_due(db, pid, clock.today())]
+            self.assertEqual(bool(due), bool(supply.feed_events(db, pid, True, clock.today())))
+            return e["low"], bool(e.get("waits")), due
+
+        def on(pid):
+            (line,) = med_reminders.listing(db, pid)
+            r = self.c.patch(f"/api/profiles/{pid}/medications/reminders/{line['id']}", headers=H, json={"on": True, "paused": False})
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(waits(-85), (True, True, []))
+        self.assertEqual(waits(-20), (True, True, []), "filled the day it stopped")
+        self.assertEqual(waits(-19), (True, False, ["fictorin"]), "filled since")
+        self.assertEqual(waits(-85, on), (True, False, ["fictorin"]))
+
+    def test_a_supply_reminder_of_a_strength_still_current_goes_on(self):
+        """A fill, or a count noted after one, of a strength the records still list as current is reminded of though another
+        strength stopped since, with a schedule or none, whatever the day; one of the strength stopped waits, and one whose strength can't be told."""
+        from server import clock, med_reminders, med_supply, supply
+        first = clock.today()
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        self.addCleanup(setattr, clock, "OFFSET", clock.OFFSET)
+        robin, was = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}, clock.OFFSET
+        one = lambda i, n, mg, status, **more: med(i, iso(n), f"Fictorin {mg} mg tablet", instructions=f"{mg} daily", status=status, **more)   # noqa: E731
+        rows = [one("a", -300, 5, "Active"), one("b", -200, 10, "Active"), one("c", -20, 10, "Stopped")]
+
+        def waits(*fills, rows=rows, sched=True, on=0):   # -> (waits, reminded of); on: that many days from now
+            pid = self.scheduled_med(db, *rows)
+            if not sched:
+                (x,) = med_reminders.listing(db, pid)
+                self.assertEqual(self.c.delete(f"/api/profiles/{pid}/medications/reminders/{x['id']}", headers=H).status_code, 200)
+            put = med_supply.with_settings(None, "fictorin", "Fictorin", {"remind": True})
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [fill(f"f{i}", iso(n), title) for i, (n, title) in enumerate(fills)],
+                                        "details": {f"f{i}": {"type": "claim", "kind": "Pharmacy", "daysSupply": on - n + 5 if i == len(fills) - 1 else 30} for i, (n, _) in enumerate(fills)}}, "connection:9", fmt="fhir")
+                med_supply.put(db, pid, robin, put)
+            clock.OFFSET = was + on * 86400
+            records._cache.clear()
+            try:
+                e, today = supply.estimate(db, pid, clock.today())["fictorin"], clock.today()
+                due = bool(supply.remind_due(db, pid, today))
+                self.assertEqual(due, bool(supply.feed_events(db, pid, True, today)))
+                return bool(e.get("waits")), due
+            finally:
+                clock.OFFSET = was
+                records._cache.clear()
+        goes, held = (False, True), (True, False)
+        five, ten = (-85, "FICTORIN 5MG TAB"), (-85, "FICTORIN 10MG TAB")
+        for sched in (True, False):
+            with self.subTest(sched=sched):
+                self.assertEqual(waits(five, sched=sched), goes)
+                self.assertEqual(waits(ten, sched=sched), held)
+                self.assertEqual(waits((-85, "FICTORIN TAB"), sched=sched), held, "its strength isn't said")
+                self.assertEqual(waits((-85, "FICTORIN 2MG TAB"), sched=sched), held, "neither's")
+                self.assertEqual(waits((-95, "FICTORIN 10MG TAB"), (-40, "FICTORIN 5MG TAB"), sched=sched), goes, "the latest fill")
+                self.assertEqual(waits((-95, "FICTORIN 5MG TAB"), (-40, "FICTORIN 10MG TAB"), sched=sched), held)
+        two = [one("z", -310, 1, "Active"), *rows]
+        for mg, want in ((1, goes), (5, goes), (10, held)):
+            self.assertEqual(waits((-85, f"FICTORIN {mg}MG TAB"), rows=two), want, "two current, a third stopped")
+        self.assertEqual(waits(five, rows=[one("y", -400, 5, "Stopped"), *rows]), goes, "stopped once, current again")
+        self.assertEqual(waits((-85, "FICTORIN 5 TAB")), goes, "its number alone")
+        # an end still to come, passed since: with nothing pressed, the strength taken still is reminded of, before and after
+        ahead = [rows[0], one("b", -30, 10, "Stopped", end=iso(20))]
+        for on in (0, 19, 20, 21, 40):
+            with self.subTest(on=on):
+                self.assertEqual([waits(five, rows=ahead, sched=s, on=on) for s in (True, False)], [goes, goes])
+                self.assertEqual(waits(ten, rows=ahead, on=on), held)
+        # a count goes by the latest fill before it
+        m = lambda *f: medications.history(records_of(*rows, rx=[fill(f"f{i}", iso(n), t) for i, (n, t) in enumerate(f)]))[0]   # noqa: E731
+        line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS), "from": iso(-20), "until": None,
+                "resumed": [], "asneeded": False}
+        for f, want in (((five,), False), ((ten,), True), ((five, (-60, "FICTORIN 10MG TAB")), True), ((ten, (-60, "FICTORIN 5MG TAB")), False), ((), True)):
+            with self.subTest(fills=f):
+                e = supply.count(m(*f), [line], [], first, {"remind": True, "counts": [{"day": iso(-25), "amount": 20, "unit": "tablet"}]})
+                self.assertEqual((e["basis"], bool(e.get("waits"))), ("count", want))
+
+    def test_a_supply_reminder_of_a_strength_stopped_by_its_own_record(self):
+        """A fill's strength stopped since by its own record, dated before the fill: its count waits. With no end there, or
+        one to come, nobody can tell it stopped after the fill, which is said; not once the schedule is set since."""
+        from server import clock, med_reminders, supply
+        first = clock.today()
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        one = lambda t, mg, status, end=None, w="tablet": med(f"r{t}-{mg}{w}", iso(t), f"Fictorin {mg} mg {w}", instructions=f"{mg} daily", status=status, **({} if end is None else {"end": iso(end)}))   # noqa: E731
+        five, held, unsure, goes = one(-300, 5, "Active"), (True, False), (True, True), (False, False)
+        line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS), "from": iso(-90), "until": None, "asneeded": False}
+        for name, rows, title, want in (
+                ("no end", [five, one(-60, 10, "Stopped")], "10MG", unsure),
+                ("from two sources", [five, one(-60, 10, "Stopped"), one(-60, 10, "Stopped", w="tab")], "10MG", unsure),
+                ("an end since the fill", [five, one(-60, 10, "Stopped", -10)], "10MG", held),
+                ("an end before it", [five, one(-60, 10, "Stopped", -30)], "10MG", goes),
+                ("an end to come", [five, one(-60, 10, "Stopped", 10)], "10MG", unsure),
+                ("stopped by a record of its own", [five, one(-60, 10, "Active"), one(-30, 10, "Stopped")], "10MG", goes),
+                ("the strength taken still", [five, one(-60, 10, "Stopped")], "5MG", goes),
+                ("no strength said", [five, one(-60, 10, "Stopped")], "TAB", goes),
+                ("beside another stopped before", [five, one(-60, 20, "Stopped", -10), one(-30, 10, "Stopped")], "20MG", held),
+                ("the same, with no end", [five, one(-60, 20, "Stopped"), one(-30, 10, "Stopped")], "20MG", unsure)):
+            (m,) = medications.history(records_of(*rows, rx=[fill("f", iso(-20), "FICTORIN " + title, sub="25-day supply")]))
+            for how, line_, then in (("set before", line, want), ("set since", med_reminders.turned_on(line, m, iso(0)), goes), ("none", None, want)):
+                with self.subTest(name, how=how):
+                    e = supply.count(m, [line_] if line_ else [], [], first, {"remind": True})
+                    self.assertEqual((e["end"], (bool(e.get("waits")), bool(e.get("unsure")))), (iso(5), then))
+                    self.assertEqual(supply.remind_day(e, first), None if then[0] else first)
+
+    def test_a_schedule_after_stopped_taking_and_started_again(self):
+        """Turned on after one strength stopped, then Stopped taking, Started again, paused and resumed: a later record's stop ends it;
+        one known when it was resumed doesn't."""
+        from server import clock, med_reminders
+        first, was = clock.today(), clock.OFFSET
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        self.addCleanup(setattr, clock, "OFFSET", was)
+        robin = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}
+        rec = lambda t, mg, status: med(f"r{t}-{mg}", iso(t), f"Fictorin {mg} mg tablet", instructions=f"{mg} mg daily", status=status)   # noqa: E731
+        pid = self.scheduled_med(db, rec(-300, 5, "Active"), rec(-30, 10, "Stopped"))
+        (rid,) = [x["id"] for x in med_reminders.listing(db, pid)]
+
+        def store(*rows):
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+
+        def by_hand(what, n):
+            with dbm.transaction(db):
+                what(db, pid, robin, "fictorin", iso(n))
+                records._bump(db, pid)
+
+        def switch(**how):
+            self.assertEqual(self.c.patch(f"/api/profiles/{pid}/medications/reminders/{rid}", headers=H, json=how).status_code, 200)
+        does = {0: lambda: self.press(db, pid, rid, "on"), 5: lambda: by_hand(medications.mark_stopped, 5), 10: lambda: by_hand(medications.started_again, 10),
+                15: lambda: store(rec(14, 20, "Stopped")), 20: lambda: switch(on=True, paused=False), 25: lambda: switch(paused=True),
+                26: lambda: store(rec(26, 40, "Stopped")), 30: lambda: switch(paused=False), 35: lambda: store(rec(35, 10, "Stopped"))}
+        got = []
+        for n in range(40):
+            clock.OFFSET = was + n * 86400
+            records._cache.clear()
+            does.get(n, lambda: None)()
+            got += [n] * bool(self.doses_today(db, pid)[1])
+        self.assertEqual(got, [*range(0, 5), *range(10, 15), *range(20, 25), *range(30, 36)])
+
+    def test_one_the_records_stopped_has_no_doses_until_their_end(self):
+        """A medicine its records have as stopped, on hold or completed, their end for it still to come: it stopped by the
+        latest record, so its schedule, reminders and calendar give nothing after that. A stop day the person gave stands."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        old = med("a", iso(-90), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")
+        for status in ("Completed", "Stopped", "On hold"):
+            for rows, end, day in (((), 20, -10), ((old,), 20, -10), ((), -5, -5)):
+                with self.subTest(status=status, rows=len(rows), end=end):
+                    pid = self.scheduled_med(db, *rows, med("b", iso(-10), "Fictorin 5 mg tablet", instructions="1 daily", status=status, end=iso(end)))
+                    (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+                    self.assertEqual((medications.current(m, iso(0)), m["stop"], self.doses_today(db, pid)), (False, iso(day), (0, 0, False)))
+            (m,) = medications.history(records_of(old, med("b", iso(10), "Fictorin 5 mg tablet", instructions="1 daily", status=status, end=iso(20))))
+            self.assertEqual(m["stop"], iso(20), "a record dated ahead: its own end")
+            (m,) = medications.history(records_of(old))
+            medications.apply(m, {"id": 1, "key": "fictorin", "own": False, "status": status, "stop": iso(9)})
+            self.assertEqual(m["stop"], iso(9))
+
+    def test_one_source_ended_it_after_anothers_list_last_had_it(self):
+        """One source says it ended, on or after the day another's list last had the same strength, in other words: it
+        stopped then, with nothing to remind of. Last listed after that end, or another strength, it stays no longer listed."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for status, end, last, title, stop in (
+                ("Completed", -5, -20, "FICTORIN 5MG TAB", -5), ("Stopped", -20, -20, "FICTORIN 5MG TAB", -20), ("Active", -5, -20, "FICTORIN 5MG TAB", -5),
+                ("Completed", -20, -5, "FICTORIN 5MG TAB", None), ("Completed", -5, -20, "FICTORIN 2MG TAB", None)):
+            with self.subTest(status=status, end=end, last=last, title=title):
+                for a, b in ((-90, -80), (-80, -90))[:2 if stop else 1]:   # (a record of it after the list's says more than the list)
+                    pid = self.scheduled_med(
+                        db, med("a", iso(a), "Fictorin 5 mg tablet", instructions="1 daily", status=status, end=iso(end), src="Clinic A"),
+                        med("b", iso(b), title, instructions="one a day", status="Last on a visit's list " + iso(last), src="Hospital B"))
+                    (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+                    n = stop is None
+                    self.assertEqual((m["stop"], self.doses_today(db, pid)), (stop and iso(stop), (n, n, n)))
+
+    def test_a_record_that_only_says_stopped_doesnt_move_the_persons_stop(self):
+        """Stopped taking was pressed for three days ago, then a record of today says it's on hold, or stopped: the stop stays
+        the day the person gave, with no dose today. A record that it's taken again, or was for a time since, moves it."""
+        from server import clock
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        old = med("a", iso(-90), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")
+        for status, day, end, title, stop, doses in (
+                ("On hold", 0, None, "Fictorin 5 mg tablet", -3, (0, 0, False)), ("Stopped", 0, None, "Fictorin 2 mg tablet", -3, (0, 0, False)),
+                ("Completed", 0, 20, "Fictorin 5 mg tablet", -3, (0, 0, False)), ("On hold", -1, None, "Fictorin 5 mg tablet", -3, (0, 0, False)),
+                ("Completed", -2, -1, "Fictorin 5 mg tablet", -1, (0, 0, False)), ("Active", 0, None, "Fictorin 5 mg tablet", None, (1, 1, True))):
+            with self.subTest(status=status, day=day, end=end):
+                pid = self.scheduled_med(db, old)
+                self.assertEqual(self.c.post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(-3)}).status_code, 200)
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("b", iso(day), title, instructions="2 daily", status=status, **({"end": iso(end)} if end else {}))), "connection:9", fmt="fhir")
+                (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
+                self.assertEqual((m["stop"], self.doses_today(db, pid)), (None if stop is None else iso(stop), doses))
+
+    def test_a_planned_stop_makes_none_on_hold_current(self):
+        """Started again, then a later record of another strength on hold (or completed, or stopped): a stop planned leaves
+        what's taken as it is until then, the one on hold in none of the places."""
+        import datetime as dt
+        from server import clock, profiles, summary
+        iso = lambda n: (clock.today() + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        for status in ("On hold", "Completed", "Stopped"):
+            pid = profiles.create_profile(db, "Held beside (fictional)", owner_id=uid)
+            p = f"/api/profiles/{pid}"
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(med("a", iso(-100), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")), "connection:9", fmt="fhir")
+            for what, n in (("stopped", -10), ("again", -5)):
+                self.assertEqual(self.c.post(p + f"/medications/{what}", headers=H, json={"key": "fictorin", "day": iso(n)}).status_code, 200)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(med("b", iso(-1), "Fictorin 10 mg tablet", instructions="2 daily", status=status)), "connection:9", fmt="fhir")
+            current = lambda n=0: [(x["name"], x["instructions"]) for x in summary._medications(self.c.get(p + "/data").json(), iso(n))]   # noqa: E731
+            self.assertEqual(current(), [("Fictorin 5 mg tablet", "1 daily")])
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "fictorin", "day": iso(3)}).status_code, 200)
+            (m,) = self.c.get(p + "/data").json()["medications"]
+            self.assertEqual((current(), current(3), m["name"], m["stop"]), ([("Fictorin 5 mg tablet", "1 daily")], [], "Fictorin 5 mg tablet", iso(3)), status)
+            self.assertEqual([s["title"] for s in m["spans"] if medications.runs(s, iso(0))], ["Fictorin 5 mg tablet"])
+            profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_strengths_listed_together_say_when_and_that_it_isnt_known(self):
+        """Where the records list more than one strength as current, each has the day its record is from, the newest first,
+        and a sentence says the records don't say whether one replaced another: on the summary (its PDF too), the emergency
+        card's suggestions, a share link (each with its own From) and Medications. The medication is counted once."""
+        import io
+        from pypdf import PdfReader
+        from server import crypto, emergency, profiles, share_links
+        say = "The records list more than one strength and don't say whether one replaced another."
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "Three strengths (fictional)", owner_id=uid)
+        p = f"/api/profiles/{pid}"
+        one = lambda i, t, mg, **k: med(i, t + "T08:00:00", f"Fictorin {mg} mg tablet", instructions="1 daily", status="Active", src="Fictional clinic", **k)   # noqa: E731
+        other = med("z", "2025-05-05T08:00:00", "Placebex 5 mg tablet", instructions="1 daily", status="Active", src="Fictional clinic")
+        body = {"appointment": None, "since": None, "sections": ["medications"], "labs": []}
+
+        def places():
+            s = self.c.post(p + "/summary/preview", json=body, headers=H).json()
+            pdf = " ".join(" ".join(x.extract_text() for x in PdfReader(io.BytesIO(self.c.post(p + "/summary/pdf", json=body, headers=H).content)).pages).split())
+            card = [x for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"]
+            link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                    "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+            return s, pdf, card, share_links._build(db, link, "2026-11-29", None)["medications"]
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(one("a", "2022-01-10", 5), one("a2", "2022-06-10", 5), other), "connection:9", fmt="fhir")
+        s, pdf, card, share = places()
+        plain = card[0]["key"]
+        self.assertEqual(([(m["name"], m.get("listed")) for m in s["medications"]], "medications_note" in s), ([("Fictorin 5 mg tablet", None), ("Placebex 5 mg tablet", None)], False))
+        self.assertTrue(say not in pdf and "listed" not in str(card) + str(share))
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(one("b", "2024-03-03", 2), one("c", "2025-11-04", 1)), "connection:9", fmt="fhir")
+        s, pdf, card, share = places()
+        days = [("Fictorin 1 mg tablet", "2025-11-04"), ("Fictorin 2 mg tablet", "2024-03-03"), ("Fictorin 5 mg tablet", "2022-06-10"), ("Placebex 5 mg tablet", None)]
+        self.assertEqual([(m["name"], m.get("listed")) for m in s["medications"]], days)
+        self.assertEqual((s["medications_note"], [m["since"] for m in s["medications"]][:3]), (say, ["2025-11-04", "2024-03-03", "2022-01-10"]))
+        self.assertIn("Current medications (2)", pdf)
+        self.assertIn(say, pdf)
+        self.assertIn("listed Mar 3, 2024", pdf)
+        self.assertEqual([x["text"] for x in card], ["Fictorin 1 mg tablet: 1 daily (listed Nov 4, 2025)", "Fictorin 2 mg tablet: 1 daily (listed Mar 3, 2024)",
+                                                     "Fictorin 5 mg tablet: 1 daily (listed Jun 10, 2022)", "Placebex 5 mg tablet: 1 daily"])
+        self.assertEqual([x.get("note") for x in card], [say] * 3 + [None])
+        # one put on the card before it had a day is still the one on it
+        self.assertEqual(card[2]["key"], plain)
+        saved = {"detailsFrom": {}, "details": {}, "saved": "2026-11-01", "seen": [], "sections": {"medications": {"lines": [{"text": "Fictorin 5 mg tablet: 1 daily", "from": ""}]}}}
+        self.assertEqual([x["text"].split(" mg")[0] for x in emergency.offered(saved, card)[0]], ["Fictorin 1", "Fictorin 2", "Placebex 5"])
+        self.assertEqual([(m["name"], m["since"], m.get("listed"), m.get("note")) for m in share],
+                         [(n, d if n != "Fictorin 5 mg tablet" else "2022-01-10", d, say) for n, d in days[:3]] + [("Placebex 5 mg tablet", "2025-05-05", None, None)])
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            js = page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), [MED_SEVERAL, sumMeds({json.dumps(s)}), MEDS.map(medListed)]",
+                         ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"
+                         + next(x for x in open(os.path.join(ROOT, "www", "js", "summary.js"), encoding="utf-8").read().splitlines() if x.startswith("const sumMeds")).replace("const ", "var "))
+            self.assertEqual(js[:2], [say, 2])
+            self.assertEqual(sorted(js[2]), ["1 daily", "Fictorin 1 mg tablet · 1 daily (listed Nov 4, 2025); also listed: Fictorin 2 mg tablet · 1 daily (listed Mar 3, 2024); Fictorin 5 mg tablet · 1 daily (listed Jun 10, 2022)"])
+        profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_strength_listed_before_one_that_stopped_says_when(self):
+        """5 mg listed as active, a later 10 mg stopped: where the 5 mg is current it says the day it was listed, and that the
+        records don't say whether one replaced the other: summary, PDF, card, share link and Medications. Not where the one
+        stopped is the same strength, or came first."""
+        from server import crypto, emergency, profiles, share_links
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        one = lambda i, t, mg, status: med(i, t, f"Fictorin {mg} mg tablet", instructions=f"{mg} mg daily", status=status)   # noqa: E731
+        body = {"appointment": None, "since": None, "sections": ["medications"], "labs": []}
+
+        def said(*rows):   # -> (listed day, sentence) in the summary, on the card, on a share link; the page's words and sentence
+            from pagejs import page_js
+            pid = profiles.create_profile(db, "Listed before (fictional)", owner_id=uid)
+            self.addCleanup(profiles.delete_profile, db, pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            p = f"/api/profiles/{pid}"
+            s = self.c.post(p + "/summary/preview", json=body, headers=H).json()
+            (row,), (card,) = s["medications"], [x for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"]
+            link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                    "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+            (share,) = share_links._build(db, link, "2026-11-29", None)["medications"]
+            self.assertNotIn("note", row, "said once, under the table")
+            js = page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), [medListed(MEDS[0]), medLater(MEDS[0]) && MED_LATER]",
+                         ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});")
+            return (row.get("listed"), s.get("medications_note")), (card["text"], card.get("note")), (share.get("listed"), share.get("note")), js
+        if not (shutil.which("node") or os.environ.get("CI")):
+            self.skipTest("node isn't here")   # weakened: the page's own function can't run without node; CI has it
+        why = medications.LATER
+        self.assertEqual(said(one("a", "2025-01-10", 5, "Active"), one("b", "2025-06-10", 10, "Active"), one("c", "2025-09-10", 10, "Stopped")),
+                         (("2025-01-10", why), ("Fictorin 5 mg tablet: 5 mg daily (listed Jan 10, 2025)", why), ("2025-01-10", why), ["5 mg daily (listed Jan 10, 2025)", why]))
+        plain = (None, None), ("Fictorin 5 mg tablet: 5 mg daily", None), (None, None), ["5 mg daily", False]
+        self.assertEqual(said(one("a", "2025-01-10", 10, "Stopped"), one("b", "2025-06-10", 5, "Active")), plain)
+        self.assertEqual(said(one("a", "2025-01-10", 5, "Active")), plain)
+
+    def test_a_strength_still_to_begin_isnt_said_to_be_over(self):
+        """5 mg listed as active, a 10 mg course dated ahead with its end: that one is "no longer taken" from its end on, not
+        before it began: summary, card, share link (with a last day, or none) and Medications. One that stopped already, its end
+        still to come, is from the day of the record that says so."""
+        from server import clock, crypto, emergency, profiles, share_links
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        first, was = clock.today(), clock.OFFSET
+        self.addCleanup(setattr, clock, "OFFSET", was)
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        body = {"appointment": None, "since": None, "sections": ["medications"], "labs": []}
+
+        def said(on, *rows):   # -> whether each place says it, on days from now
+            pid = profiles.create_profile(db, "Begins ahead (fictional)", owner_id=uid)
+            self.addCleanup(profiles.delete_profile, db, pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            clock.OFFSET, today = was + on * 86400, iso(on)
+            records._cache.clear()
+            try:
+                s = self.c.post(f"/api/profiles/{pid}/summary/preview", json=body, headers=H).json()
+                got = [s.get("medications_note"), *(x.get("note") for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications")]
+                for to in (None, today, iso(on + 60)):
+                    link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": to})), "profile_id": pid,
+                            "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+                    got += [x.get("note") for x in share_links._build(db, link, today, None)["medications"]]
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    got.append(page_js(f"Date.now = () => Date.parse('{today}T12:00:00Z'), DATA.medications = {json.dumps(self.c.get(f'/api/profiles/{pid}/data').json()['medications'])}, "
+                                       "medsLoad(), medLater(MEDS[0]) ? MED_LATER : null", ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;"))
+            finally:
+                clock.OFFSET = was
+                records._cache.clear()
+            return set(got)
+        five = med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1", status="Active")
+        course = med("b", iso(5), "Fictorin 10 mg tablet", instructions="2", status="Active", end=iso(20))
+        stopped = med("b", iso(-30), "Fictorin 10 mg tablet", instructions="2", status="Stopped", end=iso(20))
+        for n in (0, 4, 5, 6, 19):
+            self.assertNotIn(medications.LATER, said(n, five, course), n)
+        self.assertEqual([said(n, five, course) for n in (20, 21, 40)], [{medications.LATER}] * 3)
+        off = med("b", iso(5), "Fictorin 10 mg tablet", instructions="2", status="Stopped", end=iso(20))   # (stopped by a record dated ahead)
+        self.assertEqual([said(n, five, off) for n in (0, 4, 5, 21)], [{None}] * 2 + [{medications.LATER}] * 2)
+        self.assertEqual([said(n, five, stopped) for n in (0, 19, 20, 21, 40)], [{medications.LATER}] * 5)
+
+    def test_the_calendar_says_the_strength_thats_taken(self):
+        """A Full calendar feed's event has the instructions of the strength it's named for, not those of a later one stopped."""
+        from server import clock, med_reminders, profiles
+        db = dbm.connect()
+        pid = profiles.create_profile(db, "A feed (fictional)", owner_id=db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0])
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(
+                med("a", "2026-02-01T08:00:00", "Fictorin 5 mg tablet", instructions="1 tablet daily", status="Active"),
+                med("b", "2026-03-01T08:00:00", "Fictorin 1 mg tablet", instructions="1 with the 5 mg for 2 weeks", status="Stopped")), "connection:9", fmt="fhir")
+        today = clock.today()
+        r = self.c.post(f"/api/profiles/{pid}/medications/reminders", headers=H, json={"med": "fictorin", "times": ["21:00"], "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": today.isoformat()})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual([(e["summary"], e["dose"]) for e in med_reminders.feed_events(db, pid, True, today)[0]], [("Fictorin 5 mg tablet", "1 tablet daily")])
+        profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_schedule_that_ended_stays_ended_until_turned_on(self):
+        """A schedule set before the records stopped a later strength ended then: with the earlier strength listed as active
+        still, it doesn't start again by itself, on Today, in Household, the counts, the supply or the calendar feed. Someone turns it on: it gives doses from that day, none for the days between. A new one runs."""
+        import datetime as dt
+        from server import clock, export, household, med_log, med_reminders, profiles, supply
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "An old schedule (fictional)", owner_id=uid)
+        p = f"/api/profiles/{pid}"
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("a", iso(-60), "Fictorin 20 mg tablet", instructions="2 daily", status="Active")), "connection:9", fmt="fhir")
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-60)})
+        self.assertEqual(r.status_code, 201, r.text)
+        rid = r.json()["id"]
+        need = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "asneeded": True, "days": every, "start": iso(-60)}).json()["id"]
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("b", iso(-50), "Fictorin 5 mg tablet", instructions="1 daily for 5 days", status="Completed")), "connection:9", fmt="fhir")
+
+        def runs():   # the days each place gives its 8:00 dose of: 11 days ago to tomorrow's, -50 the last before
+            m, lines = med_reminders.current(db, pid)["fictorin"], [x for x in med_reminders.listing(db, pid) if not x["asneeded"]]
+            self.assertTrue(m["current"])
+            days = [n for n in (-51, -50, -49, -2, -1, 0, 1)]
+            got = [n for n in days if med_log.scheduled(lines, today + dt.timedelta(days=n), m["stop"], medications.gaps(m), m["start"], m.get("ended"))]
+            self.assertEqual([n for n in days if supply.use_on(lines, today + dt.timedelta(days=n), m, "tablet")], got)
+            self.assertEqual([n for n in days if household.today_doses(household._meds(db, pid, None), lines, [], today + dt.timedelta(days=n))[0]], got)
+            n = med_log.schedule_counts(lines, [], [today + dt.timedelta(days=n) for n in days], dt.datetime.combine(today, dt.time(23, 59)), m["stop"], medications.gaps(m), m["start"], m.get("ended"))
+            self.assertEqual(n["scheduled"], len([n for n in got if n <= 0]))
+            if shutil.which("node") or os.environ.get("CI"):
+                from pagejs import page_js
+                data = self.c.get(p + "/data").json()
+                js = page_js(f"DATA.medications = {json.dumps(data['medications'])}, DATA.reminders = {json.dumps(med_reminders.listing(db, pid))}, medsLoad(), "
+                             f"{json.dumps([iso(n) for n in days])}.map(d => [mrDoses(MEDS[0], d).length, !!mrAsNeeded(MEDS[0], d)])",
+                             ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+                self.assertEqual([n for n, (d, _) in zip(days, js) if d], got)
+                needed = [n for n in days if household._as_needed(household._meds(db, pid, None)["fictorin"], [x for x in med_reminders.listing(db, pid) if x["asneeded"]], iso(n))]
+                self.assertEqual([n for n, (_, d) in zip(days, js) if d], needed)
+            return got, len(med_reminders.feed_events(db, pid, True, today)[0])
+        self.assertEqual(runs(), ([-51, -50], 0))
+        if shutil.which("node") or os.environ.get("CI"):   # what the drawer says of it
+            from pagejs import page_js
+            state = lambda: page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), "   # noqa: E731
+                                    f"(r => [mrAsleep(r, MEDS[0]), mrState(r, MEDS[0]).cls, mrState(r, MEDS[0]).text.replace(/^Ended .*?: /, '')])({json.dumps(med_reminders.listing(db, pid, [rid])[0])})",
+                                    ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+            self.assertEqual(state(), [True, "ended", "one listing of this medication stopped then. It stays off until it’s turned on"])
+        # Remind me off, or paused, isn't turning it on
+        for off in ({"on": False}, {"paused": True}):
+            self.assertEqual(self.c.patch(p + f"/medications/reminders/{rid}", headers=H, json=off).status_code, 200)
+        self.assertNotIn("resumed", med_reminders.get(db, pid, rid))
+        r = self.c.patch(p + f"/medications/reminders/{rid}", headers=H, json={"on": True, "paused": False})
+        self.assertEqual((r.status_code, r.json()["reminder"]["resumed"]), (200, [[iso(-50), iso(0)]]))
+        self.assertEqual(runs(), ([-51, -50, 0, 1], 1))
+        if shutil.which("node") or os.environ.get("CI"):
+            self.assertEqual(state()[:2], [False, "remind"])
+        m = med_reminders.current(db, pid)["fictorin"]
+        self.assertIsNone(household._as_needed(m, [x for x in med_reminders.listing(db, pid) if x["id"] == need], iso(0)), "the other line is still ended")
+        # changed after: still on, the days between still none; its export has it, and one that isn't a day isn't kept
+        line = med_reminders.listing(db, pid, [rid])[0]
+        r = self.c.put(p + f"/medications/reminders/{rid}", headers=H, json={"med": "fictorin", "times": ["09:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-60), "was": line["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(runs(), ([-51, -50, 0, 1], 1))
+        line = med_reminders.listing(db, pid, [rid])[0]
+        self.assertEqual(export._reminder(line)["resumed"], [[iso(-50), iso(0)]])
+        for bad in ("x", [["2026-01-01"]], [["<b>", None]], [[iso(-50), 5]], [[iso(-50), None, "x"]], [[iso(-50), None, iso(9), iso(9)]], {"a": 1}, [[iso(-50), None]] * 500):
+            self.assertRaises(ValueError, export._reminder, {**line, "resumed": bad})
+        taken = {"strength": "20mg", "stopped": None, "end": None}
+        known = {"latest": iso(-50), "taken": [taken]}
+        self.assertEqual(export._reminder(line)["answered"], known)
+        ends = {**known, "taken": [{**taken, "stopped": iso(-70), "end": "2031-02-30"}]}   # (a day as a record gives it, not on the calendar)
+        self.assertEqual(export._reminder({**line, "answered": ends})["answered"], ends)
+        for bad in ("x", [], {}, [known], {**known, "latest": "<b>"}, {**known, "latest": None}, {**known, "more": 1}, {**known, "taken": taken}, {**known, "taken": ["x"]}, {**known, "taken": [taken] * 21},
+                    *({**known, "taken": [{**taken, **x}]} for x in ({"end": "<b>"}, {"stopped": 1}, {"strength": None}, {"strength": "9" * 61}, {"strength": "1\n2"}, {"more": 1}))):
+            self.assertRaises(ValueError, export._reminder, {**line, "answered": bad})
+        # a new one, set with the records as they are, runs
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": "fictorin", "times": ["20:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-1)})
+        self.assertEqual(r.status_code, 201, r.text)
+        for gone in [x["id"] for x in med_reminders.listing(db, pid) if x["times"] == ["09:00"] or x["until"]]:   # (with the days before the change, a line of their own)
+            self.assertEqual(self.c.delete(p + f"/medications/reminders/{gone}", headers=H).status_code, 200)
+        self.assertEqual(runs(), ([-1, 0, 1], 1))
+        # the records stop a later one still: ended again
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("c", iso(-1), "Fictorin 10 mg tablet", instructions="1 once", status="Completed")), "connection:9", fmt="fhir")
+        self.assertEqual(runs(), ([-1], 0))
+        profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_schedule_of_a_medication_with_an_unseen_character_is_exported(self):
+        """A title with a character that doesn't print in its strength (a zero-width space): the export of its schedule can be read back."""
+        from server import clock, export, med_reminders, profiles
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        for title in ("Fictorin pen 3 mL \u200bU100", "Fictorin pen 3 mL U100"):
+            with self.subTest(title=ascii(title)):
+                pid = profiles.create_profile(db, "Unseen character (fictional)", owner_id=uid)
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("a", "2026-10-01", title, instructions="daily", status="Active")), "connection:9", fmt="fhir")
+                key = self.c.get(f"/api/profiles/{pid}/data").json()["medications"][0]["key"]
+                r = self.c.post(f"/api/profiles/{pid}/medications/reminders", headers=H,
+                                json={"med": key, "times": ["08:00"], "days": list(med_reminders.DAYS), "start": clock.today().isoformat()})
+                self.assertEqual(r.status_code, 201, r.text)
+                line = med_reminders.listing(db, pid)[0]
+                self.assertEqual(export._reminder(line)["answered"], line["answered"])
+                self.assertTrue(line["answered"]["taken"][0]["strength"])
+                profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_a_line_that_ended_is_changed_with_and_without_a_dose_logged(self):
+        """Changed, a line that ended with its strength runs again from today, or from tomorrow with a dose of today's logged:
+        the days it ran before keep what it gave, those between none; the days before, a line of their own, offer no Turn on"""
+        import datetime as dt
+        from server import clock, med_log, med_reminders, profiles
+        today, every = clock.today(), ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        for logged in (False, True):
+            with self.subTest(logged=logged):
+                pid = profiles.create_profile(db, f"A line changed {logged} (fictional)", owner_id=uid)
+                p = f"/api/profiles/{pid}/medications"
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("a", iso(-60), "Fictorin 20 mg tablet", instructions="2 daily", status="Active")), "connection:9", fmt="fhir")
+                line = {"med": "fictorin", "times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": every, "start": iso(-60)}
+                rid = self.c.post(p + "/reminders", headers=H, json=line).json()["id"]
+                with dbm.transaction(db):
+                    records.store(db, pid, records_of(med("b", iso(-50), "Fictorin 5 mg tablet", instructions="1 daily for 5 days", status="Completed")), "connection:9", fmt="fhir")
+                if logged:
+                    self.assertEqual(self.c.post(p + "/doses", headers=H, json={"med": "fictorin", "t": iso(0) + "T00:01", "status": "taken"}).status_code, 201)
+                r = self.c.put(p + f"/reminders/{rid}", headers=H, json={**line, "times": ["09:00", "21:00"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
+                                                                                    "was": med_reminders.listing(db, pid, [rid])[0]["rev"]})
+                self.assertEqual((r.status_code, bool(r.json().get("tomorrow"))), (200, logged), r.text)
+                m, lines = med_reminders.current(db, pid)["fictorin"], med_reminders.listing(db, pid)
+                gives = {n: [t for t, _ in med_log.scheduled(lines, today + dt.timedelta(days=n), m["stop"], medications.gaps(m), m["start"], m.get("ended"))] for n in (-60, -50, -49, -1, 0, 1)}
+                self.assertEqual(gives, {-60: ["08:00"], -50: ["08:00"], -49: [], -1: [], 0: [] if logged else ["09:00", "21:00"], 1: ["09:00", "21:00"]})
+                feed = med_reminders.feed_events(db, pid, True, today)[0]
+                self.assertEqual([e["lines"][0].split(":", 1)[1][:8] for e in feed], [iso(int(logged)).replace("-", "")] * 2)
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    data = self.c.get(f"/api/profiles/{pid}/data").json()
+                    self.assertEqual(page_js(f"DATA.medications = {json.dumps(data['medications'])}, medsLoad(), {json.dumps(sorted(lines, key=lambda x: x['times']))}.map(r => [mrAsleep(r, MEDS[0]), mrState(r, MEDS[0]).cls])",
+                                             ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;"), [[False, "ended"], [False, "remind"]])
+                profiles.delete_profile(db, pid)
+        db.close()
+
+    def test_stopped_and_started_again_with_a_strength_last_listed(self):
+        """Stopped taking ends the medication whatever was last listed after its day; one last listed can be started again from
+        that day, stopped again and put back, and a newer list without it doesn't start it again."""
+        import datetime as dt
+        from server import clock, med_reminders, profiles
+        today = clock.today()
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        last = "Last on a visit's list " + iso(-20)
+
+        def profile(*rows):
+            pid = profiles.create_profile(db, "Last listed (fictional)", owner_id=uid)
+            self.addCleanup(lambda: [profiles.delete_profile(c, pid) for c in [dbm.connect()]])
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*[med(i, iso(n), t, instructions=t.split()[1] + " daily", status=status) for i, (n, t, status) in enumerate(rows)]), "connection:9", fmt="fhir")
+            return pid, f"/api/profiles/{pid}/medications"
+        state = lambda pid: (lambda m: (m["current"], m["stop"], [s["status"] for s in m["spans"] if medications.last_listed(s["status"])]))(med_reminders.current(db, pid)["fictorin"])   # noqa: E731
+        post = lambda p, what, **more: self.c.post(f"{p}/{what}", headers=H, json={"key": "fictorin", **more})   # noqa: E731
+        # one strength taken, another last listed after the day given
+        pid, p = profile((-90, "Fictorin 5 mg tablet", "Active"), (-60, "Fictorin 10 mg tablet", last))
+        self.assertEqual(state(pid), (True, None, [last]))
+        self.assertEqual(post(p, "stopped", day=iso(-70)).status_code, 200)
+        self.assertEqual(state(pid), (False, iso(-70), [last]))
+        self.assertEqual(post(p, "again", day=iso(-65)).status_code, 200)
+        self.assertEqual(state(pid), (True, None, [last]))
+        self.assertEqual(post(p, "stopped", day=iso(0)).status_code, 200)
+        self.assertEqual(state(pid), (False, iso(0), [last]))
+        # both last listed, the one dated first on the later list: not stopped, so not said to be
+        pid, p = profile((-90, "Fictorin 5 mg tablet", last), (-60, "Fictorin 10 mg tablet", "Last on a visit's list " + iso(-40)))
+        self.assertEqual(state(pid)[:2], (False, None))
+        self.assertEqual(post(p, "stopped", day=iso(0)).status_code, 400)
+        r = post(p, "again", day=iso(-30))
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, f"It was last listed on {iso(-20)}: give that day or a later one."))
+        self.assertEqual(post(p, "again", day=iso(-20)).status_code, 200)
+        self.assertEqual(state(pid)[:2], (True, None))
+        r = post(p, "stopped", day=iso(-20))
+        self.assertEqual((r.status_code, state(pid)[:2]), (200, (False, iso(-20))))
+        self.assertEqual(self.c.put(p + "/taking", headers=H, json={"key": "fictorin", "was": r.json()["was"]}).status_code, 200)
+        self.assertEqual(state(pid)[:2], (True, None))
+        # started again on the very day it began and was last listed; put back as listed, and that undone
+        pid, p = profile((-20, "Fictorin 5 mg tablet", last))
+        self.assertEqual(post(p, "again", day=iso(-20)).status_code, 200)
+        self.assertEqual(state(pid), (True, None, [last]))
+        # stopped, then listed again until a later visit
+        pid, p = profile((-90, "Fictorin 5 mg tablet", "Active"))
+        self.assertEqual(post(p, "stopped", day=iso(-80)).status_code, 200)
+        self.assertEqual(post(p, "again", day=iso(-75)).status_code, 200)
+        self.assertEqual(post(p, "stopped", day=iso(-70)).status_code, 200)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(med("n", iso(-60), "Fictorin 10 mg tablet", instructions="1 daily", status=last)), "connection:9", fmt="fhir")
+        self.assertEqual(state(pid), (False, iso(-70), [last]))
+        db.close()
+
+    def test_a_stop_to_come_is_current_until_then(self):
+        """A stop dated ahead (a course of one's own, a stop planned with Stopped taking, an end the records give) leaves the
+        medication current until that day, everywhere: a schedule can be set, its supply counted, Household gives its doses,
+        the summary and the page list it; on the day it isn't. Stopped sooner, the planned day gives way; listed as stopped,
+        it's stopped whatever its end."""
+        import io, zipfile
+        from datetime import date, timedelta
+        from server import clock, household, med_reminders, profiles, summary, supply
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "A stop to come (fictional)", owner_id=uid)
+        with dbm.transaction(db):
+            records.store(db, pid, records_of(
+                med("a", iso(-9), "Fictorin 5 mg tablet", instructions="1 daily", status="Active", end=iso(9), src="Fictional clinic"),
+                med("b", iso(-9), "Placebex 5 mg tablet", instructions="1 daily", status="Discontinued", end=iso(9), src="Fictional clinic"),
+                med("c", iso(-9), "Examplomab 5 mg", instructions="1 daily", status="Active", src="Fictional clinic")), "connection:9", fmt="fhir")
+        p = f"/api/profiles/{pid}"
+        r = self.c.post(p + "/medications/own", headers=H, json={"name": "Calmora", "dose": "1 tablet", "start": iso(0), "stop": iso(9)})
+        self.assertEqual(r.status_code, 201, r.text)
+        own = r.json()["key"]
+        self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "examplomab", "day": iso(5)}).status_code, 200)
+
+        def meds():
+            return {m["name"].split()[0]: m for m in self.c.get(p + "/data").json()["medications"]}
+        page = None
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            page = lambda: page_js(f"DATA.medications = {json.dumps(list(meds().values()))}, medsLoad(), MEDS.filter(mrCurrent).map(m => m.name.split(' ')[0]).sort()",   # noqa: E731
+                                   ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")
+
+        def current(n):
+            data, names = self.c.get(p + "/data").json(), {m["key"]: m["name"].split()[0] for m in meds().values()}
+            got = [sorted(names[k] for k, m in names.items() if medications.current(meds()[m], iso(n))),
+                   sorted(x["name"].split()[0] for x in summary._medications(data, iso(n))),
+                   sorted(names[k] for k, m in household._meds(db, pid, None).items() if household.started(m, iso(n))),
+                   sorted(names[k] for k in supply.estimate(db, pid, clock.today() + timedelta(days=n)))]
+            if n == 0:
+                got += [sorted(names[k] for k, m in med_reminders.current(db, pid).items() if m["current"])] + ([page()] if page else [])
+            for x in got[1:]:
+                self.assertEqual(x, got[0], n)
+            return got[0]
+        self.assertEqual([current(n) for n in (0, 4, 5, 8, 9)], [["Calmora", "Examplomab", "Fictorin"]] * 2 + [["Calmora", "Fictorin"]] * 2 + [[]])
+        r = self.c.post(p + "/medications/reminders", headers=H, json={"med": own, "times": ["08:00"], "days": ["mo"], "start": iso(0)})
+        self.assertEqual(r.status_code, 201, r.text)
+        z = zipfile.ZipFile(io.BytesIO(self.c.get(p + "/export?format=fhir").content))
+        bundle = json.loads(z.read(next(n for n in z.namelist() if n.endswith(".json"))))
+        self.assertEqual({x["resource"]["medicationCodeableConcept"]["text"].split()[0]: x["resource"]["status"] for x in bundle["entry"]
+                          if x["resource"]["resourceType"] == "MedicationStatement"},
+                         {"Calmora": "active", "Examplomab": "active", "Fictorin": "active", "Placebex": "stopped"})
+        # stopped sooner: yesterday, not a second time taken; Undo has the planned day back
+        for key, name, day in (("examplomab", "Examplomab", iso(5)), (own, "Calmora", iso(9)), ("fictorin", "Fictorin", iso(9))):
+            start = iso(-1) if name != "Calmora" else iso(0)
+            r = self.c.post(p + "/medications/stopped", headers=H, json={"key": key, "day": start})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual((meds()[name]["stop"], len(meds()[name]["spans"]), name in current(0)), (start, 1, False))
+            self.assertEqual(self.c.put(p + "/medications/taking", headers=H, json={"key": key, "was": r.json()["was"]}).status_code, 200)
+            self.assertEqual((meds()[name]["stop"], name in current(0)), (day, True))
+        # started again, that time's stop to come moved sooner too
+        self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "examplomab", "day": iso(-5)}).status_code, 200)
+        self.assertEqual(self.c.post(p + "/medications/again", headers=H, json={"key": "examplomab", "day": iso(-3)}).status_code, 200)
+        for n in (4, -1):
+            self.assertEqual(self.c.post(p + "/medications/stopped", headers=H, json={"key": "examplomab", "day": iso(n)}).status_code, 200)
+            self.assertEqual(([(s["from"], s["to"]) for s in meds()["Examplomab"]["spans"]], "Examplomab" in current(0)),
+                             ([(iso(-9), iso(-5)), (iso(-3), iso(n))], n > 0))
+        profiles.delete_profile(db, pid)
+        db.close()
 
     def test_put_back_as_listed_after_started_again(self):   # #1531
         """Stopped taking, Started again and stopped again on a medication of the records, then Put back as listed: the
@@ -1604,6 +2949,41 @@ class Fhir(unittest.TestCase):
         self.assertNotIn("prescriber", meds["Examplomab 10 mg"])
         (m,) = [m for m in medications.history({**data, "details": details}) if m["key"] == "examplomab"]
         self.assertEqual((m["spans"][0]["to"], m["stop"]), ("2024-03-01", "2024-03-01"))
+
+
+class Page(unittest.TestCase):
+    """The Medications tab and a medication's drawer as drawn, in node over a small document (tests/pagejs.py DOM_PAGE)."""
+    FILES = ["util.js", "dates.js", "util-app.js", "meds.js", "medications.js"]
+    PRE = """
+N.prototype.getBoundingClientRect = () => ({width: 0});
+var state = {preset: "all", from: 0, to: 0, cats: new Set()}, MILESTONES = [], PROFILE = {id: 1}, DOSES = [], JOURNAL = [], EVENTS = [], byId = new Map(), DAY = 864e5;
+var drawerHeld = () => false, BODY = new N("div"), drawer = new N("aside"); document.body.append(BODY, drawer);
+{ const v = new N("div"); v.id = "view-medications"; document.body.append(v); }
+$ = s => document.querySelector(s); var drawerHead = () => { BODY.replaceChildren(); return BODY; }, showDrawer = () => {}, renderTimeline = () => {}, drawerFacts = () => null, dosesOf = () => [];
+var ckSoloRO = {observe() {}}, ckSpanStrip = () => new N("i"), ckMonth = t => "M" + t, medMineSection = () => [], supplyPart = () => [el("div", {class: "sect", text: "Supply"})], medLogSection = () => [];
+var hideTip = () => {}, ckK = () => 1, doseCounts = () => ({}), canEdit = () => false, shownTabs = () => [], tabHead = () => {}, todayDoses = () => null, supplyCard = () => null, supplyEst = () => null, supplyCurrentSays = () => "", medAddBtn = () => null, medHiddenCard = () => null, importName = () => "";
+"""
+
+    def run_js(self, expr, m):
+        from pagejs import DOM_PAGE, page_js
+        return page_js(f"DATA.medications = {json.dumps([m])}, medsLoad(), drawMedLane = () => {{}}, {expr}", self.FILES, DOM_PAGE + self.PRE)
+
+    M = {"name": "Fictorin", "key": "fictorin", "rxnorm": [], "changes": [], "start": "2025-01-05", "stop": None,
+         "spans": [{"from": "2025-01-05", "to": None, "open": True, "stopped": False, "dose": "", "title": "Fictorin", "status": "active", "sources": ["A"], "ids": [1], "lead": True}],
+         "fills": [{"t": "2025-01-06", "id": 2, "title": "Fictorin", "pharmacy": "", "supply": 30}, {"t": "2025-02-07", "id": 3, "title": "Fictorin 5 mg", "pharmacy": "", "supply": 60}]}
+
+    def test_the_drawer_lists_the_newest_fill_first_its_date_seen_once(self):
+        rows, heads = self.run_js("""openMedication(MEDS[0]), [BODY.querySelectorAll("ul.medfills > li").map(li => { const r = li.querySelector(".r");
+            return [li.querySelector(".n").textContent, r.querySelector(".vh").textContent, r.childNodes.filter(n => n.nodeType === 3).map(n => n.textContent).join("")]; }),
+            BODY.querySelectorAll(".sect").map(x => x.textContent)]""", self.M)
+        self.assertEqual([[r[0], r[2]] for r in rows], [["Fictorin 5 mg", " 60 days\u2019 supply"], ["30 days\u2019 supply", ""]])
+        self.assertTrue(all("2025" in r[1] for r in rows), rows)
+        self.assertLess(heads.index("Supply"), heads.index("Pharmacy fills"))
+
+    def test_the_six_months_strips_have_a_key(self):
+        said = self.run_js("""renderMedications(), $("#medCurrent .about-words").textContent""", self.M)
+        for words in ("bar for each listing", "triangle under it for each pharmacy fill", "each dose logged, shorter for one skipped"):
+            self.assertIn(words, said)
 
 
 if __name__ == "__main__":

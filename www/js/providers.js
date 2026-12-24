@@ -12,7 +12,7 @@
     const r = await api(path);
     if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   const say = (text, bad = false) => sayIn($("#status"), text, bad);   // shown and said (util.js, #209)
@@ -135,7 +135,7 @@
     if (ADMIN) {
       const set = {vendor: ADMIN_VENDOR[e.vendor] || "other", issuer: e.fhir_base, name: e.name};
       return [el("p", {}, el("b", {text: "Not set up on this server yet. "}), "As an admin, you set it up under ",
-        el("a", {href: "settings.html#admin", text: "Settings → Connected sources",
+        el("a", {href: "settings.html#admin", text: "Settings → Install → Connected sources",
           onclick: ev => { if (!ev.altKey) setupHandOver(set, ev.currentTarget); },   // (Alt: a download)
           onauxclick: ev => { if (ev.button === 1) setupHandOver(set, ev.currentTarget); }}),
         `, which has ${v.name}'s steps, with this FHIR base filled in. Then each profile connects it by signing in.`),

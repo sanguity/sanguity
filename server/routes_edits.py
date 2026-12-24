@@ -82,6 +82,8 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
                                                title=body.title, k=body.k, rule=bool(body.rule))
             else:
                 ids, rule = None, None
+                if body.action == "date" and edits._event(db, pid, body.event).get("k") in edits.LAB_KINDS:
+                    look.check_day(db, pid, s["id"], (body.t or "").strip()[:10])   # its results move with it: as theirs (below)
                 eid, e = edits.add(db, pid, s["id"], body.action, body.event, title=body.title, t=body.t,
                                    other_id=body.other, k=body.k)
             if meds is not None:

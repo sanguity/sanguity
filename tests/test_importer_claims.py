@@ -13,7 +13,7 @@ import of the claims alone, with `visit.facility` set so a later step can re-fil
 
   python -m unittest tests/test_importer_claims.py -v
 """
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import itertools, json, os, shutil, subprocess, sys, tempfile, time, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
@@ -21,6 +21,7 @@ IMP = os.path.join(FIXTURES, "importers")
 sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
+from server.importers.common import Check   # noqa: E402
 from server.importers import _claims, claims_bcbs, claims_csv, claims_uhc, csv_labs, payments_csv   # noqa: E402
 
 INSURERS = {"uhc": "UnitedHealthcare", "bcbs": "Blue Cross Blue Shield"}
@@ -179,6 +180,22 @@ class Insurers(Written):
         self.assertEqual((row["billed"], row["paid"], row["owe"]), (0.0, 0.0, 12.5))
         self.assertEqual(_claims.money({"value": 10 ** 400}), 0.0)
 
+    def test_an_amount_written_as_text(self):
+        """An insurer's file may write an amount as text, "$1,250.00": it's read, and one that can't be is said, not $0 in silence."""
+        def bcbs(*v):
+            out = claims_bcbs.parse(self.write("claims.json", {"details": {"a": {"claimId": "X1", "serviceFromDate": "2026-01-02", **dict(
+                zip(("billedChargeAmount", "bcbsnePaidAmount", "memberPayableAmount"), v))}}}))
+            return [out["data"]["costs"][0][k] for k in ("billed", "paid", "owe")], out["warnings"]
+        self.assertEqual(bcbs("$1,250.00", "1,000", "-$12.50"), ([1250.0, 1000.0, -12.5], []))
+        self.assertEqual(bcbs("1,000.00", "($5.00)", "$ 12"), ([1000.0, -5.0, 12.0], []))
+        self.assertEqual(bcbs("", "-", "N/A"), ([0.0, 0.0, 0.0], []))
+        self.assertEqual(bcbs(100, "see letter", 12.5), ([100.0, 0.0, 12.5], ["1 amount in the file couldn't be read, so it counts as $0."]))
+        uhc = claims_uhc.parse(self.write("claims.json", {"list": [{"claimKey": "k2", "claimId": "U2", "serviceDate": "2026-01-02", "claimStatus": "PROCESSED",
+              "balance": {"patientResponsibility": {"value": "$1,142.00"}, "totalBilledAmount": "$2,000", "healthPlanPays": "1,2,3"}}], "details": {}}))
+        self.assertEqual([uhc["data"]["costs"][0][k] for k in ("billed", "paid", "owe")], [2000.0, 0.0, 1142.0])
+        self.assertEqual(uhc["warnings"], ["1 amount in the file couldn't be read, so it counts as $0."])
+        self.assertIsInstance(uhc["warnings"][0], Check, "shown open in the review: the claim's amounts are to be checked")
+
     def test_an_amount_too_large_to_be_one(self):   # release 0.3.0 security pass
         """An amount past common.MAX_MONEY ($1,000,000,000,000) was read as 0.0, so a claim billed 1e308 looked fully
         covered, unsaid: it is left out (None) and the import says so; the claim's other amounts are kept."""
@@ -289,6 +306,36 @@ class Spreadsheet(Written):
         self.assertTrue(any("amount that couldn't be read" in w and "'zehn'" in w for w in out["warnings"]))
         self.assertTrue(any("no date of service" in w for w in out["warnings"]))
 
+    def test_thousands_with_a_point_in_a_decimal_comma_file(self):
+        """Beside "1.250,00", "1.250" is 1250 too; "12.50" there, or "1.250" in a file with decimal points, is as it was."""
+        self.assertEqual([claims_csv._money(x, True) for x in ("1.250", "(1.250)", "€ 12.345.678", "1.250,00", "12.50", "0.250")],
+                         [1250, -1250, 12345678, 1250, 12.5, 0.25])
+        self.assertEqual(claims_csv._money("1.250", False), 1.25)
+
+    def test_another_currency_is_said(self):
+        """Costs shows every amount in dollars, as written: a file with euros, by a sign or a Currency column, says so."""
+        head = "Service date,Provider,Billed,Plan paid,You owe{}\n2026-04-03,Lakeside Clinic,{},{},{}{}\n"
+        said = lambda text: [w for w in claims_csv.parse(self.write("eob.csv", text))["warnings"] if "currency" in w]   # noqa: E731
+        self.assertEqual(said(head.format("", "$100.00", "60", "40", "")), [])
+        self.assertEqual(said(head.format(",Currency", "100", "60", "40", ",usd")), [])
+        for text in (head.format("", "€100.00", "60", "40", ""), head.format(",Currency", "100", "60", "40", ",EUR")):
+            w, = said(text)
+            self.assertIsInstance(w, Check)
+            self.assertIn("in EUR", w)
+            self.assertIn("converts no currency", w)
+
+    def test_a_currency_in_words_is_named_as_not_read(self):
+        """A Currency column whose cells aren't all a code or a sign is named among the columns not read; no word is a code."""
+        head = "Service date,Provider,Billed,Plan paid,You owe,Currency\n2026-04-03,Lakeside Clinic,100,60,40,{}\n"
+        said = lambda cell: list(claims_csv.parse(self.write("eob.csv", head.format(cell)))["warnings"])   # noqa: E731
+        for cell in ("Euro", "Canadian Dollar", "Swiss franc", "Not set"):
+            self.assertEqual(said(cell), ["eob.csv: column not read: Currency."], cell)
+        for cell in ("", "usd", "$", "US$"):
+            self.assertEqual(said(cell), [], cell)
+        for cell in ("eur", "€"):
+            w, = said(cell)
+            self.assertIn("in EUR", w)
+
     def test_duplicate_rows(self):
         row = "2026-05-01,Dr. Rowan Pike,Office visit,99213,120,80,40\n"
         files = self.write("eob.csv", "Service date,Provider,Service,CPT,Billed,Plan paid,You owe\n" + row + row)
@@ -296,6 +343,56 @@ class Spreadsheet(Written):
         self.assertEqual(len(out["data"]["events"]), 1)
         self.assertEqual(out["warnings"], ["Left out 1 claim listed twice (same date, provider and amounts)."])
         self.assertEqual(reg.check(out, files), [])
+
+    def test_files_that_overlap_are_counted_once(self):
+        """Two spreadsheets of one upload with claims in common: each claim once, as when they're uploaded one after the
+        other; two equal lines within one file stay two; other lines are added up, other amounts of one aren't, and the review says so."""
+        head = "Service date,Provider,Service,Billed,Plan paid,You owe,Claim number\n"
+        a = "2026-05-01,Dr. Rowan Pike,Office visit,142.00,100.00,12.35,EX-1\n"
+        line = "2026-05-02,Dr. Rowan Pike,Injection,50,40,10,EX-2\n"
+        files = {**self.write("q1.csv", head + a + line + line), **self.write("year.csv", head + a + line + line + a.replace("EX-1", "EX-3"))}
+        out = claims_csv.parse(files)
+        self.assertEqual([(c["billed"], c["owe"]) for c in out["data"]["costs"]], [(142.0, 12.35), (100.0, 20.0), (142.0, 12.35)])
+        self.assertEqual(out["warnings"], ["Left out 3 rows that another file of this upload has too."])
+        out = claims_csv.parse({**self.write("old.csv", head + a), **self.write("new.csv", head + a.replace("12.35", "10.00"))})
+        self.assertEqual([c["owe"] for c in out["data"]["costs"]], [12.35])
+        self.assertIn("1 claim number has other amounts in another file", out["warnings"][0])
+        out = claims_csv.parse({**self.write("old.csv", head + a), **self.write("new.csv", head + a.replace("Office visit,142", "Injection,50"))})
+        self.assertEqual([c["owe"] for c in out["data"]["costs"]], [24.7])
+        self.assertIn("1 claim number has different rows in two files", out["warnings"][0])
+
+    def test_a_voided_claim_isnt_counted(self):
+        """A claim marked voided or cancelled keeps its status and counts as $0 beside its replacement, under the key it had
+        before it was voided; not where the file takes it back itself."""
+        head = "Service date,Provider,Service,Billed,Plan paid,You owe,Claim number,Status\n"
+        a = "2026-05-01,Dr. Rowan Pike,Office visit,142,100,42,EX-1,"
+        out = claims_csv.parse(self.write("eob.csv", head + a + "Voided\n" + a.replace("EX-1", "EX-1A") + "Processed\n"))
+        self.assertEqual([(c["owe"], c["billed"], c["status"]) for c in out["data"]["costs"]], [(42.0, 142.0, "Processed"), (0.0, 0.0, "Voided")])
+        self.assertEqual(out["warnings"], ["1 claim the insurer marked voided or cancelled is counted as $0."])
+        for n in ("EX-1", ""):   # (with no claim number, its key is made of what it was)
+            before, after = (claims_csv.parse(self.write("eob.csv", head + a.replace("EX-1", n) + s))["data"] for s in ("Processed\n", "Voided\n"))
+            self.assertEqual((before["events"][0]["key"], after["costs"][0]["owe"], after["details"][1]["owe"]), (after["events"][0]["key"], 0.0, 0.0))
+        twins = claims_csv.parse(self.write("eob.csv", head + a.replace("EX-1", "") + "Voided\n" + a.replace("EX-1", "") + "Processed\n"))
+        self.assertEqual([c["owe"] for c in twins["data"]["costs"]], [42.0], "the live one, with no claim number to tell them apart")
+        same = head + a + "Voided\n" + a.replace("42", "12") + "Processed\n"
+        self.assertEqual([(c["owe"], c["status"]) for c in claims_csv.parse(self.write("eob.csv", same))["data"]["costs"]], [(12.0, "Processed")], "corrected under its own number")
+        two = {**self.write("a.csv", head + a + "Processed\n"), **self.write("b.csv", head + a + "Voided\n")}
+        self.assertEqual([(c["owe"], c["status"]) for c in claims_csv.parse(two)["data"]["costs"]], [(0.0, "Voided")], "voided by a later file of the upload")
+        out = claims_csv.parse(self.write("eob.csv", head + a + "Voided\n" + "2026-05-01,Dr. Rowan Pike,Office visit,-142,-100,-42,EX-1R,Reversal\n"
+                                          + a.replace("EX-1", "EX-1A") + "Processed\n"))
+        self.assertEqual(sum(c["owe"] for c in out["data"]["costs"]), 42.0)
+
+    def test_a_voided_claim_in_an_insurers_file(self):
+        c = {"serviceFromDate": "2026-05-01", "billedChargeAmount": 142, "bcbsnePaidAmount": 100, "memberPayableAmount": 42, "claimType": "Medical"}
+        files = self.write("claims.json", json.dumps({"details": {"1": {**c, "claimId": "A", "claimStatus": "Voided"}, "2": {**c, "claimId": "B", "claimStatus": "Processed"}}}))
+        out = claims_bcbs.parse(files)
+        self.assertEqual(([x["owe"] for x in out["data"]["costs"]], out["warnings"]), ([0.0, 42.0], ["1 claim the insurer marked voided or cancelled is counted as $0."]))
+        c = {"serviceDate": "2026-05-01", "claimType": "MEDICAL", "providerName": "Dr. Rowan Pike",
+             "balance": {"totalBilledAmount": 142, "healthPlanPays": 100, "patientResponsibility": 42}}
+        files = self.write("claims.json", json.dumps({"list": [{**c, "claimId": "A", "claimKey": "a", "claimStatus": "CANCELLED"}, {**c, "claimId": "B", "claimKey": "b", "claimStatus": "PROCESSED"}],
+                                                      "details": {}}))
+        out = claims_uhc.parse(files)
+        self.assertEqual(([x["owe"] for x in out["data"]["costs"]], out["warnings"]), ([0.0, 42.0], ["1 claim the insurer marked voided or cancelled is counted as $0."]))
 
     def test_deductible_column(self):
         """#1163: an EOB spreadsheet's deductible column: a claim's lines add up; a row left empty says none"""
@@ -317,11 +414,177 @@ class Spreadsheet(Written):
             claims_csv.parse(self.write("eob.csv", "Date,Provider,Billed,Plan paid,You owe\n,,,,\nx,y,1,1,1\n"))
 
 
+# ------------------------------------------------------------------ one claim, several files of an upload
+class LatestWord(Written):
+    """One claim number that several files of one upload, or several rows of one file, give in different states: the
+    insurer's latest word counts, whatever the files are called and however their rows are ordered. A file with a claim both
+    voided and live has it sent again after the void: the live one counts."""
+    HEAD = "Service date,Provider,Service,Billed,Plan paid,You owe,Status,Claim number\n"
+
+    def csv(self, rows):
+        return self.HEAD + "".join(f"2026-06-01,Harbor Imaging,MRI,{b},{p},{o},{s},{n}\n" for n, s, b, p, o in rows)
+
+    def uhc(self, rows):
+        return {"list": [{"claimKey": "k" + n, "claimId": n, "claimType": "MEDICAL", "serviceDate": "2026-06-01", "providerName": "HARBOR IMAGING", "claimStatus": s,
+                          "balance": {"totalBilledAmount": b, "healthPlanPays": p, "patientResponsibility": o}} for n, s, b, p, o in rows], "details": {}}
+
+    def bcbs(self, rows):
+        return {"details": {f"d{i}-{n}": {"claimId": n, "claimType": "Medical", "serviceFromDate": "2026-06-01", "claimStatus": s, "billedChargeAmount": b,
+                                          "bcbsnePaidAmount": p, "memberPayableAmount": o} for i, (n, s, b, p, o) in enumerate(rows)}}
+
+    def read(self, mod, ext, make, files):
+        """What parse gives for the files, the same for every order of their names and of their rows."""
+        seen = []
+        for order in itertools.permutations(files):
+            for turn in (1, -1):
+                shutil.rmtree(self.dir, True)
+                out = mod.parse({k: v for i, rows in enumerate(order) for k, v in self.write(f"{'abc'[i]}.{ext}", make(rows[::turn])).items()})
+                seen.append((sorted((c["status"].lower(), c["billed"], c["owe"]) for c in out["data"]["costs"]), sorted(e["key"] for e in out["data"]["events"]), sorted(out["warnings"])))
+        for x in seen[1:]:
+            self.assertEqual(x, seen[0])
+        return seen[0]
+
+    def test_every_order(self):
+        done, void, pend = ("7", "Processed", 800, 600, 200), ("7", "Voided", 800, 600, 200), ("7", "Pending", 800, 0, 0)
+        eight = ("8", "Processed", 800, 650, 150)
+        check = "Left out 1 voided "
+        zero, still, live = "1 claim the insurer marked voided or cancelled is counted as $0.", "Left out 1 pending ", ("processed", 800.0, 200.0)
+        for what, files, want, says in (
+                ("voided and replaced in the later file", [[done], [void, eight]], [("processed", 800.0, 150.0), ("voided", 0.0, 0.0)], [zero]),
+                ("voided, its share gone", [[done], [("7", "Voided", 800, 0, 0)]], [("voided", 0.0, 0.0)], [zero]),
+                ("voided, all its amounts gone", [[done], [("7", "CANCELLED", 0, 0, 0)]], [("cancelled", 0.0, 0.0)], [zero]),
+                ("both in one file, voided and sent again", [[done, void]], [live], [check]),
+                ("that file beside an older one", [[done], [void, done]], [live], [check, "Left out 1 "]),
+                ("that file beside one that has it only voided", [[void], [void, done]], [live], [check, "Left out 1 "]),
+                ("that file beside one with its amounts gone", [[("7", "Voided", 0, 0, 0)], [void, done]], [live], ["Left out "]),
+                ("sent again, and other amounts elsewhere", [[("7", "Processed", 800, 650, 150)], [void, done]], [live], [check, "1 claim number has other amounts"]),
+                ("sent again and still pending", [[void, pend]], [("pending", 800.0, 0.0)], [check]),
+                ("sent again and still pending, processed elsewhere", [[done], [void, pend]], [live], [check, still]),
+                ("corrected under its own number", [[done], [void, ("7", "Processed", 800, 650, 150)]], [("processed", 800.0, 150.0)], ["Left out 1 voided "]),
+                ("pending, then processed", [[pend], [done]], [live], [still]),
+                ("pending with no amounts yet", [[("7", "In process", 0, 0, 0)], [done]], [live], [still]),
+                ("pending and processed in one file", [[pend, done]], [live], [still]),
+                ("all three", [[pend], [done], [void]], [("voided", 0.0, 0.0)], [zero, still]),
+                ("three files, two of them alike", [[done], [done, eight], [void, eight]], [("processed", 800.0, 150.0), ("voided", 0.0, 0.0)], [zero, "Left out 2 "])):
+            for mod, ext, make in ((claims_csv, "csv", self.csv), (claims_uhc, "json", self.uhc), (claims_bcbs, "json", self.bcbs)):
+                with self.subTest(what, importer=mod.NAME):
+                    costs, keys, warnings = self.read(mod, ext, make, files)
+                    self.assertEqual(costs, want)
+                    self.assertIn(f"{mod.NAME}:7", keys, "the key of the claim saved before, so it's the one updated")
+                    self.assertEqual(len(warnings), len(says), warnings)
+                    for w in says:
+                        self.assertTrue([x for x in warnings if x.startswith(w)], (w, warnings))
+
+    def test_another_word_for_the_same_state(self):
+        for mod, ext, make in ((claims_csv, "csv", self.csv), (claims_uhc, "json", self.uhc), (claims_bcbs, "json", self.bcbs)):
+            with self.subTest(mod.NAME):
+                out = mod.parse({**self.write("a." + ext, make([("7", "Processed", 800, 600, 200)])), **self.write("b." + ext, make([("7", "Paid", 800, 600, 200)]))})
+                self.assertEqual([c["owe"] for c in out["data"]["costs"]], [200.0])
+
+    def test_two_that_differ_at_one_stage(self):
+        """Counted once, never both: the file with later claims says it, else the higher share; and the review says to check."""
+        for mod, ext, make in ((claims_csv, "csv", self.csv), (claims_uhc, "json", self.uhc), (claims_bcbs, "json", self.bcbs)):
+            with self.subTest(mod.NAME):
+                costs, keys, (w,) = self.read(mod, ext, make, [[("7", "Processed", 800, 600, 200)], [("7", "Processed", 800, 650, 150)]])
+                self.assertEqual((costs, keys), ([("processed", 800.0, 200.0)], [f"{mod.NAME}:7"]))
+                self.assertTrue(w.startswith("1 claim number has other amounts in another file"), w)
+                june, july = make([("7", "Denied", 800, 0, 800)]), make([("7", "Processed", 800, 650, 150), ("8", "Processed", 90, 60, 30)])
+                july = json.loads(json.dumps(july)[::-1].replace("2026-06-01"[::-1], "2026-07-09"[::-1], 1)[::-1])   # its last claim
+                for names in ("ab", "ba"):
+                    out = mod.parse({**self.write(f"{names[0]}.{ext}", june), **self.write(f"{names[1]}.{ext}", july)})
+                    self.assertEqual(sorted(c["owe"] for c in out["data"]["costs"]), [30.0, 150.0])
+
+    def lines(self, *files):
+        """[(billed, owe, status)] and the warnings of spreadsheets whose rows are (service, billed, owe, status, claim number)."""
+        got = []
+        for order in itertools.permutations(files):
+            shutil.rmtree(self.dir, True)
+            out = claims_csv.parse({k: v for i, rows in enumerate(order) for k, v in self.write(
+                f"{'abc'[i]}.csv", self.HEAD + "".join(f"2026-06-01,Harbor Imaging,{d},{b},0,{o},{s},{n}\n" for d, b, o, s, n in rows)).items()})
+            got.append((sorted((c["billed"], c["owe"], c["status"]) for c in out["data"]["costs"]), sorted(out["warnings"])))
+        for x in got[1:]:
+            self.assertEqual(x, got[0])
+        return got[0]
+
+    def test_a_claims_lines(self):
+        scan, dye = ("MRI", 700, 150, "Processed", "7"), ("Contrast", 100, 50, "Processed", "7")
+        gone = (*dye[:3], "Voided", "7")
+        says = "Left out 1 voided row of a claim that has others: check its amounts."
+        self.assertEqual(self.lines([scan, dye], [scan, gone]), ([(700.0, 150.0, "Processed")], ["Left out 1 row that another file of this upload has too.", says]))
+        self.assertEqual(self.lines([scan, gone]), ([(700.0, 150.0, "Processed")], [says]))
+        self.assertEqual(self.lines([scan], [gone])[0], [(700.0, 150.0, "Processed")], "a line in a file of its own")
+        self.assertEqual(self.lines([scan, dye], [(*scan[:3], "Voided", "7"), gone]), ([(0.0, 0.0, "Voided")], ["1 claim the insurer marked voided or cancelled is counted as $0."]))
+        # another service of the same day and amounts isn't the one voided; of two alike, one is
+        self.assertEqual(self.lines([("Flu shot", 100, 50, "Processed", "7"), gone])[0], [(100.0, 50.0, "Processed")])
+        self.assertEqual(self.lines([dye, dye], [dye, gone])[0], [(100.0, 50.0, "Processed")])
+        self.assertEqual(self.lines([dye, gone], [dye, dye, gone])[0], [(200.0, 100.0, "Processed")])
+        self.assertEqual(self.lines([scan, dye, gone]), ([(800.0, 200.0, "Processed")], [says]))
+        # a line still pending beside others that aren't stays
+        self.assertEqual(self.lines([scan, ("Contrast", 100, 0, "Pending", "7")])[0][0][:2], (800.0, 150.0))
+
+    def test_voided_and_taken_back(self):
+        """A file that takes a voided claim back in a negative row, beside another that has it as it was: nothing owed; one that
+        has it live as well, sent again: owed once."""
+        was, void, back = ("MRI", 800, 200, "Processed", "7"), ("MRI", 800, 200, "Voided", "7"), ("MRI", -800, -200, "Reversal", "7R")
+        for files in ([was], [void, back]), ([was], [void, (*back[:4], "7")]):
+            with self.subTest(files):
+                self.assertEqual(sum(o for _, o, _ in self.lines(*files)[0]), 0.0)
+        for number in ("7", "7R"):
+            again = [void, (*back[:4], number), was]
+            for files in ([again], [[was], again]):
+                with self.subTest(files):
+                    costs = self.lines(*files)[0]
+                    self.assertEqual(sum(o for _, o, _ in costs), 200.0)
+                    if number == "7":
+                        self.assertEqual(costs, [(800.0, 200.0, "Processed")], "one claim, and what's owed isn't called voided")
+        for mod, ext, make in ((claims_uhc, "json", self.uhc), (claims_bcbs, "json", self.bcbs)):
+            rows = [("7", "Voided", 800, 600, 200), ("7", "Reversal", -800, -600, -200), ("7", "Processed", 800, 600, 200)]
+            for files in ([rows], [rows[2:], rows]):
+                with self.subTest(mod.NAME, files=files):
+                    out = mod.parse({k: v for i, x in enumerate(files) for k, v in self.write(f"{mod.NAME}{i}.{ext}", make(x)).items()})
+                    self.assertEqual(sum(c["owe"] for c in out["data"]["costs"]), 200.0)
+
+    def test_no_claim_number(self):
+        """With no number, the day, provider, service and amounts tell a claim, as when files are added one after the other."""
+        was, void = ("MRI", 800, 200, "Processed", ""), ("MRI", 800, 200, "Voided", "")
+        self.assertEqual(self.lines([was], [void])[0], [(0.0, 0.0, "Voided")])
+        self.assertEqual(self.lines([was], [void, was])[0], [(800.0, 200.0, "Processed")], "voided and sent again in one file")
+        self.assertEqual(self.lines([void], [void, was])[0], [(800.0, 200.0, "Processed")])
+        self.assertEqual(self.lines([(*was[:3], "Pending", "")], [was])[0], [(800.0, 200.0, "Processed")])
+
+    def test_every_file_of_an_insurer_is_read(self):
+        """Two claims.json of one insurer: both read, neither named as not read; one that can't be is, and the other is kept."""
+        a, b = self.uhc([("7", "PROCESSED", 800, 600, 200)]), self.uhc([("8", "PROCESSED", 800, 650, 150)])
+        files = {**self.write("june/claims.json", a), **self.write("july/claims.json", b)}
+        self.assertEqual(claims_uhc.reads(files), set(files))
+        self.assertEqual(sorted(c["owe"] for c in claims_uhc.parse(files)["data"]["costs"]), [150.0, 200.0])
+        files.update(self.write("aug.json", json.dumps(a)[:-9]))
+        out = claims_uhc.parse(files)
+        self.assertEqual((len(out["data"]["costs"]), [w.file for w in out["warnings"]]), (2, ["aug.json"]))
+        files = {**self.write("a.json", self.bcbs([("7", "Processed", 800, 600, 200)])), **self.write("b.json", self.bcbs([("8", "Processed", 800, 650, 150)]))}
+        self.assertEqual((claims_bcbs.reads(files), len(claims_bcbs.parse(files)["data"]["costs"])), (set(files), 2))
+
+    def test_thousands_of_rows_of_one_number(self):
+        rows = [("MRI", n % 7, 0, ("Pending", "Processed", "Voided")[n % 3], "7") for n in range(30000)]
+        start = time.monotonic()
+        self.lines(rows[:15000], rows[15000:])
+        self.assertLess(time.monotonic() - start, 20)
+
+
 class Payments(Written):
     """The payments spreadsheet (payments_csv.py, #1163): an export someone downloaded themselves."""
 
     def pays(self, text, **kw):
         return payments_csv.parse(self.write("payments.csv", text), **kw)
+
+    def test_columns_not_read_are_named_and_a_declined_payment_left_out(self):
+        out = self.pays("Date,Description,Amount,Status,Member,Extra\n2026-03-21,Lakeside Clinic,40.00,Declined,Ann,\n"
+                         "2026-03-22,Lakeside Clinic,40.00,Posted,Ann,\n2026-03-23,Corner Pharmacy,12.00,Pending,Ben,\n2026-03-24,Corner Pharmacy,9.00,CANCELLED,Ben,\n")
+        self.assertEqual([p["d"] for p in out["data"]["outOfPocket"]["payments"]], ["2026-03-22", "2026-03-23"])
+        self.assertEqual(out["warnings"], ["payments.csv: column not read: Member.",
+                                           "Skipped 2 rows marked declined, failed or cancelled: payments.csv line 2, payments.csv line 5."])
+        out = claims_csv.parse(self.write("claims.csv", "Member,Date of service,Provider,Billed,Allowed amount,Plan paid,You owe\nAnn,2025-03-14,Lab,142,90,61,29\n"))
+        self.assertEqual(out["warnings"], ["claims.csv: columns not read: Member, Allowed amount."])
 
     def test_detect_against_claims_and_labs(self):
         pay = self.write("payments.csv", "Date,Description,Amount,Account\n2026-01-02,Lakeside Clinic,40.00,HSA\n")

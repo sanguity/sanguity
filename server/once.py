@@ -8,6 +8,10 @@ being answered waits for it. Only creates are remembered (201), so a refused one
 a request without the key, or without a sign-in, is answered as it always was. In phone mode (phone.py) there is no
 sign-in to tell apart: every request let through is its one person's, and PHONE stands for theirs.
 
+A remembered reply is given only to someone let in as the first was: still(request, access) asks again (main.py: the
+sign-in, and the role or admin access its route asked for, access()). Where that has ended, the repeat goes to its route
+as any request does, which refuses it.
+
 Kept in memory, in this one process (both of its servers, HTTP and HTTPS, share it): a restart forgets them, which
 is fine for a key that lives seconds. At most MOST are kept; the oldest go first.
 """
@@ -43,7 +47,7 @@ def _key(request, token):
 
 
 def _replay(kept):
-    _, status, body, headers = kept
+    _, status, body, headers, _ = kept
     r = Response(content=body, status_code=status)
     r.raw_headers = list(headers) + [(b"x-sanguity-repeat", b"1")]
     return r
@@ -57,8 +61,10 @@ def _fresh(key, now):
     return kept
 
 
-async def handle(request, call_next, token):
-    """call_next(request), or the reply to the same create made before (see above). token: the sign-in's cookie, or PHONE."""
+async def handle(request, call_next, token, access, still):
+    """call_next(request), or the reply to the same create made before (see above). token: the sign-in's cookie, or PHONE.
+    access(request): what an answered request was let in by; still(request, that): whether it holds now (a plain
+    function, run in a worker thread: it reads the database)."""
     key = _key(request, token)
     if key is None:
         return await call_next(request)
@@ -66,11 +72,11 @@ async def handle(request, call_next, token):
     while True:
         with _lock:
             kept = _fresh(key, time.time())
-            if kept:
-                return _replay(kept)
-            if key not in _running:
+            if not kept and key not in _running:
                 _running.add(key)
                 break
+        if kept:
+            return _replay(kept) if await anyio.to_thread.run_sync(still, request, kept[4]) else await call_next(request)
         if time.monotonic() - began > WAIT:   # the first never answered: this one is tried as sent
             return await call_next(request)
         await anyio.sleep(0.05)
@@ -88,7 +94,7 @@ async def handle(request, call_next, token):
                     del _done[k]
                 while len(_done) >= MOST:
                     del _done[next(iter(_done))]
-                _done[key] = (now + KEEP, resp.status_code, body, list(resp.raw_headers))
+                _done[key] = (now + KEEP, resp.status_code, body, list(resp.raw_headers), access(request))
         return out
     finally:
         with _lock:

@@ -118,7 +118,9 @@ const SESS_FIRST = 10;
 let SESS_ALL = false;
 async function loadSessions() {
   sessLasts();
-  const list = await call("sessions"), others = list.filter(s => !s.current);
+  let list;
+  try { list = await call("sessions"); } catch (e) { say("#sessMsg", "Your sign-ins couldn't be loaded. " + e.message, true); return; }
+  const others = list.filter(s => !s.current);
   const cut = !SESS_ALL && others.length > SESS_FIRST, body = el("tbody", {});
   const row = s => el("tr", {},
     // its address under it on a phone, where Address and Signed in go for one compact row (#1312, app.css)
@@ -193,7 +195,9 @@ function tfFocus(to) {
 /* focus: true once one of its own buttons drew it again (Cancel, Turn off, I've saved them): then on Turn on, else (on
    now) on the card's heading */
 async function loadTwoFactor(focus = false) {
-  const st = await call("me/2fa"), body = $("#tfBody");
+  const body = $("#tfBody");
+  let st;
+  try { st = await call("me/2fa"); } catch (e) { say("#tfMsg", "Two-factor sign-in couldn't be loaded. " + e.message, true); return; }
   say("#tfMsg", "");
   acctNow({app: st.on, keys: st.passkeys});   // (passkeys: how many; the list's load says it again after a change there)
   if (!st.on) {

@@ -21,9 +21,9 @@ const dropTarget = (() => {
   /* api() from util.js, returning the JSON answer, or throwing with the server's message */
   async function call(path, method = "GET") {
     const r = await api(path, {method});
-    if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+    if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || r.status + " " + r.statusText);
+    if (!r.ok) throw new Error((typeof j.detail === "string" && j.detail) || noAnswer(r));
     return j;
   }
   const size = n => n >= 2 ** 30 ? (n / 2 ** 30).toFixed(1) + " GB" : n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB"
@@ -50,7 +50,9 @@ const dropTarget = (() => {
     return plural(items.length, "file");
   }
 
-  function putFile(pid, uploadId, it, xhrs, moved) {
+  async function putFile(pid, uploadId, it, xhrs, moved) {
+    const no = await asSelf(() => null);   // (its sign-in in doubt: whose it is now is asked first, as before any change)
+    if (no) throw new Error(no.status === 401 ? SIGNED_OUT : noAnswer(no));
     return new Promise((ok, fail) => {
       const x = new XMLHttpRequest();
       xhrs.add(x);
@@ -60,10 +62,10 @@ const dropTarget = (() => {
       x.upload.onprogress = e => { if (e.lengthComputable) moved(it, e.loaded); };
       x.onload = () => {
         xhrs.delete(x);
-        if (x.status === 401) { location.replace("login.html"); return; }
+        if (x.status === 401) { signInGone(); return fail(new Error(SIGNED_OUT)); }
         if (x.status === 200) { moved(it, it.file.size); ok(); return; }
         let d; try { d = JSON.parse(x.responseText).detail; } catch (e) {}
-        fail(new Error(typeof d === "string" ? d : `${it.path}: ${x.status} ${x.statusText}`));
+        fail(new Error(typeof d === "string" ? d : `${it.path}: ${noAnswer(x)}`));
       };
       x.onerror = () => { xhrs.delete(x); fail(new Error(`${it.path} didn't reach the server (the connection dropped).`)); };
       x.onabort = () => { xhrs.delete(x); fail(new Error("stopped")); };
@@ -102,7 +104,7 @@ const dropTarget = (() => {
     } catch (e) {
       if (uploadId != null) try { await call(`profiles/${pid}/uploads/${uploadId}`, "DELETE"); } catch (x) {}   // nothing half-sent is kept
       f.end("failed");
-      f.body.replaceChildren(el("p", {}, el("b", {text: "Not uploaded. "}), e.message));
+      f.body.replaceChildren(el("p", {}, el("b", {text: "Not uploaded. "}), ...signInWords(e.message)));
       if (!f.card.hidden) announce("Not uploaded: " + e.message, {error: true});   // (one put away says nothing, #497)
       return null;
     } finally {

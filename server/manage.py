@@ -9,8 +9,10 @@
   create-profile NAME USERNAME           a new, empty profile owned by USERNAME (prints its number)
   link-build PROFILE_ID                  load the setup build (your exports via sources.json) into a profile, and keep
                                          it updated on every rebuild (for after the build's profile was deleted)
-  import PROFILE_ID DIR|EXPORT.zip       load DIR/data.json (and settings.json), or an export from Sharing → Export everything,
-                                         into a profile (replacing its records)
+  import PROFILE_ID DIR|EXPORT.zip [--yes]
+                                         load DIR/data.json (and settings.json), or an export from Sharing → Export everything,
+                                         into a profile, replacing its records and settings: when it has any, after a typed yes. In
+                                         Docker the path is the container's: a zip in the backups folder is /backups/NAME.zip
   import-apple-health PROFILE_ID PATH    load an iPhone's Health export (the zip from Export All Health Data, or its
                                          export.xml) as the profile's watch and scale summary; a later export
                                          replaces the days and workouts it overlaps
@@ -72,6 +74,9 @@
                                          it next starts (#227). A backup without a seal (an earlier version
                                          made it, or the key couldn't be read) is restored only after a typed yes,
                                          or with --unsealed
+                                         One stopped part-way (the power, a kill) is started again: it first puts
+                                         back what was here
+  restore --put-back [--yes]             after a restore that was stopped part-way: put back what was here before it
   restore --rollback ARCHIVE [--yes]     put back the backup a one-click update made just before it, as it was
                                          (today's data moved aside, everyone signed out): only that backup, sealed
                                          as every one the update makes is, while its update is under way (#1598)
@@ -82,7 +87,7 @@
                                          minutes (30 once it applies or goes back), nor while a sign in the updater's
                                          folder can't be read or the folder isn't there (#1598)
 """
-import datetime, json, os, sys, time, zipfile
+import datetime, errno, json, os, sys, time, zipfile
 
 from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, notify, oidc, profiles as prof, records, security as sec, server_settings, settings, uploads, watch_store
 
@@ -129,8 +134,7 @@ def import_apple_health(db, pid, path):
 
 
 def _user(db, name):
-    u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()
-    return u or sys.exit(f"No account named {name!r}.")
+    return accounts.named(db, name) or sys.exit(f"No account named {name!r}.")
 
 
 ACCESS_WORDS = ("accounts, passwords, passkeys, two-factor sign-in, linked sign-in identities, who may see each profile, share links, "
@@ -157,7 +161,7 @@ def create_user(db, username, admin=False):
     """create-user's account (tools/app_test_accounts.py makes its accounts with it too): a one-time password, and with
     admin, the install's first account takes the profiles nobody has access to. Logged as the command line's. Returns
     (user id, one-time password, the profiles it took); exits saying why when it can't be made."""
-    name, claimed = username.strip(), []
+    name, claimed = sec.username_typed(username), []
     temp = accounts.temp_password()
     temp_hash = sec.hash_password(temp)   # (the slow hash before the write lock: the app's writers don't wait on it)
     # (#1575) one transaction: the account, whether it's the install's first (as first-run setup checks, inside its
@@ -407,7 +411,8 @@ def _config_set(db, name, text):
                     raw = text
             value = d.clean(list(raw) if isinstance(raw, tuple) else raw)
         except (ValueError, TypeError) as e:
-            sys.exit(f"Not saved: {e}")
+            # (Python's own words for a number that isn't one)
+            sys.exit(f"Not saved: {text!r} isn't a whole number." if str(e).startswith("invalid literal for int") else f"Not saved: {e}")
         old = settings.stored(db, "install").get(d.key, d.default)
         with dbm.transaction(db):
             settings.put(db, d.key, value)
@@ -521,13 +526,31 @@ def _offsite_run(db, offsite_jobs, what, name):
         print(r["message"])
 
 
+def _made(m):
+    return m.get("created") or "an unknown date"
+
+
+def _reading(e):
+    """Whether an OSError of a backup is of a file it reads (its data), not of the folder it writes to."""
+    return isinstance(e.filename, str) and any(d and e.filename.startswith(os.path.join(d, "profiles", ""))
+                                               for d in (config.DATA_DIR, config.WATCH_STORE))
+
+
 def _backup_command(cmd, args):
     """backup, verify, check and restore: these work on the files, so no database connection is held open meanwhile."""
     try:
         if cmd == "backup":
-            keep = int(args[args.index("--keep") + 1]) if "--keep" in args else None
+            try:
+                keep = int(args[args.index("--keep") + 1]) if "--keep" in args else None
+            except (ValueError, IndexError):
+                sys.exit("--keep takes a whole number: how many of the newest backups to keep.")
             dest = next((a for a in args if not a.startswith("--") and a != str(keep)), None)
-            path = backup.create(dest, keep)
+            try:
+                path = backup.create(dest, keep)
+            except OSError as e:
+                sys.exit(f"Couldn't make the backup in {dest or config.BACKUP_DIR} ({e.strerror or e}). Give a folder this user "
+                         "can write, with room for it." if not _reading(e) else f"Couldn't make the backup: {e.filename} couldn't "
+                         f"be read ({e.strerror}).")
             print(f"Backup written: {path}")
             if backup.verify(path).get("counts", 0) is None:   # (#959)
                 print(f"It was written without its row counts and its seal: the encryption key at {config.KEY_FILE} couldn't "
@@ -536,13 +559,13 @@ def _backup_command(cmd, args):
                       "make another backup.")
         elif cmd == "verify" and args:
             m = backup.verify(args[0])
-            print(f"OK: backup from {m['created']}, {len(m['files'])} files, database schema {m['schema']}.")
+            print(f"OK: backup from {_made(m)}, {len(m['files'])} files, database schema {m['schema']}.")
         elif cmd == "check" and args:
             got = backup.check(args[0])
             if not got["ok"]:
                 sys.exit("Not good: " + " ".join(got["problems"]))
             w = got.get("watch")   # the receiver's data (#227)
-            print(f"Good: the backup from {got['created']} restored into a temporary folder, {got['files']} files and "
+            print(f"Good: the backup from {_made(got)} restored into a temporary folder, {got['files']} files and "
                   f"{sum(c['backup'] for c in got['counts'].values())} database rows as it had when it was made"
                   + (f", and the phone and watch data of {w['profiles']} profile{'s' if w['profiles'] != 1 else ''} "
                      f"({w['counts']['readings']['backup']} readings, {w['counts']['uploads']['backup']} archived uploads)"
@@ -550,6 +573,8 @@ def _backup_command(cmd, args):
             for note in got.get("notes") or ():
                 print(note)
         elif cmd == "restore" and args:
+            if "--put-back" in args and set(args) <= {"--put-back", "--yes"}:
+                return _put_back("--yes" in args)
             archive = next((a for a in args if not a.startswith("--")), None)
             if archive is None or {a for a in args if a.startswith("--")} - {"--yes", "--rollback", "--unsealed"}:
                 sys.exit(__doc__)
@@ -565,18 +590,21 @@ def _backup_command(cmd, args):
                 if "--unsealed" not in args and (not sys.stdin.isatty() or input(
                         "Restore it only if you made it yourself and kept it safe. Type yes to go on: ").strip().lower() != "yes"):
                     sys.exit("Nothing changed. (Add --unsealed to restore a backup without a seal without being asked.)")
+            if (state := backup.unfinished()) is not None:
+                print("An earlier restore here was stopped before it finished. What was here before it is put back first; then "
+                      "this restore begins." if state else backup.unfinished_words(state))
             if rollback:
-                print(f"Backup from {m['created']}: {len(m['files'])} files. Going back from an update (--rollback) puts "
+                print(f"Backup from {_made(m)}: {len(m['files'])} files. Going back from an update (--rollback) puts "
                       "all of this backup's data in place as it was when it was made, as disaster recovery does: today's "
                       f"data, from the newer version, is moved aside and deleted {backup.KEEP_DAYS} days later. Everyone "
                       "is signed out.")
-            elif os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db")):
-                print(f"Backup from {m['created']}: {len(m['files'])} files. Restoring replaces this install's profiles and "
+            elif backup.todays_database():
+                print(f"Backup from {_made(m)}: {len(m['files'])} files. Restoring replaces this install's profiles and "
                       f"records with the backup's (the current ones are moved aside, and deleted {backup.KEEP_DAYS} days "
                       f"later), keeping today's {ACCESS_WORDS}, and each profile's cycle tracking as it is today. Everyone is "
                       "signed out.")
             else:   # (#1104) disaster recovery: no database to keep any of it from
-                print(f"Backup from {m['created']}: {len(m['files'])} files. There's no database in {config.DATA_DIR}, so "
+                print(f"Backup from {_made(m)}: {len(m['files'])} files. There's no database in {config.DATA_DIR}, so "
                       f"restoring puts all of the backup's in place: its profiles and records, and its {ACCESS_WORDS}, "
                       "cycle tracking and server settings, as they were when it was made.")
             if "--yes" not in args and (not sys.stdin.isatty() or input("Type yes to restore: ").strip().lower() != "yes"):
@@ -604,7 +632,7 @@ def _backup_command(cmd, args):
             a = m.get("watch_aside")   # (#1189) none in the backup, but today's profile N's is another's
             if a:
                 which = ", ".join(f"profile {s}" if s else "the first profile" for s in a["slots"])
-                kept = ("This backup has no phone and watch data (made by an older version, or there was none): the watch "
+                kept = (f"This backup has no phone and watch data ({backup.no_watch_words(m.get('no_watch'))}): the watch "
                         f"receiver's data was left as it is, but for what it keeps for today's {which}, another profile "
                         "than the backup's with the same number, which the backup's would read once it has a phone set up.")
                 if a["staged"]:
@@ -626,12 +654,24 @@ def _backup_command(cmd, args):
                       f"{backup.KEEP_DAYS} days from now, or sooner with Delete now under Settings → Install → Backups, where it's listed: "
                       "it may hold profiles deleted since, and the backup still has it.")
             else:
-                print("This backup has no phone and watch data (made by an older version, or there was none): the "
+                print(f"This backup has no phone and watch data ({backup.no_watch_words(m.get('no_watch'))}): the "
                       "watch receiver's data was left as it is.")
         else:
             sys.exit(__doc__)
     except backup.BackupError as e:
         sys.exit(str(e))
+
+
+def _put_back(yes):
+    """restore --put-back: a restore that was stopped part-way undone, after a typed yes."""
+    state = backup.unfinished()
+    if state is None:
+        sys.exit("No restore was stopped part-way here: there's nothing to put back.")
+    print(backup.unfinished_words(state))
+    if not yes and (not sys.stdin.isatty() or input("Type yes to put back what was here before it: ").strip().lower() != "yes"):
+        sys.exit("Nothing changed. (Add --yes to put it back without being asked.)")
+    backup.put_back_unfinished()
+    print("Put back: the data folder is as it was before that restore. Start the app again.")
 
 
 def _as_data_owner():
@@ -710,6 +750,8 @@ def _update_end(db, yes):
 def run(argv):
     _as_data_owner()   # before anything (#1538)
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
+    if not argv or argv[0] not in ("verify", "check", "restore", "version"):
+        backup.refuse_unfinished()   # no command on part of the data, nor on a new database in its place
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
     if argv and argv[0] == "version":   # (#1405) what the app's menu says; read-only, no database
@@ -726,6 +768,43 @@ def run(argv):
         _command(db, argv)
     finally:
         db.close()
+
+
+def _pid(text):
+    try:
+        return int(text)
+    except ValueError:
+        sys.exit(f"{text} isn't a profile's number: python -m server.manage list shows them.")
+
+
+def _has_settings(src):
+    """Whether an import's folder or zip has a settings.json, which replaces the profile's settings."""
+    if not os.path.isfile(src):
+        return os.path.isfile(os.path.join(src, "settings.json"))
+    try:
+        with zipfile.ZipFile(src) as z:
+            return "settings.json" in z.namelist()
+    except (OSError, ValueError, zipfile.BadZipFile):   # (the import says it)
+        return False
+
+
+def _ask_import(db, pid, src, yes):
+    """Before import replaces a profile's records, or the settings set for it: what it has now, and a typed yes. Nothing
+    asked where nothing is replaced."""
+    n, docs = (db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for t in ("events", "documents"))
+    own = _has_settings(src) and any(
+        (s := settings.SETTINGS.get(r["key"])) and s.scope == "profile"
+        for r in db.execute("SELECT key FROM settings WHERE profile_id=? AND user_id IS NULL", (pid,)))
+    if not (n or docs or own or records.imports(db, pid)):
+        return
+    name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+    print(f"Profile {pid}, \"{name}\", has {n} record{'s' if n != 1 else ''} and {docs} document{'s' if docs != 1 else ''}"
+          f"{', and settings of its own' if own else ''}. "
+          "Importing replaces all of them, records typed in or uploaded included, with the import's, and its settings when the "
+          "import has some. That can't be undone: make a backup first (python -m server.manage backup), or import into a new "
+          "profile (create-profile).")
+    if not yes and (not sys.stdin.isatty() or input("Type yes to replace them: ").strip().lower() != "yes"):
+        sys.exit("Nothing changed. (Add --yes to import without being asked.)")
 
 
 def _command(db, argv):
@@ -779,13 +858,17 @@ def _command(db, argv):
         if oidc.only(db):   # (#1109)
             print("Note: Sign in with OIDC only is on, so passwords don't sign in: it works once `oidc-only off` turns that off.")
     elif cmd == "share" and len(args) == 3 and args[2] in main.RANK:
-        pid, u = int(args[0]), _user(db, args[1])
+        pid, u = _pid(args[0]), _user(db, args[1])
         share(db, pid, u, args[2])
         print(f"{u['username']} is now {args[2]} of profile {pid}.")
-    elif cmd == "import" and len(args) == 2:
-        pid = int(args[0])
+    elif cmd == "import" and len([a for a in args if a != "--yes"]) == 2 and not any(a.startswith("--") for a in args if a != "--yes"):
+        yes, args = "--yes" in args, [a for a in args if a != "--yes"]
+        pid = _pid(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
             sys.exit(f"No profile {pid}.")
+        if not os.path.exists(args[1]):
+            raise FileNotFoundError(errno.ENOENT, NOT_HERE, args[1])   # (main says it)
+        _ask_import(db, pid, args[1], yes)
         linked = db.execute("SELECT linked_build FROM profiles WHERE id=?", (pid,)).fetchone()[0]
         db.execute("UPDATE profiles SET linked_build=0 WHERE id=?", (pid,))   # it now holds its own data...
         try:
@@ -798,13 +881,13 @@ def _command(db, argv):
         except BaseException as e:   # ...unless the import failed: then it stays as it was
             db.execute("UPDATE profiles SET linked_build=? WHERE id=?", (linked, pid))
             if isinstance(e, (ValueError, zipfile.BadZipFile)):
-                sys.exit(f"Couldn't import {args[1]}: {e}. Nothing was changed.")
+                sys.exit(f"Couldn't import {args[1]}: {str(e).rstrip('.')}. Nothing was changed.")
             raise
         activity.log(db, "import", profile_id=pid, detail={"documents": n}, actor=activity.COMMAND_LINE)
         notify.imported(db, pid, records.imports(db, pid)[-1])   # (#1670, whats-new 4) its records arrived: new records, if wanted
         print(f"Imported {args[1]} into profile {pid} ({n} documents).")
     elif cmd == "import-apple-health" and len(args) == 2:
-        pid = int(args[0])
+        pid = _pid(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
             sys.exit(f"No profile {pid}.")
         if not os.path.isfile(args[1]):
@@ -841,7 +924,7 @@ def _command(db, argv):
         pid = create_profile(db, args[0], u)
         print(f"Created profile {pid}, \"{bidi.strip(args[0]).strip()[:80]}\", owned by {u['username']}.")
     elif cmd == "link-build" and args:
-        pid = int(args[0])
+        pid = _pid(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
             sys.exit(f"No profile {pid}.")
         failed = prof.link_build(db, pid)
@@ -911,5 +994,21 @@ def _command(db, argv):
         sys.exit(__doc__)
 
 
+NOT_HERE = ("no such file or folder here. In Docker the path is the container's: put the file in the backups folder and give "
+            "/backups/ and its name.")
+
+
+def command_line(argv):
+    """The command line: run, with what a file or the key file is in the way of said in words."""
+    try:
+        run(argv)
+    except crypto.KeyError_ as e:
+        sys.exit(str(e))
+    except OSError as e:
+        if e.filename is None:   # (nothing of the person's to name: a fault, or a full disk)
+            raise
+        sys.exit(f"{e.filename}: {e.strerror}" + ("" if e.strerror == NOT_HERE else "."))
+
+
 if __name__ == "__main__":
-    run(sys.argv[1:])
+    command_line(sys.argv[1:])

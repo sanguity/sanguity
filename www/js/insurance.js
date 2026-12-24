@@ -26,9 +26,9 @@ const insPast = c => !!c.end && c.end < zToday();
 const insKind = c => [INS_KIND[c.kind], INS_ORDER[c.order]?.toLowerCase()].filter(Boolean).join(", ").replace(/^./, m => m.toUpperCase());
 async function insCall(path, method = "GET", body, headers) {
   const r = await api(path, {method, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body), headers});
-  if (r.status === 401) { location.replace("login.html"); throw new Error("signed out"); }
+  if (r.status === 401 && method === "GET") { location.replace("login.html"); throw new Error("signed out"); }   // (a change: said, util.js SIGNED_OUT)
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : `${r.status} ${r.statusText}`), {status: r.status});
+  if (!r.ok) throw Object.assign(new Error(typeof j.detail === "string" ? j.detail : noAnswer(r)), {status: r.status});
   return j;
 }
 
@@ -311,7 +311,7 @@ async function drawInsurance(p, focus, change = null) {
       dates ? el("p", {class: "muted", text: dates}) : null,
       c.appeals && INS_APPEALS[c.appeals] ? el("p", {class: "muted", text: "Appeal rules: " + INS_APPEALS[c.appeals]}) : null,   // (#1673)
       c.website ? el("p", {}, el("a", {href: c.website, target: "_blank", rel: "noopener noreferrer", text: c.website.replace(/^https?:\/\//, "")})) : null,
-      ...c.phones.map(ph => el("p", {class: "muted"}, ph.label ? ph.label + ": " : "", el("a", {href: "tel:" + ph.number.replace(/[^0-9+*#,]/g, ""), text: ph.number}))),
+      ...c.phones.map(ph => el("p", {class: "muted"}, ph.label ? ph.label + ": " : "", el("a", {href: telHref(ph.number), text: ph.number}))),
       links.length ? el("p", {class: "muted", text: "Linked to " + links.join("; ")}) : null,
       pics.length ? el("div", {class: "jpics"}, ...pics) : el("p", {class: "muted", text: "No photo of the card."})],
       acts, {tag: "section", "aria-labelledby": hd, "data-plan": c.id});

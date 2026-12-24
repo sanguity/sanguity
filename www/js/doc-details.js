@@ -13,7 +13,8 @@
    about before the drawer shows something else), and Mark filed beside In the Inbox. Viewers, and a demo session (its
    visitor is a viewer), read the list only. Save sends only what changed (PUT …/documents/{doc}/details): a Title or
    Date sent as it was would still write a correction. A refusal is said beside the buttons in the server's own words;
-   Cancel empties the form and puts focus back on Edit.
+   Cancel empties the form and puts focus back on Edit. Each field sent says what it held here ("was"), so one someone
+   else changed since is refused, with what it says now shown beside what's typed; Save again then puts it in its place.
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
 const docTagOf = id => (DATA.docTags || []).find(t => t.id === id);
@@ -64,13 +65,13 @@ function docDetailsPart(e, d) {
   // stale(now): refused as someone changed the same fields since (409): what they hold now, before it's said
   const send = async (body, from, button, stale) => {
     if (button?.getAttribute("aria-disabled") === "true") return;
-    const free = drawerBusy(from), at = drawerNow();
+    const free = drawerBusy(from), at = drawerNow(), pid = PROFILE.id;
     if (!free) return;
     button?.setAttribute("aria-disabled", "true");
     sayIn(msg, "Saving…");
     let r, j;
     try { r = await api(`profiles/${PROFILE.id}/documents/${encodeURIComponent(id)}/details`, {method: "PUT", body: JSON.stringify(body)}); j = await r.json().catch(() => ({})); }
-    catch (err) { free(); button?.removeAttribute("aria-disabled"); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+    catch (err) { free(); button?.removeAttribute("aria-disabled"); sayIn(msg, noServer(msg), true); return; }
     if (!r.ok) {
       free(); button?.removeAttribute("aria-disabled");
       const why = r.status === 409 && j.now && stale ? stale(j.now) : r.status === 401 ? signedOutSaid(button?.id === "docFile" ? "try again." : "press Save again: what you typed is still here.")   // (#1400)
@@ -81,6 +82,7 @@ function docDetailsPart(e, d) {
     if (j?.records) free();   // (else the page again: left busy)
     // focus back on Edit once the drawer is drawn again (the Save or Mark filed pressed is gone with the redraw)
     afterEdit({event: e.id, focus: () => document.getElementById("docEdit")}, j, from, at);
+    if (button?.id === "docFile" && j?.undo) docUndoToast("Filed.", j.undo, pid);
     // Mark filed with words not saved in the form: the drawer isn't drawn again (drawerKeep), so its line says so here
     if (button?.id === "docFile" && button.isConnected) {
       button.previousElementSibling.textContent = "Filed";
@@ -166,7 +168,7 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
       sayIn(msg, "");
       box.focus();
       return true;
-    } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
+    } catch (err) { sayIn(msg, noServer(msg), true); return false; }
     finally { addTag.removeAttribute("aria-disabled"); }
   };
   addTag.onclick = make;
@@ -192,13 +194,16 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
     const k = kind.value;
     if (k !== base.kind) body.kind = k;
     if (k === "key" && (k !== base.kind || keyKind.value !== base.keyKind)) body.keyKind = keyKind.value;
+    else if (k !== "key" && base.kind === "key") body.keyKind = "";   // (goes with its Kind: said, so one changed since is asked about)
     for (const [name, input] of [["from", from], ["note", note], ["kept", kept]]) if (input.value !== base[name]) body[name] = input.value;
+    const held = Object.fromEntries(Object.keys(body).map(f => [f, base[f] || null]));
     const now = [...picks.querySelectorAll("input.tag-pick:checked")].map(x => +x.value);
     // only what was ticked and unticked, so a tag added since the page loaded (by a rule, or another editor) stays
     const added = now.filter(t => !was.has(t)), taken = [...was].filter(t => !now.includes(t));
     if (added.length) body.add_tags = added;
     if (taken.length) body.remove_tags = taken;
     if (!Object.keys(body).length) { sayIn(msg, "There's nothing to change.", true); return; }
+    if (Object.keys(held).length) body.was = held;
     send(body, form, save, stale);
   };
   const cancel = el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { close(); sayIn(msg, ""); editBtn.focus(); }});

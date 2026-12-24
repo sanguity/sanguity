@@ -838,6 +838,22 @@ const out = {};
         with open(key) as f:
             self.assertEqual(len([l for l in f.read().splitlines() if l and not l.startswith("#")]), 2)
 
+    def test_9_the_first_account_signs_in_by_its_name_as_typed(self):
+        """Its name typed with a joiner, as ordinary Persian spelling has: signed out, the same name and password sign
+        in again. (It starts setup again.)"""
+        name, db = "علی\u200cرضا", dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
+        finally:
+            db.close()
+        sec.throttle.clear(*list(sec.throttle._fails))
+        c = client()
+        self.assertEqual(c.post("/api/setup", json={"code": CODE, "username": name, "password": PW}, headers=H).status_code, 200)
+        self.assertEqual(c.post("/api/logout", headers=H).status_code, 200)
+        r = c.post("/api/login", json={"username": name, "password": PW}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

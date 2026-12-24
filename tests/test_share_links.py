@@ -8,8 +8,9 @@ owners make, list and revoke links. Fictional data only.
 
   python3 tests/test_share_links.py
 """
-import json, os, re, sys, tempfile, unittest
-from datetime import date, timedelta
+import json, os, re, sys, tempfile, types, unittest
+from datetime import date, datetime, timedelta
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-share-test-")
@@ -24,7 +25,7 @@ import logging, shutil   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, measures, medications, profiles as prof, records, settings, share_links   # noqa: E402
+from server import accounts, crypto, db as dbm, edits, main, measures, medications, profiles as prof, records, settings, share_links   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -196,6 +197,27 @@ class ShareLinks(unittest.TestCase):
 
     # ---------------------------------------------------------------- what a link shows
 
+    def test_a_merged_visit_says_nothing_of_one_outside_the_dates(self):
+        """A visit with no clinician or clinic of its own shows those of the one merged into it, but on a link only where
+        that one's own day is in the link's dates; one merged into that one before, by its own day."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Merged visits (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [
+                {"id": 1, "t": D(-5) + "T10:00:00", "k": "visit", "title": "Clinic visit", "sub": ""},
+                {"id": 2, "t": D(-4) + "T10:00:00", "k": "visit", "title": "Visit two", "sub": ""},
+                {"id": 3, "t": D(-2) + "T10:00:00", "k": "visit", "title": "Visit three", "sub": "Dr. OUTSIDE (fictional)"}],
+                "labs": [], "costs": [], "details": {}}, "dataset")
+        ids = {e["title"]: e["id"] for e in json.loads(records.served(db, pid))["events"]}
+        visits = lambda **dates: [(v["title"], v["sub"]) for v in self.view(self.make(pid=pid, **dates)[0]).json()["visits"]]   # noqa: E731
+        for a, b in (("Visit two", "Visit three"), ("Clinic visit", "Visit two")):
+            with dbm.transaction(db):
+                edits.add(db, pid, self.uid["robin"], "merge", ids[a], other_id=ids[b])
+        self.assertEqual(visits(), [("Clinic visit", "Dr. OUTSIDE (fictional)")])
+        self.assertEqual(visits(**{"from": D(-6), "to": D(-2)}), [("Clinic visit", "Dr. OUTSIDE (fictional)")])
+        self.assertEqual(visits(**{"from": D(-6), "to": D(-3)}), [("Clinic visit", "")], "its own day is after the link's dates")
+
     def test_only_the_chosen_sections_labs_and_range(self):
         token, link = self.make(label="Dr. Rivera", sections=["visits", "results", "procedures"], labs=["Hemoglobin"],
                                 **{"from": D(-100), "to": D(0)})
@@ -256,6 +278,389 @@ class ShareLinks(unittest.TestCase):
         self.assertNotIn("strength", meds["Plainmed"], "none typed: none sent")
         for word in ("ROUTESECRET", "NOTESECRET", "PRESCRIBERSECRET"):
             self.assertNotIn(word, r.text)
+
+    def test_a_medicine_no_longer_listed_has_the_day_it_was(self):
+        """One last on an earlier visit's list goes to that day, said in its status: a link from a later day has none of it.
+        Beside a strength still listed, that one alone is shared."""
+        last, med = "Last on a visit's list " + D(-30), lambda i, n, t, status: ({"id": i, "t": D(n), "k": "med", "title": t}, {"type": "med", "instructions": "1 daily", "status": status})
+        rows = [med("a", -90, "Fictorin 5 mg tablet", last), med("b", -90, "Examplol 5 mg tablet", "Active"), med("c", -60, "Examplol 10 mg tablet", last)]
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Last listed (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [e for e, _ in rows], "details": {e["id"]: d for e, d in rows}}, "upload")
+        finally:
+            db.close()
+        shared = lambda **more: [(m["name"], m["since"], m["until"], m["status"]) for m in self.view(self.make(pid=pid, sections=["medications"], **more)[0]).json()["medications"]]   # noqa: E731
+        self.assertEqual(shared(), [("Examplol 5 mg tablet", D(-90), None, "Active"), ("Fictorin 5 mg tablet", D(-90), D(-30), last)])
+        self.assertEqual(shared(**{"from": D(-40)})[1:], [("Fictorin 5 mg tablet", D(-90), D(-30), last)])
+        self.assertEqual(shared(**{"from": D(-20)}), [("Examplol 5 mg tablet", D(-90), None, "Active")])
+
+    def records_of(self, name, data):
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                records.store(db, pid, data, "dataset")
+        finally:
+            db.close()
+        return pid
+
+    def test_a_link_that_ends_on_a_day_shows_medications_as_they_were_then(self):
+        """Its dose, strength and status by the last day chosen; a stop, a status or a listing after it isn't sent.
+        One given again unchanged since keeps the status it had by then. Without a last day, each as it is now."""
+        meds = {1: ("Changedol 10 mg tablet", -200, {"instructions": "One daily", "status": "Active"}),
+                2: ("Changedol 40 mg tablet", -20, {"instructions": "LATERDOSE four daily", "status": "Stopped", "end": D(-10)}),
+                3: ("Stoppedol 5 mg", -200, {"instructions": "At night", "status": "Completed", "end": D(-20)}),
+                4: ("Againol 5 mg", -200, {"instructions": "Weekly", "status": "Active"}),
+                5: ("Againol 5 mg", -20, {"instructions": "Weekly", "status": "Stopped", "end": D(-15)}),
+                6: ("Endedol 5 mg", -200, {"instructions": "At noon", "status": "Stopped", "end": D(-60)}),
+                7: ("Laterol 5 mg", -20, {"instructions": "Daily", "status": "Active"}),
+                8: ("Longagol 5 mg", -300, {"instructions": "Daily", "status": "Stopped", "end": D(-250)}),
+                9: ("Longagol 5 mg", -20, {"instructions": "Daily", "status": "Active"})}
+        pid = self.records_of("As it was (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [],
+            "events": [{"id": i, "t": D(n), "k": "med", "title": t, "sub": ""} for i, (t, n, _) in meds.items()],
+            "details": {str(i): d for i, (_, _, d) in meds.items()}})
+        p, c = f"/api/profiles/{pid}", self.c["robin"]
+        r = c.post(p + "/medications/own", headers=H, json={"name": "Typedol", "strength": "10 mg", "dose": "One", "start": D(-100),
+                                                            "stop": D(-20), "status": "Stopped"})
+        self.assertEqual(r.status_code, 201, r.text)
+        got = lambda **span: [tuple(m.get(k) for k in ("name", "strength", "instructions", "since", "until", "status")) for m in
+                              self.view(self.make(pid=pid, sections=["medications"], **span)[0]).json()["medications"]]
+        self.assertEqual(got(**{"from": D(-150), "to": D(-50)}), [
+            ("Againol 5 mg", None, "Weekly", D(-200), None, "Active"),
+            ("Changedol 10 mg tablet", None, "One daily", D(-200), None, "Active"),
+            ("Endedol 5 mg", None, "At noon", D(-200), D(-60), "Stopped"),
+            ("Stoppedol 5 mg", None, "At night", D(-200), None, ""),
+            ("Typedol", "10 mg", "One", D(-100), None, "")])
+        self.assertEqual(got(**{"from": D(-150)}), [
+            ("Againol 5 mg", None, "Weekly", D(-200), D(-15), "Stopped"),
+            ("Changedol 10 mg tablet", None, "One daily", D(-200), None, "Active"),
+            ("Endedol 5 mg", None, "At noon", D(-200), D(-60), "Stopped"),
+            ("Laterol 5 mg", None, "Daily", D(-20), None, "Active"),
+            ("Longagol 5 mg", None, "Daily", D(-300), None, "Active"),
+            ("Stoppedol 5 mg", None, "At night", D(-200), D(-20), "Completed"),
+            ("Typedol", "10 mg", "One", D(-100), D(-20), "Stopped")])
+
+    def test_each_strength_is_as_it_was_on_the_links_last_day(self):
+        """Several strengths of one medication at once, each by itself: which were listed by then, the day each was, its end,
+        status and instructions, and the sentence about them only where more than one ran on that day. Nothing says a later
+        day. Without a last day, as the app shows them now."""
+        last = lambda n: "Last on a visit's list " + D(n)   # noqa: E731
+        both = lambda *days: [(f"Testol {mg} mg tablet", f"{mg} mg daily", D(n), None, "Active", D(seen), True) for mg, n, seen in days]   # noqa: E731
+        one = lambda mg, n, until=None, status="Active", dose=None: [(f"Testol {mg} mg tablet", dose or f"{mg} mg daily", D(n), until and D(until), status, None, False)]   # noqa: E731
+        for what, listings, to, want in (   # listings: (day, mg, status, end)
+                ("each listed again since", [(-300, 5, "Active", None), (-290, 1, "Active", None), (-20, 5, "Active", None), (-10, 1, "Active", None)],
+                 -100, both((1, -290, -290), (5, -300, -300))),
+                ("each listed again by then", [(-300, 5, "Active", None), (-290, 1, "Active", None), (-120, 5, "Active", None), (-10, 1, "Active", None)],
+                 -100, both((5, -120, -120), (1, -290, -290))),
+                ("one stopped since, on a day given", [(-300, 5, "Active", None), (-290, 1, "Stopped", -30)], -100,
+                 [(*r[:4], "" if "1 mg" in r[0] else "Active", *r[5:]) for r in both((1, -290, -290), (5, -300, -300))]),
+                ("one stopped by then", [(-300, 5, "Active", None), (-290, 1, "Stopped", -150)], -100, [(*one(5, -300)[0][:5], D(-300), False)]),   # (its day, and medications.LATER)
+                ("one begun since", [(-300, 5, "Active", None), (-20, 1, "Active", None)], -100, one(5, -300)),
+                ("one begun on that day", [(-300, 5, "Active", None), (-100, 1, "Active", None)], -100, both((1, -100, -100), (5, -300, -300))),
+                ("one no longer listed since", [(-300, 5, "Active", None), (-290, 1, last(-30), None)], -100,
+                 [(*r[:4], "" if "1 mg" in r[0] else "Active", *r[5:]) for r in both((1, -290, -290), (5, -300, -300))]),
+                ("one no longer listed by then", [(-300, 5, "Active", None), (-290, 1, last(-150), None)], -100, one(5, -300)),
+                ("the only one, no longer listed since", [(-300, 5, last(-30), None)], -100, one(5, -300, status="")),
+                ("the only one, no longer listed by then", [(-300, 5, last(-150), None)], -100, one(5, -300, -150, last(-150))),
+                ("no last day, both", [(-300, 5, "Active", None), (-20, 1, "Active", None)], None, both((1, -20, -20), (5, -300, -300)))):
+            with self.subTest(what):
+                pid = self.records_of(f"Strengths, {what} (fictional)", {
+                    **DATA, "labs": [], "costs": [], "upcoming": [],
+                    "events": [{"id": i, "t": D(n), "k": "med", "title": f"Testol {mg} mg tablet", "sub": ""} for i, (n, mg, _, _) in enumerate(listings)],
+                    "details": {str(i): {"instructions": f"{mg} mg daily", "status": st, **({"end": D(end)} if end else {})} for i, (_, mg, st, end) in enumerate(listings)}})
+                got = self.view(self.make(pid=pid, sections=["medications"], to=to and D(to))[0]).json()["medications"]
+                self.assertEqual([(m["name"], m["instructions"], m["since"], m["until"], m["status"], m.get("listed"), m.get("note") == medications.SEVERAL) for m in got], want)
+
+    def test_a_strength_changed_on_a_later_listing_stays_off_an_earlier_day(self):
+        pid = self.records_of("Changed since (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [],
+            "events": [{"id": 1, "t": D(-200), "k": "med", "title": "Changedol", "sub": ""}, {"id": 2, "t": D(-20), "k": "med", "title": "Changedol", "sub": ""}],
+            "details": {"1": {"instructions": "One daily", "status": "Active"}, "2": {"instructions": "Two daily", "status": "Active"}}})
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                medications._save(db, pid, {"id": self.uid["robin"], "username": "robin"}, {"key": "changedol", "strength": "77 mg", "dose": "LATERDOSE"})
+        finally:
+            db.close()
+        for to, want in ((D(-50), (None, "One daily")), (None, ("77 mg", "LATERDOSE"))):
+            m = self.view(self.make(pid=pid, sections=["medications"], to=to)[0]).json()["medications"]
+            self.assertEqual([(x.get("strength"), x["instructions"]) for x in m], [want])
+
+    def changed_med(self, pid, saved=None, **fields):
+        """A change saved in the app's form for the only medication of pid, the rest of the form as it opened (saved: the day)."""
+        db = dbm.connect()
+        try:
+            m = json.loads(records.served(db, pid))["medications"][0]
+            known = medications.lead(m["spans"]) if m["spans"] else {}
+            r = self.c["robin"].put(f"/api/profiles/{pid}/medications/listed", headers=H, json={
+                "key": m["key"], "was": medications.change_rev(db, pid, m["key"]), "name": m["name"], "dose": known.get("dose") or "",
+                "start": m["start"], "stop": m.get("stop") or "", "status": known.get("status") or "", **fields})
+            self.assertEqual(r.status_code, 200, r.text)
+            if saved:
+                at = int(datetime.fromisoformat(saved + "T12:00:00+00:00").timestamp())
+                with dbm.transaction(db):
+                    db.execute("UPDATE med_entries SET created=?, changed=NULL WHERE profile_id=?", (at, pid))
+                records.forget(pid)
+        finally:
+            db.close()
+
+    def listings(self, name, *rows, k="med"):
+        """A profile whose records list these: (day, title, instructions, status, end or None)."""
+        return self.records_of(name, {
+            **DATA, "labs": [], "costs": [], "upcoming": [],
+            "events": [{"id": i, "t": D(n), "k": k, "title": title, "sub": ""} for i, (n, title, *_) in enumerate(rows)],
+            "details": {str(i): {"instructions": dose, "status": st, **({"end": D(end)} if end else {})} for i, (_, _, dose, st, end) in enumerate(rows)}})
+
+    def meds_on(self, pid, to, *more):
+        """The medications on a link of pid that ends on the day to: (name, *more, since, until, status)."""
+        got = self.view(self.make(pid=pid, sections=["medications"], to=D(to))[0]).json()["medications"]
+        return [tuple(m.get(x) for x in ("name", *more, "since", "until", "status")) for m in got]
+
+    def test_one_taken_before_its_first_record_is_on_a_link_that_ends_between(self):
+        """The start the person gave is by the link's last day, every record of it since."""
+        def doses(pid):
+            for n in (-60, -10):
+                r = self.c["robin"].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={"med": "laterol", "t": D(n) + "T08:00", "status": "taken"})
+                self.assertIn(r.status_code, (200, 201), r.text)
+        for k in ("med", "rx"):   # listed, or only filled at the pharmacy
+            with self.subTest(k):
+                pid = self.listings(f"Taken before, {k} (fictional)", (-20, "Laterol 5 mg tablet", "One daily", "Active", None), k=k)
+                self.changed_med(pid, start=D(-200), dose="One daily", status="Active")
+                self.assertEqual([m[:2] + m[3:] for m in self.meds_on(pid, -50)], [("Laterol 5 mg tablet", D(-200), "Active")])
+                self.assertIsNone(self.meds_on(pid, -50)[0][2])
+                self.assertEqual(self.meds_on(pid, -201), [])
+                doses(pid)
+                log = self.view(self.make(pid=pid, sections=["medlog"], to=D(-50))[0]).json()["medlog"]
+                self.assertEqual([r[1] for r in log["rows"]], ["Laterol 5 mg tablet"])
+        with self.subTest("its end since isn't said"):
+            pid = self.listings("Taken before, stopped since (fictional)", (-20, "Laterol 5 mg tablet", "One daily", "Stopped", -5))
+            self.changed_med(pid, start=D(-200))
+            self.assertEqual(self.meds_on(pid, -50), [("Laterol 5 mg tablet", D(-200), None, "")])
+        for what, again, want in (("started again", {}, (D(-180), None, "Active")), ("stopped again too", {"to": D(-100)}, (D(-180), D(-100), "Stopped")),
+                                  ("stopped again since", {"to": D(-30)}, (D(-180), None, "Active"))):
+            with self.subTest(what):   # the listing it was stopped on is in the records no longer
+                pid = self.listings(f"Taken again, {what} (fictional)", (-20, "Laterol 5 mg tablet", "One daily", "Active", None))
+                db = dbm.connect()
+                try:
+                    with dbm.transaction(db):
+                        medications._save(db, pid, {"id": self.uid["robin"], "username": "robin"}, {
+                            "key": "laterol", "stop": D(-190), "status": "Stopped", "again": [{"from": D(-180), "to": "", "reason": "", **again}]})
+                    records.forget(pid)
+                finally:
+                    db.close()
+                self.assertEqual(self.meds_on(pid, -50), [("Laterol 5 mg tablet", *want)])
+
+    def test_what_was_typed_for_one_strength_stays_on_it_on_an_earlier_day(self):
+        rows = ((-200, "Changedol 10 mg tablet", "One daily", "Active", None), (-100, "Changedol 20 mg tablet", "Two daily", "Stopped", -20))
+        ten, twenty = ("Changedol 10 mg tablet", None, "One daily", D(-200), None, "Active"), ("Changedol 20 mg tablet", None, "Two daily", D(-100), None, "")
+        for what, fields, saved, want in (
+                ("instructions", {"dose": "Half in the morning"}, None, [("Changedol 10 mg tablet", None, "Half in the morning", D(-200), None, "Active"), twenty]),
+                ("a strength", {"name": "Changedol", "strength": "12 mg"}, None, [("Changedol", "12 mg", "One daily", D(-200), None, "Active"), twenty]),
+                ("instructions by that day, when it was known by the 20 mg", {"dose": "Half in the morning"}, D(-60),
+                 [("Changedol 20 mg tablet", None, "Half in the morning", D(-100), None, ""), ten])):
+            with self.subTest(what):
+                pid = self.listings(f"Two strengths, {what} (fictional)", *rows)
+                self.changed_med(pid, saved, **fields)
+                self.assertCountEqual(self.meds_on(pid, -50, "strength", "instructions"), want)
+
+    def test_a_course_whose_end_was_known_doesnt_stand_for_the_strength_that_goes_on(self):
+        """The records gave the 20 mg its end from the start, so the app knew the medicine by the 5 mg on the link's last day."""
+        five, twenty = "Coursol 5 mg tablet", "Coursol 20 mg tablet"
+        def rows(end):
+            return (-200, five, "One daily", "Active", None), (-30, twenty, "Two daily", "Active", end)
+        for end in (10, -5):   # still to come today, or over since the link's last day
+            with self.subTest("the medication log", end=end):
+                pid = self.listings(f"A course, logged, {end} (fictional)", *rows(end))
+                for n in (-60, -20):
+                    r = self.c["robin"].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={"med": "coursol", "t": D(n) + "T08:00", "status": "taken"})
+                    self.assertIn(r.status_code, (200, 201), r.text)
+                log = self.view(self.make(pid=pid, sections=["medlog"], to=D(-10))[0]).json()["medlog"]
+                self.assertEqual([r[1] for r in log["rows"]], [five, five])
+                self.assertNotIn(twenty, json.dumps(log))
+            with self.subTest("instructions typed by that day", end=end):
+                pid = self.listings(f"A course, typed, {end} (fictional)", *rows(end))
+                self.changed_med(pid, D(-25), dose="Half in the morning")
+                self.assertCountEqual(self.meds_on(pid, -10, "instructions"), [
+                    (five, "Half in the morning", D(-200), None, "Active"), (twenty, "Two daily", D(-30), None, "Active")])
+        with self.subTest("an end only a listing after that day gave"):   # known by the 20 mg until then
+            pid = self.listings("A course, its end since (fictional)", *rows(None), (-3, twenty, "Two daily", "Active", 10))
+            self.changed_med(pid, D(-25), dose="Half in the morning")
+            self.assertCountEqual(self.meds_on(pid, -10, "instructions"), [
+                (twenty, "Half in the morning", D(-30), None, "Active"), (five, "One daily", D(-200), None, "Active")])
+
+    def test_a_visit_after_the_links_last_day_doesnt_end_a_medication(self):
+        """The visit's list of 200 days ago has it, the next one's, 100 days ago, hasn't."""
+        ll = "Last on a visit's list " + D(-200)
+        pid = self.records_of("Visits' lists (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [],
+            "events": [{"id": 1, "t": D(-300), "k": "med", "title": "Warfarin 5 mg tablet", "sub": ""},
+                       *({"id": i, "t": D(n), "k": "visit", "title": "Fictional visit", "sub": ""} for i, n in ((2, -200), (3, -100), (4, -150)))],
+            "details": {"1": {"instructions": "One daily", "status": ll, "src": "A"}, "2": {"src": "A"}, "3": {"src": "A"}, "4": {"src": "B"}}})
+        for to, want in ((-120, (None, "")), (-101, (None, "")), (-100, (D(-200), ll)), (-50, (D(-200), ll))):   # (another source's visit between says nothing of it)
+            with self.subTest(to=to):
+                self.assertEqual(self.meds_on(pid, to), [("Warfarin 5 mg tablet", D(-300), *want)])
+        r = self.view(self.make(pid=pid, sections=["medications"], to=D(-120), **{"from": D(-130)})[0]).json()["medications"]
+        self.assertEqual([m["name"] for m in r], ["Warfarin 5 mg tablet"])
+
+    def test_one_on_hold_with_a_stop_day_to_come_reads_so_with_no_day(self):
+        holdol = "Holdol 5 mg tablet"
+        for status in ("On hold", "Completed"):
+            for to in (0, -50):
+                with self.subTest(status, to=to):
+                    pid = self.listings(f"{status} typed, {to} (fictional)", (-200, holdol, "One daily", "Active", None))
+                    self.changed_med(pid, status=status, stop=D(20))
+                    self.assertEqual(self.meds_on(pid, to), [(holdol, D(-200), None, status)])
+                    pid = self.listings(f"{status} by a record, {to} (fictional)", (-200, holdol, "One daily", "Active", None), (-100, holdol, "One daily", status, 20))
+                    self.assertEqual(self.meds_on(pid, to), [(holdol, D(-200), D(-100), status)])   # (from the day of the record that says so, as in the app)
+                    pid = self.records_of(f"{status}, one's own, {to} (fictional)", {**DATA, "events": [], "details": {}, "labs": [], "costs": [], "upcoming": []})
+                    r = self.c["robin"].post(f"/api/profiles/{pid}/medications/own", headers=H, json={
+                        "name": "Ownol", "strength": "5 mg", "dose": "One daily", "start": D(-200), "status": status, "stop": D(20)})
+                    self.assertIn(r.status_code, (200, 201), r.text)
+                    self.assertEqual(self.meds_on(pid, to), [("Ownol", D(-200), None, status)])
+        with self.subTest("a stop to come: the person's isn't one yet, a record's says it stopped already"):
+            pid = self.listings("Stopping (fictional)", (-200, holdol, "One daily", "Active", None))
+            self.changed_med(pid, status="Stopped", stop=D(20))
+            self.assertEqual(self.meds_on(pid, 0), [(holdol, D(-200), None, "Active")])
+            pid = self.listings("Stopping by a record (fictional)", (-200, holdol, "One daily", "Stopped", 20))
+            self.assertEqual(self.meds_on(pid, 0), [(holdol, D(-200), D(-200), "Stopped")])
+
+    def test_a_dated_link_reads_the_events_once_however_many_medications(self):
+        """Counted, not timed: how often a view goes through the records' events doesn't grow with the medications listed
+        again and again."""
+        class Events(list):
+            read = 0
+
+            def __iter__(self):
+                Events.read += 1
+                return super().__iter__()
+
+        def loads(text):
+            got = json.loads(text)
+            return {**got, "events": Events(got["events"])} if isinstance(got, dict) and "events" in got else got
+
+        def reads(n):
+            pid = self.records_of(f"{n} medications (fictional)", {
+                **DATA, "labs": [], "costs": [], "upcoming": [],
+                "events": [{"id": i, "t": D(-200 + 100 * (i % 2)), "k": "med", "title": f"Fictional{chr(97 + i // 2)}ol 10 mg", "sub": ""} for i in range(2 * n)],
+                "details": {str(i): {"instructions": "One daily", "status": "Active"} for i in range(2 * n)}})
+            token, _ = self.make(pid=pid, sections=["medications"], to=D(-150))
+            Events.read = 0
+            with mock.patch.object(share_links, "json", types.SimpleNamespace(loads=loads, dumps=json.dumps)):
+                self.assertEqual([m["status"] for m in self.view(token).json()["medications"]], ["Active"] * n)
+            return Events.read
+        self.assertGreater(reads(2), 0)
+        self.assertEqual(reads(2), reads(20))
+
+    def test_a_dose_names_its_medication_as_it_was_then(self):
+        """On a link with a last day, in the medication log (its rows and the line over them): one
+        written since carries the name of that day, one of a medication first listed since no strength. Without a last
+        day, each as it was written."""
+        ev = lambda i, n, title: {"id": i, "t": D(n), "k": "med", "title": title, "sub": ""}
+        pid = self.records_of("Doses (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [], "details": {},
+            "events": [ev(1, -200, "Changedol 10 mg tablet"), ev(2, -20, "Changedol 40 mg tablet"), ev(3, -20, "Laterol 40 mg tablet")]})
+        p, c = f"/api/profiles/{pid}", self.c["robin"]
+        for key, t in (("changedol", -60), ("changedol", -55), ("laterol", -58)):
+            r = c.post(p + "/medications/doses", json={"med": key, "t": D(t) + "T08:00", "status": "taken"}, headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+        db = dbm.connect()
+        try:   # one dose written on its day, with the name of then
+            with dbm.transaction(db):
+                row = db.execute("SELECT id, body FROM med_doses WHERE profile_id=? ORDER BY id", (pid,)).fetchone()
+                body = {**json.loads(crypto.dec(row["body"])), "name": "Changedol 10 mg tabs"}
+                db.execute("UPDATE med_doses SET body=?, created=? WHERE id=?", (crypto.enc(json.dumps(body)), dbm.now() - 60 * 86400, row["id"]))
+                records.keep_doses(db, pid)
+        finally:
+            db.close()
+
+        def got(to):
+            token, _ = self.make(pid=pid, sections=["medications", "medlog"], to=to)
+            j = self.view(token).json()
+            return [m["name"] for m in j["medications"]], j["medlog"]["lead"], [r[1] for r in j["medlog"]["rows"]]
+        self.assertEqual(got(D(-50)), (
+            ["Changedol 10 mg tablet"], ["Changedol 10 mg tablet: 2 of 2 logged doses taken", "Laterol: 1 of 1 logged dose taken"],
+            ["Changedol 10 mg tablet", "Laterol", "Changedol 10 mg tabs"]))
+        self.assertEqual(got(None), (
+            ["Changedol 40 mg tablet", "Changedol 10 mg tablet", "Laterol 40 mg tablet"], ["Changedol 40 mg tablet: 2 of 2 logged doses taken", "Laterol 40 mg tablet: 1 of 1 logged dose taken"],
+            ["Changedol 40 mg tablet", "Laterol 40 mg tablet", "Changedol 10 mg tabs"]))
+        for name, bare in (("Laterol 40 mg tablet", "Laterol"), ("Vitamin B12 500 mcg", "Vitamin B12"), ("Potassium chloride 20 mEq", "Potassium chloride"),
+                           ("Amlodipine 5 mg-benazepril 20 mg", "Amlodipine-benazepril"), ("Laterol", "Laterol"), ("40 mg", "Medication"), ("", "Medication")):
+            self.assertEqual(medications.bare_name(name), bare)
+
+    def test_a_journal_entry_keeps_the_medication_its_person_picked(self):
+        """With or without a last day on the link, whichever strength it was and whenever the entry was written or saved: its
+        own day, corrected today, saved again unchanged, or written today about a day long past. One picked under a name
+        the records have dropped since keeps it too; one hidden by hand is left out as ever."""
+        ev = lambda i, n, title: {"id": i, "t": D(n), "k": "med", "title": title, "sub": ""}   # noqa: E731
+        data = {**DATA, "labs": [], "costs": [], "upcoming": [], "details": {}, "events": [
+            ev(1, -200, "Changedol 10 mg tablet"), ev(2, -100, "Changedol 20 mg tablet"), ev(3, -20, "Changedol 40 mg tablet"), ev(4, -20, "Laterol 5 mg")]}
+        pid = self.records_of("Picked (fictional)", data)
+        p, c, want = f"/api/profiles/{pid}/journal", self.c["robin"], {}
+        r = c.post(f"/api/profiles/{pid}/medications/own", headers=H, json={"name": "Ownol 5 mg", "start": D(-200), "status": "Active"})
+        self.assertEqual(r.status_code, 201, r.text)
+        entry = lambda title, n, med, note="": {"kind": "side_effect", "t": D(n), "title": title, "severity": 3, "med": med, "note": note}   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        for title, n, med, saved in (("on its day", -150, "Changedol 10 mg tablet", None), ("corrected", -149, "Changedol 10 mg tablet", "put right"),
+                                     ("saved again", -148, "Changedol 10 mg tablet", ""), ("the later one by then", -60, "Changedol 20 mg tablet", ""),
+                                     ("written today", -147, "Changedol 10 mg tablet", 0), ("picked as listed since", -61, "Changedol 40 mg tablet", 0),
+                                     ("first listed since", -62, "Laterol 5 mg", 0), ("typed in", -63, "Ownol 5 mg", 0)):
+            r = c.post(p, json=entry(title, n, med), headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+            jid = db.execute("SELECT max(id) FROM journal WHERE profile_id=?", (pid,)).fetchone()[0]
+            if saved != 0:   # written on its day, and saved again today where that's said
+                db.execute("UPDATE journal SET created=? WHERE id=?", (dbm.now() + n * 86400, jid))
+                if saved is not None:
+                    self.assertEqual(c.put(f"{p}/{jid}", json=entry(title, n, med, saved), headers=H).status_code, 200)
+            want[title] = med
+        with dbm.transaction(db):
+            records._bump(db, pid)
+        got = lambda to: {e["title"]: e.get("med") for e in self.view(self.make(pid=pid, sections=["journal"], to=to)[0]).json()["journal"]}   # noqa: E731
+        self.assertEqual(got(D(-50)), want)
+        self.assertEqual(got(None), want)
+
+    def test_a_change_typed_in_after_the_links_last_day_is_shown_and_the_form_says_so(self):
+        pid = self.records_of("Typed since (fictional)", {
+            **DATA, "labs": [], "costs": [], "upcoming": [], "events": [{"id": 1, "t": D(-200), "k": "med", "title": "Recordol", "sub": ""}],
+            "details": {"1": {"instructions": "One daily", "status": "Active"}}})
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                medications._save(db, pid, {"id": self.uid["robin"], "username": "robin"}, {"key": "recordol", "strength": "20 mg", "dose": "Two daily"})
+        finally:
+            db.close()
+        m = self.view(self.make(pid=pid, sections=["medications"], to=D(-50))[0]).json()["medications"]
+        self.assertEqual([(x["strength"], x["instructions"]) for x in m], [("20 mg", "Two daily")])
+        line = {s["id"]: s["what"] for s in self.c["robin"].get(f"/api/profiles/{pid}/links").json()["sections"]}["medications"]
+        self.assertTrue(line.endswith("as it was on the last of them, with any change typed in to it since"), line)
+
+    def test_a_stay_that_ended_after_the_links_last_day_shows_no_later_day(self):
+        told = [{"id": 90, "t": D(-30) + "T00:00:00", "end": D(-28) + "T23:59:00", "k": "stay", "title": "Told from results",
+                 "sub": f"Ward 7 · Inpatient results {D(-30)} – {D(-28)}"}]   # (a source with no admissions, importers/common.py)
+        pid = self.records_of("Stays (fictional)", {**SOURCES_DATA, "events": SOURCES_DATA["events"] + told})
+        view = lambda to: {v["title"]: (v["t"], v["end"], v["sub"]) for v in
+                           self.view(self.make(pid=pid, sections=["visits"], to=to)[0]).json()["visits"]}
+        self.assertEqual(view(D(-29))["Told from results"], (D(-30), None, "Ward 7"))
+        self.assertEqual(view(D(-28))["Told from results"], (D(-30) + "T00:00:00", D(-28) + "T23:59:00", f"Ward 7 · Inpatient results {D(-30)} – {D(-28)}"))
+        self.assertEqual(view(D(-14)), {"Hospital stay · Fictional General": (D(-15), None, "Ward 5"),
+                                        "Told from results": (D(-30) + "T00:00:00", D(-28) + "T23:59:00", f"Ward 7 · Inpatient results {D(-30)} – {D(-28)}"),
+                                        "Hospital stay": (D(-50) + "T00:00:00", D(-48) + "T23:59:00", f"Admitted {D(-50)} · last inpatient result {D(-48)}")})
+        self.assertEqual(view(D(-49)), {"Hospital stay": (D(-50), None, f"Admitted {D(-50)}")})
+        self.assertEqual(view(D(-12))["Hospital stay · Fictional General"],
+                         (D(-15) + "T00:00:00", D(-12) + "T23:59:00", "Ward 5 · 3 nights · transferred to Other Fictional Hospital"))
+
+    def test_a_target_set_after_the_links_last_day_isnt_shown(self):
+        pid = self.phone_profile()
+        r = self.c["robin"].put(f"/api/profiles/{pid}/settings/person.targets", headers=H, json={"value": {
+            "bp": {"sysHigh": 133, "by": "Dr. Fictional Example", "on": D(-1)}, "spo2": {"low": 91, "on": D(-30)}, "temp": {"high": 38}}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.addCleanup(self.c["robin"].delete, f"/api/profiles/{pid}/settings/person.targets", headers=H)
+        rows = lambda **span: [x[0] for x in self.view(self.make(pid=pid, sections=["targets"], **span)[0]).json()["targets"]["rows"]]
+        self.assertEqual(rows(**{"from": D(-20), "to": D(-3)}), ["Temperature", "Blood oxygen"])
+        self.assertEqual(rows(**{"from": D(-20)}), ["Blood pressure", "Temperature", "Blood oxygen"])
 
     def test_direction_controls_in_a_name_are_left_out(self):   # #1747
         """A name with a right-to-left override (or another direction control) typed in is kept without it, so what's
@@ -1099,6 +1504,30 @@ class ShareLinks(unittest.TestCase):
 
 
 NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+@NEEDS_NODE
+class PageOrder(unittest.TestCase):
+    """www/js/share.js: what a link's page shows first, and its claims"""
+
+    def test_medications_and_labs_first_and_claims_folded(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import DOM_PAGE, page_html, page_js
+        got = page_js("""(async () => { for (let i = 0; i < 60; i++) { runTimers(); await null; }
+          const b = document.querySelector('.share-unfold'), f = document.getElementById('shareFold'), now = () => [b.getAttribute('aria-expanded'), f.classList.contains('open')];
+          const out = [document.querySelectorAll('#shareBody section').map(s => s.id), document.querySelectorAll('#shareBar .chip').map(c => c.textContent), b.textContent, f.querySelectorAll('tbody tr').length, now()];
+          b.click(); out.push(now()); b.click(); out.push(now()); document.querySelectorAll('#shareBar .chip').at(-1).click(); return [...out, now()]; })()""",
+                      ["util.js", "util-app.js", "dates.js", "ranges.js", "chartkit.js", "units.js", "lab-ledger.js", "share.js"],
+                      DOM_PAGE + page_html("share.html") + """
+            document.fonts = {addEventListener() {}}; history.replaceState = () => {}; location.hash = "#" + "a".repeat(30); N.prototype.getBoundingClientRect = () => ({width: 1, top: 0, bottom: 9});
+            var scrollY = 0, getComputedStyle = () => ({}), fetch = async () => ({ok: true, status: 200, json: async () => ({profile: "Ana (fictional)", expires: 1, visits: [], results: [], medications: [],
+              sections: ["visits", "results", "medications", "journal", "costs"].map(id => ({id, label: id, what: ""})), journal: [], cut: {costs: 45},
+              costs: [{t: "2026-01-02", title: "Visit", provider: "Clinic", billed: 5, paid: 3, owe: 2}]})});""")
+        order = ["medications", "results", "visits", "journal", "costs"]
+        self.assertEqual(got[:4], [["share-" + s for s in order], order, "45 claims", 1])
+        self.assertEqual(got[4:], [["false", False], ["true", True], ["false", False], ["true", True]], "shut; opened and shut by its button; opened by its chip")
+        css = read("www", "css", "share.css")
+        self.assertIn("@media screen{.share-fold:not(.open){display:none}}", css, "on paper the claims are always there")
+
+
 # share-links.js's globals at load, and el() as a plain tree, for its #1679 note
 LOCAL_PAGE = ("var matchMedia = () => ({matches: false}), ME = null;"
               "var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)});"
@@ -1186,6 +1615,15 @@ class LocalAddress(unittest.TestCase):
                          [" · From the internet", " · Not on the sharing port", " · From the internet, once a sharing port is on", ""])
         for state in ("expired", "revoked", "maker_not_owner"):   # one that ended opens nowhere
             self.assertEqual([self.reach({**l, "state": state}, s) for l in (marked, plain) for s in (on, None)], [""] * 4, state)
+
+    def test_the_form_says_what_may_still_come_from_after_the_last_day(self):
+        from pagejs import page_js
+        got = page_js("[slLater('2026-02-14'), slLater(null)].map(p => p && said(p))", ["share-links.js"], LOCAL_PAGE)
+        self.assertEqual(got, ["With a last day, a few details can still come from what was added or changed after it: the group a test is listed under, "
+                               "a change typed in to a medication, its status left blank, how many doses were scheduled, the medication and strength a "
+                               "journal entry names, a claim's amounts, which of the scale's weights are left out as unlikely, and the name the phone "
+                               "gives a dose.", None])
+        self.assertIn("slLater(c.to)", read("www", "js", "share-links.js"), "said with what a holder of the link sees")
 
     def test_no_note_beside_a_public_link(self):
         for url in ("https://records.example.com/share.html#tok", "https://records.example.com/sanguity/share.html#tok", "http://8.8.8.8/share.html#tok"):
@@ -1515,6 +1953,13 @@ class PickedByTest(unittest.TestCase):
         self.store(pid, [{**rh, "txt": [[D(-3) + "T08:00:00", "Positive"]]}], events=[{"id": 1, "t": D(-3) + "T08:00:00", "k": "labitem", "title": "Rh", "sub": "", "hidden": 1}],
                    details={"1": {"type": "result", "name": "Rh", "rows": [["Rh Factor", "Positive", "", "", ""]]}})
         self.assertNotIn("notJudged", view(), "its latest's own report has no flag")
+
+    def test_a_result_flagged_critical_is_sent_as_critical(self):
+        pid = self.profile()
+        t, u = D(-5) + "T08:00:00", D(-6) + "T08:00:00"
+        self.store(pid, [{"name": "Potassium", "unit": "mmol/L", "pts": [[t, 6.9, 3.5, 5.1, "HH", "6.9"], [u, 5.6, 3.5, 5.1, "H", "5.6"]], "txt": []}])
+        r = self.db.execute("SELECT l.*, p.name AS profile_name FROM share_links l JOIN profiles p ON p.id=l.profile_id WHERE l.id=?", (self.link(pid, []),)).fetchone()
+        self.assertEqual([(p["flag"], p.get("critical")) for p in share_links.build(self.db, r)["results"][0]["results"]], [("High", True), ("High", None)])
 
     def test_words_their_report_flags_are_sent_with_the_flag(self):
         pid = self.profile()

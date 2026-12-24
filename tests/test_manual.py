@@ -226,6 +226,23 @@ class Manual(unittest.TestCase):
         self.assertFalse(r.json()["items"][0]["ok"], r.text)
         self.assertIn("can't be read (12,5000)", r.json()["items"][0]["fields"]["amount"])
 
+    def test_a_refund_is_typed_as_a_payment_with_a_minus(self):
+        """Money that came back: "-15" or "(15)" as a payment's amount is a refund, taken off what was paid; a claim's
+        amounts stay refused below zero."""
+        out = self.items([{"kind": "payment", "date": "2026-06-01", "payee": "Lakeside Clinic (fictional)", "amount": a}
+                          for a in ("-15", "(15.50)", "-$1,200", "--15", "-", "()")], save=False).json()["items"]
+        self.assertEqual([x["ok"] for x in out], [True, True, True, False, False, False], out)
+        self.assertIn("$15.00 refund", out[0]["summary"])
+        r = self.items([{"kind": "payment", "date": "2026-06-01", "payee": "Refund Clinic (fictional)", "amount": "-$1,200"}])
+        self.assertEqual(r.status_code, 200, r.text)
+        try:
+            pays = self.data(self.pid)["outOfPocket"]["payments"]
+            self.assertEqual([p["amount"] for p in pays if p["payee"].startswith("Refund")], [-1200.0])
+        finally:
+            self.robin.post(f"/api/profiles/{self.pid}/imports/{r.json()['import_id']}/undo", headers=H)
+        r = self.items([{"kind": "claim", "date": "2026-06-01", "provider": "Lakeside Clinic (fictional)", "billed": "-15"}], save=False)
+        self.assertIn("isn't an amount", r.json()["items"][0]["fields"]["billed"])
+
     def test_a_result_dated_after_today_is_questioned(self):
         """#1356: a lab result typed with a year wrong (2028 for 2026) went in with no question and became the latest
         draw the Overview reported. Refused as a home reading's is, with a day's slack for a time zone ahead."""

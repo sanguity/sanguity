@@ -56,7 +56,7 @@ notice on every page.
 """
 import contextlib, contextvars, datetime, math, re
 
-from . import clock, family, measures, pdfdoc, problems, ranges, records, settings, units
+from . import clock, family, measures, medications, pdfdoc, problems, ranges, records, settings, units
 from .importers import common
 
 SECTIONS = [("allergies", "Allergies"), ("conditions", "Conditions"), ("out_of_range", "Out-of-range results"), ("trends", "Trends since the last visit"),
@@ -64,7 +64,7 @@ SECTIONS = [("allergies", "Allergies"), ("conditions", "Conditions"), ("out_of_r
             ("prep", "Questions and notes")]
 NOTICE = ("Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and "
           "out-of-range results are flagged against the reference range printed on each result's own report "
-          "(or, for a result whose report gives none, a range set in Settings, marked as such). "
+          "(or, for a result whose report gives none, a range set under Labs and ranges, marked as such). "
           "Your care team interprets them in context.")
 SETTINGS_NOTE = "(settings): a range from settings, set by you for results whose report gives none; not from the lab."
 MAX_QUESTIONS, MAX_QUESTION_TEXT, MAX_PICKED = 30, 4000, 20   # (MAX_QUESTION_TEXT: the bound on an old page's ignored questions)
@@ -75,7 +75,6 @@ MAX_LEAVE_OUT, MAX_LEAVE_OUT_NAME, MAX_OTHER_CONDITIONS = 200, 300, 15
 CONDITIONS_NOTE = "As the records list them, with the status each gives."
 ALLERGIES_NOTE = "As recorded; none listed doesn't mean none."
 DEFAULT_DAYS = 90   # the "since" point with no past visit
-ACTIVE = {"active", "current", "taking", "ongoing", "in progress"}
 
 # Other features add a section here (register_section): (id, label, rows(db, pid, data, since, today) -> [{"when",
 # "title", "text"}]). The journal (#49) is meant to add "symptoms", recent symptoms; rows are shown as a list.
@@ -241,10 +240,18 @@ def fmt_num(v):
     if v is None:
         return ""
     a = abs(v)
+    if 0 < a < 0.01:   # two places would leave a digit, or none
+        return f"{v:.{1 - math.floor(math.log10(a))}f}".rstrip("0")
     if a >= 100:
         return f"{v:.0f}"
     s = f"{v:.1f}" if a >= 10 else f"{v:.2f}"
     return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def stored(v):
+    """A range's limit as it's stored, as Labs prints it (ranges.js rangeWords): "0.699", not fmt_num's "0.7", so a value
+    of 0.699 never sits beside a range that seems to leave it out, nor 0.0041 High beside "< 0"."""
+    return f"{v:.10g}"
 
 
 def _num(v):
@@ -272,7 +279,8 @@ def _pt(p):
     p = list(p) + [None] * (8 - len(p)) if isinstance(p, (list, tuple)) else [None] * 8
     v, lo, hi, text, edge = _num(p[1]), _num(p[2]), _num(p[3]), str(p[5] or "").strip(), str(p[7] or "")
     text = _apart(text, v)
-    return {"t": p[0], "d": _day(p[0]), "v": v, "lo": lo, "hi": hi, "flag": ranges.read_flag(p[4], v, lo, hi, text, edge),
+    crit = {"critical": True} if ranges.common.flag_code(p[4]) in ("HH", "LL", "AA") else {}   # its lab's own word, beside its flag (a share link's page)
+    return {"t": p[0], "d": _day(p[0]), "v": v, "lo": lo, "hi": hi, "flag": ranges.read_flag(p[4], v, lo, hi, text, edge), **crit,
             "text": text, "rs": "report", "edge": edge}
 
 
@@ -324,9 +332,9 @@ def out_of_range(p):
     return {"H": "High", "L": "Low"}.get(f[:1], "Flagged") if f else None
 
 
-def range_words(lo, hi, edge="", num=fmt_num):
+def range_words(lo, hi, edge="", num=stored):
     """"0.7–1.3", "≤ 5" or "≥ 60" ("" with neither); a limit that leaves its edge out (edge, #780) as printed, "< 5",
-    "> 60" (ranges.js rangeWords). num: how a limit is printed (a lab day's as stored, labday.stored, #1258)."""
+    "> 60" (ranges.js rangeWords). num: how a limit is printed (as stored)."""
     if lo is not None and hi is not None:
         return f"{num(lo)}–{num(hi)}"
     if hi is not None:
@@ -334,7 +342,7 @@ def range_words(lo, hi, edge="", num=fmt_num):
     return f"{'>' if '>' in (edge or '') else '≥'} {num(lo)}" if lo is not None else ""
 
 
-def range_text(p, num=fmt_num):
+def range_text(p, num=stored):
     w = range_words(p["lo"], p["hi"], p.get("edge"), num)
     return w + " (settings)" if w and p.get("rs") == ranges.SOURCE else w
 
@@ -351,7 +359,7 @@ def bound(p):
     return bool(ranges.comparator(p["text"]))
 
 
-def own_range(p, num=fmt_num):
+def own_range(p, num=stored):
     """The range a result is judged against, in words with its source (#752): ["report range", "1.7–2.4"], ["settings
     range", "5–20"]; with none, ["flagged on its report", ""] or ["no range given", ""]. num: range_words'."""
     w = range_words(p["lo"], p["hi"], p.get("edge"), num)
@@ -425,6 +433,8 @@ def _series(data, rcfg=None, day=_day):
                 kept.append(p)
             else:   # the same result again (crossmatch.copies made its copies one): once, from both sources
                 k["src"] += p["src"]
+                if p.get("critical"):
+                    k["critical"] = True
                 k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util-app.js labDraws)
         pts = [{**(p if p.pop("judged") else _judged(p, test, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
                for p in kept for test in [p.pop("test")]]   # (#1648) a range set in Settings is its test's
@@ -505,11 +515,16 @@ def not_judged_said(names, expected):
 
 
 def none_out(s):
-    """What the out-of-range list says with nothing in it: none are, but for the results in words that can't be told, and
-    which tests have results dated ahead of today."""
-    said = ("No results given in numbers since then are outside the reference range on their own report. " + s["not_judged_said"]
-            if s.get("not_judged") else "No results since then are outside the reference range on their own report.")
-    return said + (f" {ahead_said(s['ahead'])}" if s.get("ahead") else "")
+    """What the out-of-range list says with nothing in it: none are, but for the results that came with no range to be
+    outside of and those in words that can't be told, and which tests have results dated ahead of today."""
+    numbers = " given in numbers" if s.get("not_judged") else ""
+    bare, of = s.get("no_range") or (0, 0)
+    if bare and bare == of:
+        said = f"{of:,} result{'' if of == 1 else 's'}{numbers} since then, {'with no' if of == 1 else 'none with a'} reference range."
+    else:
+        said = (f"No results{numbers} since then are outside the reference range on their own report."
+                + (f" {bare:,} of {of:,} results{numbers} came with no reference range." if bare else ""))
+    return said + (f" {s['not_judged_said']}" if numbers else "") + (f" {ahead_said(s['ahead'])}" if s.get("ahead") else "")
 
 
 def words(data, day=_day):
@@ -570,25 +585,41 @@ def _upcoming(data, now, day=_day):
 
 def _medications(data, now):
     """The current medications: the medications the page shows (records._assemble's, medications.py: your own among
-    them, your changes made, those hidden left out, #1091), each whose latest listing hasn't stopped or ended before
-    now, and whose status, if it gives one, says it's taken."""
+    them, your changes made, those hidden left out, #1091), each listing of theirs that's taken now (medications.runs:
+    started by now, not stopped or ended before it) and whose status, if it gives one, says it's taken: two strengths the
+    records both list as active are two rows, one listed by two sources one (medications.one_each), the medication's own name
+    on the one it's known by. Those are together, the newest first, each with the day its record is from ("listed"), all
+    but the first with "more" (the medication counted once), and what's said with them ("note"); one alone has the day and a
+    note too where a later strength was stopped (medications.unsure)."""
     rows = []
     for m in data.get("medications") or []:
-        s = (m.get("spans") or [None])[-1]
-        # (#1161) within the time it's taken: not yet started again, nor stopped by today (a stop to come is current till then)
-        if not s or (s.get("stopped") and not (s.get("to") and s["to"] > now and s["to"] != s.get("from"))) \
-                or (s.get("to") and s["to"] < now) or str(s.get("from") or "") > now:
-            continue
-        status = str(s.get("status") or "").strip().lower()
-        if status and status not in ACTIVE:
-            continue
-        # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
-        # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
-        typed = str((m.get("own") or m.get("change") or {}).get("strength") or "").strip()
-        rows.append({"name": " ".join(x for x in (m.get("name") or "Medication", typed) if x),
-                     "instructions": s.get("dose") or "", "since": s.get("from") or "",
-                     "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])})
-    return sorted(rows, key=lambda r: r["name"].lower())
+        spans, mine = m.get("spans") or [], []
+        known = medications.lead(spans) if spans else None
+        taken = [s for s in reversed(spans) if str(s.get("from") or "") <= now and _taken(s, now) and _said_taken(s)]
+        # (first the one it's known by, then the others, the longest current first: one of each strength)
+        for s in medications.one_each(sorted(taken, key=lambda s: (s is known, medications.till(s)), reverse=True)):
+            # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
+            # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
+            name = " ".join(x for x in (m.get("name") or "Medication", medications.typed_strength(m)) if x) if s is known else s.get("title") or "Medication"
+            mine.append(({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
+                          "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])}, medications.listed_on(s)))
+        if note := medications.unsure(m, len(mine), now):
+            mine = sorted(mine, key=lambda x: x[1], reverse=True)
+            mine = [({**r, "listed": day, "note": note, **({"more": True} if i else {})}, day) for i, (r, day) in enumerate(mine)]
+        if mine:
+            rows.append([r for r, _ in mine])
+    return [r for g in sorted(rows, key=lambda g: g[0]["name"].lower()) for r in g]
+
+
+def _said_taken(s):
+    """Whether a listing's status, if it gives one, says it's taken (or stopped on a day to come: a stop planned)."""
+    status = str(s.get("status") or "").strip().lower()
+    return not status or status in medications.ACTIVE or bool(s.get("until") and status == "stopped")
+
+
+def _taken(s, now):
+    """Whether a listing begun is current: medications.runs, or till the day of a dose change dated ahead."""
+    return medications.runs(s, now) or bool(not s.get("stopped") and s.get("to") and s["to"] > now)
 
 
 def options(db, pid, uid):
@@ -765,6 +796,9 @@ def build(db, pid, uid, profile_name, opts):
         rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
         out["out_of_range"] = rows
+        numbers = [p for s in each(series) for p in s["pts"] if since < p["d"] <= now]   # (not judged: said with none out)
+        if bare := sum(p["lo"] is None and p["hi"] is None and not p["flag"] for p in numbers):
+            out["no_range"] = [bare, len(numbers)]
     if "trends" in wanted:
         rows, late = [], {}
         for name, s in ((n, s) for n in trend_names for s in [series[n], *series[n]["also"]]):   # each unit its row (#781)
@@ -806,6 +840,8 @@ def build(db, pid, uid, profile_name, opts):
             out["trends_ahead"] = _counted(late)
     if "medications" in wanted:
         out["medications"] = _medications(data, now)
+        if unsure := dict.fromkeys(r.pop("note") for r in out["medications"] if r.get("note")):
+            out["medications_note"] = " ".join(unsure)
     if "family" in wanted:
         out["family"] = family.summary_rows(data)
     if "appointments" in wanted:
@@ -820,7 +856,8 @@ def build(db, pid, uid, profile_name, opts):
     extra = []
     for sid, lbl, fn in EXTRA:
         if sid in wanted:
-            extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
+            with dated(out):
+                extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
     out["extra"] = extra
     if any(map(from_settings, out.get("out_of_range") or [])) or any(map(uses_settings, out.get("trends") or [])):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does
@@ -839,8 +876,20 @@ def build(db, pid, uid, profile_name, opts):
 
 def allergy_level(r):
     """(#1373) An allergy's severity and criticality in one cell, as recorded ("Severe · Criticality: High"), the
-    Overview's words; an empty one is left out, so never a label with nothing after it."""
-    return " · ".join(x for x in (r.get("severity") or "", f"Criticality: {r['criticality']}" if r.get("criticality") else "") if x)
+    Overview's words; an empty one is left out, so never a label with nothing after it. Where records disagree, each
+    word with the sources that give it, the worst first: "Severe (Clinic B), Mild (Clinic A)"; one that can't be put
+    in that order says so."""
+    def word(said, w, srcs):
+        odd = problems.unranked(said, w)
+        after = ", ".join([*srcs, *(["not ranked here"] if odd else [])])
+        return (f"“{w}”" if odd else w) + (f" ({after})" if after else "")
+
+    def words(k):
+        said = (r.get("said") or {}).get(k)
+        return ", ".join(word(said, w, srcs) for w, srcs in said) if said else r.get(k) or ""
+    severity, criticality = words("severity"), words("criticality")
+    return " · ".join(x for x in (severity, f"Criticality: {criticality}" if criticality else "",
+                                  (lambda e: e[:1].upper() + e[1:])(problems.ended_words(r))) if x)
 
 
 def allergy_none(a):
@@ -967,7 +1016,8 @@ class _Layout:
     as many as it takes, most None). running: the line over every page after the first."""
     def __init__(self, doc, s, running=None, most=MAX_PAGES):
         self.doc, self.s, self.page, self.y = doc, s, None, 0
-        self.running, self.most = running or f"Visit summary · {s['profile']}", most
+        # (plain: the name is said at its first place alone, pdfdoc.watched)
+        self.running, self.most = pdfdoc.plain(running or f"Visit summary · {s['profile']}"), most
         self.left_out = {}
         self.new_page()
 
@@ -987,6 +1037,7 @@ class _Layout:
 
     def heading(self, text, count=None):
         self.need(40)   # a heading with at least a row under it
+        pdfdoc.part(text)
         self.y -= 8
         self.page.text(MARGIN, self.y, text + (f" ({count:,})" if count is not None else ""), 12, True, INK)
         self.y -= 5
@@ -1101,7 +1152,7 @@ def _ticks(lo, hi, n):
     return out
 
 
-def _chart(page, row, names, x, top, w, h=CHART_H, mark=None, num=fmt_num):
+def _chart(page, row, names, x, top, w, h=CHART_H, mark=None, num=stored):
     """A trend's chart (#302), as the preview's (chartkit.js ckSolo): its name over it (names, its lines); the value axis
     (round numbers, a hairline each); each result's own range shaded as steps, with its edges; the line through its
     results (row["spark"]: the last one on or before the "since" day and each after) and a dot each, a red triangle
@@ -1214,7 +1265,7 @@ def _chart_h(names, h=CHART_H):
     return 8 + 9 * (len(names) - 1) + 7 + h + 16
 
 
-def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num=fmt_num):
+def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num=stored):
     """The trends' charts (#302), cols a row, each row kept whole on a page: those of least results or more (two; a
     lab day's one, #1258); note under them (notes()'s "charts"). h, mark, num: _chart's."""
     rows = [r for r in rows if sum(1 for p in r["spark"] if p[1] is not None) >= least]
@@ -1265,10 +1316,15 @@ def _when(d):
 def render(s):
     """The summary object as a PDF: (bytes, {"pages", "fits", "left_out": {section: rows not shown}, "charts"}). The
     trends' charts (#302) only where everything fits with them: else it's made again without them (charts false), so
-    they never push the medications or the questions off the pages; the preview follows."""
+    they never push the medications or the questions off the pages; the preview follows. With them, what the PDF's fonts
+    can't show as it is (pdfdoc.said)."""
     with dated(s):
-        out = _render(s, True)
-        return out if out[1]["fits"] else _render(s, False)
+        for charts in (True, False):
+            with pdfdoc.watched() as w:
+                pdf, fit = _render(s, charts)
+            if fit["fits"]:
+                break
+        return pdf, {**fit, **pdfdoc.said(w)}
 
 
 def _render(s, charts):
@@ -1280,8 +1336,10 @@ def _render(s, charts):
     p.text_right(W - MARGIN, lay.y + 4, f"Prepared {fmt_date(s['prepared'])}", 9, False, MUTED)
     p.text_right(W - MARGIN, lay.y - 8, "from the records in Sanguity", 9, False, MUTED)
     lay.y -= 20
+    pdfdoc.part("Name")
     p.text(MARGIN, lay.y, s["profile"], 13, True, INK)
     lay.y -= 15
+    pdfdoc.part("Appointment")
     a = s.get("for")
     who = " · ".join(x for x in ((a or {}).get("who"), (a or {}).get("where")) if x)
     since = s["since"]
@@ -1386,12 +1444,14 @@ def _render(s, charts):
                     _charts(lay, rows, said.get("charts"))
             elif sid == "medications":
                 rows = s["medications"]
-                lay.heading("Current medications", len(rows))
+                lay.heading("Current medications", sum(not r.get("more") for r in rows))   # (each once, in however many strengths)
                 if not rows:
                     lay.note("No current medications in the records.")
                     continue
                 lay.table(sid, [("MEDICATION", 180), ("INSTRUCTIONS", 150), ("SINCE", 66), ("SOURCE", None)], rows,
-                          lambda r: [r["name"], r["instructions"], _when(r["since"]), r["source"]])
+                          lambda r: [r["name"] + (f" (listed {fmt_date(r['listed'])})" if r.get("listed") else ""), r["instructions"], _when(r["since"]), r["source"]])
+                if s.get("medications_note"):
+                    lay.note(s["medications_note"])
             elif sid == "family":
                 rows = s["family"]
                 lay.heading("Family history", len(rows))

@@ -13,6 +13,7 @@
    zdate(t)                  a Date-like object (getDate, setHours, setMonth, toLocaleDateString...) whose calendar
                              is their zone's: for stepping through days, weeks and months on axes and in bins
    zToday()                  today's "YYYY-MM-DD" for them
+   dayBadge(t, month)        a day's badge's two parts, in the format's order
    zonePlace(z)              a time zone in words, by its place: "New York time", "UTC" (#1684) */
 "use strict";
 const DATES = {zone: "", format: ""};   // "" until read: the browser's zone; the browser language's own format
@@ -70,8 +71,10 @@ function _fmt(t, o) {
   const p = f.formatToParts(d), am = i => p[i]?.type === "dayPeriod";
   return p.map((x, i) => x.type === "literal" && (am(i - 1) || am(i + 1)) ? x.value.replace(/\s/g, "\u00a0") : x.value).join("");
 }
-/* ms to add to an instant to get their wall-clock time as if it were UTC (offsets change only on a quarter hour) */
+/* ms to add to an instant to get their wall-clock time as if it were UTC (offsets change only on a quarter hour); none for
+   no time (NaN, a record whose date can't be read): it stays NaN, shown as "" */
 function zOffset(t) {
+  if (!isFinite(t)) return 0;
   if (!_zfmt) return -new Date(t).getTimezoneOffset() * 6e4;
   const k = Math.floor(t / 9e5);
   let o = _zcache.get(k);
@@ -99,7 +102,7 @@ class ZDate {
   toLocaleDateString(loc, o) { return loc === undefined && o && (o.year || o.month || o.day || o.weekday) ? _fmt(this.t, o) : new Date(this.t).toLocaleDateString(loc, _withZone(o)); }
   toLocaleString(loc, o) { return new Date(this.t).toLocaleString(loc, _withZone(o)); }
   toLocaleTimeString(loc, o) { return new Date(this.t).toLocaleTimeString(loc, _withZone(o)); }
-  iso() { return this.w.toISOString().slice(0, 10); }
+  iso() { return isFinite(this.w) ? this.w.toISOString().slice(0, 10) : ""; }
 }
 const zdate = t => new ZDate(t);
 const isoDay = t => zdate(t).iso();
@@ -115,6 +118,13 @@ function zParse(s) {
   if (_OFFSET.test(s)) return Date.parse(s);
   const w = Date.parse(s + "Z");
   return isNaN(w) ? Date.parse(s) : zFromWall(w);
+}
+
+/* a day's badge (.up-date, .share-badge): its day, large, and its month, small, in the order this person's dates have them:
+   the month over the day, or the day over the month for "15 Nov 2026". month: its words, where they say more than "Nov" */
+function dayBadge(t, month = zdate(t).toLocaleDateString(undefined, {month: "short"})) {
+  const parts = [el("small", {text: month}), el("b", {text: String(zdate(t).getDate())})];
+  return _order() === "dmy" ? parts.reverse() : parts;
 }
 
 /* how far to move the ISO time t so that it shows on day ("YYYY-MM-DD"), [days, minutes] (Fix the date… of a lab

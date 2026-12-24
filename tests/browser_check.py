@@ -909,6 +909,19 @@ def start_app():
         raise SystemExit("The test server couldn't bind a port in 5 tries.")
     for name in ("sanguity", "uvicorn"):   # (once uvicorn has set up its logging)
         logging.getLogger(name).addHandler(AppLog())
+
+    def keep_fresh():
+        """The fresh check of each sign-in made here kept from running out as a part goes on (it lasts 5 minutes), so a
+        check's own tidying (deleting the profile it made) isn't refused; one a check puts at 0, to be asked, stays 0."""
+        while not srv.should_exit:
+            time.sleep(30)
+            try:
+                con = dbm.connect()
+                con.execute("UPDATE sessions SET verified_at=? WHERE verified_at > ?", (dbm.now(), dbm.now() - 280))
+                con.close()
+            except Exception as e:   # (the folder gone as the run ends, or the database busy: the next turn)
+                print(f"  keep_fresh: {type(e).__name__}")
+    threading.Thread(target=keep_fresh, daemon=True).start()
     return srv, f"http://127.0.0.1:{port}"
 
 
@@ -1204,6 +1217,7 @@ def sharing_port_links_check(browser, base, cookies, check):
         got["through"] = hp.evaluate("[location.origin, [...document.querySelectorAll('#shareBody > section')].map(s => s.id), document.cookie]")
         rows = "document.querySelectorAll('#share-costs tbody tr').length"
         before = hp.evaluate(rows)
+        hp.click("#share-costs .share-unfold")   # the claims are folded
         hp.locator("#share-costs .share-more button", has_text="Show all").click()
         until(hp, f"{rows} > {before}")
         got["all"] = [before, hp.evaluate(rows)]
@@ -2120,11 +2134,19 @@ def foot_walk(page, limit=200):
     return out
 
 
+# what a page folds away, opened, so a check of all it can show looks at it too: Sign-in rules' Advanced, and the fields
+# of each target not in use (as its Add a target opens them, focus left where it was)
+OPEN_FOLDED_JS = """() => { for (const d of document.querySelectorAll('main details.gs-more')) d.open = true;
+  for (const f of document.querySelectorAll('main .tgt-form[hidden]')) targetOpen(f); }"""
+
+
 def open_group(page, g, nav=".set-nav"):
     """Show a group of a page with a sidebar as a person would: its link in the sidebar; or on Sources at phone width,
-    where the sidebar gives way to the Overview's cards (#283), its card there, back on the Overview first."""
+    where the sidebar gives way to the Overview's cards (#283), its card there, back on the Overview first. What the
+    group folds away is opened."""
     if page.evaluate(f"!!document.querySelector(`{nav} a[data-group='{g}']`)?.checkVisibility()"):
         page.click(f"{nav} a[data-group='{g}']")
+        page.evaluate(OPEN_FOLDED_JS)
         return
     page.wait_for_selector("main[data-group]:not([data-group=''])", state="attached", timeout=10000)   # a group shown: the role known
     if page.evaluate("document.querySelector('main').dataset.group") != "overview":
@@ -3018,6 +3040,7 @@ def general_env_check(browser, base, cookies, check, db_path):
                          ("connected", "#genExpBody [role=switch]"), ("install-about", "#genAbout .kv")):
             pg.click(f"#setNav a[data-group={grp}]")
             pg.wait_for_selector(sel, state="visible", timeout=10000)
+            pg.evaluate(OPEN_FOLDED_JS)
             got["fixed"] += pg.evaluate(fixed_js)
             got["tags"] += pg.evaluate(tags_js)
         seen["days"] = [pg.evaluate("document.getElementById('gs-sessionDays')?.value"), pg.evaluate("document.getElementById('genActDays')?.value")]
@@ -3047,6 +3070,7 @@ def general_env_check(browser, base, cookies, check, db_path):
             pg.set_viewport_size({"width": 1400, "height": 900})
             pg.evaluate("document.adoptedStyleSheets = []")
             pg.click(f"#setNav a[data-group={grp}]")
+            pg.evaluate(OPEN_FOLDED_JS)
             pg.wait_for_timeout(300)
             serious += axe_check(pg, f"{name}, the environment setting it too")[0]
             pg.set_viewport_size({"width": 320, "height": 800})
@@ -3105,6 +3129,8 @@ def settings_taken_check(browser, base, cookies, check, db_path):
         pg.wait_for_selector("#hostOrigins", timeout=20000)
         got["again"] = pg.evaluate("!!document.getElementById('hostTaken')")
         pg.click("#setNav a[data-group=accounts]")
+        pg.wait_for_selector("#gs-more > summary", state="visible", timeout=10000)
+        pg.click("#gs-more > summary")   # (the cookie's is under Advanced)
         pg.wait_for_selector("#gs-cookieSecure-never", state="visible", timeout=10000)
         got["choices"] = pg.evaluate("[...document.querySelectorAll('#genSecBody input[name=gs-cookieSecure]')].map(i => [i.value, i.checked, i.labels[0].textContent])")
         pg.click("#gs-cookieSecure-never")
@@ -3328,9 +3354,10 @@ def signin_forgot_check(check, browser, base, cookies):
         ctx.close()
     check("sign-in: under the password, a forgotten one is asked of whoever set up Sanguity, and that person is given the "
           "reset command; not on an install that signs in only with its provider (#1685)",
-          got == {"text": "Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run "
-                          "server.manage reset-password with your username on the server.",
-                  "shown": True, "code": "server.manage reset-password", "oidc only": False}, got)
+          got == {"text": "Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run this on "
+                          "the server, in Sanguity's folder, with your username: docker compose exec app python -m server.manage reset-password NAME. Not with Docker "
+                          "Compose? See README → Running a command on each kind of install.",   # (owner OK 2026-12-24)
+                  "shown": True, "code": "docker compose exec app python -m server.manage reset-password NAME", "oidc only": False}, got)   # (owner OK 2026-12-24)
     return errs
 
 
@@ -6997,6 +7024,12 @@ def news_card_check(browser, base, cookies, check):
         check("…wider than a phone, all four and no Show all, the links on one line with a dot between; focus on Show all as the width "
               "left a phone's goes to the list's heading",
               held == "newsAll" and wide == [4, False, "newsFlagsH", "See them on Labs · See them on the timeline"], [held, wide])
+        # the page is drawn again a moment after its width changes (timeline.js): the new heading keeps the focus
+        vp.evaluate("document.getElementById('ovNews').dataset.was = '1'")
+        vp.set_viewport_size({"width": 1390, "height": 900})
+        vp.wait_for_function("document.getElementById('ovNews') && !document.getElementById('ovNews').dataset.was", timeout=5000)
+        redrawn = vp.evaluate("document.activeElement?.id")
+        check("…and stays on that heading once the page is drawn again at its new width", redrawn == "newsFlagsH", redrawn)
         # ---- Done failing: the card kept, said, focus on Done
         overview()
         vp.wait_for_selector("#ovNews", timeout=10000)
@@ -7461,7 +7494,7 @@ def appeals_costs_check(browser, base, cookies, check):
         want = [amt for d, amt in ((D(-25), 260), (D(-30), 200)) if y and y["start"] <= d <= y["end"]]
         sum_line = js("document.getElementById('sumAppeals')?.textContent ?? null")
         sum_rest = js("""y => [[...document.querySelectorAll('#sumCard .stats.four .tile')].map(t => [t.querySelector('.lbl').textContent, t.querySelector('.val').textContent]),
-            [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]],
+            [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]],   /* (owner OK 2026-12-24) */
             [...document.querySelectorAll('#sumLines .ov-row')].map(r => r.querySelector('.n').textContent),
             [...document.querySelectorAll('#view-costs .card[id]:not(.card .card)')].map(c => c.id),
             document.getElementById('sumAppeals')?.parentElement?.id ?? null]""", y)
@@ -12704,11 +12737,12 @@ def change993(said, cur, prev):
     return None
 
 
-def latest993(got):
+def latest993(got, critical=()):   # (owner OK 2026-12-24)
     """What's wrong with Labs' Latest (LATEST993_JS's) against each lab's chart (#993): every lab with a result in the
     period listed once, with none none; each the results at its chart's latest time (the top of its table, two at one
     time both, in any order), each its value and unit, flag and range as the table gives them, and its day; and each
-    one's change from the result before that time, the next row of the table (#995, change993: those say "change of")"""
+    one's change from the result before that time, the next row of the table (#995, change993: those say "change of");
+    critical: the (lab, day) whose result its report flags critical, its value there said so, no other's (owner OK 2026-12-24)"""
     bad, rows = [] if got["charts"] else ["no chart to hold it against"], {(n, u): r for n, u, *r in got["latest"]}
     if len(rows) != len(got["latest"]):
         bad.append(f"a lab listed twice: {[r[:2] for r in got['latest']]}")
@@ -12723,7 +12757,8 @@ def latest993(got):
         if len(ranges) == 1:   # (one said once for two at one time that have it, #1027)
             ranges = [ranges[0].replace("no range on their reports", "no range on its report")] * len(r[0])
         got_t = sorted([v, f, g, c] for (v, f), g, c in zip(r[0], ranges, said))
-        want_t = sorted([t[1].split(" (reported ")[0], re.sub(r"[▲▼◆]\s*", "", t[3]).strip(), "ref " + t[2].split(" · ")[0] if t[2].split(" · ")[0] else "no range on its report", t[1]] for t in at)
+        note = ", critical on its report" if any(n == lab and trs[0][0].startswith(day + ",") for lab, day in critical) else ""   # (owner OK 2026-12-24)
+        want_t = sorted([t[1].split(" (reported ")[0] + note, re.sub(r"[▲▼◆]\s*", "", t[3]).strip(), "ref " + t[2].split(" · ")[0] if t[2].split(" · ")[0] else "no range on its report", t[1]] for t in at)   # (owner OK 2026-12-24)
         if len(ranges) != len(r[0]) or len(said) != len(r[0]) or [x[:3] for x in got_t] != [x[:3] for x in want_t] or not any(trs[0][0].startswith(p) for p in r[1].split(" · ")[1:]):
             bad.append(f"{n} ({u}): {r[0]} {r[1]!r}, its chart's latest {[x[:3] for x in want_t]} on {trs[0][0]}")
         elif r[2] is not None:
@@ -13037,7 +13072,7 @@ def general_security_check(check, browser, base, cookies):
     page = ctx.new_page()
     js = page.evaluate
     page.goto(base + "/settings.html?profile=1#signin-rules")
-    page.wait_for_selector('#genSecBody [data-key="security.triesAccount"]', timeout=20000)
+    page.wait_for_selector('#genSecBody [data-key="security.triesAccount"]', state="attached", timeout=20000)   # (under Advanced, closed)
     fresh_check(page)   # (asked of each change; its own flow is #1006's check)
     drawn = js("""[[...document.querySelectorAll('#genSecBody [data-key]')].map(r => r.dataset.key),
       [...document.querySelectorAll('#genSecBody .set-num')].map(i => [i.id, i.min, i.max]),
@@ -13051,6 +13086,8 @@ def general_security_check(check, browser, base, cookies):
           "the Secure cookie is About's (#1119); password checks at once a row that applies after a restart (#1173)",
           drawn[0] == ["security." + k for k in keys] and drawn[2:] == [True, "accounts", False, ["users", "signin-rules", "signin-provider"], False]
           and ["gs-sessionHours", "0", "12"] in drawn[1] and ["gs-idleMinutes", "0", "1440"] in drawn[1] and ["gs-reauthMinutes", "1", "5"] in drawn[1], drawn)
+    page.click("#gs-more > summary")   # (the rarer rules are folded under Advanced, open from here on)
+    page.wait_for_selector('#genSecBody [data-key="security.triesAccount"]', state="visible", timeout=10000)
     # past its bound: the bar's Save says why, and it stays as typed
     page.fill("#gs-triesHere", "6")
     marked = js("[document.getElementById('signin-rules').dataset.dirty, document.querySelector('[data-key=\"security.triesHere\"]').classList.contains('set-changed')]")
@@ -13466,6 +13503,8 @@ def idle_page_check(check, browser, base, cookies):
     # where it was, scrolled as it was and focus where it was
     ctx, pg, asked, st, th = signed_in()
     pg.set_viewport_size({"width": 390, "height": 800})
+    pg.wait_for_timeout(100)
+    pg.clock.run_for(1000)   # (the lists drawn again for the new width, before one of their controls is focused)
     was = pg.evaluate("""() => { scrollTo(0, 700); const b = [...document.querySelectorAll('main button, main a[href]')].find(b => b.getBoundingClientRect().top > 100
         && b.getBoundingClientRect().bottom < innerHeight); b.id ||= 'b1202'; b.focus({preventScroll: true}); return [scrollY, b.id, Math.round(b.getBoundingClientRect().top)]; }""")
     pg.clock.run_for(301000)   # (the server's sign-in not moved on: used elsewhere, as far as the page knows)
@@ -15091,7 +15130,7 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_timeout(100)
         s10_ok["claim"] = (meta_cl == ["About these words", "About these words", "explainPop", "false", True]
                            and exp_cl == "true" and pop_cl["open"] and pop_cl["title"] == "About these words"
-                           and "Plan paid" in pop_cl["terms"] and "Your share" in pop_cl["terms"]
+                           and "Paid by insurance" in pop_cl["terms"] and "Your share" in pop_cl["terms"]   # (owner OK 2026-12-24)
                            and pop_cl["terms"] == want10["claim"] and all(pop_cl["dds"])
                            and pop_cl["foot"] == "Written for Sanguity.")
         s10_esc["claim"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_cl)}), document.querySelector({json.dumps(sel_cl)}).getAttribute('aria-expanded')]") == [False, True, "false"]
@@ -15180,7 +15219,7 @@ def explain_check(check, browser, base, cookies):
             page.emulate_media(color_scheme="light")
             page.wait_for_timeout(200)
         tk_desk_back = js("(() => { const tk = document.getElementById('tlKindsInfo'); return !!tk && tk.nextElementSibling?.id === 'chips' && document.getElementById('qBox').previousElementSibling?.id === 'chips'; })()")
-        check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels (and inside Filters sheet at 390 px), list each place's terms with the Sanguity credit, claim lists Plan paid and Your share, denied claim reads provider-denied note from explanations.json, Escape/close returns focus, and axe finds nothing serious",
+        check("…Costs words (claim, costs-claims, costs-plan) and record kinds (timeline-kinds) ⓘ sit outside headings/labels (and inside Filters sheet at 390 px), list each place's terms with the Sanguity credit, claim lists Paid by insurance and Your share, denied claim reads provider-denied note from explanations.json, Escape/close returns focus, and axe finds nothing serious",
               all(s10_ok.values()) and all(s10_esc.values()) and denied_ok.get("found") and denied_ok.get("hasNote")
               and where10_bad == [] and tk_phone_ok and tk_desk_back and not axe10,
               [s10_ok, s10_esc, denied_ok, where10_bad, tk_phone_ok, tk_desk_back, axe10[:6], want10])
@@ -17119,10 +17158,10 @@ def schedule_zone_check(check, browser, base, cookies):
               and "America/New_York" not in ny["text"], [put, ny])
         put = js(zone, "")
         utc = hint(key)
-        check("…with none set (the browser's own, UTC): “Times are in UTC, as no time zone is set.”, linking to Settings → Display's "
+        check("…with none set (the browser's own, UTC): “Times are in UTC, as no time zone is set.”, linking to Settings → You → Display's "
               "Dates and times (#1684)",
               put == 200 and bool(utc) and utc["text"].startswith("Times are in UTC, as no time zone is set.")
-              and utc["links"] == [["Settings → Display", "settings.html#sec-dates"]], [put, utc])
+              and utc["links"] == [["Settings → You → Display", "settings.html#sec-dates"]], [put, utc])   # (owner OK 2026-12-24)
     except Exception as e:
         check("…Add a schedule's time zone words (#1684): the check ran to its end", False, repr(e)[:400])
     finally:
@@ -18181,6 +18220,8 @@ def household_menu_check(check, browser, base, cookies):
         page.click("#profileMenuBtn")
         first = js("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility()).slice(0, 2)
             .map(x => x.matches('[role=separator]') ? '|' : [x.textContent, x.getAttribute('href'), x.querySelector('use')?.getAttribute('href')])""")
+        side = js("[...document.querySelectorAll('.side-manage a')].filter(a => a.checkVisibility()).map(a => a.textContent)")
+        check("…and the sidebar's Manage has it too, first", side[:2] == ["Household", "Sources"], side)
         check("Household (household 3): the profile menu's first item, then a separator, its own icon",
               len(first) == 2 and first[1] == "|" and first[0][:2] == ["Household", "household.html?profile=1"] and first[0][2].endswith("icons/sprite.svg#i-house"), first)   # (the use's href is drawn absolute: /icons/sprite.svg#i-house)
         page.click("#householdLink")
@@ -18220,7 +18261,7 @@ def household_menu_check(check, browser, base, cookies):
         p2.click("#b")
         p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
         p2.click("#profileMenuBtn")
-        seen = p2.evaluate("!!document.querySelector('#householdLink') && document.querySelector('#householdLink').checkVisibility()")
+        seen = p2.evaluate("[...document.querySelectorAll('#householdLink, .side-manage a[href^=\"household\"]')].some(a => a.checkVisibility())")
         p2.keyboard.press("Escape")
         found2 = palette(p2, "household")
         check("…an account on one profile has neither the menu's item nor the palette's",
@@ -18563,6 +18604,86 @@ def res_reported_1994_check(check, browser, base, cookies):
     return errs
 
 
+def part_paid_check(check, browser, base, cookies):
+    """A claim's share paid in part. As the owner whose cookies are given: a profile of their own with a $250 share and an
+    unlinked $100 payment to its provider. Waiting for you asks about it (axe light and dark, 390 px); Not this claim is noted, listed
+    under Your answers and asked again; It paid no claim is undone; Yes, part of it links it: the claim's row on Costs, its editor, the payment's and the
+    claim's drawer all say $100.00 paid, $150.00 left. The profile goes in finally. Returns script errors."""
+    from server import db as dbm2, records as rec2
+    NAME, errs, pid = "Part paid (fictional)", [], None
+    sdb = dbm2.connect()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    send = """([path, body, method]) => fetch(path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(async r => [r.status, await r.json().catch(() => null)])"""
+    ROW = "#lookParts li[data-ref]"
+    ASK = f"[...document.querySelectorAll('{ROW}')].map(li => [li.querySelector('b').textContent, li.querySelector('p').textContent, ...[...li.querySelectorAll('button')].map(b => b.textContent)])"
+    try:
+        pg.goto(base + "/household.html")
+        pg.wait_for_selector("#hhList > section", timeout=20000)
+        pid = js(send, ["api/profiles", {"name": NAME}, "POST"])[1]["id"]
+        with dbm2.transaction(sdb):
+            rec2.store(sdb, pid, {"events": [{"id": 1, "t": "2026-03-10T12:00:00", "k": "claim", "title": "MRI (fictional)", "key": "claims-x:1"}], "labs": [],
+                                  "details": {"1": {"type": "claim", "status": "Paid", "billed": 900, "paid": 500, "owe": 250, "provider": "Harbor Imaging (fictional)"}},
+                                  "costs": [{"id": 1, "d": "2026-03-10", "billed": 900, "paid": 500, "owe": 250, "status": "Paid", "prov": "Harbor Imaging (fictional)", "title": "MRI (fictional)"}],
+                                  "outOfPocket": {"payments": [{"d": "2026-04-01", "payee": "Harbor Imaging (fictional)", "amount": 100, "group": "Medical bills", "key": "payments-csv:1"}]}}, "dataset")
+        pg.goto(base + f"/sources.html?profile={pid}#waiting")
+        pg.wait_for_selector(ROW, timeout=20000)
+        asked = js(ASK)
+        check("Waiting for you asks whether an unlinked payment paid part of a claim's share", len(asked) == 1 and asked[0][0].startswith("Payment $100.00 to Harbor Imaging (fictional), ")
+              and "Did it pay part of your share of “MRI (fictional)”" in asked[0][1] and "($250.00)?" in asked[0][1] and asked[0][2:] == ["Yes, part of it", "Not this claim", "It paid no claim"]
+              and js("[document.querySelector('#lookParts h2').textContent, document.getElementById('lookSame').hidden]") == ["Possibly part of a claim (1)", True], asked)
+        serious = axe_check(pg, "A payment for part of a share, light")[0]
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious += axe_check(pg, "A payment for part of a share, dark")[0]
+        js("delete document.documentElement.dataset.theme")
+        check("…axe, light and dark: no serious finding", not serious, serious)
+        pg.set_viewport_size({"width": 390, "height": 844})
+        check("…at 390 px nothing scrolls sideways", js("document.documentElement.scrollWidth - innerWidth") <= 0)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.click(f"{ROW} button:text-is('Not this claim')")
+        pg.wait_for_function("document.getElementById('lookParts').hidden && !document.getElementById('lookSaid').hidden", timeout=10000)
+        pg.click("#lookSaid summary")
+        said = js("document.querySelector('#lookSaid li').textContent")
+        check("…Not this claim is kept under Your answers, naming the claim and the payee", "MRI (fictional)" in said and "Said the payment of Apr 1, 2026 to Harbor Imaging (fictional) didn't pay part of it" in said and "$100" not in said, said)
+        pg.click("#lookSaid li button:text-is('Ask again')")
+        pg.wait_for_selector(ROW, timeout=10000)
+        pg.click(f"{ROW} button:text-is('It paid no claim')")
+        pg.wait_for_function("document.getElementById('lookParts').hidden", timeout=10000)
+        pg.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+        pg.wait_for_selector(ROW, timeout=10000)
+        pg.click(f"{ROW} button:text-is('Yes, part of it')")
+        pg.wait_for_function("document.getElementById('lookParts').hidden", timeout=10000)
+        toast = js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()")
+        check("…Yes says what's left", toast == "Noted: it paid part of the claim; $150.00 left.", toast)
+        pg.goto(base + f"/?profile={pid}#costs-paid")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && !!document.getElementById('oopOwed')", timeout=20000)
+        js("applyPreset('all')")
+        pg.wait_for_function("oopRows().some(r => r.type === 'claim')", timeout=5000)
+        got = js("[...document.querySelectorAll('#paidTable tbody tr[data-oop]')].map(r => r.textContent)")
+        figs = js("['oopTotal', 'oopOwed'].map(i => document.querySelector(`#${i} .val`).textContent).concat(document.querySelector('#oopOwed .delta').textContent)")
+        check("…Costs says $100.00 paid, $150.00 left on the claim's row, and its figures add up",
+              len(got) == 2 and any("$100.00 paid, $150.00 left" in r for r in got) and figs == ["$250", "$150", "claim shares and bills with no payment recorded, and what's left of shares paid in part"], [got, figs])
+        for kind, want in (("pay", "matched by hand; $150.00 of that share is still counted as not yet paid."), ("claim", "$100.00 paid, $150.00 left: the rest is counted")):
+            key = js(f"oopKey(oopRows().find(r => r.type === '{kind}'))")
+            pg.click(f"#paidTable tr[data-oop={key}] .cell-btn")
+            pg.wait_for_selector("#oopEdit", timeout=5000)
+            check(f"…the {kind}'s own words say it", want in pg.inner_text("#oopEdit"), pg.inner_text("#oopEdit")[:400])
+        pg.click("#oopEdit >> text=Close")
+        js("openEvent(EV.find(e => e.k === 'claim'))")
+        pg.wait_for_function("document.getElementById('dbody').textContent.includes('$150.00')", timeout=10000)
+        check("…and the claim's drawer", "Of your share, $100.00 paid, $150.00 left." in pg.inner_text("#dbody"), pg.inner_text("#dbody")[:400])
+    finally:
+        if pid and not pg.is_closed():
+            js(send, [f"{base}/api/profiles/{pid}", {"confirm_name": NAME}, "DELETE"])
+        ctx.close()
+        sdb.close()
+    return errs
+
+
 def household_look_check(check, browser, base, cookies):
     """(#1671) Household's Waiting for you line. As the owner whose cookies are given: a profile of their own, with none;
     then a day of lab results dated 2099 on it: "1 thing is waiting for you.", as GET …/look/count says; the keyboard
@@ -18841,7 +18962,7 @@ def lab_day_pdf_check(check, browser, base, cookies):
               "each labelled, the flagged ones ticked; the span a select, 2 years at first",
               f["expanded"] == "true" and f["open"] and f["first"] and f["legend"] == "History charts of this day's labs" and f["boxes"] >= 3
               and f["flaggedTicked"] and f["labelled"] and f["span"] == "2y"
-              and f["spans"] == ["6 months", "1 year", "2 years", "5 years", "Everything"], f)
+              and f["spans"] == ["Everything", "5 years", "2 years", "1 year", "6 months"], f)   # (owner OK 2026-12-24)
         for _ in range(f["boxes"] + 2):   # Tab on to the lab search
             pg.keyboard.press("Tab")
             if js("document.activeElement.hasAttribute('list')"):
@@ -20555,8 +20676,8 @@ def sources_documents_1862_check(check, browser, base, cookies):
         side = js("""[[...document.querySelectorAll('#srcNav a[data-group]')].map(a => a.dataset.group),
             document.querySelector('#srcNav a[aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
             document.querySelector('#srcNav a[data-group=documents]').textContent.trim(), sgIcon('sources/documents')]""")
-        check("Sources → Documents (#1862): an owner's sidebar lists Documents after Upload files, its address opening it, titled Documents, its icon its own (file-up)",
-              side[0][side[0].index("upload") + 1] == "documents" and side[1:] == ["documents", "Documents", "Documents", "file-up"], side)
+        check("Sources → Add documents (#1862): an owner's sidebar lists it after Upload files, its address opening it, titled Add documents, its icon its own (file-up)",
+              side[0][side[0].index("upload") + 1] == "documents" and side[1:] == ["documents", "Add documents", "Add documents", "file-up"], side)   # (owner OK 2026-12-24)
         page.click("#srcDocAdd")
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         dlg = js("[document.querySelector('#docAddDlg h2').textContent, document.getElementById('docScan').checkVisibility(), document.activeElement.id]")
@@ -20635,7 +20756,7 @@ def sources_documents_1862_check(check, browser, base, cookies):
         page.wait_for_function("document.querySelector('#srcNav [aria-current=page]')?.dataset.group === 'overview' && document.querySelector('main').dataset.role === 'viewer'", timeout=20000)
         viewer = js("""[[...document.querySelectorAll('#srcNav a[data-group]')].map(a => a.dataset.group), location.hash,
             document.getElementById('srcDocs').checkVisibility(), SgSources.canEdit()]""")
-        page.unroute("**/api/me")
+        page.unroute_all(behavior="ignoreErrors")   # (one may still be being answered: "Route is already handled")
         check("…a viewer has no Documents group: the sidebar lists All sources and Import history only, and #documents shows All sources (#1862)",
               viewer == [["overview", "history"], "#overview", False, False], viewer)
     except Exception as e:
@@ -20734,7 +20855,7 @@ def share_lines_1375_check(check, browser, base, cookies):
               [bad, {w: got[w][0] for w in got}])
         check("share links (#1375): …and the page was sent none of the form's long lines; printed, each short line is shown",
               sent and not any(longs[s] in t for s in secs for t in sent)
-              and len(printed) == 3 and all(ok and p == got[1400][0][s] for (p, ok), s in zip(printed, secs)),
+              and len(printed) == 3 and all(ok and p == got[1400][0][s] for (p, ok), s in zip(printed, ("medications", "results", "visits"))),   # (owner OK 2026-12-24)
               [len(sent), printed])
     finally:
         if made and made.get("link"):
@@ -20747,7 +20868,7 @@ def share_lines_1375_check(check, browser, base, cookies):
 def share_seen_as_1678_check(check, browser, base, cookies):
     """(#1678) A link's page was headed by the profile's name alone, "My records: shared records", so a doctor couldn't
     tell whose records they were. The owner (the cookies given; profile 1, "My records") opens New share link: its
-    "Name they'll see" field holds the profile's name, with a line suggesting the person's name; typed "Ana Ruiz", the
+    "Name they'll see" field starts as "Patient", with a line on putting the person's name; typed "Ana Ruiz", the
     line goes, and the form's "Anyone who has this link can read" says it (81 characters first: Make the link is off,
     with the server's words for it). The link made with it, opened signed out,
     is headed "Ana Ruiz: shared records" (the tab's title too), and so is its printed page; "My records" is nowhere on
@@ -20766,8 +20887,8 @@ def share_seen_as_1678_check(check, browser, base, cookies):
         owner.locator("#links .share-links button", has_text="New share link").click()
         owner.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
         first = owner.evaluate(hint)
-        check("share links (#1678): New share link's “Name they'll see” holds the profile's name, “My records”, with a line "
-              "suggesting the person's name", first[0] == "My records" and first[1] and "person's name" in first[1], first)
+        check("share links (#1678): New share link's “Name they'll see” starts as “Patient”, not the profile's name, with a line "
+              "on putting the person's name", first[0] == "Patient" and first[1] and "person's name" in first[1], first)   # (owner OK 2026-12-24)
         # (review) over 80 characters: Make the link is off, and the form says what the server would (a soft cap: the
         # field has no maxlength); back to 80, it's on again
         go = owner.locator("#links .share-form button", has_text="Make the link")
@@ -20942,7 +21063,7 @@ def doc_catalog_1401_check(check, browser, base, cookies):
         check("…Save sends what changed, and the drawer's list then says Kind Letter, From, the tag, the note (its line break kept) and Filed (a "
               "save files it) (documents 3, #1401)",
               saved[0] == [["Kind", "Letter"], ["From", frm], ["Tags", tag], ["Note", note], ["Filed", "Filed"]]
-              and len(sent) == 1 and sorted(sent[0]) == ["add_tags", "from", "kind", "note", "title"], [saved, sent])   # what was ticked, not the whole list (#1398); owner OK 2026-12-22
+              and len(sent) == 1 and sorted(sent[0]) == ["add_tags", "from", "kind", "note", "title", "was"], [saved, sent])   # what was ticked, not the whole list (#1398); owner OK 2026-12-22; what each held (owner OK 2026-12-24)
         check("…after Save, focus is on Details' Edit (documents 3, #1401)", saved[1:] == ["docEdit", "false"], saved[1:])
         js("closeDrawer({force: true})")
         page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (2)'", timeout=10000)
@@ -21705,7 +21826,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
               and sorted(w for _, w in mu) == sorted([phrase, "mu (fictional)"]), [len(held), on_way, theirs, mu])
 
         # ---- Apply to existing documents…: with none holding its words, said under the card, no question; then a letter
-        # titled with them (Details, through the API: so filed, its Kind the person's), asked first, applied, undone
+        # titled with them (Details, through the API: so filed, with no Kind chosen: the rule sets it too), asked first, applied, undone
         apply_btn = f"#docrulesBody button[aria-label='Apply to existing documents: {phrase}']"
         page.click(apply_btn)
         page.wait_for_function("document.getElementById('docrulesMsg').textContent.startsWith('No document')", timeout=10000)
@@ -21742,11 +21863,11 @@ def doc_rules_1402_check(check, browser, base, cookies):
         tagged = on_documents()
         check("…Apply to existing documents… with no document holding its words says “No document would change: none has its words, or each one "
               "that has them is set already.” under the card, with no question, focus kept on it; a letter titled with them, Apply asks “Apply "
-              "“Example Health Plan (fictional)” to existing documents?”, “It would tag 1 document. What someone set by hand stays as it is.” "
+              "“Example Health Plan (fictional)” to existing documents?”, “It would change 1 document: tag 1 and set the Kind of 1. What someone set by hand stays as it is.” "
               "(Cancel, Apply; axe finds nothing serious in it, light and dark); applied, the toast “Changed 1 document.” with Undo, focus back on "
               "Apply, and the Documents page shows the letter tagged (documents 4, #1402)",
               nothing == ["No document would change: none has its words, or each one that has them is set already.", False, f"Apply to existing documents: {phrase}"]
-              and retitled == 200 and asked_apply == [f"Apply “{phrase}” to existing documents?", "It would tag 1 document. What someone set by hand stays as it is.", ["Cancel", "Apply"]]
+              and retitled == 200 and asked_apply == [f"Apply “{phrase}” to existing documents?", "It would change 1 document: tag 1 and set the Kind of 1. What someone set by hand stays as it is.", ["Cancel", "Apply"]]   # (owner OK 2026-12-24)
               and not found and applied == [f"Apply to existing documents: {phrase}", ["Undo"], "Changed 1 document."] and tagged == [tag],
               [nothing, retitled, asked_apply, found, applied, tagged])
         page.click("#sgToasts button:text-is('Undo')")
@@ -22441,7 +22562,7 @@ DOC_LINKS_ROWS = "[...document.querySelectorAll('#docLinks li')].map(li => [li.q
 def doc_links_drawer_check(check, browser, base, cookies):
     """(documents 3b, #1766) A document's drawer: Linked records, as the owner whose cookies are given, on a new profile
     of their own (deleted after) with two fictional PDFs added, a follow-up and a bill typed in. The letter's drawer lists
-    its own record, "From the import" and "This record", with Unlink. + Link a record opens "Link a record" (a labelled
+    its own record, "This record", with Unlink. + Link a record opens "Link a record" (a labelled
     search, the results a radio group): a follow-up chosen with the pointer (focus to Link), linked, "Linked." with Undo,
     which takes it off. By keyboard alone: Enter on + Link a record, focus in the search, typing, ArrowDown twice, Enter:
     the second result linked, focus back on + Link a record. Unlink: "Unlinked.", Undo brings the row back with focus
@@ -22478,10 +22599,10 @@ def doc_links_drawer_check(check, browser, base, cookies):
         page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
         open_letter(page)
         first = [js("document.getElementById('docLinksHead').textContent"), rows()]
-        check("Documents 3b (#1766), a document's drawer: “Linked records” lists the record it came with, “From the import” and "
-              "“This record”, with Unlink",
+        check("Documents 3b (#1766), a document's drawer: “Linked records” lists the record it came with, “This record”, with Unlink "
+              "(added on Documents, so not “From the import”)",
               made == [201, 201] and first[0] == "Linked records" and len(first[1]) == 1 and first[1][0][0].startswith(titles[0])
-              and first[1][0][1] == ["From the import", "This record"] and first[1][0][2], [made, first])
+              and first[1][0][1] == ["This record"] and first[1][0][2], [made, first])   # (owner OK 2026-12-24)
 
         # ---- Link with the pointer, then Undo
         page.click("#docLinkAdd")
@@ -23758,6 +23879,81 @@ def upload_aside_1887_check(check, browser, base, cookies):
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
                 check("…(#1887) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+ODD_WALK = """async () => {   // every tab, each of Labs' views, two periods, and each record's drawer: what went wrong, by where
+  const bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  const go = async (what, f) => { try { await f(); } catch (e) { bad.push(what + ": " + String(e && e.message || e)); } };
+  const tabs = shownTabs();
+  for (const p of ["all", "1y"]) { await go("period " + p, () => setPeriod(p));
+    for (const t of tabs) await go("tab " + t, async () => { switchTab(t); await wait(150); }); }
+  for (const v of ["chart", "heatmap", "compare", "latest", "home"]) await go("labs " + v, async () => { switchTab("labs", v); await wait(150); });
+  switchTab("timeline");
+  const kinds = new Set();
+  for (const e of [...EV]) await go("drawer " + e.k + " " + e.id, async () => {
+    await openEvent(e);
+    if (!document.getElementById("dbody").textContent.trim()) throw Error("empty");
+    kinds.add(e.k);
+    closeDrawer({force: true}); });
+  await wait(300);
+  return {bad, tabs: tabs.length, drawers: EV.length, kinds: [...kinds].sort()}; }"""
+
+
+def odd_records_check(check, browser, base, cookies):
+    """An export with every field of every kind of record (tests/odd_records.py) uploaded and saved, as the owner whose
+    cookies are given, on a new profile of their own (deleted after); then rows stored as they are with values of other kinds
+    in the fields of each kind of record, beside it: the profile opens, with every tab and every record's drawer. Returns
+    script errors."""
+    from server import db as dbm, records, watch_store
+    from tests import odd_records as odd
+    errs, name, pid = [], "Sam's odd records (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)) if "ResizeObserver" not in str(e) else None)
+    page.on("response", lambda r: errs.append(f"HTTP {r.status} {r.url}") if r.status >= 500 else None)
+    js = page.evaluate
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        page.set_input_files("#pickFiles", files=[{"name": "README.txt", "mimeType": "text/plain", "buffer": b"Sanguity export: a fictional one\n"},
+                                                  {"name": "data.json", "mimeType": "application/json", "buffer": json.dumps(odd.whole()).encode()}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > 0 && /^(Ready to import|Import failed)/.test({last_card}.textContent)", timeout=30000)
+        js(f"{last_card}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({last_card}.textContent)", timeout=30000)
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                for v in odd.ODD.values():
+                    records.store(db, pid, {k: x for k, x in odd.odd(v).items() if k != "watch"}, "upload", fmt="sanguity")
+            n = db.execute("SELECT COUNT(*) FROM events WHERE profile_id=?", (pid,)).fetchone()[0]
+            watch = odd.whole()["watch"]
+            for part, x in watch.items():   # (the lists' entries, each with a value of another kind)
+                if isinstance(x, list):
+                    x += [{**y, **{k: v for k in y if k != "key"}} if isinstance(y, dict) else [v] * len(y) for y in x[:1] for v in odd.ODD.values()]
+            watch_store._write(watch_store._target(db, pid)[0], watch)
+        finally:
+            db.close()
+        page.goto(base + f"/?profile={pid}")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!DATA && DATA.events.length >= {n}", timeout=30000)
+        got = js(ODD_WALK)
+        check("Records with values of other kinds in their fields: the profile opens, each of its tabs, and a drawer of every kind of record",
+              not got["bad"] and got["tabs"] > 6 and got["drawers"] > n * .7 and len(got["kinds"]) >= 13, got)
+    except Exception as e:
+        check("Records with values of other kinds in their fields: the check ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…its profile deleted", False, stopped(e))
         ctx.close()
     return errs
 
@@ -26049,7 +26245,7 @@ def main():
             check("under the CSP: the Sources page's scripts run, import.html opening Upload files",
                   strict.evaluate("document.querySelectorAll('#profile option').length") == 2 and strict.evaluate(
                       "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Waiting for you", "Portals and health plans", "Phone and watch",
-                      "Upload files", "Documents", "Type records in", "Paste a Health Link", "Import history"])   # #1862: Sources' Documents group (owner OK 2026-12-14)
+                      "Upload files", "Add documents", "Type records in", "Paste a Health Link", "Import history"])   # #1862: Sources' Documents group (owner OK 2026-12-14); its name (owner OK 2026-12-24)
             for sel in ("#srcList .src-in", "#historyList li", "#watch .w-addr", "#connList p"):
                 strict.wait_for_selector(sel, state="attached", timeout=10000)
             check("…every section drawn, only the group's shown", strict.evaluate(
@@ -26741,7 +26937,7 @@ def main():
             # ---- #286 one setting row: in every group of Settings, Sharing, Account and Admin with something to set, each
             # setting is a row, its name and help on the left (about 38%) and its control on the right at 1400 px (a .wide
             # one, a table, under its name), and the two one under the other at 375 px, as wide as the row
-            rows_js = """() => { const out = {}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
+            rows_js = """() => { const out = {}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click(); (""" + OPEN_FOLDED_JS + """)();
             const rows = [...document.querySelectorAll('main .set-row')].filter(r => r.checkVisibility() && r.querySelector(':scope > .set-row-lbl').checkVisibility());   // (a card's one setting, nothing to mark: its control alone, #494)
             if (rows.length) out[a.dataset.group] = rows.map(r => { const b = r.getBoundingClientRect(), l = r.querySelector(':scope > .set-row-lbl').getBoundingClientRect(),
               c = r.querySelector(':scope > .set-row-ctl').getBoundingClientRect();
@@ -26767,7 +26963,7 @@ def main():
             # side), never a hint in a name's place; a card whose rows follow its head has its line of hint there and its first
             # rule right under it (Display's, Units, Account's, Offline records, Calendar feed); each list empty says so
             # through emptyState(); Create account is a setting row, as Share with someone is. At 1400 and 375 px
-            con494_js = r"""() => { const out = {align: [], rule: [], nameless: [], rows: 0}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click();
+            con494_js = r"""() => { const out = {align: [], rule: [], nameless: [], rows: 0}; for (const a of document.querySelectorAll('main > nav.set-nav a[data-group]')) { a.click(); (""" + OPEN_FOLDED_JS + r""")();
           const vis = n => !!n && n.checkVisibility();
           const first = box => [...box.querySelectorAll('*')].find(n => vis(n) && n.getBoundingClientRect().height > 0 && !n.closest('.vh'));
           for (const r of document.querySelectorAll('main .set-row')) {
@@ -26970,6 +27166,7 @@ def main():
                     strict.evaluate("SgSources.ready.then(() => true)")
                 for g in strict.evaluate("[...document.querySelectorAll('main > nav.set-nav a[data-group]')].map(a => a.dataset.group)"):
                     strict.click(f"main > nav.set-nav a[data-group='{g}']")
+                    strict.evaluate(OPEN_FOLDED_JS)
                     help_here(f"{page_} {g}")
             strict.goto(base + "/guide.html?profile=1")
             help_here("guide")
@@ -27348,7 +27545,7 @@ def main():
             form.locator(".share-labpick input").first.check()
             sees = form.locator(".share-sees").inner_text()
             check("share links: the form says plainly what a holder of the link can see",
-                  all(w in sees for w in ("Anyone who has this link", "My records", "Visits and hospital stays", f"only {lab}", "of any date",
+                  all(w in sees for w in ("Anyone who has this link", "“Patient”", "Visits and hospital stays", f"only {lab}", "of any date",   # (owner OK 2026-12-24)
                                           "no documents", "nothing can be changed", "logged")) and "Medications" not in sees, sees[:400])
             # #1500: the name box, From and To are named by their visible labels alone (they had an aria-label of their own, a
             # second name), and a section's checkbox by its title alone, described by what it shows
@@ -27528,11 +27725,11 @@ def main():
             check("share links: the page is sent with the pages' CSP", "script-src 'self'" in (r.headers.get("content-security-policy") or ""))
             hp.wait_for_selector("#share-visits", timeout=10000)
             shown = hp.evaluate("[...document.querySelectorAll('#shareBody > section')].map(s => s.id)")
-            check("share links: only the chosen sections", shown == ["share-visits", "share-results"], shown)
+            check("share links: only the chosen sections", shown == ["share-results", "share-visits"], shown)   # (owner OK 2026-12-24)
             labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
           .map(r => r.textContent)""")   # #289: its row, and its history (under the profile's name for it, the report's in the history)
             check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
-            # (#1532) the table's "Within its range" and "Trend" cells hold words in the accessibility tree (their strip and
+            # (#1532) the table's "Place in its range" and "Trend" cells hold words in the accessibility tree (their strip and
             # sparkline are drawn, aria-hidden), for every row
             cells1532 = [hp.locator(sel).nth(i).aria_snapshot() for sel in ("#share-results .share-latest td.share-pos", "#share-results .share-latest td.share-tr")
                          for i in range(hp.locator(sel).count())]
@@ -27540,7 +27737,7 @@ def main():
                   len(cells1532) >= 2 and all(re.search(r'cell "[^"]+"', c) for c in cells1532)
                   and not any(re.search(r"range \d|\d to \d", c) and "trend" not in c for c in cells1532), cells1532)   # (a range's figures stay in the visible "Range 150–400", not said twice)
             check("share links: the page says whose records, until when, and not medical advice",
-                  "My records" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))
+                  "Patient" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))   # (owner OK 2026-12-24)
             check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
             check("share links: no cookie is set for the holder", holder.cookies() == [], holder.cookies())
             # (#1590) nothing kept in the holder's browser: the page doesn't load pwa.js, so no service worker is
@@ -27664,15 +27861,15 @@ def main():
             hp.goto("about:blank")
             hp.goto(share_url)
             hp.wait_for_selector("#share-visits", timeout=10000)
-            back1555 = [secs_now(hp, "visits results")]
+            back1555 = [secs_now(hp, "results visits")]   # (owner OK 2026-12-24)
             hp.evaluate("t => { location.hash = t; }", made289["path"].split("#")[1])
-            back1555.append(secs_now(hp, "visits results medications"))
+            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK 2026-12-24)
             hp.go_back()
-            back1555.append(secs_now(hp, "visits results"))
+            back1555.append(secs_now(hp, "results visits"))   # (owner OK 2026-12-24)
             hp.go_forward()
-            back1555.append(secs_now(hp, "visits results medications"))
+            back1555.append(secs_now(hp, "medications results visits"))   # (owner OK 2026-12-24)
             check("share links: two links opened in one tab: Back shows the first again, Forward the second, the address holding neither token (#1555)",
-                  back1555 == [[w, base + "/share.html"] for w in ("visits results", "visits results medications") * 2], back1555)
+                  back1555 == [[w, base + "/share.html"] for w in ("results visits", "medications results visits") * 2], back1555)   # (owner OK 2026-12-24)
             hp.set_viewport_size({"width": 1400, "height": 900})
             hp.goto("about:blank")   # a new page, not the first link's with only its address after the # changed
             hp.goto(base + "/" + made289["path"])
@@ -27684,7 +27881,7 @@ def main():
               .querySelector('.share-printed th')?.textContent)""")
             check("…a share link's test whose name ends with its unit in brackets (Band neutrophils (%), in %) heads its printed history with its "
                   "unit once; one without it has its unit after its name (#1695)", sh1695 == ["Band neutrophils (%): every result"] * 2, sh1695)
-            # #1236: a share link's Lab results with only results given in words said "No lab results in this range": each
+            # #1236: a share link's Lab results with only results given in words said there were none in its dates: each
             # is listed, test, date and words; a test with numbers keeps its row in Latest results
             sh1236 = hp.evaluate("""() => { const text = [{name: 'Fictional culture', label: 'Fictional culture', panel: '', unit: '', results: [],
                 texts: [{t: '2026-11-16T08:00:00', value: 'No growth'}, {t: '2026-10-02T08:00:00', value: 'Light growth'}]}];
@@ -27692,10 +27889,10 @@ def main():
               return {rows: [...a.querySelectorAll('table:not(.share-latest) tbody tr')].map(r => [...r.cells].map(c => c.textContent.replace(/\\s+/g, ' ').trim())),
                       latest: a.querySelectorAll('table.share-latest').length, text: a.textContent, none: b.textContent,
                       days: ['2026-11-16T08:00:00', '2026-10-02T08:00:00'].map(t => shDay(t).replace(/\\s+/g, ' '))}; }""")
-            check("…a share link's Lab results lists results given in words (test, date, the words), not “No lab results in this range”; "
+            check("…a share link's Lab results lists results given in words (test, date, the words), not “No lab results in this period”; "
                   "with none of either it still says so (#1236)",
                   sh1236["rows"] == [["Fictional culture", sh1236["days"][0], "No growth"], ["Fictional culture", sh1236["days"][1], "Light growth"]]
-                  and sh1236["latest"] == 0 and "No lab results in this range" not in sh1236["text"] and sh1236["none"] == "No lab results in this range.", sh1236)
+                  and sh1236["latest"] == 0 and "No lab results in this period" not in sh1236["text"] and sh1236["none"] == "No lab results in this period.", sh1236)   # (owner OK 2026-12-24)
             l289 = hp.evaluate("""() => { const t = document.querySelectorAll('#share-results table.share-latest'), rows = [...t[0].tBodies].flatMap(b => [...b.rows]);
           const tests = rows.filter(r => r.querySelector(':scope>th>.share-open'));
           return {tables: t.length, h3: document.querySelectorAll('#share-results h3').length, tests: tests.map(r => r.querySelector('.share-open').textContent),
@@ -27704,7 +27901,7 @@ def main():
             flags: tests.map(r => r.querySelector('.share-flag')?.textContent || '').filter(Boolean), sparks: t[0].querySelectorAll('svg.share-spark').length}; }""")
             check("share links (#289): Lab results is one Latest results table (test with its range, latest with its flag, its place in its range, trend, results: #1314), a row per test by the "
                   "profile's name for it, not the report's, under its panel, flagged in words, its history closed",
-                  l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Within its range", "Trend", "Results"]
+                  l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Place in its range", "Trend", "Results"]   # (owner OK 2026-12-24)
                   and "Neutrophils (absolute)" in l289["tests"] and "Automated Abs Neutrophil Cnt" not in l289["tests"] and len(l289["panels"]) >= 2
                   and l289["hists"] == len(l289["tests"]) and l289["open"] == 0 and l289["sparks"] > 0
                   and all(f[0] in "▲▼◆" and f[2:] for f in l289["flags"]), l289)
@@ -27775,8 +27972,8 @@ def main():
             hp.emulate_media(forced_colors="none")
             check("…the sections' bar: a chip each, sticky under the header, the first marked; Lab results scrolls there, its heading "
                   "just under the bar with focus, marked (pressed, in forced colours too), the address as it was (no token in it, #1555)",
-                  bar_at["chips"] == ["Visits and hospital stays", "Lab results", "Medications"] and bar_at["sticky"] == "sticky"
-                  and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Visits and hospital stays"
+                  bar_at["chips"] == ["Medications", "Lab results", "Visits and hospital stays"] and bar_at["sticky"] == "sticky"   # (owner OK 2026-12-24)
+                  and abs(bar_at["top"] - bar_at["head"]) < 1 and bar_at["current"] == "Medications"   # (owner OK 2026-12-24)
                   and bar_went["focus"] == "H2 Lab results" and bar_went["in"] == "share-results" and bar_went["bottom"] <= bar_went["h2"] < bar_went["bottom"] + 60
                   and bar_went["current"] == "Lab results" and bar_went["hash"] == bar_at["hash"] == len(base + "/share.html") and bar_went["marked"] and bar_forced is True, [bar_at, bar_went, bar_forced])
             hp.set_viewport_size({"width": 760, "height": 1000})   # about a letter page's width
@@ -27838,6 +28035,7 @@ def main():
             with hp.expect_response(lambda x: x.url.endswith("/api/share/view")) as first498:
                 hp.goto(base + "/" + made491["path"])
             hp.wait_for_selector("#share-results .share-latest", timeout=10000)
+            hp.click("#share-costs .share-unfold")   # the claims are folded: open for all that's measured below
             # #498: the view sends a long section's latest 20 rows and how many it has, the rest only on Show all
             sent498 = first498.value.json()
             long498 = {k: len(v["rows"] if isinstance(v, dict) else v) for k, v in sent498.items()
@@ -27850,7 +28048,7 @@ def main():
                            "until": "first and last days", "nights": "how many nights", "admit": "reason for admission"},
                 "procedures": {"Date": "the date", "Kind": "the kind", "Title": "the title"},
                 "medications": {"Medication": "the name", "Instructions": "the instructions", "From": "started", "Until": "stopped", "status": "status"},
-                "results": {"Test": "each test", "Latest": "value", "Within its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",
+                "results": {"Test": "each test", "Latest": "value", "Place in its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",   # (owner OK 2026-12-24)
                             "Results": "how many there are", "Date": "date", "Result": "value", "Reference range": "reference range",
                             "panel": "under its panel", "named": "its reports' name", "unit": "unit"},
                 "appointments": {"When": "the date and time", "What": "the title", "With": "with whom", "Where": "where"},
@@ -27858,7 +28056,7 @@ def main():
                             "mood": "mood and energy", "med": "the medication an entry is linked to", "where": "where on the body",
                             "group": "the symptom group it was logged with", "pic": "the photos attached"},
                 "costs": {"Date": "date", "Service": "the service or medicine it was for", "Provider": "the provider", "Billed": "what was billed",
-                          "Insurance paid": "what insurance paid", "Your share": "your share"},
+                          "Paid by insurance": "what insurance paid", "Your share": "your share"},   # (owner OK 2026-12-24)
                 "about": {"Birth date": "the birth date", "Sex used for reference ranges": "the sex labs base reference ranges on",
                           "Date": "with its date", "Height": "each height"},
                 "home_bp": {"Date and time": "the date and time", "Systolic/diastolic": "both pressures", "Pulse": "the pulse", "Device": "the device"},
@@ -28354,7 +28552,7 @@ def main():
             six514 = [[ln.strip() for ln in p_.extract_text().splitlines()] for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
             hp.emulate_media(media="screen")
             apart514s["six months"] = apart514(six514, renamed514["six months"])
-            heads514 = [pg.count("Test Latest Within its range Trend Results") for pg in six514]
+            heads514 = [pg.count("Test Latest Place in its range Trend Results") for pg in six514]   # (owner OK 2026-12-24)
             strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made514["link"]["id"])
             check("…a six-month link to lab results, printed with every history open: Latest results' column names at most once a page, on "
                   "page 1 (#514: above each test's row after a history, 3 or 4 a page)",
@@ -28393,7 +28591,7 @@ def main():
             check("…a ten-year link to lab results, printed with every history open: Latest results' column names above its first row on each page "
                   "with its rows, on none holding only a history, no page before the last more than a quarter empty, its histories back after "
                   "(#505: on page 1 only; #509: over a history alone)",
-                  head505 == "Test Latest Within its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]
+                  head505 == "Test Latest Place in its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]   # (owner OK 2026-12-24)
                   and all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for h, _, rs in pages505)
                   and max(p[1] for p in pages505[:-1]) <= 792 / 4, [head505, back509, pages505])
             strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made289["link"]["id"])
@@ -28477,6 +28675,7 @@ def main():
                     strict.click(f".set-nav a[data-group={g}]")
                     if g in ready352:
                         strict.wait_for_selector(ready352[g], state="attached", timeout=10000)
+                    strict.evaluate(OPEN_FOLDED_JS)
                     strict.wait_for_timeout(300)
                     if path.startswith("sources") and g == "manual":
                         strict.evaluate("() => { document.getElementById('manKind-visit').click(); document.getElementById('manKind-labs').click(); }")
@@ -29664,7 +29863,8 @@ def main():
                 [...document.querySelectorAll('#cmpBody tbody tr')].map(tr => [...tr.cells].map(c => c.textContent)), !!document.getElementById('cmpSvg')]""")
             jround = lambda v: int((v + .5) // 1)   # as JavaScript's Math.round, not Python's round half to even
             pct297 = lambda v: ("−" if jround(v) < 0 else "") + f"{abs(jround(v))}%"
-            want_rows = sorted(((ts, n, pct297((v - lo) / (hi - lo) * 100) if lo is not None and hi is not None and hi > lo else "Not placed: one limit or none")
+            place297 = lambda v: f"{'over' if v > jround(v) else 'under'} {jround(v)}%" if jround(v) in (0, 100) and v != jround(v) else pct297(v)   # (owner OK 2026-12-24)
+            want_rows = sorted(((ts, n, place297((v - lo) / (hi - lo) * 100) if lo is not None and hi is not None and hi > lo else "Not placed: one limit or none")   # (owner OK 2026-12-24)
                                 for n, pts in recs297 for ts, v, lo, hi in pts), key=lambda r: -r[0])
             got_rows = [(r[1], r[4]) for r in ctab[2]]
             check("Labs compared (#297): a third view, Compare, at #labs-compare; up to three labs on one axis, every value label a percentage of the "
@@ -30499,7 +30699,7 @@ def main():
                   "grey, a bar for each month with any, months over their years; the ranked bars' notes in ink; the arrow keys step the months, saying each",
                   c300["units"] == ["Your share", "Paid by insurance"] and c300["yr"] > 0 and c300["share"] and c300["paid"] and c300["n"] == c300["want"]
                   and c300["legend"][:2] == ["Your share", "Paid by insurance"] and c300["notes"]
-                  and k300[1] == "application" and bool(k300[0]) and "Your share $" in k300[0] and "Insurance paid $" in k300[0], [c300, k300])
+                  and k300[1] == "application" and bool(k300[0]) and "Your share $" in k300[0] and "Paid by insurance $" in k300[0], [c300, k300])   # (owner OK 2026-12-24)
             check("…the running totals on the kit's time axis, stepped through from the keyboard to the last date, its legend's keys lines",
                   "Your share so far $" in p300[0] and "Bills paid so far $" in p300[0] and p300[1] > 0 and p300[2] == ["line", "line"], p300)
             # ---- Costs (#278): Claims | What you paid, a pick-one pair, each view with three figures to read first and the
@@ -30576,7 +30776,7 @@ def main():
                 settle(300)
                 sum1163[w] = js(SUM1163)
             y1163 = js("summaryYears()[1]")
-            want1163 = js("y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]]", y1163)
+            want1163 = js("y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]]", y1163)   # (owner OK 2026-12-24)
             lines1163 = js("y => [['Premiums paid', usd(y.premiums)], ['Paid with an HSA', usd(y.hsa)], ['Paid with an FSA', usd(y.fsa)]]", y1163)
             set_big = "on => { document.documentElement.style.fontSize = on ? '200%' : ''; }"
             big1163 = {}
@@ -30650,7 +30850,7 @@ def main():
             page.select_option("#sumYear", other1163)
             settle(300)
             picked1163 = [js("summaryYears()[1].start"), js("document.activeElement.id"), js(SUM1163)[0], js("s => (y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], "
-                          "['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]])(DATA.oop.years.find(y => y.start === s))", other1163)]
+                          "['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]])(DATA.oop.years.find(y => y.start === s))", other1163)]   # (owner OK 2026-12-24)
             check("…another year picked, its own figures, focus kept on the picker", picked1163[0] == other1163 and picked1163[1] == "sumYear" and picked1163[2] == picked1163[3], picked1163)
             js("summaryState.year = null; applyPreset('all')")
             WORDS1163 = """() => { const v = document.getElementById('view-costs'), bits = [v.textContent];
@@ -32099,7 +32299,7 @@ def main():
             settle(300)
             tu = js("[H.vit.temp.unit, H.vit.temp.clinic.map(r => +r.v[0].toFixed(1)), document.querySelector('#h-temp .hint').textContent, H.vit.temp.home[0].v[0]]")
             check("…with °C chosen in Settings → Units, every reading is in °C, the visits' converted (100.6 °F is 38.1 °C)",
-                  tu[0] == "°C" and 38.1 in tu[1] and "in °C (Settings → Display → Units)" in tu[2] and tu[3] == 37.9, tu)
+                  tu[0] == "°C" and 38.1 in tu[1] and "in °C (Settings → You → Display → Units)" in tu[2] and tu[3] == 37.9, tu)   # (owner OK 2026-12-24)
             js("CFG.units = {...CFG.units, temperature: 'reported'}; H.vit = null; renderHealth()")
             # from Labs: the temperature and SpO2 charts link to their cards
             for series, card in (("Temperature", "h-temp"), ("SpO2 (clinic)", "h-oxygen")):
@@ -37144,14 +37344,14 @@ def main():
             # pointer, and once it's let go and drawn again for custom dates it's where it was on the screen (the period
             # bar turning custom takes a line more at 900 px with 150% text, and on a phone at 200% the pill two lines
             # and Reset one: the window scrolls by it, as the browser's scroll anchoring does, at the page's top too).
-            # At 900×1500 with 150% text from the page's top, at 412×860 and 360×800 with 200% text with the event track
-            # at the window's top, and at 1400×900 as usual (1500 tall since #1364: Labs' headline grows with the text now, and
+            # At 900×1700 with 150% text from the page's top, at 412×860 and 360×800 with 200% text with the event track
+            # at the window's top, and at 1400×900 as usual (1700 tall, 1500 till it says how many results came with no reference range, #1364: Labs' headline grows with the text, and
             # at 1400 the first plot was 6 px under the pinned time axis, 7 px over it before)
             ABOVE895 = r"""() => { const s = document.querySelector('#charts .chart svg.ck'), h = e => e ? Math.round(e.getBoundingClientRect().height) : 0;
               return [s.getBoundingClientRect().top, h(document.querySelector('.filters')), h(document.querySelector('#view-labs .labs-head')), h(document.getElementById('evTrack'))]; }"""
             BIG895 = {k: big_text_css(k) for k in (1, 1.5, 2)}
             sel895, bad895, n895 = js("[...state.sel]"), [], 0
-            for w895, h895, k895, at895 in ((900, 1500, 1.5, "top"), (412, 860, 2, "track"), (360, 800, 2, "track"), (1400, 900, 1, "top")):
+            for w895, h895, k895, at895 in ((900, 1700, 1.5, "top"), (412, 860, 2, "track"), (360, 800, 2, "track"), (1400, 900, 1, "top")):
                 page.set_viewport_size({"width": w895, "height": h895})
                 js(ADOPT_CSS_JS, BIG895[k895])
                 js("() => { state.tables.clear(); state.marks = true; state.sel = new Set(['Hemoglobin', 'WBC']); applyPreset('2y'); switchTab('labs', 'chart'); renderLabs(); scrollTo(0, 0); }")
@@ -37196,7 +37396,7 @@ def main():
             js("s => { document.adoptedStyleSheets = []; state.sel = new Set(s); applyPreset('all'); switchTab('labs', 'chart'); scrollTo(0, 0); }", sel895)
             page.set_viewport_size({"width": 1400, "height": 900})
             settle(300)
-            check("#895: a drag moves nothing above the plot: Labs' first chart dragged, at 900×1500 with 150% text, at 412 and 360 px with 200% text and at "
+            check("#895: a drag moves nothing above the plot: Labs' first chart dragged, at 900×1700 with 150% text, at 412 and 360 px with 200% text and at "
                   "1400 px, the period bar, Labs' head and the event track keep their heights through it and the plot stays under the pointer, and once "
                   "it's let go and drawn for custom dates the plot is where it was on the screen", not bad895 and n895 == 40, bad895)
             # ---- #1324: a press and drag on the stack's time axis pinned at the window's foot (.ck-foot) pans the charts as
@@ -41325,18 +41525,16 @@ def main():
             check("With a 60-character milestone chosen, at 320, 360 and 412 px, as usual and with text at 200%, on Labs, Body and activity and the "
                   "Timeline (#658): the page no wider than the screen, the period's pill's caret on it, the pill named by the whole period", not bad658, bad658)
             # …and the Overview's tiles (#623): the weight's change since the first milestone, the watch's against the 4
-            # weeks before, as ↑ or ↓ and its size, or "no change"; none ▲ / ▼ or a sign. Key labs' rows say theirs as the
-            # ledger's Change column does, a signed figure ("+0.4", "−15", "±0"), in words for a screen reader (↑ / ↓ or
-            # "no change"); never ▲ / ▼, a result's own flags
+            # weeks before, as ↑ or ↓ and its size, or "no change"; none ▲ / ▼ or a sign. Key labs' rows say theirs the
+            # same way; never ▲ / ▼, a result's own flags
             open_tab("overview")
             settle(300)
             ov623 = js("[...document.querySelectorAll('#view-overview .tile:not(.lab-row) .delta')].map(d => d.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean)")
-            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].filter(d => d.querySelector('.sgn')).map(d => [d.querySelector('.sgn').textContent, d.querySelector('.vh').textContent])")
+            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].filter(d => d.querySelector('.sgn')).map(d => d.querySelector('.sgn').textContent)")   # (owner OK 2026-12-24)
             check("…and the Overview's tiles say a change with ↑ or ↓, or “no change”, never ▲ / ▼, a result's own flags (#623)",
                   any(re.match(r"^(↑ \d|↓ \d|no change)", t) for t in ov623) and not any(re.search(r"[▲▼±]|^[+−-]", t) for t in ov623), ov623)
-            check("…and Key labs' rows a signed figure, said as ↑ or ↓ or “no change” in words, never ▲ / ▼ (#623)",
-                  bool(lab623) and all(re.fullmatch(r"[+−]\d[\d.,]*|±0", g) and re.fullmatch(r"[↑↓] \d[\d.,]*|no change", w)
-                                       and (g == "±0") == (w == "no change") and (g[0] == "+") == (w[:1] == "↑") for g, w in lab623), lab623)
+            check("…and Key labs' rows ↑ or ↓ and a figure, or “no change”, never a sign or ▲ / ▼ (#623)",   # (owner OK 2026-12-24)
+                  bool(lab623) and all(re.fullmatch(r"[↑↓] \d[\d.,]*|no change", w) for w in lab623), lab623)   # (owner OK 2026-12-24)
             # ---- #621: a lab chart's header on a phone, at 360 and 412 px, light and dark, every lab of the demo charted:
             # Chart | Table and ✕ together at the end of the name's line (or, a name too long to share it, together under it,
             # the name one line, #615); the unit, counts and a 24 px "?" in one muted line under it; Latest last, one line;
@@ -41759,7 +41957,9 @@ def main():
                             p1074.evaluate(ADOPT_CSS_JS, BIG_TEXT_CSS if big else "")
                             for g in gs1074:
                                 p1074.evaluate("g => document.querySelector(`.set-nav a[data-group='${g}']`).click()", g)
-                                p1074.wait_for_timeout(500)
+                                p1074.wait_for_timeout(300)
+                                p1074.evaluate(OPEN_FOLDED_JS)
+                                p1074.wait_for_timeout(200)
                                 got = p1074.evaluate(SEG1074_JS, "main")
                                 n1074s += got["n"]
                                 if got["bad"] or not got["n"] or (not big and any(n > 1 for n in got["lines"])):
@@ -41855,6 +42055,7 @@ def main():
                     if g1012 != groups1012[0]:
                         p1012.evaluate("h => { location.hash = h; }", g1012)
                         p1012.wait_for_timeout(600)
+                    p1012.evaluate(OPEN_FOLDED_JS)
                     for f1012 in (1.5, 2):
                         p1012.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", big785(f1012))
                         p1012.wait_for_timeout(300)
@@ -43354,6 +43555,26 @@ def main():
                   "1 logged dose." in card589 and "undoing the import keeps them" in card589, card589[:600])
             js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
             page.wait_for_function(f"!/^Ready to import/.test({last_card}.textContent)", timeout=10000)
+            # and one whose correction is of a record this profile has (one of the Epic export's) and the file hasn't: the
+            # review names it before Save
+            had = js("fetch('api/profiles/2/data').then(r => r.json()).then(d => d.events.find(e => e.k === 'visit' && e.key) || null)")
+            buf589 = io.BytesIO()
+            with zipfile.ZipFile(buf589, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("README.txt", "Sanguity export: fictional\n")
+                z.writestr("data.json", json.dumps({
+                    "events": [{"id": 1, "t": "2026-03-02T09:00:00", "k": "visit", "title": "Fictional check-up 589", "sub": "", "key": "bc589:v1"}],
+                    "details": {}, "labs": [], "costs": [],
+                    "corrections": {"edits": [{"action": "rename", "key": (had or {}).get("key") or "none", "value": {"title": "<b>Renamed</b> 589"},
+                                               "at": 1790000000, "by": "demo"}]}}))
+            cards = js("document.querySelectorAll('.import-job').length")
+            page.set_input_files("#pickFiles", files=[{"name": "sanguity-export.zip", "mimeType": "application/zip", "buffer": buf589.getvalue()}])
+            page.wait_for_function(f"document.querySelectorAll('.import-job').length > {cards} && "
+                                   f"/^(Ready to import|All duplicates|Not imported)/.test({last_card}.textContent)", timeout=30000)
+            line589 = js(f"{last_card}.querySelector('.imp-corrects')?.textContent ?? null")
+            check("an uploaded Sanguity export's review names the record its correction changes, the file's words as text (#589)",
+                  had and line589 == f"1 of the corrections changes a record you have already: renames “{had['title']}” to “<b>Renamed</b> 589”.", [had, line589])
+            js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
+            page.wait_for_function(f"!/^Ready to import/.test({last_card}.textContent)", timeout=10000)
             # (#530) with cycle tracking on, the export again: its review counts the cycle records; turned off under Phone
             # and watch, the review left open in Upload files is read again, as after a save: no cycle tile, and its count
             # drops them (it kept both, and Add saved without them); cancelled, tracking left off as it was. In a tab of its
@@ -43987,7 +44208,7 @@ def main():
             settle(300)
             line522 = js("(m => [m.textContent, [...m.querySelectorAll('a')].map(a => a.textContent), m.dataset.savedLine])(document.getElementById('manMsg'))")
             check("two typed saves' toasts name what each saved, and the first's Undo leaves the line saying the second's save (#522)",
-                  said522 == ["Saved 1 result: Sodium.", "Saved 1 result: Potassium."] and line522[0].startswith("Saved 1 result.")
+                  said522 == ["Added: Sodium.", "Added: Potassium."] and line522[0].startswith("Saved 1 result.")   # (owner OK 2026-12-24)
                   and line522[1] == ["See them on Labs"] and line522[2] == str(ids522[1]), [said522, line522])
             page.click(f"#sgToasts .sg-toast[data-undo-import='{ids522[1]}'] button:text-is('Undo…')")
             answer_ask(page)
@@ -44363,7 +44584,7 @@ def main():
             check("typed records' toast (#360): Undo… asks first, as Import history does (#508: in its words), and Keep it leaves the import and the toast there",
                   asked[0] == "Undo this import?" and asked[1].startswith("Everything this typed-in import brought is removed: ") and "2 lab results" in asked[1] and "in 2 tests" not in asked[1]
                   and "files" not in asked[1] and "can't be reversed" in asked[1] and not kept_imp.get("undone_at")
-                  and js(f"document.querySelector('{man_toast} .sg-toast-text').textContent").startswith("Saved 2 results"), [asked, kept_imp.get("undone_at")])
+                  and js(f"document.querySelector('{man_toast} .sg-toast-text').textContent") == "Added: HGB, Ferritin.", [asked, kept_imp.get("undone_at")])   # (owner OK 2026-12-24)
             js("localStorage.removeItem('ht-state:2')")   # nothing chosen on Labs in this browser: what's charted is what Open Labs picks
             page.click(f"{man_toast} a:text-is('Open Labs')")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && "
@@ -44832,7 +45053,7 @@ def main():
             check("…claims that say nothing of the deductible: “Not said” and “Your claims don't say how much went to the deductible”, no bar; "
                   "some not saying, the meter with how many under it (#1163)",
                   rows1127[0][1:] == ["Not said", None, "Your claims don't say how much went to the deductible"] and rows1127[2][1] == "Not said"
-                  and some1163[0][3].endswith("claims don't say how much went to the deductible"), [rows1127, some1163])
+                  and some1163[0][3].endswith("claims doesn't say how much went to the deductible"), [rows1127, some1163])   # (owner OK 2026-12-24)
             check("…an out-of-pocket max under the deductible refused, said beside the form; Add a plan year focused the form, and has focus back after the save",
                   "at least the deductible" in said1127 and focus1127 == "plan-start" and js("document.activeElement.id") == "planAdd",
                   [said1127, focus1127, js("document.activeElement.id")])
@@ -47353,6 +47574,7 @@ def main():
                 js("loadDirectory()")
             for gid in ("general", "accounts", "backups", "logs", "connected", "outside", "install-about"):   # (#1114: no labmaps; #1153)
                 page.click(f"#setNav a[data-group={gid}]")
+                page.evaluate(OPEN_FOLDED_JS)
                 page.set_viewport_size({"width": 375, "height": 800})
                 settle(150)
                 if js("document.documentElement.scrollWidth") > 375:
@@ -47944,6 +48166,9 @@ def main():
             check("…and no script fails in Add as documents from an upload (#1863)", not errs1863, errs1863)
             errs1887 = upload_aside_1887_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Add as documents on a saved import's card (#1887)", not errs1887, errs1887)
+            # ---- records whose fields hold values of other kinds: the pages open
+            errs_odd = odd_records_check(check, browser, base, page.context.cookies())
+            check("…and no script fails, nor any request, on a profile of such records", not errs_odd, errs_odd)
             # ---- (#1888) a settled card keeps its Add as documents offer when another group is shown
             errs1888 = settled_aside_1888_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a settled card's offer (#1888)", not errs1888, errs1888)
@@ -50511,6 +50736,8 @@ def main():
                   and all(n in tcard[1] for n in ("Blood pressure", "Blood glucose, meter readings", "CGM time in range", "Body temperature", "Blood oxygen", "Weight", "Steps a day")),
                   tcard[1][:300])
             def t_save(k, vals, said_start):   # typed in, saved with the group's bar (#272), its toast put away
+                if page.locator(f"#tgt-{k}-add").count():
+                    page.click(f"#tgt-{k}-add")   # (one not in use opens its fields with Add a target)
                 for name, v in vals.items():
                     page.fill(f"#tgt-{k}-{name}", v)
                 page.click("#setBar button:text-is('Save')")
@@ -50606,6 +50833,7 @@ def main():
             js("fetch('api/profiles/1/person', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({targets: {spo2: null}})})")
             pick_profile(page, "1")
             page.wait_for_selector("#about[data-profile='1']", timeout=10000)
+            page.evaluate(OPEN_FOLDED_JS)
             t234_bad, t234_axe = [], []
             for width in (1400, 375):
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
@@ -51114,13 +51342,16 @@ def main():
               for (const a of [...document.querySelectorAll('.set-nav-list a[data-group]')].filter(a => a.checkVisibility())) {
                 location.hash = a.dataset.group;
                 await wait(150);
-                groups[a.dataset.group] = [...new Set([...[...document.querySelectorAll('main :is(button, a.btn, [role^=menuitem])')]
+                const labels = () => [...[...document.querySelectorAll('main :is(button, a.btn, [role^=menuitem])')]
                   .filter(x => !x.closest('nav, dialog, .pre-offer') && !x.matches('.chip, .pw-show, #walkTest, [aria-pressed], [role=radio], [role=switch], [role=tab], [role=checkbox]')
                     && !/^About /.test(x.getAttribute('aria-label') || '') && (x.checkVisibility() || (x.matches('[role^=menuitem]') && menuShown(x))))
                   .map(x => x.textContent),
                   ...[...document.querySelectorAll('main :is(fieldset:has(.seg), input:not([type=radio], [type=checkbox], [type=hidden], [type=file], [role=switch]), select, textarea)')]
                   .filter(x => !x.closest('nav, dialog, .pre-offer') && x.checkVisibility()).flatMap(named)]
-                  .filter(Boolean).map(t => t.replace(/\\s+/g, ' ').trim().replace(/…$/, '')).filter(t => t && !SAME.has(t) && !/\\d/.test(t)))];
+                  .filter(Boolean).map(t => t.replace(/\\s+/g, ' ').trim().replace(/…$/, '')).filter(t => t && !SAME.has(t) && !/\\d/.test(t));
+                const shown = labels();   // as it's shown, then with what it folds away opened
+                (""" + OPEN_FOLDED_JS + """)();
+                groups[a.dataset.group] = [...new Set([...shown, ...labels()])];
               }
               SgPalette.open();
               await wait(1000);   // (who's signed in, asked as it opens)
@@ -53351,17 +53582,18 @@ def main():
             words752 = M752.words   # "30–110", "< 5", "≤ 5", "> 60", "≥ 60" (#780)
             FLAG752 = {"H": "▲ High", "L": "▼ Low", "A": "◆ Flagged", "": ""}   # Labs', the drawer's, the Overview's
             SAID752 = FLAG752   # the summary's and a share link's too (summary.out_of_range, M752.SAID: one word for ◆, #819)
-            def find1295(flags, n, bare=0):
+            def find1295(flags, n, bare=0, unplaced=0):   # (owner OK 2026-12-24)
                 """a lab day's finding in the drawer (#1295, lab-ledger.js drawFinding), its start and its end (its day between
                 them), for its n results flagged so ("" for none): ▲ and ▼ outside their range, a ◆ flagged on its report;
-                bare of them with no range to be within"""
+                bare of them with no range to be within, unplaced of them a bound that may be in or out of its range (owner OK 2026-12-24)"""
                 out, dia, res = sum(f in ("H", "L") for f in flags), sum(f == "A" for f in flags), f"result{'' if n == 1 else 's'}"
                 if bare == n and not dia:
                     return f"{n} {res} from ", ", none with a reference range."
-                return (f"{out} of {n} {res} from " if out else "Nothing from ",
+                return (("The one result from " if n == 1 else f"{out} of {n} {res} from ") if out else "Nothing from ",   # (owner OK 2026-12-24)
                         (f" {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range" if out else " is outside its reference range")
                         + (f"; {dia} {'is' if dia == 1 else 'are'} flagged on {'its' if dia == 1 else 'their'} report" if dia else "")
-                        + (f"; {bare} of {n} {res} came with no reference range" if bare else "") + ".")
+                        + (f"; {bare} of {n} {res} came with no reference range" if bare else "")   # (owner OK 2026-12-24)
+                        + (f"; {unplaced} given only as above or below a number may be in or out of {'its' if unplaced == 1 else 'their'} range" if unplaced else "") + ".")   # (owner OK 2026-12-24)
             # a chart's marks in order, each [x, flagged, under a band step], and its band's words (Labs, the share page, the summary)
             CHART752 = r"""s => { const bands = [...s.querySelectorAll('rect.refband')].map(r => [+r.getAttribute('x'), +r.getAttribute('x') + +r.getAttribute('width')]);
               return {marks: [...s.querySelectorAll('circle.pt, path.pt.abn')].map(m => { const x = m.tagName === 'circle' ? +m.getAttribute('cx') : +/^M(-?[\d.]+)/.exec(m.getAttribute('d'))[1];
@@ -53377,6 +53609,8 @@ def main():
                     bad.append(f"band said {got['ref']}, its steps {sorted(said)}")
                 return bad
             bad752, bad819 = [], []   # (#819: flagged results said one way, checked with these and at the end)
+            crit752 = M752.critical()   # {lab: whether each result is critical on its report} (owner OK 2026-12-24)
+            crit993 = {(n, dt1751.date.fromisoformat(M752.day(M752.CASES[n][i][0])[:10]).strftime("%b %-d, %Y")) for n, cs in crit752.items() for i, c in enumerate(cs) if c}   # (owner OK 2026-12-24)
             bad993m = []   # (#993: Labs' Latest against each lab's chart, on the matrix's profiles; checked after #904's)
             page.goto(base + f"/?profile={mpid}")
             page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
@@ -53397,9 +53631,9 @@ def main():
                         for (f, lo, hi, src), e in zip(j, M752.edges(n))][::-1]
                 if [[r[0].split(" · ")[0], r[1]] for r in rows] != want:
                     bad752.append(f"Labs' {n} table: {rows} not {want}")
-            bad993m += [f"the matrix, every result: {b}" for b in latest993(js(LATEST993_JS))]
+            bad993m += [f"the matrix, every result: {b}" for b in latest993(js(LATEST993_JS), crit993)]   # (owner OK 2026-12-24)
             js("([a, b]) => { state.preset = 'custom'; state.from = zParse(a); state.to = zParse(b); }", [M752.day(95), M752.day(35)])   # (the latest in it not the lab's latest)
-            bad993m += [f"the matrix, 95 to 35 days back: {b}" for b in latest993(js(LATEST993_JS))]
+            bad993m += [f"the matrix, 95 to 35 days back: {b}" for b in latest993(js(LATEST993_JS), crit993)]   # (owner OK 2026-12-24)
             js("applyPreset('all')")
             # #1027: and at 320 px with 200% text no word of its rows past its card (eGFR's “<60 mL/min/1.73m2 ▼ Low” and
             # “change not worked out” ran 18 px past it), light and dark
@@ -53477,7 +53711,7 @@ def main():
             settle(400)
             panel752 = js("Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].map(d => [d.dataset.k, d.textContent]))")
             js("closeDrawer()")
-            if [panel752.get(k) for k in ("in", "out", "median")] != ["2 of 6 (33%)", "▲ 2 above · ▼ 2 below", "None: all 6 given as a bound"]:
+            if [panel752.get(k) for k in ("in", "out", "median")] != ["0 of 4 (0%); 2 may be in or out of their range", "▲ 2 above · ▼ 2 below", "None: all 6 given as a bound"]:   # (owner OK 2026-12-24)
                 bad752.append(f"the lab panel: {panel752}")
             js("state.tables.delete('#cmp'); cmpSel = null; switchTab('overview')")
             settle(400)
@@ -53535,11 +53769,12 @@ def main():
                 # (#1335) each row by its series' name as Labs shows it ("CHLORIDE" in Chloride, Blood: "Chloride"), the
                 # report's own name muted beside it where it reads otherwise (" · CREAT"), not for letter case alone
                 loose782 = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())
-                rows = [[M752.SHOWN.get(n, n), FLAG752[f], f"(settings range {words752(lo, hi)})" if src == "settings" and (lo is not None or hi is not None) else "", True,
+                crit = [crit752[n][j] for n, j in M752.day_results(d)]   # (owner OK 2026-12-24)
+                rows = [[M752.SHOWN.get(n, n), FLAG752[f] + (M752.CRITICAL_NOTE if c else ""), f"(settings range {words752(lo, hi)})" if src == "settings" and (lo is not None or hi is not None) else "", True,   # (owner OK 2026-12-24)
                          "" if loose782(M752.ROW_NAMES.get(n, n)) == loose782(M752.SHOWN.get(n, n)) else " · " + M752.ROW_NAMES.get(n, n)]
-                        for n, f, lo, hi, src in judged]
+                        for (n, f, lo, hi, src), c in zip(judged, crit)]   # (owner OK 2026-12-24)
                 bare = sum(1 for _, f, lo, hi, _ in judged if lo is None and hi is None and not f)
-                want, head, tail = [str(len(out782[k])) if out782[k] else None, rows], *find1295(fl782[k], len(rows), bare)
+                want, head, tail = [str(len(out782[k])) if out782[k] else None, rows], *find1295(fl782[k], len(rows), bare, M752.day_in_or_out(d))   # (owner OK 2026-12-24)
                 if not got or [got[1], [[r[0], *r[2:]] for r in got[2]]] != want or not (got[0] or "").startswith(head) or not got[0].endswith(tail):
                     bad782.append(f"the drawer's {k}: {got} not {want}, “{head}…{tail}”")
                 # #819: its finding (above) and its result's badge say a ◆ is among them where one is
@@ -53557,7 +53792,7 @@ def main():
                 page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
                 si782 = js("Object.fromEntries(SERIES.filter(s => s.uc).map(s => [s.name, s.pts.map(p => ucOrig(s, p))]))")
                 js("applyPreset('all')")
-                bad993m += [f"the matrix in SI units: {b}" for b in latest993(js(LATEST993_JS))]
+                bad993m += [f"the matrix in SI units: {b}" for b in latest993(js(LATEST993_JS), crit993)]   # (owner OK 2026-12-24)
                 want782 = {n: [f"{v} {u}" + (f", ref {w}" if w else "") for v, w in pts] for n, (u, pts) in said782.items() if n in si782}
                 if si782 != want782 or "Creatinine" not in si782:
                     bad782.append(f"“Reported … ref” in SI units: {si782} not {want782}")
@@ -53594,7 +53829,7 @@ def main():
                 j = M752.share_judged(n)
                 hist = js(f"""(() => {{ const b = [...document.querySelectorAll('#share-results .share-open')].find(b => b.textContent === {json.dumps(M752.SHOWN.get(n, n))}), h = document.getElementById(b.getAttribute('aria-controls'));
                   return [[...h.querySelector('table').tBodies[0].rows].map(r => [r.cells[1].querySelector('.share-flag')?.textContent || '', r.cells[2].textContent]).reverse(), h.querySelector('svg.ck-solo') && ({CHART752})(h.querySelector('svg.ck-solo'))]; }})()""")
-                if hist[0] != [[SAID752[f], words752(lo, hi, e)] for (f, lo, hi, _), e in zip(j, M752.edges(n))]:
+                if hist[0] != [[SAID752[f] + (f", {M752.CRITICAL_NOTE}" if c else ""), words752(lo, hi, e)] for (f, lo, hi, _), e, c in zip(j, M752.edges(n), crit752[n])]:   # (owner OK 2026-12-24)
                     bad752.append(f"the share page's {n}: {hist[0]}")
                 steps = [s for s in M752.STEPS[n] if s[1].endswith("on report")]
                 if not hist[1]:
@@ -53762,7 +53997,7 @@ def main():
             # range as one with a range. Through ranges.js now: the matrix's "A" (ALT, Chloride, Blood), Settings
             # (Folate, Magnesium, Lipase, Creatinine, Calcium) and stored flags (Calcium) here, its copies in views781
             # and views825 below. Settings' preview is the Overview's tiles, each lab's latest's status
-            def views845(pid, judged, given, tiles):
+            def views845(pid, judged, given, tiles, loose={}):   # loose: {lab: how many of its results may be in or out of their range} (owner OK 2026-12-24)
                 """what's wrong in Labs' list, the lab panel's counts and Settings' preview of the key-lab tiles, for results
                 judged so ({(lab, unit): [[flag, low, high, ...]]}), each latest's value as given ({(lab, unit): value})
                 and each key lab's tile ({lab: (lab, unit)}); each unit as the page says it (#1103)"""
@@ -53780,7 +54015,7 @@ def main():
                 got = js("""async () => { const out = {}; for (const s of SERIES.filter(s => !s.watch)) { openLab(s);
                   out[s.name + '|' + s.unit] = Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].filter(d => ['in', 'out', 'norange'].includes(d.dataset.k)).map(d => [d.dataset.k, d.textContent])); }
                   closeDrawer(); return out; }""")
-                bad += [f"the lab panel's {n} ({u}): {got.get(n + '|' + u)} not {M752.panel(j)}" for (n, u), j in judged.items() if got.get(n + "|" + u) != M752.panel(j)]
+                bad += [f"the lab panel's {n} ({u}): {got.get(n + '|' + u)} not {M752.panel(j, loose.get(n, 0))}" for (n, u), j in judged.items() if got.get(n + "|" + u) != M752.panel(j, loose.get(n, 0))]   # (owner OK 2026-12-24)
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(400)
                 TILES845 = """sel => Object.fromEntries([...document.querySelectorAll(sel)].map(t => [t.querySelector('.lbl > span').textContent,
@@ -53797,7 +54032,8 @@ def main():
                     bad.append(f"Settings' preview of the key-lab tiles: {pv} not {want}, the Overview's {ov}")
                 return bad
             bad845 = views845(mpid, {(n, M752.UNITS[n]): j for n, j in M752.JUDGED.items()}, {(n, M752.UNITS[n]): c[-1][5] for n, c in M752.CASES.items()},
-                              {n: (n, M752.UNITS[n]) for n in M752.CASES})
+                              {n: (n, M752.UNITS[n]) for n in M752.CASES},
+                              {n: sum(M752.in_or_out(c[5], *j[:3], e) for c, j, e in zip(M752.CASES[n], M752.JUDGED[n], M752.edges(n))) for n in M752.CASES})   # (owner OK 2026-12-24)
             # ---- #866: Labs' list names each lab's checkbox with its latest result, and that result's mark was in the name as
             # a symbol, so a screen reader said "black diamond 20 U/L" (▲ and ▼ alike). Now its flag's word, the mark hidden
             # from it: what Chromium's accessibility tree gives a screen reader, for every lab of the matrix with a row
@@ -53872,10 +54108,11 @@ def main():
               return (await r.json()).path.split('#')[1]; }""", [cpid, M752.COPIES_LABS])
             SUM781 = {"Low": "▼ Low", "High": "▲ High", "Flagged": "◆ Flagged"}   # (#819: ALT's and AST's ◆, #825 with #817)
 
-            def views781(when, seen, once, trends, out, days, pid=cpid, tok=tok781, labs=M752.COPIES_LABS, every=M752.COPIES_OUT, bare=None):
+            def views781(when, seen, once, trends, out, days, pid=cpid, tok=tok781, labs=M752.COPIES_LABS, every=M752.COPIES_OUT, bare=None, unplaced=None):   # (owner OK 2026-12-24)
                 """what's wrong in Labs (seen: its results), a share link's page (tok), the summary's preview and its PDF
                 (once), and the Timeline and the drawer (days: each import's lab days, M752.COPIES_DAYS; bare: each one's
-                rows with no range and no flag, M752.COPIES_DAYS_BARE), of profile pid (its key labs labs; every: each
+                rows with no range and no flag, M752.COPIES_DAYS_BARE; unplaced: each one's bounds that may be in or out of their
+                range, M752.RESENT_IN_OR_OUT, owner OK 2026-12-24), of profile pid (its key labs labs; every: each
                 out-of-range row any of its views has); each unit as the pages say it (#1103)"""
                 bad = []
                 seen, once, trends, out, every = (said_keys(x) for x in (seen, once, trends, out, every))
@@ -53908,7 +54145,7 @@ def main():
                 # (a ◆ among a day's flags: its badge "… out of range or flagged", its finding "…; 1 is flagged on its report", #819, #1295;
                 # a day whose rows have no range to be within, "… none with a reference range", #1316)
                 want = {f"{i} {d}": [f"{k} {M752.flagged([f for _, f in rows], 'short')}" if k else None,
-                                     find1295([f for _, f in rows], len(rows), (bare or {}).get((i, d), 0)), [[M752.SHOWN.get(n, n), FLAG752[f]] for n, f in rows]]   # (#1335)
+                                     find1295([f for _, f in rows], len(rows), (bare or {}).get((i, d), 0), (unplaced or {}).get((i, d), 0)), [[M752.SHOWN.get(n, n), FLAG752[f]] for n, f in rows]]   # (#1335) (owner OK 2026-12-24)
                         for (i, d), rows in days.items() for k in [sum(1 for _, f in rows if f)]}
                 got = {k: [v[0], want[k][1] if k in want and (v[1] or "").startswith(want[k][1][0]) and v[1].endswith(want[k][1][1]) else v[1], v[2]] for k, v in got.items()}   # (its day between)
                 if got != want:
@@ -54056,9 +54293,9 @@ def main():
                 bad825 = []
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(500)
-                # (its change as the ledger shows it, signed, and as a screen reader hears it, in words: #1316)
+                # (its change as shown, and as a screen reader hears it: #1316)
                 ov825 = js("""[Object.fromEntries([...document.querySelectorAll('#view-overview .tile:not(.home-tile)')].map(t => [t.querySelector('.lbl > span').textContent,
-                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta > .sgn[aria-hidden="true"]')?.textContent ?? null,
+                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta > .sgn')?.textContent ?? null,
                    [...t.querySelector('.delta').childNodes].filter(c => !c.matches?.('[aria-hidden="true"]')).map(c => c.textContent).join('')]])),
                   Object.fromEntries([...document.querySelectorAll('#ovOut .ov-row')].map(r => [r.querySelector('.n').textContent, [r.querySelector('.v').textContent.trim(), r.querySelector('.r').textContent]]))]""")
                 if {k: v for k, v in ov825[0].items() if k in M752.LATEST_TILES} != M752.LATEST_TILES:
@@ -54276,7 +54513,7 @@ def main():
               const r = await fetch(`api/profiles/${pid}/links`, {method: 'POST', headers: h, body: JSON.stringify({sections: ['results']})});
               return (await r.json()).path.split('#')[1]; }""", [rpid869, M752.RESENT_LABS])
             bad869 += views781("sent again", M752.RESENT_SEEN, M752.RESENT_SEEN, M752.RESENT_TRENDS, M752.RESENT_OUT, M752.RESENT_DAYS,
-                               pid=rpid869, tok=tok869, labs=M752.RESENT_LABS, every=M752.RESENT_OUT)
+                               pid=rpid869, tok=tok869, labs=M752.RESENT_LABS, every=M752.RESENT_OUT, unplaced=M752.RESENT_IN_OR_OUT)   # (owner OK 2026-12-24)
             page.goto(base + f"/?profile={rpid869}")   # the lab day's rows: each its range as printed now
             page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {rpid869}", timeout=20000)
             # (#1295: each row's range is its result's in Labs' words, the one its strip is drawn on; the report's as printed
@@ -54689,7 +54926,7 @@ def main():
             day1356 = js("d => fmtD(dayTs(d)).replace(/, \\d{4}$/, '')", past1356)
             check("#1356: a lab result dated after today is never the latest draw: the Overview's headline says the draw before it (its result "
                   "outside its range), and Key labs' Latest draw is that draw's day",
-                  got1356[0] == "1 of 1 results from the " + day1356.replace(" ", "\u00a0") + " draw is outside its reference range"
+                  got1356[0] == "The one result from the " + day1356.replace(" ", "\u00a0") + " draw is outside its reference range"   # (owner OK 2026-12-24)
                   and got1356[1] == past1356 and f"Latest draw {day1356}" in got1356[2], [got1356, past1356, day1356])
             # …nor Key labs' tile value nor the featured trend's end ("within its reference range since" the future one)
             feat1356 = js("() => [document.querySelector('#ovKeyLabs [data-lab=\"LDL Cholesterol\"] .val')?.textContent || '', document.getElementById('ovFeatured')?.textContent || '']")
@@ -55520,7 +55757,7 @@ def main():
                 settle(300)
                 panel780 = js("Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].map(d => [d.dataset.k, d.textContent]))")
                 js("closeDrawer()")
-                if [panel780.get(k) for k in ("in", "out", "range")] != ["4 of 8 (50%)", out780, f"{range780}: each result's own"]:
+                if [panel780.get(k) for k in ("in", "out", "range")] != ["3 of 7 (43%); 1 may be in or out of its range", out780, f"{range780}: each result's own"]:   # (owner OK 2026-12-24)
                     bad780.append(f"the lab panel's {n780}: {panel780}")
             for d780 in sorted({r[2][:10] for r in M752.printed()}):   # each lab day's rows in the drawer
                 js("d => { closeDrawer(); return openEvent(EV.find(e => e.k === 'lab' && isoDay(e.ts) === d)); }", d780)
@@ -55925,6 +56162,7 @@ def main():
             # them back; the server read each step
             u_seen = lambda: [rows_of(hist)[0], js("[...document.querySelectorAll('#targets [data-field] legend')].map(l => l.textContent).join('|')"),
                               js("document.getElementById('tgt-temp-low').value"), js("document.querySelector('#targets [data-field=temp]').classList.contains('set-changed')")]
+            page.click("#tgt-temp-add")   # (not in use: its fields opened)
             page.fill("#tgt-temp-low", "36")
             u_before = u_seen()
             # (#1166) Display is Settings', About this person the profile's page's: changed there in another browser tab
@@ -56036,6 +56274,7 @@ def main():
                         page.goto("about:blank")   # a page load each time (the theme is read as it loads)
                         page.goto(base + f"/sharing.html?profile={pid_}#about")
                         about(pid_)
+                        page.evaluate(OPEN_FOLDED_JS)
                         settle(150)
                         a_bad += phone_fits(page, f"About this person {pid_} at {width} px, {theme}")
                         b_, o_ = axe_check(page, f"About this person {pid_} at {width} px, {theme}")
@@ -57343,6 +57582,8 @@ def main():
             check("…and no script fails there (#1994)", not errs1994, errs1994)
             errs1671h = household_look_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (Household's Waiting for you line, #1671)", not errs1671h, errs1671h)
+            errs_part = part_paid_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (a share paid in part)", not errs_part, errs_part)
 
             # ---- #1135: key documents: marked in a document's drawer, on the Overview, found by the palette, on the
             # emergency card, unmarked
@@ -58472,6 +58713,7 @@ def main():
                                 ("/sharing.html?profile=1#people", "#memberList tbody tr"), ("/sharing.html?profile=1#activity", "#actBody tbody tr")):
                 page.goto(base + path)
                 page.wait_for_selector(ready, timeout=10000)
+                page.evaluate(OPEN_FOLDED_JS)
                 settle(200)
                 tables, bad = cell_labels(page, path)
                 cl_seen[path] = [t for t in tables if t[1] and t[3]]
@@ -59354,6 +59596,7 @@ def main():
             page.set_viewport_size({"width": 375, "height": 800})
             for g in ("about", "insurance", "emergency", "milestones", "profile", "dashboard", "labs", "people", "links", "calendar", "summary", "export", "activity"):   # (#1166: the profile's page)
                 page.click(f"#setNav a[data-group={g}]")
+                page.evaluate(OPEN_FOLDED_JS)
                 settle(200)
                 check(f"Profile → {g} fits 375 px, its item in sight in the sidebar's row", js("document.documentElement.scrollWidth") <= 375
                       and js(f"(() => {{ const a = document.querySelector('#setNav a[data-group={g}]').getBoundingClientRect(), b = document.querySelector('#setNav ul').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }})()"),
@@ -59427,7 +59670,19 @@ def main():
             second.get_by_label("Type Second person to confirm").fill("Second person")
             keys936 = ["ht-state:2", "ht-health:2", "ht-glucose:2", "ht-latest:2"]   # what this browser keeps of profile 2 (#936; Latest's filters, #994)
             js("ks => ks.forEach(k => localStorage.setItem(k, JSON.stringify({sel: ['Ferritin'], stays: true, v: 2})))", keys936)
+            # an old sign-in: asked to confirm it's them, under the danger zone, before anything is deleted
+            from server import db as dbm
+            db = dbm.connect()
+            db.execute("UPDATE sessions SET verified_at=0")
+            asked_from = len(problems)
             go.click()
+            page.wait_for_selector("#profileReauth input", state="visible", timeout=10000)
+            problems[asked_from:] = [x for x in problems[asked_from:] if "403" not in x]   # that refusal was the point
+            check("deleting a profile with an old sign-in asks to confirm it's you, naming what for, with focus in its box and nothing deleted yet",
+                  "Confirm it's you to delete “Second person”." in page.inner_text("#profileReauth") and js("!!document.activeElement.closest('#profileReauth form')")
+                  and db.execute("SELECT COUNT(*) FROM profiles WHERE id=2").fetchone()[0] == 1, page.inner_text("#profileReauth"))
+            page.fill("#profileReauth input", PW)
+            page.click("#profileReauth button:text-is('Confirm')")
             page.wait_for_function("![...document.querySelectorAll('#profile option')].some(o => o.textContent.includes('Second person')) && "
                                    "[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent.startsWith('Deleted “Second person”.'))", timeout=10000)
             check("…and another profile is shown after it", js("document.getElementById('profile').value") != "2")
@@ -59449,8 +59704,7 @@ def main():
             check("deleting a profile removes it", js("fetch('api/profiles/2/data').then(r => r.status)") == 404)
             problems[gone_from:] = [x for x in problems[gone_from:] if "404" not in x]   # that 404 was the point
             # resetting a password needs a fresh check: once the sign-in is more than a few minutes old, it asks first
-            from server import db as dbm, profiles
-            db = dbm.connect()
+            from server import profiles
             db.execute("UPDATE sessions SET verified_at=0")
             page.goto("about:blank")   # (the next page loaded: Settings is open here already, and only its # would change)
             page.goto(base + "/settings.html?profile=1#accounts")

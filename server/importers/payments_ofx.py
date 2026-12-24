@@ -39,7 +39,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from . import _ofx
 from . import _payments as pay
 from . import csv_labs as _csv
-from ._claims import hkey
+from ._claims import currency_said, hkey
 from .common import MAX_MONEY, NotRead, opened, says_a_date, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-ofx"
@@ -167,7 +167,7 @@ def _read(found, warn, account_key):
                 out.append({"rel": rel, "day": day, "amount": amount, "ok": ok,
                             "kind": "transfers" if trn in TRANSFERS else "fees and interest" if trn in FEES else "",
                             "same": not (cur and cur != currency) and not (sym and sym != (cur or currency)),
-                            "twice": twice, "key": key, "payee": payee, "memo": memo, "sic": row.get("SIC", "").strip(),
+                            "currency": (sym or cur or "")[:3], "twice": twice, "key": key, "payee": payee, "memo": memo, "sic": row.get("SIC", "").strip(),
                             "label": base, "account": shown, "lookup": look})
     return out, days
 
@@ -223,7 +223,7 @@ def parse(files, choose=None, hints=(), account_key=None):
     picked = {x for x in whole if isinstance(x, str)} if key else set()
     codes = choose.get("codes", True) is True
     words = [w for w in choose.get("words") or [] if isinstance(w, str)]
-    payments, left = [], collections.Counter()
+    payments, left, currencies = [], collections.Counter(), set()
     for r in read:
         if not r["ok"]:
             continue
@@ -237,6 +237,8 @@ def parse(files, choose=None, hints=(), account_key=None):
             p = _payment(r)
             if p:
                 payments.append(p)
+                currencies.add(r["currency"])
+    out["warnings"] = [*out["warnings"], *(w for w in (currency_said(currencies), pay.mostly_refunds(payments)) if w)]
     payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
     data["outOfPocket"]["payments"] = payments
     applied = {k: v for k, v in choose.items() if k != "labels"}

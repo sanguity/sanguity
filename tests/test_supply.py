@@ -956,6 +956,25 @@ class Routes(unittest.TestCase):
         self.addCleanup(db.close)
         self.assertEqual((med_supply.listing(db, self.pid), self.logged()), ([], []), "nothing kept, nothing logged")
 
+    def test_a_schedule_edited_counts_the_days_before_as_they_were(self):
+        """Two a day since a count of 60 on Nov 11: 2 left on Dec 10. Changed to one a day then, 2 are still left"""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        with dbm.transaction(db):
+            pid = prof.create_profile(db, "Edited (fictional)", owner_id=self.uid["nell"])
+            records.store(db, pid, {**DATA, "events": [e for e in DATA["events"] if e["k"] == "med"]}, "dataset")
+        c, base = self.c["nell"], f"/api/profiles/{pid}/medications"
+        body = {"med": "fictorin", "times": ["08:00", "20:00"], "amounts": [{"amount": 1, "unit": "tablets"}] * 2, "days": list(med_reminders.DAYS),
+                "start": "2026-11-01", "tz": "UTC"}
+        line = c.post(base + "/reminders", json=body, headers=H).json()["reminders"][0]
+        r = c.post(base + "/supply/counts", json={"med": "fictorin", "day": "2026-11-11", "amount": 60, "unit": "tablets"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        left = lambda: next((e["left"], e["low"], e["end"]) for e in c.get(base + "/supply").json()["estimates"] if e["key"] == "fictorin")   # noqa: E731
+        self.assertEqual(left(), (2.0, True, "2026-12-11"))
+        r = c.put(f"{base}/reminders/{line['id']}", json={**body, "times": ["08:00"], "amounts": body["amounts"][:1], "was": line["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(left(), (2.0, True, "2026-12-12"), "one a day from today on, not since the count")
+
     def test_a_change_from_an_older_page_is_refused(self):   # (#1563) as a schedule line's
         r = self.call("eli", "PUT", json={"med": "fictorin", "usual_days": 30, "was": ""})
         self.assertEqual(r.status_code, 200, r.text)
@@ -1069,6 +1088,10 @@ class PageWords(unittest.TestCase):
                                ["about 1 puff left, by the doses logged", ""],
                                ["not counted: the fills don't give a days' supply or quantity", ""],
                                ["", ""], ["counted to D2026-11-01", ""]])   # (turned off, ended: never a card row, said elsewhere)
+
+    def test_a_current_row_says_when_the_count_is_by_the_schedule(self):   # beside "last fill for 30 days", which may give another day
+        e = self.e(basis="units", days_left=4, end="2026-12-15", left=8, unit="tablet")
+        self.assertEqual(self.js(f"supplyCurrentSays({json.dumps(e)})"), " · about 4 days left, by the schedule and the doses logged")
 
     def test_where_a_count_comes_from(self):
         e, row = self.e, {"usual_days": 45, "usual_qty": {"amount": 60, "unit": "tablets"},
@@ -1205,11 +1228,33 @@ class PageWords(unittest.TestCase):
                                "(Settings → You → Notifications).",   # owner OK 2026-12-19 (Question 4)
                                "There's no end day counted, so nothing is in the feed.",
                                "The count has ended, so nothing is in the feed."])   # (an end before today: none listed, remind_day)
+        self.assertTrue(self.js(f"supplyRemindSays({json.dumps(e(waits=True))})").startswith("One listing of this medication has stopped since the fill or count"))
+        self.assertTrue(self.js(f"supplyRemindSays({json.dumps(e(waits=True, unsure=True))})").startswith("The records say that the strength last filled has stopped, but not whether that was before or after the fill or count"))
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true})"), ["Usual days' supply: 30 days.", "Remind me on: in the calendar feed."])
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true, off: true})"), ["Usual days' supply: 30 days."],
                          "not counted: nothing in the feed, so no Remind me on")
         self.assertEqual(self.js("[SUPPLY_REMIND, ...SUPPLY_REMIND_SAID]"), ["Remind me in my calendar", "Remind me on: in the calendar feed.",
                                                                             "Remind me off: not in the calendar feed."])
+
+    def test_remind_me_on_while_it_waits(self):
+        """While a reminder waits, Remind me is said to be on and to wait, never to be in the feed: in a viewer's drawer, and
+        to an editor on pressing it."""
+        waits, goes = self.e(waits=True, remind=True), self.e(remind=True)
+        why = self.js(f"supplyRemindSays({json.dumps(waits)})")
+        self.assertIn("nothing is in the feed until a later fill or count, or until its schedule is set or turned on.", why, "true with none too")
+        self.assertIsNone(self.BAD.search(why))
+        pre = """var SAID = null, PROFILE = {id: 1}, ME = {calendar_feeds: 1}, WRITE = true, canEdit = () => WRITE, mrCurrent = () => true, keepDates = t => [t],
+          zToday = () => "2026-12-11", uidNext = () => 1, requestAnimationFrame = () => 0, drawerSect = t => el("div", {text: t}), el = (tag, attrs, ...kids) => {
+            const x = {tag, attrs: attrs || {}, kids: [], append(...a) { x.kids.push(...a.flat(Infinity).filter(k => k != null)); }, addEventListener() {}, setAttribute() {}, querySelector: () => null};
+            x.append(...kids); return x; };"""
+        got = self.js("""(() => {
+          const all = x => typeof x === "string" ? [] : [x, ...x.kids.flatMap(all)], draw = (write, est, on) => { WRITE = write; DATA.supply = [{med: "a", remind: on}];
+            SUPPLY = {pid: 1, day: zToday(), lead: 7, words: {}, est: {a: est}}; return all(supplyPart({key: "a", name: "A"})[0]); };
+          const press = (est, on) => { SAID = null; draw(true, est, !on).find(x => (x.attrs.class || "").includes("sup-remind")).attrs.onclick(); return SAID; };
+          supplyLoad = () => {}; supplySend = async (m, how, body, msg, said) => { SAID = said; return null; };
+          return %s.map(e => [draw(false, e, true).map(x => x.attrs.text).filter(t => /Remind me/.test(t)), press(e, true), press(e, false)]); })()""" % json.dumps([waits, goes]), pre=pre)
+        on, off = "Remind me on: in the calendar feed.", "Remind me off: not in the calendar feed."
+        self.assertEqual(got, [[["Remind me on. " + why], "Remind me on. " + why, off], [[on], on, off]])
 
     def test_no_words_of_advice(self):
         e, W = self.e, supply.WORDS

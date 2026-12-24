@@ -51,13 +51,13 @@ so the same test from different sources lines up; names it doesn't know stay as 
 and a name it gives a lab of another code than the result's is that lab's, told apart by the result's code (#1954).
 Inline (base64) attachments are skipped with a warning for now: the upload has no place to write them yet.
 """
-import hashlib, json, math, posixpath, re, urllib.parse
+import calendar, hashlib, json, math, posixpath, re, urllib.parse
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from . import common
-from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
-                     range_edge, range_text, report_flag, series_name, unit_split)
+from . import ccda, common
+from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, kept_flag, last_listed, not_finite_left_out,
+                     range_edge, range_text, series_name, unit_split)
 
 NAME = "fhir"
 LABEL = "FHIR records (Apple Health, Blue Button, patient portals)"
@@ -220,12 +220,15 @@ def _load(files, warnings):
             raise json_too_large(rel)
         if rel.lower().endswith((".ndjson", ".jsonl")):
             with common.opened(path, "r", "utf-8-sig") as f:
-                skipped = 0
+                skipped = deep = 0
                 for ln, line in enumerate(f, 1):
                     if not line.strip():
                         continue
                     try:
-                        r = json.loads(line, **hooks)
+                        r = common.json_loads(line, **hooks)
+                    except common.TooDeep:
+                        deep += 1
+                        continue
                     except ValueError:
                         skipped += 1
                         continue
@@ -233,9 +236,13 @@ def _load(files, warnings):
                         out += [(x, rel) for x in _unbundle(r)]
                 if skipped:
                     warnings.append(f"{rel}: skipped {skipped} line{'s' if skipped != 1 else ''} that weren't valid JSON.")
+                if deep:
+                    warnings.append(f"{rel}: skipped {deep} line{'s' if deep != 1 else ''} nested more than {common.MAX_DEPTH} levels deep.")
             continue
         try:
             with common.opened(path, "r", "utf-8-sig") as f:
+                common.refuse_too_deep(f.read(), rel)
+                f.seek(0)
                 r = json.load(f, **hooks)
         except ValueError as e:
             bad.append((rel, e))
@@ -247,11 +254,13 @@ def _load(files, warnings):
             out += [(x, rel) for x in _unbundle(r)]
     if bad and not out:
         rel, e = bad[0]
+        if isinstance(e, common.TooDeep):
+            raise e
         where = f" (line {e.lineno}, column {e.colno})" if getattr(e, "lineno", None) else ""
         raise ValueError(f"{rel} couldn't be read: it isn't valid JSON{where}. The file may be cut off or damaged; "
                          "try downloading the export again.")
-    for rel, _ in bad:
-        warnings.append(f"{rel} isn't valid JSON and was skipped.")
+    for rel, e in bad:
+        warnings.append(str(e) if isinstance(e, common.TooDeep) else f"{rel} isn't valid JSON and was skipped.")
     if left[0]:
         warnings.append(not_finite_left_out(left[0]))
     return out
@@ -282,6 +291,9 @@ def _ver(r):
 
 
 # ------------------------------------------------------------------ small FHIR helpers
+
+_DATE_FORM = re.compile(r"\d{4}-\d{2}(?:-\d{2}(?:T\d{2}:\d{2}.*)?)?$", re.ASCII | re.S)   # what iso() reads, on the calendar or not
+
 
 def iso(s):
     """FHIR date/dateTime/instant -> the ISO form data.json uses (date only -> noon, Z -> +00:00). None for a date that
@@ -333,9 +345,91 @@ def _age_range(r):
     return f"{lo}–{hi}" if lo and hi else f"from {lo}" if lo else f"to {hi}" if hi else ""
 
 
+def _said_of(o):
+    """What the source notes on an Observation: its Annotations (R4), else its comment (STU3), comments (DSTU2)."""
+    return _notes(o.get("note") if isinstance(o.get("note"), list) else None) or \
+        next((o[k].strip() for k in ("comment", "comments") if isinstance(o.get(k), str)), "")
+
+
 def _notes(notes):
     """A resource's Annotations' text, one paragraph each."""
     return "\n\n".join(n["text"].strip() for n in notes or [] if isinstance(n, dict) and isinstance(n.get("text"), str) and n["text"].strip())
+
+
+UNITS_OF_TIME = {"s": "second", "min": "minute", "h": "hour", "d": "day", "wk": "week", "mo": "month", "a": "year"}
+OFTEN = {"QD": "once a day", "BID": "2 times a day", "TID": "3 times a day", "QID": "4 times a day"}   # HL7's timing codes
+
+
+def _amount(q):
+    """A Quantity as a dose says it, "2.5 mg"; None for one that isn't a number with a unit."""
+    v, unit = (num(q.get("value")), q.get("unit") or q.get("code")) if isinstance(q, dict) else (None, None)
+    return f"{q.get('comparator') or ''}{fmt(v)} {unit}" if v is not None and isinstance(unit, str) and unit.strip() else None
+
+
+def _dose(d):
+    """_dose_said, None too for a Dosage not shaped as FHIR's."""
+    try:
+        return _dose_said(d)
+    except (AttributeError, TypeError):
+        return None
+
+
+def _dose_said(d):
+    """A Dosage in words: its text, else what its structured parts say ("2.5 mg, by mouth, once a day"). None for one
+    with a part this doesn't read (a taper's steps, days of the week, a rate): a dose is said whole or not at all."""
+    if isinstance(d.get("text"), str) and d["text"].strip():
+        return d["text"]
+    if set(d) - {"id", "sequence", "text", "doseAndRate", "doseQuantity", "doseRange", "route", "timing", "asNeededBoolean", "asNeededCodeableConcept"}:
+        return None
+    out, given = [], d.get("doseAndRate") or [d]
+    if not isinstance(given, list) or len(given) != 1 or not isinstance(given[0], dict) or d.get("doseAndRate") and set(given[0]) - {"id", "type", "doseQuantity", "doseRange"}:
+        return None
+    if "doseRange" in given[0]:
+        r = given[0]["doseRange"] if isinstance(given[0]["doseRange"], dict) else {}
+        lo, hi = _amount(r.get("low")), _amount(r.get("high"))
+        if not lo or not hi:
+            return None
+        out.append(f"{lo} to {hi}")
+    elif "doseQuantity" in given[0]:
+        out.append(_amount(given[0]["doseQuantity"]))
+    if "route" in d:
+        out.append(text_of(d["route"]))
+    if "timing" in d:
+        out.append(_often(d["timing"]))
+    if d.get("asNeededCodeableConcept"):
+        why = text_of(d["asNeededCodeableConcept"])
+        out.append(why and f"as needed for {why}")
+    elif d.get("asNeededBoolean"):
+        out.append("as needed")
+    return ", ".join(map(str, out)) if out and all(out) else None
+
+
+def _often(timing):
+    """A Timing in words, "2 times a day", "every 8 hours, for 10 days"; None for one with a part this doesn't read."""
+    if not isinstance(timing, dict) or set(timing) - {"id", "code", "repeat"}:
+        return None
+    r = timing.get("repeat")
+    if not r:
+        code = next(iter(codes(timing.get("code"))), None)
+        said = OFTEN.get(str(code)) or text_of(timing.get("code"))
+        return said if isinstance(said, str) and said else None
+    if not isinstance(r, dict) or set(r) - {"frequency", "period", "periodUnit", "periodUnits", "boundsDuration", "boundsPeriod"}:
+        return None
+    if isinstance(r.get("boundsPeriod"), dict) and r["boundsPeriod"].get("end"):
+        return None
+    n, per, unit = num(r.get("frequency", 1)), num(r.get("period")), UNITS_OF_TIME.get(str(r.get("periodUnit") or r.get("periodUnits")))
+    if not n or not per or not unit or n < 1 or per <= 0:
+        return None
+    each = f"every {unit}" if per == 1 else f"every {fmt(per)} {unit}s"
+    said = f"every {fmt(per)} {unit}s" if n == 1 and per != 1 else ("once" if n == 1 else f"{fmt(n)} times") + " " + \
+        (f"a{'n' if unit == 'hour' else ''} {unit}" if per == 1 else each)
+    if "boundsDuration" in r:
+        q = r["boundsDuration"] if isinstance(r["boundsDuration"], dict) else {}
+        long, of = num(q.get("value")), UNITS_OF_TIME.get(str(q.get("code") or q.get("unit")))
+        if not long or not of or q.get("comparator"):
+            return None
+        said += f", for {fmt(long)} {of}{'' if long == 1 else 's'}"
+    return said
 
 
 def codes(cc, system=None):
@@ -436,22 +530,28 @@ class Index:
         if r:
             if r.get("resourceType") == "Medication":
                 return text_of(r.get("code"))
-            n = r.get("name")
-            if isinstance(n, str):
-                return n
-            if isinstance(n, dict):
-                n = [n]
-            if isinstance(n, list) and n:
-                h = n[0]
-                if h.get("text"):
-                    return h["text"]
-                given = " ".join(h.get("given") or [])
-                pre = " ".join(h.get("prefix") or [])
-                fam = h.get("family") if isinstance(h.get("family"), str) else " ".join(h.get("family") or [])
-                full = " ".join(x for x in (pre, given, fam) if x)
-                if full:
-                    return full
+            if full := human(r.get("name")):
+                return full
         return ref.get("display") or ""
+
+
+def human(n):
+    """A resource's name: text, or the first of its HumanNames; "" without one. Only what's text in it: a list may hold
+    null where an extension stands in its place."""
+    n = next((x for x in n if isinstance(x, (dict, str))), "") if isinstance(n, list) else n
+    if not isinstance(n, dict):
+        return n if isinstance(n, str) else ""
+    if isinstance(n.get("text"), str) and n["text"]:
+        return n["text"]
+    said = lambda k: [x for x in (n[k] if isinstance(n.get(k), list) else [n.get(k)]) if isinstance(x, str) and x]   # noqa: E731
+    return " ".join([*said("prefix"), *said("given"), *said("family")])
+
+
+def _called(n):
+    """The name someone goes by, of a Patient's several: the official or usual one, not a former one where there's another."""
+    names = [x for x in n if isinstance(x, dict)] if isinstance(n, list) else []
+    rank = lambda x: {"official": 0, "usual": 1, "old": 3, "maiden": 3}.get(str(x.get("use")), 2)   # noqa: E731
+    return next((x for x in map(human, sorted(names, key=rank)) if x), "") or human(n)
 
 
 # ------------------------------------------------------------------ parse
@@ -482,6 +582,32 @@ def _obs_time(o, default=None):
     return iso(raw) if raw else default
 
 
+WITHDRAWN = ("entered-in-error", "cancelled", "withdrawn")   # a result or report its lab took back, or never made
+
+
+def _withdrawn(r):
+    return str(r.get("status") or "").strip().lower() in WITHDRAWN
+
+
+def _statuses(r):
+    """A resource with each status it says as a word or a concept: one given as a list or an object is its first word, one
+    that's neither is left out."""
+    if not isinstance(r, dict):
+        return r
+    odd = [k for k in ("status", "clinicalStatus", "verificationStatus")
+           if k in r and not isinstance(r[k], str) and (k == "status" or not isinstance(r[k], dict))]
+    held = [_statuses(c) for c in r["contained"]] if isinstance(r.get("contained"), list) else None
+    return {**{k: v for k, v in r.items() if k not in odd}, **{k: said for k in odd if (said := _said(r[k]))},
+            **({"contained": held} if held is not None else {})}
+
+
+def _taken_back(r):
+    """Whether a resource says its record was entered in error, or (for a kind that isn't imported then) cancelled."""
+    error = "entered in error"
+    return str(r.get("status") or "").replace("-", " ") == error or status_of(r.get("verificationStatus")).lower() == error \
+        or r["resourceType"] in ("Observation", "DiagnosticReport", "Appointment", "Encounter") and _withdrawn(r)
+
+
 def _category(r):
     cats = r.get("category") or []
     if isinstance(cats, dict):
@@ -496,25 +622,158 @@ def _category(r):
 
 def _flag(interp, v, lo, hi, edge="", cmp=""):
     """The result's flag from the lab's interpretation (each concept's codes and words) by the one rule
-    (common.report_flag, #817): H or L where it says which way; "A" or "AA" (abnormal, no way) by the range, else kept
-    "A" (inside its range, none given, a text result), as Sanguity's FHIR export writes it; none, against the range
+    (common.kept_flag, #817): H or L where it says which way ("HH" or "LL" critically); "A" or "AA" (abnormal, no way) by
+    the range, else kept so (inside its range, none given, a text result), as Sanguity's FHIR export writes it; none, against the range
     (edge: its limit leaving its edge out, #780; cmp: a value given as a bound, its comparator, "<15" against a low of
     15 low, #870)."""
     said = [w for c in (interp if isinstance(interp, list) else [interp] if interp else []) for w in (*codes(c), text_of(c))]
     x = v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-    return report_flag(said, x, lo, hi, cmp, edge)
+    return kept_flag(said, x, lo, hi, cmp, edge)
 
 
-def _range(o):
+# a referenceRange's type (its code, else its words): the one healthy people have (none said is that), or a goal of
+# treatment; any other (a phase of a cycle, before or after something) can't be told to be this person's
+# (GRAVE: the limits past which a result is critical)
+NORMAL, GRAVE, GOAL = {"", "normal", "normal range"}, re.compile(r"\b(?:critical|panic)\b"), {"recommended", "treatment", "therapeutic", "therapeutic desired level", "recommended range",
+                                               "treatment range", "therapeutic range"}
+SEXES = {"m": "male", "male": "male", "males": "male", "men": "male", "man": "male", "248153007": "male",
+         "f": "female", "female": "female", "females": "female", "women": "female", "woman": "female", "248152002": "female"}
+AGE_MONTHS = {**dict.fromkeys(("a", "y", "yr", "yrs", "year", "years"), 12), **dict.fromkeys(("mo", "month", "months"), 1)}
+AGE_DAYS = {**dict.fromkeys(("wk", "week", "weeks"), 7), **dict.fromkeys(("d", "day", "days"), 1)}
+
+
+def _at_age(born, n, unit):
+    """The day someone born on born (a date) is n of unit old, or None for a unit it doesn't know or a day past the calendar."""
+    try:
+        if unit in AGE_DAYS:
+            return born + timedelta(days=round(n * AGE_DAYS[unit]))
+        if unit not in AGE_MONTHS:
+            return None
+        y, m = divmod(born.year * 12 + born.month - 1 + round(n * AGE_MONTHS[unit]), 12)
+        return date(y, m + 1, min(born.day, calendar.monthrange(y, m + 1)[1]))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _said(cc):
+    """text_of, "" for what isn't shaped as FHIR's concepts are."""
+    try:
+        return str(text_of(cc) or "")
+    except (AttributeError, TypeError):
+        return ""
+
+
+def _words(cc):
+    try:
+        said = codes(cc)
+    except (AttributeError, TypeError):
+        said = []
+    return [str(w).strip().lower() for w in (*said, _said(cc)) if str(w or "").strip()]
+
+
+def _born(patient):
+    """A Patient's birth date where it gives the whole of it, else ""."""
+    b = (patient or {}).get("birthDate")
+    return b if isinstance(b, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", b, re.ASCII) and iso(b) else ""
+
+
+def _applies(rr, patient, t):
+    """Whether a reference range is the one for healthy people like this patient at time t: True, False, or None where
+    it can't be told."""
+    said = _words(rr.get("type") or rr.get("meaning"))   # DSTU2: meaning
+    if any(w in GOAL or GRAVE.search(w) for w in said):
+        return False
+    sure = not said or any(w in NORMAL for w in said)
+    whom = rr.get("appliesTo") or []
+    for cc in whom if isinstance(whom, list) else [whom]:
+        sex = next((SEXES[w] for w in _words(cc) if w in SEXES), None)
+        mine = str((patient or {}).get("gender") or "").lower()
+        if sex and mine in ("male", "female"):
+            if sex != mine:
+                return False
+        else:
+            sure = False
+    age = rr.get("age")
+    if isinstance(age, dict):
+        born, day = _born(patient), date.fromisoformat(t[:10]) if t else None
+        for end in ("low", "high"):
+            q = age.get(end)
+            n = num(q.get("value")) if isinstance(q, dict) else None
+            if n is None:
+                continue
+            # (a high of 17 years holds until the 18th birthday)
+            to = _at_age(date.fromisoformat(born), n + (end == "high" and n == int(n)), str(q.get("code") or q.get("unit") or "a").strip().lower()) \
+                if born else None
+            if to is None or day is None:
+                sure = False
+            elif day < to if end == "low" else day >= to:
+                return False
+    return True if sure else None
+
+
+def _limits(rr):
+    return tuple(num((rr.get(k) or {}).get("value")) if isinstance(rr.get(k), dict) else None for k in ("low", "high"))
+
+
+def _limits_text(lo, hi):
+    return (f"{fmt(lo)} - {fmt(hi)}" if lo is not None and hi is not None else f">= {fmt(lo)}" if lo is not None
+            else f"<= {fmt(hi)}" if hi is not None else "")
+
+
+def _reach(rr):
+    """What a reference range's limits are, its text's where it gives none itself; (None, None) where neither is read."""
+    lo, hi = _limits(rr)
+    return (lo, hi) if (lo, hi) != (None, None) else range_text(rr.get("text"))[:2]
+
+
+def _ranges(rr):
+    """Whether a reference range says one: its limits, or a text that reads as them or seems to ("Desirable <200",
+    "200 to 239"); not a note among them ("Fasting specimen")."""
+    said = str(rr.get("text") or "")
+    return _reach(rr) != (None, None) or bool(re.search(r"[<>≤≥]", said)) or len(re.findall(r"[0-9]+", said)) > 1
+
+
+def _one_range(o, patient=None, t=None):
+    """The reference range of an Observation (or a component) that's this patient's: its only one, or of several the
+    one that applies (_applies) where it alone does or could: one said to be the normal range before those of a type
+    not known, the same limits said twice as one. Else one of only a text that says each, and for whom."""
+    given = o.get("referenceRange")
+    rrs = [r for r in given if isinstance(r, dict)] if isinstance(given, list) else []
+    if len(rrs) < 2:
+        return rrs[0] if rrs else {}
+    typed = lambda r: _words(r.get("type") or r.get("meaning"))   # noqa: E731
+    normal = lambda r: any(w in NORMAL for w in typed(r))   # noqa: E731
+    fits = [(r, a) for r in rrs if _ranges(r) and (a := _applies(r, patient, t)) is not False]
+    if any(_limits(r) != (None, None) for r, _ in fits):   # a bare text beside limits is a note on them ("Fasting 8 to 12 hours")
+        fits = [(r, a) for r, a in fits if _limits(r) != (None, None) or typed(r) or r.get("appliesTo") or r.get("age")]
+    if any(a and normal(r) for r, a in fits):
+        fits = [(r, a) for r, a in fits if not typed(r) or normal(r)]
+    if fits and all(a for _, a in fits) and len({_reach(r) for r, _ in fits}) == 1 and _reach(fits[0][0]) != (None, None):
+        return next((r for r, _ in fits if r.get("text")), fits[0][0])   # (its text says whether its limit is in it)
+    out = []
+    for r in rrs:
+        whom = r.get("appliesTo") or []
+        try:
+            age = _age_range(r.get("age"))
+        except (AttributeError, TypeError):
+            age = ""
+        who = ", ".join(x for x in [_said(r.get("type") or r.get("meaning")),
+                                    *(_said(c) for c in (whom if isinstance(whom, list) else [whom])),
+                                    f"age {age}" if age else ""] if x)
+        if said := r.get("text") or _limits_text(*_limits(r)):
+            # (for whom first: a text starting with a range would be read as that range)
+            out.append(f"{who or 'range'}: {said}")
+    return {"text": "; ".join(out)}
+
+
+def _range(o, patient=None, t=None):
     """(low, high, as printed, edge): edge "<" where a one-sided range leaves its limit's edge out, as "<130 mg/dL"
     does, ">" for ">60" (common.range_edge, #780). FHIR's own low and high include theirs, so a high of 130 beside the
-    text "<130" is read as the text says; with no text, they're said "<= 130"."""
-    rr = (o.get("referenceRange") or [{}])[0] or {}
-    lo, hi = num((rr.get("low") or {}).get("value")), num((rr.get("high") or {}).get("value"))
-    txt = rr.get("text") or ""
-    if not txt:
-        txt = (f"{fmt(lo)} - {fmt(hi)}" if lo is not None and hi is not None else f">= {fmt(lo)}" if lo is not None
-               else f"<= {fmt(hi)}" if hi is not None else "")
+    text "<130" is read as the text says; with no text, they're said "<= 130". Of
+    several, the one that applies to patient at time t (_one_range)."""
+    rr = _one_range(o, patient, t)
+    lo, hi = _limits(rr)
+    txt = rr.get("text") or _limits_text(lo, hi)
     if lo is None and hi is None and txt:   # only a text range ("3.5-5.1 mmol/L", "<130 mg/dL", ">=60"): the one parser (#827)
         lo, hi, _ = range_text(txt)
     return lo, hi, txt, range_edge(txt, lo, hi)
@@ -621,6 +880,95 @@ def resource_key(r, mixed=False):
 def hkey(*fields):
     """docs/importers.md's hash key: SHA-256 over the normalised fields, first 16 hex characters."""
     return NAME + ":h:" + hashlib.sha256("\x1f".join(str(f).strip().lower() for f in fields).encode()).hexdigest()[:16]
+
+
+STANDING = {**dict.fromkeys(("registered", "preliminary", "partial"), 0), "final": 1, **dict.fromkeys(("corrected", "amended", "appended"), 2),
+            **dict.fromkeys(WITHDRAWN, 3)}   # how far along a result or report is, by its status
+
+
+def _newer(a, b):
+    """Of two versions of one resource, whether b is the newer: by lastUpdated, else versionId, else by how far along its
+    status says it is: final after preliminary, corrected after final, withdrawn last. None where nothing tells."""
+    ma, mb = (r["meta"] if isinstance(r.get("meta"), dict) else {} for r in (a, b))
+    if (x := common.instant(ma.get("lastUpdated"))) and (y := common.instant(mb.get("lastUpdated"))) and x != y:
+        return y > x
+    x, y = (int(v) if isinstance(v, str) and re.fullmatch(r"[0-9]{1,18}", v) else None for v in (ma.get("versionId"), mb.get("versionId")))
+    if x is not None and y is not None and x != y:
+        return y > x
+    x, y = (str(r.get("status") or "").lower() for r in (a, b))
+    if a["resourceType"] in ("Observation", "DiagnosticReport"):
+        x, y = STANDING.get(x), STANDING.get(y)
+        return y > x if None not in (x, y) and x != y else None
+    x, y = (s == "entered-in-error" for s in (x, y))
+    return y if x != y else None
+
+
+def _thing(r):
+    """What a resource is about: (its codings, its text), each where it's said."""
+    of = ("code", "substance", "medicationCodeableConcept", "medicationReference", "vaccineCode", "procedureCode", "type")
+    cc = next((r[k] for k in of if isinstance(r.get(k), (dict, list)) and r[k]), None)
+    cc = next((x for x in cc if isinstance(x, dict)), None) if isinstance(cc, list) else cc
+    if not isinstance(cc, dict):
+        return set(), ""
+    cs = [c for c in cc.get("coding") or [] if isinstance(c, dict) and c.get("code")] if isinstance(cc.get("coding"), list) else []
+    return {f"{c.get('system') or ''}|{c['code']}" for c in cs}, (_said(cc) or str(cc.get("reference") or "")).strip().lower()
+
+
+def _names(r, idx):
+    """What the records here may call a resource's record: what it's about, or its parts."""
+    parts = [c.get("code") for c in r["component"] if isinstance(c, dict)] if isinstance(r.get("component"), list) else []
+    said = [_said(x) for x in (*(r.get(k) for k in ("code", "substance", "medicationCodeableConcept", "vaccineCode", "description", "serviceType", "relationship",
+                                                    "appointmentType", "type")), *parts)]
+    return [x for x in (*said, idx.name(r["medicationReference"], r) if isinstance(r.get("medicationReference"), dict) else "") if x]
+
+
+def _whom(r):
+    """Whom a resource says it's about, as it refers to them ("" where it doesn't)."""
+    ref = r.get("subject") or r.get("patient")
+    if not isinstance(ref, dict):
+        return ""
+    m = _REF_TAIL.search(ref["reference"]) if isinstance(ref.get("reference"), str) else None
+    return m.group(1) if m else str(ref.get("reference") or ref.get("display") or "")
+
+
+def _said_when(r):
+    return next((r[k][:10] for k in HASH_TIME if isinstance(r.get(k), str)), None) or \
+        next((str(r[k].get("start") or "")[:10] for k in ("effectivePeriod", "period", "onsetPeriod") if isinstance(r.get(k), dict)), "")
+
+
+def _same_record(a, b):
+    """Whether two resources of one id and server are one record: the same thing (its code), of the same subject where both
+    say one. Without a server to tell their ids apart (two hospitals' "1"), of the same day too, and never where neither
+    says what it is."""
+    (ca, ta), (cb, tb) = _thing(a), _thing(b)
+    if (wa := _whom(a)) and (wb := _whom(b)) and wa != wb:
+        return False
+    if not (ca or ta) or not (cb or tb):
+        return bool(_server(a))
+    return (bool(ca & cb) if ca and cb else ta == tb) and (bool(_server(a)) or _said_when(a) == _said_when(b))
+
+
+def _latest(resources, mixed):
+    """The upload's resources, of two versions of one record (the same id from the same server, by meta or its absence,
+    of the same thing: _same_record) the newer alone, in the first one's place; both where nothing tells which that is,
+    but once where they say the same."""
+    out, at = [], defaultdict(list)
+    bare = lambda x: {f: v for f, v in x.items() if not f.startswith("_") and f != "meta"}   # noqa: E731
+    for r, rel in resources:
+        k = (resource_key(r, mixed), _server(r)) if r.get("id") and r["resourceType"] not in SUPPORTING else None
+        for n in at[k] if k else ():
+            a = out[n][0]
+            same = bare(a) == bare(r)
+            newer = _newer(a, r) if same or _same_record(a, r) else None
+            if newer is not None or same:
+                if newer:
+                    out[n] = (r, rel)
+                break
+        else:
+            if k:
+                at[k].append(len(out))
+            out.append((r, rel))
+    return out
 
 
 class Home:
@@ -787,14 +1135,16 @@ def parse(files):
     if not resources:
         raise ValueError("No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one "
                          "resource per line, or a folder of .json resources.")
-    idx = Index(resources)
+    resources = [(_statuses(r), rel) for r, rel in resources]
     mixed = len({_server(r) for r, _ in resources} - {""}) > 1
+    resources = _latest(resources, mixed)
+    idx = Index(resources)
 
     def rkey(r):
         return resource_key(r, mixed)
     b = Builder()
     labs = {}                               # series name -> {unit, loinc, pts, txt, panels}
-    problems, upcoming, weights, family = [], [], [], []
+    problems, upcoming, weights, family, odd_units = [], [], [], [], []
     lab_days = defaultdict(list)            # day -> [labitem ids]
     lab_day_meta = defaultdict(lambda: {"t": None, "abn": 0, "n": 0, "orders": set()})
     used_obs = set()
@@ -839,10 +1189,23 @@ def parse(files):
                 return ref["display"]
         return ""
 
+    patients = [r for r, _ in resources if r["resourceType"] == "Patient"]
+
+    def whose(r):
+        """The Patient a record is about: its subject's, else the only one in the upload."""
+        ref = r.get("subject") or r.get("patient")
+        if isinstance(ref, dict) and ref.get("reference"):
+            try:
+                p = idx.get(ref, r)
+                return p if p["resourceType"] == "Patient" else None
+            except (AttributeError, KeyError, TypeError):   # none, or not shaped as a reference is
+                return None
+        return patients[0] if len(patients) == 1 else None
+
     def series_point(o, name, code_cc, value_src, t, panel, src):
         """Add one Observation (or component) to its lab series and return the detail row for it."""
         v, rep, unit = _value(value_src)
-        lo, hi, rtxt, edge = _range(value_src if value_src.get("referenceRange") else o)
+        lo, hi, rtxt, edge = _range(value_src if value_src.get("referenceRange") else o, whose(o), t)
         interp = value_src.get("interpretation") or o.get("interpretation")
         flag = _flag(interp, v, lo, hi, edge, comparator(rep))
         if v is None and not rep:   # (#842) no value of its own: HL7's POS or DET is its text, never a flag
@@ -850,23 +1213,31 @@ def parse(files):
         loincs = codes(code_cc, LOINC)
         vc = next((c for c in loincs if c in common.VITALS), None)
         loinc = vc or (loincs or [None])[0]
-        x, s_unit, said = v, unit, rep
+        if v is None and not rep:   # a result with no value: its row, but nothing for a series
+            return [name, rep, unit, rtxt, flag], bool(flag)
+        x, s_unit, said, apart = v, unit, rep, ""
         if vc:   # a vital sign by its LOINC code first, named and in the unit every importer gives it (#1102)
             base, x, s_unit = common.vital(vc, v, unit)
             if x != v:   # converted: its value as reported keeps its unit ("37 Cel"), its range (in that unit) left out
                 said, lo, hi, edge = f"{rep} {unit}".strip(), None, None, ""
         else:   # the series: lab-aliases.json's name when it knows the test (#1954), by a code of it it lists first
-            base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc))
+            spec = o.get("specimen") if isinstance(o.get("specimen"), dict) and isinstance(o["specimen"].get("reference", ""), str) else {}
+            of = text_of((idx.get(spec, o) or {}).get("type")) or spec.get("display")
+            base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc), panel, specimen=of)
+            if common.specimen_base(base):   # (in its key: a blood test's of the same code keeps its own)
+                apart = common.specimen_said(name, panel, specimen=of)
         key = base
         s = labs.get(key)
         if s and s["unit"] and s_unit and unit_split(s["unit"]) != unit_split(s_unit):   # same name, other unit: keep apart (frozen: keys)
             key = f"{base} ({s_unit})"
             s = labs.get(key)
         if s is None:
-            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "pts": [], "txt": [], "panels": Counter()}
+            s = labs[key] = {"unit": s_unit, "loinc": loinc, "code": None, "apart": apart, "ids": set(), "pts": [], "txt": [], "panels": Counter()}
         s["loinc"] = s["loinc"] or loinc
         s["code"] = s["code"] or next(iter(_coding_keys(code_cc)), None)
         s["unit"] = s["unit"] or s_unit
+        if common.specimen_base(base):   # (its row doesn't say its specimen: preview.py asks which records these are)
+            s["ids"].add(rkey(o))
         if panel:
             s["panels"][panel] += 1
         if v is not None:
@@ -874,6 +1245,26 @@ def parse(files):
         elif rep:
             s["txt"].append([t, rep])
         return [name, rep, unit, rtxt, flag], bool(flag)
+
+    unread_dose, undated, unread_date = 0, [], []
+
+    def heading(o):
+        """Whether an Observation is only its panel's heading: it names its results and has no value or note itself."""
+        return bool(o.get("hasMember") or any(isinstance(x, dict) and x.get("type") == "has-member" for x in o.get("related") or [])) \
+            and not (any(k.startswith("value") for k in o) or o.get("component") or o.get("interpretation") or _said_of(o))
+
+    def instructions(doses):
+        """A medication's instructions, each dose in words, in the order of its steps. Where one can't be, it's counted for
+        the notes, and only the source's own words are given: one step said alone would read as the whole dose."""
+        nonlocal unread_dose
+        doses = [d for d in doses or [] if isinstance(d, dict) and set(d) - {"id", "sequence"}] if isinstance(doses, list) else []
+        if all(num(d.get("sequence")) is not None for d in doses):
+            doses.sort(key=lambda d: num(d["sequence"]))
+        said = [_dose(d) for d in doses]
+        if None in said:
+            unread_dose += 1
+            said = [x for x, d in zip(said, doses) if x and d.get("text") == x]
+        return "; ".join(said)
 
     def obs_rows(o, panel, src, default=None):
         """Detail rows for an Observation (one per component for panels such as blood pressure); none for one whose
@@ -888,7 +1279,7 @@ def parse(files):
                 row, a = series_point(o, text_of(c.get("code")) or "Result", c.get("code"), c, t, panel, src)
                 rows.append(row)
                 abn += a
-        else:
+        elif not heading(o):
             name = text_of(o.get("code")) or "Result"
             row, a = series_point(o, name, o.get("code"), o, t, panel, src)
             rows.append(row)
@@ -897,18 +1288,21 @@ def parse(files):
 
     def add_labitem(key, t, order, members, report, prov, status, lab, specimen, panel=None):
         """The result event of a report's members; False when none of them is left (each one's date impossible)."""
-        rows, keys, abn = [], [], 0
+        rows, keys, abn, notes = [], [], 0, []
         for o in members:
             src = lab or SOURCE
             rr, a = obs_rows(o, order if panel is None else panel, src, t)
             rows += rr
             keys += [rkey(o)] * len(rr)   # (#885) the Observation each row is: a day's key isn't one source's record
             abn += a
+            if rr and (said := _said_of(o)):   # the lab's note on it
+                notes.append((text_of(o.get("code")) or "Result", said))
         if not rows:
             return False
+        comments = [said if len(members) == 1 else f"{name}: {said}" for name, said in notes]
         det = {"type": "result", "order": order, "name": order, "collected": t[:16].replace("T", " "),
                "resulted": t[:10], "provider": prov, "status": status, "specimen": specimen, "lab": lab, "dx": [],
-               "rows": rows, "keys": keys, "report": report, "comments": []}
+               "rows": rows, "keys": keys, "report": report, "comments": comments}
         sub = " · ".join(x for x in [prov, status, lab] if x)
         i = b.add(t, "labitem", order, sub, det, abn=abn, hidden=1, key=key)
         day = t[:10]
@@ -949,21 +1343,36 @@ def parse(files):
         b.add(t, kind, title or att.get("title") or posixpath.basename(target or url),
               " · ".join(x for x in [ext.upper(), org] if x), detail, key=key)
 
+    # results and reports their lab withdrew aren't imported, but counted: a report's own results with it, unless
+    # another report holds them too
+    withdrawn, reports_withdrawn, kept_obs = set(), 0, set()
+
     # --- DiagnosticReports first, so their Observations are grouped under them
     for r, rel in resources:
         if r["resourceType"] != "DiagnosticReport":
+            continue
+        if _withdrawn(r):
+            held = [o for o in (idx.get(ref, r) for ref in r.get("result") or []) if o and o.get("resourceType") == "Observation"]
+            used_obs.update(map(id, held))
+            withdrawn.update(map(id, held))
+            reports_withdrawn += not held
             continue
         t = iso(r.get("effectiveDateTime") or (r.get("effectivePeriod") or {}).get("start") or r.get("issued"))
         order = text_of(r.get("code")) or "Report"
         cats = _category(r)
         org, prov = org_of(r), who_of(r)
         status = cap(r.get("status") or "")
-        members = []
+        members, back = [], 0
         for ref in r.get("result") or []:
             o = idx.get(ref, r)
             if o and o.get("resourceType") == "Observation":
-                members.append(o)
                 used_obs.add(id(o))
+                if _withdrawn(o):
+                    withdrawn.add(id(o))
+                    back += 1
+                    continue
+                members.append(o)
+                kept_obs.add(id(o))
         if not t:   # its first member's date on the calendar; an impossible one is said once, where its member is read
             with common.dates_unnoted():
                 t = next((x for x in map(_obs_time, members) if x), None)
@@ -976,7 +1385,7 @@ def parse(files):
         # conclusion dated by its own date, as a report with no members is
         if members and add_labitem(rkey(r), t, order, members, report, prov, status, org, ""):
             pass
-        elif report or (r.get("text") or {}).get("div"):
+        elif report or (r.get("text") or {}).get("div") and not back:   # (a table of withdrawn results isn't its text)
             if not report:
                 report = [["narrative", r["text"]["div"], 1]]
             kind = "imaging" if cats & {"rad", "imaging", "radiology", "img"} else "study"
@@ -996,7 +1405,8 @@ def parse(files):
     for r, rel in resources:
         if r["resourceType"] != "Observation" or id(r) in used_obs:
             continue
-        if (r.get("status") or "") in ("entered-in-error", "cancelled"):
+        if _withdrawn(r):
+            withdrawn.add(id(r))
             continue
         t = _obs_time(r)
         if not t or home.add(r):
@@ -1007,10 +1417,11 @@ def parse(files):
             if loinc & WEIGHT and isinstance(r.get("valueQuantity"), dict):
                 q = r["valueQuantity"]
                 v, u = num(q.get("value")), (q.get("code") or q.get("unit") or "").lower()
-                if v is not None:
-                    lb = round(v * 2.20462, 1) if u in ("kg", "kilogram", "kilograms") else \
-                        round(v / 453.592, 1) if u in ("g", "gram") else v
-                    weights.append([t, lb, org_of(r) or SOURCE])
+                lb = v if not u or v is None else common.pounds(v, u)   # with no unit: in lb
+                if v is not None and lb is None:
+                    odd_units.append(("weight", u))
+                elif v is not None:
+                    weights.append([t, v if lb == v else round(lb, 1), org_of(r) or SOURCE])
                 continue
             obs_rows(r, "Vitals", org_of(r) or SOURCE)
             continue
@@ -1148,8 +1559,7 @@ def parse(files):
             rx = codes(r.get("medicationCodeableConcept"), RXNORM) or codes((med or {}).get("code"), RXNORM)
             prescriber = next((who_of(idx.get(a, r)) for a in r.get("authorizingPrescription") or []
                                if isinstance(idx.get(a, r), dict)), "")
-            det = {"type": "med", "instructions": "; ".join(d.get("text") for d in r.get("dosageInstruction") or []
-                                                            if isinstance(d, dict) and d.get("text")) or None,
+            det = {"type": "med", "instructions": instructions(r.get("dosageInstruction")) or None,
                    "status": cap(r.get("status") or "") or None, "src": pharmacy or SOURCE, "pharmacy": pharmacy or None,
                    "daysSupply": supply, "quantity": " ".join(x for x in [fmt(num(q.get("value"))) if num(q.get("value")) is not None
                                                                           else "", q.get("unit") or ""] if x) or None,
@@ -1199,13 +1609,19 @@ def parse(files):
         elif rt in ("MedicationRequest", "MedicationStatement", "MedicationOrder"):
             if r.get("status") in ("entered-in-error",):
                 continue
-            t = iso(r.get("authoredOn") or r.get("dateWritten") or (r.get("effectivePeriod") or {}).get("start")
+            when = (r.get("authoredOn") or r.get("dateWritten") or (r.get("effectivePeriod") or {}).get("start")
                     or r.get("effectiveDateTime") or r.get("dateAsserted")
                     or ((r.get("dispenseRequest") or {}).get("validityPeriod") or {}).get("start"))
+            t = iso(when)
             name = text_of(r.get("medicationCodeableConcept")) or idx.name(r.get("medicationReference"), r) or "Medication"
+            if not t and not (isinstance(when, str) and _DATE_FORM.match(when.strip())):   # (left out, and named; one whose date isn't on the calendar is said by the parse's own warning)
+                (unread_date if str(when or "").strip() else undated).append(name)
+                continue
             dose = r.get("dosageInstruction") or r.get("dosage") or []
-            instr = "; ".join(d.get("text") for d in dose if isinstance(d, dict) and d.get("text"))
+            instr = instructions(dose)
             status = cap(r.get("status") or "")
+            if status == "Unknown" and last_listed(text_of(r.get("statusReason"))):   # Sanguity's own export's
+                status = text_of(r.get("statusReason"))
             org = org_of(r)
             det = {"type": "med", "instructions": instr, "status": status, "src": org or who_of(r)}
             # #50: who prescribed it, when it ended and its RxNorm code, when the resource says
@@ -1347,6 +1763,17 @@ def parse(files):
                                     idx, rkey, b, warnings)
 
     # --- warnings
+    gone = common.withdrawn_said(len(withdrawn - kept_obs), reports_withdrawn)
+    warnings += gone
+    if unread_dose:
+        warnings.append(f"The dose of {unread_dose} medication{'s' if unread_dose != 1 else ''} is in a form Sanguity doesn't read, "
+                        "so it isn't shown, or not all of it: see the original for how to take it.")
+    here = {e["title"] for e in b.events if e["k"] == "med"} if undated or unread_date else ()
+    for names, unread in ((undated, False), (unread_date, True)):
+        if names := [n for n in names if n not in here]:   # (another record of it has its date)
+            warnings.append(ccda.undated_said("The medication records", names, unread))
+    if odd_units:
+        warnings.append(common.units_not_known(odd_units))
     if skipped:
         parts = ", ".join(f"{_plain_kind(k)} ({n})" for k, n in sorted(skipped.items(), key=lambda kv: (-kv[1], kv[0])))
         warnings.append(f"Skipped {sum(skipped.values())} record{'s' if sum(skipped.values()) != 1 else ''} "
@@ -1369,13 +1796,14 @@ def parse(files):
     # before keys are made unique, so they never end with the same key and refuse the whole upload
     by_slot, folded = {}, []
     for name, s in labs.items():
-        key = f"loinc:{s['loinc']}" if s["loinc"] else f"fhir:{s['code']}" if s["code"] else None
+        key = f"loinc:{s['loinc']}" if s["loinc"] else f"fhir:{s['code']}" + (f"|{s['apart']}" if s["apart"] else "") if s["code"] else None
         slot = (key, s["unit"], name.strip().lower()) if key else None
         if slot and slot in by_slot:
             keep = by_slot[slot]
             keep["pts"] += s["pts"]
             keep["txt"] += s["txt"]
             keep["panels"] += s["panels"]
+            keep["ids"] |= s["ids"]
             continue
         if slot:
             by_slot[slot] = s
@@ -1387,6 +1815,7 @@ def parse(files):
         series.append({"name": name, "unit": s["unit"], "panel": panel, "n": len(pts),
                        **({"loinc": s["loinc"]} if s["loinc"] else {}),
                        **({"key": key} if key else {}),
+                       **({common.RECORDS: sorted(s["ids"])} if s["ids"] else {}),
                        "pts": pts, "txt": common.text_results(s["txt"], key=lambda p: p[0])})
     # series keys are unique within an import: one test code split by unit gets "|<unit as reported>" on each,
     # and (rarely) the same code and unit under two reported names gets "|<name>" as well
@@ -1401,15 +1830,18 @@ def parse(files):
     for x in [e for e in b.events if e.get("k") not in ("lab", "labitem")] + problems + upcoming + family:
         if isinstance(x.get("key"), str) and (v := vers.get(x["key"].split("#", 1)[0])):
             x["ver"] = v
-    # (#970) a lab event says its server alone (its report's, else its rows' Observations'), each row being its own
-    # record: another server's result with the same ids is told apart from this one's (preview._same_records)
+    # (#970) a lab event says its server (its report's, else its rows' Observations'), its bundle's date, and each row's
+    # own lastUpdated ("rows", by its Observation's key: each row is its own record): another server's result with the same ids is told apart from this one's (preview._same_records)
     for e in b.events:
         if e.get("k") == "labitem":
             d = b.details.get(e["id"]) or {}
             srv = next((v["server"] for k in [e.get("key"), *(d.get("keys") or [])] if isinstance(k, str)
                         and (v := vers.get(k.split("#", 1)[0])) and v.get("server")), None)
-            if srv:
-                e["ver"] = {"server": srv}
+            mine = [vers.get(k.split("#", 1)[0]) or {} for k in d.get("keys") or [] if isinstance(k, str)]
+            rows = {k: {"at": v["at"]} for k, v in zip([k for k in d.get("keys") or [] if isinstance(k, str)], mine) if v.get("at")}
+            of = max((v["of"] for v in mine if v.get("of")), default=None)
+            if srv or rows or of:
+                e["ver"] = {**({"server": srv} if srv else {}), **({"of": of} if of else {}), **({"rows": rows} if rows else {})}
     b.events.sort(key=lambda e: e["t"])
     problems.sort(key=lambda p: (p["date"] or "", p["name"]))
     upcoming.sort(key=lambda u: u["t"])
@@ -1423,9 +1855,21 @@ def parse(files):
         data["watch"] = watch
     if not (b.events or series or problems or upcoming or weights or watch or family):
         kinds = Counter(r["resourceType"] for r, _ in resources)
-        raise ValueError("This FHIR export has no records Sanguity can show yet (it holds "
-                         + ", ".join(f"{k} ({n})" for k, n in kinds.most_common()) + ").")
-    return {"data": data, "warnings": warnings}
+        raise ValueError(" ".join(["This FHIR export has no records Sanguity can show yet (it holds "
+                                   + ", ".join(f"{k} ({n})" for k, n in kinds.most_common()) + ").", *gone]))
+    # whose records they are: each Patient, else whom the records name as the patient they're about
+    for p in patients:
+        common.whose(_called(p.get("name")), p.get("birthDate"))
+    for r, _ in () if patients else resources:
+        ref = r.get("subject") or r.get("patient")
+        if isinstance(ref, dict) and isinstance(ref.get("display"), str) and ref.get("type") in (None, "Patient") and (
+                not ref.get("reference") or _whom(r).startswith("Patient/")):
+            common.whose(ref["display"])
+    out = {"data": data, "warnings": warnings}
+    # the records it takes back, for the review to name those here already (preview.withdrawn), with what each is
+    back = [{"key": rkey(r), "what": _names(r, idx), **{k: v for k, v in _ver(r).items() if k in ("server", "at")}} for r, _ in resources
+            if id(r) in withdrawn - kept_obs or _taken_back(r)]
+    return {**out, "withdrawn": back} if back else out
 
 
 def _find(files, url, rel):

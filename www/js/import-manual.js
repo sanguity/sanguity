@@ -37,6 +37,7 @@
   const unitPicks = new Map();   // stable unitKey -> {choice, target?} kept across debounced checks
   // a save that failed: its words stay until something's changed, past a check scheduled before it (#387)
   let failed = false;
+  let unchecked = false;   // the last check wasn't answered (the sign-in ended, no connection): run again as the page is back to
 
   const pid = () => +$("#profile").value;
   const tell = (text, isBad = false, link = null, urgent = isBad) => {   // urgent: said at once (sayIn, util.js)
@@ -122,14 +123,13 @@
     const mine = ++seq, rs = rows(), sent = body(false, rs);
     if (!pid()) return;
     if (sent.length > BODY_MAX) { checking = false; lastCheckedBody = null; saveBtn.disabled = true; tell("That's more than can be checked at once: save some of it first.", true); return; }
-    checking = true; saveBtn.disabled = true;
+    checking = true; unchecked = false; saveBtn.disabled = true;
     let j;
     try {
       const r = await api(`profiles/${pid()}/manual`, {method: "POST", body: sent});
-      if (r.status === 401) { location.replace("login.html"); return; }
       j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "The server answered " + r.status + ".");
-    } catch (e) { if (mine === seq) { checking = false; lastCheckedBody = null; if (!failed) tell("Couldn't check the rows: " + e.message, true); } return; }
+    } catch (e) { if (mine === seq) { checking = false; unchecked = true; lastCheckedBody = null; if (!failed) tell("Couldn't check the rows: " + e.message, true); } return; }
     if (mine !== seq) return;   // a newer check is on its way
     checking = false; dirty = false; lastCheckedBody = sent;
     show(rs, j.rows || [], j.items || [], j.units || []);
@@ -367,7 +367,6 @@
     tell("Saving…");
     try {
       const r = await api(`profiles/${p}/manual`, {method: "POST", body: sent});
-      if (r.status === 401) { location.replace("login.html"); return; }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         saving = false;
@@ -386,8 +385,11 @@
       const HEALTH = ["home", "home_bp", "home_glucose", "home_temp", "home_spo2", "workout"], COSTS = ["payment", "claim"], OVERVIEW = ["problem", "upcoming"];
       const any = ks => ks.some(k => typed[k]), elsewhere = ["labs", "height", ...HEALTH, ...COSTS, ...OVERVIEW];
       const onHealth = any(HEALTH), onCosts = any(COSTS), onOverview = any(OVERVIEW), onTimeline = Object.keys(typed).some(k => !elsewhere.includes(k));
-      box.replaceChildren(); labs.hidden = false; addRow({date: rs.length ? valueOf(rs[rs.length - 1]).date : today()});
-      recs.saved(); keepBox.checked = false; $("#manKeepWrap").hidden = true;   // as on load
+      // one reading taken at home saved on its own: its form again, empty, for the next one, in place of the lab results
+      const kinds = recs.values().map(v => v.kind), again = !rs.length && kinds.length === 1 && kinds[0].startsWith("home") ? kinds[0] : null;
+      box.replaceChildren(); labs.hidden = !!again;
+      if (!again) addRow({date: rs.length ? valueOf(rs[rs.length - 1]).date : today()});
+      recs.saved(again); keepBox.checked = false; $("#manKeepWrap").hidden = true;   // as on load
       unitPicks.clear(); lastUnits = []; dupCount = 0; dirty = false; checking = false; lastCheckedBody = null;
       saving = false; ok = bad = okRecs = badRecs = 0;
       // a check of what was there before (a field's change event as Save was clicked, 350 ms) has nothing to say about
@@ -416,15 +418,15 @@
         msg.insertBefore(document.createTextNode(" " + f), first ? first.previousSibling : null);
         announce(f);
       });
-      // the toast names what it saved, so two saves' toasts aren't both "Saved 1 result." (#522): the tests as typed in
-      // the rows saved (j.rows, numbered as sent), and the kinds of the rest ("Saved 1 result: Sodium.", "Saved 1
-      // record: 1 payment.")
+      // the toast names what it saved, so two saves' toasts aren't alike (#522), and leaves how many to the line: the
+      // tests as typed in the rows saved (j.rows, numbered as sent), and the kinds of the rest ("Added: Sodium.",
+      // "Added: 1 payment.")
       const kept = JSON.parse(sent).keep_duplicates, tests = [...new Set((j.rows || []).filter(d => d.ok && d.name && (kept || !d.duplicate))
         .map(d => rs[d.row - 1] && valueOf(rs[d.row - 1]).test).filter(Boolean))];
       const rest = sanguityImport.importCounts({typed: Object.fromEntries(Object.entries(typed).filter(([k]) => k !== "labs"))});
       const named = [n ? (tests.length > 3 ? tests.slice(0, 3).join(", ") + ` and ${tests.length - 3} more` : tests.join(", ")) : "",
         others && rest !== "No records" ? rest : ""].filter(Boolean).join("; ");
-      const t = toast(named && what ? `Saved ${what}: ${named}.${skipped}` : said, {actions: [...links.slice(0, 1).map(a => ({text: a.textContent.replace(/^See them on /, "Open "), href: a.href,
+      const t = toast(named && what ? `Added: ${named}.` : said, {actions: [...links.slice(0, 1).map(a => ({text: a.textContent.replace(/^See them on /, "Open "), href: a.href,
           onClick: names.length ? () => openTrends(p, names) : null})),   // (the first link is Labs', when there are labs)
         // (asked as Import history and an upload's toast ask it, #508: import-jobs.js undoAsk; the page told, Import
         // history read again; focus on the line saying so, not on a toast)
@@ -458,6 +460,12 @@
       }
     }
   };
+
+  // a check that failed is run again once the page is back to (signed in again in another tab) or the connection is, so Save
+  // comes back with nothing typed
+  const recheck = () => { if (unchecked && !checking && !saving && !document.hidden) check(); };
+  document.addEventListener("visibilitychange", recheck);
+  for (const t of ["focus", "online"]) addEventListener(t, recheck);
 
   /* ---------------------------------------------------------------- start */
   // arriving with another kind's form already there (Costs' "Type in a payment", sources.html#payment, import-records.js):

@@ -90,7 +90,7 @@ def check_birth(v):
 def check_sex(v):
     if v is None:
         return ""
-    if v not in SEXES:
+    if not isinstance(v, str) or v not in SEXES:
         raise PersonError("Sex used for reference ranges must be female, male, or not set.")
     return v
 
@@ -110,7 +110,7 @@ def check_height(h):
     if not CM_MIN <= cm <= CM_MAX:
         raise PersonError(f"A height must be from {CM_MIN} to {CM_MAX} cm (8 in to 8 ft 11 in).")
     unit = h.get("unit") or "cm"
-    if unit not in UNITS:
+    if not isinstance(unit, str) or unit not in UNITS:
         raise PersonError("A height is typed in cm, or in feet and inches.")
     cm = round(float(cm), 2)
     return {"date": d.isoformat(), "cm": int(cm) if cm.is_integer() else cm, "unit": unit}
@@ -146,7 +146,7 @@ def check_blood(v):
     """"" (not set) or one of BLOOD_TYPES (#1126)."""
     if v in ("", None):
         return ""
-    if v not in BLOOD_TYPES:
+    if not isinstance(v, str) or v not in BLOOD_TYPES:
         raise PersonError("The blood type must be A, B, AB or O, positive or negative, or not set.")
     return v
 

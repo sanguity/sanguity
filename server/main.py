@@ -8,11 +8,13 @@ from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
+from starlette.requests import ClientDisconnect
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, https_guard, jobs, medications, milestones, nesting, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -140,6 +142,7 @@ async def lifespan(app):
         demo.check_serving(SERVES_PAGES)
         demo.check_sharing(restart_settings.value("SHARING_PORT"), os.environ.get("SHARING_PORT", ""))   # (#1339)
     with backup.app_running_lock():   # held while the app runs, so a restore can tell and refuse
+        backup.refuse_unfinished()   # a restore stopped part-way: before a database is made where today's was moved aside
         dbm.init()
         db = dbm.connect()
         try:
@@ -407,10 +410,24 @@ async def too_large(request: Request, exc: OverflowError):
 @app.exception_handler(sqlite3.OperationalError)
 async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     """(#1176) The demo's second wall: its connections are query_only (get_db), so a write the route table let through
-    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. (Phone mode) One that couldn't get in
-    while an import is saved can be asked again, and says so. Anything else is a bug."""
-    if config.PHONE and getattr(exc, "sqlite_errorcode", 0) & 0xff == sqlite3.SQLITE_BUSY:
-        return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
+    fails here and answers as a READ_ONLY route would, logged so the table gets fixed. A full disk, one that can't be
+    read or written, and a wait for another save that took too long are said in words, the first two logged by SQLite's
+    name for them (which quotes nothing). In phone mode the wait alone is, in the phone app's: it can be asked again, and
+    says so. Anything else is a bug."""
+    code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xff   # (the primary code of an extended one)
+    if config.PHONE:   # (the others' words are about a server)
+        if code == sqlite3.SQLITE_BUSY:
+            return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
+        raise exc
+    if code in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
+        log.error("the database couldn't be written or read: %s", exc.sqlite_errorname)
+        return JSONResponse({"detail": "The server's disk is full, so nothing can be saved. Free some space on it, then try again."
+                             if code == sqlite3.SQLITE_FULL else
+                             "The server couldn't read or write its disk: it may be full, or failing. Nothing was saved. Free some "
+                             "space on it or check it, then try again."}, status_code=507)
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return JSONResponse({"detail": "Something else is being saved. Try again in a moment."}, status_code=503,
+                            headers={"Retry-After": "5"})
     if not (config.DEMO and "attempt to write a readonly database" in str(exc)):
         raise exc
     log.error("demo: a write reached the database: %s %s", request.method,
@@ -418,12 +435,49 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     return route_policy.demo_answer(route_policy.READ_ONLY)
 
 
+@app.exception_handler(RequestValidationError)
+async def not_as_asked(request: Request, exc: RequestValidationError):
+    """FastAPI's own 422, saying which field and what it should be, without what was sent (its "input" and
+    "ctx" are left out). Text that can't be saved, a value's or a field's name, is unsavable_text's 400."""
+    errors = exc.errors()
+    if any(e["type"] == "string_unicode" or any(isinstance(x, str) and not sec.valid_utf8(x) for x in e["loc"]) for e in errors):
+        return JSONResponse({"detail": UNSAVABLE}, status_code=400)
+    return JSONResponse({"detail": [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in errors]}, status_code=422)
+
+
+UNSAVABLE = "The text has a character that can't be saved."
+
+
 @app.exception_handler(UnicodeEncodeError)
 async def unsavable_text(request: Request, exc: UnicodeEncodeError):
     """(#1561) Text with a lone surrogate (from JSON "\\ud800") can't be stored as UTF-8: 400, not 500."""
     if "surrogates not allowed" not in str(exc):
         raise exc
-    return JSONResponse({"detail": "The text has a character that can't be saved."}, status_code=400)
+    return JSONResponse({"detail": UNSAVABLE}, status_code=400)
+
+
+async def _body_refused(request: Request) -> Optional[Response]:
+    """The refusal of a request whose JSON body nests too deeply (nesting.py), or None. Asked before anything parses the
+    body, by the route it goes to: every address with the API's usual small body (https_guard.RULES), and any other
+    whose route reads JSON, which may send no more there and is read no further. An upload's, a photo's or a language
+    file's is never read here, and a share link's view reads its own."""
+    usual = https_guard.rule(request.scope["path"])[1] == https_guard.WHOLE   # (the path its route is found by)
+    if not usual and not route_policy.reads_json(request.scope):
+        return None
+    try:
+        if not usual:
+            sent = bytearray()
+            async for chunk in request.stream():
+                sent += chunk
+                if len(sent) > https_guard.WHOLE:
+                    return JSONResponse({"detail": "That's more than this address takes."}, status_code=413)
+            request._body = bytes(sent)   # (as body() keeps it)
+        body = await request.body()   # (kept by the request, so its route reads the same bytes)
+    except ClientDisconnect:   # its client went before it all came: no one to answer, and no error
+        return JSONResponse({"detail": "The request's body didn't all arrive."}, status_code=400)
+    if nesting.too_deep(body):
+        return JSONResponse({"detail": "That request is nested too deeply to be read."}, status_code=400)
+    return None
 
 
 def _policy(request: Request, mode: str) -> Optional[Response]:
@@ -504,6 +558,8 @@ async def guard(request: Request, call_next):
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
         if mode == route_policy.PHONE_MODE and refused is None and not await _json_kept(request):
             refused = JSONResponse({"detail": "That can't be read."}, status_code=400)
+    if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        refused = await _body_refused(request)
     # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
     # that starts once the freeze is on is refused as the freeze refuses it. In mode "updating" only UPDATING's ALLOW
     # get here, and on the sharing listener its mark wins: both let through.
@@ -525,7 +581,7 @@ async def guard(request: Request, call_next):
                         # (nor in phone mode, whose one person has a fixed one)
                         token = None if mode == route_policy.SHARING_MODE else once.PHONE if mode == route_policy.PHONE_MODE \
                             else request.cookies.get(config.session_cookie(_secure(request))[0])
-                        resp = await once.handle(request, call_next, token)
+                        resp = await once.handle(request, call_next, token, _let_in_by, _still_let_in)
                     else:
                         resp = await call_next(request)
             except demo_limits.Busy:
@@ -585,8 +641,8 @@ app.add_middleware(PhoneRequests)   # outermost
 
 # ---------------------------------------------------------------- dependencies
 
-def get_db():
-    db = dbm.connect()
+def get_db(request: Request):
+    db = request.scope["sanguity.db"] = dbm.connect()   # (_let_in_by reads what its access checks allowed)
     if config.DEMO:   # (#1176) the second wall: nothing a demo request does is saved (read_only_database answers)
         db.execute("PRAGMA query_only=ON")
     try:
@@ -801,6 +857,29 @@ def _recheck_access(db):
             raise HTTPException(403, f"This needs the {at_least} role on this profile.")
 
 
+def _let_in_by(request):
+    """What an answered request was let in by, for a create sent again (once.py): (the roles need() was asked, the admin
+    check's), or None when neither was asked."""
+    db = request.scope.get("sanguity.db")
+    return (dict(db.asked or {}), db.asked_admin) if db is not None and (db.asked or db.asked_admin) else None
+
+
+def _still_let_in(request, access):
+    """Whether a create's repeat may have the first's reply: signed in now, and with what the first was let in by."""
+    db = dbm.connect()
+    try:
+        s = any_user(request, db)
+        if access:
+            user(settled(s, db), db)
+            db.asked, db.asked_admin = access
+            _recheck_access(db)
+        return True
+    except HTTPException:
+        return False
+    finally:
+        db.close()
+
+
 def _session_still(db, uid, sid):
     if not _session_account(db, uid, sid):
         raise HTTPException(401, "Not signed in.")
@@ -939,7 +1018,7 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
         except accounts.AccountError as e:   # naming the field it's about, which setup marks (#501)
             raise SetupRefused(e)
         owned = accounts.claim_unowned(db, uid)   # the records already on this server
-        first = {"id": uid, "username": body.username.strip()}
+        first = {"id": uid, "username": sec.username_typed(body.username)}
         activity.log(db, "setup", first, ip=_client_ip(request))
         label = bidi.strip(body.profile_name or "").strip()[:80]   # (#1818) shown as typed
         label_or_user = label or bidi.strip(body.username).strip()[:80] or prof.DEFAULT_NAME
@@ -997,12 +1076,14 @@ def _oidc_only(db, request, step):
 @app.post("/api/login")
 def login(body: Login, request: Request, response: Response, db=Depends(get_db)):
     _oidc_only(db, request, "password")
-    name = body.username.strip()[:64]
-    u = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone() if sec.valid_utf8(name) else None
+    typed = body.username.strip()[:64]   # (a name is at most 64 characters as typed: accounts.create)
+    u = accounts.named(db, typed)
     if u is not None and demo.builtin(db, u["id"]):
         u = None   # (#1176) the demo's built-ins never sign in: answered as no such account
     device = _known_device(request, db, u)
-    keys = sec.login_keys(name, _client_ip(request), device)
+    # tries are counted by the name typed, every spelling of it as one, with an account there or not; on a browser that has
+    # signed in to the account before, by the account's own
+    keys = sec.login_keys(u["username"] if device else sec.username_typed(typed), _client_ip(request), device)
     if (w := sec.throttle.take(*keys)):   # (counted before it's checked, #1213)
         _audit("login.throttled", request, u, step="password")
         raise HTTPException(429, f"Too many failed sign-ins. Try again in {w} seconds.", headers={"Retry-After": str(w)})
@@ -2039,11 +2120,12 @@ class ProfileDelete(BaseModel):
 
 @app.delete("/api/profiles/{pid}")
 def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(user), db=Depends(get_db)):
-    """Delete a profile and everything in it (owners only), confirmed by typing its name."""
+    """Delete a profile and everything in it (owners only), confirmed by typing its name, then by the fresh check."""
     need(db, s, pid, "owner")
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
+    fresh(request, s, "delete a profile")   # everything in it goes, for everyone it's shared with
     gone = prof.delete_profile(db, pid)
     if config.PHONE:   # a document's pages kept in memory, and its plain copy
         from . import phone_documents
@@ -2160,8 +2242,8 @@ def share(pid: int, body: MemberIn, request: Request, s=Depends(user), db=Depend
     """Share the profile with an account, or change that account's role."""
     from . import whats_new
     need(db, s, pid, "owner")
-    u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
-    if not u:
+    u = accounts.named(db, body.username)
+    if not u or u["disabled"]:
         raise HTTPException(404, "No active account with that username. An admin can create it under Settings → Install → Accounts and sign-in.")
     with dbm.transaction(db):
         accounts.end_lost_access(db)   # what they had before losing access stays ended (#590)
@@ -2431,11 +2513,11 @@ def new_user(body: UserIn, request: Request, s=Depends(admin), db=Depends(get_db
     try:
         with dbm.transaction(db):
             uid, pw = accounts.create(db, body.username, is_admin=body.is_admin, temp=pw, pw_hash=hashed)
-            activity.log(db, "account.create", s, detail={"username": body.username.strip(), **({"admin": True} if body.is_admin else {})},
+            activity.log(db, "account.create", s, detail={"username": sec.username_typed(body.username), **({"admin": True} if body.is_admin else {})},
                          ip=_client_ip(request))
     except accounts.AccountError as e:
         raise HTTPException(e.status, str(e))
-    return {"id": uid, "username": body.username.strip(), "temporary_password": pw, "temporary_days": config.setting("TEMP_PASSWORD_DAYS"),
+    return {"id": uid, "username": sec.username_typed(body.username), "temporary_password": pw, "temporary_days": config.setting("TEMP_PASSWORD_DAYS"),
             "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)}   # no longer the only account
 
 
@@ -2470,8 +2552,8 @@ def _remove_check(db, uid, body):
         raise HTTPException(409, "That's the last active admin.")
     hand_to = None
     if body.hand_to:
-        h = db.execute("SELECT id FROM users WHERE username=? AND disabled=0", (body.hand_to.strip(),)).fetchone()
-        if not h or h["id"] == uid:
+        h = accounts.named(db, body.hand_to)
+        if not h or h["disabled"] or h["id"] == uid:
             raise HTTPException(404, "No other active account with that username to hand the profiles to.")
         hand_to = h["id"]
     sole = [name for _, name in accounts.sole_owned(db, uid)]
@@ -2526,8 +2608,8 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
     p = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()
     if not p:
         raise HTTPException(404, "No such profile.")
-    u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
-    if not u:
+    u = accounts.named(db, body.username)
+    if not u or u["disabled"]:
         raise HTTPException(404, "No active account with that username.")
     if dbm.active_owners(db, pid):   # (said before the check: nothing to confirm)
         raise HTTPException(409, "That profile has an active owner, who can share it.")
@@ -2571,6 +2653,8 @@ def _edit_check(request, db, s, uid, body):
             f"{'it' if len(sole) == 1 else 'them'} a new owner under Accounts. Disable it anyway?"})
     if sole:   # leaves them for an admin to give a new owner: the first step of a way into their records (#590)
         fresh(request, s, "disable a profile's only owner")
+    elif body.disabled and not target["disabled"] and target["is_admin"]:   # takes power away, as Remove admin does
+        fresh(request, s, "disable an admin")
     return target
 
 

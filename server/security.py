@@ -5,7 +5,7 @@ out of the database's reach (atrest.load_pepper: stored in it only encrypted wit
 sanguity.db can't be checked against guesses without the key file too. Hashes from before the pepper (plain
 Argon2id) still verify, and are replaced at the person's next sign-in (needs_rehash).
 """
-import array, base64, contextlib, gzip, hashlib, heapq, hmac, ipaddress, math, os, re, secrets, threading, time
+import array, base64, contextlib, gzip, hashlib, heapq, hmac, ipaddress, math, os, re, secrets, threading, time, unicodedata
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -170,6 +170,13 @@ def password_problem(pw, username="", minimum=None):
         return ("That password appears in lists of breached passwords that attackers try first. "
                 "Pick something less common: a few unrelated words work well.")
     return None
+
+
+def username_typed(name):
+    """A new account's name as it's kept: trimmed, without control and format characters (Unicode Cc and Cf: direction
+    controls, zero-width spaces and joiners). Look-alike letters and other blank characters stay. The name as it was
+    typed still finds the account (accounts.named)."""
+    return "".join(c for c in name if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf")).strip()
 
 
 def username_problem(name):

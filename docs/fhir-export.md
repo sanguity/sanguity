@@ -14,7 +14,7 @@ activity log says it was exported, in which format and with which parts.
 | File | |
 |---|---|
 | `bundle.json` | A FHIR R4 (4.0.1) `Bundle` of type `collection`: the `Patient` first, then every record as a resource, then the `Practitioner`s, `Organization`s, `Location`s, `Device`s and `Coverage`s the records name |
-| `documents/<id>/<name>` | Each document's file, as it was uploaded, with an HTML record's pictures and stylesheets beside it. Its `DocumentReference` points at it by a path relative to `bundle.json` (percent-encoded, as a `url` must be) |
+| `documents/<id>/<name>` | Each document's file, as it was uploaded, named by its date and title ("2026-10-26 Letter from Dr. Lin.pdf"; an HTML record keeps its own name, its pictures and stylesheets beside it). Its `DocumentReference` points at it by a path relative to `bundle.json` (percent-encoded, as a `url` must be) |
 | `letters/<n>.html` | A letter written in the records themselves (a portal's letters), as the file its `DocumentReference` points at |
 | `README.txt` | What's in it, by resource type, and what was left out |
 

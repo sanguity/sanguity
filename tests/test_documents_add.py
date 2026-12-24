@@ -1326,6 +1326,49 @@ class Deleting(unittest.TestCase):
         self.assertNotIn("Okafor", json.dumps(served))
         self.assertFalse(now["t"].startswith("2026-03-04"))
 
+    def test_a_merge_never_takes_a_document_out_of_the_list(self):
+        one, _ = self.add("letter a.pdf", LETTER8 + b"\n% merge a\n")
+        two, _ = self.add("letter b.pdf", LETTER8 + b"\n% merge b\n")
+        shown = lambda: {d["doc"] for d in documents.listing(db, self.pid)["docs"]}
+        visit = next(e["id"] for e in json.loads(records.served(db, self.pid))["events"] if e["k"] == "visit")
+        for into, words in ((one["event"], "Each of these records holds a document"), (visit, "The other record holds a document")):
+            r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", headers=H, json={"event": into, "action": "merge", "other": two["event"]})
+            self.assertEqual(r.status_code, 400, r.text)
+            self.assertIn(words, r.json()["detail"])
+            # one made before such were refused stays, and says that a document isn't shown; undone, it's back
+            with dbm.transaction(db):
+                keys = [edits.event_key(db, self.pid, i) for i in (into, two["event"])]
+                old = edits._insert(db, self.pid, self.uid["robin"], "merge", keys[0], {"was": {}, "other": {}}, keys[1])
+                records._bump(db, self.pid)
+            self.assertNotIn(two["doc"], shown())
+            x = next(x for x in json.loads(records.served(db, self.pid))["edits"] if x["id"] == old)
+            self.assertEqual((x["found"], x.get("hides")), (True, True))
+            with dbm.transaction(db):
+                edits.remove(db, self.pid, old)
+            self.assertLessEqual({one["doc"], two["doc"]}, shown())
+        # a record with no document into one that has one: merged, and it's still listed
+        with dbm.transaction(db):
+            kept, _ = edits.add(db, self.pid, self.uid["robin"], "merge", one["event"], other_id=visit)
+        self.assertLessEqual({one["doc"], two["doc"]}, shown())
+        self.assertNotIn("hides", next(x for x in json.loads(records.served(db, self.pid))["edits"] if x["id"] == kept))
+        with dbm.transaction(db):
+            edits.remove(db, self.pid, kept)
+        # two copies of one file (from two imports): merged, as nothing is lost
+        with dbm.transaction(db):
+            db.execute("UPDATE documents SET path=(SELECT path FROM documents WHERE id=?), sha=NULL WHERE id=?", (one["doc"], two["doc"]))
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", headers=H, json={"event": one["event"], "action": "merge", "other": two["event"]})
+        self.assertEqual(r.status_code, 201, r.text)
+        hides = lambda: [x.get("hides") for x in json.loads(records.served(db, self.pid))["edits"] if x["action"] == "merge"]   # noqa: E731
+        self.assertEqual(hides(), [None])
+        # merged before either file's hash was worked out: right as soon as it is
+        with dbm.transaction(db):
+            db.execute("UPDATE documents SET sha=NULL WHERE id IN (?, ?)", (one["doc"], two["doc"]))
+            records._bump(db, self.pid)
+        self.assertEqual(hides(), [True])
+        while doc_sha.step(db):
+            pass
+        self.assertEqual(hides(), [None])
+
     def test_listing_says_which_can_be_deleted(self):
         added, _ = self.add("listed.pdf", LETTER8 + b"\n% listed\n")
         got = {d["doc"]: d["delete"] for d in documents.listing(db, self.pid)["docs"]}

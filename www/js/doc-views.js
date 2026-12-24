@@ -63,7 +63,7 @@ async function docViewStore(views, said, {quiet = false, was = CFG.documents.vie
       else { CFG.documents.views = Array.isArray(j.views) ? j.views : views; docViewSaid = {text: said, bad: false, quiet}; }
     }
     ok = r.ok;
-  } catch (e) { if (PROFILE?.id === pid) docViewSaid = {text: "Couldn't reach the server: " + e.message, bad: true}; }
+  } catch (e) { if (PROFILE?.id === pid) docViewSaid = {text: noServer(), bad: true}; }
   if (ok && closeForm) docViewForm = {open: false, name: ""};   // (Save's own: Pin, Delete and Undo, and a refusal, leave the form and the name typed as they are)
   if (PROFILE?.id !== pid || state.tab !== "documents" || !docUI?.wrap.isConnected) return ok;
   const a = document.activeElement;

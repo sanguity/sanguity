@@ -167,7 +167,8 @@ function ecSuggested(sugs, h, take) {
         el("span", {class: "hint", text: ` · ${EC_FROM[x.from] || ""}`})),
       el("button", {class: "btn small", type: "button", id: `ecSug-${x.key}`, text: x.field ? "Use" : "Add",
         "aria-label": `${x.field ? "Use" : "Add"} “${x.text}” ${x.field ? "for" : "to"} ${h}`,
-        onclick: () => { gone(x); take(x, sugs[i + 1] ? `ecSug-${sugs[i + 1].key}` : null); }})))));
+        onclick: () => { gone(x); take(x, sugs[i + 1] ? `ecSug-${sugs[i + 1].key}` : null); }})))),
+    ...[...new Set(sugs.map(x => x.note).filter(Boolean))].map(text => el("p", {class: "hint", text})));
 }
 function ecDetails(sugs) {
   const c = EC.card, d = c.details;
@@ -346,13 +347,10 @@ function ecShow() {
 /* (#1192) the characters the PDF's fonts show otherwise, said before it's made: "≠" prints as "!="; (#1220) and the
    lines they're in, each with its part and as it prints ("Emergency contacts: “Алексей (брат)” prints as “??????? (????)”") */
 function ecPdfChars() {
-  const m = $("#ecPdfChars"), ch = EC.view.pdfChanged || [], ls = EC.view.pdfLines || [];
+  const m = $("#ecPdfChars"), said = pdfCharsSaid(EC.view);
   if (!m) return;
-  m.hidden = !ch.length;
-  m.textContent = !ch.length ? "" : "The PDF's fonts can't show every character: " +
-    ch.map(x => `“${x.char}” prints as ${x.prints ? `“${x.prints}”` : "nothing"}`).join(", ") + "." +
-    (ls.length ? ` The line${ls.length === 1 ? "" : "s"} with them: ` + ls.map(x => `${x.part}: “${x.text}” prints as “${x.prints}”`).join("; ") + "." : "") +
-    " Reword those lines if that changes what they say.";
+  m.hidden = !said;
+  m.textContent = said && said + " Reword those lines if that changes what they say.";
 }
 
 /* a file saved from memory, as the visit summary's (summary.js) */
@@ -376,7 +374,6 @@ const ecPdf = b => ecBusy(b, "Making the PDF…", async () => {
   const v = EC.got.view;
   const qr = ecModules(v);   // (#1192) with the text it encodes and the card's version: refused if the card's changed since
   const r = await api(`profiles/${EC.p.id}/emergency/pdf`, {method: "POST", body: JSON.stringify({paper: EC.paper, form: EC.form, qr, qrText: qr ? v.qr.text : null, was: EC.got.version})});
-  if (r.status === 401) { location.replace("login.html"); return; }
   if (!r.ok) {
     const j = await r.json().catch(() => ({})), says = (typeof j.detail === "string" && j.detail) || `Not made (${r.status}).`;
     if (r.status === 409) return ecReload("ecPdf", says.replace(/ Load it again.*$/, "") + " It's shown again as saved now: check it, then download again.");

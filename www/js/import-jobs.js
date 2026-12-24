@@ -57,8 +57,9 @@
   function call(path, opts) {
     opts = opts || {};
     const write = opts.method && opts.method !== "GET";
-    return fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
+    const send = () => fetch("api/" + path, {cache: "no-store", credentials: "same-origin", ...opts,
       headers: {...(write ? {"X-Sanguity": "1", "Content-Type": "application/json"} : {}), ...opts.headers}});
+    return write ? asSelf(send).then(signedOutAnswer) : send();
   }
   async function detail(r) {
     const j = await r.json().catch(() => ({}));
@@ -197,7 +198,6 @@
         if (held) btn.focus();
         return;
       }
-      if (r.status === 401) { location.replace("login.html"); return; }
       const b = await r.json().catch(() => ({}));
       const said = typeof b.detail === "string" ? b.detail : `The server answered ${r.status}.`;
       if (r.ok) {
@@ -207,7 +207,7 @@
         return;
       }
       msg.replaceChildren();
-      const alert = node("p", {class: "imp-aside-alert", role: "alert", tabindex: "-1", text: said});
+      const alert = node("p", {class: "imp-aside-alert", role: "alert", tabindex: "-1"}, signInWords(said));
       const known = r.status === 409 && Array.isArray(b.known) ? b.known : null;
       const others = known && known.length < files.length
         ? node("button", {type: "button", class: "btn", text: "Add the others", onclick: e => add(e.currentTarget, true)}) : null;
@@ -286,7 +286,7 @@
       node("p", {class: "howto"}, "Sanguity doesn't know these test names. Type or pick the series each belongs to, or leave it empty to keep it " +
         "separate; your choice is used for this profile's later imports from this source. ",
         about("matching lab names", "In a series, a result is charted with the same test from other labs. Only the series changes: each result keeps the " +
-        "name the lab gave it. A match made before can be changed here for this import; to change it for good, and to see every match: Profile, Labs and ranges, Lab name matches.")),
+        "name the lab gave it. A match made before can be changed here for this import; to change it for good, and to see every match: Profile → Labs and ranges → Lab name matches.")),
       node("table", {class: "data stack"},
         node("thead", {}, node("tr", {}, node("th", {scope: "col", text: "Name from the lab"}), node("th", {scope: "col", class: "num", text: "Results"}),
                                          node("th", {scope: "col", text: "Series"}))),
@@ -369,7 +369,7 @@
         "this profile's later imports too. " + (listed.every(unitNeeds) ? "" : listed.some(unitNeeds)
           ? "One left unchosen is kept as its own chart, unless it says to choose. " : "One left unchosen is kept as its own chart. "),
         about("tests in another unit", "Sanguity converts only by exact, fixed factors, never an estimate. Results in a unit with no such factor " +
-        "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources, Waiting for you.")),
+        "to their test's chart are kept as a chart of their own, named for their unit, until you say what they are: here, or later in Sources → Waiting for you.")),
       node("ul", {}, rows.map(r => r.li)));
     const picks = rs => Object.fromEntries(rs.map(r => [r.x.ref, r.read()]).filter(([, v]) => v));
     // (moved, labTable's: a question all of whose rows were filed elsewhere is neither asked nor answered)
@@ -453,28 +453,39 @@
   // what saving it only updates (#869 results, #920 records, less those ticked to leave out: left, #955), in the button's
   // words: "Update 4 lab results", "Update 3 records"
   const updateWords = (j, left = 0) => { const r = updatesHere(j), n = r + changedHere(j) - left;
-    return n ? "Update " + plural(n, n === r ? ["lab result", "lab results"] : ["record", "records"]) : null; };
+    return n ? "Update " + plural(n, !changedHere(j) ? ["lab result", "lab results"] : ["record", "records"]) : null; };
   /* (#955) each record here this file updates in place, by name, with what it changes (the server's changed.items:
      [field, as it is, as it'd be]), and a box to leave it as it is ("x:" refs, sent with the duplicates kept) */
   const FIELD = {title: "name", sub: "summary", t: "date", end: "end", date: "date", status: "status", who: "who", where: "where",
-    dx: "diagnosis", instructions: "instructions", billed: "billed", paid: "plan paid", owe: "you owe", note: "note"};
+    dx: "diagnosis", instructions: "instructions", billed: "billed", paid: "paid by insurance", owe: "you owe", note: "note"};
   const fieldSaid = (f, v) => !v ? "none" : ["t", "end", "date"].includes(f) && /^\d{4}-\d{2}-\d{2}/.test(v) ? day(v.slice(0, 10)) : v;
   function changeChoices(j) {
-    const items = ((j.duplicates || {}).changed || {}).items || [], boxes = new Map();
-    const part = items.length ? node("details", {class: "imp-changes", open: ""},
-      node("summary", {text: `Updated from this file: ${plural(items.length, ["record", "records"])}, unless ticked`}),
-      node("p", {class: "hint", text: "Each is updated with what this file says of it now; what it leaves out stays as it is. Tick any to leave it as it is."}),
-      node("ul", {}, items.map(it => {
+    // the lab results it updates come first, then the records; and those left as they are, this file being the older,
+    // each updated only where ticked (server: preview._results_said)
+    const d = j.duplicates || {}, older = d.older || [], boxes = new Map();
+    const items = [...(d.updated || []), ...((d.changed || {}).items || [])];
+    const list = its => node("ul", {}, its.map(it => {
         const b = node("input", {type: "checkbox", value: it.ref});
         boxes.set(it, b);
-        const kind = (KIND[it.kind] || LISTED[it.kind] || [it.kind])[0];
+        const kind = it.kind === "results" ? "lab result" : (KIND[it.kind] || LISTED[it.kind] || [it.kind])[0];
         const what = (it.what || []).map(([f, was, now]) => `${FIELD[f] || f.replace(/_/g, " ")}: ${fieldSaid(f, was)} → ${fieldSaid(f, now)}`).join("; ");
         return node("li", {}, node("label", {}, b, " ", node("span", {class: "d"}, it.t ? keepDates(day(it.t)) : "Undated"), " ",
-          `${kind}: ${it.title}`, what ? ` · ${what}` : ""));
-      }))) : null;
-    const picked = () => items.filter(it => boxes.get(it)?.checked).map(it => it.ref);
+          `${kind}: ${it.title}`, what ? ` · ${what}` : "", it.unsure ? " · nothing says which is newer" : ""));
+      }));
+    const newer = items.length ? node("details", {class: "imp-changes", open: ""},
+      node("summary", {text: `Updated from this file: ${plural(items.length, ["record", "records"])}, unless ticked`}),
+      node("p", {class: "hint", text: "Each is updated with what this file says of it now; what it leaves out stays as it is. Tick any to leave it as it is."}),
+      list(items)) : null;
+    const left = older.length ? node("details", {class: "imp-changes", open: ""},
+      node("summary", {text: `Left as they are: ${plural(older.length, ["lab result", "lab results"])}, unless ticked`}),
+      node("p", {class: "hint", text: "This file says something else of these, but what's here looks newer. Tick any to use what this file says."}),
+      list(older)) : null;
+    const part = newer && left ? node("div", {}, newer, left) : newer || left;
+    const picked = () => [...boxes].filter(([, b]) => b.checked).map(([it]) => it.ref);
+    // how many fewer it updates for the boxes ticked: one left as it is, less one updated all the same
+    const less = () => [...boxes].reduce((n, [it, b]) => n + (!b.checked ? 0 : it.ref.startsWith("u:") ? -1 : 1), 0);
     const tick = refs => { for (const [it, b] of boxes) if (refs.includes(it.ref)) b.checked = true; };
-    return {part, picked, tick};
+    return {part, picked, tick, less};
   }
   // what saving it does, in the button's words: "update" where it updates results here and adds nothing ("Update 4 lab
   // results", #869), else "add" (it said "until you add it with the button" beside "Update 4 lab results")
@@ -532,12 +543,41 @@
     ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]],   // (#1401)
     ["docLinks", ["link between a document and a record", "links between documents and records"]],   // (documents 3b)
     ["docRules", ["document rule", "document rules"]]];   // (documents 4)
-  function restoredLine(r, done) {
+  // the corrections, and the changes to medications (meds: how many of those listed), go with the import's Undo, but for any
+  // changed since (server/brought.py); back: whether a saved one's corrections do (its takes_back: none for one saved
+  // before that was kept), true in a review
+  function restoredLine(r, done, back = true, meds = 0) {
     const said = RESTORED.filter(([k]) => (r || {})[k] > 0).map(([k, words]) => plural(r[k], words));
     if (!said.length) return null;
     const list = said.length > 1 ? said.slice(0, -1).join(", ") + " and " + said.at(-1) : said[0];
-    return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, so undoing this import keeps them.`
-      : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import keeps them.`});
+    const fixes = back ? r.corrections || 0 : 0, n = fixes + (meds || 0), all = RESTORED.reduce((s, [k]) => s + (r[k] > 0 ? r[k] : 0), 0);
+    const go = [fixes && (fixes === 1 ? "the correction" : "the corrections"), meds && (meds === 1 ? "the change to a medication" : "the changes to medications")].filter(Boolean);
+    const undo = !n ? "keeps them" : n === all ? (done ? `takes ${n === 1 ? "it" : "them"} back, unless changed since` : "takes back what it put in, unless changed since")
+      : `keeps them, but for ${go.join(" and ")}, which ${n === 1 ? "goes with it unless it was" : "go with it unless they were"} changed since`;
+    return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, ${n ? "and" : "so"} undoing this import ${undo}.`
+      : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import ${undo}.`});
+  }
+  // which of them change records that are here (server/corrected_here.py): the first few in words, "to"
+  // what the record becomes (a title, a day, a category), and how many more
+  const CATEGORY = {visit: "Visits", contact: "Chart activity", procedure: "Procedures", imaging: "Imaging", study: "Reports & studies",
+    message: "Messages", appt_msg: "Appointment messages", auto_msg: "Automated messages", letter: "Letters", document: "Documents"};
+  const CORRECTS = {med_hide: (x, it) => `hides the medication ${it}`, med_stop: (x, it) => `marks the medication ${it} stopped${x.t ? ` on ${day(x.t)}` : ""}`,
+    med_status: (x, it) => `marks the medication ${it} as “${x.to}”${x.t ? ` on ${day(x.t)}` : ""}`,
+    med_again: (x, it) => `marks the medication ${it} as taken again from ${day(x.t)}`,
+    med_change: (x, it) => x.to ? `renames the medication ${it} to “${x.to}”` : `changes the medication ${it}`, med_supply: (x, it) => `changes the supply settings of ${it}`,
+    unit_alias: (x, it) => `charts ${it} in ${x.unit} together with ${x.to}, as the same unit`, unit_apart: (x, it) => `keeps ${it} in ${x.unit} on a chart of its own`,
+    hide: (x, it) => `hides ${it}${x.t ? `, ${day(x.t)}` : ""}`, merge: (x, it) => `merges ${it} into “${x.to}”`,
+    same: (x, it) => `shows ${it} once, as the same result as another`, date: (x, it) => `changes the date of ${it}${x.t ? ` from ${day(x.t)}` : ""} to ${day(x.to)}`,
+    result_day: (x, it) => `moves the result of ${it} from ${day(x.t)} to ${day(x.to)}`,
+    kind_rule: (x, it) => `moves ${plural(x.n || 1, ["entry", "entries"])} named ${it} to ${CATEGORY[x.to] || x.to}`,
+    kind: (x, it) => `moves ${it} to ${CATEGORY[x.to] || x.to}`, not_stay: (x, it) => `marks ${it} as not a hospital stay${x.to ? ` and renames it to “${x.to}”` : ""}`,
+    rename: (x, it) => `renames ${it} to “${x.to}”`, refiled: (x, it) => `charts ${it} under “${x.to}”`, mark: (x, it) => `changes how Costs counts ${it}`};
+  function correctsLine(c) {
+    const items = (c?.items || []).filter(x => Object.hasOwn(CORRECTS, x.do));
+    if (!items.length) return null;
+    const said = items.map(x => CORRECTS[x.do](x, `“${x.title || "Untitled"}”`)), more = c.n - items.length;
+    return node("p", {class: "hint imp-corrects", text: `${c.n.toLocaleString("en-US")} of the corrections${items[0].do.startsWith("med_") ? " and changes to medications" : ""} ${c.n === 1 ? "changes a record" : "change records"} you have already: `
+      + said.join("; ") + (more > 0 ? `, and ${more.toLocaleString("en-US")} more.` : ".")});
   }
   // (visit-prep 8) the uploader's own Only me questions and notes put back, which only they are told of, and what of
   // them couldn't be read (prepOwnNote): theirs, not the profile's, so said apart from restoredLine's
@@ -553,6 +593,9 @@
     return n > 0 ? node("p", {class: "hint", text: `${plural(n, ["question or note for a visit was", "questions and notes for visits were"])
       } left out` + (most > 0 ? `: a profile keeps at most ${most.toLocaleString("en-US")} of them.` : ".")}) : null;
   }
+  // an export's plan years that overlap one here, left out: on its result
+  const plansLeftLine = r => (n => n > 0 ? node("p", {class: "hint", text: `${plural(n, ["plan year", "plan years"])} from the export left out, as ${
+    n === 1 ? "it overlaps one" : "they overlap ones"} this profile has: plan years can't overlap.`}) : null)((r || {}).costPlansLeft);
   // (#1899) an export's document links left out, said on a saved import's result and under a cancelled card's words
   function droppedLine(n) {
     if (!(n > 0)) return null;
@@ -601,6 +644,13 @@
     return ev.concat(EXTRA.filter(([k]) => c[k] > 0 && !(k === "workouts" && kinds.exercise))
       .map(([k, words, ic, tone]) => ({k, n: c[k], words, mark: () => icon(ic), tone, record: RECORDS.has(k)})));
   }
+  /* where what an import saved (its counts, c) is, each [tab, words], as What's new says it (news.js newsLinks): readings
+     taken at home and a phone's or watch's days are on Body and activity, not in the timeline */
+  const ON_BODY = new Set(["watch_days", "bp_readings", "temp_readings", "glucose_readings", "cgm_days"]);
+  const importLinks = c => {
+    const all = counted(c), body = all.some(x => ON_BODY.has(x.k));
+    return [(!body || all.some(x => !ON_BODY.has(x.k))) && ["timeline", "See them on the timeline"], body && ["health", "See the readings"]].filter(Boolean);
+  };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   // a kind's icon in its colour, by its colour attribute (SVG's presentation of color: the CSS's currentColor, .imp-k)
   const toned = (i, c) => { i.classList.add("imp-k"); i.setAttribute("color", c); return i; };
@@ -770,7 +820,7 @@
   const CSV_REQUIRED = [["date", "the date"], ["test", "the test's name"], ["value", "the value"]];
   const joinAnd = xs => xs.length > 1 ? xs.slice(0, -1).join(", ") + " and " + xs.at(-1) : xs[0] || "";
   function typeInLink(pid, label) {
-    const a = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}#manual`, text: label});
+    const a = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}${document.getElementById("guideSteps") ? "&guide=records" : ""}#manual`, text: label});
     if (typeof SgSources !== "undefined" && SgSources.pid() === +pid) a.addEventListener("click", ev => {
       ev.preventDefault();
       SgSources.show("manual");
@@ -906,7 +956,7 @@
             else c.kinds[it.kind] = (c.kinds[it.kind] || 0) + 1;
           }
           // (#589: its journal... only; #869: results here updated in place, only)
-          const w = addWords(c) || (j.restores ? "Add from the export" : updateWords(j, changes.picked().length));
+          const w = addWords(c) || (j.restores ? "Add from the export" : updateWords(j, changes.less()));
           add.textContent = w || "Nothing to add";
           add.disabled = !w || still > 0;
           if (still) add.setAttribute("aria-describedby", why.id); else add.removeAttribute("aria-describedby");
@@ -914,7 +964,7 @@
         words();
         if (dups.part) dups.part.addEventListener("change", words);
         if (changes.part) changes.part.addEventListener("change", words);   // (#955: a change left out)
-        const say = t => { msg.textContent = t; };
+        const say = t => { msg.replaceChildren(...signInWords(t)); };
         const busy = on => { cancel.disabled = on; if (on) add.disabled = true; else words(); };
         // the card while it's saved, until it says it's saved (poll, showDone)
         const saving = () => {
@@ -931,7 +981,6 @@
           let r;
           try { r = await call(`${base}/${what}`, {method: "POST", body: JSON.stringify(body || {})}); }
           catch (e) { say("Couldn't reach the server. Check the connection and try again."); return false; }
-          if (r.status === 401) { location.replace("login.html"); return false; }
           if (!r.ok) {
             const why = plainText(await detail(r));
             const now = r.status === 409 ? await call(base).then(g => g.ok ? g.json() : null).catch(() => null) : null;
@@ -1076,10 +1125,12 @@
             : typeof SgScanCheck !== "undefined" && j.scan && !still && SgScanCheck.out(j) ? "Every value was left out: nothing to add. Cancel to remove it."
             : still ? `Nothing is saved until you ${saveVerb(j)} with the button at the foot, once every value below is checked.`
             : `Everything ${j.unread || j.unchecked ? "that was read" : "in this upload"} is in this profile already. Tick a duplicate to add it again anyway, or cancel.`}),
+          // whose records the upload says they are (server: importers/_people.py), stressed where that may not be this profile's
+          j.people ? node("p", {class: j.people.differs ? "imp-check imp-whose" : "hint imp-whose", text: j.people.text.join(" ")}) : null,
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores, j.prepMost),
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false, true, j.med_changes), correctsLine(j.corrects), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
           labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
@@ -1200,8 +1251,9 @@
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
       // (#1670, whats-new 3) what its results flagged, when it brought any
       j.import_id > 0 && (c.results || 0) > 0 ? flaggedLine(pid, j.import_id) : null,
-      restoredLine(j.restored, true),
+      restoredLine(j.restored, true, !!j.takes_back, j.takes_back_meds),
       prepLeftLine(j.restored, j.prepMost),
+      plansLeftLine(j.restored),
       ...ownLine(j),
       droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,
@@ -1209,7 +1261,7 @@
       j.unit_choices ? node("p", {class: "hint", text: `Your ${j.unit_choices === 1 ? "choice" : "choices"} for ${plural(j.unit_choices, ["test", "tests"])} in another unit ${j.unit_choices === 1 ? "is" : "are"} kept for this profile's later imports.`}) : null,
       j.linked ? node("p", {class: "hint", text: `${plural(j.linked, ["result", "results"])} shown once, as the same result from another source.`}) : null,
       notes(j),
-      node("p", {}, node("a", {href: `index.html?profile=${pid}#timeline`, text: "See them on the timeline"})),   // its profile and tab (#208)
+      node("p", {}, importLinks(c).flatMap(([tab, text], i) => [i ? " · " : null, node("a", {href: `index.html?profile=${pid}#${tab}`, text})])),   // its profile and tab (#208)
       j.import_id != null && items.length ? rqOffer(pid, j.import_id) : null,
       asideOffer(pid, j.aside, "over"));   // (#1887) what the read set aside stays offered once the import is saved
     result(card, said);
@@ -1217,12 +1269,13 @@
     // (#360: it can't be reversed): the card stays as it is
     const what = items.map(li => li.textContent);
     const most = counted(c).map((x, i) => [x.n, what[i]]).sort((a, b) => b[0] - a[0]).map(x => x[1]);   // the largest first (#497)
-    const labs = c.results > 0 || c.updated > 0, where = labs ? "labs" : "timeline";
+    const labs = c.results > 0 || c.updated > 0, where = labs ? "labs" : importLinks(c)[0][0];
     // (#869: results here updated in place, and nothing else: "Updated 4 lab results.")
     const t = toast(what.length === 1 && (c.updated || c.changed) ? `Updated ${c.updated ? plural(c.updated, ["lab result", "lab results"]) : plural(c.changed, ["record", "records"])}.`
-      : what.length ? `Imported ${most.slice(0, 2).join(", ")}${what.length > 2 ? " and more" : ""}.` : "Imported: nothing new.", {
-      actions: [{text: labs ? "Open Labs" : "Open the timeline", href: `index.html?profile=${pid}#${where}`},
-        ...(j.import_id != null && what.length ? [{text: "Undo…", onClick: () => undoImport(card, pid, j)}] : [])]});
+      : what.length ? `Imported ${most.slice(0, 2).join(", ")}${what.length > 2 ? " and more" : ""}.`
+      : j.takes_back ? "Imported: corrections put back from the export." : j.takes_back_meds ? "Imported: changes to medications put back from the export." : "Imported: nothing new.", {
+      actions: [{text: labs ? "Open Labs" : where === "health" ? "Open Body and activity" : "Open the timeline", href: `index.html?profile=${pid}#${where}`},
+        ...(j.import_id != null && (what.length || j.takes_back || j.takes_back_meds) ? [{text: "Undo…", onClick: () => undoImport(card, pid, j)}] : [])]});
     if (j.import_id != null) {
       tag(card, "saved", j.import_id);   // which import it saved: undone elsewhere, it says so (told, #513)
       undoable(t, j.import_id);
@@ -1346,17 +1399,28 @@
      asked (#504; #508: the toast's, Type them in's and Import history's): what goes, in one count (importCounts), the
      files uploaded for it only when it was uploaded, and the lab-name matches its review made, as many as undoing it
      would forget now (#500, the server's labmap.forgettable: not those another import has used since); e.cycle: the
-     cycle records it saved, which only the toast of the person who saved them knows (#534) */
+     cycle records it saved, which only the toast of the person who saved them knows (#534); takes_back: the corrections
+     an export's import brought, which go with it (server/brought.py), takes_back_meds: its changes to medications */
   function undoAsks(e) {
     const n = e.lab_matches || 0, typed = e.origin === "manual", upd = (e.counts || {}).updated || 0;   // (#869: results updated in place)
+    const back = [[e.takes_back, "correction", "corrections"], [e.takes_back_meds, "change to a medication", "changes to medications"]].filter(([k]) => k > 0);
     const chg = (e.counts || {}).changed || 0;   // (#920: records updated in place)
     const what = [importCounts({...e.counts, updated: 0, changed: 0}, false), e.cycle && plural(e.cycle, EXTRA.find(x => x[0] === "cycle")[1])].filter(w => w && w !== "No records").join(", ");
+    const had = e.also || {}, only = Object.values(had).filter(Boolean).length === 1;   // (allergies first)
+    const parts = [["allergies", ["allergy", "allergies"]], ["results", ["lab result", "lab results"]], ["problems", ["problem", "problems"]],
+      ["records", only ? ["record", "records"] : ["other record", "other records"]]].filter(([k]) => had[k]).map(([k, w]) => plural(had[k], w));
+    const also = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts.join("");
     return `Everything this ${typed ? "typed-in" : e.label} import brought is removed${what ? ": " + what.toLowerCase() : ""}` +
       (e.upload != null ? ", and the files uploaded for it" : "") + "." +
       (upd ? ` The ${plural(upd, ["lab result", "lab results"])} it updated ${upd === 1 ? "gets" : "get"} back the value, range and flag ${upd === 1 ? "it" : "they"} had.` : "") +
       (chg ? ` The ${plural(chg, ["record", "records"])} it updated ${chg === 1 ? "gets" : "get"} back what ${chg === 1 ? "it" : "they"} said before.` : "") +
       (!n ? "" : n === 1 ? " The lab-name match made for it is forgotten too: the next import of that name asks about it again."
        : ` The ${n.toLocaleString("en-US")} lab-name matches made for it are forgotten too: the next import of those names asks about them again.`) +
+      (!back.length ? "" : back.length === 1 && back[0][0] === 1 ? ` The ${back[0][1]} it brought goes too, unless it was changed since.`
+       : ` The ${back.map(([k, one, many]) => plural(k, [one, many])).join(" and ")} it brought go too, but for any changed since.`) +
+      (also ? ` The file of a later import had ${also} of these too: they go as well, and importing that file again brings them back.` : "") +
+      (!e.requests ? "" : e.requests === 1 ? " The records request linked to it stays marked received: change its status if you're still waiting for records."
+       : ` The ${e.requests} records requests linked to it stay marked received: change their status if you're still waiting for records.`) +
       ` This can't be reversed; you can ${typed ? "type them in" : "import the files"} again.`;
   }
   /* an import saved or undone, told to the page (#508) as document's "sg:imports", detail {pid, id, undone, wait(p),
@@ -1403,7 +1467,7 @@
   async function undoImport(card, pid, j) {
     // its cycle records as they are now (#542): none once tracking is turned off or they're deleted
     const now = await call(`profiles/${encodeURIComponent(pid)}/jobs/${j.id}`).then(r => r.ok ? r.json() : null).catch(() => null);
-    const said = await undoAsk(pid, j.import_id, {label: j.label || j.importer, counts: j.counts, upload: j.upload_id ?? null}, now?.cycle);
+    const said = await undoAsk(pid, j.import_id, {label: j.label || j.importer, counts: j.counts, upload: j.upload_id ?? null, takes_back: j.takes_back, takes_back_meds: j.takes_back_meds}, now?.cycle);
     if (!said) return false;
     const line = undoneLine();
     card.replaceChildren(line);

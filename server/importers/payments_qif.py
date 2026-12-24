@@ -503,7 +503,7 @@ def parse(files, choose=None, hints=()):
     data["outOfPocket"]["payments"] = payments
     applied = {"dates": choose["dates"]} if unsure and "dates" in choose else {}
     applied.update((k, choose[k]) for k in mine if k in choose)
-    out["warnings"] = warn.list()
+    out["warnings"] = [*warn.list(), *filter(None, [pay.mostly_refunds(payments)])]
     out["choice"] = pay.applied(applied, read=len(read), kept=len(payments), left_out=[(left[w], w) for w in LEFT_OUT])
     return out
 

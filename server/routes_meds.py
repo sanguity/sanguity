@@ -62,6 +62,10 @@ def _checked(db, pid, s, body, keep_med=None):
         raise HTTPException(400, str(x))
 
 
+def _today(db, s):
+    return settings.local_now(db, s["id"]).date().isoformat()
+
+
 def _log(db, s, pid, change, request, r=None):
     activity.log(db, "medication", s, pid, mr.log_detail(change, r), _client_ip(request))
 
@@ -75,7 +79,7 @@ def list_reminders(pid: int, s=Depends(user), db=Depends(get_db)):
 @router.post("/api/profiles/{pid}/medications/reminders", status_code=201)
 def add_reminder(pid: int, body: Reminder, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    r = _checked(db, pid, s, body)
+    r = mr.turned_on(_checked(db, pid, s, body), mr.current(db, pid).get(body.med), None)   # (a new line runs, whatever ended before)
     with dbm.transaction(db):
         rid = mr.add(db, pid, s, r, body.on)
         _log(db, s, pid, "reminder.add", request, r)
@@ -90,23 +94,38 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
     if was is None:
         raise HTTPException(404, "No such reminder.")
     r = _checked(db, pid, s, body, was.get("med"))
+    meds, sent = mr.current(db, pid), med_log.sent(db, pid, mr._zone(was.get("tz")))
+    if r["med"] == was.get("med"):
+        r.update({k: was[k] for k in mr.KNOWN if was.get(k)})
+    r = mr.turned_on(r, meds.get(r["med"]), _today(db, s))
     with dbm.transaction(db):
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
-        if mr.change(db, pid, rid, s, r, body.on) is None:
+        # the days before keep what the line gave them: a line of their own, listed in the reply after the one changed
+        was, today = mr.get(db, pid, rid) or was, mr.today_of(db, s["id"], r["tz"])
+        logged = mr.logged_today(db, pid, was, today, meds, sent)
+        before, r = mr.counted_from(was, r, today, logged)
+        tomorrow = bool(logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
+        on = was["on"] if body.asneeded else body.on   # (As needed is asked for with no Remind me: today's times keep theirs)
+        kept = [mr.keep_before(db, pid, rid, s, before, on)] if before else []
+        if mr.change(db, pid, rid, s, r, body.on if r["asneeded"] else on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
     records.stamp(response, db, pid)
-    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid])}
+    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"tomorrow": True} if tomorrow else {})}
 
 
 @router.patch("/api/profiles/{pid}/medications/reminders/{rid}")
 def switch_reminder(pid: int, rid: int, body: Switch, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
-    """Turn a line's Remind me on or off, or pause or resume it: paused, it's kept to resume, giving no doses."""
+    """Turn a line's Remind me on or off, or pause or resume it: paused, it's kept to resume, giving no doses. Turning
+    on or resuming one that ended with a listing of its medication has it run again from today (med_reminders.turned_on)."""
     need(db, s, pid, "editor")
     if body.on is None and body.paused is None:
         raise HTTPException(400, "Say on or paused.")
+    meds = mr.current(db, pid) if body.on or body.paused is False else {}
     with dbm.transaction(db):
-        if mr.change(db, pid, rid, s, active=body.on, paused=body.paused) is None:
+        was = mr.body(db, pid, rid)
+        r = mr.turned_on(was, meds.get(was.get("med")), _today(db, s)) if was else None
+        if mr.change(db, pid, rid, s, r if r is not was else None, active=body.on, paused=body.paused) is None:
             raise HTTPException(404, "No such reminder.")
         if body.on is not None:
             _log(db, s, pid, "reminder.on" if body.on else "reminder.off", request)
@@ -141,6 +160,9 @@ class Dose(BaseModel):
     day: Optional[str] = None      # (#1206) logged from today's list: the day it was drawn for, which t's day must be
     seen: Optional[List[StrictInt]] = Field(None, max_length=1000)   # (#1669) logging one: the ids of the typed doses of med on
                                    # t's day that the page showed; another there is said and nothing added; none sent: not asked
+    seen_phone: Optional[List[StrictInt]] = Field(None, max_length=1000)   # with seen: the phone's doses of med that the page
+                                   # showed, each by its minute (minutes since 1970); one there that isn't among them is said too
+    was: Optional[str] = None      # a correction (PUT): the dose's version as the page read it (rev, stale.py; none sent: not asked)
 
 
 NEW_DAY = "It's a new day since today's doses were shown: they're shown again, and nothing was logged."
@@ -167,10 +189,17 @@ def list_doses(pid: int, s=Depends(user), db=Depends(get_db)):
 def add_dose(pid: int, body: Dose, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     d = _dose(db, pid, s, body)
+    zone = med_log.zone_of(db, pid, d, settings.effective(db, None, s["id"])["dates.timeZone"][0] or "")
+    if zone:
+        d["tz"] = zone
+    # the phone's of that day, by the person's own clock (not set: not asked, as the page's clock isn't known)
+    mine = mr._zone(settings.effective(db, None, s["id"])["dates.timeZone"][0]) if body.seen is not None else None
+    known = {*(body.seen or ()), *(-x for x in body.seen_phone or ())}
+    sent = [x for x in med_log.phone_on(db, pid, d["med"], d["t"][:10], mine) if x["id"] not in known] if mine else []
     with dbm.transaction(db):
         # (#1669) a dose the page didn't show, another carer's say: "unseen", the ids of those named, tells it from a new
         # day's 409 (_dose), and is what the page knows of when it's pressed again
-        if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen)):
+        if body.seen is not None and (new := med_log.unseen(db, pid, d, body.seen) + sent):
             said, ids = med_log.said_unseen(new, settings.local_now(db, s["id"]).date(), settings.effective(db, None, s["id"])["dates.format"][0] or "")
             return JSONResponse({"detail": said + " If you gave another, log it again.", "said": said, "unseen": ids}, status_code=409)
         did = med_log.add(db, pid, s, d)
@@ -186,7 +215,11 @@ def change_dose(pid: int, did: int, body: Dose, request: Request, response: Resp
     if was is None:
         raise HTTPException(404, "No such dose in the log.")
     d = _dose(db, pid, s, body, was.get("med"))
+    if was.get("tz"):
+        d["tz"] = was["tz"]   # (its form gives the time in the zone it was logged in, and says so)
     with dbm.transaction(db):
+        if (now := med_log.current_rev(db, pid, did)) is not None:
+            stale.same(body.was, now)   # a page read before someone's correction: refused, theirs kept
         if med_log.change(db, pid, did, s, d) is None:
             raise HTTPException(404, "No such dose in the log.")
         activity.log(db, "medication", s, pid, med_log.log_detail("change", d), _client_ip(request))
@@ -234,10 +267,12 @@ class MedFields(BaseModel):
 
 
 class Taking(BaseModel):
-    """(#1161) Stopped taking (day: the day it stopped, reason: the person's words or none) or Started again (day)."""
+    """(#1161) Stopped taking (day: the day it stopped, reason: the person's words or none, ahead: whether that day is
+    still to come where they are, none: by their time zone) or Started again (day)."""
     key: str
     day: str
     reason: Optional[str] = None
+    ahead: Optional[StrictBool] = None
 
 
 class TakingBack(BaseModel):
@@ -363,8 +398,9 @@ def stopped(pid: int, body: Taking, request: Request, s=Depends(user), db=Depend
     """(#1161) Stopped taking: a current medication, your own or the records', marked stopped on body.day with the
     reason given or none; its history kept, its schedule ended there. "was": what Undo puts back."""
     need(db, s, pid, "editor")
+    zone = mr._zone(settings.effective(db, None, s["id"])["dates.timeZone"][0])
     return _taking(db, pid, s, request, body.key, "taking.stop",
-                   lambda: medications.mark_stopped(db, pid, s, body.key, body.day, body.reason or ""))
+                   lambda: medications.mark_stopped(db, pid, s, body.key, body.day, body.reason or "", body.ahead, zone))
 
 
 @router.post("/api/profiles/{pid}/medications/again")

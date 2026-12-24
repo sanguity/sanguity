@@ -20,7 +20,7 @@ async function tvStore(views, said, {quiet = false, was = CFG.trends.views, focu
     if (r.status === 409) { const now = await api(`profiles/${PROFILE.id}/settings`).then(x => x.ok ? x.json() : null).catch(() => null); if (now) applySettings(now); }
     if (!r.ok) { tvMsg = typeof j.detail === "string" ? j.detail : `Couldn't save the views (${r.status}).`; tvBad = refused = true; }
     else { applySettings(j); tvMsg = said; tvQuiet = quiet; ok = true; }
-  } catch (e) { tvMsg = "Couldn't reach the server: " + e.message; tvBad = true; }
+  } catch (e) { tvMsg = noServer(); tvBad = true; }
   if (!refused) tvFormOpen = false;   // (refused: the form stays, to fix the name)
   // drawn again, focus kept on what had it (store.js keepFocus); drawn away with no twin (Save's form, Delete, Make
   // default), never <body> (#1198: Save's fell there): on focus, else the picker, else Save view… (#361)

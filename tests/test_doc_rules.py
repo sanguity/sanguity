@@ -1374,6 +1374,35 @@ class Applying(RouteCase):
         self.assertNotIn("from", docs["Paper 2"])
         self.assertEqual((docs["Paper 3"]["kind"], docs["Paper 3"]["tags"]), ("other", []))
 
+    def test_a_document_added_and_filed_with_no_kind_chosen_gets_the_rules(self):
+        who = {"id": UID["robin"], "username": "robin"}
+        added = {}
+        for n in ("details", "bulk", "waiting", "chosen"):
+            up = uploads.create(db, self.pid, UID["robin"])
+            uploads.add_file(db, self.pid, up, n + ".pdf", io.BytesIO(letter(f"A fictional plan letter, {n}")))
+            uploads.finish(db, self.pid, up)
+            added[n] = doc_add.add(db, self.pid, who, up, [n + ".pdf"])["added"][0]["doc"]
+            self.addCleanup(doc_add.delete, db, self.pid, added[n], who)
+        url = f"/api/profiles/{self.pid}/documents"
+        self.assertEqual(self.call("eddie", "PUT", f"{url}/{added['details']}/details", {"filed": True}).status_code, 200)
+        self.assertEqual(self.call("eddie", "POST", f"{url}/bulk", {"docs": [added["bulk"]], "filed": True}).status_code, 200)
+        self.assertEqual(self.call("eddie", "POST", f"{url}/bulk", {"docs": [added["chosen"]], "kind": "other"}).status_code, 200)
+        self.assertEqual([self.docs()[n]["kind"] for n in added], ["other"] * 4, "shown as Other all the same")
+        rule = self.make_rule(words="details bulk waiting chosen", match="any", tags=[], kind="bill", **{"from": ""})
+        self.assertEqual(self.apply(False, rid=rule).json()["changed"], 3)
+        self.assertEqual({n: self.docs()[n]["kind"] for n in added},
+                         {"details": "bill", "bulk": "bill", "waiting": "bill", "chosen": "other"}, "one a person chose stays")
+
+    def test_undo_once_the_rules_tag_was_deleted(self):
+        before = {t: (d["kind"], d.get("from"), d["tags"]) for t, d in self.docs().items()}
+        with dbm.transaction(db):
+            tag = doccat.make_tag(db, self.pid, "Soon gone (fictional)", 3)["id"]
+        rule = self.make_rule(tags=[tag])
+        u = self.apply(False, rid=rule).json()["undo"]
+        self.assertEqual(self.call("eddie", "DELETE", f"/api/profiles/{self.pid}/doc-tags/{tag}").status_code, 200)
+        self.assertEqual(self.undo(u, rid=rule).json(), {"restored": 12, "kept": 0})
+        self.assertEqual({t: (d["kind"], d.get("from"), d["tags"]) for t, d in self.docs().items()}, before)
+
     def test_a_forged_undo(self):
         u = self.apply(False).json()["undo"]
         b = self.make_rule(words="Another phrase entirely")

@@ -2,13 +2,14 @@
    deleting it, for its owners only (as the server allows: PATCH and DELETE profiles/{id}); no one else is shown the
    group. A rename has an Undo (#272) that puts the name before back, if it's still the one given here. Deleting can't
    be undone, so it's in the danger zone (util.js, #287) behind "Delete profile…", offers Export everything first, and goes ahead only once the profile's
-   name is typed exactly (the server checks it again, confirm_name); then the next profile is shown, or with none
+   name is typed exactly (the server checks it again, confirm_name) and it's them (settings.js fresh, asked in its card);
+   then the next profile is shown, or with none
    left, the page's note, as for someone who has no profile yet. drawProfile(p), from settings.js as a profile
    is shown; call(), ME and PID are settings.js's, shrFill sharing.js's. Plain script; all files share one scope. */
 "use strict";
 function drawProfile(p) {
   const card = $("#profileCard"), msg = $("#profileMsg"), fail = e => sayIn(msg, e.message, true);
-  sayIn(msg, "");
+  sayIn(msg, ""); cancelReauth();   // (one asked for the profile shown before goes with it)
   card.hidden = p.role !== "owner";
   if (card.hidden) { $("#profileBody").replaceChildren(); return; }
   const name = el("input", {value: plainText(p.name), maxlength: 80, id: "profileName"});   // ids: focus back after a rename (#409); (#1818) the name as typed
@@ -29,7 +30,9 @@ function drawProfile(p) {
         if (await profileNamed(p.id)) sayIn($("#profileMsg"), text); else toast(text);   // another profile shown now (#367)
       }}); }},
       name, el("button", {class: "btn", type: "submit", id: "profileRename", text: "Rename"}))),
-    profileDelete(p));
+    ...profileDelete(p));
+  const back = sessionStorage.getItem("sgOidcSaid");   // back from confirming it's you at the sign-in provider (login.js): said once, as Settings does
+  if (back) { sessionStorage.removeItem("sgOidcSaid"); toast(JSON.parse(back).text); }
 }
 /* the names as they are now: in the top bar's profile menu, and in this card while it's pid's. -> whether it is */
 async function profileNamed(pid) {
@@ -41,9 +44,10 @@ async function profileNamed(pid) {
   return true;
 }
 /* deleting it: the danger zone (util.js, #287), apart from the name above it; its name typed (no placeholder in the box:
-   it would look filled in), with Export everything first */
+   it would look filled in), with Export everything first; and where it's asked that it's them, under it -> [nodes] */
 function profileDelete(p) {
-  return dangerZone({title: "Delete this profile", hint: "For everyone it's shared with. It can't be undone.", open: "Delete profile…", name: p.name,
+  const prove = el("div", {class: "reauth", id: "profileReauth", hidden: true});
+  return [dangerZone({title: "Delete this profile", hint: "For everyone it's shared with. It can't be undone.", open: "Delete profile…", name: p.name,
     says: n => el("p", {}, "This deletes ", el("b", {text: n}), " for everyone it's shared with: its records, documents, settings, ",
       "activity log and sharing, what the watch receiver keeps from its phone, and the lab-name matches made in its ",
       "imports' reviews. The files uploaded here go too. Your original exports stay where you keep them: on your own computer, ",
@@ -52,11 +56,12 @@ function profileDelete(p) {
     first: () => el("a", {class: "btn small", href: `api/profiles/${p.id}/export`, download: "", text: "Export everything first"}),
     action: "Delete it and everything in it",
     run: async typed => {
-      const r = await call(`profiles/${p.id}`, "DELETE", {confirm_name: typed});
+      const r = await fresh(() => call(`profiles/${p.id}`, "DELETE", {confirm_name: typed}), prove, `delete “${p.name}”`);
       forgetProfiles(id => id === p.id);   // what this browser kept of it (pwa.js, #936)
-      toast(`Deleted “${p.name}”.` + (r && r.unlinked_build ? " Its records came from the setup build, which won't be loaded into a profile again unless an admin asks for it." : ""));
+      toast(`Deleted “${p.name}”.` + (r && r.unlinked_build ? " Its records came from the setup build, which won't be loaded into a profile again unless an admin asks for it." : "")
+        + (ME.profiles.some(x => x.id !== p.id) ? " This page now shows another of your profiles." : ""));
       await profileGone();
-    }}).node;
+    }}).node, prove];
 }
 /* (#156, Q8) how long its records stay in off-site copies, from /api/me's offsite_kept: the longest the counts keep,
    or the storage's own rule, and copies sent earlier to a place no longer in use (left); null when there are none to

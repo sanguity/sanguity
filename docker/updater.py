@@ -39,6 +39,8 @@ The standard library only, and no network module: its containers have no network
 """
 import contextlib, errno, io, json, os, re, secrets, shutil, signal, stat, subprocess, sys, tarfile, threading, time
 
+threading.stack_size(4 * 1024 ** 2)   # every thread's, as the app's (server/__init__.py)
+
 USAGE = ("usage: updater.py version | tools | alive | watch | check --dir D --env E --file F... | "
          "run ID --updater CONTAINER [--recover]")
 

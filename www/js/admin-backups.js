@@ -18,6 +18,9 @@ const bkAgo = s => s < 3600 ? "less than an hour ago" : s < 2 * 86400 ? plural(M
 const bkRemoves = (n, sched, keep) => sched === "off" ? 0 : Math.max(0, n + 1 - keep);   // as backup_jobs.removes
 let BK = null, bkPolling = null, bkShowAll = false, bkSent = null;
 
+const bkMade = run => run.made ? when(run.made) : run.file;   // (the server's word: a name's time is in its time zone)
+const bkCounted = st => st.backups.filter(b => !b.ahead).length;   // (backup.ahead: dated ahead of the server's clock)
+
 /* "late" beside Backups in the sidebar while they are (or off-site copies are, #156), put back each time the sidebar's links are drawn again (another
    profile's groups: settings-nav.js) */
 function bkMark() {
@@ -59,6 +62,12 @@ function drawBackups(st) {
       el("dt", {text: "Schedule"}), el("dd", {text: st.schedule === "off" ? "off" : `${st.schedule}, keeping the newest ${st.keep}` +
         (st.next ? `; next ${st.next <= now ? "now" : when(st.next)}` : "")}),
       el("dt", {text: "Phone and watch"}), el("dd", {id: "bkWatch", text: bkWatchSays(st.watch)})));
+  if (st.lacks) $("#bkStatus").append(el("p", {class: "msg", id: "bkLacks", text: `The newest backup doesn't have everything. ${st.lacks}`}));
+  const ahead = st.backups.length - bkCounted(st);
+  if (ahead) $("#bkStatus").append(el("p", {class: "msg", id: "bkAhead", text: `${plural(ahead, "backup")} in the folder ` +
+    `${ahead === 1 ? "is" : "are"} dated ahead of this server's clock: the clock was wrong then, or it is now. ${ahead === 1 ? "It doesn't" : "They don't"} ` +
+    `count as the newest or among those kept, and ${ahead === 1 ? "isn't" : "aren't"} deleted by the schedule before that date. ` +
+    "Check the server's date and time."}));
   // the warning on every group, and beside Backups in the sidebar
   const notice = $("#backupNotice");
   notice.hidden = !st.late;
@@ -119,7 +128,7 @@ function drawRunning(run) {
   box.hidden = !run;
   if (!run) { box.replaceChildren(); return; }
   const pct = run.total ? Math.min(100, Math.round(100 * run.done / run.total)) : null;
-  const what = run.kind === "backup" ? "Backing up" : `Checking the backup from ${bkWhen(run.file)}`;
+  const what = run.kind === "backup" ? "Backing up" : `Checking the backup from ${bkMade(run)}`;
   box.replaceChildren(el("span", {text: `${what}: ${BK_STAGE[run.stage] || "starting"}${pct != null ? `, ${pct}%` : ""}…`}),
     el("progress", {max: 100, ...(pct != null ? {value: pct} : {}), "aria-label": what}));
 }
@@ -136,7 +145,7 @@ function finished(run) {
   if (!$(bkSayAt)) bkSayAt = "#bkNowMsg";   // (the update notice gone meanwhile)
   if (run.kind === "backup") {
     if (run.state === "done") say(bkSayAt, `Backed up: ${run.file}, ${bkSize(run.size)}` +
-      (run.result && run.result.removed && run.result.removed.length ? `. Removed ${plural(run.result.removed.length, "older backup")}.` : "."));
+      (run.result && run.result.removed && run.result.removed.length ? `. Removed ${plural(run.result.removed.length, "older backup")}.` : ".") + (run.message ? ` ${run.message}` : ""));
     else say(bkSayAt, `The backup failed: ${run.message}`, true);
     bkSayAt = "#bkNowMsg";
   } else drawResult(run);
@@ -179,7 +188,7 @@ function drawSchedule(st) {
 /* a schedule and count to the server, asked first where it turns backups off or deletes more of them: gives back the
    new state, or null when the answer was no */
 async function bkPut(body) {
-  const st = BK, n = st.backups.length, more = bkRemoves(n, body.schedule, body.keep) - bkRemoves(n, st.schedule, st.keep);
+  const st = BK, n = bkCounted(st), more = bkRemoves(n, body.schedule, body.keep) - bkRemoves(n, st.schedule, st.keep);
   if (body.schedule === "off" && st.schedule !== "off" && !await ask({title: "Turn off scheduled backups?",
       message: ["The app stops making backups by itself. The backups in the folder stay.",
                 "Only do this if something else makes them, like a job on the server."], action: "Turn off", danger: true})) return null;
@@ -242,8 +251,6 @@ function bkKeepDiscard() {
 }
 
 /* ---------------------------------------------------------------- the backups in the folder, and checking one */
-const bkWhen = name => { const m = /(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(name || "");
-  return m ? when(new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000) : name; };
 function drawList(st) {
   const box = $("#bkList");
   if (!st.backups.length) { box.replaceChildren(emptyState("No backups in the folder yet: each one made is listed here, to check.", null, {cls: ""})); return; }   // (#494)
@@ -251,7 +258,7 @@ function drawList(st) {
   box.replaceChildren(el("div", {class: "tbl-wrap"}, el("table", {class: "tbl bk-list"},
     el("thead", {}, el("tr", {}, ...["Made", "Size", "Last checked", ""].map(thOf))),
     el("tbody", {}, ...shown.map(b => el("tr", {"data-backup": b.name},
-      el("td", {}, when(b.at), el("div", {class: "muted bk-name", text: b.name})),
+      el("td", {}, when(b.at), el("div", {class: "muted bk-name", text: b.name}), b.ahead ? el("div", {class: "muted", text: "dated ahead of the server's clock"}) : null),
       el("td", {text: bkSize(b.size)}),
       el("td", {}, b.checked ? [icon(b.checked.ok ? "check" : "x"), ` ${b.checked.ok ? "good" : "not good"}, ${when(b.checked.at)}`] : "not yet"),
       el("td", {class: "acts"}, el("button", {class: "btn small", type: "button", text: "Check", "aria-disabled": st.running ? "true" : null,
@@ -264,7 +271,7 @@ async function checkBackup(b) {
   try {
     const r = await call("backups/check", "POST", {name: b.name});
     $("#bkResult").replaceChildren();
-    BK.running = {id: r.id, kind: "check", file: b.name, state: "queued"};
+    BK.running = {id: r.id, kind: "check", file: b.name, made: b.at, state: "queued"};
     drawRunning(BK.running);
     poll();
   } catch (e) { say("#bkNowMsg", e.message, true); }
@@ -280,9 +287,9 @@ function drawResult(run) {
   const words = rows.map(([t, w]) => `${counts[t].backup.toLocaleString("en-US")} ${w}${counts[t].backup === 1 ? "" : "s"}`).join(", ");
   box.replaceChildren(...present(
     run.ok ? el("p", {class: "bk-state good"}, el("b", {}, icon("check"), " Good. "),
-      `The backup from ${bkWhen(run.file)} restored into a temporary folder: its ${plural(res.files, "file")} match their checksums, ` +
+      `The backup from ${bkMade(run)} restored into a temporary folder: its ${plural(res.files, "file")} match their checksums, ` +
       `this install's key opens it, and its database is intact with the rows it had when it was made (${words}). The copy was deleted.`)
-    : el("p", {class: "bk-state bad"}, el("b", {}, icon("x"), " Not good. "), `The backup from ${bkWhen(run.file)}: ${run.message} ` +
+    : el("p", {class: "bk-state bad"}, el("b", {}, icon("x"), " Not good. "), `The backup from ${bkMade(run)}: ${run.message} ` +
       "Make a new backup, and don't rely on this one. The temporary copy was deleted."),
     run.ok && res.unsealed ? el("p", {class: "msg", text: (res.notes || []).join(" ")}) : null,
     rows.length ? el("div", {class: "tbl-wrap"}, el("table", {class: "tbl bk-counts"},
@@ -293,7 +300,7 @@ function drawResult(run) {
         el("td", {text: counts[t].backup.toLocaleString("en-US")}),
         el("td", {text: counts[t].expected == null ? "not recorded" : counts[t].expected.toLocaleString("en-US")}),
         el("td", {text: t in now ? now[t].toLocaleString("en-US") : "—"})))))) : null,
-    run.ok ? el("p", {class: "bk-watch", text: bkWatchChecked(w)}) : null,
+    run.ok ? el("p", {class: "bk-watch", text: bkWatchChecked(w, res.no_watch)}) : null,
     w && w.counts ? el("div", {class: "tbl-wrap"}, el("table", {class: "tbl bk-counts bk-watch-counts"},
       el("caption", {text: "Phone and watch data in the backup, and in the receiver's folder now"}),
       el("thead", {}, el("tr", {}, ...["", "Backup", "Expected", "Now"].map(h => el("th", {text: h})))),
@@ -304,8 +311,10 @@ function drawResult(run) {
         el("td", {text: w.now && k in w.now ? w.now[k].toLocaleString("en-US") : "—"})))))) : null));
 }
 /* the watch receiver's data in a good backup (#227): when the receiver had last saved it, and what came after */
-function bkWatchChecked(w) {
-  if (!w) return "It has no phone and watch data: there was none when it was made, or an older version made it.";
+function bkWatchChecked(w, why) {
+  if (!w) return "It has no phone and watch data: " + ({unseen: "the app couldn't see the watch receiver's folder when it was made. If a phone " +
+    "uploads to this server, Backup and restore in the README says what to add to the install.",
+    none: "the watch receiver hadn't kept anything from a phone when it was made."}[why] || "there was none when it was made, or an older version made it.");
   const saved = w.saved ? `, as the receiver last saved it ${when(Date.parse(w.saved) / 1000)}` : "";
   return `Its phone and watch data, for ${plural(w.profiles, "profile")}, opens and is intact too${saved}` +
     (w.after ? `, with ${plural(w.after, "upload")} that came after that save (folded in when the receiver starts after a restore).` : ".");

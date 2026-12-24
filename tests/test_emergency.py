@@ -25,7 +25,7 @@ Fictional data only.
 
   python3 tests/test_emergency.py
 """
-import datetime, io, json, os, re, subprocess, sys, tempfile, unittest, zipfile, zlib
+import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-emergency-test-")
@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, problems, profiles as prof, records  # noqa: E402
+from server import accounts, db as dbm, ecard, emergency, main, medications, pdfdoc, person, problems, profiles as prof, records, summary  # noqa: E402
 import test_qr   # noqa: E402  (its reader: the QR code read back)
 import logging   # noqa: E402
 
@@ -101,6 +101,22 @@ class Rules(unittest.TestCase):
             with self.assertRaises(person.PersonError, msg=says) as e:
                 person.check_contacts(bad)
             self.assertIn(says, str(e.exception))
+
+    def test_blood_types_that_disagree_or_are_dated_ahead(self):
+        """Results of different blood types: the latest, and the others said. One dated ahead of today (a year typed wrong), of a
+        blood type or a weight, isn't the latest while one up to today is."""
+        lab = lambda *txt: {"labs": [{"name": "ABO/Rh", "loinc": "882-1", "txt": list(txt)}]}   # noqa: E731
+        got = emergency.blood_from_labs(lab(["2019-01-01", "A POS"], ["2020-01-01", "A Rh(D) positive"], ["2022-05-05", "O POS"]))
+        self.assertEqual((got["said"], got["others"]), ("O positive", [("A positive", "2020-01-01")]))
+        self.assertEqual(emergency.blood_line({}, got), "O positive (from a lab result of May 5, 2022; a result of Jan 1, 2020 says A positive)")
+        self.assertEqual(emergency.blood_line({}, emergency.blood_from_labs(DATA)), "O negative (from a lab result of Mar 2, 2021)")
+        split = {"labs": [*DATA["labs"], {"name": "Rh Type", "loinc": "10331-7", "txt": [["2020-01-01", "Positive"]]}]}
+        self.assertEqual(emergency.blood_from_labs(split)["others"], [("Rh positive", "2020-01-01")])
+        ahead = lab(["2019-01-01", "A POS"], ["2062-01-01", "O POS"])
+        self.assertEqual([emergency.blood_from_labs(ahead, "2026-11-29")[k] for k in ("said", "others")], ["A positive", [("O positive", "2062-01-01")]])
+        self.assertEqual(emergency.blood_from_labs(lab(["2062-01-01", "O POS"]), "2026-11-29")["date"], "2062-01-01", "the only one: said with its date")
+        w = {"clinicWeights": [["2026-01-01", 150.0], ["2062-01-01", 90.0]]}
+        self.assertEqual((emergency._weight(w, "2026-11-29")[1], emergency._weight({"clinicWeights": w["clinicWeights"][1:]}, "2026-11-29")[1]), ("2026-01-01", "2062-01-01"))
 
     def test_blood_from_labs(self):
         got = emergency.blood_from_labs(DATA)
@@ -267,11 +283,32 @@ class Rules(unittest.TestCase):
             for n in range(14)]} for i in ecard.IDS}})
         v = emergency.view(card, "Robin")
         want = {("letter", "page"): "f99b94ed9ab5a258bdbc707bc55dda1c0d1786bb038134e546215a9da3123955",
-                ("letter", "wallet"): "eebbf496691967643b0206bf2f52a4276454800121b4480d2f2dcaf75c7c81d3",
+                ("letter", "wallet"): "f82e39089e40f6855c3890f0c0f29f6c9b085a9d1812f7447b4e5b6445d5d0f4",   # (owner OK 2026-12-24)
                 ("a4", "page"): "46d3f84a71c4f758da8f79c2a9b48e815cec7e1806d6cac73dcf17256df6a576",
-                ("a4", "wallet"): "6d8c0bbd44519e698058611bf4409b2e253081bbc04389a5783c29c5401a0ab7"}
+                ("a4", "wallet"): "ab12000835b1ca143868f8f988272efbb4d8026c492fe6e3d6d421e053267731"}   # (owner OK 2026-12-24)
         for (paper, form), h in want.items():
             self.assertEqual(hashlib.sha256(emergency.render_pdf(v, paper, form)).hexdigest(), h, (paper, form))
+
+    def test_a_crowded_wallet_card_keeps_the_allergies(self):
+        """More than the wallet card holds in its smallest type: care team, documents and insurance give way first, then the
+        longest of the rest, allergies and alerts last, each saying how many more. A line no longer than "and 1 more" stays."""
+        def drawn(qr=None, **secs):
+            v = emergency.view(ecard.check({"sections": {i: {"lines": x} for i, x in secs.items()}, "qr": {"on": bool(qr)}}), "Robin")
+            return [r[5] for r in self._drawn(emergency.render_pdf(v, "letter", "wallet", qr))]
+        many = lambda word, n: [f"{word} {k}, some words more" for k in range(n)]   # noqa: E731
+        shown = lambda texts, word: len([t for t in texts if t.startswith(word + " ")])   # noqa: E731
+        rest = {"blood": ["O positive"], "contacts": ["Sam Example 555 0100", "Kim Example 555 0101"]}
+        texts = drawn(allergies=many("Allergy", 25), medications=many("Medication", 24), conditions=many("Condition", 18), careteam=many("Doctor", 10),
+                      insurance=many("Plan", 3), documents=many("Document", 4), **rest)
+        self.assertEqual([shown(texts, w) for w in ("Allergy", "O", "Sam", "Kim", "Doctor", "Plan", "Document")], [25, 1, 1, 1, 1, 1, 1])
+        left = 24 - shown(texts, "Medication"), 18 - shown(texts, "Condition"), 9, 2, 3
+        self.assertEqual([t for t in texts if t.startswith("and ")], [f"and {n} more: see the full-page card" for n in left])
+        # more allergies than it holds beside a QR code: said how many, and the blood type isn't given up for nothing
+        texts = drawn(["1" * 21] * 21, alerts=many("Alert", 14), allergies=many("Allergy", 40), medications=many("Medication", 10), **rest)
+        n = shown(texts, "Allergy")
+        self.assertTrue(25 < n < 40, n)
+        self.assertIn(f"and {40 - n} more: see the full-page card", texts)
+        self.assertIn("O positive", texts)
 
     def test_headings_and_lines_kept_together_at_a_fold(self):   # #1174
         """Cards whose sections land at each place by a wallet card's folds and a full page's end (every count of lines
@@ -729,6 +766,110 @@ class Problems(unittest.TestCase):
             {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "date": "2019-01-01", "src": "Clinic C", "criticality": "Low"}]})
         self.assertEqual([(r["name"], r["criticality"], r["src"], r["date"]) for r in rows], [("Peanut", "High", "Clinic B", "2021-05-05")],
                          "merged; the first criticality given, as severity; the newest record's source")
+
+    def test_allergies_whose_records_disagree(self):
+        """The worst severity and criticality any record gives, with that record's source; the others said, each with its own."""
+        rec = lambda src, date, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "src": src, "date": date, **k}   # noqa: E731
+        a = rec("Clinic A", "2015-01-01", severity="Mild", criticality="Low", reactions=["Rash"])
+        b = rec("Hospital B", "2023-01-01", severity="severe", criticality="high", reactions=["Anaphylaxis"])
+        for rows in ([a, b], [b, a], [a, {**b, "date": "2010-01-01"}]):
+            ((r,), _, _) = problems.allergies({"problems": rows})
+            self.assertEqual((r["severity"].lower(), r["criticality"].lower(), r["src"]), ("severe", "high", "Hospital B"))
+            self.assertEqual(summary.allergy_level(r), "severe (Hospital B), Mild (Clinic A) · Criticality: high (Hospital B), Low (Clinic A)")
+            self.assertIn("severe (also recorded as mild)", emergency.allergy_line(r))
+        # the severity from one, the criticality from another: both sources; words that aren't a grade are kept, never above one
+        ((r,), _, _) = problems.allergies({"problems": [rec("Clinic A", "2015-01-01", severity="Moderate"), rec("Clinic B", "2016-01-01", severity="Unknown"),
+                                                        rec("Clinic C", "2017-01-01", criticality="Unable to assess"), rec("Clinic D", "2018-01-01", criticality="High")]})
+        self.assertEqual((r["severity"], r["criticality"], r["src"]), ("Moderate", "High", "Clinic A, Clinic D"))
+        self.assertEqual(summary.allergy_level(r), "Moderate (Clinic A), Unknown (Clinic B) · Criticality: High (Clinic D), Unable to assess (Clinic C)")
+        ((r,), _, _) = problems.allergies({"problems": [a, {**a, "src": "Clinic C", "date": "2020-01-01"}]})
+        self.assertEqual((summary.allergy_level(r), r["src"]), ("Mild · Criticality: Low", "Clinic C"), "records that agree: said once")
+
+    def test_severities_in_the_records_own_wordings(self):
+        """C-CDA's and SNOMED's names for a severity, and other words for one, are graded as the plain ones; a word that
+        can't be graded is said to be so, with its source, never put under a mild one as if it were less."""
+        rec = lambda src, date, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "reactions": [], "src": src, "date": date, **k}   # noqa: E731
+        one = lambda *rows: problems.allergies({"problems": list(rows)})[0][0]   # noqa: E731
+        mild = rec("Clinic A", "2024-01-01", severity="Mild")
+        for words, said in (("Life threatening severity", "life threatening"), ("Life-threatening", "life-threatening"), ("Fatal", "fatal"), ("Fatal reaction", "fatal"),
+                            ("Severe (severity modifier)", "severe"), ("Severe reaction", "severe"), ("High", "high"), ("Very severe", "very severe"),
+                            ("Moderate (severity modifier)", "moderate"), ("Medium", "medium"), ("Mild to moderate", "mild to moderate"), ("Moderate to severe", "moderate to severe")):
+            for b in (rec("Hospital B", "2010-01-01", severity=words), rec("Hospital B", "2025-01-01", severity=words)):
+                r = one(mild, b)
+                self.assertEqual((r["severity"], r["src"], emergency.allergy_line(r)), (words, "Hospital B", f"Penicillin, {said} (also recorded as mild)"))
+        for words, level in (("Life threatening severity", True), ("Severe (severity modifier)", True), ("High", True), ("Fatal", True), ("Moderate to severe", False),
+                             ("Mild (qualifier value)", False), ("Not severe", False), ("Non-severe", False), ("", False)):
+            self.assertEqual(problems.grave(words), level, words)
+        r = one(rec("Hospital B", "2025-01-01", severity="Mild (qualifier value)"), rec("Clinic A", "2010-01-01", severity="Severe"))
+        self.assertEqual((r["severity"], r["src"]), ("Severe", "Clinic A"), "the older one, being the worse")
+        r = one(rec("Clinic A", "2010-01-01", severity="Severe"), rec("Hospital B", "2020-01-01", severity="Severe (severity modifier)"))
+        self.assertNotIn("said", r, "one severity in two wordings: said once")
+        for words in ("Brisk", "Non-severe", "3"):
+            r = one(mild, rec("Hospital B", "2010-01-01", severity=words))
+            self.assertEqual(emergency.allergy_line(r), f"Penicillin, mild (also recorded as “{words.lower()}”, not ranked here)")
+            self.assertEqual((summary.allergy_level(r), r["src"]), (f"Mild (Clinic A), “{words}” (Hospital B, not ranked here)", "Clinic A, Hospital B"))
+        r = one(mild, rec("Hospital B", "2025-01-01", severity="Unknown"))
+        self.assertEqual((emergency.allergy_line(r), r["src"]), ("Penicillin, mild (also recorded as unknown)", "Clinic A"), "no information isn't a grade")
+        for words in ("High", "High criticality", "High risk", "CRITH"):
+            self.assertEqual(emergency.allergy_line(one(rec("Clinic A", "2020-01-01", criticality=words), rec("Clinic B", "2021-01-01", criticality="Low risk"))),
+                             f"Penicillin, criticality {'high risk' if 'risk' in words else 'high'} (also recorded as low risk)")
+
+    def test_an_allergy_active_in_one_record_and_resolved_in_another(self):
+        """The resolved record's severity and reactions are kept beside the active one's, and it's said; one that is
+        resolved everywhere, refuted or entered in error stays out."""
+        rec = lambda src, **k: {**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "src": src, **k}   # noqa: E731
+        a = rec("Clinic A", date="2015-01-01", status="Active", severity="Mild", reactions=["Rash"])
+        b = rec("Hospital B", date="2023-01-01", status="Resolved", severity="Severe", reactions=["Anaphylaxis"])
+        for rows in ([a, b], [b, a]):
+            ((r,), _, _) = problems.allergies({"problems": rows})
+            self.assertEqual((r["severity"], r["reactions"], r["src"], r["date"]), ("Severe", ["Rash", "Anaphylaxis"], "Hospital B", "2015-01-01"))
+            self.assertEqual(emergency.allergy_line(r), "Penicillin (Rash, Anaphylaxis), severe (also recorded as mild), also recorded as resolved (Hospital B)")
+            self.assertEqual(summary.allergy_level(r), "Severe (Hospital B), Mild (Clinic A) · Also recorded as resolved (Hospital B)")
+        ((r,), _, _) = problems.allergies({"problems": [rec("Clinic A", reactions=[], severity=""), rec("", status="inactive", reactions=[], severity="")]})
+        self.assertEqual((emergency.allergy_line(r), summary.allergy_level(r)), ("Penicillin, also recorded as inactive", "Also recorded as inactive"))
+        for status in ("refuted", "entered-in-error", "Entered in error"):
+            ((r,), _, _) = problems.allergies({"problems": [a, {**b, "status": status}]})
+            self.assertEqual(emergency.allergy_line(r), "Penicillin (Rash), mild", status)
+        self.assertEqual(problems.allergies({"problems": [b, {**b, "src": "Clinic C"}]})[0], [])
+
+    def test_none_known_says_what_of(self):
+        """A record of no known food (drug, environmental) allergies says that, never "No known allergies"; every one kept; and
+        the Overview's count leaves them out."""
+        rows = [{**ALLERGY, "name": "Allergy: NKFA", "substance": "NKFA", "code": "429625007", "src": "Clinic A"},
+                {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "No known drug allergy", "src": "Clinic B"},
+                {**ALLERGY, "name": "Allergy: No known drug allergy", "substance": "no known drug allergy", "src": "Clinic B"}]
+        self.assertEqual(problems.allergies({"problems": rows}), ([], "No known food allergies (as recorded by Clinic A); No known drug allergy", "Clinic B"))
+        for code, words in (("716186003", "No known allergies"), ("409137002", "No known drug allergies"), ("428607008", "No known environmental allergies")):
+            self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: None", "substance": "None", "code": code}]})[1], words)
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            peanut = {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut"}
+            js = open(os.path.join(ROOT, "www", "js", "overview.js"), encoding="utf-8").read()
+            self.assertIn("allergies.length - allergies.filter(ovNoneKnown).length", js)
+            line = next(x for x in js.splitlines() if x.startswith("const ovNoneKnown = "))
+            self.assertEqual(page_js(f"{json.dumps([*rows, peanut])}.map(ovNoneKnown)", [], line.replace("const ", "var ", 1)), [True, True, True, False])
+
+    def test_none_known_one_line_for_each_kind(self):
+        """The general ones are one line with all their sources; no known food (drug, ...) allergies each its own, with its own."""
+        rec = lambda words, src, **k: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "src": src, **k}   # noqa: E731
+        said = lambda *rows: summary.allergy_none(dict(zip(("rows", "nka", "nka_src"), problems.allergies({"problems": list(rows)}))))   # noqa: E731
+        general = [rec("No Known Allergies", "Clinic A"), rec("NKA", "Clinic B"), rec("No known allergy", "Clinic C"), rec("No allergies", "Clinic A")]
+        self.assertEqual(said(*general), "No Known Allergies (as recorded by Clinic A, Clinic B, Clinic C)")
+        food, drug = rec("No known food allergies", "Clinic A"), rec("NKDA", "Clinic B")
+        self.assertEqual(said(food, drug, rec("No known drug allergies", "Clinic C")),
+                         "No known food allergies (as recorded by Clinic A); NKDA (as recorded by Clinic B, Clinic C)")
+        self.assertEqual(said({**food, "src": ""}, *general[:2]), "No known food allergies (as recorded); No Known Allergies (as recorded by Clinic A, Clinic B)")
+        self.assertEqual(said(rec("No known latex allergy", "Clinic A"), rec("No known allergies", "Clinic B")),
+                         "No known latex allergy (as recorded by Clinic A); No known allergies (as recorded by Clinic B)")
+        self.assertEqual(said(rec("No known food or drug allergies", "Clinic A"), food), "No known food or drug allergies (as recorded by Clinic A); No known food allergies (as recorded by Clinic A)")
+        self.assertEqual([w for w, _ in problems.none_known({"problems": [*general, food, drug]})], ["No Known Allergies", "No known food allergies", "NKDA"])
+
+    def test_a_high_criticality_is_on_the_card(self):
+        line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", **x} for x in k["rows"]]})[0][0])   # noqa: E731
+        self.assertEqual(line(rows=[{"criticality": "High"}]), "Peanut, criticality high")
+        self.assertEqual(line(rows=[{"criticality": "High", "severity": "Mild"}]), "Peanut, mild, criticality high")
+        self.assertEqual(line(rows=[{"criticality": "High"}, {"criticality": "Low"}]), "Peanut, criticality high (also recorded as low)")
+        self.assertEqual([line(rows=[x]) for x in ({"criticality": "Low"}, {"criticality": "High", "severity": "Severe"})], ["Peanut", "Peanut, severe"])
 
     def test_conditions(self):
         got = problems.conditions({"problems": [

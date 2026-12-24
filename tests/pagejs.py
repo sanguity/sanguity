@@ -12,11 +12,11 @@ def page_js(expr, files, pre=""):
     js = ("const vm = require('vm'), fs = require('fs');"
           "const ctx = vm.createContext({setInterval: () => 0, queueMicrotask, document: {addEventListener() {}}, CHART_LAYERS: [], TL_LANES: {},"
           " $: () => null, storeOn: () => {}, DATA: {}, URL});"
-          "vm.runInContext(process.env.PAGE_PRE || '', ctx);"
+          "vm.runInContext(fs.readFileSync(0, 'utf8'), ctx);"
           "for (const f of process.argv.slice(1, -1)) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, {filename: f});"
           "Promise.resolve(vm.runInContext(process.argv.at(-1), ctx)).then(v => console.log(JSON.stringify(v)));")
     r = subprocess.run(["node", "-e", js, *(os.path.join(ROOT, "www", "js", f) for f in files), expr], capture_output=True, text=True, timeout=60,
-                       env={**os.environ, "PAGE_PRE": pre})
+                       input=pre)   # (pre on stdin: the whole explanations file is too long for an argument or a variable)
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
@@ -28,6 +28,7 @@ ROW_PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs ||
             " Object.defineProperty(x, 'classList', {value: {add: c => { x.attrs.class = ((x.attrs.class || '') + ' ' + c).trim(); }}}); return x; };"
             "var ckDose = () => null, icon = n => ({icon: n}), SgNav = {menu: x => x},"
             " sayIn = (m, t, bad) => SAID.push([t, !!bad]), SAID = [], announce = () => {}, CSS = {escape: s => s},"
+            " noServer = () => \"Couldn't reach the server: check the connection and try again.\","
             " toast = (t, o) => (TOAST = {t, o}, {close() {}}), TOAST = null, CALLS = [];"
             "var api = (p, o) => (CALLS.push([p, o.method, o.body ? JSON.parse(o.body) : null]), new Promise(r => {"
             " ANSWER = (status, body) => r({ok: status < 400, status, json: async () => body}); })), ANSWER = null, SAVED = [], SHEETS = [], NEWDAY = [];"
@@ -69,7 +70,7 @@ class N {
   get textContent() { return this.nodeType === 3 ? this.data : this.kids.map(k => k.textContent).join(""); }
   set textContent(v) { this.kids = []; if (v !== "") this.append(String(v)); }
   take(xs) { return xs.map(x => { const n = x && x.nodeType ? x : new N(null, String(x)); if (n.parentNode) n.remove(); n.parentNode = this; return n; }); }
-  append(...xs) { this.kids.push(...this.take(xs)); } prepend(...xs) { this.kids.unshift(...this.take(xs)); } appendChild(x) { this.append(x); return x; }
+  append(...xs) { const n = this.take(xs); this.kids.push(...n); } prepend(...xs) { const n = this.take(xs); this.kids.unshift(...n); } appendChild(x) { this.append(x); return x; }
   replaceChildren(...xs) { for (const k of this.kids) k.parentNode = null; this.kids = []; this.append(...xs); }
   remove() { if (this.parentNode) this.parentNode.kids = this.parentNode.kids.filter(k => k !== this); this.parentNode = null; }
   replaceWith(...xs) { const p = this.parentNode, i = p.kids.indexOf(this); this.remove(); p.kids.splice(i, 0, ...p.take(xs)); }

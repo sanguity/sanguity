@@ -5,7 +5,7 @@ both scrolled into sight; it goes as the field is typed in, and the next send's 
 
   python3 tests/test_forms.py
 """
-import json, os, sys, unittest
+import json, os, re, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -47,6 +47,15 @@ class Refused(unittest.TestCase):
         self.assertEqual([sent["said"], sent["last"], sent["invalid"]], ["The server's reason.", True, None], "the server's words by the button")
         self.assertEqual([x["name"] for x in out], ["Fictizol"])
 
+    def test_todays_date_filled_in_as_started_is_said(self):
+        look = """(() => { const i = input('Started'), h = BODY.querySelectorAll('p').find(p => p.textContent.startsWith("Today's date is filled in"));
+            return [h ? h.textContent : null, !!h && (i.getAttribute('aria-describedby') || '').split(' ').includes(h.id), i.getAttribute('aria-describedby')]; })()"""
+        got = page_js(f"""(() => {{ const input = t => document.getElementById(BODY.querySelectorAll('label').find(l => l.textContent === t).getAttribute('for')), out = [];
+            medEditForm(null); out.push({look}); input('Started').value = '2020-01-05'; fire(input('Started'), 'input'); out.push({look});
+            medEditForm({{key: 'k', own: {{id: 1}}, name: 'Fictizol', spans: [{{from: '2026-01-05', to: null}}]}}); out.push({look}); return out; }})()""", FILES, PAGE)
+        self.assertEqual(got[0][:2], ["Today's date is filled in: change it if it was started earlier.", True])
+        self.assertEqual(got[1:], [[None, False, None]] * 2, "gone once the date is changed; none on one being edited")
+
     def test_how_often(self):
         # its fields as they are (meds.js)
         pre = PAGE.replace("var mrFields = () => ({nodes: [], from: {}, given: () => false, read: () => null, fromSet: () => true}), wordsBox", "var wordsBox").replace(", MEDS = []", "")
@@ -77,8 +86,13 @@ class Refused(unittest.TestCase):
             self.assertEqual(out, [], form)
 
     def test_the_day_it_stopped(self):
-        (got,), _ = run("mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)", ["type('The day it stopped', ''); send()"])
+        (got,), _ = run("globalThis.medStopFrom = m => m.spans[0].from; mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)", ["type('The day it stopped', ''); send()"])
         self.said_at(got, "The day it stopped", "Give the day.")
+
+    def test_stopped_taking_says_whether_the_day_is_still_to_come(self):
+        _, out = run("globalThis.medStopFrom = m => m.spans[0].from; mmTakingForm({key: 'k', name: 'Fictizol', spans: [{from: '2026-01-05', to: null}]}, true)",
+                     ["send()", "type('The day it stopped', isoDay(Date.now() + 3 * 864e5)); send()", "type('The day it stopped', '2026-02-05'); send()"])
+        self.assertEqual([x["ahead"] for x in out], [False, True, False])
 
 
 class Rows(unittest.TestCase):
@@ -110,12 +124,27 @@ var SgNav = {menu: () => ({})}, state = {}, DATA = {}, PROFILE = {id: 1, role: "
         self.assertIn("The files uploaded here go too. Your original exports stay where you keep them: on your own computer, or in the server's records folder. "
                       "Backups made before now stay as well.", said)
 
+    def test_once_deleted_it_says_the_page_shows_another(self):
+        got = page_js("""(async () => { let box; dangerZone = o => { box = o; return {node: null}; }; profileGone = async () => {}; fresh = f => f();
+              profileDelete({id: 2, name: "Sam"}); const say = async () => { await box.run("Sam"); runTimers(); return document.getElementById("sgStatus").textContent; };
+              const more = await say(); ME.profiles = [{id: 2}]; return [more, await say()]; })()""",
+                      ["util.js", "dates.js", "util-app.js", "profile-card.js"],
+                      DOM_PAGE + "var ME = {offsite_kept: null, profiles: [{id: 1}, {id: 2}]}, call = async () => null, forgetProfiles = () => {};")
+        self.assertEqual(got, ["Deleted “Sam”. This page now shows another of your profiles.", "Deleted “Sam”."])
+
 
 class Guide(unittest.TestCase):
     def test_the_last_steps_words_on_supply_are_folded(self):
         got = page_js("(p => [p.parentNode.tagName, p.parentNode.hasAttribute('open'), p.parentNode.firstChild.textContent])(document.getElementById('doneSupply'))",
                       [], DOM_PAGE + page_html("guide.html"))
         self.assertEqual(got, ["details", False, "Keeping count of a medication's supply"])
+
+    def test_typing_records_in_after_a_refused_file_keeps_the_way_back(self):
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            link = re.search(r"function typeInLink\(pid, label\) \{.*?\n  \}", f.read(), re.S).group(0)
+        href = "(() => { const node = el; " + link + " return typeInLink(3, 'Type records in').getAttribute('href'); })()"
+        self.assertEqual(page_js(href, ["util.js"], DOM_PAGE + page_html("guide.html")), "sources.html?profile=3&guide=records#manual")
+        self.assertEqual(page_js(href, ["util.js"], DOM_PAGE), "sources.html?profile=3#manual")
 
 
 class Password(unittest.TestCase):
@@ -160,6 +189,16 @@ class ShareLinks(unittest.TestCase):
                        then="const i = document.querySelectorAll('.share-form input[type=checkbox]').at(-1); i.checked = false; fire(i, 'change')")
         self.assertIn("tick “Can be opened from the internet” in this form.", said)
 
+    def test_the_profiles_name_is_shown_only_when_typed_in(self):
+        got = {"links": [], "labs": [], "sections": [{"id": "visits", "label": "Visits", "what": "each one"}], "sharing": None}
+        said = page_js(f"""(async () => {{ const p = shareLinksPanel({{id: 1, name: "Sam Rivers (fictional)"}}, {{open: true}}); document.body.append(p); for (let i = 0; i < 20; i++) await null;
+            [...document.querySelectorAll("button")].find(b => b.textContent === "New share link").click(); for (let i = 0; i < 20; i++) await null;
+            const f = document.querySelector('.share-form'), seen = f.querySelectorAll('input')[1], hint = document.getElementById('sl-seen-1'), sees = f.querySelector('.share-sees');
+            const now = () => [seen.value, hint.hidden, sees.textContent.match(/the name “(.*?)”/)[1]], first = now();
+            seen.value = 'Sam'; fire(seen, 'input'); const typed = now(); f.dispatchEvent(new Ev('submit')); for (let i = 0; i < 20; i++) await null; return [first, typed, SENT.seen_as]; }})()""",
+            ["util.js", "dates.js", "util-app.js", "share-links.js"], DOM_PAGE + f"var SENT = null, ME = {{user: {{is_admin: true}}}}, call = async (p, m, b) => {{ if (b) SENT = b; return {json.dumps(got)}; }}, when = () => 'Jan 5';")
+        self.assertEqual(said, [["Patient", False, "Patient"], ["Sam", True, "Sam"], "Sam"])
+
     def test_the_note_is_the_buttons_too(self):
         got = {"links": [], "labs": [], "sections": [{"id": "visits", "label": "Visits", "what": "each one"}], "sharing": {"address": "https://share.example.org"}}
         side = "(() => { const s = document.querySelector('.share-side'), n = s.querySelector('.share-reach'), b = s.querySelector('button[type=submit]'); return [[...s.children].map(c => c.getAttribute('class')), n.hidden, b.getAttribute('aria-describedby') === n.id && !!n.id]; })()"
@@ -173,12 +212,67 @@ class ShareLinks(unittest.TestCase):
         self.assertTrue(said.startswith("This link uses a local address"), said)
 
 
+class Taps(unittest.TestCase):
+    """What a phone shows after a tap (util.js's tooltips), and a form's choices to tick (app.css)."""
+    def test_no_tooltip_on_focus_a_tap_moved(self):
+        got = page_js("""(() => { const out = [], b = el("button", {"data-tip": "Close (Esc)"}), a = el("a", {}); document.body.append(a, b);
+            const fire = (target, type, more) => (ON[type] || []).forEach(f => f({type, target, stopPropagation() {}, ...more}));
+            const tip = () => { fire(b, "focusin"); const t = document.getElementById("sgTip"), on = !!t && t.shown === true; fire(b, "focusout"); return on; };
+            fire(a, "keydown", {key: "Tab"}); out.push(tip()); fire(a, "pointerdown", {pointerType: "touch"}); out.push(tip());
+            fire(a, "keydown", {key: "Tab"}); out.push(tip()); fire(a, "pointerdown", {pointerType: "mouse"}); out.push(tip()); return out; })()""", ["util.js"], DOM_PAGE + """
+var ON = {}; document.addEventListener = (t, f) => { (ON[t] ||= []).push(f); }; CSS.supports = () => true; N.prototype.showPopover = function () { this.shown = true; }; N.prototype.hidePopover = function () { this.shown = false; };
+{ const is = N.prototype.is; N.prototype.is = function (q) { return q === ":popover-open" ? !!this.shown : is.call(this, q.replace(":focus-visible", "")); }; }""")
+        self.assertEqual(got, [True, False, True, True])
+
+    def test_a_choice_not_ticked_shows_its_box(self):
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            css = f.read()
+        rule = css[css.index(".jform .toggle:has(>input:not(:checked))::before{"):].split("}")[0]
+        self.assertIn("border:1px solid currentColor", rule)
+        self.assertIn('content:""', rule)
+
+
+class PeriodBar(unittest.TestCase):
+    def test_none_over_a_profile_with_no_records(self):
+        with open(os.path.join(ROOT, "www", "js", "app.js"), encoding="utf-8") as f:
+            src = f.read()
+        code = "\n".join(re.search(p, src, re.S).group(0) for p in (r"function periodBar\(.*?\n}", r"const recordless = .*?;", r"const periodless = .*?;") if re.search(p, src, re.S))
+        got = page_js("""[["labs", 0], ["costs", 0], ["medications", 0], ["health", 0], ["labs", 1], ["overview", 1]].map(([t, n]) => {
+            state.tab = t; DATA.events = Array(n).fill({}); periodBar(); return bar.style.display; })""", [],
+                      "var bar = {style: {}}, state = {}, booted = false, MEDS = [], WATCH = null, CYCLE = [], DOSES = [], $ = () => bar; DATA = {imports: {}, events: [], labs: []};" + code)
+        self.assertEqual(got, ["none"] * 4 + ["", "none"])
+        for what, more in (("bills only", "DATA.oop = {bills: [{id: 1, service: '2023-03-01'}]}"), ("payments only", "DATA.outOfPocket = {payments: [{d: '2023-03-01', amount: 5}]}"),
+                           ("cycle records only", "CYCLE = [{k: 'cycle', t: '2023-03-01'}]"), ("doses only", "DOSES = [{t: '2023-03-01T08:00'}]")):
+            with self.subTest(what):
+                self.assertEqual(page_js("state.tab = 'costs', periodBar(), bar.style.display", [], "var bar = {style: {}}, state = {}, booted = false, MEDS = [], WATCH = null, CYCLE = [], DOSES = [], $ = () => bar;"
+                                         f" DATA = {{imports: {{}}, events: [], labs: []}}; {more};" + code), "", "older ones are reached by its All")
+
+
+class UndoAsks(unittest.TestCase):
+    def test_a_records_request_that_stays_received_is_said(self):
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            fn = re.search(r"  function undoAsks\(e\) \{.*?\n  }\n", f.read(), re.S).group(0)
+        none, one, two = page_js("[0, 1, 2].map(requests => undoAsks({origin: 'upload', label: 'FHIR', counts: {}, requests}))", [],
+                                 "var importCounts = () => 'No records', plural = (n, w) => n + ' ' + w[n === 1 ? 0 : 1];" + fn)
+        self.assertNotIn("request", none)
+        self.assertIn("The records request linked to it stays marked received: change its status if you're still waiting for records.", one)
+        self.assertIn("The 2 records requests linked to it stay marked received", two)
+
+    def test_import_history_asks_with_the_request_as_it_is_now(self):
+        with open(os.path.join(ROOT, "www", "js", "import-history.js"), encoding="utf-8") as f:
+            fn = re.search(r"  async function confirmUndo\(e, opener\) \{.*?\n  }\n", f.read(), re.S).group(0)
+        got = page_js("""(async () => { const out = []; for (const [was, now] of [[undefined, 1], [1, undefined]]) { NOW = {id: 1, at: 5, state: "active", requests: now};
+            await confirmUndo({id: 1, at: 5, state: "active", requests: was}, null); out.push(ASKED.requests ?? 0); } return out; })()""", [],
+                      "var NOW, ASKED, PID = 1, call = async () => ({imports: [NOW]}), ask = async () => false, sanguityImport = {undoAsks: e => { ASKED = e; return ''; }};" + fn)
+        self.assertEqual(got, [1, 0], "linked, or set back to waiting, since the list was read")
+
+
 class Install(unittest.TestCase):
     """Settings' Install for an admin without a second factor (admin.js)."""
     FILES = ["util.js", "dates.js", "util-app.js", "groups.js", "admin.js"]
 
     def run_js(self, expr, me):
-        pre = (DOM_PAGE + page_html("settings.html") + f"var ME = {json.dumps(me)}, SET_NAV = {{again() {{}}}}, call = async () => LISTED, LISTED = [], say = () => {{}}, plural = (n, w) => n + w;"
+        pre = (DOM_PAGE + page_html("settings.html") + f"var ME = {json.dumps(me)}, SET_NAV = {{again() {{}}}}, call = async () => LISTED, LISTED = [], say = () => {{}}, cancelReauth = () => {{}}, plural = (n, w) => n + w;"
                "for (const s of document.querySelectorAll('.card')) s.hidden = false;")
         return page_js(f"(async () => {{ {expr} }})()", self.FILES, pre)
 

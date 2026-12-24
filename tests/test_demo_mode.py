@@ -1145,7 +1145,7 @@ class Docs(unittest.TestCase):
             self.assertNotIn("#1176 isn't built", f.read())
 
     def test_the_readme_says_how_to_host_it(self):
-        s = section(os.path.join(ROOT, "README.md"), "### Public demo mode")
+        s = section(os.path.join(ROOT, "docs", "demo-mode.md"), "# Public demo mode")   # (owner OK 2026-12-24)
         for words in ("SANGUITY_DEMO=1", "SANGUITY_SERVE_STATIC=1", "FORWARDED_ALLOW_IPS", "python -m server.manage demo reset",
                       "00:05", "create-user", demo.STARTED_SAID):
             self.assertIn(words, s)

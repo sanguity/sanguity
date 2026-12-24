@@ -30,12 +30,12 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in: temp,
     when the caller made it, with pw_hash its hash made before the caller's transaction (the slow hash outside the
     write lock, as set_temp_password's). Returns (user id, one-time password or None)."""
-    name = username.strip()
-    if (p := sec.username_problem(name)):
+    name = sec.username_typed(username)
+    if (p := sec.username_problem(username) or sec.username_problem(name)):   # (as typed too: sign-in reads no more than 64)
         raise AccountError(p, field="username")
     if password is not None and (p := sec.password_problem(password, name)):
         raise AccountError(p, field="password")
-    if db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+    if taken(db, name):
         raise AccountError("That username is taken.", 409, "username")
     temp = None if password is not None else temp if temp is not None else temp_password()
     try:
@@ -46,6 +46,25 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
     except sqlite3.IntegrityError:   # created by someone else since the check above (the UNIQUE index decides)
         raise AccountError("That username is taken.", 409, "username")
     return uid, temp
+
+
+def taken(db, name):
+    """Whether a new account can't be kept as name: one has it, or an older one's, stored with invisible characters, is the
+    same without them. The case of ASCII letters doesn't matter, as in the table's own index."""
+    same = lambda n: sec.username_typed(n).encode().lower()   # noqa: E731 (bytes: lower() changes A to Z alone)
+    return any(same(r["username"]) == same(name) for r in db.execute("SELECT username FROM users"))
+
+
+def named(db, typed):
+    """The account a typed username names, or None: the one of that very name (an older account's may hold invisible
+    characters), else the one it's kept as (security.username_typed), so an account answers to its name as it was typed
+    when it was made. A disabled one too: the caller says what that means, and never goes on to another."""
+    if not sec.valid_utf8(typed):
+        return None
+    for name in dict.fromkeys((typed.strip(), sec.username_typed(typed))):
+        if (u := db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()):
+            return u
+    return None
 
 
 def temp_expiry():

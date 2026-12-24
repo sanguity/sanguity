@@ -19,7 +19,9 @@ if "SANGUITY_DATA" not in os.environ:   # job_fakes' gate file lives in it; remo
 
 from server import importers as reg, sandbox   # noqa: E402
 from server.importers import _ofx, _payments as pay   # noqa: E402
+from server.importers import _claims   # noqa: E402
 from server.importers._claims import hkey   # noqa: E402
+from server.importers.common import Check   # noqa: E402
 import job_fakes   # noqa: E402
 
 OFFERED = pay.choices(9, ["2026-03-01", "2026-03-22", "not a day"],
@@ -456,6 +458,8 @@ class Firefly(unittest.TestCase):
         out = self.ff.parse({"ff.csv": p}, choose=MINE)
         self.assertEqual((len(out["data"]["outOfPocket"]["payments"]), out["choice"]["left_out"]), (2, [{"n": 1, "what": "in another currency"}]),
                          "a tie goes to EUR (first by code); blank counts as the file's")
+        self.assertIn(_claims.currency_said({"EUR"}), out["warnings"], "and what's kept is said to be in it")
+        self.assertEqual([w for w in self.chosen(MINE)["warnings"] if "currency" in w], [], "dollars: nothing said")
 
     def test_names_cleaned_before_they_are_matched(self):
         p = ff_csv(self.tmp, [ff_row(1, category="Medical\u202e"), ff_row(2, category=" Medical\u200b "), ff_row(3, tags="HSA\x00,", category="")])
@@ -817,6 +821,16 @@ class Ofx(unittest.TestCase):
         there = reg.in_child("server.importers:read", None, {"statement.ofx": SGML102}, False, None, None, {"ofx": self.MINE}, [], None, KEY)
         self.assertEqual((there["data"], there["choice"]), (out["data"], out["choice"]))
 
+    def test_charges_written_as_plus_amounts_are_asked_about(self):
+        """A card's file with its charges as plus amounts reads as refunds: the review says to look. One refund says nothing."""
+        def said(*amounts):
+            rows = [ROW.format(d="20261002", a=a, f=f"P{i}", n="LAKESIDE CLINIC", m="") for i, a in enumerate(amounts)]
+            out = self.po.parse({"s.ofx": self.ofx_file(rows)}, choose={"words": ["clinic"]})
+            return [(type(w), str(w)) for w in out["warnings"]]
+        self.assertEqual((said("40.00"), said("-40.00", "-25.00", "40.00"), said("-40.00", "40.00")), ([], [], []))
+        self.assertEqual(said("40.00", "25.00"), [(Check, "2 of the 2 payments chosen are money in by this file's signs, so they're counted as refunds. Some cards "
+                         "write what you paid that way: if these are payments, cancel this file and use the card's CSV download, whose review can turn the signs.")])
+
     def test_whole_accounts_codes_and_refunds(self):
         def amounts(choose, path=QFX):
             return [(p["d"], p["amount"]) for p in self.po.parse({os.path.basename(path): path}, choose=choose, account_key=KEY)["data"]["outOfPocket"]["payments"]]
@@ -861,6 +875,9 @@ class Ofx(unittest.TestCase):
         out = self.po.parse({"s.ofx": self.ofx_file([], body="<OFX><BANKMSGSRSV1>" + usd + cad + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
         self.assertEqual(([p["amount"] for p in out["data"]["outOfPocket"]["payments"]], out["choice"]["left_out"]),
                          ([41.0, 42.0], [{"n": 2, "what": "in another currency"}]))
+        self.assertEqual([w for w in out["warnings"] if "currency" in w], [], "dollars: nothing said")
+        out = self.po.parse({"s.ofx": self.ofx_file([], body="<OFX><BANKMSGSRSV1>" + cad + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
+        self.assertIn(_claims.currency_said({"CAD"}), out["warnings"])
         tie = (STMT.format(cur="USD", bank="1", acct="A", rows=ROW.format(d="20261002", a="-1.00", f="T1", n="LAKESIDE CLINIC", m=""))
                + STMT.format(cur="CAD", bank="1", acct="B", rows=ROW.format(d="20261002", a="-2.00", f="T2", n="LAKESIDE CLINIC", m="")))
         out = self.po.parse({"t.ofx": self.ofx_file([], "t.ofx", body="<OFX><BANKMSGSRSV1>" + tie + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
@@ -1187,6 +1204,12 @@ class Qif(unittest.TestCase):
             ("Housing", 1, "Housing and its subcategories"), ("Housing:Rent", 1, None),
             ("Income", 1, "Income and its subcategories"), ("Income:Salary", 1, None)])
 
+    def test_charges_written_as_plus_amounts_are_asked_about(self):
+        said = lambda *amounts: self.q.parse({"s.qif": qif_file(self.tmp, "!Type:CCard\n" + "".join(   # noqa: E731
+            qrec("3/20'26", a, f"Lakeside Clinic {i}") for i, a in enumerate(amounts)))}, choose={"words": ["clinic"]})["warnings"]
+        self.assertEqual((said("40.00"), said("-40.00", "-25.00", "5.00")), ([], []))
+        self.assertEqual(said("40.00", "25.00"), [pay.mostly_refunds([{"amount": -40}, {"amount": -25}])])
+
     def test_row_warnings(self):
         body = "!Type:Bank\n" + "".join((
             qrec("2/30'26", "-1.00", "A"), qrec("someday", "-1.00", "B"), qrec("3/20'26", "1e5", "C"), qrec("3/20'26", "-12,50", "D"),
@@ -1487,6 +1510,21 @@ class Plain(unittest.TestCase):
         for bit in ("with a date that couldn't be read", "with no amount that could be read", "p.csv line 3", "p.csv line 4"):
             self.assertIn(bit, said)
 
+    def test_another_currency_is_said(self):
+        """Two currencies in one spreadsheet are added up as written, in dollars: the review says so, of the rows kept."""
+        out = self.pc.parse(self.write("Date,Payee,Amount\n2026-03-01,Lakeside Clinic,€12.50\n2026-03-02,Lakeside Clinic,$10.00\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [12.5, 10.0])
+        self.assertEqual([w for w in out["warnings"] if "currency" in w], [_claims.currency_said({"EUR"})])
+        self.assertIsInstance(next(w for w in out["warnings"] if "currency" in w), Check)
+        rows = "Date,Payee,Amount,Currency\n2026-03-01,Lakeside Clinic,5000,JPY\n2026-03-02,Book shop,10.00,EUR\n2026-03-03,Pine Clinic,10.00,USD\n"
+        w = self.pc.parse(self.write(rows))["warnings"]
+        self.assertEqual(w, [_claims.currency_said({"JPY", "EUR"})], "and Currency isn't named as not read")
+        self.assertIn("in EUR and JPY", w[0])
+        w = self.pc.parse(self.write(rows.replace("JPY", "Japanese yen").replace("USD", "Not set")))["warnings"]
+        self.assertEqual((w[0].endswith("column not read: Currency."), w[1:]), (True, [_claims.currency_said({"EUR"})]), "in words, it's named")
+        chosen = lambda word: self.pc.parse(self.write(rows), choose={"all": False, "words": [word]})["warnings"]   # noqa: E731
+        self.assertEqual((chosen("lakeside"), chosen("pine")), ([_claims.currency_said({"JPY"})], []))
+
     def test_signs_decided_by_every_row_said_of_those_kept(self):
         out = self.pc.parse(self.write(self.BANK, "bank.csv"), choose={"all": False, "words": ["clinic", "dental", "pharmacy"]})
         self.assertEqual(out["signs"], {"bank.csv": {"out": "negative", "payments": 3, "refunds": 1, "chosen": False}})
@@ -1532,6 +1570,118 @@ class Plain(unittest.TestCase):
         out = self.pc.parse(files, choose={"all": False, "words": ["clinic"]})
         self.assertEqual((sorted(out["signs"]), [w.split(":")[0] for w in out["warnings"]]), (["a.csv"], ["a.csv"]))
         self.assertEqual(sorted(self.pc.parse(files)["signs"]), ["a.csv", "b.csv"], "read whole, each says its signs")
+
+    def test_files_that_overlap_are_counted_once(self):
+        """Two files of one upload with payments in common: each once, as when they're uploaded one after the other; two
+        copays of one day within a file stay two."""
+        rows = "Date,Paid to,Amount\n2026-03-02,Lakeside Clinic (fictional),40.00\n2026-03-02,Lakeside Clinic (fictional),40.00\n"
+        out = self.pc.parse({**self.write(rows, "a.csv"), **self.write(rows + "2026-04-02,Lakeside Clinic (fictional),25.00\n", "b.csv")})
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 40.0, 25.0])
+        self.assertEqual(len({p["key"] for p in self.pays(out)}), 3)
+        self.assertEqual((out["choice"]["read"], out["choice"]["kept"], out["choice"]["left_out"]), (5, 3, [{"n": 2, "what": "listed twice in the upload"}]))
+        self.assertEqual(out["warnings"], ["Left out 2 payments that another file of this upload has too."])
+
+    def test_contributions_are_no_payments(self):
+        """An HSA's export with more contributions than payments: its payments are payments, the money put in is left out and
+        said, and never decides which sign is money out; a clinic's deposit is a payment, and a row chosen by hand is kept."""
+        head, paid = "Date,Description,Amount\n", "2026-02-03,Lakeside Clinic (fictional),{0}40.00\n2026-03-03,Corner Pharmacy (fictional),{0}10.00\n"
+        for what in ("Employer contribution", "HSA deposit", "Deposit", "Payroll direct deposit"):
+            rows = "".join(f"2026-0{m}-01,{what},150.00\n" for m in range(1, 7))
+            for sign in ("-", ""):
+                with self.subTest(what, sign=sign):
+                    out = self.pc.parse(self.write(head + rows + paid.format(sign)))
+                    self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0])
+                    self.assertEqual(out["choice"]["left_out"], [{"n": 6, "what": "that say contribution or deposit"}])
+                    self.assertEqual(out["choices"]["total"], 8, "Change still offers them")
+                    (w,) = [w for w in out["warnings"] if "contribution" in w]
+                    self.assertTrue(w.startswith("Left out 6 rows that say contribution or deposit"), w)
+        out = self.pc.parse(self.write("Date,Description,Amount,Transaction Type\n2026-01-01,Example Bank,150.00,Deposit\n2026-02-03,Lakeside Clinic (fictional),40.00,Debit\n"
+                                       "2026-02-09,Lakeside Clinic (fictional) refund,15.00,Deposit\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, -15.0], "a deposit that is a refund is one")
+        out = self.pc.parse(self.write(head + "2026-02-03,Deposit for a crown (fictional dentist),200.00\n2026-02-04,Lakeside Clinic (fictional),40.00\n"))
+        self.assertEqual(([p["amount"] for p in self.pays(out)], out["warnings"]), ([200.0, 40.0], []))
+        out = self.pc.parse(self.write(head + "2026-02-01,Employee contribution,150.00\n2026-02-05,Contribution correction,-150.00\n" + paid.format("-")))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0], "one taken back is no payment either")
+        # a list made by hand: what a payment's memo or category says of it leaves it a payment
+        for memo in ("Deposit", '"Deposit, HSA card"', "Patient contribution"):
+            for col in ("Memo", "Category"):
+                out = self.pc.parse(self.write(f"Date,Paid to,Amount,{col}\n2026-03-01,Bayview Surgery (fictional),500.00,{memo}\n2026-04-01,Bayview Surgery (fictional),300.00,Balance\n"))
+                self.assertEqual(([p["amount"] for p in self.pays(out)], out["warnings"]), ([500.0, 300.0], []), (memo, col))
+        out = self.pc.parse(self.write("Date,Description,Debit,Credit,Memo\n2026-02-01,Example Employer,,150.00,Contribution\n2026-02-03,Lakeside Clinic (fictional),40.00,,Deposit\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0], "its columns say it's money in")
+        # an export that names them in another column, as its payments' sign says the others are money in
+        for col, what in (("Category", "Employer contribution"), ("Memo", "Payroll contribution"), ("Type", "Contribution"), ("Category", "HSA deposit")):
+            rows = "".join(f"2026-0{m}-01,Example Bank,150.00,{what}\n" for m in range(1, 7))
+            for sign in ("negative", None):
+                with self.subTest(col, what=what, chosen=sign):
+                    out = self.pc.parse(self.write(f"Date,Description,Amount,{col}\n" + rows + paid.format("-").replace("\n", ",\n")), money_out=sign)
+                    self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0])
+        with_refund = f"Date,Description,Amount,Category\n{rows}2026-02-03,Lakeside Clinic (fictional),-40.00,\n2026-02-09,Lakeside Clinic (fictional) refund,15.00,\n"
+        self.assertEqual([p["amount"] for p in self.pays(self.pc.parse(self.write(with_refund)))], [40.0, -15.0])
+        # a deposit that came back from whoever was paid it is a refund, by the file's sign or its own columns
+        sign = "Date,Description,Amount,Memo\n2026-03-01,Bayview Surgery (fictional){a},-500.00,{b}\n2026-04-01,Bayview Surgery (fictional){c},500.00,{d}\n2026-04-03,Corner Pharmacy (fictional),-60.00,\n"
+        cols = "Date,Description,Debit,Credit,Memo\n2026-03-01,Bayview Surgery (fictional){a},500.00,,{b}\n2026-04-01,Bayview Surgery (fictional){c},,500.00,{d}\n2026-04-03,Corner Pharmacy (fictional),60.00,,\n"
+        for a, b, c, d in ((" deposit", "", " deposit", ""), (" deposit", "", " deposit returned", ""), ("", "Deposit", "", "Deposit reversed"),
+                           ("", "", " deposit 0401", ""), ("", "", "", '"Deposit, HSA card"')):
+            for form in (sign, cols):
+                with self.subTest(c, memo=d, form=form[:35]):
+                    out = self.pc.parse(self.write(form.format(a=a, b=b, c=c, d=d)))
+                    self.assertEqual([p["amount"] for p in self.pays(out)], [500.0, -500.0, 60.0])
+        # returned, with what was paid not in the file
+        out = self.pc.parse(self.write(head + "2026-04-01,Bayview Surgery (fictional) deposit returned,500.00\n" + paid.format("-")))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 10.0, -500.0])
+        # a refund written negative says positive is money out, however few the rows
+        out = self.pc.parse(self.write("Date,Paid to,Amount,Memo\n2026-03-01,Bayview Surgery (fictional),500.00,Deposit\n2026-04-01,Bayview Surgery (fictional),-20.00,Refund\n"))
+        self.assertEqual([p["amount"] for p in self.pays(out)], [500.0, -20.0])
+        for rows, want in (("500.00,Deposit|300.00,Deposit|-20.00,Refund", [500.0, 300.0, -20.0]), ("500.00,Deposit|-20.00,overcharged", [500.0, -20.0])):
+            out = self.pc.parse(self.write("Date,Paid to,Amount,Memo\n" + "".join(f"2026-03-0{n},Bayview Surgery (fictional),{r}\n" for n, r in enumerate(rows.split("|"), 1))))
+            self.assertEqual([p["amount"] for p in self.pays(out)], want)
+        # money put in stays that where the bank it came through also took a fee
+        for what in ("Contribution", "HSA deposit", "Deposit"):
+            rows = "".join(f"2026-0{m}-01,Example Bank,150.00,{what}\n" for m in range(1, 7))
+            with self.subTest("a fee", what=what):
+                out = self.pc.parse(self.write("Date,Description,Amount,Category\n" + rows + "2026-02-02,Example Bank,-5.00,Fee\n" + paid.format("-").replace("\n", ",\n")))
+                self.assertEqual([p["amount"] for p in self.pays(out)], [5.0, 40.0, 10.0])
+        # an employer's or payroll's are never a payment for care, with no payment yet or taken back
+        rows = "Date,Description,Amount,Category\n2026-01-01,Example Bank,150.00,Employer contribution\n"
+        for more, want in (("", []), ("2026-01-09,Example Bank,-150.00,Employer contribution correction\n2026-02-03,Lakeside Clinic (fictional),-40.00,\n", [40.0])):
+            self.assertEqual([p["amount"] for p in self.pays(self.pc.parse(self.write(rows + more)))], want)
+        # a patient's contribution is what they paid, in a bank's file as in a list made by hand
+        for what in ("Lakeside Clinic (fictional) patient contribution", "Patient's contribution, Lakeside Clinic (fictional)"):
+            for sign in ("-", ""):
+                out = self.pc.parse(self.write(f'{head}2026-03-01,"{what}",{sign}45.00\n2026-03-03,Corner Pharmacy (fictional),{sign}10.00\n'))
+                self.assertEqual([p["amount"] for p in self.pays(out)], [45.0, 10.0], (what, sign))
+        out = self.pc.parse(self.write(head + "2026-02-03,Patient contribution (fictional),20.00\n"), choose={"all": False, "words": ["contribution"]})
+        self.assertEqual([p["amount"] for p in self.pays(out)], [20.0], "chosen by its words")
+
+    def test_a_deposit_beside_other_rows(self):
+        """Whether a deposit is a payment, money put into an account or a payee's money coming back, by the rows beside it;
+        where they don't settle it, it counts as any other row does, and the review says so."""
+        hand, bank, cols = "Date,Paid to,Amount,Memo\n", "Date,Description,Amount,Category\n", "Date,Description,Debit,Credit,Memo\n"
+        care = "2026-02-03,Lakeside Clinic (fictional),-40.00,\n2026-03-03,Corner Pharmacy (fictional),-20.00,\n"
+        cared = "2026-02-03,Lakeside Clinic (fictional),40.00,,\n2026-03-03,Lakeside Clinic (fictional),40.00,,\n"
+        dated = lambda *rows: "".join(f"2026-0{n}-01,{r}\n" for n, r in enumerate(rows, 1))   # noqa: E731
+        put = [f"Example Bank,150.00,{{}}\n2026-0{n}-28,Example Bank,-3.00,Fee" for n in range(1, 7)]
+        put_cols = [f"Example Bank,,150.00,Deposit\n2026-0{n}-28,Example Bank,3.00,,Fee" for n in range(1, 7)]
+        surgery, said = "Bayview Surgery (fictional)", "Counted {} as money paid back"
+        for what, text, want, line in (
+                ("return visits", hand + dated(f"{surgery},500.00,Surgery deposit", "Lakeside Clinic (fictional),40.00,Return visit", "Lakeside Clinic (fictional),30.00,Return visit"), 570.0, None),
+                ("to be reimbursed", hand + dated(f"{surgery},500.00,Deposit", "Lakeside Clinic (fictional),45.00,to be reimbursed by HSA"), 545.0, None),
+                ("a refund written negative", hand + dated(f"{surgery},500.00,Deposit", "Harbor Rental (fictional),-20.00,Refund"), 480.0, None),
+                ("two deposits and a correction", hand + dated(f"{surgery},500.00,Deposit", "Harbor Rental (fictional),300.00,Deposit", f"{surgery},-20.00,overcharged"), 780.0, None),
+                *((f"reimbursements from an HSA, {w}", bank + dated(*[f"Example Bank,150.00,{w}"] * 6, "Lakeside Clinic (fictional),-40.00,Reimbursement", "Corner Pharmacy (fictional),-40.00,Reimbursement"), 80.0, "Left out 6 rows")
+                  for w in ("Contribution", "Payroll contribution", "Deposit")),
+                ("a monthly fee", bank + dated(*[x.format("Deposit") for x in put]) + care, 78.0, "Left out 6 rows"),
+                ("a monthly fee, nobody else paid", bank + dated(*[x.format("Contribution") for x in put]), 18.0, "Left out 6 rows"),
+                ("a monthly fee, in columns", cols + dated(*put_cols) + cared, 98.0, "Left out 6 rows"),
+                ("back in two parts", bank + dated(f"{surgery} deposit,-500.00,", f"{surgery} deposit,300.00,", f"{surgery} deposit,200.00,") + care, 60.0, said.format("2 deposits")),
+                ("back in two parts, in columns", cols + dated(f"{surgery} deposit,500.00,,", f"{surgery} deposit,,300.00,", f"{surgery} deposit,,200.00,") + cared, 80.0, said.format("2 deposits")),
+                ("back, paid the year before", bank + dated(f"{surgery},-300.00,Balance", f"{surgery},500.00,Deposit") + care, -140.0, said.format("1 deposit"))):
+            with self.subTest(what):
+                out = self.pc.parse(self.write(text))
+                self.assertEqual(round(sum(p["amount"] for p in self.pays(out)), 2), want)
+                lines = [w for w in out["warnings"] if w.startswith(("Left out", "Counted"))]
+                self.assertEqual([w[:len(line or "")] for w in lines], [line] if line else [], out["warnings"])
 
     def test_nothing_chosen_is_no_refusal(self):
         out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})

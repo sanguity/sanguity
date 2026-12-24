@@ -7,7 +7,7 @@
    Outside connections (outside.js) and About (gen-about.js), with the admins' notices over each. Someone who isn't an admin
    isn't shown them (settings-nav.js says why where an address names one), and the server refuses them their routes.
    Admins need a second factor of their own once the server has more than one account: until then each part says
-   so. call(), say(), when(), plural() and ME are settings.js's. */
+   so. call(), say(), when(), plural(), ME and the fresh check, fresh(), are settings.js's. */
 "use strict";   // $, el and api come from util.js
 
 /* ---------------------------------------------------------------- notices: failed sign-ins, sources that stopped */
@@ -26,7 +26,7 @@ async function loadNotice() {
       "from a device already signed in to the account: someone there may be guessing it. Resetting its password signs it out everywhere. " : "",
     n.addresses.length ? `From: ${list(n.addresses, "ip")}. ` : "",
     n.accounts.length ? `Accounts tried: ${list(n.accounts, "username")}. ` : "",
-    "Throttling slows guessing down; if you don't recognise this, check that the accounts tried have strong passwords " +
+    "Throttling slows guessing down; if you don't recognize this, check that the accounts tried have strong passwords " +
     "or two-factor sign-in, and look at the app's log (docker compose logs app) for details. ",
     el("button", {class: "btn small", type: "button", text: "Dismiss", onclick: async () => {
       cancelReauth();
@@ -85,30 +85,6 @@ function gateCard(card) {
     el("p", {class: "warn", text: "First turn on two-factor sign-in (the authenticator app) or add a passkey for your own account."}),
     el("a", {class: "btn", href: "#security", text: "Go to Sign-in and security"})));
 }
-/* (#1583) only one "Confirm it's you" check may wait at a time: starting another action or switching Settings groups
-   cancels and closes any pending one so typing a password later can never complete an earlier action */
-let REAUTH = null, REAUTH_SEQ = 0;
-const supersededReauth = () => Object.assign(new Error("Not done: another action was started."), {why: "another action was started.", superseded: true});
-function cancelReauth() {
-  REAUTH_SEQ++;
-  const cur = REAUTH;
-  REAUTH = null;
-  if (cur) cur.cancel();
-}
-/* resetting a password, turning off someone's 2FA, making an admin, and (#590) giving a profile an owner, disabling
-   its only owner or handing its profiles over needs a fresh check (the password, a code or a
-   passkey within a few minutes): when the server asks, ask the person, naming what it's for (#1583), then try again.
-   box: where to ask (Backups has its own, #200); what: the action ("reset alex's password") */
-async function fresh(action, box = $("#reauth"), what = "") {
-  cancelReauth();
-  const mine = REAUTH_SEQ;
-  try { return await action(); }
-  catch (e) { if (e.detail !== "reauth_required") throw e; }
-  if (mine !== REAUTH_SEQ) throw supersededReauth();
-  await confirmIdentity(box, what, mine);
-  if (mine !== REAUTH_SEQ) throw supersededReauth();
-  return action();
-}
 /* (#998) an install setting's change the server asks to be confirmed first, one rule for all (routes_settings.py
    _confirmed: 409 {confirm: {count, message, type, title, action}}; the days of activity kept, a shorter sign-in, the
    public addresses): asked in the app's dialog, what it says to type typed in, then sent again with it; asked again,
@@ -127,82 +103,6 @@ async function confirmed(send, typed) {
       typed = field.value;
     }
   }
-}
-/* its Use a passkey only where one can work (#528: at an IP address, or with none made here, it could only say so once
-   pressed): a browser that has them, at a name with HTTPS (util.js passkeysWork), and a passkey of yours made here; a
-   code asked for only from someone with an authenticator app (#532: an admin whose second factor is a passkey has none).
-   what: the action being confirmed (#1583), shown in bold and announced; seq: fresh()'s turn token */
-async function confirmIdentity(box = $("#reauth"), what = "", seq = null) {
-  if (seq === null) { cancelReauth(); seq = REAUTH_SEQ; }
-  const [pk, app] = await Promise.all([passkeysWork() && call("me/passkeys?origin=" + encodeURIComponent(location.origin))
-    .then(st => !st.problem && st.passkeys.some(k => k.here), () => false), call("me/2fa").then(st => st.on, () => true)]);
-  if (seq !== REAUTH_SEQ) throw supersededReauth();
-  // (#1109's review) with Sign in with OIDC only on, no password: a code, a passkey, or signing in again at the provider
-  const only = ME.sign_in_provider?.only ? ME.sign_in_provider.label : null;
-  const ways = [!only && "your password", app && "a code from your authenticator app", pk && "a passkey", only && `signing in again with ${only}`].filter(Boolean);
-  return new Promise((resolve, reject) => {
-    if (seq !== REAUTH_SEQ) return reject(supersededReauth());
-    let settled = false;
-    const lead = what ? `Confirm it's you to ${what}. ` : "Confirm it's you. ";
-    const tid = "reauthTitle" + seq, pid = "reauthDesc" + seq;
-    const msg = el("span", {class: "msg", role: "status"});
-    const secret = only ? el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "Code", "aria-label": "Code from your authenticator app", "aria-describedby": pid, required: true})
-      : el("input", {type: "password", autocomplete: "current-password", placeholder: app ? "Password or code" : "Password",
-        "aria-label": app ? "Your password, or a code from your authenticator app" : "Your password", "aria-describedby": pid, required: true});
-    const viaProvider = async () => {   // to the provider and back (login.js), here again with it said; then do it again
-      try {
-        const r = await call("me/reauth/oidc/start", "POST");
-        if (settled) return;
-        sessionStorage.setItem("sgOidcBack", location.pathname.split("/").pop() + location.search + location.hash);
-        location.assign(r.url);
-      } catch (e) { if (!settled) failed(e); }
-    };
-    const done = (ok, err = null) => {
-      if (settled) return;
-      settled = true;
-      sayIn(msg, "");
-      if (REAUTH?.seq === seq) REAUTH = null;
-      box.hidden = true;
-      box.removeAttribute("role");
-      box.removeAttribute("aria-labelledby");
-      box.replaceChildren();
-      announce.unsay(lead.trim());   // (its why, for a line saying "Not saved" itself: #536)
-      if (ok && seq === REAUTH_SEQ) resolve();
-      else reject(err || (ok ? supersededReauth() : Object.assign(new Error("Not done: you didn't confirm it's you."), {why: "you didn't confirm it's you."})));
-    };
-    REAUTH = {seq, cancel: () => done(false, supersededReauth())};
-    const failed = e => sayIn(msg, e.message, true);
-    const viaPasskey = async () => {
-      try {
-        const o = await call("me/reauth/passkey/options", "POST");
-        if (settled) return;
-        let credential;
-        try { credential = await passkeyGet(o.options); } catch (e) { throw new Error(passkeyProblem(e)); }
-        if (settled) return;
-        await call("me/reauth/passkey", "POST", {state: o.state, credential});
-        done(true);
-      } catch (e) { if (!settled) failed(e); }
-    };
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-labelledby", tid);
-    box.replaceChildren(
-      el("p", {id: pid}, el("b", {id: tid, text: lead}), `This needs ${ways.slice(0, -1).join(", ")}${ways.length > 1 ? " or " : ""}${ways.at(-1)} ` +
-        `(it then isn't asked again for ${ME.reauth_minutes} minutes).`),
-      el("form", {class: "row", onsubmit: async ev => { ev.preventDefault();
-        pwSent(ev.target);
-        sayIn(msg, "");   // (#1744: the last try's refusal, not left said beside what follows)
-        try { await call("me/reauth", "POST", {secret: secret.value}); done(true); } catch (e) { if (!settled) failed(e); } }},
-        ...(!only ? [pwField(secret, {name: app ? "password or code" : "password"}).box, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})]
-          : app ? [secret, el("button", {class: "btn primary small", type: "submit", text: "Confirm"})] : []),
-        pk ? el("button", {class: "btn small", type: "button", text: "Use a passkey", onclick: viaPasskey}) : null,
-        only ? el("button", {class: "btn small", type: "button", text: `Sign in again with ${only}`, onclick: viaProvider}) : null,
-        el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => done(false)})),
-      msg);
-    box.hidden = false;
-    announce(lead.trim());
-    box.scrollIntoView({block: "nearest"});
-    (secret.isConnected ? secret : box.querySelector("button")).focus();
-  });
 }
 /* a one-time password (#499): shown once, so where it's seen, with focus on its Copy, in view: under Create an account,
    over the list (for a reset from a row's ⋯ too: #userMsg, where it was, is under the list); under the note asking for

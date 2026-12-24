@@ -166,7 +166,8 @@ their own, the job's **aside** (schema version 66, #1863), to be added as docume
 cancelled, and otherwise goes like any upload no job read, a day on, once its review is over.
 An import's **events** (visits, stays, lab draws, documents, claims…), lab **series** and their **results**, and its
 **documents** all point back to it. **Edits** (corrections) belong to the profile instead, keyed by a hash of each event's source key, so they
-survive re-imports and undo. So do **same_results**: the person's decision that a lab result from one source is the
+survive re-imports and undo; only those an uploaded Sanguity export's import brought go with its Undo, while they're still as it left
+them (`server/brought.py`; the import notes them in `imports.note`). So do **same_results**: the person's decision that a lab result from one source is the
 same as one from another (shown once, with both sources) or not (no longer flagged), found by both results' point
 keys (`server/crossmatch.py`, #96). Records typed in have no job, so the import itself names the account that typed
 them in (`created_by`, schema version 35, #325), for the import history; it's NULL for every other origin. An
@@ -179,7 +180,8 @@ nothing of the file and survives a key rotation; NULL until worked out, empty wh
 **look_marks** (schema version 72, LOOK-1, #1671, `server/lookmarks.py`) hold Waiting for you's answers: a date that
 can't be right said to be right ("The date is right"; nothing in the record changes); or two records of one appointment
 from two imports said not to be the same ("Not the same", `not_same_visit`, needs-a-look 3: one row, found by both
-records' keys in either order). Like edits they belong to the
+records' keys in either order); or a payment said not to have paid part of a claim's share ("Not this claim", kept the same way by
+the payment's key and the claim's, which the matching on Costs heeds). Like edits they belong to the
 profile and find what they answer by a keyed hash (`target`): a record by its key (`edits.key_of`), a lab result by its
 point key (`crossmatch.point_key`), so an answer is kept through a re-import, an import's Undo and Export everything,
 and moves with the record's edits when its key does (a rebuild of the setup build). A day of lab results is answered
@@ -238,7 +240,7 @@ reminder one): like journal entries they belong to the profile and find their me
 keeps them; the body (the medication, times with the amount at each, days, from, until, time zone, As needed) is
 encrypted, `remind` (`active` before version 47) says whether its Remind me puts it in the calendar feed. **med_doses** (the same
 step, #235, `server/med_log.py`) is the medication log: doses logged as taken, taken late or skipped, the profile's
-like the journal; the body (the medication, when, what happened, a note, the scheduled time and the amount, #1095) is encrypted, and the
+like the journal; the body (the medication, when, what happened, a note, the scheduled time, the amount, #1095, and the time zone its time is in) is encrypted, and the
 records list them as `doses`. A phone's doses are watch data (`med_doses` in the receiver's summary), not rows here.
 **med_supply** (schema version 70, SUP, #1667, `server/med_supply.py`) holds each medication's supply settings for
 refill running low: one row per medication, found by its grouping key inside the body as reminders are, so a rename
@@ -800,7 +802,8 @@ imports; a rule's `target` is the HMAC of `"rule:"` and a hash of the source, ki
 Edits made at once to similar entries share a `batch` id in their sealed `value`, and are undone together. Since #937 an
 edit of a lab event or a lab day also keeps, in its `value`, what it held (`holds`, and a merge's `other_holds`: its
 rows' records, else their tests), as every import's lab event of a day shares the day's key; it finds only the one
-holding them. An edit from before keeps finding every event with its key.
+holding them. An edit from before keeps finding every event with its key. A lab event's or a lab day's new date
+also keeps the time zone it was typed in (`tz`), and a lab day's hide that it hides only the lab events on it then (`only`).
 
 Until schema version 31 one key outside the registry lived here too: `summary.questions`, a profile's draft of
 questions for the visit summary (#48), shared by everyone the profile was shared with. Each person kept their own in
@@ -937,9 +940,11 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
   row keeps its `sync_changes` (what pulls kept of it for Undo, which go with it) and, for a lab event, the lab days it
   was taken out of as they were (#914), so it goes back in them, or in one made again.
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
-  for the history's label and counts. In phone mode an upload's: the id and a print of each row it wrote outside its records
-  (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each row it changed or took out, and what
-  a rename it brought moved (`"moved"`), for its undo.
+  for the history's label and counts; what was typed in, counted; and for an uploaded Sanguity export, which rows of
+  corrections and changes to medications it added (their ids and a hash of what each said) and what was kept by a medication's name before one
+  gave that name to another (`server/brought.py`), for its Undo. In phone mode an upload's instead: the id and a print of
+  each row it wrote outside its records (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each
+  row it changed or took out, and what a rename it brought moved (`"moved"`), for its undo.
 
 ```mermaid
 erDiagram
@@ -1488,7 +1493,7 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
 | A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, appeals of claims and disputes of bills, calendar feeds, share links, undo history, the documents' catalogue, tags, links and rules, Waiting for you's answers, matched spreadsheet columns and unit choices, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says; copies at a place copies no longer go to, or left there by turning off, stay until deleted at that storage, since Sanguity deletes only where it sends, and the delete-a-profile dialog says so), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
-| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them; the spreadsheet columns its review matched and the unit choices its review made, each unless another import used it since | edits, same-result links, Waiting for you's answers, journal entries, medication reminders, doses and supply settings, cost marks, appeals of claims, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766; an appeal whose claim is gone lists no claim until a re-import brings it back, #1673) |
+| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them; the spreadsheet columns its review matched and the unit choices its review made, each unless another import used it since; the corrections an uploaded Sanguity export brought (edits, same-result links, cost marks, Waiting for you's answers, lab-name matches and re-filings, matched spreadsheet columns, unit choices), on records of other imports too, each unless it was changed or decided again since (one saved before 0.4.0 has no note of them, and one loaded with `server.manage import` isn't noted: their undo leaves them) | the profile's other edits, same-result links, Waiting for you's answers, journal entries, medication reminders, doses and supply settings, cost marks, appeals of claims, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766; an appeal whose claim is gone lists no claim until a re-import brings it back, #1673) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file, and the upload copy that reading its lab results made (which goes when those results are saved; Delete, and undoing its import in Import history, wait while such a read is open and take the copy otherwise); its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections other than its corrected title and date (those go with it, #1398); a link to it from another document goes too; the activity log stays as it is: the entries that named it (opening it, its Delete) keep the title they were written with |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own, a journal entry or an appeal of a claim or dispute of a bill (its Delete or Remove, #1766, #1673) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to; a bill's disputes, listed with their bill removed (#1673) |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |

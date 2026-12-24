@@ -249,13 +249,19 @@ const sumFlags = rows => rows.map(r => r.words ? "Flagged" : r.flag);
    PDF does (server/summary.py no_results): not "nothing is outside its range", which reads like a clean result */
 const sumNone = (s, since) => s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
   ? (s.results.all ? `No results since ${since}` : "No results in the records yet") : "";
+/* its current medications, one in two strengths counted once */
+const sumMeds = s => s.medications.filter(r => !r.more).length;
 function sumFind(s, since, labels) {
   const oor = s.out_of_range, none = sumNone(s, since);
   let find;
   if (none) find = [none];
   else if (!oor) find = [`A summary since ${since}`];
-  else if (!oor.length) find = [s.not_judged ? `${NONE_IN_NUMBERS} since ${since} is ${FLAGGED_FORMS.its.join("")}; ${wordsNotJudged(s.not_judged)}`
-    : `Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`];
+  else if (!oor.length && s.no_range && s.no_range[0] === s.no_range[1])   // (as the PDF: server/summary.py none_out)
+    find = [`${nOf(s.no_range[1], "result")}${s.not_judged ? " given in numbers" : ""} since ${since}, ${s.no_range[1] === 1 ? "with no" : "none with a"} reference range`
+      + (s.not_judged ? `; ${wordsNotJudged(s.not_judged)}` : "")];
+  else if (!oor.length) find = [(s.not_judged ? `${NONE_IN_NUMBERS} since ${since} is ${FLAGGED_FORMS.its.join("")}; ${wordsNotJudged(s.not_judged)}`
+    : `Nothing since ${since} is ${FLAGGED_FORMS.its.join("")}`)
+    + (s.no_range ? `; ${s.no_range[0].toLocaleString("en-US")} of ${nOf(s.no_range[1], "result")}${s.not_judged ? " given in numbers" : ""} came with no reference range` : "")];
   else {
     const res = oor.reduce((n, r) => n + (r.out || 1), 0), flags = sumFlags(oor);
     find = [el("span", {class: "sum-n-out", text: nOf(res, "result")}),
@@ -267,7 +273,7 @@ function sumFind(s, since, labels) {
     if (id === "out_of_range" || (id === "trends" && none && !s.trends.length)) continue;   // (#1567) not shown then
     const n = id === "allergies" ? nOf(s.allergies.rows.length, "allergy listed", "allergies listed")   // (#1373)
       : id === "conditions" ? nOf(s.conditions.current.length + s.conditions.other.length + s.conditions.more, "condition")
-      : id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(s.medications.length, "current medication")
+      : id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(sumMeds(s), "current medication")
       : id === "family" ? (s.family.length ? `family history of ${nOf(s.family.length, "relative")}` : "no family history") : id === "appointments" ? nOf(s.appointments.length, "upcoming appointment")
       : id === "prep" ? nOf(s.prep.questions.length + s.prep.notes.length + s.prep.mention.length, "question or note", "questions and notes") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
       : (ex => ex ? `${midLabel(labels[id] || id)} (${ex.rows.length})` : null)(s.extra?.find(x => x.id === id));
@@ -293,6 +299,8 @@ function renderPreview(s) {
     el("p", {text: `Since: ${since}${s.since.label ? ` (${s.since.label})` : ""}`}),
     s.fits ? null : el("p", {class: "fitwarn", text: "Not everything fits on two pages; left out: " +
       Object.entries(s.left_out).map(([k, n]) => `${labels[k] || k}${n ? ` (${n})` : ""}`).join(", ") + ". Untick a section, or remove some questions or notes."}))];
+  const chars = pdfCharsSaid(s);   // what the PDF will print as "?", before it's downloaded
+  if (chars) parts.push(el("p", {class: "hint", id: "sumPdfChars", text: chars + " This preview has them as they are."}));
   const none = t => el("p", {class: "muted", text: t});
   // under a table and the charts, what their flags are judged against, as the PDF says it (the server's notes, #752)
   const said = k => s.notes?.[k] ? el("p", {class: "hint sum-said", text: s.notes[k]}) : null;
@@ -320,7 +328,7 @@ function renderPreview(s) {
         rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : none(s.none_out), said("out_of_range"));   // (server/summary.py none_out)
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
-      parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "Since", "", "Now's range"], s.trends.map(r => el("tr", {},
+      parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "How many since", "", "Now's range"], s.trends.map(r => el("tr", {},
         sumLabCell(r),
         r.then ? flagCell(r.then) : cell("none before"),   // flagged as on its chart (#649)
         r.now ? flagCell(r.now) : cell("no new result"),
@@ -329,9 +337,10 @@ function renderPreview(s) {
       const drawn = s.charts ? s.trends.filter(r => r.spark.filter(p => p[1] != null).length > 1) : [];
       if (drawn.length) parts.push(el("div", {class: "sum-charts"}, ...drawn.map(sumChart)), said("charts"));
     } else if (id === "medications") {
-      parts.push(el("h3", {text: `Current medications (${s.medications.length})`}));
+      parts.push(el("h3", {text: `Current medications (${sumMeds(s)})`}));
       parts.push(s.medications.length ? table(["Medication", "Instructions", "Since", "Source"], s.medications.map(r => el("tr", {},
-        cell(r.name, "wrap"), cell(r.instructions, "wrap"), cell(fmtDay(r.since)), cell(r.source)))) : none("No current medications in the records."));
+        cell(r.name + (r.listed ? ` (listed ${fmtDay(r.listed)})` : ""), "wrap"), cell(r.instructions, "wrap"), cell(fmtDay(r.since)), cell(r.source)))) : none("No current medications in the records."));
+      if (s.medications_note) parts.push(el("p", {class: "hint", text: s.medications_note}));
     } else if (id === "family") {   // (#1134) each relative, as the records and your own entries say
       parts.push(el("h3", {text: `Family history (${s.family.length})`}));
       parts.push(s.family.length ? table(["Relative", "Conditions", "Living or deceased", "Source"], s.family.map(r => el("tr", {},
@@ -413,7 +422,6 @@ $("#sumGo").onsubmit = async ev => {
   b.setAttribute("aria-disabled", "true"); sayIn($("#buildMsg"), "Making the PDF…");
   try {
     const r = await api(`profiles/${SUM_PID}/summary/pdf`, {method: "POST", body: JSON.stringify(chosen())});
-    if (r.status === 401) { location.replace("login.html"); return; }
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((typeof j.detail === "string" && j.detail) || "Please check the choices."); }
     const blob = await r.blob();
     const name = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || "visit-summary.pdf";

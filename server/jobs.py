@@ -58,9 +58,9 @@ import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .importers import _payments
+from .importers import _payments, _people
 from .tracebacks import said_by_the_app
-from . import activity, bidi, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, bidi, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, person, preview, profiles as prof, records, sandbox, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -289,6 +289,7 @@ def _sealed(name, data, watch, names, labs, units, extra):
                        **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
                        **({"reported": extra["reported"]} if extra.get("reported") else {}),
                        **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
+                       **({"people": extra["people"]} if extra.get("people") else {}),
                        **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
                        **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
                        **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
@@ -367,6 +368,8 @@ def _import(db, j, options=None):
         mine = _own_shown(db, pid, upload_id, mod.NAME) if own_file and config.PHONE else None
         if mine:
             extra["own"] = mine
+        if mod.NAME == "apple-health" and isinstance(watch, dict):
+            preview.dated(data, watch.get("last_payload"))   # its Health Records say when the export was made
         labs, units = _plans(db, pid, mod.NAME, data)   # lab names to match and unit questions; remembered ones go first
         path = preview_path(pid, jid)
         # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
@@ -403,10 +406,10 @@ def _import(db, j, options=None):
             except UnicodeEncodeError:   # (#1892) a lone surrogate read from a file (a message cut mid-emoji): U+FFFD in
                 data, watch, labs, units, extra, warnings = crypto.mended((data, watch, labs, units, extra, warnings))   # all that's shown
                 sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra).encode("utf-8")
-            report = {**_report(db, pid, mod.NAME, data, watch, labs, units, extra.get("own"), names), **_titled(j)}
+            report = {**_report(db, pid, mod.NAME, data, watch, labs, units, people=extra.get("people"), own=extra.get("own"), names=names), **_titled(j)}
             if own_file and not config.PHONE:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
-            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
+            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
             if config.PHONE and options and (options.get("by") or options.get("by_hand")):   # chosen for this file, not kept whole
@@ -523,8 +526,8 @@ def linked(data):
     return out
 
 
-def _report(db, pid, name, data, watch, labs, units=None, own=None, names=()):
-    """What the preview shows: what's new, the duplicates of what the profile has now, and possible matches from other
+def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None, names=()):
+    """What the preview shows: whose records the upload says they are, beside the profile's own (people: _people.py), what's new, the duplicates of what the profile has now, and possible matches from other
     sources (#96), with the profile's records stamp (_stamp) it was found against. own (_own_shown's) and names (the
     files read): the phone app's review's."""
     stamp = _stamp(db, pid)
@@ -555,7 +558,16 @@ def _report(db, pid, name, data, watch, labs, units=None, own=None, names=()):
         report["new"] = report["new"] or phone_review.brings(report["phone"])
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
+        if not config.PHONE:   # (phone_review.py says these its own way, and phone_undo.py takes them back)
+            if (reach := corrected_here.found(db, pid, data, dups)):   # those that change records the profile has
+                report["corrects"] = reach
+            if (n := export.med_changes(db, pid, data)):   # how many of them go with the import's Undo
+                report["med_changes"] = n
         report["new"] = report["new"] if config.PHONE else True
+    if people:
+        called = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+        report["people"] = _people.said(people, "" if called == prof.DEFAULT_NAME else called,
+                                        person.of(settings.merged(db, pid, None))["birthDate"])
     report["stamp"] = stamp
     return report
 
@@ -615,10 +627,11 @@ def _stamp(db, pid):
     many were never checked (#575) and how many times they've changed (labmap.rev, #583), so any choice remembered,
     kept, changed or forgotten plans its lab names again too, as does the upgrade to schema version 38 (a stamp
     without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
-    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again. PLANNED
+    (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again, as does a
+    correction or a change to a medication, which the review names an export's beside (corrected_here.py). PLANNED
     last: a review planned by an older rule is planned again."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
-                                          for t in ("imports", "events", "series"))]
+                                          for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     if config.PHONE:   # what its review says of an export's own parts (phone_review.prepared) stands on these too
         parts += [f"{db.execute('SELECT records_rev FROM profiles WHERE id=?', (pid,)).fetchone()[0]}"]
@@ -684,9 +697,10 @@ def _freshen(db, pid, jid, state="preview"):
         held = json.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "unread", "unread_how", "unread_files", "unchecked",
+        report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked",
                                           "answers", "by_hand") if old.get(k)},   # (#1672, #1383; the last two the phone app's, phone_review.py)
-                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("own"), held.get("paths") or ())}
+                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, people=held.get("people"), own=held.get("own"),
+                            names=held.get("paths") or ())}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
         if (labs, units) != (held.get("labs"), held.get("units")) and not rewrite_preview(db, jid, path, {**held, "labs": labs, "units": units}):   # what confirm (_save) reads the choices against
@@ -779,7 +793,7 @@ def _save(db, j, stamp=None):
     stays = {e["ref"] for e in (held.get("labs") or {}).get("listed") or [] if e.get("asked")} & (set(picks["keep"]) - set(picks["rename"]))
     sent = {ref: t for ref, t in sent.items() if ref not in stays}
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
-    from . import cycle_tracking, phone_undo
+    from . import brought, cycle_tracking, phone_undo
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
     person = until = None
     if config.PHONE:
@@ -819,6 +833,7 @@ def _save(db, j, stamp=None):
             if held.get(k):
                 summary[k] = held[k]
         summary["skipped"] = {k: skipped[k] for k in ("events", "kinds", "results", "other")}
+        summary["held_by"] = preview.held_by(db, pid, data, dups)   # whose they are, for those imports' Undo to say
         if same:
             summary["linked"] = len(same)
         who_id = j["confirmed_by"] or j["created_by"]
@@ -851,6 +866,7 @@ def _save(db, j, stamp=None):
             # write lock (_prep_owner: still a member)
             owner = _prep_owner(db, pid, upload_id) if own_rels else None
             preps = phone_review.last_prep(db) if config.PHONE else None
+            was = None if config.PHONE else brought.before(db, pid)   # (phone mode: phone_undo.py's own account, of all it writes)
             back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner, until=until) \
                 if export.brings(data) or (owner and own) else None
             if config.PHONE and back:
@@ -864,6 +880,7 @@ def _save(db, j, stamp=None):
                 summary["prepOwn"] = told                                       # to them alone (describe)
             if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
                 summary["links_dropped"] = back["docLinks_dropped"]
+            corrected = bool(brought.added(db, pid, was)) if back is not None and not config.PHONE else False
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
             # remove the upload by, so it's cancelled with it, saying so; a first pull is saved, its upload removed below
             # results here their source sends again, updated in place (#869), and records of any kind (#920)
@@ -872,7 +889,7 @@ def _save(db, j, stamp=None):
             # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
             # (phone mode) whatever it wrote besides records needs an import too: its Undo takes it back, or says it stays
             wrote = config.PHONE and (any(k not in ("prepLeft", "dosesAhead") for k in restored) or bool((summary.get("prepOwn") or {}).get("n")))
-            if not (preview.adds_anything(new) or watch or restored or amended or wrote) and not _first_pull(db, jid):
+            if not (preview.adds_anything(new) or watch or restored or amended or corrected or wrote) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
                                        _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
@@ -899,14 +916,22 @@ def _save(db, j, stamp=None):
                 if held.get("choice"):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place
-            # (#869) need an import to be undone by
-            if preview.adds_anything(new) or watch or amended or wrote:
+            # (#869), and an export's corrections, need an import to be undone by
+            if preview.adds_anything(new) or watch or amended or corrected or wrote:
                 keepdocs, n = prof.index_documents(db, pid, new["details"], stored)
                 summary["counts"]["documents"] = n
                 iid = records.store(db, pid, new, "upload", fmt=name)
                 prof.link_documents(db, iid, keepdocs)
                 if back is not None:   # (#1097) an export's labs charted under another test, among the records just saved
                     labmap.from_export(db, pid, data)
+                    # its corrections and changes to medications, so its Undo takes them back; how many, for its result,
+                    # Import history and the Undo's question to say so
+                    fixes, med_changes = (0, 0) if config.PHONE else brought.keep(db, pid, iid, was, data)
+                    if fixes:
+                        summary["takes_back"] = restored["corrections"] = fixes   # (the labs re-filed among them)
+                        summary["restored"] = restored
+                    if med_changes:
+                        summary["takes_back_meds"] = med_changes
                 # (#920) a medication stopped, a problem resolved, a claim processed: first, so a record's results
                 # updated after it add to what it was (one "before" an event, as update() keeps them)
                 if preview.changes(dups):
@@ -1520,7 +1545,7 @@ def decide(db, pid, jid, uid, body):
         labs, units = _plans(db, pid, mod.NAME, data, keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         old = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
         report = {**{k: old[k] for k in ("title", "signs", "choices", "choice") if old.get(k)},
-                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units), "scan": scan}
+                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units, people=held.get("people")), "scan": scan}
         summary = crypto.enc(json.dumps(report))
         # the warnings made again (fix round 1): the read's own as they were, the build's and a date ahead as they are now
         warnings = crypto.enc(json.dumps(list(held.get("read_warnings") or []) + built + registry.ahead_of_today(data)))
@@ -2086,7 +2111,7 @@ def _payee_words(db, pid):
         costs = (json.loads(body).get("costs") or []) if body else []
     except ValueError:
         return []
-    n = collections.Counter(w for c in costs if isinstance(c, dict) for w in oop.words(c.get("prov")))
+    n = collections.Counter(w for c in costs if isinstance(c, dict) for w in oop.words(c.get("prov"), oop._WORDS_IGNORED))
     return [w for w, _ in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:30]]
 
 
@@ -2399,7 +2424,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                         and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])
                         and isinstance(x[2], str)],
              "unchecked": [p for p in out.get("unchecked") or [] if p in files],
-             "check": [w for w in out.get("check") or [] if w in said]}   # (#1383) warnings the review shows open
+             "withdrawn": preview.withdrawn(db, pid, out.get("withdrawn")) if pid else None,   # (names records here: for the review, never kept)
+             "people": _people.distinct(out.get("people")),   # (whose records it says they are: for the review, never kept)
+             "check": [w for w in out.get("check") or [] if isinstance(w, str) and w in said]}   # (#1383) warnings the review shows open
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
 
@@ -2448,6 +2475,7 @@ def describe(r, stamp=None, uid=None, aside=None):
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept
         summary = {"counts": summary.get("counts"), "links_dropped": summary.get("links_dropped"),   # (#1899: the links an export left out)
                    "prepOwn": summary.get("prepOwn"), "title": summary.get("title")}   # (visit-prep 8) prepOwn: told to its uploader alone, below
+    withdrew = [summary["withdrawn"]] if summary.get("withdrawn") and r["state"] == "preview" else []   # (shown open)
     out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
             # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
             "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
@@ -2466,8 +2494,9 @@ def describe(r, stamp=None, uid=None, aside=None):
             "csv_columns": _matched(summary.get("csv_columns")),   # (#1383) columns chosen by hand for this preview
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),
             "scan": summary.get("scan"),   # (#1672) a scanned read's rows and lines not read, each with its state
-            "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],
-            "check": summary.get("check") or [],   # (#1383) those of them the review shows open
+            "warnings": (json.loads(crypto.dec(r["warnings"])) if r["warnings"] else []) + withdrew,
+            "people": summary.get("people") if r["state"] == "preview" else None,   # whose records it says they are
+            "check": (summary.get("check") or []) + withdrew,   # (#1383) those of them the review shows open
             "message": crypto.dec(r["message"]) if r["message"] else None, "import_id": r["import_id"],
             "created": r["created"], "started": r["started"], "finished": r["finished"], "aside": aside}
     if summary.get("title"):   # (submit's)
@@ -2479,7 +2508,10 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("unread", "unchecked"):   # (#1671) what was chosen and not read
         if summary.get(k):
             out[k] = summary[k]
-    for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
+    for k in ("restores", "restored", "links_dropped", "takes_back", "takes_back_meds"):   # (takes_back, takes_back_meds: the corrections and changes to medications its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
+        if summary.get(k):
+            out[k] = summary[k]
+    for k in ("corrects", "med_changes") if r["state"] == "preview" else ():   # which of them change records the profile has
         if summary.get(k):
             out[k] = summary[k]
     if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it

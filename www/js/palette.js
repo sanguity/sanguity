@@ -77,6 +77,7 @@ const SgPalette = (() => {
   /* "/" is a key on its own, so it can be turned off (WCAG 2.1.4: speech input can type it), by the switch at the
      palette's foot; this browser remembers */
   const slashOn = () => { try { return localStorage.getItem("sg-palette-slash") !== "off"; } catch (e) { return true; } };
+  const footless = matchMedia("(max-width:700px) and (pointer:coarse)");   // a phone: no foot (app.css), so no "/" it couldn't turn off
   /* the keys that open it, in the Search button's tip and said with its name */
   const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform || "");
   function keys() {
@@ -130,6 +131,9 @@ const SgPalette = (() => {
      them (a visit's Vitals aside). And what the records page adds to the records (#470), with the ids and words it
      gives them there: the watch's workouts (store.js storeWatch) and ECGs (ecg.js ecgLoad), the journal's entries
      (journal.js journalLoad, but where on the body) and cycle tracking's (cycle.js cycleLoad) */
+  /* what people wrote in a document's Details, as Documents' own search finds it: its From, its note, its tags' names
+     (only here: the Timeline's search stays as it is) */
+  const paperWords = (doc, tags) => doc ? [doc.from, doc.note, ...(doc.tags || []).map(t => (tags || []).find(x => x.id === t)?.name)].filter(x => typeof x === "string").join(" ").toLowerCase() : "";
   function fromData(d, w, c, s) {
     const nick = s && s.labNicknames && typeof s.labNicknames === "object" ? s.labNicknames : {}, by = new Map(), ts = new Map(), title = new Map(), lab = [];
     for (const x of d.labs || []) if (x && x.name && (x.pts || []).length) {
@@ -145,7 +149,7 @@ const SgPalette = (() => {
     const own = labDraws(draws, lab, p => zParse(p[0]), isoDay);
     const labDay = e => { const names = [...new Set(own.get(e.id).map(([x]) => x.name))]; return [...(d.details?.[e.id]?.ids || []).map(i => title.get(i)), ...names, ...names.map(n => labNameShown(n, nick, d.labNames)),
       ...wordsOnly(d.labs, listed(e).map(i => ts.get(i)))]; };   // (#1436: a result in words only, util-app.js wordsOnly)
-    const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, _q: words.filter(Boolean).join(" ").toLowerCase()});
+    const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, paper: paperWords(e.doc, d.docTags), _q: words.filter(Boolean).join(" ").toLowerCase()});
     const events = (d.events || []).map(e => ev(e, [e.title, e.sub, KIND_LABEL[e.k], KIND_WORDS[e.k], keyDocWords(e), ...(e.k === "lab" ? labDay(e) : [])], ts.get(e.id)));   // (a key document's kind, #1135)
     const wids = new Set();
     for (const x of w?.exercise || []) { const t = x.name.replace(/_/g, " "); events.push(ev({id: watchId(x, "exercise", wids), k: "exercise", t: x.start, title: t}, [t, "workout exercise"])); }
@@ -182,11 +186,11 @@ const SgPalette = (() => {
      person's own */
   const healthOf = d => {
     const out = new Map(), add = x => { const k = norm(x.title + "\n" + x.ctx); if (!out.has(k)) out.set(k, x); };
-    const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered in error$/i.test(p.status || ""));
+    const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered[ -]in[ -]error$/i.test(p.status || ""));
     const said = (what, p) => what + (p.status && !/^active$/i.test(p.status) ? " · " + p.status : "");
     for (const p of xs) if (p.type === "Allergy")
       add({ended: /^(resolved|inactive|refuted)$/i.test(p.status || ""), kind: "row", v: ["Allergies", p.substance || p.name.replace(/^Allergy: /, "")], title: p.substance || p.name.replace(/^Allergy: /, ""), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
-    for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name, p.status], title: p.name, ctx: said("Problem", p), words: "problem list condition diagnosis"});
+    for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name, p.status], title: p.name, ctx: said("Condition", p), words: "problem list problems condition diagnosis"});
     const rel = new Map();
     for (const f of Array.isArray(d?.familyHistory) ? d.familyHistory : []) if (f && f.relation) {
       const k = [f.relation, f.name].map(v => String(v || "").trim().toLowerCase()).join("|");
@@ -199,7 +203,9 @@ const SgPalette = (() => {
   const health = () => onRecords ? (recs() && drawn() ? healthOf(DATA) : []) : REC?.health || [];
   /* the medications, each current or not as the Medications tab has it (meds.js mrCurrent); the current ones' names are
      Log a dose's words */
-  const medsOf = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.name && m.key).map(m => ({key: m.key, name: m.name, current: !!m.spans?.at?.(-1)?.open}));
+  const today = () => typeof zToday === "function" ? zToday() : new Date().toLocaleDateString("en-CA");
+  const runs = s => !!s && (!!s.open || (s.until ? s.until > today() : !!s.still));   // (meds.js medRuns: not on every page)
+  const medsOf = ms => (Array.isArray(ms) ? ms : []).filter(m => m && m.name && m.key).map(m => ({key: m.key, name: m.name, current: Array.isArray(m.spans) && m.spans.some(runs)}));
   const meds = () => onRecords ? (recs() ? medsOf(DATA.medications) : []) : REC?.meds || [];
   const medNames = () => meds().filter(m => m.current).map(m => m.name).join(" ");
 
@@ -245,7 +251,7 @@ const SgPalette = (() => {
   /* what else the actions are known by (#403): Add's ways in, as their Sources groups (groups.js), the rest here, and
      Log a dose by the names of the profile's current medications; and whether one opens another page, which needs
      the server (New share link: Sharing) */
-  const ADD_WORDS = {doseLink: "medication meds medicine pill tablet dose took taken", journalBtn: "note diary symptom feeling",
+  const ADD_WORDS = {doseLink: "medication meds medicine pill tablet dose took taken", journalBtn: "note diary symptom how i feel feeling",
     medAddLink: "medication meds medicine pill tablet new own prescription",
     "home-reading": "blood pressure weight glucose temperature"};
   function known(xs) {
@@ -258,7 +264,7 @@ const SgPalette = (() => {
         words: [x.words, ADD_WORDS[m.id] || ADD_WORDS[hash], g && g.words, m.id === "doseLink" && medNames()].filter(Boolean).join(" ")};
     });
   }
-  const TAB_WORDS = {overview: "home dashboard summary tiles", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart mass index workouts", timeline: "events history",
+  const TAB_WORDS = {overview: "home dashboard summary tiles next upcoming appointment appointments", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart mass index workouts", timeline: "events history",
     documents: "papers letters scans files reports pdf download text found",
     words: "glossary dictionary meanings explain terms definitions units panels",
     labs: "tests results charts blood work", costs: "money bills claims payments insurance", medications: "meds medicine prescriptions pills doses taking reminders"};
@@ -268,13 +274,13 @@ const SgPalette = (() => {
     ["labs", "chart", "-chart", "Chart", "charts graph lines over time values table"],
     ["labs", "heatmap", "-heatmap", "Heatmap", "grid colors colours every result table"],
     ["labs", "compare", "-compare", "Compare", "side by side within ranges milestone before after"],
-    ["timeline", "journal", "-journal", "Journal", "notes diary entries photos symptoms"],
+    ["timeline", "journal", "-journal", "Journal", "notes diary entries photos symptoms how i feel"],
     // Costs' three views (#1163): Summary its first, the tab itself
     ["costs", "claims", "-claims", "Claims", "insurance claims billed denied by month year type of care providers prescriptions"],
     ["costs", "paid", "-paid", "Payments and bills", "what you paid out of pocket spent spending payments total hsa fsa premiums"],
     // (#1127, #1128, #1136) cards of Costs' views, opened with focus on their heading (costs.js costJump)
     ["costs", "summary", "", "Plan years", "deductible oop maximum max plan year limits family met", "plan"],
-    ["costs", "paid", "-paid", "Bills", "add a bill bills provider statement owe billed due", "bill"],
+    ["costs", "paid", "-paid", "Bills", "add a bill bills provider statement what i owe billed due", "bill"],
     ["costs", "paid", "-paid", "Tax-year report", "tax report taxes year deduction itemized receipts zip csv pdf hsa", "tax"]];
   const FIRST_VIEW = {labs: "home", timeline: "timeline", costs: "summary"};   // (Labs where it opens, here as from another page: #1026)
   function tabs(all) {
@@ -451,11 +457,13 @@ const SgPalette = (() => {
       // names it, as the drawer it opens does
       // (#1129) and those whose documents' text has it (util-app.js docsFound), after those found by their own words
       const lq = typed.trim().toLowerCase(), inText = off ? null : textHits(lq), kind = k => KIND_LABEL[k];
-      const hit = E.filter(e => !e.hidden && (e._q.includes(lq) || inText?.has(e.id)));
-      const found = ranked(hit.map(e => { const title = e.k === "labitem" ? panelName(e.title) : e.title, own = e._q.includes(lq);
+      // (and those whose document's From, note or tags have it, not counted among the Timeline's: its search has none of them)
+      const paper = e => (e.paper ?? paperWords(e.doc, onRecords && DATA.docTags)).includes(lq), byText = e => e._q.includes(lq) || !!inText?.has(e.id);
+      const all = E.filter(e => !e.hidden && (byText(e) || paper(e))), hit = all.filter(byText);
+      const found = ranked(all.map(e => { const title = e.k === "labitem" ? panelName(e.title) : e.title, own = e._q.includes(lq);
         return {icon: kindIcon(e.k), title, ts: e.ts || 0, s: own ? score(title, e._q, words) : 3.5,
-          ctx: [!own && "Found in its text", kind(e.k), isFinite(e.ts) && fmtD(e.ts)].filter(Boolean).join(" · "), go: () => openEv(e.id)}; }), words, 6, (a, b) => b.ts - a.ts);
-      if (hit.length > found.length) found.push([found.length ? found.at(-1)[0] : 3, {icon: "arrow-right", title: `Search the Timeline for “${typed.trim()}”`,
+          ctx: [!own && (paper(e) ? "Found in its details" : "Found in its text"), kind(e.k), isFinite(e.ts) && fmtD(e.ts)].filter(Boolean).join(" · "), go: () => openEv(e.id)}; }), words, 6, (a, b) => b.ts - a.ts);
+      if (hit.length && all.length > found.length) found.push([found.length ? found.at(-1)[0] : 3, {icon: "arrow-right", title: `Search the Timeline for “${typed.trim()}”`,
         ctx: tlCount(lq, hit), go: () => timeline(typed.trim())}]);
       groups.push(["Events", found]);
     }
@@ -575,7 +583,7 @@ const SgPalette = (() => {
     if (ev.defaultPrevented || ev.isComposing || ev.altKey) return;
     const k = (ev.key || "").toLowerCase();
     if (k === "k" && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey) { ev.preventDefault(); open(); }
-    else if (ev.key === "/" && slashOn() && !ev.ctrlKey && !ev.metaKey && !typing(ev.target)) { ev.preventDefault(); open(); }
+    else if (ev.key === "/" && slashOn() && !footless.matches && !ev.ctrlKey && !ev.metaKey && !typing(ev.target)) { ev.preventDefault(); open(); }
   });
 
   /* ---- going there */

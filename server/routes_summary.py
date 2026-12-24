@@ -11,7 +11,9 @@
   POST /api/profiles/{pid}/summary/lab-day       {day, charts, more, span}: a PDF of one day's lab results (#1258,
                                                  labday.py), made from the lab day's drawer: day YYYY-MM-DD, charts
                                                  the day's labs ticked for a history chart, more other labs to chart
-                                                 too, span "6m", "1y", "2y" (the default), "5y" or "all"
+                                                 too, span "6m", "1y", "2y" (the default), "5y" or "all"; with check,
+                                                 no PDF and nothing logged: the lines its fonts can't show, as the
+                                                 preview gives them (pdfChanged, pdfLines, pdfMore)
 
 Everyone a profile is shared with may make one, viewers included: it's the records they can already read, put on
 paper, and the visit prep's questions and notes as they see them (visitprep.print_rows: shared ones and their own
@@ -51,6 +53,7 @@ class LabDay(BaseModel):
     charts: List[str] = Field(default_factory=list, max_length=labday.MAX_CHARTS)
     more: List[str] = Field(default_factory=list, max_length=labday.MAX_MORE)
     span: str = Field(labday.DEFAULT_SPAN, max_length=4)
+    check: bool = False
 
 
 def _name(db, pid):
@@ -118,6 +121,8 @@ def lab_day_pdf(pid: int, body: LabDay, request: Request, s=Depends(user), db=De
         out = labday.build(db, pid, s["id"], name, body.model_dump())
     except labday.LabDayError as e:
         raise HTTPException(400, str(e)) from None
+    if body.check:
+        return labday.unprintable(out)
     pdf = labday.render(out)
     if not config.DEMO:   # (#1176) nothing is logged in the demo
         with dbm.transaction(db):

@@ -21,7 +21,7 @@ function applyTabs(cfg) { ({order: TAB_ORDER, hidden: TAB_HIDDEN} = SgNav.layout
    view], or null; setView: a view, by its name, on the tab it belongs to */
 const HASH_TABS = {...TAB_ALIAS, labs: ["labs", "home"], "labs-chart": ["labs", "chart"], "labs-heatmap": ["labs", "heatmap"], "labs-compare": ["labs", "compare"], "labs-latest": ["labs", "latest"], timeline: ["timeline", "timeline"], "timeline-journal": ["timeline", "journal"],
   costs: ["costs", "summary"], "costs-claims": ["costs", "claims"], "costs-paid": ["costs", "paid"]};   // (#1163: Summary first)
-const tabOfHash = () => { const h = decodeURIComponent(location.hash.slice(1)).toLowerCase().replace(/\?.*/s, ""); return HASH_TABS[h] || (TABS.includes(h) ? [h] : null); };
+const tabOfHash = () => { const h = hashName().toLowerCase().replace(/\?.*/s, ""); return HASH_TABS[h] || (TABS.includes(h) ? [h] : null); };
 const tabHash = () => "#" + state.tab + (state.tab === "labs" ? "-" + state.labsView : state.tab === "timeline" && state.tlView === "journal" ? "-journal"
   : state.tab === "costs" && costState.view !== "summary" ? "-" + costState.view : "");
 function setView(v) {
@@ -70,6 +70,7 @@ function switchTab(t, view, push) {
   const over = changed && drawer.classList.contains("open") && drawerOnEntry();
   if (changed && drawer.classList.contains("open")) { drawerKeepEntry = over; closeDrawer({force: true}); drawerKeepEntry = false; }   // force: asked above (drawerGuard)
   if (changed) closeRename(false);   // (rename.js: kept over a click elsewhere, #772, not over another tab)
+  periodLeave(t);   // (a period for one tab's visit alone, core.js periodVisit)
   hideTip(); state.tab = t;
   for (const k of TABS) { $("#tab-" + k).setAttribute("aria-current", t === k ? "page" : "false"); $("#view-" + k).hidden = t !== k; }   // the top bar's link (nav.js, #264)
   SgNav.fit();   // kept in sight: out from under More if it was there (#265)
@@ -83,12 +84,12 @@ function switchTab(t, view, push) {
 }
 /* the records bar: its period, on every tab and view with time that follows it (#171); each tab's own filters are in
    the tab (the Timeline's kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192).
-   Not on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
+   Not on a profile with nothing a period could leave out (periodless), nor on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
    called as a tab is switched to and as Costs draws a view. Shown again, its Since buttons are fitted to the row,
    which they can't be while it's hidden (core.js presetsFit) */
 function periodBar() {
   const f = $(".filters"), t = state.tab, was = f.style.display === "none";
-  const off = t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
+  const off = periodless() || t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
   f.style.display = off ? "none" : "";
   if (was && !off && booted) presetsFit();
 }
@@ -190,7 +191,7 @@ function logDoseGo() {
   card.scrollIntoView({block: "start"});
   first.focus({preventScroll: true});
 }
-const doseOffer = () => $("#doseLink").toggleAttribute("data-none", !DATA || !MEDS.some(mrStarted));   // nav.js hides it then (#401); not for one that starts after today (#1359)
+const doseOffer = () => $("#doseLink").toggleAttribute("data-none", !DATA || !MEDS.some(mrOnToday));   // nav.js hides it then (#401); not for one that starts after today (#1359)
 $("#optMarks").onchange = e => { state.marks = e.target.checked; renderCharts(); save(); };
 $("#optSmooth").onchange = e => { state.smooth = e.target.checked; renderCharts(); save(); };
 /* the page header's headline slot (#1270, index.html #tabHd): a tab's renderer gives its headline sentence and the lead
@@ -230,6 +231,7 @@ const TAB_SHOWS = {overview: ["events", "labs", "medications"], health: ["events
   timeline: ["events", "medications", "journal"], documents: ["events"], words: ["labs"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
 storeOn(STORE_PARTS, parts => {
   if (parts.has("medications")) doseOffer();
+  if (booted) periodBar();   // the first record, or none left
   if (booted && TAB_SHOWS[state.tab].some(p => parts.has(p))) keepFocus(renderAll);
 });
 /* no records to show (an empty profile, none shared, or an error): a message instead of the tabs, and none of the
@@ -239,6 +241,7 @@ storeOn(STORE_PARTS, parts => {
    title with it */
 let mainKids = null;   // the tabs' sections, kept for an empty profile's first records (recordsFirst)
 function emptyCard(head, ...kids) {
+  loaded();
   $(".tabs").hidden = true; $(".filters").hidden = true;
   const one = kids.length === 1 && kids[0].nodeType ? kids[0] : el("div", {class: "card"}, ...kids);
   one.classList.add("empty");
@@ -269,11 +272,9 @@ function recordsFirst(data) {
 let againLast = Promise.resolve();
 function recordsAgain(data) {
   return againLast = againLast.catch(() => {}).then(async () => {
-    try {
-      const w = await api(`profiles/${PROFILE.id}/watch`);
-      if (w.status === 200) WATCH = await w.json(); else if (w.status === 204) WATCH = null;
-    } catch (e) {}
+    await watchLoad();
     await cycleLoad();
+    missedSay();
     storeRecords(data);
   });
 }
@@ -284,6 +285,8 @@ const noRecords = () => ({imports: {}, events: [], details: {}, labs: [], costs:
 /* the profile shown has nothing at all yet (noRecords, or none of it left): its first record is shown where it is */
 const recordless = () => !DATA || !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length
   && !(DATA.journal || []).length && !MEDS.length && !WATCH;
+/* nothing a period could leave out: not even what comes with no import, bills, payments, cycle records or doses */
+const periodless = () => recordless() && !((DATA?.oop || {}).bills || []).length && !((DATA?.outOfPocket || {}).payments || []).length && !CYCLE.length && !DOSES.length;
 /* an import of the profile shown undone (a toast's Undo, import-jobs.js told, #508): its records read again and drawn
    in place (recordsAgain: its watch data and cycle records too, #522), none left drawn as a profile with no records
    (noRecords), as a reload would show it; focus, where the import's card isn't shown (the upload dialog closed), on
@@ -324,20 +327,53 @@ async function syncWarning(pid) {
     el("span", {text: `Records from ${w[0].source} may be out of date: ${w[0].text.replace(/^[^:]*: /, "")}${more}`}), link);
   box.hidden = false;
 }
-/* this profile's settings (changed on the Settings page); if they can't be loaded the defaults are used */
+/* this profile's settings (changed on the Settings page) -> whether they could be loaded; if not, those in use stay */
 async function settingsLoad() {
   try {
     const s = await api(`profiles/${PROFILE.id}/settings`);
-    if (s.ok) applySettings(await s.json());
-  } catch (e) { console.warn("settings ignored:", e.message); }
+    if (!s.ok) throw new Error(s.status);
+    applySettings(await s.json());
+    return true;
+  } catch (e) { console.warn("settings not loaded:", e.message); return false; }
 }
+/* the watch data, optional: a phone's, watch's or scale's (204: none now, #526); not loaded is said, never as none.
+   Offline, the kept copy's answer is all there is */
+async function watchLoad() {
+  let ok = false;
+  try {
+    const w = await api(`profiles/${PROFILE.id}/watch`);
+    if (w.status === 200) WATCH = await w.json(); else if (w.status === 204) WATCH = null;
+    ok = w.ok;
+  } catch (e) {}
+  missed("watch", !ok && !OFFLINE.on);
+}
+/* parts of this page that couldn't be loaded, each said in one line at the top with a Try again, so what's missing
+   isn't taken for what the records say. In here while it's missing: a key of MISSED_SAYS */
+const MISSED = new Set();
+const MISSED_SAYS = {settings: "Your settings couldn't be loaded, so your own ranges, milestones, names and units aren't used.",
+  watch: "The watch data couldn't be loaded, so readings from a phone, watch or scale are missing here.",
+  cycle: "Cycle tracking, where it's on, couldn't be loaded."};
+const missed = (part, is) => { if (is) MISSED.add(part); else MISSED.delete(part); };
+function missedSay() {
+  let p = document.getElementById("missedSay");
+  if (!MISSED.size) { p?.remove(); return; }
+  if (!p) $("#syncWarn").after(p = el("p", {class: "sync-warn", id: "missedSay", role: "status"}));
+  p.replaceChildren(...present(Object.keys(MISSED_SAYS).filter(k => MISSED.has(k)).map(k => MISSED_SAYS[k]).join(" ") + " ",
+    OFFLINE.on ? null : el("button", {class: "btn small", type: "button", text: "Try again", onclick: () => location.reload()})));
+}
+/* while the records are on their way, a line saying so (not for a load quicker than 400 ms); loaded(): it goes */
+const loaded = (() => {
+  let line = null;
+  const t = setTimeout(() => { line = el("p", {class: "hint tab-wait", role: "status", text: "Loading your records…"}); document.querySelector("main").prepend(line); }, 400);
+  return () => { clearTimeout(t); line?.remove(); };
+})();
 (async function boot() {
   const dates = datesReady();   // this person's time zone and date format (dates.js), read alongside the rest
   let data;
   try {
     const m = await api("me");
     if (m.status === 401) { const s = await api("setup").then(r => r.json()).catch(() => ({})); location.replace(s.needed ? "setup.html" : "login.html"); return; }
-    if (!m.ok) throw new Error(m.status + " " + m.statusText);
+    if (!m.ok) throw new Error(noAnswer(m));
     ME = await m.json();
     if (ME.user.must_change_pw) { location.replace("settings.html#password"); return; }
     if (ME.user.needs_two_factor) { location.replace("settings.html#twofa"); return; }
@@ -358,14 +394,14 @@ async function settingsLoad() {
     // the top bar's picker (nav.js, #170): the profile the address names, else this browser's last, else the first
     const pid = SgNav.profiles(ME.profiles);
     PROFILE = ME.profiles.find(p => p.id === pid);
-    if (!PROFILE) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); return; }   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
+    if (!PROFILE) { loaded(); if (typeof sgEarlyEnd === "function") sgEarlyEnd(); return; }   // (app test a3) the address names a profile that isn't yours: nav.js says so, and none is opened
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off
     explainLoad();   // a lab's explanation and its page (explain.js, #163, #1520), alongside the records
     const r = await api(`profiles/${PROFILE.id}/data`);
     if (r.status === 401) { location.replace("login.html"); return; }
-    if (r.status >= 500) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || r.status + " " + r.statusText); }
+    if (r.status >= 500) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || noAnswer(r)); }
     if (r.status === 204) {   // no records yet (#199): the getting-started guide, opened by itself the first time
       if (PROFILE.role === "owner" && !PROFILE.demo && ME.profiles.filter(p => !p.demo).length === 1) {   // your own profile, and your only one (the demo beside it doesn't count, #1101)
         const u = await api("settings/user").then(x => x.ok ? x.json() : {}).catch(() => ({}));
@@ -373,11 +409,12 @@ async function settingsLoad() {
       }
       data = noRecords();   // its tabs, each empty (noRecords)
     } else {
-      if (!r.ok) throw new Error(r.status + " " + r.statusText);
+      if (!r.ok) throw new Error(noAnswer(r));
       data = await r.json();
     }
-    await settingsLoad();
-  } catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard("Records", "Couldn't load the records: " + e.message); return; }
+    // asked once more; still not loaded, the defaults are used, said so, and nothing is called in range or saved over (RANGES_LOST)
+    if (!await settingsLoad() && !await settingsLoad()) { RANGES_LOST = true; MISSED.add("settings"); }
+  } catch (e) { if (typeof sgEarlyEnd === "function") sgEarlyEnd(); emptyCard("Records", e.message === noServer() ? noServer() : "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
   try { performance.mark("sanguity:ready"); } catch (e) {}   // the records page is ready: what docs/performance.md times (#201)
   if (typeof sgEarlyEnd === "function") sgEarlyEnd();   // (#1321, cold load 3b) early.js's answers nobody took, let go
@@ -396,15 +433,15 @@ async function settingsLoad() {
 /* the records drawn: as the page loads, or an empty profile's first (recordsFirst) */
 async function recordsDraw(data) {
   applyTabs(CFG.tabs);
-  applyTheme(CFG.theme, CFG.inRange, CFG.tone, CFG.textSize);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108), the tone (#1316) and the text size (#1688)
-  const seen = ltSeenLoad();   // what's new to this account on Latest (core.js, #1259), alongside the rest
-  const news = newsLoad();   // what others' imports brought since this account's Done (news.js, #1670), alongside the rest
+  if (!RANGES_LOST) applyTheme(CFG.theme, CFG.inRange, CFG.tone, CFG.textSize);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108), the tone (#1316) and the text size (#1688)
+  // these three are waited for 2 s at most: the page is drawn without one still on its way, and again in place once it's in
+  const enough = new Promise(r => setTimeout(r, 2000));
+  const soon = got => { let late = false; got.then(() => { if (late && booted) keepFocus(renderAll); }); return Promise.race([got, enough.then(() => { late = true; })]); };
+  const explained = soon(explainLoad());   // the labs' explanations, so the ?s are there at the first draw (#163, #1520)
+  const seen = soon(ltSeenLoad());   // what's new to this account on Latest (core.js, #1259), alongside the rest
+  const news = soon(newsLoad());   // what others' imports brought since this account's Done (news.js, #1670), alongside the rest
   const workouts = hAsk(data);   // the visits the workout rules count (health-data.js, #1468), so Body is drawn once, with them
-  // optional: watch data from the Health Connect receiver
-  try {
-    const w = await api(`profiles/${PROFILE.id}/watch`);
-    if (w.status === 200) WATCH = await w.json(); else if (w.status === 204) WATCH = null;   // (none now: #526)
-  } catch (e) {}
+  await watchLoad();
   await datesReady();   // before any time is read: one without an offset is this person's wall-clock time
   storeRecords(data);   // the records, the watch's joined to them, ready to draw (store.js, #271)
   if (RANGES_USED) for (const n of document.querySelectorAll(".range-note")) n.textContent += RANGE_NOTE_SETTINGS;
@@ -440,8 +477,10 @@ async function recordsDraw(data) {
   const drug = medCostsArrive(arrived?.[0] === "costs");   // (a drug's claims opened in a new tab, #452, #1524)
   if (!state.sel.size) state.sel = startLabs();   // the default saved view, else trends.defaultLabs (trends.js)
   if (state.preset !== "custom" || !(state.to > state.from)) setPeriod(state.preset);
-  await explainLoad();   // before the first draw, so the ?s are there (#163, #1520)
+  await explained;
   await tabFiles(shownTabs().includes(state.tab) ? state.tab : shownTabs()[0]).catch(() => {});   // (#1321) a deep link's tab drawn at ready, with its scripts
+  loaded();
+  missedSay();
   switchTab(state.tab);
   if (drug) medCostsShow();   // the drug's claims in sight, focus in their search, as a click on the link (#456)
   booted = true;

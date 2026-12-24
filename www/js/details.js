@@ -24,7 +24,7 @@ async function loadDetails(ids) {
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.details) got = j;
       else why = typeof j.detail === "string" ? j.detail : `The server answered ${r.status}.`;
-    } catch (err) { why = "Couldn't reach the server: " + err.message; }
+    } catch (err) { why = noServer(); }
     if (!got) { for (const id of part) DETAILS_MISSED.set(id, `Its details couldn't be loaded. ${why}`); continue; }
     const notKept = new Set(got.missing || []), fresh = {};   // missing: offline, not opened on this device before
     for (const id of part) {

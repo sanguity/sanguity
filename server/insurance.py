@@ -510,14 +510,14 @@ def from_records(data, plans, years):
                                                             "payers": [ins] if ins else []})
         s["claims"] += 1
         s["last"] = max(s["last"], str(c.get("d") or "")[:10])
-        s["kinds"].add(c.get("kind"))
+        s["kinds"].add(c.get("kind") if isinstance(c.get("kind"), str) else None)
         for k in ("group", "rxbin", "rxpcn", "rxgroup"):
             if (v := _plain(cov.get(k), ID_MAX)):
                 s.setdefault(k, v)
         for k in ("start", "end"):
             if _DAY.match(v := _plain(cov.get(k), 10)):
                 s.setdefault(k, v)
-        if cov.get("relationship") in _RELATION:
+        if isinstance(cov.get("relationship"), str) and cov["relationship"] in _RELATION:
             s.setdefault("relation", _RELATION[cov["relationship"]])
     members = {p["member"].lower() for p in plans if p["member"]}
     named = {p["name"].lower() for p in plans} | {x.lower() for p in plans for x in p.get("payers") or []}

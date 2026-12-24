@@ -216,6 +216,21 @@ class TemperatureAndOxygen(Base):
         for k in ("body_temp", "body_temp_max"):
             self.assertEqual(pts(s, k), pts(want, k), k)
 
+    def test_a_temperature_no_number_holds_never_stops_the_summary(self):
+        """One past the largest number once it's in °C is left out, and so is one an earlier version kept: the summary is
+        written with the rest."""
+        p = hae_temp_spo2()
+        temps = next(m for m in p["data"]["metrics"] if m["name"] == "body_temperature")["data"]
+        want = len(temps)
+        temps.append({"date": f"2024-03-10 09:00:00 {OFF}", "qty": 1e308, "source": THERMO})
+        self.ingest(p)
+        self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM hae_vitals WHERE kind='temp'").fetchone()[0], want)
+        self.store.db.execute("INSERT INTO hae_vitals VALUES('temp', 'x', 1710000000, '2024-03-09', 9e999, NULL, NULL)")
+        self.store.db.execute("INSERT INTO hae_vitals VALUES('bp', 'x', 1710000000, '2024-03-09', 9e999, 80, NULL)")
+        s = self.store.summary()
+        json.dumps(s, allow_nan=False)
+        self.assertEqual((len(s["temp_readings"]), s.get("bp_readings") or []), (want, []))
+
     def test_a_unit_it_cant_read_is_left_out(self):
         self.ingest(hae_temp_spo2("kelvin"))
         s = self.store.summary()
@@ -225,6 +240,23 @@ class TemperatureAndOxygen(Base):
 
 
 OTHER = "some_other_sender"   # (#1943) another sender of the Life Dashboard Protocol (#1701, R4), with a source of its own
+
+
+class UnknownTimeZone(Base):
+    def test_its_readings_are_kept_in_the_last_zone_known(self):
+        """A phone may name a zone newer than this receiver's time zone data: its upload was answered "ok" and never shown."""
+        from unittest import mock
+        said = []
+        with mock.patch.object(rx, "log", lambda *a: said.append(" ".join(map(str, a)))):
+            for seq, (name, day) in enumerate((("America/Nowhere", "2024-03-10"), (TZ, "2024-03-09"), ("America/Nowhere", "2024-03-09"),
+                                               ("../../etc/passwd", "2024-03-09"), ("America", "2024-03-09"), (["UTC"], "2024-03-09")), 1):
+                got = self.ingest({"source": "health_connect", "timezone": name, "sequence": seq, "timestamp": "2024-03-11T13:00:00Z",
+                                   "weight": [{"uuid": f"w{seq}", "time": "2024-03-10T03:00:00Z", "kilograms": 70 + seq}]})
+                self.assertEqual(got, "1 records", name)
+                self.assertEqual(self.store.db.execute("SELECT day FROM samples WHERE uuid=?", (f"w{seq}",)).fetchone()[0], day, name)
+        self.assertEqual((len(said), self.store.summary()["tz"]), (5, TZ))
+        self.assertIn("isn't one this receiver knows", said[0])
+        self.assertNotIn("Nowhere", " ".join(said))
 
 
 class AnotherSender(Base):

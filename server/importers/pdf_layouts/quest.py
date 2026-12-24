@@ -13,7 +13,7 @@ marks a calculated value and is dropped from the unit.
 """
 import re
 
-from . import is_value, range_and_unit
+from . import is_field_value, is_value, range_and_unit
 
 NAME = "quest"
 LABEL = "Quest Diagnostics"
@@ -27,6 +27,7 @@ IGNORE = [re.compile(r"^\s*Page \d+ of \d+\s*$", re.I),
 PANEL = re.compile(r"[A-Z0-9][A-Za-z0-9 ,/()&+.%-]*")       # a panel name as Quest prints it
 COLLECTED = re.compile(r"Collected:\s*(?P<date>\d{2}/\d{2}/\d{4})(?:\s*/\s*(?P<time>\d{1,2}:\d{2})"
                        r"(?:\s*(?P<ampm>[AP]M)\b)?(?:\s*(?P<tz>[ECMP][SD]T)\b)?)?", re.ASCII)
+REPORTED = re.compile(r"Reported:\s*(?P<date>\d{2}/\d{2}/\d{4})(?:\s*/\s*(?P<time>\d{1,2}:\d{2})(?:\s*(?P<ampm>[AP]M)\b)?)?", re.ASCII)
 PROVIDER = re.compile(r"Ordering Physician:\s*(\S.*?)(?:\s{2,}|$)")
 SPECIMEN = re.compile(r"Specimen:\s*([A-Z0-9-]{4,})")
 
@@ -46,7 +47,7 @@ def row(cells):
         return None
     name, mid = cells[0], cells[1:-1]
     m = _VALUE_FLAG.fullmatch(mid[0])
-    if not m or not is_value(m["value"]):
+    if not m:
         return None
     rng = unit = ""
     if len(mid) == 2:
@@ -54,5 +55,7 @@ def row(cells):
         if ru is None:
             return None
         rng, unit = ru
+    if not is_value(m["value"]) and not is_field_value(m["value"], unit):
+        return None
     unit = re.sub(r"(?<!\s)\s*+\(calc\)$", "", unit, flags=re.I)
     return {"name": name, "value": m["value"], "flag": m["flag"] or "", "unit": unit, "range": rng}

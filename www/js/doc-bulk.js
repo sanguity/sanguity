@@ -7,7 +7,7 @@
    the checkboxes, so only they get the bar; viewers, and a demo session (its visitor is a viewer), never see it.
    Choosing: a click or Space toggles a row's box; Shift+click sets every box from the last one toggled to this one as
    this one is now; Shift+ArrowDown or Shift+ArrowUp on a box chooses it and the next (or previous) row's, focus moving
-   there.
+   there. Select all shown, beside the count, chooses every row in the list (docPickShown).
 
    The bar (#docBulk, a toolbar over the list, drawn while anything is chosen): "{n} selected" (a polite live region),
    then Add tag and Remove tag (menus of the profile's tags, each its chip; Remove lists only those a chosen document
@@ -56,7 +56,7 @@ function docBulkBuild() {
     el("label", {}, el("span", {text: "From"}), fromIn), fromList, fromSave,
     el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => docBulkFromClose(true)}));
   fromSave.onclick = async () => {
-    // (empty takes From off) none of them has one: nothing to do; some have: asked first, as it can't be undone
+    // (empty takes From off) none of them has one: nothing to do; some have: asked first
     if (!fromIn.value.trim()) {
       const had = docRows().filter(r => docSel.has(r.doc) && r.from).length;
       if (!had) { docBulkFromClose(true); return; }
@@ -131,7 +131,7 @@ async function docBulkSend(change, said = n => `Changed ${docCount(n)}.`) {
   try {
     r = await api(`profiles/${pid}/documents/bulk`, {method: "POST", body: JSON.stringify({docs, ...change})});
     j = await r.json().catch(() => ({}));
-  } catch (err) { sayIn(u.msg, "Couldn't reach the server: " + err.message, true); return false; }
+  } catch (err) { sayIn(u.msg, noServer(u.msg), true); return false; }
   finally { docBulkBusy = false; u.bar.removeAttribute("aria-busy"); }
   if (r.status === 401) { sayIn(u.msg, signedOutSaid("try again."), true); return false; }
   if (!r.ok) { sayIn(u.msg, typeof j.detail === "string" ? j.detail : `Couldn't change them (${r.status}).`, true); return false; }
@@ -140,7 +140,7 @@ async function docBulkSend(change, said = n => `Changed ${docCount(n)}.`) {
   sayIn(u.msg, "");
   storeRecords(j.records);   // (as Details' save: the records in place; the list asked again, the selection kept)
   const n = Number.isInteger(j.changed) ? j.changed : docs.length, gone = Array.isArray(j.missing) ? j.missing.length : 0;
-  toast(said(n) + (gone ? ` ${docCount(gone)} chosen ${gone === 1 ? "is" : "are"} no longer in the records.` : ""));
+  docUndoToast(said(n) + (gone ? ` ${docCount(gone)} chosen ${gone === 1 ? "is" : "are"} no longer in the records.` : ""), j.undo, pid);
   docLoad();
   return true;
 }
@@ -171,6 +171,13 @@ function docBulkClear() {
   docSel.clear(); docBulkAnchor = null;
   for (const b of docUI.list.querySelectorAll(".doc-pick")) b.checked = false;
   docBulkDraw();   // (the bar goes; focus to the list's first box)
+}
+/* the list's Select all shown: every row in it now (not those under Show more, nor filtered away), with any chosen before */
+function docPickShown() {
+  const had = !!docSel.size;
+  for (const b of docBoxes()) docPickSet(b, true);
+  docBulkDraw();
+  if (!had) announce(`${docSel.size} selected`);   // (the bar, there already, says its own count)
 }
 /* Shift+click and Shift+arrows on the rows' boxes; the last box toggled is where Shift+click extends from */
 const docBoxes = () => docUI ? [...docUI.list.querySelectorAll(".doc-pick")] : [];

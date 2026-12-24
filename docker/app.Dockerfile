@@ -26,7 +26,10 @@ RUN --mount=type=bind,from=tesseract,source=/out,target=/tmp/tesseract \
     cp -a /tmp/tesseract/. / \
  && apk add --no-cache giflib libgomp libjpeg-turbo libpng libstdc++ libwebp libwebpmux tiff \
  && mkdir -p /usr/share/tessdata \
- && wget -q -O /usr/share/tessdata/eng.traineddata "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/${TESSDATA_FAST}/eng.traineddata" \
+ && for wait in 10 30 60 0; do \
+      wget -q -O /usr/share/tessdata/eng.traineddata "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/${TESSDATA_FAST}/eng.traineddata" && break; \
+      echo "eng.traineddata could not be downloaded; waiting ${wait} s"; sleep "$wait"; \
+    done \
  && echo "${TESSDATA_ENG_SHA256}  /usr/share/tessdata/eng.traineddata" | sha256sum -c - \
  && tesseract --list-langs
 COPY requirements.txt /app/requirements.txt
@@ -60,7 +63,7 @@ RUN apk add --no-cache nginx tzdata \
  && rm -rf /etc/nginx/http.d /var/lib/nginx/html
 COPY build.py lab-aliases.json condition-presets.json lab-test-pages.json explanations.json sources.example.json corrections.example.json settings.example.json /app/
 COPY demo/generate.py /app/demo/generate.py
-# the licences of the program and of Tesseract (README.md, License)
+# the licences of the program, Tesseract and Leptonica (README.md, License)
 COPY LICENSE LICENSE-EXCEPTION.md docker/licenses/ /app/licenses/
 COPY docker/setup.py docker/allinone.py docker/web.py docker/update.json /app/docker/
 # (#1598) the compose file this release attaches, with this version as its default image tag (release.yml's draft writes the
