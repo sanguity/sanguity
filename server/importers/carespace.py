@@ -26,7 +26,7 @@ another clinic's export can have a document of the same name. Series: "loinc:<co
 import collections, hashlib, json, posixpath, re
 
 from . import ccda
-from .common import text_results, under
+from .common import opened, text_results, under
 from .common import (JSON_MEMORY, NUMBER, canonical_lab, comparator, iso, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge, range_text,
                      json_cost, json_too_large, real, report_flag, says_a_date, says_impossible_dates, unit_split, value_number, ymd)
 
@@ -85,7 +85,7 @@ def reads(files):
 
 def _head(path, n=4096):
     try:
-        with open(path, "rb") as f:
+        with opened(path) as f:
             return f.read(n).decode("utf-8", "replace")
     except OSError:
         return ""
@@ -105,7 +105,7 @@ def detect(files):
 def _json(files, rel):
     if json_cost(files[rel]) > JSON_MEMORY:   # read whole, into objects (#1186)
         raise json_too_large(rel)
-    with open(files[rel], "rb") as f:
+    with opened(files[rel]) as f:
         raw = f.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{rel} is larger than {MAX_BYTES // 1024 ** 2} MB, too large for a portal export.")
@@ -122,7 +122,7 @@ def _json(files, rel):
 def _ccd(files, rel):
     """The CCD's root, read by ccda's loader with its refusals: a declaration, a document over 25 MB, more tags or a
     larger tree than a health summary has (#1186: read with ET.fromstring, 16 MB of "<a/>" was a tree of 400 MB)."""
-    with open(files[rel], "rb") as f:
+    with opened(files[rel]) as f:
         raw = f.read(ccda.MAX_BYTES + 1)
     return ccda.load_bytes(rel, raw)
 

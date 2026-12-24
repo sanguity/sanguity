@@ -171,14 +171,23 @@ def _picture(name, data, ext, one):
     return Checked(name, ext, clean, rotate)
 
 
+def _counted(data, **kw):
+    """ocr.pdf_count, with why the phone app's reader couldn't count (phone mode) as a Refused: none, one that was
+    stopped, or one that couldn't read the file."""
+    try:
+        return ocr.pdf_count(data, **kw)
+    except ValueError as e:
+        raise Refused(str(e), 503) from None
+
+
 def _pdf(name, data, deadline=None):
     if deadline is None:
-        got = ocr.pdf_count(data)
+        got = _counted(data)
     else:
         left = deadline - _monotonic()
         if left <= 0:
             raise _too_long()
-        got = ocr.pdf_count(data, seconds=min(60, left))
+        got = _counted(data, seconds=min(60, left))
         if got == "unreadable" and _monotonic() >= deadline:   # cut off by the Add's budget, not found damaged
             raise _too_long()
     if got == "nopypdf":

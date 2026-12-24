@@ -7,7 +7,7 @@ fictional, written for these tests: tests/fixtures/importers/apple-health/ecg is
 
   python tests/test_ecg.py
 """
-import atexit, csv, hashlib, importlib.util, io, json, math, os, random, shutil, sys, tempfile, unittest
+import atexit, csv, gzip, hashlib, importlib.util, io, json, math, os, random, shutil, sys, tempfile, unittest
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -411,6 +411,16 @@ class App(unittest.TestCase):
         self.assertIsNone(ecg.file_name("rhythm:0123456789abcdef"))
         self.assertIsNone(ecg.file_name("ecg:../../etc/passwd"))
         self.assertEqual(ecg.file_name("ecg:0123456789abcdef"), "0123456789abcdef.json.gz")
+
+    def test_a_recording_unpacks_to_so_much_and_no_more(self):
+        longest = {"key": "ecg:0123456789abcdef", "samples": [-1234.56789] * ecg.MAX_SAMPLES}
+        self.assertEqual(ecg.unpack(ecg.pack(longest)), longest, "far under it")
+        text = b'{"samples":[' + b"0," * 1000 + b"0]}"
+        self.assertEqual(len(ecg.unpack(gzip.compress(text), len(text))["samples"]), 1001)
+        with self.assertRaises(ValueError):
+            ecg.unpack(gzip.compress(text), len(text) - 1)
+        with self.assertRaises(ValueError):
+            ecg.unpack(gzip.compress(b'{"samples":[' + b"0," * (ecg.MAX_UNPACKED // 2) + b"0]}", 1))
 
 
 if __name__ == "__main__":
