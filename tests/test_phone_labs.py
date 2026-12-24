@@ -956,8 +956,8 @@ class OneLab(Same):
         self.assertEqual(inside("GET", f"{at}/nothing-so-named").json()["detail"], phone_labs.GONE)
         for path in (at, f"{at}/{key}"):
             self.assertEqual(mode.client.get(path).status_code, 404, "only the app itself is answered")
-        other = made.prof.create_profile(made.DB, "Someone else's (fictional)")
-        self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/labs").status_code, 404)
+        other = made.prof.create_profile(made.DB, "Olive (fictional)")   # no membership names it: a phone has one person, and each profile is theirs
+        self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/labs").status_code, 200)
 
     def test_the_fixed_words_are_the_pages(self):
         says = json.loads(re.search(r"^const EXPLAIN_SAYS = (\{.*\});", made.js("explain.js"), re.M).group(1))

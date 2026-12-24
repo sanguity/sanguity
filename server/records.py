@@ -898,15 +898,15 @@ def _snapshot(db):
         db.execute("COMMIT")
 
 
-def assemble(db, pid, raw=False, left=None):
+def assemble(db, pid, raw=False, left=None, marks=True):
     """The profile's records in the shape the page reads, or None when nothing was ever imported into it and it has no
     medication, follow-up or records request of its own (#1091, #1138, #1133: with one, records of no events, those listed as ever). raw: as they
     were imported, for Export everything (#589): not tidied, no correction or same-result link applied (the export
     carries those apart, to be applied again once loaded), and nothing worked out from them (medications,
     out-of-pocket, units); the journal, doses and reminders listed as ever. left: a list each value that couldn't be read,
-    and isn't there, is added to (kinds.read)."""
+    and isn't there, is added to (kinds.read). marks: False without those and the supply settings."""
     with _snapshot(db):
-        data = _assemble(db, pid, raw, left)
+        data = _assemble(db, pid, raw, left, marks=marks)
     from . import doccat
     if data is not None:
         data.pop(LAB_IDS, None)
@@ -980,7 +980,7 @@ def _panels(labs):
             s["panel"] = chosen.get(s.get("name")) or common.lab_panel(s.get("name"))
 
 
-def _assemble(db, pid, raw=False, left=None, lines=None):
+def _assemble(db, pid, raw=False, left=None, lines=None, marks=True):
     imps = db.execute("SELECT id, at, origin, format, synced, meta, name FROM imports WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not imps and (raw or not (any(r["own"] for r in medications.listing(db, pid))
                                  or any(r["own"] for r in family.listing(db, pid)) or followups.any_(db, pid)
@@ -1063,7 +1063,7 @@ def _assemble(db, pid, raw=False, left=None, lines=None):
         appeals.annotate(db, pid, out)   # (#1673) each appeal's claim found by its key, before IDENT goes
         for e in out.get("events") or []:
             e.pop(edits.IDENT, None)       # (#1190) the keys as imported, kept only for what finds events by key
-    if (entries := journal.listing(db, pid)):   # only when there are some, like edits
+    if marks and (entries := journal.listing(db, pid)):   # only when there are some, like edits
         out["journal"] = entries
     if raw:   # (#1091) the profile's own medications and changes to the records', as kept
         if (mine := medications.listing(db, pid)):
@@ -1089,13 +1089,13 @@ def _assemble(db, pid, raw=False, left=None, lines=None):
         if hidden:
             out["hiddenFamily"] = hidden
     from . import med_reminders
-    if (rem := med_reminders.listing(db, pid) if lines is None else lines):   # #162: reminders for the calendar feed, only when there are some
+    if marks and (rem := med_reminders.listing(db, pid) if lines is None else lines):   # #162: reminders for the calendar feed, only when there are some
         out["reminders"] = rem
     from . import med_log
-    if (doses := med_log.listing(db, pid)):   # #235: the medication log, only when there's something in it
+    if marks and (doses := med_log.listing(db, pid)):   # #235: the medication log, only when there's something in it
         out["doses"] = doses
     from . import med_supply
-    if (sup := med_supply.listing(db, pid)):   # (refill 3, #1667) each medication's supply settings, only when there are some
+    if marks and (sup := med_supply.listing(db, pid)):   # (refill 3, #1667) each medication's supply settings, only when there are some
         out["supply"] = sup
     if (fus := followups.listing(db, pid)):   # #1138: follow-ups from a visit, only when there are some
         out["followups"] = fus

@@ -43,7 +43,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, med_log, med_reminders, medications, phone, phone_meds, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
+               jobs, keydocs, labmap, med_reminders, medications, phone, phone_meds, phone_try, phone_undo, preview, records, settings, unitreview, units, uploads)
 from .importers import _payments, common, csv_labs
 
 ROWS = 3            # of each group
@@ -275,9 +275,8 @@ def zone_of(db, pid):
 
 
 def _owner(db, pid):
-    """The account profile pid is of ({"id", "username"}), or None."""
-    return db.execute("""SELECT u.id, u.username FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.profile_id=? AND m.role='owner'
-                         ORDER BY u.id LIMIT 1""", (pid,)).fetchone()
+    """The account profile pid is of ({"id", "username"}), or None: the one person's (phone.person)."""
+    return phone.person(db)
 
 
 def _owners(db, pid, key):
@@ -563,10 +562,12 @@ def _put_back(db, pid, name, data, dups, own, names):
             shown = json.loads(records.served(db, pid) or b"{}")   # (kept with the records)
             if whole:
                 return _found(db, pid, uid, name, data, dups, groups, names, out, shown)
+            rang = _reminding(db, pid, shown, out["until"][:10])
             with export.undone(db):
                 after = phone_try.tried(db, pid, uid, name, data, dups)
                 left = _reminding(db, pid, shown, out["until"][:10])
-            return _with_meds(out, _Meds(), shown, after, left, settings_today(db, pid))
+                again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10]))
+            return _with_meds(out, _Meds(), shown, after, left, again, settings_today(db, pid))
     except _REFUSALS as e:
         return {**out, "cant": line(str(e), 1000)}
     except phone_try.Unshown:
@@ -580,14 +581,19 @@ def _reminding(db, pid, shown, today, last=None):
     while a file is tried. shown: the records before it."""
     meds, out = {m["key"]: m for m in shown.get("medications") or []}, {}
     for i, body, remind in db.execute("SELECT id, body, remind FROM med_reminders WHERE profile_id=? AND NOT paused", (pid,)):
-        r = _open_row(body)
-        if (last is None or i <= last) and not (med_reminders.ends(r, meds.get(r.get("med")))[0] or today) < today:
+        r = phone_undo.readable(lambda body=body: _open_row(body))   # (a damaged one never reminds)
+        if r is not None and (last is None or i <= last) and not (med_reminders.ends(r, meds.get(r.get("med")))[0] or today) < today:
             out[r.get("med")] = out.get(r.get("med"), False) or bool(remind and not r.get("asneeded"))
     return out
 
 
-def _with_meds(out, meds, shown, after, left, day):
-    meds.compare(_medications(shown, day), _medications(after or shown, day), left)
+def _again(was, now):
+    """The keys whose own schedule reminds as the file is in, where one shown has the key by then: _reminding's before it and with it."""
+    return {k for k, on in now.items() if on and was.get(k)}
+
+
+def _with_meds(out, meds, shown, after, left, again, day):
+    meds.compare(_medications(shown, day), _medications(after or shown, day), left, again)
     said = meds.told()
     return {**out, "cant": TOO_MANY_MEDS} if len(said) + sum(map(len, ((out["back"] or {}).get("of") or {}).values())) > MEDS else {**out, "meds": said}
 
@@ -602,14 +608,18 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     def photo(name):   # whether it came along; nothing of it is read
         had.extend([name] if name in names else [])
 
-    with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid), until=out["until"]) as n:
+    told, rang = [], _reminding(db, pid, shown, out["until"][:10])
+    with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid), until=out["until"], told=told) as n:
         rows = {t: db.execute(f"SELECT * FROM {t} WHERE profile_id=? AND id>? ORDER BY id", (pid, last[t])).fetchall() for t in last}
         every = edits._rows(db, pid) if rows["edits"] else []
         shown_as = labmap.refiled_as(db, pid)
         bare = bare_preps(db, pid, preps)
         after = phone_try.tried(db, pid, uid, name, data, dups)
         kept_for = _reminding(db, pid, shown, out["until"][:10], last["med_reminders"])
+        again = _again(rang, _reminding(db, pid, after or shown, out["until"][:10], last["med_reminders"]))
     lines = _Lines()
+    for words in told:
+        lines.meds.add(words)
     rec.meet(shown, after or {})
     kept, of = lines.meds.kept(rec, rows, out["until"])
     _changes(lines, rec, data, rows, *([_hits(_corrected(db, pid, every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
@@ -620,7 +630,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["back"]["left"])}}
-    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for, rec.day)
+    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for, again, rec.day)
 
 
 def last_prep(db):
@@ -714,8 +724,11 @@ class _Meds:
                 self.adds.append(f"Adds to your {name}: {_doses([d for d in ds if _took(d) in some], now[:10])}")
         return n, {t: list(names) for t, names in of.items() if names}
 
-    def compare(self, was, now, left=()):
-        """What the file's own records make of the medications: was, now: _medications'; left: _reminding's."""
+    def compare(self, was, now, left=(), again=()):
+        """What the file's own records make of the medications: was, now: _medications'; left: _reminding's; again: _again's."""
+        for key, x in now.items():
+            if key in again and not x["hidden"] and was.get(key, {"hidden": True})["hidden"]:
+                self.add(f"{quoted(x['name'])} is shown again with this, and its schedule reminds again")
         for key, m in was.items():
             x, name = now.get(key), quoted(m["name"])
             told = self.told_of.get(key, {})
@@ -725,7 +738,7 @@ class _Meds:
                 if key in left and not m["hidden"]:   # (what goes with it to another name isn't left)
                     self.add(f"The schedule of {name} " + ("and its reminders stop" if left[key] else "stops"))
                 continue
-            if m["hidden"] != x["hidden"]:
+            if m["hidden"] != x["hidden"] and key not in again:
                 self.add(f"{name}, which you hid, will be listed in your medications again")
             be = "will be" if x["now"] else "won't be"
             for field, words in (("now", f"{name} {be} among the medications you take now"),
@@ -1238,6 +1251,7 @@ def _read(db, pid, jid, uid):
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if r is None:
         raise jobs.Refused("No such import.", 404)
+    r = jobs.as_held(r)
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     return r, summary, jobs.describe(r, uid=uid, aside=jobs.aside_of(db, pid, r))
 

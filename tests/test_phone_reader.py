@@ -37,6 +37,7 @@ from server import profiles as prof, reader, records, sandbox, unitreview, uploa
 
 from server.importers import _ofx, _payments, csv_labs   # noqa: E402
 from server.importers.fhir import Decimal   # noqa: E402
+from server.phone import PERSON_META   # noqa: E402
 import given, job_fakes   # noqa: E402,F401  (job_fakes: named to the readers)
 import test_handed   # noqa: E402
 
@@ -161,6 +162,8 @@ def setUpModule():
     with database() as db:
         global PERSON
         PERSON = accounts.create(db, "rosalind", pw_hash="none")[0]
+        with dbm.transaction(db):
+            dbm.meta_set(db, PERSON_META, str(PERSON))   # as a phone's first start notes whose it is
 
 
 def tearDownModule():

@@ -315,13 +315,13 @@ class Which(Case):
         with now("2026-12-11T12:00"), mock.patch.object(records, "served", side_effect=AssertionError("its records were put together")):   # weakened: never called is what is asked
             self.assertEqual(answer(), [])
 
-    def test_a_profile_that_isnt_the_persons(self):
+    def test_a_profile_whose_membership_is_lost(self):   # a phone has one person, and each profile is theirs
         pid = someone()
         line(pid, KEY, ["08:00"])
         with database() as db, dbm.transaction(db):
             db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
         with now("2026-12-11T12:00"):
-            self.assertEqual(doses(), [])
+            self.assertGreater(len(doses()), 0)
 
 
 class Logged(Case):

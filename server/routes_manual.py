@@ -59,7 +59,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, oop, person, preview,
+from . import (activity, crypto, db as dbm, doc_add, importers as registry, jobs, labmap, manual_items, oop, person, phone, preview,
                profiles as prof, records, routes_person, unitchoices, unitreview, uploads, watch_store)
 from . import clock, lab_pages   # "What is this test?" pages (#163)
 from . import explanations   # what records mean, in plain words (#1520)
@@ -330,7 +330,7 @@ def _duplicates(db, pid, data, lab, got, origin, have_watch):
         parts[n].append(i in dups["points"].get(index[name], ()))
     for (path, i), n in origin["meta"].items():
         parts[n].append(i in dups["meta"].get(path, ()))
-    watch_dup = manual_items.watch_duplicates(have_watch, origin["watch"])
+    watch_dup = manual_items.watch_duplicates(have_watch, origin["watch"], phone.zone(db))
     for n, _ in origin["watch"]:
         parts[n].append(n in watch_dup)
     found = {n: "all" if all(xs) else "some" for n, xs in parts.items() if any(xs)}
@@ -490,7 +490,7 @@ def checked(db, pid, body, attached, own=None):
     dups, dup_rows, found, copy_rows = _duplicates(db, pid, data, lab, got, origin, have_watch)
     seen = (dups, dict(found))   # asked again under the write lock before saving (#592)
     found.update(found_heights)
-    for n, notes in manual_items.watch_replaces(have_watch, origin["watch"]).items():   # typed again, other values (#224);
+    for n, notes in manual_items.watch_replaces(have_watch, origin["watch"], phone.zone(db)).items():   # typed again, other values (#224);
         next(r for r in recs if r["n"] == n)["notes"].extend(notes)   # a weight or steps for a day there's one (#822)
 
     with common.as_reported(kept):

@@ -146,12 +146,15 @@ class Built(unittest.TestCase):
 
     def test_whatever_no_shape_tells(self):
         """The records and the pages are built with the file's in them before anything is kept: that alone refuses it too."""
-        pid = new_profile()
-        saved(pid, an_export([visit(1, "Office visit")]))
-        before = rows(pid)
-        with self.no_page_for("Eye exam"):
-            r = review(pid, added(pid, an_export([visit(2, "Eye exam")])))
-        self.assertEqual((r["state"], r["said"], rows(pid)), ("failed", phone_try.CANT, before))
+        for damaged in (False, True):   # (a line of a schedule here already that can't be read isn't the file's, nor its excuse)
+            pid = new_profile()
+            saved(pid, an_export([visit(1, "Office visit")]))
+            if damaged:
+                told.damaged_line(pid)
+            before = rows(pid)
+            with self.no_page_for("Eye exam"):
+                r = review(pid, added(pid, an_export([visit(2, "Eye exam")])))
+            self.assertEqual((r["state"], r["said"], rows(pid)), ("failed", phone_try.CANT, before))
 
     def test_asked_again_as_its_saved(self):
         """What its review couldn't know of is found at the save, and nothing is kept: here a page fails only by then."""

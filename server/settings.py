@@ -1617,6 +1617,44 @@ def clear(db, keys, scope, pid=None, uid=None):
     return gone
 
 
+def _unread():
+    """What a kept value that doesn't read back raises (SettingError is a ValueError). On a phone one that can't be decrypted too:
+    with the wrong key it doesn't start, so that's one damaged value, never all of them."""
+    return (ValueError, TypeError, crypto.KeyError_, RecursionError) if config.PHONE else (ValueError, TypeError)
+
+
+def _value(s, r):
+    """The value of setting s in row r, or what _unread() names. On a phone one of another kind than the setting's isn't one."""
+    v = _load(r)
+    if config.PHONE and s.key in LOST and not isinstance(v, type(s.default)):
+        raise SettingError("not a value of this setting")
+    return s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
+
+
+# (phone mode) the settings that change how results read, as they're said when one's value is damaged; any other is at its
+# default unsaid. A profile's has its name with it
+LOST = {"units": "the units", "dates.timeZone": "the time zone", "ranges.overrides": "your own ranges", "person.birthDate": "the birth date",
+        "person.sex": "the sex used for ranges"}
+LOST_SAID = ("A setting is damaged and can't be read: {}. It's at its default until it's set again, so results may read differently.",
+             "Some settings are damaged and can't be read: {}. They're at their defaults until they're set again, so results may read differently.")
+
+
+def lost_said(db, uid):
+    """Which of LOST's are damaged for a phone's person uid and the profiles on it, in words, or ""."""
+    from . import phone_damage
+    out, names = [], {None: "", **{pid: name for pid, name, _ in phone_damage.people(db)[0]}}
+    for r in db.execute(f"""SELECT key, value, sealed, profile_id FROM settings WHERE key IN ({','.join('?' * len(LOST))})
+                            AND (user_id=? OR profile_id IS NOT NULL) ORDER BY profile_id, id""", (*LOST, uid)):
+        if r["profile_id"] not in names:
+            continue
+        try:
+            _value(SETTINGS[r["key"]], r)
+        except _unread():
+            name = names[r["profile_id"]]
+            out.append(LOST[r["key"]] + (f" ({' '.join(name.split())})" if name else ""))
+    return LOST_SAID[len(out) > 1].format(" and ".join(x for x in (", ".join(out[:-1]), out[-1]) if x)) if out else ""
+
+
 def stored(db, scope, pid=None, uid=None):
     """{key: value} set at exactly this scope (keys no longer in the registry, or unreadable, left out)."""
     where, args = _where(scope, pid, uid)
@@ -1629,9 +1667,8 @@ def stored(db, scope, pid=None, uid=None):
             continue
         elif s:
             try:
-                v = _load(r)
-                out[r["key"]] = s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
-            except (ValueError, TypeError):   # SettingError is one: a value no longer accepted is left at its default
+                out[r["key"]] = _value(s, r)
+            except _unread():   # SettingError is one: a value no longer accepted is left at its default
                 continue
     return {**out, **_read_rows(own)[0]}
 
@@ -1667,7 +1704,7 @@ def whole_of(db, key, uid):
     row = db.execute("SELECT value, sealed FROM settings WHERE key=? AND profile_id IS NULL AND user_id=?", (key, uid)).fetchone()
     try:
         got = _load(row) if row else {}
-    except (ValueError, TypeError):
+    except _unread():
         return {}
     return got if isinstance(got, dict) else {}
 

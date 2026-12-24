@@ -4,11 +4,12 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
              logged_at, said, logged_id, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said}],
-             "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them)}; ?now=<now_next>, ?ended=<ended_next>:
-             the ones that follow
+             "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "damaged"}; ?now=<now_next>,
+             ?ended=<ended_next>: the ones that follow
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
-             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}}; a line of the schedule and a logged dose have
+             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}, "own": null, or for one of their own {"id", "fields",
+             "was", "remove": {"asks", "refused"}} (phone_own.py), "damaged"}; a line of the schedule and a logged dose have
              "from_said": "From a file" or "From a file, by “…”" where an import brought it, else null, or for a dose what else is
              said of where it's from; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
@@ -29,12 +30,16 @@ path, not the body: another dose sent under a key already answered 201 gets that
 isn't logged (once.py). A refused one is tried again as sent. Only a 201 is kept, so a key does nothing for a route that
 answers 200, as POST /api/profiles does.
 
+damaged: null, or {"said", "lines": [{"id", "key"}]}, the schedule lines that can't be read; key: the medication's, or null where
+that isn't known. Each is removed as any line, one with no key under any medication's name.
+
 Its schedule (phone_schedule.py), under /api/profiles/{pid}/phone/medications/{key}/schedule:
 
   GET            {"lines": [{"id", "said", "state", "state_said", "from_said", "can", "times": [{"at", "amount", "unit"}], "days", "from",
                  "until", "asneeded", "usual": {"amount", "unit"} | null, "on", "paused", "was"}], "new": the form's fields as a
                  new line starts, or null where none can be set, "units", "days": [{"id", "said"}]}. can: which of "edit",
-                 "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount
+                 "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount. One with the state
+                 "damaged" can't be read, and can only be removed
   POST           a line's fields as the form has them: 201
   PUT /{rid}     the same with the line's "was"; 409 when it was changed since, but for the same line sent
                  again, answered as saved
@@ -53,7 +58,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import phone_meds, phone_schedule
+from . import phone_meds, phone_own, phone_schedule
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -73,7 +78,7 @@ def medication(pid: int, key: str, after: str = "", listings: From = 0, changes:
     out = phone_meds.one(db, pid, s["id"], key, after, listings, changes, fills)
     if out is None:
         raise HTTPException(404, phone_meds.NO_MED)
-    return out
+    return {**out, "own": phone_own.page(db, pid, s["id"], key)}
 
 
 class DoseIn(BaseModel):

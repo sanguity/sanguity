@@ -29,16 +29,19 @@ may write the records another way (an update, a new folder): where nothing was n
 
 A restore (restore, then before_start, both with the engine stopped) never changes the data in use: it leaves the old data
 or the new, whole, whenever the phone stops it. Where the file's keys open the person's own records here, only the key was
-lost: those stay, as they may be newer than the backup, and nothing is unpacked. Beside the data folder, on
-the same file system:
-  RESTORING   the backup, unpacked, checked and made ready to open. READY is written in it last, with the id of its first
-              key: without that it's half made, and cleared
+lost: those stay, as they may be newer than the backup, and nothing is unpacked. Unless the person chose that the backup
+takes their place (replace): that's never decided here, not from damage either. Beside the data folder, on the same file
+system:
+  RESTORING   the backup, unpacked, checked and made ready to open. READY is written in it last, with the ids of its keys:
+              without that it's half made, and cleared
   REPLACED    the data that was here, moved aside as the restored one takes its place, until that has opened
   DISCARDED   whatever is being deleted: renamed first, so nothing half deleted is ever taken for whole
 In order: restore fills RESTORING and gives the app the backup's keys; the app keeps them in the phone's secure storage;
 before_start, given them, renames the data folder to REPLACED and RESTORING to the data folder; the start opens it, and
 opened deletes REPLACED. Stopped before the keys are kept, the old ones open the old data, and RESTORING is cleared.
-Stopped after, the next before_start goes on from there. The data folder still holds READY until it has opened: a second
+Stopped after, the next before_start goes on from there. A backup in place of records with the same keys needs no new ones
+kept, so it's settled once READY is written; and if it doesn't open, bringing a backup back without replace makes the old
+data the data folder again, where its keys open that. The data folder still holds READY until it has opened: a second
 restore before that replaces it and leaves REPLACED, the person's own, as it is. Until then restored_waiting says so.
 
 Nothing here logs or answers a password, a key, a name or a path, but for the password itself in password.
@@ -63,10 +66,11 @@ PASSWORD_LEAST = 12   # characters; config.PASSWORD_MAX at most
 FOLDER = "backup"
 SAVED_META = "phone.saved"   # meta, plain: {"at": seconds, "revs": {profile id: records_rev}, "held": _held's} as the last saved
                              # copy was taken
-# tables whose changes are nothing new to back up: what was opened, read, signed in to, asked or run. An upload isn't a record
+# tables whose changes are nothing new to back up: what was opened, read (a document's words are read again from it), signed in
+# to, asked or run. An upload isn't a record
 # until it's added, which writes rows in others, and each start clears away those that weren't
 NOT_COUNTED = frozenset({
-    "meta", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4", "activity", "backup_runs", "connect_pending", "devices", "jobs",
+    "meta", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4", "activity", "backup_runs", "connect_pending", "devices", "document_text", "jobs",
     "latest_seen", "news_seen", "notify_sent", "offsite_copies", "offsite_runs", "outside_contacts", "sessions", "signin_failures",
     "update_runs", "upload_files", "uploads"})
 NEW_PROFILES = frozenset({"profiles", "memberships"})   # where one with nothing added to it has rows already
@@ -84,7 +88,7 @@ NOT_WHOLE_SAID = "The backup didn't come out right, so it wasn't saved. Try agai
 DAMAGED_HERE_SAID = "Some of the records on this phone are damaged, so a backup wasn't made."
 INCOMING = "incoming.sanguity"   # in the temporary folder: the app's copy of the file to restore
 RESTORING, REPLACED, DISCARDED = (config.DATA_DIR + end for end in (".restoring", ".replaced", ".discarded"))
-READY = "ready.json"   # {"key": the id of the first key the restored data opens with, hex}
+READY = "ready.json"   # {"keys": the ids of the keys the restored data opens with, the current one's first, hex}
 NEEDS_SAID = "This backup has a password."
 WRONG_SAID = "That password doesn't open this backup. Capital letters and spaces count."
 TEST_SAID = "This backup is from an early test version of Sanguity, and can't be opened any more."
@@ -242,7 +246,7 @@ def start_begins():
     """Before a start changes anything: whether there's nothing newer than the last saved backup, for start_ends."""
     global _nothing_newer
     _nothing_newer = False
-    if not phone._size(config.DB_PATH):
+    if not phone._size(config.DB_PATH) or not phone.may_clear():   # (a profile it lost would count as one removed)
         return
     with phone._opened("ro") as db:
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
@@ -732,14 +736,19 @@ def _files_inside(db):
 
 
 def _sound(db):
-    """Whether SQLite finds no fault in the database, once its indexes are made again if it did. They hold nothing the tables
-    don't, and a phone opens and makes backups with a wrong one, each of which has it too."""
+    """Whether SQLite finds no fault in the database, once its indexes are made again if it did: a phone opens and makes backups
+    with a wrong one, each of which has it too. What a table lost and they still have is noted first, as at a start
+    (phone._mended): the files beside this database have it, and none goes by what it says."""
+    from . import phone_damage
     def ok():
         return [tuple(r) for r in db.execute("PRAGMA integrity_check(1)")] == [("ok",)]
     if ok():
         return True
+    wrong = phone._wrong_indexes(db)
+    lost = phone_damage.left_out(db, wrong) if wrong else None
+    noted = lost is None or phone_damage.note(db, lost)
     db.execute("REINDEX")
-    return ok()
+    return (noted or phone_damage.note(db, lost)) and ok()   # (the index of meta may have been a wrong one)
 
 
 def _drop_unreadable(db):
@@ -754,11 +763,14 @@ def _drop_unreadable(db):
 
 def _screen_opens(db):
     """Whether the first screen can be answered from the database (main.me), once it's the one in use: what that reads is read
-    here, which raises where the screen would. main.me itself would read the data still in use too. Nor may the person be
-    held at a step a phone has no screen for: a new password, a second factor, a sign-in provider."""
-    from . import main, oidc, settings   # main imports this module
-    s = phone.session(db)
-    main._profiles_for(db, s["id"])
+    here, which raises where a value doesn't read. main.me itself would read the data still in use too, and give what's damaged
+    its default, which a backup brought back has no need of. Nor may the person be held at a step a phone has no screen for: a new
+    password, a second factor, a sign-in provider."""
+    from . import demo, main, oidc, settings   # main imports this module
+    s, met = phone.session(db), []
+    if main._phones_profiles(db, met.append)[1] or met:
+        return False
+    demo.profile_id(db)
     settings.stored(db, "user", uid=s["id"])
     return not (s["must_change_pw"] or accounts.two_factor_required(db) or oidc.configured(oidc.load(db))
                 or settings.stored(db, "install").get("offsite.kind", "off") != "off")
@@ -824,12 +836,12 @@ def _all_on_disk():
             crypto.fcntl.fcntl(f.fileno(), whole_drive)
 
 
-def _write_ready(key):
+def _write_ready(keys):
     """RESTORING is whole: said in it, once everything else in it is on disk."""
     _all_on_disk()
     path = os.path.join(RESTORING, READY)
     with os.fdopen(os.open(path + ".part", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="ascii") as f:
-        json.dump({"key": crypto.key_id(key).hex()}, f)
+        json.dump({"keys": [crypto.key_id(k).hex() for k in keys]}, f)
         crypto.replace_synced(f, path + ".part", path)
     crypto._sync_folder(RESTORING)
 
@@ -850,7 +862,7 @@ def _keys_open(folder):
         return False
     try:
         with phone._looked_at(path) as db:
-            if not db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone():
+            if not db.execute("SELECT 1 FROM profiles NOT INDEXED LIMIT 1").fetchone():   # (an index can lack one)
                 return False
             return atrest.key_opens(db) is not False
     except sqlite3.Error as e:
@@ -876,17 +888,22 @@ def _own_back():
 
 
 @phone._no_path
-def restore(path, password=None):
+def restore(path, password=None, replace=False):
     """With the engine stopped: the backup file at path, the app's own copy, unpacked and checked in RESTORING, with the
-    password as it was typed where the file has one: (keys, kept), its keys, the current one first, for the app to keep and
-    give before_start. The data in use isn't touched.
+    password as it was typed where the file has one: (keys, kept, records), its keys, the current one first, for the app to
+    keep, in front of the ones it has, and give before_start. The data in use isn't touched.
 
     kept: only the key was lost. Those keys open the person's own records here, which may be newer than the backup, so nothing
-    is unpacked, and before_start opens them as they are. Ones moved aside for another restore are the data folder again.
+    is unpacked, and before_start opens them as they are. Ones moved aside for another restore are the data folder again. The
+    file stays then, until before_start, so that the app can ask whether the backup is to take their place, and ask this again
+    with replace.
+    replace: the person said that it is to. What's here is never kept then, whether its keys open it or not, and never asked:
+    it's moved aside as any other is, and goes only once the backup has opened (opened).
+    records: whether there were, or may have been, records on this phone as this was asked (phone.holds_records).
 
     A restore that waits is cleared once this file's keys and the first piece of its archive open (kept: its keys), not
     before. Damage further in, or in what the archive holds, is found after that, so it's gone then; the data in use still
-    isn't touched. The file is deleted at the end; whatever stops this leaves it, so another password can be tried. Raises
+    isn't touched. The file is deleted once it's unpacked; whatever stops this leaves it, so another password can be tried. Raises
     CannotRestore, NoRoom, or OSError without a path in its words, nor in an error behind it."""
     outside, error = sys.exception(), None   # error: raised outside its except, so the one it's for isn't kept behind it
     before, half = crypto.keyring._handed, False
@@ -896,18 +913,18 @@ def restore(path, password=None):
             if held["updated"] > offsite.CALENDAR_END:
                 raise CannotRestore("file", DAMAGED_SAID)
             crypto.keyring.hand_over(held["keys"])
-            own = _whose()
-            kept = own is not None and _keys_open(own)
+            records, own = phone.holds_records(), _whose()
+            kept = not replace and own is not None and _keys_open(own)
             if not kept:   # a file that's wrong from the start clears nothing
                 pieces = itertools.chain([next(pieces)], pieces)
             _discard(RESTORING)   # when kept too: with the same first key, before_start would put it in place
             if not kept:
                 half = True
                 os.mkdir(RESTORING, 0o700)
-                _unpack(pieces, os.path.getsize(path))
+                _unpack(pieces, os.fstat(f.fileno()).st_size)   # (asked of what is open: the file may be gone by now)
         if not kept:
             _make_ready(held["password"], held["updated"])
-            _write_ready(held["keys"][0])
+            _write_ready(held["keys"])
             half = False
         elif own == REPLACED:
             _own_back()
@@ -920,18 +937,22 @@ def restore(path, password=None):
                 _discard(RESTORING)
     if error:
         raise error
-    with contextlib.suppress(OSError):   # it's done all the same, and before_start clears the file too
-        phone._remove(path)
-    return held["keys"], kept
+    if not kept:
+        with contextlib.suppress(OSError):   # it's done all the same, and before_start clears the file too
+            phone._remove(path)
+    return held["keys"], kept, records
 
 
-def _key_of(folder):
-    """The id of the key a whole restore in folder opens with, None with none there that hasn't opened yet."""
+def _keys_of(folder):
+    """The ids of the keys a whole restore in folder opens with, the current one's first; [] with none there that hasn't opened
+    yet."""
     try:
         with open(os.path.join(folder, READY), encoding="ascii") as f:
-            return json.load(f)["key"]
+            said = json.load(f)
+        ids = said["keys"] if "keys" in said else [said["key"]]   # (the first alone, as an earlier version wrote it)
+        return ids if isinstance(ids, list) and all(isinstance(k, str) for k in ids) else []
     except (FileNotFoundError, NotADirectoryError, ValueError, TypeError, LookupError):
-        return None
+        return []
 
 
 @phone._no_path
@@ -939,7 +960,7 @@ def restored_waiting():
     """Whether a restore is whole and its data hasn't opened yet: it waits for before_start, or is in place and no start on
     it has got as far as opened. While it's so the app makes no new key, and offers another backup if this one doesn't
     open. Still true if the phone stopped opened before its last step; the next start that works ends it."""
-    return _key_of(RESTORING) is not None or _unopened()
+    return bool(_keys_of(RESTORING)) or _unopened()
 
 
 def _unopened():
@@ -990,26 +1011,29 @@ def _clear_temporary():
 def _forget():
     """What this process still knows of the data it had open: other records can have the same profile ids and revisions."""
     global _offered
-    from . import look, once, records, settings
+    from . import look, once, phone_words, records, settings
     with _lock:
         _offered = None
     once.forget()
+    phone_words.forget()
     records.forget()
     look._cache.clear()
     settings._vw_kept.clear()
 
 
 def _put_back(ids):
-    """The person's own data, moved aside for a restore, is the data folder again if none of the keys, by their ids, is the
-    restored data's: its key is gone, or never was kept. Nothing was ever added to that data, as it hasn't opened."""
-    if os.path.lexists(REPLACED) and (_key_of(config.DATA_DIR) not in ids if _unopened() else not phone.may_hold()):
+    """The person's own data, moved aside for a restore, is the data folder again unless the restored data's keys are all among
+    these, by their ids: one is gone, or never was kept. Nothing was ever added to that data, as it hasn't opened."""
+    need = set(_keys_of(config.DATA_DIR))
+    if os.path.lexists(REPLACED) and (not need or not need <= set(ids) if _unopened() else not phone.may_hold()):
         _own_back()
 
 
 @phone._no_path
 def before_start(keys):
     """Before each start of the engine, with it stopped: the keys handed over; a restore that waits for the first of them put
-    in place; and what a stop left cleared: a restore half made or for another key, a backup, the file to restore. A
+    in place, if the others it needs are there too, as what it replaces goes once it has opened; and what a stop left cleared: a
+    restore half made or for other keys, a backup, the file to restore. A
     database the keys don't open is cleared too if it has no profile, as it's nobody's; never one that has, or may
     (phone.may_hold). Raises ValueError for keys that aren't, as Keyring.hand_over does, before anything is changed,
     and OSError."""
@@ -1018,7 +1042,7 @@ def before_start(keys):
     _forget()
     _clear_temporary()
     _discard()
-    if _key_of(RESTORING) == ids[0]:
+    if (need := _keys_of(RESTORING)) and need[0] == ids[0] and set(need) <= set(ids):
         _put_in_place()
     else:
         _discard(RESTORING)
@@ -1032,8 +1056,13 @@ def before_start(keys):
 def opened():
     """phone.on_start's last step: the restored data has opened, so what it replaced goes, then the mark that it hasn't. Never
     without that mark: REPLACED may then be all there is of someone's records. Raises OSError, which stops the start, if
-    either stays: records added from now on must never be taken for a restore that hasn't opened."""
+    either stays: records added from now on must never be taken for a restore that hasn't opened. And SQLite's DatabaseError
+    (phone.stop_unless_sound), with both as they were, if the restored database isn't sound: what it replaced may be better. So
+    too where it couldn't be checked, though by then that was tried twice: gone on without the mark, nothing would say later
+    what REPLACED is, and with it, what's added now would go with the restored data at the next restore."""
     if _unopened():
+        if os.path.lexists(REPLACED):
+            phone.stop_unless_sound()
         _discard(REPLACED)
         mark = os.path.join(config.DATA_DIR, READY)
         os.remove(mark)

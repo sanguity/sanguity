@@ -664,14 +664,14 @@ class Reading(Adding):
         jid = sent(pid, {"labs.csv": CSV}).json()["id"]
         self.assertTrue(g.started.acquire(timeout=20))
         with mode.database() as db:
-            for role, status in (("viewer", 403), (None, 404)):
-                rows = db.execute("SELECT * FROM memberships WHERE profile_id=?", (pid,)).fetchall()
-                db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
-                if role:
-                    db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(?, ?, ?)", (pid, rows[0]["user_id"], role))
-                self.assertEqual(inside("POST", "/api/phone/reading/stop", {"job": jid}).status_code, status)
-                db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
-                db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(?, ?, 'owner')", (pid, rows[0]["user_id"]))
+            who = db.execute("SELECT user_id, role FROM memberships WHERE profile_id=?", (pid,)).fetchone()
+            for role, status in (("viewer", 403), (None, 409), (None, 404)):   # (409: someone's access names it, so its row was lost)
+                if status == 404:
+                    db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
+                with mock.patch.object(main, "role_of", return_value=role):   # weakened: a role nobody on a phone has, as every profile is the person's
+                    r = inside("POST", "/api/phone/reading/stop", {"job": jid})
+                self.assertEqual((r.status_code, r.json().get("damaged")), (status, True if status == 409 else None))
+            db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(?, ?, ?)", (pid, *who))
         g.go.set()
         self.assertEqual(ended(pid, jid, "preview")["state"], "preview")
 

@@ -15,7 +15,7 @@ Fictional data only.
 
   python3 tests/test_phone_review.py
 """
-import ast, asyncio, collections, glob, io, json, os, re, sqlite3, sys, threading, time, unittest
+import ast, asyncio, collections, contextlib, glob, io, json, os, re, sqlite3, sys, threading, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -930,6 +930,13 @@ class Corrections(unittest.TestCase):
         self.assertEqual(said(r)[0], "Moves to 15 Mar 2025: “Ferritin” 41 ng/mL, 14 Mar 2025 (already here)")
 
 
+def damaged_line(pid):
+    """A line of a medication's schedule that reminds and can't be read, here before the file."""
+    with database() as db, dbm.transaction(db):
+        db.execute("INSERT INTO med_reminders(profile_id, body, remind, created_by, created_name, created) VALUES(?, 'enc:made up', 1, ?, 'x', 1)", (pid, mode.person_id()))
+        records._bump(db, pid)
+
+
 class Meds(unittest.TestCase):
     """What a file changes about a medication already here is said first, each of it."""
     BY = {"by": "phone", "at": 1760000000}
@@ -1009,6 +1016,20 @@ class Meds(unittest.TestCase):
         data = {**json.loads(an_export([visit(2, "Fictipril 5 mg", "2026-11-01", k="med")])["data.json"]), "details": {"2": {"type": "med", "status": "Stopped"}}}
         notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
         self.assertEqual((notes[0], now), ("“Fictipril 5 mg” won't be among the medications you take now", []))
+
+    def test_beside_what_cant_be_read_or_shown(self):
+        """A schedule line that can't be read, or a page that can't be built, that's here already takes nothing from what's said of
+        a file."""
+        data = {**json.loads(an_export([visit(2, "Fictipril 5 mg", "2026-11-01", k="med")])["data.json"]), "details": {"2": {"type": "med", "status": "Stopped"}}}
+        for damaged in (True, False):
+            with self.subTest(damaged=damaged), contextlib.ExitStack() as also:
+                pid = self.here()
+                if damaged:
+                    damaged_line(pid)
+                else:
+                    also.enter_context(mock.patch.object(phone_try.phone_labs, "sound", side_effect=KeyError("x")))   # weakened: a page that fails with the file or without
+                notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+                self.assertEqual((notes[:1], now), (["“Fictipril 5 mg” won't be among the medications you take now"], []))
 
     def test_doses_and_schedule_lines(self):
         dose = lambda t, **more: {"med": "fictipril", "name": "Anything", "t": t, "status": "taken", **self.BY, "at": 1760000000 + int(t[8:10]) * 100 + int(t[11:13]), **more}   # noqa: E731
@@ -1589,6 +1610,20 @@ class Promise(unittest.TestCase):
         r = self.kept(pid, self.own("One?", "Two?"))
         r = review(pid, jid)   # the same, in a review that waited
         self.assertEqual((r["state"], r["said"], r["can_add"]), ("nothing", phone_review.ALL_HERE, False))
+
+    def test_a_persons_own_notes_where_their_membership_is_lost(self):
+        """Every profile on a phone is the person's, whatever has become of the table that says so."""
+        for more in ({}, {"data.json": an_export([visit(1, "Office visit")])["data.json"]}):
+            pid = new_profile()
+            with database() as db:
+                db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
+            jid = added(pid, {**self.own("One?", "Two?"), **more})
+            r = review(pid, jid)
+            self.assertEqual((r["state"], r["later"]), ("review", "Saved, but not shown in this version: 2 visit prep notes of your own"))
+            r = add(pid, jid)
+            self.assertEqual((r["state"], r["later"]), ("saved", "Saved, but not shown in this version: 2 visit prep notes of your own"))
+            with database() as db:
+                self.assertEqual([x[0] for x in db.execute("SELECT private_to FROM visit_prep_items WHERE profile_id=?", (pid,))], [mode.person_id()] * 2)
 
     def test_own_notes_that_arent_what_was_shown(self):
         """The reader reads them again at the save: said otherwise than for the review, they aren't put back."""

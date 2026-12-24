@@ -54,13 +54,13 @@ job: it ends as it would have, and a copy not recorded is discarded (_drop_made)
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, stat, statistics, threading, time, unicodedata
+import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, sqlite3, stat, statistics, threading, time, unicodedata
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments, _people
-from .tracebacks import said_by_the_app
-from . import activity, bidi, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, person, preview, profiles as prof, records, sandbox, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from .tracebacks import chain, said_by_the_app
+from . import activity, bidi, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, person, phone, preview, profiles as prof, records, sandbox, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -97,27 +97,45 @@ _q, _thread, _ips = None, None, {}   # _ips: job id -> address of whoever starte
 # _opts: job id -> how its review asked for it to be read again (reread: which sign is money out in each payments
 # spreadsheet, #1199), until its worker reads it. Not kept over a restart: a job queued then fails (recover) anyway
 _opts = {}
+# (phone mode) seconds until a job whose row couldn't be read or written, as on a full phone, is taken up again: twice as
+# many each time, AGAIN_MOST at most
+AGAIN, AGAIN_MOST = 5, 300
+KEPT_SAID = "Your review of this import is kept. Close the app and open it again to go on with it. Nothing was saved yet."
+_held = {}   # (phone mode) job id -> why it failed, while that can't be saved: what its answer says (describe), and what ends it
 
 
-def recover(db):
+def recover(db, may=True):
     """At start-up: jobs a stop left queued or running never saved anything. One that was saving a confirmed
     preview goes back to its preview (still there), to be confirmed again; the others are marked failed, and their
     uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed, its page
-    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed."""
-    for r in db.execute("SELECT id, profile_id FROM jobs WHERE state IN ('queued', 'running') AND stage='saving'").fetchall():
+    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed. may: phone.may_clear's
+    answer; without it the jobs end all the same, and no file is removed until a start with it. On a phone each is ended by
+    itself, so one that can't be, its row missing from an index, holds no other: it's said to have ended (_held). One that couldn't go back to its preview
+    isn't ended: it, its upload and its preview file stay for the next start, and KEPT_SAID is its answer."""
+    _held.clear()
+    kept_back = set()
+    jobs_ = "jobs NOT INDEXED" if config.PHONE else "jobs"   # (a wrong index could lack one)
+    for r in db.execute(f"SELECT id, profile_id FROM {jobs_} WHERE state IN ('queued', 'running') AND stage='saving'").fetchall():
         if os.path.isfile(preview_path(r["profile_id"], r["id"])):
-            db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (r["id"],))
-    stopped = db.execute("SELECT id, profile_id, upload_id FROM jobs WHERE state IN ('queued', 'running')").fetchall()
-    n = db.execute("UPDATE jobs SET state='failed', stage=NULL, message=?, finished=? WHERE state IN ('queued', 'running')",
-                   (crypto.enc(INTERRUPTED), dbm.now())).rowcount
+            if not _each(db, "UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (), r["id"], KEPT_SAID):
+                kept_back.add((r["profile_id"], r["id"]))
+    stopped = [r for r in db.execute(f"SELECT id, profile_id, upload_id FROM {jobs_} WHERE state IN ('queued', 'running')").fetchall()
+               if (r["profile_id"], r["id"]) not in kept_back]
+    ended = "UPDATE jobs SET state='failed', stage=NULL, message=?, finished=? WHERE state IN ('queued', 'running')"
+    if config.PHONE:
+        n = sum(_each(db, ended.replace("jobs", jobs_, 1) + " AND id=?", (crypto.enc(INTERRUPTED), dbm.now()), r["id"]) for r in stopped)
+    else:
+        n = db.execute(ended, (crypto.enc(INTERRUPTED), dbm.now())).rowcount
     # a job over without an import keeps only its counts (#591): those failed now, and any from before that kept more
     for r in db.execute("SELECT id, state, summary FROM jobs WHERE state IN ('failed', 'discarded') AND summary IS NOT NULL").fetchall():
         kept = counts_only(r["summary"], named=r["state"] == "failed")
         if kept != r["summary"]:
             db.execute("UPDATE jobs SET summary=? WHERE id=?", (kept, r["id"]))
+    if not may:
+        return n
     for r in stopped:
         _drop_upload(db, r["profile_id"], r["upload_id"], r["id"])
-    waiting = {(r[0], r[1]) for r in db.execute("SELECT profile_id, id FROM jobs WHERE state='preview'")}
+    waiting = kept_back | {(r[0], r[1]) for r in db.execute("SELECT profile_id, id FROM jobs WHERE state='preview'")}
     base = os.path.join(config.DATA_DIR, "profiles")
     for p in os.listdir(base) if os.path.isdir(base) else ():
         folder = os.path.join(base, p, "previews")
@@ -166,13 +184,45 @@ def submit(db, pid, upload_id, uid, importer=None, ip=None, title=None):
     return jid
 
 
+def _each(db, sql, args, jid, said=INTERRUPTED):
+    """recover's change of one job: how many it changed. On a phone one SQLite can't change is passed over, with said as its
+    answer; the next start tries again."""
+    try:
+        return db.execute(sql, (*args, jid)).rowcount
+    except sqlite3.DatabaseError as e:
+        if not config.PHONE:
+            raise
+        log.error("import job %s couldn't be ended: %s", jid, type(e).__name__)
+        _held[jid] = said
+        return 0
+
+
+def _longer(wait):
+    return min(2 * wait, AGAIN_MOST) or AGAIN
+
+
 def _work(q):
-    while (jid := q.get()) is not None:
+    # (phone mode) jobs to take up again, {id: (when, the wait before)}: nobody there restarts the app, which would end them (recover)
+    again = {}
+    while True:
+        try:
+            jid = q.get(timeout=max(0, min(again.values())[0] - time.monotonic()) if again else None)
+        except queue.Empty:
+            jid = min(again, key=again.get)
+        if jid is None:
+            return
         try:
             with updater.hold("an import"):   # (F7, #1598) waits out an update's freeze; counted while it runs
                 run(jid)
-        except Exception:   # run() records its own failures; this is only for a failure to record one
-            log.exception("import job %s", jid)
+            again.pop(jid, None)
+        except Exception as e:   # weakened: as before; run() records its own failures, this is only for a failure to record one
+            if jid not in again:   # (once for each job: with what it failed of first)
+                log.exception("import job %s", jid)
+            if config.PHONE:
+                wait = _longer(again.get(jid, (0, 0))[1])
+                again[jid] = time.monotonic() + wait, wait
+                if _full(e):   # (it may not even have begun)
+                    _held.setdefault(jid, _explain(e, None))
 
 
 # ---------------------------------------------------------------- one job
@@ -181,7 +231,13 @@ def run(jid):
     db = dbm.connect()
     try:
         j = db.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+        if config.PHONE and j and (j["state"] == "running" or j["state"] == "queued" and jid in _held):   # taken up again (_work)
+            db.execute("UPDATE jobs SET state='running' WHERE id=? AND state='queued'", (jid,))
+            _failed(db, j, Failed(INTERRUPTED), j["stage"], again=True)
+            _held.pop(jid, None)
+            return
         if not j or j["state"] != "queued":
+            _held.pop(jid, None)   # its profile deleted, say
             return
         saving = j["stage"] == "saving"   # confirmed after its preview
         # only while it's still queued: cancelled since (a Disconnect during a connection's first pull, #592), it stays so
@@ -192,29 +248,38 @@ def run(jid):
         try:
             (_save_agreed if config.PHONE else _save)(db, j) if saving else _import(db, j, options)
         except Exception as e:
-            stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
-            _failed(db, j, e, stage)
+            words = _explain(e, "saving" if saving else None, db, j["profile_id"]) if config.PHONE else None
+            try:
+                stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
+                _failed(db, j, e, stage)
+            except Exception:   # weakened: raised again, for _work
+                if words:
+                    _held[jid] = words
+                raise
     finally:
         _ips.pop(jid, None)
         db.close()
 
 
-def _failed(db, j, e, stage):
+def _failed(db, j, e, stage, again=False):
     """run()'s failure: the job marked failed, its upload taken out with that (#1826: not after it; nothing can start it
     again, #547), its preview and the upload's files once that commits. A job cancelled while it ran (#592: its source
     disconnected) stays cancelled, saying why; no failure to log. The failure always lands: if that transaction can't
     be saved, the job is marked failed on its own, its upload discarded after, as before #1826. (#1863) The files
     _import set aside (e.aside) are recorded with the failure, or discarded when it isn't (cancelled, or not saved); a
-    fault in setting them aside undoes only that (a savepoint), the copy discarded, and the failure lands as it would."""
+    fault in setting them aside undoes only that (a savepoint), the copy discarded, and the failure lands as it would. On a phone
+    its words are those kept of the first failure (_held); again: they couldn't be saved then, and it's in the log."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     aside = getattr(e, "aside", None)   # (#1863) the upload _import set aside: recorded with the failure, or discarded
     mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
-            (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
+            (crypto.enc(_held.get(jid) or _explain(e, stage, db, pid)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
     said = []
 
     def logged():   # the first thing after the commit, so nothing after it can skip it
         if not said:
             said.append(1)
+            if again:
+                return
             log.error("import job %s (profile %s, upload %s) failed while %s", jid, pid, upload_id, stage, exc_info=e)
 
     try:
@@ -227,7 +292,8 @@ def _failed(db, j, e, stage):
             dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))
             _take_upload(db, pid, upload_id, jid)
     except Exception:   # weakened: the mark failed with its take-out: marked failed again on its own write below, so the job always ends
-        log.exception("import job %s: its failure couldn't be saved with its upload taken out; saved on its own", jid)
+        if not config.PHONE:   # (there a mark that fails too is tried again and again, and _work logs all of it, once)
+            log.exception("import job %s: its failure couldn't be saved with its upload taken out; saved on its own", jid)
         if db.in_transaction:   # begun some other way and left open: never saved, so not joined
             db.execute("ROLLBACK")
         _drop_made(db, pid, aside)
@@ -261,9 +327,17 @@ def _after_anyway(fn):
         log.exception("import jobs: cleaning up after a job")
 
 
-def _explain(e, stage):
+def _explain(e, stage, db=None, pid=None):
+    """Why a job failed, in words. (phone mode) With db and its profile pid, what's damaged there is told from the files."""
+    if config.PHONE and _full(e):
+        from .phone_add import FULL_SAID
+        return FULL_SAID
     # ValueError: an importer's own plain-language reason (the contract); in phone mode only one the app's code raised itself
     told = isinstance(e, Failed) or isinstance(e, ValueError) and (not config.PHONE or said_by_the_app(e))
+    if config.PHONE and db and not told and not isinstance(e, sandbox.Crashed):   # (that is its reader, of the file)
+        from .phone_damage import not_added
+        if said := not_added(db, pid, e):
+            return said
     if told:
         msg = (sandbox.told(str(e)) if config.PHONE else str(e)).strip() or "These files couldn't be read."   # (may be its reader's)
     elif stage == "saving":
@@ -275,6 +349,12 @@ def _explain(e, stage):
     if not told:
         msg += " The details are in the app's log."
     return msg
+
+
+def _full(e):
+    """(phone mode) Whether e, or what it was raised while handling, says that the phone is full."""
+    from .phone_backup import _is_full
+    return any(map(_is_full, chain(e)))
 
 
 def _plans(db, pid, importer, data, keep=()):
@@ -547,7 +627,7 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None,
     if watch:   # what the profile has already counts as already here (#497), not as new
         fresh, here, _ = _watch_split(db, pid, watch)
         report["counts"].update(fresh)
-        report["range"] = _with_days(report["range"], watch)   # the dates the upload covers, its watch data's too (#500)
+        report["range"] = _with_days(report["range"], watch, phone.zone(db))   # the dates the upload covers, its watch data's too (#500)
         if here:
             report["duplicates"]["watch"] = here
         report["new"] = report["new"] or any(fresh.values())
@@ -590,10 +670,11 @@ def _watch_split(db, pid, watch):
     return fresh, {k: n - fresh.get(k, 0) for k, n in whole.items() if n > fresh.get(k, 0)}, new
 
 
-def _with_days(rng, watch):
+def _with_days(rng, watch, own=None):
     """A range ({"from", "to"} or None, summarise's) widened to the days of watch data (#500): its daily points',
     workouts' and home readings' (an Apple Health export's later days may be all it brings that's new), a time with
-    an offset on its day in the data's own time zone ("tz": a zone's name or "UTC-0700"), as its daily points are."""
+    an offset on its day in the data's own time zone ("tz": a zone's name or "UTC-0700"), as its daily points are;
+    or in own, a phone's (phone.zone)."""
     w = watch or {}
     tz, off = timezone.utc, re.fullmatch(r"UTC([+-])(\d\d)(\d\d)", str(w.get("tz") or ""))
     try:
@@ -608,7 +689,7 @@ def _with_days(rng, watch):
         except ValueError:
             return str(s)[:10]
         try:
-            return (t.astimezone(tz) if t.tzinfo else t).date().isoformat()
+            return (t.astimezone(own or tz) if t.tzinfo else t).date().isoformat()
         except OverflowError:
             return str(s)[:10]
     days = {str(p[0])[:10] for m in w.get("metrics") or [] if isinstance(m, dict) for p in m.get("pts") or [] if isinstance(p, list) and p}
@@ -797,7 +878,7 @@ def _save(db, j, stamp=None):
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
     person = until = None
     if config.PHONE:
-        from . import phone, phone_review, phone_try, settings
+        from . import phone_review, phone_try, settings
         person = (phone_review._owner(db, pid) or {"id": phone.person_id(db)})["id"]
         until = ((json.loads(crypto.dec(j["summary"])) if j["summary"] else {}).get("phone") or {}).get("until") or f"{settings.local_now(db, person):%Y-%m-%dT%H:%M}"   # what its review said
     if config.PHONE and own_rels and crypto.mended([own, own_unread]) != held.get("own"):   # only what the review said
@@ -859,7 +940,7 @@ def _save(db, j, stamp=None):
             fresh, here, new_watch = _watch_split(db, pid, watch) if watch else ({}, {}, None)
             if here:
                 summary["skipped"]["watch"] = here
-            summary["range"] = _with_days(summary["range"], new_watch)   # what it brought, the wearable's new days too (#500)
+            summary["range"] = _with_days(summary["range"], new_watch, phone.zone(db))   # what it brought, the wearable's new days too (#500)
             watch = watch if any(fresh.values()) else None
             # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already;
             # (visit-prep 8) its uploader's own Only me visit prep items, for them alone: their account asked here, under the
@@ -1160,7 +1241,10 @@ def _head(path):
 
 def _prep_owner(db, pid, upload_id):
     """(visit-prep 8) The account an uploaded export's own items go to: the upload's (uploads.created_by: the file is
-    theirs), only while it's a member of the profile, else None: nobody's (the command line's uploads have none)."""
+    theirs), only while it's a member of the profile, else None: nobody's (the command line's uploads have none). In phone
+    mode the one person's, as the review said (phone_review._owner)."""
+    if config.PHONE:
+        return phone.person(db)
     r = db.execute("""SELECT u.id, u.username FROM uploads up JOIN users u ON u.id = up.created_by
                       JOIN memberships m ON m.user_id = u.id AND m.profile_id = up.profile_id
                       WHERE up.id=? AND up.profile_id=?""", (upload_id, pid)).fetchone()
@@ -1978,7 +2062,11 @@ def _used_elsewhere(db, upload_id, jid):
     """Whether a job other than jid uses the upload: one queued, being read or waiting in review, or one saved as an
     import (#547: not one that failed, was cancelled or kept nothing). A payments file chosen from (#1164) isn't used by
     its saved import: the rows are saved and the file is deleted, so a saved one doesn't keep it, but one an earlier
-    version saved and kept the file of does (uploads.kept_from_before)."""
+    version saved and kept the file of does (uploads.kept_from_before). On a phone where nothing may be deleted by what
+    the database says (phone.may_clear) every upload is taken to be used, as another job could be missing from it: a later
+    start that may removes what's nobody's."""
+    if not phone.may_clear():
+        return True
     marks = ",".join("?" * len(registry.chooses()))
     return db.execute(f"""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
                          OR state='done' AND import_id IS NOT NULL AND IFNULL(importer, '') NOT IN ({marks or "''"})) LIMIT 1""",
@@ -2087,9 +2175,12 @@ def _refuse_not_preview(db, pid, jid):
     r = db.execute("SELECT state FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r:
         raise Refused("No such import.", 404)
+    if _held.get(jid) == KEPT_SAID and r["state"] in ("queued", "running"):
+        raise Refused(KEPT_SAID)
     raise Refused({"queued": "This import is being saved already.", "running": "This import is still being read.",
                    "done": "This import has been saved already.", "discarded": "This import was cancelled.",
-                   "failed": "This import failed; start it again."}.get(r["state"], "This import can't be changed now."))
+                   "failed": "This import failed; start it again."}.get(
+                       "failed" if jid in _held and r["state"] in ("queued", "running") else r["state"], "This import can't be changed now."))
 
 
 def _remembered(db, pid):
@@ -2471,10 +2562,18 @@ def _matched(maps):
     return {rel: {k: m[k] for k in ("columns", "created") if k in m} for rel, m in maps.items()} if isinstance(maps, dict) else None
 
 
+def as_held(r):
+    """(phone mode) The job's row; as failed, with why, for one that has and it can't be saved yet (_held)."""
+    if r["id"] in _held and r["state"] in ("queued", "running"):
+        return {**r, "state": "failed", "stage": None, "message": crypto.enc(_held.get(r["id"]) or INTERRUPTED)}
+    return r
+
+
 def describe(r, stamp=None, uid=None, aside=None):
     """A job for the page; with the profile's records stamp, a preview says whether it was read before they changed
     ("stale"). The cycle records a saved one brought ("cycle") only to uid, who saved it (#534): never to others
     on the profile (#223). aside: aside_of's, the files its read set aside to offer as documents (#1863), or None."""
+    r = as_held(r)
     mod = registry.get(r["importer"]) if r["importer"] else None
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept

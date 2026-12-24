@@ -163,7 +163,7 @@ class _Ready:
         self.labs, joined = _labs(data, times, ready)
         self.nick, self.names = cfg.get("labNicknames") or {}, data.get("labNames")
         self.imports = _dict(data.get("imports"))
-        self.edits, self.possible = _list(data.get("edits")), _list(data.get("possible"))
+        self.edits, self.possible, self.same = (_list(data.get(k)) for k in ("edits", "possible", "same"))
         details = _dict(data.get("details"))
         self.events = {e["id"]: e for e in _list(data.get("events")) if isinstance(e, dict) and isinstance(e.get("id"), int)}
         at = {i: times.instant(e.get("t")) for i, e in self.events.items()}
@@ -241,8 +241,8 @@ def _ready(db, pid, uid):
         return _Ready(json.loads(page), cfg, _Times(tz), series.ready(db, pid, datetime.date.today(), uid))
     with records._snapshot(db):   # (the settings, the series and the records of one moment)
         cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
-        stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), series._machine()], sort_keys=True)
-        return records.made(db, pid, ("timeline", uid), stamp, make)
+        uses = [cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz)]
+        return series.made(db, pid, ("timeline", uid), uses, make)
 
 
 def day_moved(db, pid, uid, eid, t):

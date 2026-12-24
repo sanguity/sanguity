@@ -434,7 +434,7 @@ class Page(Same):
 
     def test_no_records(self):
         pid = profile()
-        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0})
+        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0, "damaged": None})
 
     def test_with_no_zone_or_format_set(self):
         """Then it's this machine's zone, as the page takes the browser's, and the month first."""
@@ -815,11 +815,13 @@ class Doses(unittest.TestCase):
                            ("POST", f"/api/profiles/{p}/phone/doses", {"dose": row["id"], "state": "taken"}), ("DELETE", f"/api/profiles/{p}/phone/doses/{did}", None))
         self.assertEqual([inside(*x).status_code for x in paths(10 ** 6)], [404] * 4)
         self.assertEqual([inside(*x).status_code for x in paths(other)][1:], [404] * 3, "another profile's medication and dose")
-        with database() as db:   # a profile that isn't theirs, then one they may only see
+        with database() as db:   # a phone has one person, and each profile is theirs, whatever is left of the table that says so
             db.execute("DELETE FROM memberships WHERE profile_id=?", (other,))
             db.execute("UPDATE memberships SET role='viewer' WHERE profile_id=?", (pid,))
-        self.assertEqual([inside(*x).status_code for x in paths(other)], [404] * 4)
-        self.assertEqual([inside(*x).status_code for x in paths(pid)], [200, 200, 403, 403])
+        self.assertEqual([inside(*x).status_code for x in paths(other)], [200] + [404] * 3)
+        with mock.patch.object(mode.main, "role_of", lambda db, uid, p: "viewer" if p == pid else None):   # weakened: roles no phone gives, so that what each route asks for is seen
+            self.assertEqual([inside(*x).status_code for x in paths(other)], [404] * 4)
+            self.assertEqual([inside(*x).status_code for x in paths(pid)], [200, 200, 403, 403])
         self.assertEqual([mode.client.request(m, p, json=b, headers=mode.H).status_code for m, p, b in paths(pid)], [404] * 4, "without the mark")
         self.assertEqual(len(logged(pid)), 1)
 

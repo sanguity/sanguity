@@ -113,7 +113,7 @@ Account events (no profile), readable by admins:
   2fa.on / 2fa.off / 2fa.codes (new recovery codes) / 2fa.recovery (signed in with one, {"left"})
   2fa.reset {"username"}: an admin turned someone's off            settings.require_2fa {"on"}
   2fa.stopped {"wrong"}: the account's authenticator codes stopped working after that many wrong ones in a row (#928)
-  profile.delete {"name", "members"}: a profile and all its records deleted (its own log goes with it)
+  profile.delete {"name"?, "members"}: a profile and all its records deleted (its own log goes with it); no name on a phone
   account.remove {"username", "handed_over"}: an account deleted; profiles it alone owned went to someone else
   profile.repair {"name", "username"}: an admin gave a profile with no active owner a new one (also logged on the
                 profile itself, as a share with "repair": true)

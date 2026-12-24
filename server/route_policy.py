@@ -392,7 +392,7 @@ PHONE: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW, ("POST", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW,
     ("PUT", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW, ("PATCH", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
     ("DELETE", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
-    # a medication of their own, added, changed (routes_phone_own.py, over routes_meds.py's) and removed (routes_meds.py)
+    # a medication of their own, added, changed and removed (routes_phone_own.py, before routes_meds.py's)
     ("POST", "/api/profiles/{pid}/medications/own"): ALLOW, ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
     # results and visits typed in (phone_type.py); taken away by the import's undo
@@ -414,11 +414,20 @@ PHONE: dict[Route, Verdict] = {
     ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy"): ALLOW, ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy/done"): ALLOW,
     # files picked, as an import (phone_add.py), then its review, save and undo as any import's
     ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
+    # pages scanned, as one document, and that they were given up; how many documents' words are being read (phone_words.py)
+    ("POST", "/api/profiles/{pid}/phone/scan"): ALLOW, ("POST", "/api/phone/scan/done"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/words"): ALLOW,
     ("GET", "/api/uploads/limits"): ALLOW,
     ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
     # (saved, and read again, by /add alone, which refuses while something is still asked: never by /confirm or /reread)
     ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
     ("GET", "/api/profiles/{pid}/imports"): ALLOW, ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): ALLOW,
+    # More (phone_more.py): what was changed, what has no screen, the profile's fields, one of a few at a time; the profile
+    # removed, its name typed again; everything in it as a file for the save sheet (phone_export.py)
+    ("GET", "/api/profiles/{pid}/phone/changes"): ALLOW, ("GET", "/api/profiles/{pid}/phone/also"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/profile"): ALLOW, ("PUT", "/api/profiles/{pid}/phone/profile"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/export"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/export"): ALLOW,
 }
 
 

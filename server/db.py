@@ -1809,9 +1809,15 @@ def connect():
     db.execute("PRAGMA foreign_keys=ON")
     db.execute(f"PRAGMA busy_timeout={int(wait * 1000)}")
     db.execute("PRAGMA secure_delete=ON")   # (#1546) what's freed is zeroed: a deleted or re-labelled row leaves no plain bytes
+    if config.PHONE:
+        whole_drive(db)
     return db
 
 
+def whole_drive(db):
+    """What's saved is on the drive, not only in its cache, where an iPhone's plain sync stops. Elsewhere it changes nothing."""
+    db.execute("PRAGMA fullfsync=ON")
+    db.execute("PRAGMA checkpoint_fullfsync=ON")
 def copied(db):
     """A connection to a copy of db's database as it is now, which goes as it's closed: SQLite's own temporary one, in memory
     up to COPY_KEPT and past that in a file without a name, its values sealed as they are. db's writers wait for none of it."""
@@ -1966,12 +1972,14 @@ def now():
 
 
 def meta_get(db, k):
-    r = db.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+    """A phone's is read from the table: an index that lacks a row would say there's no key, person or folder noted
+    (phone.mend_indexes)."""
+    r = db.execute(f"SELECT v FROM meta {'NOT INDEXED ' if config.PHONE else ''}WHERE k=?", (k,)).fetchone()
     return r[0] if r else None
 
 
 def meta_set(db, k, v):
     if v is None:
-        db.execute("DELETE FROM meta WHERE k=?", (k,))
-    else:
+        db.execute(f"DELETE FROM meta {'NOT INDEXED ' if config.PHONE else ''}WHERE k=?", (k,))
+    elif not (config.PHONE and db.execute("UPDATE meta NOT INDEXED SET v=? WHERE k=?", (v, k)).rowcount):   # never a second row
         db.execute("INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))

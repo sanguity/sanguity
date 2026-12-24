@@ -320,13 +320,13 @@ def waveform(wave):
         return None
 
 
-def shared_rows(summary, start=None, end=None):
+def shared_rows(summary, start=None, end=None, tz=None):
     """The hook for #225, which may let a share link or the visit summary include ECGs when its owner ticks them (they
     never are now): [{"when": local day, "title", "text"}] for the events from start to end (ISO days, both optional),
-    newest first, with what the device said only and never the samples."""
+    newest first, with what the device said only and never the samples. tz: the zone of its days, else the summary's own."""
     out = []
     try:   # the day in the summary's own time zone, else UTC's
-        tz = ZoneInfo(str((summary or {}).get("tz") or "UTC"))
+        tz = tz or ZoneInfo(str((summary or {}).get("tz") or "UTC"))
     except (ZoneInfoNotFoundError, ValueError):
         tz = timezone.utc
     for e in (summary or {}).get("ecg") or []:
