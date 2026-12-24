@@ -91,7 +91,7 @@ _CLOCK = re.compile(r"T\d{2}:\d{2}(:\d{2})?")
 
 class Was(BaseModel):
     """What each field a Details save changes held on the page (Details.was): None, nothing."""
-    title: Optional[str] = Field(None, max_length=4000)
+    title: Optional[str] = None   # (no cap: an imported title can be longer than one typed may be)
     date: Optional[str] = Field(None, max_length=40)
     kind: Optional[str] = Field(None, max_length=40)
     keyKind: Optional[str] = Field(None, max_length=40)
@@ -118,16 +118,26 @@ class Details(BaseModel):
     was: Optional[Was] = None   # (left out: nothing is compared)
 
 
+def _alike(k, v):
+    """What the field k holds or is sent, as it's compared: as it would be kept (a note's own indentation is part of it), so
+    spaces, line breaks and characters that aren't kept are never someone's change."""
+    return (doccat._note(v) if k == "note" else doccat._folded(v) if k in ("title", "from", "kept") else v) or ""
+
+
 def _changed_since(db, pid, eid, key, sent, was):
     """{field: what it holds now} of the fields sent that someone changed since the page read them (was), to something
-    other than what's sent. The Kind only once it's picked, and Title and Date as the record eid is shown (a Title
-    without the spaces at its ends, as the page sends it)."""
+    other than what's sent, each compared as _alike says. The Kind only once it's picked, and Title and Date as the record
+    eid is shown (a Title without the spaces at its ends, as the page sends it)."""
     have = doccat.row(db, pid, key)
     now = {k: v for k, v in (have["body"] if have else {}).items() if k in was}
     if "title" in was or "date" in was:
         e = next((e for e in json.loads(records.served(db, pid) or b"{}").get("events") or [] if e.get("id") == eid), {})
         now.update({k: v for k, v in (("title", str(e.get("title") or "").strip()), ("date", str(e.get("t") or "")[:10])) if k in was})
-    return {k: now.get(k) for k in was if k in sent and (k != "kind" or now.get(k)) and (now.get(k) or "") not in ((was[k] or "").strip(), (sent[k] or "").strip())}
+    out = {k: now.get(k) for k in was if k in sent and (k != "kind" or now.get(k))
+           and _alike(k, now.get(k)) not in (_alike(k, was[k]), _alike(k, sent[k]))}
+    if "keyKind" in out and not out["keyKind"]:   # no key document any more: its Kind is said too, so Save again sends both
+        out["kind"] = have["body"].get("kind") if have else None
+    return out
 
 
 def _clock(db, pid, e):
