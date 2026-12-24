@@ -21,6 +21,7 @@ from unittest import mock
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
 from server import clock, config, costplan, crossmatch, cycle_tracking, edits, encounters, export, family, jobs, phone_review, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 ROOT, inside, database = mode.ROOT, mode.inside, mode.database
@@ -442,6 +443,39 @@ class Asks(unittest.TestCase):
         self.assertEqual((r["state"], r["headline"], r["groups"][0]["rows"][0]), ("review", "2 new records",
                          {"what": "Ferritin", "value": "43 ng/mL", "day": "2025-05-02", "ahead": False}))
         self.assertEqual(add(pid, jid)["state"], "saved")
+
+
+class Python(unittest.TestCase):
+    """No words of Python's reach the person: they're about the code."""
+    def raised(self, fn):
+        try:
+            fn()
+        except ValueError as e:
+            return e
+        self.fail("nothing was raised")
+
+    def test_who_raised_it(self):
+        def unpacked():
+            a, b = [1]
+        for fn in (unpacked, lambda: int("x"), lambda: [].index(4), lambda: json.loads("{")):
+            self.assertEqual(jobs._explain(self.raised(fn), "parsing"), "The importer stopped with an error while reading these files. Nothing was saved. The details are in the app's log.")
+        e = self.raised(lambda: csv_labs.parse({}, []))
+        self.assertEqual(jobs._explain(e, "parsing"), f"{str(e).strip()} Nothing was saved.")
+
+    def test_a_reader_that_meets_one(self):
+        """Through the reader: its own refusal is said, and Python's is the general sentence."""
+        pid = new_profile()
+        r = review(pid, added(pid, {"a.csv": HEAD + "2025-03-14," + "x" * 140_000 + ",12,ng/mL,\n"}))
+        self.assertEqual((r["state"], r["said"]), ("failed", "a.csv couldn't be read as a spreadsheet near line 2. Nothing was saved."))
+        with mock.patch.object(csv_labs, "parse", lambda *a, **k: int("a name of the file's")):
+            r = review(pid, added(pid, SAMPLES["spreadsheet"]()))
+        self.assertEqual((r["state"], r["said"]), ("failed", "Something went wrong while reading these files. Nothing was saved."))
+
+    def test_a_parsers_words(self):
+        for theirs, ours in (("a.xml isn't well-formed XML (mismatched tag: line 4, column 2).", "a.xml couldn't be read."),
+                             ("a.xml is not well-formed XML (not well-formed (invalid token): line 1, column 0)", "a.xml couldn't be read"),
+                             ("a.csv couldn't be read as a spreadsheet near line 3: field larger than field limit (131072).", "a.csv couldn't be read as a spreadsheet near line 3.")):
+            self.assertEqual(phone_review.plain(theirs), ours)
 
 
 def imports(pid):

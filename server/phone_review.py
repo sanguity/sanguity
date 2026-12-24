@@ -174,6 +174,7 @@ _PARTS = [(re.compile(p), w) for p, w in (
     (r"\bThe upload is empty\.", "There was nothing in these files."),
     (r"\b([Tt])he upload has\b", r"\1hese files have"), (r"\b([Tt])he upload's\b", r"\1hese files'"), (r"\bThis upload has\b", "These files have"),
     (r"so the upload was not read", "so none of it was read"),
+    (r"(?:isn't|is not) well-formed XML \((?:[^()]|\([^()]*\))*\)", "couldn't be read"), (r"(couldn't be read as a spreadsheet near line \d+): [^.]*\.", r"\1."),
     (r"\b[Aa]n upload can hold at most\b", "You can add at most"), (r"than an upload can hold\b", "than can be added at once"),
     (r"\bis in this upload already\b", "is among these files already"), (r"\bin (?:the|this) upload\b", "among these files"),
     (r"outside the upload's folder", "outside the folder it came in"),

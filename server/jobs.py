@@ -59,6 +59,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
+from .tracebacks import said_by_the_app
 from . import activity, config, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, preview, profiles as prof, records, sandbox, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
@@ -261,7 +262,9 @@ def _after_anyway(fn):
 
 
 def _explain(e, stage):
-    if isinstance(e, (Failed, ValueError)):   # ValueError: an importer's own plain-language reason (the contract)
+    # ValueError: an importer's own plain-language reason (the contract); in phone mode only one the app's code raised itself
+    told = isinstance(e, Failed) or isinstance(e, ValueError) and (not config.PHONE or said_by_the_app(e))
+    if told:
         msg = (sandbox.told(str(e)) if config.PHONE else str(e)).strip() or "These files couldn't be read."   # (may be its reader's)
     elif stage == "saving":
         msg = "The records were read but couldn't be saved."
@@ -269,7 +272,7 @@ def _explain(e, stage):
         msg = "The importer stopped with an error while reading these files."
     if "nothing was saved" not in msg.lower():
         msg += " Nothing was saved."
-    if not isinstance(e, (Failed, ValueError)):
+    if not told:
         msg += " The details are in the app's log."
     return msg
 
