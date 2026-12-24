@@ -3,7 +3,7 @@ stay, or merge two events into one. Stored in the edits table (schema version 15
 records each time they are put together (records._assemble calls apply()).
 
 An edit belongs to the profile, never to an import: undoing or replacing an import, or a rebuild of the setup
-build, leaves it in place. It finds its event again by the event's key, never by its id (a re-import gives every
+build, leaves it in place (but for one an uploaded export brought, undone with it: brought.py). It finds its event again by the event's key, never by its id (a re-import gives every
 event a new id):
 
   - an importer's source key ("fhir:Observation/abc", see docs/importers.md, "Source keys"), when the event has one;

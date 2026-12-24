@@ -725,7 +725,7 @@ def _save(db, j):
     stays = {e["ref"] for e in (held.get("labs") or {}).get("listed") or [] if e.get("asked")} & (set(picks["keep"]) - set(picks["rename"]))
     sent = {ref: t for ref, t in sent.items() if ref not in stays}
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
-    from . import cycle_tracking
+    from . import brought, cycle_tracking
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
     with export.photo_files(pid) as written, dbm.transaction(db):
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
@@ -782,6 +782,7 @@ def _save(db, j):
             # (visit-prep 8) its uploader's own Only me visit prep items, for them alone: their account asked here, under the
             # write lock (_prep_owner: still a member)
             owner = _prep_owner(db, pid, upload_id) if own_rels else None
+            was = brought.before(db, pid)
             back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner) \
                 if export.brings(data) or (owner and own) else None
             restored = {k: v for k, v in (back or {}).items()
@@ -792,13 +793,14 @@ def _save(db, j):
                 summary["prepOwn"] = told                                       # to them alone (describe)
             if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
                 summary["links_dropped"] = back["docLinks_dropped"]
+            corrected = bool(brought.added(db, pid, was)) if back is not None else False
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
             # remove the upload by, so it's cancelled with it, saying so; a first pull is saved, its upload removed below
             # results here their source sends again, updated in place (#869), and records of any kind (#920)
             amended = preview.updates(dups) + preview.changes(dups)
             # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
             # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
-            if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
+            if not (preview.adds_anything(new) or watch or restored or amended or corrected) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
                                        _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
@@ -824,14 +826,15 @@ def _save(db, j):
                 if held.get("choice"):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place
-            # (#869) need an import to be undone by
-            if preview.adds_anything(new) or watch or amended:
+            # (#869), and an export's corrections, need an import to be undone by
+            if preview.adds_anything(new) or watch or amended or corrected:
                 keepdocs, n = prof.index_documents(db, pid, new["details"], stored)
                 summary["counts"]["documents"] = n
                 iid = records.store(db, pid, new, "upload", fmt=name)
                 prof.link_documents(db, iid, keepdocs)
                 if back is not None:   # (#1097) an export's labs charted under another test, among the records just saved
                     labmap.from_export(db, pid, data)
+                    brought.keep(db, pid, iid, was)   # its corrections, so its Undo takes them back
                 # (#920) a medication stopped, a problem resolved, a claim processed: first, so a record's results
                 # updated after it add to what it was (one "before" an event, as update() keeps them)
                 if preview.changes(dups):

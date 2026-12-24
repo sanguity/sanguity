@@ -17,8 +17,11 @@ Undo removes everything the import added, and only that, in one transaction:
     ("lab_matches"), for the question asked first
   - the spreadsheet columns its review matched by hand and the unit choices it made (look.forget: csvmap.py,
     unitchoices.py, #1671, #1648), unless another import has been read with them since
-It never touches anything else stored apart from the import's rows: settings, other imports, corrections (#33); but what a
-medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes back with it.
+  - the corrections, same-result decisions, Costs marks and the like an uploaded Sanguity export brought, each while it's
+    still as the import left it (brought.py)
+It never touches anything else stored apart from the import's rows: settings, other imports, the person's own corrections
+(#33); but what a medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes
+back with it.
 
 By origin:
   upload    undone as above: the profile is as it was before the import; the results it updated in place, sent again
@@ -42,7 +45,7 @@ another import linking it. Asked before anything is read for the undo, and again
 """
 import collections, json, os
 
-from . import activity, crypto, db as dbm, importers as registry, labmap, records, uploads, watch_store
+from . import activity, brought, crypto, db as dbm, importers as registry, labmap, records, uploads, watch_store
 from .importers import _payments
 
 FILES_SHOWN = 20   # file names listed per import; the rest are counted
@@ -304,14 +307,17 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
             from . import medications, sync
-            meds = medications.of_records(db, pid) if sync.renamed(db, iid) else None   # (#960) a medication it renamed
+            mine, hung = brought.noted(db, iid)
+            # (#960) a medication it renamed, by a correction it brought too
+            meds = medications.of_records(db, pid) if hung is not None or sync.renamed(db, iid) else None
+            brought.take_back(db, pid, iid, mine)
             sync.unapply(db, iid)
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
             look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
             records.drop(db, pid, [iid])   # events, series, results, documents: by cascade
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
-                medications.follow(db, pid, meds, gone_only=True)
+                medications.follow(db, pid, meds, gone_only=True, leave=hung)
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)

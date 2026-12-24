@@ -22,7 +22,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crypto, db as dbm, documents, history, jobs, main, profiles as prof, pdfdoc, records, uploads, watch_store   # noqa: E402
+from server import (accounts, activity, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
+                    med_reminders, oop, pdfdoc, profiles as prof, records, rowprint, unitchoices, uploads, watch_store)
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -36,6 +37,44 @@ FIX = os.path.join(ROOT, "tests", "fixtures")
 SANGUITY = os.path.join(FIX, "importers", "sanguity", "export")
 FHIR = os.path.join(FIX, "importers", "fhir", "bundle")
 APPLE = os.path.join(FIX, "apple_health", "apple_health_export", "export.xml")
+
+# an export's records, and the corrections of each kind another one brings on them (fictional)
+BASE = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional file",
+        "events": [{"id": n, "t": t, "k": k, "title": title, "sub": "", "key": key} for n, (t, k, title, key) in enumerate((
+            ("2025-04-01T09:00:00", "visit", "Annual physical (fictional)", "f:v1"),
+            ("2025-04-11T09:00:00", "visit", "Follow-up (fictional)", "f:v2"),
+            ("2025-04-12T09:05:00", "visit", "Clinic visit (fictional)", "f:v3"),
+            ("2025-04-13T09:00:00", "visit", "First desk (fictional)", "f:v4"),
+            ("2025-04-13T10:00:00", "visit", "Second desk (fictional)", "f:v5"),
+            ("2025-04-15T09:00:00", "letter", "Results letter (fictional)", "f:l1"),
+            ("2025-04-20", "med", "Fictionamide 10 mg tablet", "f:m1")), 1)],
+        "details": {}, "costs": [],
+        "labs": [{"name": "Hemoglobin", "unit": "g/dL", "loinc": "718-7", "key": "f:hgb", "panel": "CBC", "pts": [["2025-04-01T09:00:00", 13.5, 12, 16, "", "13.5"]]},
+                 {"name": "HGB-X", "unit": "g/dL", "key": "f:hgbx", "panel": "CBC", "pts": [["2025-05-01T09:00:00", 13.1, 12, 16, "", "13.1"]]}]}
+EXTRA = {"id": 90, "t": "2025-07-01T09:00:00", "k": "visit", "title": "New visit (fictional)", "sub": "", "key": "f:v9"}
+
+
+def was(key):
+    e = next(e for e in BASE["events"] if e["key"] == key)
+    return {k: e[k] for k in ("t", "k", "title")}
+
+
+BROUGHT = {
+    "edits": [{"action": "hide", "key": "f:v1", "value": {"was": was("f:v1")}, "at": 1700000000, "by": "robin"},
+              {"action": "rename", "key": "f:v2", "value": {"was": was("f:v2"), "title": "Not a follow-up"}, "at": 1700000001},   # the person has their own
+              {"action": "date", "key": "f:v3", "value": {"was": was("f:v3"), "t": "2020-01-01T09:00:00"}, "at": 1700000002},
+              {"action": "merge", "key": "f:v4", "other": "f:v5", "value": {"was": was("f:v4"), "other": was("f:v5")}, "at": 1700000003},
+              {"action": "kind_rule", "key": "rule:fictional", "moved": ["f:l1"], "at": 1700000004,
+               "value": {"k": "contact", "from": "letter", "title": "Results letter (fictional)", "source": "fictional file", "label": "Fictional"}},
+              {"action": "rename", "key": "f:m1", "value": {"was": was("f:m1"), "title": "Otheramide 5 mg tablet"}, "at": 1700000005}],
+    "same": [{"a": "f:one", "b": "f:two", "same": False, "value": {}, "at": 1700000006}],
+    "marks": [{"key": "pay:h:fictional", "value": {"hsa": "HSA"}, "at": 1700000007}],
+    "look": [{"kind": "date_ok", "of": "event", "key": "f:v2", "at": 1700000008,
+              "value": {"batch": "ab12", "title": "Follow-up", "t": "2025-04-11", "why": None, "label": None, "n": 1}}],
+    "labmaps": [{"importer": "csv", "name": "HGB-Y", "unit": "g/dL", "loinc": "", "target": "Hemoglobin", "checked": True, "at": 1700000009}],
+    "refiled": [{"key": "f:hgbx", "name": "HGB-X", "unit": "g/dL", "as": "Hemoglobin"}],
+    "columns": [{"headers": ["Day", "Name", "Number"], "columns": {"0": "date", "1": "test", "2": "value"}, "at": 1700000010}],
+    "units": [{"test": "HGB-X", "unit": "g/dL", "loinc": None, "choice": "apart", "to_unit": "g/L", "at": 1700000011}]}
 
 
 def folder_files(top, prefix=""):
@@ -730,6 +769,207 @@ class History(unittest.TestCase):
         self.assertEqual(e["title"], "Visit \ufffd")
         self.assertEqual(data["details"][str(e["id"])]["notes"], "cut \ufffd off")
         self.assertEqual(data["source"], "Portal \ufffd")
+
+    # ---------------------------------------------------------------- the corrections an export brought
+
+    TABLES = ("edits", "same_results", "cost_marks", "look_marks", "labmaps", "labmap_changes", "csv_maps", "unit_choices")
+
+    def sent(self, pid, data, c=None):
+        """An export's data.json uploaded and saved as the page's Save does, what the profile has already left out."""
+        c = c or self.ines
+        up = self.upload(pid, {"data.json": json.dumps(data).encode()})
+        jid = c.post(f"/api/profiles/{pid}/uploads/{up}/import", json={}, headers=H).json()["id"]
+        end = time.time() + 30
+        while time.time() < end:
+            j = c.get(f"/api/profiles/{pid}/jobs/{jid}").json()
+            if j["state"] == "preview":
+                self.assertEqual(c.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", json={"keep": []}, headers=H).status_code, 202)
+            elif j["state"] in ("done", "failed", "discarded"):
+                self.assertEqual(j["state"], "done", j)
+                return j
+            time.sleep(0.05)
+        self.fail(f"job {jid} didn't finish")
+
+    def corrected(self, pid):
+        """The records as the page is served them, and the rows of every kind of correction, opened."""
+        rows = {t: [{k: v for k, v in rowprint.opened(t, dict(r)).items() if k != "used"}
+                    for r in self.db.execute(f"SELECT * FROM {t} WHERE profile_id=? ORDER BY id", (pid,))] for t in self.TABLES}
+        return {"served": json.loads(records.served(self.db, pid)), **rows}
+
+    def there_before(self, own=True):
+        """A profile with BASE's records; own: with a correction, a decision and a mark of the person's own. -> it, {key: event id}"""
+        pid = self.profile()
+        self.sent(pid, BASE)
+        ids = {records._dec(r["body"])["key"]: r["id"] for r in self.db.execute("SELECT id, body FROM events WHERE profile_id=?", (pid,))}
+        with dbm.transaction(self.db):
+            if own:
+                edits.add(self.db, pid, self.uids["ines"], "rename", ids["f:v2"], title="My own title")
+                crossmatch.decide(self.db, pid, self.uids["ines"], "f:three", "f:four", True, [])
+                oop.set_mark(self.db, pid, self.uids["ines"], "pay:h:mine", hsa="FSA")
+        return pid, ids
+
+    def titles(self, pid):
+        return {e["title"]: e["k"] for e in json.loads(records.served(self.db, pid))["events"]}
+
+    def test_undo_takes_back_the_corrections_an_export_brought(self):
+        for what, more in (("with a new record", [EXTRA]), ("with nothing else new", [])):
+            with self.subTest(what):
+                pid, _ = self.there_before()
+                before = self.corrected(pid)
+                j = self.sent(pid, {**BASE, "events": BASE["events"] + more, "corrections": BROUGHT})
+                self.assertIsNotNone(j["import_id"], "something to undo")
+                now, titles = self.corrected(pid), self.titles(pid)
+                self.assertNotIn("Annual physical (fictional)", titles)
+                self.assertNotIn("Second desk (fictional)", titles, "merged")
+                self.assertEqual((titles["My own title"], titles["Otheramide 5 mg tablet"], titles["Results letter (fictional)"]), ("visit", "med", "contact"))
+                self.assertIn("2020-01-01T09:00:00", [e["t"] for e in now["served"]["events"]])
+                for t in self.TABLES:
+                    self.assertGreater(len(now[t]), len(before[t]), t)
+                self.undo(pid, j["import_id"])
+                self.assertEqual(self.corrected(pid), before)
+
+    def test_undo_by_another_member_takes_them_back_too(self):
+        pid, _ = self.there_before()
+        self.db.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=?", (self.uids["tomas"], pid))
+        before = self.corrected(pid)
+        j = self.sent(pid, {**BASE, "corrections": BROUGHT})
+        self.undo(pid, j["import_id"], self.tomas)
+        self.assertEqual(self.corrected(pid), before)
+
+    def test_what_the_person_corrected_since_stays(self):
+        pid, ids = self.there_before()
+        j = self.sent(pid, {**BASE, "corrections": BROUGHT})
+        me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+        with dbm.transaction(self.db):
+            edits.add(self.db, pid, me["id"], "date", ids["f:v3"], t="2021-02-03")      # in place of the one brought
+            edits.add(self.db, pid, me["id"], "hide", ids["f:v5"])                       # one of their own
+            crossmatch.decide(self.db, pid, me["id"], "f:one", "f:two", True, [])
+            (brought_id,) = [r["id"] for r in self.db.execute("SELECT id, target_key FROM cost_marks WHERE profile_id=?", (pid,))
+                             if crypto.dec(r["target_key"]) == "pay:h:fictional"]
+            oop.set_mark(self.db, pid, me["id"], "pay:h:fictional", hsa="FSA")           # its id given again
+            self.assertEqual(self.db.execute("SELECT MAX(id) FROM cost_marks").fetchone()[0], brought_id)
+            unitchoices.write(self.db, pid, me, "HGB-X", None, "g/dL", "alias", "g/L")   # changed in place
+            csvmap.remember(self.db, pid, me, ["Day", "Name", "Number"], {0: "date", 2: "test", 1: "value"}, None)
+            (match,) = self.db.execute("SELECT id FROM labmaps WHERE profile_id=?", (pid,)).fetchone()
+            labmap.change(self.db, match, "HGB-X", me)
+        theirs = {t: self.corrected(pid)[t] for t in ("cost_marks", "csv_maps", "unit_choices", "labmaps")}
+        self.undo(pid, j["import_id"])
+        now = self.corrected(pid)
+        self.assertEqual(sorted((x["action"], x["target_key"]) for x in now["edits"]), [("date", "f:v3"), ("hide", "f:v5"), ("rename", "f:v2")])
+        self.assertEqual(sorted((x["a_key"], x["same"]) for x in now["same_results"]), [("f:one", 1), ("f:three", 1)])
+        self.assertEqual({t: now[t] for t in theirs}, theirs)
+        self.assertEqual((now["look_marks"], now["labmap_changes"]), ([], []))
+
+    def test_two_exports_with_the_same_corrections_undone_in_either_order(self):
+        """The second finds them there: they go with the first, which brought them, as a record both files had does."""
+        for first in (True, False):
+            with self.subTest("the first undone first" if first else "the second undone first"):
+                pid, _ = self.there_before()
+                before = self.corrected(pid)
+                a = self.sent(pid, {**BASE, "corrections": BROUGHT})["import_id"]
+                b = self.sent(pid, {**BASE, "events": BASE["events"] + [EXTRA], "corrections": BROUGHT})["import_id"]
+                corrections = {t: self.corrected(pid)[t] for t in self.TABLES}
+                self.undo(pid, a if first else b)
+                self.assertEqual({t: self.corrected(pid)[t] for t in self.TABLES}, {t: before[t] for t in self.TABLES} if first else corrections)
+                self.undo(pid, b if first else a)
+                self.assertEqual(self.corrected(pid), before)
+
+    def test_corrections_removed_and_brought_again_are_the_later_imports(self):
+        for first in (True, False):
+            with self.subTest("the first undone first" if first else "the second undone first"):
+                pid, _ = self.there_before(own=False)
+                before = self.corrected(pid)
+                a = self.sent(pid, {**BASE, "corrections": BROUGHT})["import_id"]
+                with dbm.transaction(self.db):
+                    for t in self.TABLES:
+                        self.db.execute(f"DELETE FROM {t} WHERE profile_id=?", (pid,))
+                b = self.sent(pid, {**BASE, "events": BASE["events"] + [EXTRA], "corrections": BROUGHT})["import_id"]
+                brought = {t: self.corrected(pid)[t] for t in self.TABLES}
+                self.undo(pid, a if first else b)
+                self.assertEqual({t: self.corrected(pid)[t] for t in self.TABLES}, brought if first else {t: [] for t in self.TABLES})
+                self.undo(pid, b if first else a)
+                self.assertEqual(self.corrected(pid), before)
+
+    def test_corrections_a_rebuild_moved_are_taken_back(self):
+        """A record of the setup build, corrected by an export, comes back with another title: the correction, the answer
+        and the re-filed lab follow it, and are still the import's."""
+        pid, folder = self.profile(), tempfile.mkdtemp(dir=TMP)
+
+        def rebuilt(title):
+            with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+                json.dump({"built": "2026-11-01T00:00:00+00:00", "events": [{"id": 1, "t": "2025-04-01T09:00:00", "k": "visit", "title": title}],
+                           "details": {}, "costs": [], "labs": [{**x, "key": None} for x in BASE["labs"]]}, f)
+            prof.import_dataset(self.db, pid, folder, origin="build")
+        rebuilt("Check-up (fictional)")
+        key = edits.content_key("visit", "2025-04-01T09:00:00", "Check-up (fictional)")
+        j = self.sent(pid, {"built": BASE["built"], "events": [EXTRA], "details": {}, "costs": [], "labs": [], "corrections": {
+            "edits": [{"action": "hide", "key": key, "value": {"was": {"k": "visit", "t": "2025-04-01T09:00:00", "title": "Check-up (fictional)"}}}],
+            "look": [{**BROUGHT["look"][0], "key": key}], "refiled": [{**BROUGHT["refiled"][0], "key": None}]}})
+        before = self.corrected(pid)
+        rebuilt("Yearly check-up (fictional)")
+        moved = self.corrected(pid)
+        for t in ("edits", "look_marks", "labmap_changes"):
+            self.assertEqual((len(before[t]), len(moved[t])), (1, 1), t)
+            self.assertNotEqual(moved[t], before[t], t)
+        self.assertNotIn("Yearly check-up (fictional)", self.titles(pid), "still hidden")
+        self.undo(pid, j["import_id"])
+        self.assertIn("Yearly check-up (fictional)", self.titles(pid))
+        self.assertEqual({t: self.corrected(pid)[t] for t in self.TABLES}, {t: [] for t in self.TABLES})
+
+    def test_an_import_from_before_its_corrections_were_noted(self):
+        pid, _ = self.there_before()
+        j = self.sent(pid, {**BASE, "events": BASE["events"] + [EXTRA], "corrections": BROUGHT})
+        note = self.db.execute("SELECT note FROM imports WHERE id=?", (j["import_id"],)).fetchone()[0]
+        self.assertTrue(note.startswith(crypto.FIELD), "sealed")
+        self.db.execute("UPDATE imports SET note=NULL WHERE id=?", (j["import_id"],))
+        rows = {t: self.corrected(pid)[t] for t in self.TABLES}
+        self.undo(pid, j["import_id"])
+        self.assertEqual({t: self.corrected(pid)[t] for t in self.TABLES}, rows)
+        self.assertNotIn("New visit (fictional)", self.titles(pid))
+
+    def test_what_hangs_on_a_medication_a_correction_renamed_goes_back_with_it(self):
+        """What was added under the brought name; what was kept by that name before the import stays there."""
+        pid, _ = self.there_before()
+        me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+
+        def kept(name):
+            med = name.lower()
+            with dbm.transaction(self.db):
+                rid = med_reminders.add(self.db, pid, me, {"med": med, "name": name, "times": ["08:00"], "days": [], "tz": "UTC"})
+                return {"med_reminders": rid, **{t: self.db.execute(
+                    f"INSERT INTO {t}(profile_id, body, created_name, created) VALUES(?, ?, 'ines', 1700000000)", (pid, records._enc(b))).lastrowid
+                    for t, b in (("med_doses", {"med": med, "name": name, "t": "2025-05-01T08:00", "status": "taken"}),
+                                 ("journal", {"kind": "side_effect", "t": "2025-05-01T09:00", "title": "Fictional rash", "med": name}))}}
+
+        def on(ids):
+            return [records._dec(self.db.execute(f"SELECT body FROM {t} WHERE id=?", (i,)).fetchone()[0])["med"].lower().split()[0] for t, i in ids.items()]
+
+        def supply(med):
+            with dbm.transaction(self.db):
+                return self.db.execute("INSERT INTO med_supply(profile_id, body, created_name, created) VALUES(?, ?, 'ines', 1700000000)",
+                                       (pid, records._enc({"med": med, "usual": 30}))).lastrowid
+        old, other = kept("Fictionamide"), kept("Otheramide")
+        j = self.sent(pid, {**BASE, "corrections": BROUGHT})
+        since, sup = kept("Otheramide"), {"med_supply": supply("otheramide")}
+        self.undo(pid, j["import_id"])
+        self.assertEqual((on(old), on(other), on(since), on(sup)), (["fictionamide"] * 3, ["otheramide"] * 3, ["fictionamide"] * 3, ["fictionamide"]))
+
+    def test_an_exports_journal_and_doses_stay_after_its_undo(self):
+        pid, _ = self.there_before()
+        j = self.sent(pid, {**BASE, "corrections": BROUGHT, "journal": [{"kind": "note", "t": "2025-05-01T09:00", "title": "A fictional note",
+                                                                      "note": "Slept well", "at": 1700000000, "by": "robin"}]})
+        self.assertEqual(j["restored"]["journal"], 1, j)
+        self.undo(pid, j["import_id"])
+        self.assertEqual([x["title"] for x in json.loads(records.served(self.db, pid))["journal"]], ["A fictional note"])
+
+    def test_an_undo_that_fails_leaves_the_corrections(self):
+        pid, _ = self.there_before()
+        j = self.sent(pid, {**BASE, "corrections": BROUGHT})
+        before = self.corrected(pid)
+        me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+        with self.assertRaises(KeyError):   # its log entry, near the end, can't be written
+            history.undo(self.db, pid, j["import_id"], {k: me[k] for k in ("id",)})
+        self.assertEqual(self.corrected(pid), before)
 
 
 class Schema(unittest.TestCase):
