@@ -337,7 +337,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
     });
     const last = (sched.at(-1)?.at || "") + "~";
     if (need) add(last, m, L.asNeeded(m, need.dose, also()), true, other);   // As needed (#1095): Log a dose, its usual amount to start with; what was logged beside it
-    else if (!sched.length && mrIdle(m, today)) add(last, m, el("li", {class: "dose-today" + (other.length ? " logged" : ""), "data-dose-row": m.key + " "},
+    else if (!sched.length && mrIdle(m, today)) add("~~", m, el("li", {class: "dose-today" + (other.length ? " logged" : ""), "data-dose-row": m.key + " "},
       el("span", {class: "dose-slot", text: mrIdle(m, today)}), open(m), other.length ? el("span", {class: "dose-got"}, ...also()) : null, ...L.at(m.key + " ", false)), false, other);
     else if (!sched.length || other.length) add(last, m, el("li", {class: "dose-today" + (other.length ? " logged" : ""), "data-dose-row": m.key + " "},
       el("span", {class: "dose-slot", text: sched.length ? "Also" : "Any time"}), open(m),
@@ -345,7 +345,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
         : sched.length || !other.length ? L.quick(m, null, m.key + " ", m.name, few) : L.another(m, m.key + " ", other)) : L.none(), ...L.at(m.key + " ", write && !sched.length)), !sched.length, other);
   }
   if (!write && !shown) rows.length = 0;   // a viewer's, with nothing logged: the hint says so
-  // by time ("HH:MM"), its Also after its medication's last ("HH:MM~"), those with none last ("~"); stable, so a
+  // by time ("HH:MM"), its Also after its medication's last ("HH:MM~"), those with none last ("~"), and after them those with no dose today ("~~"); stable, so a
   // medication's own keep their order
   rows.sort((a, b) => (a[0] > b[0]) - (a[0] < b[0]));
   let pick = rows;
