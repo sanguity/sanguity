@@ -143,6 +143,25 @@ class Rule(unittest.TestCase):
                         found = [n + bool(x) for n, x in zip(found, want)]
         self.assertGreater(min(found), 100, "both ways found some")
 
+    def test_a_days_rows_with_one_unit_written_many_ways(self):
+        """Twice the rows of a day are about twice the work, whatever each writes for its unit: the calls made are counted, not the time."""
+        def calls(n):
+            rows = {(1, "2026-03-04"): [(1, k, [f"Row {k}", str(k), "mg" + " " * (k % 60) + "/" + " " * (k // 60) + "dL"]) for k in range(n)]}
+            held, made = cm._Rows(list, rows), [0]
+
+            def count(frame, event, arg):
+                made[0] += event in ("call", "c_call")
+            was = sys.getprofile()
+            sys.setprofile(count)
+            try:
+                got = [cm._rows_of(held, S(f"Series {k}", "mg/dL"), P("2026-03-04", k)) for k in range(n)]
+            finally:
+                sys.setprofile(was)
+            self.assertEqual(got, [([], [(1, k)]) for k in range(n)])
+            return made[0]
+        calls(10)   # (what's worked out once and kept)
+        self.assertLess(calls(1200), 3 * calls(600))
+
     def test_time_to_the_minute_and_date_tolerance(self):
         a, b = S("Hemoglobin", "g/dL", "718-7"), S("Hemoglobin", "g/dL", "718-7", imp=2)
         self.assertTrue(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T09:46:00", 12.1)),
