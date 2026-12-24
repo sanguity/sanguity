@@ -6,7 +6,9 @@ routes_phone_meds.py). It's checked and kept as a server's is (medications.check
   again, its answer lost, it's answered as saved (once.py keeps only what's added).
 - Removing it takes its schedule and its supply settings along, so nothing rings for a medication that isn't there, and its links
   to documents, which stay. It's refused where doses of it are logged or a journal entry is linked to it, which would be left on
-  nothing, and for one a file brought that the person hasn't changed: that goes with its import (phone_undo.py), or stays.
+  nothing. One a file brought is removed as any other: its import's undo passes over what's gone, and the file added again
+  brings it again.
+- The journal's entries, linked by name, go along to a new name, but not where another medication has the old one.
 
 What hangs on it but can't be read is passed over: whose it is isn't known.
 """
@@ -22,8 +24,8 @@ CHANGED = "This was changed since you opened it. Open it again, then make your c
 DAMAGED = "This medication is damaged and can't be read, so nothing was changed."
 DOSED = "Doses of it are logged, so it stays."
 IN_JOURNAL = "Your journal has an entry linked to it, so it stays."
-FILED = "It came from a file, so it can't be removed here."
 END_IT = " To end it, choose Change and give the day it stopped."
+PAUSE = " To stop its reminders, pause or remove its schedule."
 BROKEN = (crypto.KeyError_, ValueError, TypeError, AttributeError, LookupError)   # what reading a damaged row raises
 
 
@@ -37,7 +39,7 @@ class Refused(Exception):
 
 def _entry(db, pid, eid):
     """(its row, its body) of the profile's own entry eid; 404 for none, 409 for one that can't be read."""
-    r = db.execute("SELECT id, body, created_by, changed_by, changed FROM med_entries WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
+    r = db.execute("SELECT id, body, changed FROM med_entries WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
     try:
         b = json.loads(crypto.dec(r["body"])) if r else {}
         own = b.get("own") and isinstance(b["key"], str)
@@ -60,25 +62,31 @@ def _of(db, pid, table, field, value):
     return out
 
 
-def _kept(db, pid, r, b):
-    """Why entry (r, b) can't be removed, or None. Asked before anything is written (it reads the records served)."""
-    if r["created_by"] is None and r["changed_by"] is None:   # (as med_log.filed; changed here, it's the person's: phone_undo's rule)
-        why = FILED
-    elif _of(db, pid, "med_doses", "med", b["key"]):
-        why = DOSED
-    elif b.get("name") and _of(db, pid, "journal", "med", b["name"]) and b["name"] not in [n for k, n in med_log.medications(db, pid).items() if k != b["key"]]:
-        why = IN_JOURNAL
-    else:
-        return None
-    return why + ("" if b.get("stop") else END_IT)
+def _in_journal(db, pid, b):
+    """Whether the journal has an entry linked to b: by its name, where no other medication has that. Asked before anything is written
+    (it reads the records served)."""
+    return bool(b.get("name") and _of(db, pid, "journal", "med", b["name"]) and b["name"] not in [n for k, n in med_log.medications(db, pid).items() if k != b["key"]])
+
+
+def _kept(db, pid, b):
+    """Why entry b can't be removed, or None."""
+    why = DOSED if _of(db, pid, "med_doses", "med", b["key"]) else IN_JOURNAL if _in_journal(db, pid, b) else None
+    if why and phone_meds._current(_med(b)) and not b.get("again"):   # (one started again isn't ended by its stop: PAUSE)
+        why += END_IT
+    return why
+
+
+def _med(b):
+    """Entry b as the medication it's shown as."""
+    m, = medications.with_entries([], [b])[0]
+    return m
 
 
 def _rings(db, uid, r, b):
     """Whether a line of the entry b reminds, now or later."""
     if not r["on"] or r["paused"] or r["asneeded"]:
         return False
-    m, = medications.with_entries([], [b])[0]
-    end, why = med_reminders.ends(r, m)
+    end, why = med_reminders.ends(r, _med(b))
     return why != "stopped" and not (end and end < settings.local_now(db, uid).date().isoformat())
 
 
@@ -104,7 +112,7 @@ def page(db, pid, uid, name):
         except Refused:
             continue
         if phone_meds.ref(b["key"]) == name:
-            why = _kept(db, pid, r, b)
+            why = _kept(db, pid, b)
             return {"id": i, "fields": {k: b.get(k) or "" for k in FIELDS}, "was": stale.rev(r),
                     "remove": {"asks": None if why else _asks(db, pid, uid, r, b), "refused": why}}
     return None
@@ -148,19 +156,21 @@ def add(db, pid, s, request, sent):
     return _answer(_entry(db, pid, eid)[1], eid)
 
 
-def change(db, pid, s, request, eid, sent):
-    _, b = _entry(db, pid, eid)
-    body = _read(db, s["id"], sent, b)
-    try:
-        routes_meds.change_own(pid, eid, body, request, s, db)
-    except HTTPException as e:
-        if e.status_code == 400:   # (each field is right by itself: a stop after it was started again)
-            raise Refused(400, e.detail, "stop") from None
-        if e.status_code != 409:
-            raise
-        now, sent_ = _entry(db, pid, eid)[1], medications.check(body.model_dump(include=set(medications.FIELDS)), True)
-        if any((now.get(k) or "") != sent_.get(k, "") for k in FIELDS):
-            raise Refused(409, CHANGED) from None
+def change(db, pid, s, ip, eid, sent):
+    with dbm.transaction(db):
+        r, b = _entry(db, pid, eid)
+        body = _read(db, s["id"], sent, b)
+        fields = medications.check(body.model_dump(include=set(medications.FIELDS)), True)
+        if body.was != stale.rev(r):
+            if any((b.get(k) or "") != fields.get(k, "") for k in FIELDS):
+                raise Refused(409, CHANGED)
+            return _answer(b, eid)
+        follow = fields["name"] != b.get("name") and _in_journal(db, pid, b)
+        try:
+            medications.change_own(db, pid, s, eid, fields, follow)
+        except medications.EntryError as e:   # (each field is right by itself: a stop after it was started again)
+            raise Refused(400, str(e) + PAUSE, "stop") from None
+        activity.log(db, "medication", s, pid, medications.log_detail("own.change"), ip)
     return _answer(b, eid)
 
 
@@ -168,7 +178,7 @@ def remove(db, pid, s, ip, eid):
     """The entry gone, with what hangs on it by its key alone; or Refused, and nothing is."""
     with dbm.transaction(db):
         r, b = _entry(db, pid, eid)
-        if why := _kept(db, pid, r, b):
+        if why := _kept(db, pid, b):
             raise Refused(409, why)
         for i in _of(db, pid, "med_reminders", "med", b["key"]):
             med_reminders.remove(db, pid, i)
