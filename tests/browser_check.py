@@ -3353,9 +3353,10 @@ def signin_forgot_check(check, browser, base, cookies):
         ctx.close()
     check("sign-in: under the password, a forgotten one is asked of whoever set up Sanguity, and that person is given the "
           "reset command; not on an install that signs in only with its provider (#1685)",
-          got == {"text": "Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run "
-                          "server.manage reset-password with your username on the server.",
-                  "shown": True, "code": "server.manage reset-password", "oidc only": False}, got)
+          got == {"text": "Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run this on "
+                          "the server, with your username: docker compose exec app python -m server.manage reset-password NAME. Not with Docker "
+                          "Compose? See README → Running a command on each kind of install.",   # (owner OK pending)
+                  "shown": True, "code": "docker compose exec app python -m server.manage reset-password NAME", "oidc only": False}, got)   # (owner OK pending)
     return errs
 
 
