@@ -130,7 +130,7 @@ def on_the_page(pages, runs):
 
 
 def as_page(v):
-    return {"said": v["said"], "unit": v["unit"], "flag": v["flag_said"], "range": v["range_said"], "day": v["day"], "orig": v["reported_said"]}
+    return {"said": v["said"], "unit": v["unit"], "flag": v["flag_said"], "range": v["range_said"], "day": v["day"], "orig": v["reported_said"] and v["reported_said"].replace(", range ", ", ref ")}
 
 
 def labs(pid, show="all", after=0):
@@ -417,6 +417,12 @@ class Labs(Same):
         inside("PUT", f"/api/profiles/{pid}/latest/seen", {"import": got["newest"]})
         self.assertEqual([x["name"] for x in rows(ask("since"))], ["Iron"])
 
+    def test_results_in_words_are_counted_not_labs(self):
+        seen_as()
+        day = [["2026-01-10T08:00:00", "Growth seen"], ["2026-01-10T09:00:00", "No growth yet"]]
+        pid = profile("Cultures", [lab("Culture (fictional)", "", [], txt=[["2025-01-10T08:00:00", "Earlier"], *day]), lab("Smear (fictional)", "", [], txt=day[:1])])
+        self.assertEqual(labs(pid)["said"], "No number is outside its reference range; 3 results are in words.")
+
     def test_words_alone(self):
         seen_as()
         pid = profile("Words", [lab("HIV 1/2 Antibody", "", [], txt=[["2026-01-10T08:00:00", "Non-reactive"], ["2025-01-10T08:00:00", "Not detected. " * 400]])])
@@ -626,7 +632,7 @@ class Labs(Same):
                 ("high 08, in 09, flagged 10", "flagged 10", "in 09", f"{MARKED}."), ("flagged 08, unjudged 10, high 18", "high 18", "flagged 08", f"{MARKED}; {UNJUDGED}"),
                 ("high 08, flagged 08, unjudged 18", "high 08", "flagged 08", f"{MARKED} with a range; {UNJUDGED}"),
                 ("high 08, flagged 08, plain 18", "high 08", "flagged 08", f"{MARKED} with a range."),
-                ("flagged 08, unjudged 10, unjudged 18", "flagged 08", "unjudged 18", f"{MARKED} that can be judged; {UNJUDGED}"),
+                ("flagged 08, unjudged 10, unjudged 18", "flagged 08", "unjudged 18", f"{MARKED} that can be judged; 2 results are in words."),
                 # two numbers: one with its day alone, or no range, isn't known to be later or within it
                 ("high 08, in", "high 08", "in", f"{HIGH}."), ("high, in 18", "high", "in 18", f"{HIGH}."), ("high 08, in 18", "in 18", "high 08", f"{FINE}."),
                 ("low 08, bare 18", "low 08", "bare 18", f"{HIGH} with a range."), ("high 08, low 10, in", "low 10", "high 08", f"{HIGH}."),
@@ -930,7 +936,7 @@ class OneLab(Same):
         hb = next(s for s in ready(pid) if s.name == "Hb" and s.unit == "g/dL")
         got = one(pid, hb.key)
         self.assertEqual((got["recorded_said"], got["span"], got["from_said"]), ("In the records: Hemoglobin", "2y", hb.points[-1].source))
-        self.assertEqual(got["results"][0]["value"]["reported_said"], "Reported 131 g/L, ref 120–155")
+        self.assertEqual(got["results"][0]["value"]["reported_said"], "Reported 131 g/L, range 120–155")
         self.assertIn("hemoglobin", got["about"]["said"].lower())
         # the last span asked for with nothing in it is drawn empty; with none asked for, all of them are drawn
         old = profile("Old", [lab("Zinc", "ug/dL", [["2015-01-10T08:00:00", 80, 60, 120, "", "80"]]), lab("Iron", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])

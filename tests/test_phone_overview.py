@@ -191,7 +191,7 @@ class Same(unittest.TestCase):
         rows = []
         for r in got["outside"]:
             v = r["value"]
-            word = " ".join(x for x in (v["said"], v["unit"], MARK[v["flag"]], (v["reported_said"] or "").replace("Reported", "reported")) if x)
+            word = " ".join(x for x in (v["said"], v["unit"], MARK[v["flag"]], (v["reported_said"] or "").replace("Reported", "reported").replace(", range ", ", ref ")) if x)
             rng = v["range_said"] or ""
             rows.append([r["name"], word, rng and "ref " + re.sub("^Range:? ", "", rng), r["said"]])
         self.assertEqual([[re.sub(" +", " ", x) for x in r] for r in rows], [[re.sub(" +", " ", x) for x in r] for r in page["rows"]], where)
@@ -926,6 +926,9 @@ class Headline(Same):
         self.assertEqual(got["outside_notes"], ["No latest result here has a reference range to be outside of.", culture])
         _, got = self.says(drawn(t, words, one("Zinc", t)))
         self.assertEqual(got["outside_notes"], [culture], "nothing else to add")
+        two = lab("Culture (fictional)", "", [], txt=[[t, "Growth seen"], [t.replace("T08", "T09"), "No growth yet"]])
+        _, got = self.says(drawn(t, two, one("Zinc", t)), page=False)
+        self.assertEqual(got["outside_notes"], ["2 results are in words, so Sanguity can't compare them with a range: Culture (fictional)"], "each result, not each lab")
         more = [lab(f"Culture {n} (fictional)", "", [], txt=[[t, "Growth seen"]]) for n in "ABCDE"]
         head, got = self.says(drawn(t, *more, one("Zinc", t)))
         self.assertEqual((head, got["outside_notes"]), ("No number from Nov 19 is outside its reference range", ["5 results are in words, so Sanguity can't compare them with a range: "

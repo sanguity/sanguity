@@ -8,7 +8,7 @@ it (latest_seen). A lab's page is its chart (trends.js drawChart, ranges.js rang
 
 A value, everywhere here: {"said": "11.4", "unit": "g/dL", "flag": "low", "high", "flagged" (its report flags it and says
 neither way) or null, "flag_said": "Low", "range_said": "Range 11.7–15.5" or null, "place": 0 to 1 on a strip whose
-middle half is the range, or null, "day": the person's day of it, "reported_said": "Reported 6.2 mmol/L, ref 3.9–5.5" where
+middle half is the range, or null, "day": the person's day of it, "reported_said": "Reported 6.2 mmol/L, range 3.9–5.5" where
 that's in another unit, or null, "note": "critical on its report" where its report flags it so, "no reference range" where it has none and no flag, "given in words, not judged
 here" where it can't be told whether its report flags it, "given in words, not flagged by its report", or
 null, "ahead_said": "Dated after today" or null}.
@@ -107,7 +107,7 @@ def _value(s, p, today, most=SHORT):
         return {**v, "range_said": range_said(p.range_said, True) and _cut(range_said(p.range_said, True), most),
                 "note": NOT_JUDGED if p.unknown else None if p.flag else NOT_FLAGGED}
     return {**v, "unit": _cut(s.unit, SHORT), "range_said": range_said(p.range_said), "place": p.place,
-            "note": CRITICAL if p.critical and p.flag else None if p.range_said or p.flag else NO_RANGE, "reported_said": p.reported and _cut(f"Reported {p.reported}", most)}
+            "note": CRITICAL if p.critical and p.flag else None if p.range_said or p.flag else NO_RANGE, "reported_said": p.reported and _cut(f"Reported {p.reported}".replace(", ref ", ", range "), most)}
 
 
 def _page(items, start, most, make, room):
@@ -193,16 +193,26 @@ def _unplaced_said(k):
     return f"; {k:,} given only as above or below a number may be in or out of {'its' if k == 1 else 'their'} range" if k else ""
 
 
+def in_all(those):
+    """{a lab's name: how many of its results}, in the order given, of [(the name, how many)]: two labs of one name together."""
+    out = {}
+    for name, n in those:
+        out[name] = out.get(name, 0) + n
+    return out
+
+
 def _some_in_words(names):
-    """What a sentence over labs says of those whose results nobody judged, for ranges.js wordsNotJudged: how many."""
-    return f"; {len(names):,} result{' is' if len(names) == 1 else 's are'} in words" if names else ""
+    """What a sentence over labs says of the results nobody judged, for ranges.js wordsNotJudged: how many. names: in_all's."""
+    n = sum(names.values())
+    return f"; {n:,} result{' is' if n == 1 else 's are'} in words" if names else ""
 
 
 def not_compared(names):
-    """The same where they're named, in a line of its own."""
-    one, more = len(names) == 1, f" and {len(names) - 3:,} more" if len(names) > 3 else ""
-    return f"{len(names):,} result{' is' if one else 's are'} in words, so Sanguity can't compare {'it' if one else 'them'} with a range: " \
-           f"{', '.join(_cut(n, SHORT) for n in names[:3])}{more}"
+    """The same where their labs are named, in a line of its own."""
+    n, more = sum(names.values()), f" and {len(names) - 3:,} more" if len(names) > 3 else ""
+    one = n == 1
+    return f"{n:,} result{' is' if one else 's are'} in words, so Sanguity can't compare {'it' if one else 'them'} with a range: " \
+           f"{', '.join(_cut(n, SHORT) for n in list(names)[:3])}{more}"
 
 
 def _bare_said(bare, n, what=""):
@@ -234,7 +244,7 @@ def _ahead_said(ahead, others, new=False):
 
 def _out_said(n, out, odd, unsure, new=False, bare=0, unplaced=0, before="", rest=False, earlier=0, latest="with a range", beside="", told=False, never=False):
     """lab-ledger.js labsOutWords: of n labs, out outside their range and odd flagged on their report alone at their latest
-    result; unsure: the names of those whose latest day has words that can't be told flagged or not; bare: how many of the n
+    result; unsure: those whose latest day has words that can't be told flagged or not (in_all); bare: how many of the n
     came with no range, unplaced: how many are a bound theirs can't place; before: _flagged_before_said's of those flagged before
     a latest result in words. rest: whether there are labs beside the n (_ahead_said). None for no labs.
     And of one day, where a result that isn't its latest may lead (_leads): earlier: how many of out and odd, or of the n where
@@ -269,8 +279,8 @@ def _out_said(n, out, odd, unsure, new=False, bare=0, unplaced=0, before="", res
 # one that leads, where that's words; ahead: whether nothing it could be judged by is dated up to today; beside: what _leads has
 # beside; unsure: words of that day nobody judged, whether they lead or not; later: those of that day known to be later than what
 # leads; outside: whether a number of that day is flagged; before: whether the words came after the numbers in last, so the lab is
-# judged and listed by them alone
-Row = collections.namedtuple("Row", "s last words ahead beside unsure later outside before", defaults=(False, None, None, (), False, False))
+# judged and listed by them alone; untold: how many of that day's results are words nobody judged
+Row = collections.namedtuple("Row", "s last words ahead beside unsure later outside before untold", defaults=(False, None, None, (), False, False, 0))
 
 
 def _timed(p, clock):
@@ -348,7 +358,7 @@ def _rows(ss, clock, today, since=False):
         number = _lead(_of_last_day(points), clock) if words and points else None if words else lead   # (of that day, or an earlier one)
         out.append(Row(s, _at_once(points, number) if number else [], words, not any(now), beside,
                        next((p for p in reversed(day) if _in_words(p) and p.unknown), None), _after(day, [lead], clock),
-                       any(p.flag and not _in_words(p) for p in day), bool(words and number and words.t > number.t)))
+                       any(p.flag and not _in_words(p) for p in day), bool(words and number and words.t > number.t), sum(_in_words(p) and p.unknown for p in day)))
     return out
 
 
@@ -466,7 +476,7 @@ def _sentences(listed, before, on, since=False, named=()):
     judged = [r for r in listed if not r.ahead]
     ahead, numbers = len(listed) - len(judged), [r for r in judged if r.last and not r.before]
     out = sum(any(p.flag in ("low", "high") for p in r.last) and not (_worded(r) and _worded(r).flag) for r in numbers)
-    unsure = [r.s.name for r in sorted((r for r in judged if r.unsure), key=lambda r: (not r.unsure.other, r in numbers))]
+    unsure = in_all((r.s.name, r.untold) for r in sorted((r for r in judged if r.unsure), key=lambda r: (not r.unsure.other, r in numbers)))
     # (with none flagged it's over them all, but where words nobody judged are named, which says no more than of the numbers)
     earlier = [of for r in [r for r in judged if _flagged(r)] or ([] if unsure else judged) if (of := _latest_of(r))]
     unranged = any(not p.range_said for r in judged for p in (*r.last, *r.later) if not _in_words(p))

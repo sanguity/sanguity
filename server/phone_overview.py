@@ -106,8 +106,8 @@ def _ranged(p):
 
 
 def _expected_first(xs):
-    """ranges.js expectedFirst, of (a lab's name, whether its report expects other words): the names, those first."""
-    return [name for name, other in sorted(xs, key=lambda x: not x[1])]
+    """ranges.js expectedFirst, of (a lab's name, whether its report expects other words, how many results): phone_labs.in_all's, those first."""
+    return phone_labs.in_all((name, n) for name, _, n in sorted(xs, key=lambda x: not x[1]))
 
 
 def _reds(r):
@@ -201,7 +201,7 @@ def _finding(b, clock, rows, draw, against, before, named):
     nobody judged, not said again where it has all of these. None where that leaves nothing to say of the draw, or it has no result in numbers and none
     flagged."""
     numbers, texts = [p for r in rows for p in r.s.points], [p for r in rows for p in r.s.texts]
-    unsure = _expected_first([(r.s.name, any(p.other for p in r.s.texts)) for r in rows if any(p.unknown for p in r.s.texts)])
+    unsure = _expected_first([(r.s.name, any(p.other for p in r.s.texts), n) for r in rows if (n := sum(p.unknown for p in r.s.texts))])
     n, out = len(numbers), sum(p.flag in ("low", "high") for p in numbers)
     odd = sum(p.flag == "flagged" for p in numbers) + sum(any(p.flag for p in r.s.texts) for r in rows)   # (words once a lab)
     bare, words = sum(not _ranged(p) for p in numbers), " in numbers" if texts else ""
@@ -228,7 +228,7 @@ def _headline(b, clock, ss, draw, rows, counted, named, before, unsure):
     """(the headline, the line under it): the latest draw's finding, where the module's two rules let it be said; else Labs' own
     sentence over every lab, and whether any of that is the draw's. rows: [_from's]; counted: [(a lab whose latest result of
     the draw is outside or flagged, that result)]; named: the ids of the results the list has; before: what _outside says
-    of those flagged before their latest result; unsure: the names of the labs it says are in words."""
+    of those flagged before their latest result; unsure: the labs with results it says are in words (in_all)."""
     drawn = {id(p) for _, as_labs in rows for p in as_labs.values()}
     rows = [r for r, _ in rows]
     under = draw is not None and f"Latest results {_on(b, clock, draw)}" or None
@@ -319,7 +319,7 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
             if not (key or near(q.t)):
                 continue
             if q is r.unsure:
-                unsure.append((s.name, q.other))
+                unsure.append((s.name, q.other, r.untold))
             # (nor words known to be earlier than a number that leads)
             if q.flag and (q is r.words or not (p and phone_labs._after([p], [q], clock))):
                 out.append({"s": s, "test": name, "p": q, "key": key, "said": f"{phone_labs.FLAG_SAID[q.flag]} on {_on(b, clock, q.t)}{whence(s, q)}", "old": False})
