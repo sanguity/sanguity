@@ -1607,15 +1607,15 @@ def _hand_over(db, iid):
     latest import whose labitems it lists, holding only those, so they keep their lab day when iid's records go."""
     for r in db.execute("SELECT id, body, detail FROM events WHERE import_id=? AND detail IS NOT NULL", (iid,)).fetchall():
         d = records._dec(r["detail"])
-        if not (isinstance(d, dict) and d.get("type") == "labday" and edits.listed(d)):
-            continue
-        q = f"""SELECT id, import_id FROM events WHERE import_id != ? AND profile_id=(SELECT profile_id FROM imports WHERE id=?)
-                AND id IN ({','.join('?' * len(edits.listed(d)))})"""
-        theirs = db.execute(q, (iid, iid, *edits.listed(d))).fetchall()
+        listed = edits.listed(d) if isinstance(d, dict) and d.get("type") == "labday" else ()
+        theirs = {}
+        for ch in records._chunks(listed):
+            theirs.update(db.execute(f"""SELECT id, import_id FROM events WHERE import_id != ? AND profile_id=(SELECT profile_id FROM imports WHERE id=?)
+                                         AND id IN ({','.join('?' * len(ch))})""", (iid, iid, *ch)).fetchall())
         if theirs:
-            ids = [i for i in edits.listed(d) if i in {x["id"] for x in theirs}]
+            ids = [i for i in listed if i in theirs]
             db.execute("UPDATE events SET import_id=?, body=?, detail=? WHERE id=?",
-                       (max(x["import_id"] for x in theirs), records._enc(_labday_body(db, records._dec(r["body"]), ids)),
+                       (max(theirs.values()), records._enc(_labday_body(db, records._dec(r["body"]), ids)),
                         records._enc({**d, "ids": ids}), r["id"]))
 
 

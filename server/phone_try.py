@@ -54,6 +54,11 @@ def _list(of):
     return lambda v: isinstance(v, list) and all(map(of, v))
 
 
+def _ids(v):
+    """The lab events a lab day lists: more than MOST_IDS is no day's."""
+    return isinstance(v, list) and len(v) <= MOST_IDS and all(map(_whole, v))
+
+
 def _point(v):
     """[time, number or None, ...]."""
     return isinstance(v, list) and len(v) > 1 and _text(v[0]) and (v[1] is None or _number(v[1])) and all(map(_plain, v))
@@ -64,10 +69,12 @@ def _said(v):
     return isinstance(v, list) and len(v) > 1 and _text(v[0]) and all(map(_plain, v))
 
 
+MOST_IDS = 10_000
+
 # what each part's fields are, where one is there: any other holds nothing below it (_plain), or is left out
 EVENT = {"id": _whole, "t": _text, "k": _text, "title": _text, "sub": _text, "src": _text, "key": _text, "end": _text, "abn": _whole, "hidden": _whole,
          "ver": _object}
-DETAIL = {"type": _text, "rows": _list(_list(_plain)), "ids": _list(_whole), "keys": _list(_text), "dx": lambda v: _text(v) or _list(_text)(v), "comments": _list(_text),
+DETAIL = {"type": _text, "rows": _list(_list(_plain)), "ids": _ids, "keys": _list(_text), "dx": lambda v: _text(v) or _list(_text)(v), "comments": _list(_text),
           "procs": _list(_text), "denied": _list(_text), "report": _list(_list(_plain)), "lines": _list(_flat), "messages": _list(_flat),
           "coverage": _flat, "original": _flat, "visit": _flat, "scan": _object, "fixed": _object}
 SERIES = {"name": _text, "unit": _text, "panel": _text, "loinc": _text, "key": _text, "pts": _list(_point), "txt": _list(_said)}

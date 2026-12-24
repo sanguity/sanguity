@@ -877,6 +877,9 @@ def _changes(lines, rec, data, rows, hits, new):
                     "not_stay": "Says it wasn't a hospital stay" + (f" and renames it to {quoted(v['title'])}" if v.get("title") else ""),
                     "kind": f"Moves to {KIND.get(v.get('k'), 'another kind')}"}[action]
             put(verb, rec.record(key, held, v.get("was")), med=of(verb, rec.find(key, held)))
+            if along := [w for k, w in (("reminders", "schedule"), ("doses", "logged doses")) if (v.get("moved") or {}).get(k)]:   # (export._follow)
+                here = next(iter(rec.find(key, held)[0]), None) or v.get("was") or {}
+                lines.meds.add(f"The {_and(along)} of {quoted(here.get('title'))} {'goes' if along == ['schedule'] else 'go'} with it to {quoted(v['title'])}")
     for r in rows["same_results"]:
         put("Shows as one result" if r["same"] else "Keeps as two results", rec.result(crypto.dec(r["a_key"])), rec.result(crypto.dec(r["b_key"])))
     for r in rows["look_marks"]:
