@@ -564,7 +564,9 @@ def open_plain(db, pid, upload_id):
     """Decrypted copies of a ready upload's files in a private temporary folder (mode 700, under
     tempfile.gettempdir(): in Docker, the container's tmpfs /tmp), as {relpath: absolute path}. The folder is
     removed when the block ends, also on an error. What is stored stays encrypted. In phone mode: as {relative path:
-    handed.Handed}, spans of one open file without a name (plain_spans), as the phone app's reader opens no path."""
+    handed.Handed}, spans of one open file without a name (plain_spans), as the phone app's reader opens no path; what's
+    read in the block is this upload's, for a stop (sandbox.named)."""
+    from . import sandbox
     r, entries = _entries(db, pid, upload_id)
     if r["state"] != "ready":
         raise UploadError("This upload isn't finished." if r["state"] == "receiving" else "This upload was discarded.", 409)
@@ -576,7 +578,7 @@ def open_plain(db, pid, upload_id):
     if need > free:
         raise UploadError(no_room(need, free), 507)
     if config.PHONE:
-        with contextlib.ExitStack() as stack:
+        with sandbox.named(("upload", upload_id)), contextlib.ExitStack() as stack:
             try:
                 spans = stack.enter_context(plain_spans([(e["p"], os.path.join(src, e["f"])) for e in entries]))
             except OSError as x:

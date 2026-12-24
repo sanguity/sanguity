@@ -2404,6 +2404,26 @@ plain on purpose (`AtRest`).
 - **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
   `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
   role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup.
+- **Documents:** six more of its own (`routes_phone_documents.py`): the list, one in words, how many pages it has, a page of
+  it as a picture, a plain copy and that the copy is done with. Each asks for a viewer's role, and answers only for a
+  document of that profile's own list: any other, one whose records are hidden among them, is a 404. The server's routes
+  that give a file whole or delete one aren't open. Opening a document, a page of it or its copy is logged as on the web
+  page; a search isn't.
+- **A document's page** is drawn by the phone's own code, called where every file is read (`ocr.picture_of`, through
+  `sandbox.run`): on Android in the reader's process, never in the app's. What comes back is another's word: at most 12 MB
+  in all, and by its first 33 bytes a PNG of at most 4096 by 4096 pixels, or it isn't shown (`phone_documents.is_picture`).
+  The rest of it isn't looked at here: the phone's own decoder reads it, in the app's process. The reader is told the file's
+  type, not its name. A page waits at most 10 seconds for a file that's being read, never stops it, and is then done or
+  refused within 30. How many pages a PDF has is counted there too, in 10 seconds after a wait of at most 5, only when
+  asked, and one that couldn't be counted isn't tried again until those pages are dropped. The last pages, 30 MB at most,
+  are kept in memory alone: `phone_documents.forget()` drops them, for the phone app to call as it locks, and so does its
+  stop.
+- **A document's text** is shown as plain text, its controls and direction marks taken out. A web page or any other type isn't
+  shown at all.
+- **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode
+  700, the file 600), one at a time, and deleted when the app says it's done with it, even once the person's access has
+  ended, before the next, when its profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
+  nothing is shown, and no part of a copy is left.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
@@ -2539,10 +2559,12 @@ plain on purpose (`AtRest`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
   `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
-  `POST /api/phone/reading/stop` ends the reading there is. An import is saved by its review's `add` alone, which refuses
-  while something is still asked; `confirm` and `reread`, the web page's, aren't open. `add` has a file read again with the
-  answers too, which saves nothing. Where a spreadsheet was read with columns remembered from an earlier one, the review says
-  which, and picking them again is one of its answers.
+  `POST /api/phone/reading/stop` ends one import, being read or waiting: by its job, which asks for the editor's role on that
+  job's profile, or by the key the app gave the add that isn't answered yet. It never ends another, one being saved, or a
+  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked; `confirm`
+  and `reread`, the web page's, aren't open. `add` has a file read again with the answers too, which saves nothing. Where a
+  spreadsheet was read with columns remembered from an earlier one, the review says which, and picking them again is one of
+  its answers.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2561,8 +2583,9 @@ plain on purpose (`AtRest`).
   (`phone_add.clear`), then the upload it was making (`phone_add.sweep`, by a note in `meta` that's there until its import
   is queued), and marks a job that was being read as failed, with nothing saved. One that was being saved is back at its
   review.
-- **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
-  memory together.
+- **One reader at a time** (`sandbox._in_turn`): a second file waits, in the queue or to be unpacked, so two never take a
+  phone's memory together. They go in the order they asked, and a document's page or count only when no import waits. A turn is
+  given back whatever ending its reader does.
 - **Undo:** it takes back everything an import wrote for the profile, in every table, while it's still as the import left it
   (`phone_undo.py`): an export's corrections, journal, doses, schedule lines, medications and changes to them, supply settings,
   bills and plans, family history, insurance cards, questions for visits (the person's own too) and document details, tags,
@@ -2591,7 +2614,8 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`.
+  `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
+  `tests/test_phone_documents.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

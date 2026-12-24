@@ -124,6 +124,8 @@ async def lifespan(app):
     sound = True   # on a server nothing asks
     if config.PHONE:
         phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
+        from . import phone_documents   # and the plain copy of a document that was made for the save sheet
+        phone_documents.clear()
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
         phone.copy_before_update()   # an older database, before its schema steps
         sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything
@@ -256,6 +258,8 @@ async def lifespan(app):
         finally:
             for w in reversed(workers):
                 w.stop()
+            if config.PHONE:
+                phone_documents.forget()   # the pages of documents kept in memory
 
 
 app = FastAPI(title="Sanguity", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -2038,6 +2042,9 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
     gone = prof.delete_profile(db, pid)
+    if config.PHONE:   # a document's pages kept in memory, and its plain copy
+        from . import phone_documents
+        phone_documents.forget(pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
                                                   **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
@@ -2693,6 +2700,7 @@ if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
     app.include_router(__import__("server.routes_phone_overview", fromlist=["router"]).router)   # its Overview
     app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
+    app.include_router(__import__("server.routes_phone_documents", fromlist=["router"]).router)   # its Documents, one, its pages
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving

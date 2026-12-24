@@ -1038,7 +1038,7 @@ def _prep_own(db, pid, upload_id, importer):
         return None, [], False
     try:
         if config.PHONE:   # by the phone app's reader, like all of a person's file
-            with uploads.plain_spans([(rel, files[rel])]) as (span,):
+            with sandbox.named(("upload", upload_id)), uploads.plain_spans([(rel, files[rel])]) as (span,):   # (for a stop)
                 return sandbox.run("server.importers:whole_json", span, export.ONLY_ME), [rel], False
         with uploads.plain_folder("sanguity-upload-") as tmp:   # (mode 700, removed whatever happens; a hard stop's by
                                                                 # the next start, uploads.sweep_plain: re-review N2)

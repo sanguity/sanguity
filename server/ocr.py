@@ -42,8 +42,9 @@ English. Each run gets a folder of its own in the temporary folder with links to
   python -m server.ocr check      recognises SAMPLE with the built-in English (CI's Docker jobs run it)
 """
 import base64, contextlib, io, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, unicodedata, urllib.parse
+from typing import Callable
 
-from . import config, crypto, db as dbm, doc_sha, docrules, documents, net, ocr_lines, records, settings, updater
+from . import config, crypto, db as dbm, doc_sha, docrules, documents, handed, net, ocr_lines, records, settings, updater
 
 log = logging.getLogger("sanguity.ocr")
 
@@ -516,7 +517,7 @@ def pdf_count(data, seconds=60):
 
 
 def _counted_apart(data, seconds):
-    from . import handed, sandbox
+    from . import sandbox
     with sandbox.nameless() as (f, fd):
         f.write(data)
         f.close()
@@ -543,6 +544,32 @@ def counting(send, file):
         raise
     except Exception:   # weakened: as in _PDF_READER, whatever pypdf raises on a damaged or crafted PDF, it's said to be that
         return "unreadable"
+
+
+# Set by the phone app where a file is read, its reader on Android: a page of a document as a picture, drawn by the phone's
+# own code. Given the file, whose name says its type, the page from 0 and the width in pixels, it returns a PNG; ValueError
+# for a file or a page it can't draw.
+picture_of: Callable[[handed.Handed, int, int], bytes] | None = None
+
+
+def counted(send, file):
+    """In the phone app's reader: how many pages a document has, as counting says it; None for a picture of more pages than
+    are walked, or one that can't be read."""
+    if file.name.endswith(".pdf"):
+        return counting(send, file)
+    with file.open() as f:
+        n = len(dimensions(f.read()) or ())
+    return n if 0 < n <= MAX_PAGES else None
+
+
+def drawn(send, file, page, width):
+    """In the phone app's reader: a page as picture_of draws it, sent as it is (phone_documents.py checks it)."""
+    if picture_of is None:
+        raise ValueError("there's nothing here to draw a page with")
+    png = picture_of(file, page, width)
+    if not isinstance(png, (bytes, bytearray, memoryview)):
+        raise TypeError("a page's picture is bytes")
+    send(png)
 
 
 def _feed(pipe, data):

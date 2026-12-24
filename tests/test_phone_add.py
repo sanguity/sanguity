@@ -83,11 +83,11 @@ def new_profile():
     return inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
 
 
-def sent(pid, files):
-    """files ({name: bytes}, or pairs) left and added: the answer."""
+def sent(pid, files, once=None):
+    """files ({name: bytes}, or pairs) left and added: the answer. once: the request's key."""
     pairs = list(files.items() if isinstance(files, dict) else files)
     leave([raw for _, raw in pairs])
-    return inside("POST", f"/api/profiles/{pid}/phone/add", {"names": [name for name, _ in pairs]})
+    return inside("POST", f"/api/profiles/{pid}/phone/add", {"names": [name for name, _ in pairs]}, {"x-sanguity-once": once} if once else None)
 
 
 def job(pid, jid):
@@ -497,8 +497,10 @@ class Gate:
 
 
 class Reading(Adding):
-    def stop(self):
-        return inside("POST", "/api/phone/reading/stop").json()
+    def stop(self, **name):
+        r = inside("POST", "/api/phone/reading/stop", name)
+        self.assertEqual(r.status_code, 200, r.body)
+        return r.json()
 
     def gate(self):
         g = Gate()
@@ -509,30 +511,169 @@ class Reading(Adding):
         return g
 
     def test_stopped(self):
-        self.assertEqual(self.stop(), {"stopped": False})
+        self.assertEqual((self.stop(job=10**6), self.stop(once="none")), ({"stopped": False},) * 2)
         pid, g = new_profile(), self.gate()
         jid = sent(pid, {"labs.csv": CSV}).json()["id"]
         self.assertTrue(g.started.acquire(timeout=20))
-        self.assertEqual(self.stop(), {"stopped": True})
+        self.assertEqual((self.stop(job=jid + 1), self.stop(once="k")), ({"stopped": False},) * 2)
+        self.assertEqual(self.stop(job=jid), {"stopped": True})
         j = ended(pid, jid)
         self.assertEqual((j["state"], j["message"], j["title"]), ("failed", "You stopped it. Nothing was saved.", "labs.csv"))
         self.assertEqual((held(pid), sealed_files(pid)), ([], []))
+        self.assertEqual(self.stop(job=jid), {"stopped": False}, "it's over")
         jid = sent(pid, {"letter.pdf": PDF}).json()["id"]
         self.assertTrue(g.started.acquire(timeout=20))
-        self.stop()
+        self.stop(job=jid)
         self.assertEqual((ended(pid, jid)["state"], held(pid), sealed_files(pid)), ("failed", [], []), "a document neither")
         g.go.set()
         self.added(pid, {"labs.csv": CSV})
 
     def test_stopped_while_unpacking(self):
         pid, g, out = new_profile(), self.gate(), []
-        t = threading.Thread(target=lambda: out.append(sent(pid, {"MyChart.zip": MYCHART})))
+        t = threading.Thread(target=lambda: out.append(sent(pid, {"MyChart.zip": MYCHART}, "the zip")))
         t.start()
         self.assertTrue(g.started.acquire(timeout=20))
-        self.assertEqual(self.stop(), {"stopped": True})
+        self.assertEqual(self.stop(once="another"), {"stopped": False})
+        self.assertEqual(self.stop(once="the zip"), {"stopped": True})
         t.join(20)
         self.assertEqual((out[0].status_code, out[0].json()["detail"]), (409, "You stopped it."))
         self.nothing_left(pid)
+
+    def three(self):
+        """An import being read, one in the queue and one whose zip waits to be unpacked: (profile, gate, the two jobs, the
+        thread that adds the third, its answers)."""
+        pid, g, out = new_profile(), self.gate(), []
+        first = sent(pid, {"labs.csv": CSV}).json()["id"]
+        self.assertTrue(g.started.acquire(timeout=20))
+        second = sent(pid, {"more.csv": CSV_B}).json()["id"]
+        t = threading.Thread(target=lambda: out.append(sent(pid, {"MyChart.zip": MYCHART}, "the zip")))
+        t.start()
+        end = time.monotonic() + 20
+        while len(sandbox._answers) < 2:
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.01)
+        return pid, g, first, second, t, out
+
+    def test_each_stopped_by_its_name(self):
+        """Whichever is stopped, being read or waiting, the other two go on."""
+        for which in ("read", "queued", "adding"):
+            with self.subTest(which):
+                pid, g, first, second, t, out = self.three()
+                name = {"read": {"job": first}, "queued": {"job": second}, "adding": {"once": "the zip"}}[which]
+                self.assertEqual(self.stop(**name), {"stopped": True})
+                if which == "queued":   # at once: its turn needn't come
+                    j = job(pid, second)
+                    self.assertEqual((j["state"], j["message"], j["title"]), ("discarded", "You stopped it. Nothing was saved.", "more.csv"))
+                    self.assertEqual(self.stop(**name), {"stopped": False})
+                g.go.set()
+                t.join(60)
+                self.assertEqual(out[0].status_code, 409 if which == "adding" else 202, out[0].body)
+                if which == "adding":
+                    self.assertEqual(out[0].json(), {"detail": "You stopped it."})
+                if which == "read":
+                    self.assertEqual(ended(pid, first)["state"], "failed")
+                left = [x for x, w in ((first, "read"), (second, "queued"), (out[0].json().get("id"), "adding")) if w != which]
+                self.assertEqual([ended(pid, x, "preview")["state"] for x in left], ["preview"] * 2)
+                self.assertEqual(len(held(pid)), 2)
+
+    def test_stopped_as_its_adding_ends(self):
+        """Between two readings, or once its import is queued: it's still the one that was named, and ends."""
+        pid, add = new_profile(), phone_add.add
+
+        def late(*args):
+            jid = add(*args)
+            ended(pid, jid, "preview")
+            self.assertEqual(self.stop(once="k"), {"stopped": True})
+            return jid
+        with mock.patch.object(phone_add, "add", late):   # weakened: the same, with a stop just before its answer
+            r = sent(pid, {"labs.csv": CSV}, "k")
+        self.assertEqual((r.status_code, r.json()), (409, {"detail": "You stopped it."}))
+        self.assertEqual((held(pid), sealed_files(pid)), ([], []))
+        self.assertEqual([j["state"] for j in inside("GET", f"/api/profiles/{pid}/jobs").json()], ["discarded"])
+
+    def test_a_stopped_add_is_always_answered_alike(self):
+        """Also as an Apple Health export is written again without what isn't kept."""
+        pid, g, out = new_profile(), self.gate(), []
+        health = b'<?xml version="1.0"?>\n<!DOCTYPE HealthData>\n<HealthData locale="en_US">\n</HealthData>\n'
+        t = threading.Thread(target=lambda: out.append(sent(pid, {"export.xml": health}, "k")))
+        t.start()
+        self.assertTrue(g.started.acquire(timeout=20))
+        self.assertEqual(self.stop(once="k"), {"stopped": True})
+        t.join(20)
+        self.assertEqual((out[0].status_code, out[0].json()), (409, {"detail": "You stopped it."}))
+        self.nothing_left(pid)
+
+    def test_stopped_as_its_only_me_items_are_read(self):
+        """The last of an export's readings: its reader ends too, and the turn is another's."""
+        pid, shown, reading = new_profile(), jobs._own_shown, threading.Event()
+        files = {"README.txt": b"Sanguity export: a fictional one\n", "data.json": json.dumps({
+            "events": [{"id": 1, "t": "2025-04-01T10:00:00", "k": "visit", "title": "A visit"}], "details": {}, "labs": [], "costs": []}).encode(),
+                 export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [{"kind": "question", "text": "Is it a fictional question?"}]}]).encode()}
+        g = Gate()
+
+        def slow(*args):
+            sandbox.reader = g   # (this reading alone is held)
+            reading.set()
+            return shown(*args)
+        self.addCleanup(setattr, sandbox, "reader", sandbox.reader)
+        self.addCleanup(g.go.set)
+        with mock.patch.object(jobs, "_own_shown", slow):   # weakened: the same, its reader held
+            jid = sent(pid, {"export.zip": zipped(files)}).json()["id"]
+            self.assertTrue(reading.wait(20))
+            self.assertTrue(g.started.acquire(timeout=20))
+            self.assertEqual(self.stop(job=jid), {"stopped": True})
+            j = ended(pid, jid)
+        self.assertEqual((j["state"], j["message"]), ("failed", "You stopped it. Nothing was saved."))
+        end = time.monotonic() + 10
+        while sandbox._reading is not None:
+            self.assertLess(time.monotonic(), end, "its reader goes on")
+            time.sleep(0.01)
+        self.assertEqual((g.now, held(pid)), (0, []))
+
+    def test_stopped_between_its_readings(self):
+        pid, plans, stops = new_profile(), jobs._plans, []
+
+        def late(db, at, *args, **kw):
+            stops.append(self.stop(job=jobs.recent(db, at)[0]["id"]))
+            return plans(db, at, *args, **kw)
+        with mock.patch.object(jobs, "_plans", late):   # weakened: the same, with a stop once the file has been read
+            jid = sent(pid, {"labs.csv": CSV}).json()["id"]
+            j = ended(pid, jid, "preview")
+        self.assertEqual((stops, j["state"], j["message"]), ([{"stopped": True}], "discarded", "You stopped it. Nothing was saved."))
+        self.assertEqual((held(pid), sealed_files(pid)), ([], []))
+
+    def test_one_thats_read_or_being_saved_isnt_stopped(self):
+        pid = new_profile()
+        jid = self.reviewed(pid, {"labs.csv": CSV})["id"]
+        self.assertEqual(self.stop(job=jid), {"stopped": False})
+        for state in ("queued", "running"):   # as while it's saved, which its review was asked for
+            with mode.database() as db:
+                db.execute("UPDATE jobs SET state=?, stage='saving' WHERE id=?", (state, jid))
+                self.assertEqual(self.stop(job=jid), {"stopped": False})
+                db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (jid,))
+        self.assertEqual(saved(pid, jid)["state"], "done")
+
+    def test_a_stop_that_names_nothing(self):
+        for body in ({}, None, [], "x", {"job": "1"}, {"job": True}, {"job": 0}, {"job": -1}, {"job": 1.5}, {"job": 2**63}, {"job": None}, {"once": ""}, {"once": 5},
+                     {"once": "k" * 101}, {"job": 1, "once": "k"}, {"job": 1, "more": 1}, {"other": 1}):
+            r = inside("POST", "/api/phone/reading/stop", body)
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": "Say which one to stop."}), body)
+
+    def test_only_who_may_add_stops_it(self):
+        pid, g = new_profile(), self.gate()
+        jid = sent(pid, {"labs.csv": CSV}).json()["id"]
+        self.assertTrue(g.started.acquire(timeout=20))
+        with mode.database() as db:
+            for role, status in (("viewer", 403), (None, 404)):
+                rows = db.execute("SELECT * FROM memberships WHERE profile_id=?", (pid,)).fetchall()
+                db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
+                if role:
+                    db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(?, ?, ?)", (pid, rows[0]["user_id"], role))
+                self.assertEqual(inside("POST", "/api/phone/reading/stop", {"job": jid}).status_code, status)
+                db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
+                db.execute("INSERT INTO memberships(profile_id, user_id, role) VALUES(?, ?, 'owner')", (pid, rows[0]["user_id"]))
+        g.go.set()
+        self.assertEqual(ended(pid, jid, "preview")["state"], "preview")
 
     def test_one_at_a_time(self):
         """A second file waits its turn, in the queue or to be unpacked, and both are read."""
