@@ -20652,7 +20652,7 @@ def sources_documents_1862_check(check, browser, base, cookies):
         page.wait_for_function("document.querySelector('#srcNav [aria-current=page]')?.dataset.group === 'overview' && document.querySelector('main').dataset.role === 'viewer'", timeout=20000)
         viewer = js("""[[...document.querySelectorAll('#srcNav a[data-group]')].map(a => a.dataset.group), location.hash,
             document.getElementById('srcDocs').checkVisibility(), SgSources.canEdit()]""")
-        page.unroute("**/api/me")
+        page.unroute_all(behavior="ignoreErrors")   # (one may still be being answered: "Route is already handled")
         check("…a viewer has no Documents group: the sidebar lists All sources and Import history only, and #documents shows All sources (#1862)",
               viewer == [["overview", "history"], "#overview", False, False], viewer)
     except Exception as e:
