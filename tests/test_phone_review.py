@@ -865,10 +865,9 @@ class Promise(unittest.TestCase):
             return records.assemble(db, pid)["events"]
 
     def test_only_a_refusal_of_restores_own_is_said(self):
-        # weakened: no file is known to make restore fail otherwise than by a refusal, so the failure is put there by hand
         for error, state, words in ((ValueError("invalid literal for int(): 'Ann Fictional'"), "failed", "Something went wrong while reading these files. Nothing was saved."),
                                     (costplan.PlanError("A profile keeps at most 40 plan years."), "review", "A profile keeps at most 40 plan years.")):
-            with self.subTest(state), mock.patch.object(export, "restore", side_effect=error):
+            with self.subTest(state), mock.patch.object(export, "restore", side_effect=error):   # weakened: no file is known to make restore fail otherwise than by a refusal, so the failure is put there by hand
                 pid = new_profile()
                 r = review(pid, added(pid, an_export([visit(1, "Office visit")], followups=[{"id": 1, "text": "Call back"}])))
                 self.assertEqual((r["state"], r["said"], r["can_add"]), (state, words, False))
