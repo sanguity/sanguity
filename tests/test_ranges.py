@@ -493,7 +493,7 @@ class Api(unittest.TestCase):
                          "each with its flag and its own range, from settings where its report gives none, and said so (#299, #649)")
         self.assertEqual(tr["Ferritin"]["now"]["range"], "20–200 (settings)")
         self.assertIn("range from settings", s["settings_note"])
-        self.assertIn("a range set in Settings", s["notice"])
+        self.assertIn("a range set under Labs and ranges", s["notice"])   # (owner OK pending)
         r = self.c["kim"].post(f"/api/profiles/{self.pid}/summary/pdf", headers=H, json={
             "appointment": None, "since": day(-45)[:10], "sections": ["out_of_range", "trends"], "labs": ["Ferritin"]})
         self.assertEqual(r.status_code, 200, r.text[:200])
