@@ -35,7 +35,7 @@ it replaces (manual_items.watch_replaces).
 import json, os, secrets
 from datetime import datetime, timezone
 
-from . import crypto, db as dbm, ecg, kinds, profiles as prof
+from . import config, crypto, db as dbm, ecg, kinds, profiles as prof
 
 SIDE = "apple-health.json"
 LEGACY = "legacy.json"   # imported before imports were kept apart, or with no import id: not undoable
@@ -414,17 +414,22 @@ def forget_import(db, pid, import_id):
             os.replace(cyc_aside, cyc)
         raise
 
+    def gone():
+        _remove(aside)
+        if cyc_aside:
+            _remove(cyc_aside)
+
     def finish(committed):
-        if committed:
-            _remove(aside)
-            if cyc_aside:
-                _remove(cyc_aside)
-        else:
+        if not committed:
             os.replace(aside, path)
             if cyc_aside and os.path.isfile(cyc_aside):   # unless tracking was turned off meanwhile
                 os.replace(cyc_aside, cyc)
+        elif not config.PHONE:
+            gone()
         with dbm.transaction(db):   # under the write lock (#938)
             rebuild(db, pid)   # the ECG samples only the undone import listed go now (#182)
+        if committed and config.PHONE:   # last there: with no room to rebuild, what was set aside has the next start do it (migrate)
+            gone()
     return finish
 
 

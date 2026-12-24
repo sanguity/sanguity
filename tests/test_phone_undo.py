@@ -16,7 +16,7 @@ Fictional data only.
 
   python3 tests/test_phone_undo.py
 """
-import atexit, contextlib, hashlib, json, logging, os, random, shutil, sqlite3, struct, sys, unittest, zlib
+import atexit, contextlib, errno, hashlib, json, logging, os, random, shutil, sqlite3, struct, sys, unittest, zlib
 from datetime import date, timedelta
 from unittest import mock
 
@@ -27,7 +27,7 @@ import test_phone_add as adding   # noqa: E402  (first: it points the app at a d
 from test_phone_add import CSV, PDF, TMP, inside, job, mode, new_profile, sealed_files, undone, zipped   # noqa: E402,F401
 
 from server import activity, atrest, crossmatch, crypto, db as dbm, doccat, edits, export, family, history, jobs, journal_photos, med_reminders, medications   # noqa: E402
-from server import phone_add, phone_backup, phone_damage, phone_undo, records, sandbox, settings, uploads, visitprep   # noqa: E402
+from server import phone_add, phone_backup, phone_damage, phone_undo, records, sandbox, settings, uploads, visitprep, watch_store   # noqa: E402
 
 atexit.register(shutil.rmtree, TMP, True)
 OLD, NEW, SOON = ((date.today() + timedelta(days=n)).isoformat() for n in (-60, -5, 30))
@@ -1556,6 +1556,55 @@ class FullPhone(Undo):
                 after = everything(pid)
                 self.assertEqual({k: v for k, v in after.items() if k != "files"}, {k: v for k, v in before.items() if k != "files"})
                 self.assertEqual(inside("GET", f"/api/profiles/{pid}/imports").json()["imports"], [])
+
+
+    def test_the_files_of_an_undo(self):
+        """No room for the watch data left, a file: before the undo is saved it's refused in words, with all as before; once it's
+        saved it's answered as done, and the next start tidies up what it couldn't."""
+        def health(day):
+            return {"export.xml": f'<?xml version="1.0"?>\n<!DOCTYPE HealthData>\n<HealthData locale="en_US">\n <Record type="HKQuantityTypeIdentifierStepCount" unit="count" '
+                                  f'value="900" sourceName="Test Phone" startDate="{day} 08:00:00 -0500" endDate="{day} 08:10:00 -0500"/>\n</HealthData>\n'.encode()}
+        real = crypto.write_file
+        for fails in (1, 2):
+            with self.subTest(fails):
+                pid, writes = new_profile(), []
+                self.added(pid, health("2026-05-01"))
+                iid, before = self.added(pid, health("2026-05-02")), everything(pid)
+
+                def full(path, data):
+                    writes.append(path)
+                    if len(writes) == fails:
+                        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), path)
+                    return real(path, data)
+                with mock.patch.object(crypto, "write_file", full):   # weakened: the real one, but for one write on a full phone
+                    r = undone(pid, iid)
+                self.assertEqual(len(writes), fails)
+                if fails == 1:
+                    self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_backup.FULL_SAID}))
+                    self.assertEqual(everything(pid), before)
+                    self.undo(pid, iid)
+                else:
+                    self.assertEqual((r.status_code, r.json()["state"]), (200, "undone"), r.body)
+                with mode.database() as db:
+                    days = lambda: [d for m in watch_store.load(db, pid)["metrics"] for d, _ in m["pts"]]   # noqa: E731
+                    aside = lambda: [n for n in os.listdir(watch_store.imports_dir(pid)) if n.startswith(watch_store.UNDOING)]   # noqa: E731
+                    self.assertEqual((days(), len(aside())), (["2026-05-01"], fails - 1))
+                    waves = watch_store.waves_dir(pid)   # a recording only the undone import had
+                    os.makedirs(waves, exist_ok=True)
+                    with open(os.path.join(waves, "0" * 16 + ".json.gz"), "wb"):
+                        pass
+                    watch_store.migrate(db)
+                    self.assertEqual((days(), aside(), len(os.listdir(waves))), (["2026-05-01"], [], 2 - fails), "made again at a start")
+
+    def test_any_other_file(self):
+        """A request that ends on a file there's no room for says so; one that ends on another fault of a file is a fault still."""
+        for code, status in ((errno.ENOSPC, 507), (errno.EDQUOT, 507), (errno.EACCES, 500)):
+            with mock.patch.object(history, "undo", side_effect=OSError(code, os.strerror(code), "/a/path")), self.assertLogs("sanguity", logging.ERROR) if status == 507 else contextlib.nullcontext() as logged:   # weakened: only what a full phone raises
+                r = undone(new_profile(), 1)
+            self.assertEqual(r.status_code, status)
+            if status == 507:
+                self.assertEqual(r.json(), {"detail": phone_backup.FULL_SAID})
+                self.assertNotIn("/a/path", "".join(logged.output))
 
 
 class Damaged(Undo):

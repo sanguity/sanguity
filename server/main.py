@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, errno, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -449,6 +449,19 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     log.error("demo: a write reached the database: %s %s", request.method,
               getattr(request.scope.get("route"), "path", "(no route)"))
     return route_policy.demo_answer(route_policy.READ_ONLY)
+
+
+async def full_phone(request: Request, exc: OSError):
+    """(phone mode) A file there's no room for, answered as the database's is (read_only_database). Anything else is a bug."""
+    from . import phone_backup
+    if not phone_backup._is_full(exc):
+        raise exc
+    log.error("a file couldn't be written: %s", errno.errorcode.get(exc.errno))
+    return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
+
+
+if config.PHONE:
+    app.add_exception_handler(OSError, full_phone)
 
 
 @app.exception_handler(RequestValidationError)
