@@ -3,17 +3,18 @@ their preview, portals that need you, possibly the same result, payment or visit
 Owners and editors only, as jobs are (a viewer 403, anyone else 404). Each item is settled with the routes that already
 exist (POST …/same, PUT …/costs/mark, POST …/jobs/{id}/discard), or here, a date that can't be right answered "The date
 is right" (needs-a-look 2, #1671: look.say, kept in lookmarks.py), or two visits said not to be the same (needs-a-look
-3), and taken back (Ask again, or the toast's Undo). Results in a unit Sanguity can't convert (needs-a-look 4, #1648:
+3), or a payment said not to have paid part of a claim, and taken back (Ask again, or the toast's Undo). Results in a unit Sanguity can't convert (needs-a-look 4, #1648:
 look.choose_unit) are kept apart or said to be the chart's unit written another way (kept in unitchoices.py), or charted
 as another test (a lab name match, undone with POST …/labmaps/undo/{change}).
 Each answer goes in the profile's activity log as an edit, its detail sealed; the CSRF check in main.guard covers every
 write like every other change. No reply carries the records: the page reads GET …/look again (a unit choice moves the
 records' revision, so the records page reads them again too).
 
-  GET    /api/profiles/{pid}/look              -> {"rev", "imports", "portals", "units", "same", "dates", "counts": {each,
+  GET    /api/profiles/{pid}/look              -> {"rev", "imports", "portals", "units", "same", "parts", "dates", "counts": {each,
                                                    "total"}, "said": {"items": Your answers, "n"}}
   GET    /api/profiles/{pid}/look/count        -> {"total", "by": {"imports", "portals", "units", "same", "dates"}}   (Add's count)
-  POST   /api/profiles/{pid}/look/marks        {"ref": a listed item's, "kind": "date_ok" | "not_same_visit"}
+  POST   /api/profiles/{pid}/look/marks        {"ref": a listed item's, "kind": "date_ok" | "not_same_visit" (a visit pair's, or a
+                                                "part" item's: the payment didn't pay the claim)}
                                                 -> 201 {"id", "n": rows}
   DELETE /api/profiles/{pid}/look/marks/{mid}  the whole answer row mid is in   -> {"ok", "n": rows removed}
   POST   /api/profiles/{pid}/look/units        {"ref": a listed unit item's, "choice": "apart" | "alias" | "other",
@@ -62,7 +63,10 @@ def mark(pid: int, body: Mark, request: Request, s=Depends(user), db=Depends(get
             raise HTTPException(409, look.GONE) from None
         except look.TooMany:
             raise HTTPException(400, look.TOO_MANY) from None
-        activity.log(db, "edit", s, pid, {"action": body.kind, "title": title, **({"n": n} if n > 1 else {})}, _client_ip(request))
+        paid = lookmarks.about_payment(db, mid)
+        if paid:   # (in the transaction) Costs' matching heeds it
+            records._bump(db, pid)
+        activity.log(db, "edit", s, pid, {"action": body.kind, "title": title, **({"of": "payment"} if paid else {}), **({"n": n} if n > 1 else {})}, _client_ip(request))
     return {"id": mid, "n": n}
 
 
@@ -73,7 +77,9 @@ def unmark(pid: int, mid: int, request: Request, s=Depends(user), db=Depends(get
         gone = lookmarks.remove(db, pid, mid)
         if gone is None:
             raise HTTPException(404, "No such answer.")
-        activity.log(db, "edit", s, pid, {"action": gone["kind"], "title": gone["title"], "undone": True,
+        if gone.get("of"):   # of a payment, as above
+            records._bump(db, pid)
+        activity.log(db, "edit", s, pid, {"action": gone["kind"], "title": gone["title"], **({"of": gone["of"]} if gone.get("of") else {}), "undone": True,
                                           **({"n": gone["n"]} if gone["n"] > 1 else {})}, _client_ip(request))
     return {"ok": True, "n": gone["n"]}
 

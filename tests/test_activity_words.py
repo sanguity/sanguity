@@ -230,6 +230,11 @@ class Words(unittest.TestCase):
                           "undid saying two records titled “Oncology follow-up (fictional)” from different sources aren't the same",
                           "said two records titled “a visit” from different sources aren't the same"])
 
+    def test_a_payment_that_paid_no_part_of_a_claim(self):
+        e = {"action": "edit", "detail": {"action": "not_same_visit", "of": "payment", "title": "MRI (fictional)"}}
+        self.assertEqual(words([e, {**e, "detail": {**e["detail"], "undone": True}}]),
+                         ["said a payment didn't pay part of “MRI (fictional)”", "undid saying a payment didn't pay part of “MRI (fictional)”"])
+
     def test_unit_choices(self):   # needs-a-look 4 (#1648): the test and the unit, as an edit's title
         e = lambda **x: {"action": "edit", "detail": {"action": "unit", **x}}   # noqa: E731
         self.assertEqual(words([e(choice="apart", title="Vitamin D, 25-OH (fictional)", unit="nmol/L"),

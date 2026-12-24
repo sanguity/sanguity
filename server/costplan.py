@@ -20,7 +20,8 @@ years(data, plans, flows) -> [{start, end, plan (its id, or None for a calendar 
 familyDeductible, familyOop (the limits typed, None when not), towardDeductible, share (the claims' shares, what the
 out-of-pocket max counts), claims ([event ids] that count), noSplit (how many of those give no deductible part),
 claimCount, insurancePaid, and the year's money as oop.annotate works it out (#1163): paid (payments for care),
-premiums, unpaidShares (claims' shares with no payment matched), unpaidBills (what's left of the bills with no
+premiums, unpaidShares (claims' shares with no payment matched,
+or what's left of one paid in part), unpaidBills (what's left of the bills with no
 claim, less the payments matched to them, #1355), notPaid (unpaidShares + unpaidBills), outOfPocket (unpaidShares +
 unpaidBills + paid: oop.py's one definition), hsa, fsa}], newest first. Costs' Summary is one of these
 years; oop.annotate serves them as data["oop"]["years"] and the plan years themselves as data["oop"]["plans"].
