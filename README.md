@@ -811,7 +811,7 @@ server doesn't answer; one that never goes through is in Install activity, witho
 **Profile → Sharing → Share links** (owners) makes a read-only link to part of a profile for someone without an
 account, such as a clinician or a relative. You choose the sections (visits and stays, lab results, medications,
 procedures and imaging, upcoming appointments, the journal and, ticked on its own, its photos, costs), which labs, and a date range, and the form says
-plainly what anyone holding the link will see: the profile's name and those records, nothing else (no documents,
+plainly what anyone holding the link will see: a name for whose records they are (“Patient” until you type one) and those records, nothing else (no documents,
 report text, settings or other profiles, and nothing can be changed). Its page lists each lab's latest result, in the unit shown,
 by the names you give labs, with its history (a chart of it over a table) a click away, has a bar to go to each
 section, and prints cleanly. A result dated ahead of today (a year typed wrong) is marked so and doesn't stand as its

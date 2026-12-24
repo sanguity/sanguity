@@ -189,6 +189,16 @@ class ShareLinks(unittest.TestCase):
                        then="const i = document.querySelectorAll('.share-form input[type=checkbox]').at(-1); i.checked = false; fire(i, 'change')")
         self.assertIn("tick “Can be opened from the internet” in this form.", said)
 
+    def test_the_profiles_name_is_shown_only_when_typed_in(self):
+        got = {"links": [], "labs": [], "sections": [{"id": "visits", "label": "Visits", "what": "each one"}], "sharing": None}
+        said = page_js(f"""(async () => {{ const p = shareLinksPanel({{id: 1, name: "Sam Rivers (fictional)"}}, {{open: true}}); document.body.append(p); for (let i = 0; i < 20; i++) await null;
+            [...document.querySelectorAll("button")].find(b => b.textContent === "New share link").click(); for (let i = 0; i < 20; i++) await null;
+            const f = document.querySelector('.share-form'), seen = f.querySelectorAll('input')[1], hint = document.getElementById('sl-seen-1'), sees = f.querySelector('.share-sees');
+            const now = () => [seen.value, hint.hidden, sees.textContent.match(/the name “(.*?)”/)[1]], first = now();
+            seen.value = 'Sam'; fire(seen, 'input'); const typed = now(); f.dispatchEvent(new Ev('submit')); for (let i = 0; i < 20; i++) await null; return [first, typed, SENT.seen_as]; }})()""",
+            ["util.js", "dates.js", "util-app.js", "share-links.js"], DOM_PAGE + f"var SENT = null, ME = {{user: {{is_admin: true}}}}, call = async (p, m, b) => {{ if (b) SENT = b; return {json.dumps(got)}; }}, when = () => 'Jan 5';")
+        self.assertEqual(said, [["Patient", False, "Patient"], ["Sam", True, "Sam"], "Sam"])
+
     def test_the_note_is_the_buttons_too(self):
         got = {"links": [], "labs": [], "sections": [{"id": "visits", "label": "Visits", "what": "each one"}], "sharing": {"address": "https://share.example.org"}}
         side = "(() => { const s = document.querySelector('.share-side'), n = s.querySelector('.share-reach'), b = s.querySelector('button[type=submit]'); return [[...s.children].map(c => c.getAttribute('class')), n.hidden, b.getAttribute('aria-describedby') === n.id && !!n.id]; })()"

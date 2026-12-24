@@ -8,7 +8,8 @@
 const SL_HOURS = [[1, "1 hour"], [24, "1 day"], [72, "3 days"], [168, "7 days"], [720, "30 days"], [2160, "90 days"]];
 /* (#1678) profile names that don't say whose records they are: the form says to put the person's name where the name
    the link's page is headed by is one of these (the setup build's "My records", server/profiles.py DEFAULT_NAME) */
-const SL_GENERIC = new Set(["my records", "records", "my profile", "profile", "me", "myself", "mine", "default"]);
+const SL_GENERIC = new Set(["my records", "records", "my profile", "profile", "me", "myself", "mine", "default", "patient"]);
+const SL_SEEN = "Patient";   // what the form starts with: the profile's own name is shown only when it's typed in
 const SL_SEEN_MAX = 80;   // the name a link's page is headed by: at most so many characters (server/share_links.py NAME_MAX)
 const slGeneric = name => SL_GENERIC.has(String(name || "").trim().replace(/\s+/g, " ").toLowerCase());
 const SL_STATE = {active: "working", expired: "expired", revoked: "revoked", maker_not_owner: "stopped (its maker is no longer an owner)"};
@@ -156,11 +157,11 @@ function shareLinksPanel(p, {open = false} = {}) {
 
   function form() {
     const label = el("input", {maxlength: 80, placeholder: "Dr. Rivera, or Mum"});
-    // (#1678) the name the link's page is headed by, the profile's to start with; empty: the profile's (the server's)
-    const seenHint = el("small", {class: "muted", id: `sl-seen-${p.id}`, text: "This name doesn't say whose records these are. Put the person's name, so they know."});
+    // (#1678) the name the link's page is headed by, a neutral one to start with (SL_SEEN); empty: the profile's (the server's)
+    const seenHint = el("small", {class: "muted", id: `sl-seen-${p.id}`, text: "This name doesn't say whose records these are. To let them know, put the person's name here."});
     // (no maxlength: the server's 80 is said if it's passed; the checks find the link's own name as the form's one input[maxlength='80'])
     const seenLong = el("small", {class: "msg bad", id: `sl-seen-long-${p.id}`, hidden: true, text: `The name they'll see can be at most ${SL_SEEN_MAX} characters.`});   // (the server's words)
-    const seen = el("input", {value: p.name, autocomplete: "off", "aria-describedby": `${seenHint.id} ${seenLong.id}`});
+    const seen = el("input", {value: SL_SEEN, autocomplete: "off", "aria-describedby": `${seenHint.id} ${seenLong.id}`});
     const checks = info.sections.map(s => ({s, input: el("input", {type: "checkbox", value: s.id, "aria-labelledby": `sl-t-${p.id}-${s.id}`, "aria-describedby": `sl-w-${p.id}-${s.id}`, checked: ["visits", "results", "medications"].includes(s.id)})}));
     const allLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`, checked: true});
     const someLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`});
