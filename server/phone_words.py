@@ -8,17 +8,20 @@ nothing else is read or added: whatever else wants the reader has it at once (gi
 Whose turn it is (_next): one that hasn't had one, the newest first, then the one whose last turn is the longest ago.
 - Cut off, by something else or by pause: no try is counted. Its pages so far are kept in memory (_Partly), and it goes on
   from there. They go with the document or its profile, at a restore and at a stop (forget).
-- Its reader died: a try, and the next only after AGAIN seconds of the app being open. After ocr.TRIES it's marked failed.
+- Its reader died: a try, and the next only after AGAIN seconds of the app being open. After ocr.TRIES it's done with: its
+  words are those of the pages before, and with none it's marked failed.
 - Two different ones died, with no picture read in between: that's the phone, not them, and counts for neither. Nothing is read
   until the thread is woken, or for ocr.TICK. So too where no reader starts.
 - Its file can't be opened or copied for now, or there's nothing here to read a picture with: passed over until then, and no try.
+
+- The database can't be written (a full phone, or it's busy for too long): no try, and what was read is saved once it can be.
 
   start(), stop()     with the engine
   pause(), go_on()    as the app leaves the screen, and is back
   said(db, pid)       how many of a profile's documents wait for it, in words
   forget(docs, pid)   the pages in memory of these documents, of a profile, or all of them
 """
-import logging, os, threading, time
+import logging, os, sqlite3, threading, time
 
 from . import crypto, db as dbm, handed, ocr, phone_backup, sandbox
 
@@ -50,7 +53,7 @@ class _Open:
 
 _thread, _ending = None, threading.Event()   # (_ending: that thread's own)
 _paused, _open = threading.Event(), _Open()
-_lock = threading.Lock()   # held to read or change the rest, but for _turns, _round and _died, the thread's own
+_lock = threading.Lock()   # held to read or change the rest, but for _turns, _round, _died and _owed, the thread's own
 _partly = {}               # {document: its _Partly}, of those cut off
 _reads = None              # the _Partly being read
 _later = {}                # {document: when it may be tried again, by _open}, of those whose reader died
@@ -59,6 +62,7 @@ _no_eyes = None            # the _round it was found in that no picture can be r
 _stuck = False             # nothing can be read for now
 _turns = {}                # {document: which turn of all was its last}
 _round = 0                 # another each time the thread is woken
+_owed = {}                 # {document: the tries it has}, of those a try is still to be taken back from
 _died = None               # (document, its tries before) of the last whose reader died, with no picture read since
 
 
@@ -85,6 +89,7 @@ def stop(timeout=5):
         _aside.clear()
         _stuck, _no_eyes = False, None
     _turns.clear()
+    _owed.clear()
     _died = None
 
 
@@ -168,7 +173,7 @@ def _too_soon(r):
 
 def _next(waiting):
     with _lock:
-        for doc in [d for d in _partly if d not in {r["id"] for r in waiting}]:
+        for doc in [d for d in _partly if d not in {r["id"] for r in waiting} | {_died and _died[0]}]:   # (that one's try may be taken back)
             del _partly[doc]
         can = [r for r in waiting if _aside.get(r["id"]) != _round and not _too_soon(r) and (r["ext"] == "pdf" or _no_eyes != _round)]
     return min(can, key=lambda r: _turns.get(r["id"], 0), default=None)   # (the first of those with the least: the newest)
@@ -179,6 +184,8 @@ def _turn(db, may):
     global _reads, _stuck, _no_eyes, _died
     if sandbox.reader is None:
         return ocr.TICK
+    if _owed:
+        _settle(db)
     waiting = _waiting(db)
     r = _next(waiting)
     if r is None:
@@ -197,35 +204,38 @@ def _turn(db, may):
         begun.append(True)
 
     def back():
-        """As if it hadn't been begun."""
         if begun:
-            with dbm.transaction(db):
-                db.execute("DELETE FROM document_text WHERE doc_id=? AND state='reading' AND tries < 2", (doc,))
-                db.execute("UPDATE document_text SET tries=tries-1 WHERE doc_id=? AND state='reading'", (doc,))
+            _take_back(db, {doc: r["tries"] or 0})
+        _keep(its)
     try:
-        got = its.answer(_asked(db, doc, r["ext"], codes, its, may, begin))
+        if its.last is None:
+            its.last = _asked(db, doc, r["ext"], codes, its, may, begin)
+        else:   # read to its end, and not saved yet
+            begin()
+        got = its.answer()
+        ocr.keep(db, doc, got, codes)
     except sandbox.GaveWay:
         back()
-        _keep(its)
         return 0
     except _PassedOver as e:
+        its.last = None
         back()
-        _keep(its)
         log.info("a document's words aren't read for now: %s", e)
         with _lock:
             _aside[doc] = _round
             if e.no_eyes and r["ext"] != "pdf":
                 _no_eyes = _round
         return 0
-    except sandbox.NoReader:
+    except (sandbox.NoReader, sqlite3.Error) as e:
+        log.warning("no words are read for now: %s", type(e).__name__)
         back()
-        _keep(its)
         _stuck = True
         return ocr.TICK
     except (ValueError, sandbox.Crashed) as e:   # (sandbox.Refused, Late too) it died, or said what it never would of an honest file
         log.warning("a document's words couldn't be read: %s", type(e).__name__)
+        its.last = None
         _keep(its)
-        return _its_reader_died(db, doc, codes, "time" if isinstance(e, sandbox.Late) else "error")
+        return _its_reader_died(db, its, codes, "time" if isinstance(e, sandbox.Late) else "error")
     finally:
         with _lock:
             _reads = None
@@ -236,30 +246,56 @@ def _turn(db, may):
         _aside.pop(doc, None)
         _later.pop(doc, None)
     _turns.pop(doc, None)
-    ocr.keep(db, doc, got, codes)
     return 0
 
 
 def _keep(its):
     with _lock:
-        if its.texts and not its.gone and len(_partly) < KEPT_MOST:   # (never one out for another: each would start again for ever)
+        if (its.texts or its.last) and not its.gone and len(_partly) < KEPT_MOST:   # (never one out for another: each would start again for ever)
             _partly[its.doc] = its
 
 
-def _its_reader_died(db, doc, codes, why):
+def _take_back(db, those):
+    """These documents' readings as if they hadn't been begun: they've so many tries ({document: tries}). At once, or as the next
+    round begins where the database can't be written now."""
+    _owed.update(those)
+    try:
+        _settle(db)
+    except sqlite3.Error as e:
+        log.warning("a try couldn't be taken back yet: %s", type(e).__name__)
+
+
+def _settle(db):
+    with dbm.transaction(db):
+        for doc, tries in _owed.items():
+            if tries > 0:
+                db.execute("""UPDATE document_text SET state='reading', tries=?, source=NULL, why=NULL, pages=NULL, read=NULL, capped=NULL,
+                              body=NULL WHERE doc_id=?""", (tries, doc))
+            else:
+                db.execute("DELETE FROM document_text WHERE doc_id=?", (doc,))
+    _owed.clear()
+
+
+def _its_reader_died(db, its, codes, why):
     global _died, _stuck
+    doc = its.doc
     r = db.execute("SELECT tries FROM document_text WHERE doc_id=?", (doc,)).fetchone()
     tries = r["tries"] if r else 0
     with _lock:
         _later[doc] = _open() + AGAIN
     was, _died = _died, (doc, tries - 1)
     if was and was[0] != doc:
-        for one, before in (was, _died):
-            db.execute("UPDATE document_text SET state='reading', why=NULL, tries=? WHERE doc_id=?", (max(0, before), one))
+        _take_back(db, dict((was, _died)))
         _stuck = True
         return ocr.TICK
     if tries >= ocr.TRIES:
-        ocr.keep(db, doc, {"state": "failed", "why": why}, codes)
+        got = its.so_far()
+        try:
+            ocr.keep(db, doc, got if got["state"] == "found" else {"state": "failed", "why": why}, codes)
+        except sqlite3.Error:
+            _take_back(db, {doc: tries - 1})
+            _stuck = True
+            return ocr.TICK
     return 0
 
 
@@ -277,21 +313,24 @@ class _Partly:
     def __init__(self, doc, pid):
         self.doc, self.pid, self.gone = doc, pid, False
         self.texts, self.seen, self.spent, self.began = [], False, 0.0, None
+        self.of, self.last = None, None   # how many pages it has, and _ended's of a whole reading
 
     def page(self, got):
         """The reader's word on the next page, or ValueError for anything ocr.read_handed wouldn't send."""
         global _died, _no_eyes, _stuck
         if self.gone:
             raise sandbox.GaveWay()
-        text = got.get("text") if isinstance(got, dict) and set(got) == {"page", "text", "seen"} else None
+        text = got.get("text") if isinstance(got, dict) and set(got) == {"page", "of", "text", "seen"} else None
         if not (isinstance(text, str) and len(text) <= self.left() and text == ocr._plain(text) and isinstance(got["seen"], bool)
-                and type(got["page"]) is int and got["page"] == len(self.texts) < ocr.MAX_PAGES):
+                and type(got["page"]) is int and got["page"] == len(self.texts) < ocr.MAX_PAGES and _pages(got["of"])
+                and (got["of"] is None or got["of"] > got["page"])):
             raise ValueError("not a page")
         now = time.monotonic()
         with _lock:
             if self.gone:
                 raise sandbox.GaveWay()
             self.texts.append(text)
+            self.of = got["of"]
             self.seen = self.seen or got["seen"]
             self.spent, self.began = self.spent + now - self.began, now
             if got["seen"]:   # so pictures can be read here
@@ -301,8 +340,13 @@ class _Partly:
     def left(self):
         return ocr.MAX_CHARS - sum(map(len, self.texts))
 
-    def answer(self, last):
-        """ocr.read's answer, of the pages and the reader's last word (_ended)."""
+    def so_far(self):
+        """ocr.read's answer, of the pages there are."""
+        return ocr._told({"texts": self.texts, "ocr": self.seen, "pages": self.of, "read": len(self.texts)})
+
+    def answer(self):
+        """ocr.read's answer, of the pages and the reader's last word."""
+        last = self.last
         if last["state"] == "off":
             raise _PassedOver("nothing to read pictures with", no_eyes=True)
         if last["state"] == "failed":
@@ -357,6 +401,10 @@ def _copied(path, f, may):
     return size
 
 
+def _pages(n):
+    return n is None or type(n) is int and 0 <= n <= PAGES_MOST
+
+
 def _ended(got):
     """The reader's last word, or ValueError for anything ocr.read_handed wouldn't end with."""
     def among(value, those):
@@ -366,6 +414,6 @@ def _ended(got):
     if isinstance(got, dict) and (set(got) == {"state", "why"} and among(got["state"], ("failed",)) and among(got["why"], WHYS) or
                                   set(got) == {"state", "pages", "capped"} and among(got["state"], ("read",))
                                   and (got["capped"] is None or among(got["capped"], ("pages", "time")))
-                                  and (got["pages"] is None or type(got["pages"]) is int and 0 <= got["pages"] <= PAGES_MOST)):
+                                  and _pages(got["pages"])):
         return got
     raise ValueError("not an answer")

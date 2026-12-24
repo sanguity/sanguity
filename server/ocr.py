@@ -600,7 +600,7 @@ class _NoWords(Exception):
 
 def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, chars=MAX_CHARS):
     """In the phone app's reader: what a document says, by `words` and `picture_of`, each page sent as soon as it's read, from page
-    `first` (from 0): {"page", "text", "seen": whether it was read off a picture}. Then {"state": "read", "pages": as read() has it,
+    `first` (from 0): {"page", "of": "pages" as below, "text", "seen": whether it was read off a picture}. Then {"state": "read", "pages": as read() has it,
     "capped"}, or why not as read() says it. phone_words.py puts read()'s answer together, over as many goes as it takes.
     seconds, chars: what's left of the time and the text one document may have. The rules are read()'s: a PDF page with words of
     its own is read from those. A page whose picture isn't a JPEG on its own is drawn. {"state": "off"} from the first page that
@@ -627,7 +627,7 @@ def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, c
             text, seen = "", False
         text = text.strip()[:chars]
         chars -= len(text)
-        send({"page": i, "text": text, "seen": seen})
+        send({"page": i, "of": said, "text": text, "seen": seen})
     if capped and said is None and count == 1:
         return {"state": "failed", "why": "time"}
     return {"state": "read", "pages": said, "capped": capped or ("pages" if count > MAX_PAGES else None)}

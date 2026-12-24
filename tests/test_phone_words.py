@@ -15,7 +15,7 @@ The phone's own code is stood in for. Fictional data only.
 
   python3 tests/test_phone_words.py
 """
-import contextlib, datetime, errno, io, logging, os, struct, tempfile, threading, time, unittest
+import contextlib, datetime, errno, io, logging, os, sqlite3, struct, tempfile, threading, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # (first: it points the app at a folder of its own, in phone mode)
@@ -367,8 +367,8 @@ class Words(Forgetful):
         with tempfile.TemporaryFile() as f, mock.patch.multiple(ocr, words=words, picture_of=picture_of):   # weakened: the two the phone app sets
             f.write(raw)
             f.flush()
-            last = ocr.read_handed(its.page, handed.Handed(f.fileno(), 0, len(raw), f"document.{ext}"), ext, seconds=seconds)
-            return its.answer(phone_words._ended(last))
+            its.last = phone_words._ended(ocr.read_handed(its.page, handed.Handed(f.fileno(), 0, len(raw), f"document.{ext}"), ext, seconds=seconds))
+            return its.answer()
 
     def test_drawn_where_the_picture_itself_wont_do(self):
         def refuses_jpeg(picture):
@@ -418,6 +418,94 @@ class Words(Forgetful):
                 self.assertEqual((text(docs["Deadly"])["state"], text(docs["Deadly"])["tries"]), ("failed" if n == 3 else "reading", n))
                 self.open_for(phone_words.AGAIN)
         self.assertEqual(text(docs["Deadly"])["why"], "error")
+
+    def deadly_fifth(self, asked):
+        """Words of pages 1, 2, …, of which the fifth kills the reader."""
+        def words(picture):
+            asked.append(picture.width)
+            if picture.width == 805:
+                raise RuntimeError("as if it died")
+            return f"the words of page {picture.width - 800}"
+        return words
+
+    def test_a_page_that_kills_its_reader(self):
+        """The words of those before it are kept, its page says that it isn't all, and it isn't read again."""
+        pid, asked = new_profile(), []
+        doc = brought(pid, {"Six.pdf": pdfdoc.from_jpegs([(page(801 + n), 0) for n in range(6)])})["Six"]
+        with reading(self.deadly_fifth(asked)):
+            for n in (1, 2, 3):
+                until(lambda: len(asked) == 4 + n and idle())
+                self.assertEqual(state(doc), "found" if n == 3 else "reading")
+                self.open_for(phone_words.AGAIN)
+            time.sleep(0.1)
+        self.assertEqual(asked, [801, 802, 803, 804, 805, 805, 805])
+        self.assertEqual({k: text(doc)[k] for k in ("source", "why", "pages", "read", "capped", "body")},
+                         {"source": "ocr", "why": None, "pages": 6, "read": 4, "capped": None, "body": "\n\n".join(f"the words of page {n}" for n in (1, 2, 3, 4))})
+        self.assertEqual([x["id"] for x in listed(pid, "words")], [doc])
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
+                         "Only the words on its first 4 pages were read, so search doesn't find it by what's on the others.")
+
+    def test_then_another_dies_too(self):
+        """So it was the phone: the try is taken back, and it goes on at the page it was at."""
+        pid, asked, well = new_profile(), [], []
+        doc = brought(pid, {"Six.pdf": pdfdoc.from_jpegs([(page(801 + n), 0) for n in range(6)])})["Six"]
+        deadly = self.deadly_fifth(asked)
+
+        def words(picture):
+            if well or picture.width not in (805, 900):
+                return "these words are fine" if well else deadly(picture)
+            asked.append(picture.width)
+            raise RuntimeError("as if it died")
+        with reading(words):
+            for n in (1, 2, 3):
+                until(lambda: len(asked) == 4 + n and idle())
+                self.open_for(phone_words.AGAIN if n < 3 else 0)
+            other = brought(pid, {"Other.jpg": page(900)})["Other"]
+            until(lambda: 900 in asked and idle())
+            self.assertEqual((text(doc)["state"], text(doc)["tries"], text(doc)["body"], text(other)), ("reading", 2, None, []))
+            well.append(True)
+            self.open_for(phone_words.AGAIN)
+            until(lambda: state(doc) == state(other) == "found")
+        self.assertEqual((text(doc)["read"], text(doc)["body"].count("the words of page")), (6, 4))
+
+    def test_a_write_that_fails(self):
+        """What was read is saved once it can be, without its pages being read again; the try isn't counted meanwhile."""
+        pid, asked, real = new_profile(), [], (ocr.keep, phone_words._settle)
+        doc = brought(pid, {"Two.pdf": pdfdoc.from_jpegs([(page(1), 0), (page(2), 0)])})["Two"]
+        for what in ("the words", "the try taken back too"):
+            fails = [sqlite3.OperationalError("database or disk is full")] * 3
+
+            def keep(*a):
+                if fails:
+                    raise fails.pop()
+                return real[0](*a)
+
+            def settle(*a):
+                if len(fails) == 2 and what != "the words":
+                    raise sqlite3.OperationalError("database or disk is full")
+                return real[1](*a)
+            with self.subTest(what), mock.patch.object(ocr, "keep", keep), mock.patch.object(phone_words, "_settle", settle):   # weakened: a disk can't be filled up here
+                with reading(lambda p: asked.append(p.width) or "two words"):
+                    until(lambda: len(fails) == 2 and idle())
+                    self.assertIsNone(said(pid))
+                    if what != "the words":
+                        self.assertEqual(phone_words._owed, {doc: 0})
+                        phone_words.go_on()
+                        time.sleep(0.1)
+                        self.assertEqual(len(fails), 2)   # not before the try is taken back
+                        settle = real[1]
+                        phone_words._settle = settle
+                    for left in (1, 0):
+                        phone_words.go_on()
+                        until(lambda: len(fails) == left and idle())
+                        self.assertEqual(text(doc), [])
+                    phone_words.go_on()
+                    until(lambda: state(doc) == "found")
+                self.assertEqual((asked, text(doc)["tries"], text(doc)["body"]), ([1, 2], 1, "two words\n\ntwo words"))
+            asked.clear()
+            db = dbm.connect()
+            db.execute("DELETE FROM document_text")
+            db.close()
 
     def open_for(self, seconds):
         """The app open for that long."""
@@ -705,7 +793,7 @@ class GivesWay(Forgetful):
 
 
 class Untrusted(Forgetful):
-    PAGE = {"page": 0, "text": "two words\nhere", "seen": True}
+    PAGE = {"page": 0, "of": None, "text": "two words\nhere", "seen": True}
 
     def test_only_what_a_reading_says(self):
         for got in ({"state": "read", "pages": 3, "capped": None}, {"state": "read", "pages": None, "capped": "pages"}, {"state": "failed", "why": "time"}, {"state": "off"}):
@@ -727,7 +815,7 @@ class Untrusted(Forgetful):
         for got, its in ((self.PAGE, self.its()), ({**self.PAGE, "page": 19, "text": "", "seen": False}, self.its(*[""] * 19)), ({**self.PAGE, "text": "x" * ocr.MAX_CHARS}, self.its())):
             its.page(got)
             self.assertEqual(its.texts[-1], got["text"])
-        bad = [None, [], {}, {**self.PAGE, "more": 1}, *({**self.PAGE, "page": n} for n in (1, -1, True, False, 0.0, "0", None)), *({**self.PAGE, "seen": x} for x in (1, None, "yes")),
+        bad = [None, [], {}, {**self.PAGE, "more": 1}, *({**self.PAGE, "page": n} for n in (1, -1, True, False, 0.0, "0", None)), *({**self.PAGE, "seen": x} for x in (1, None, "yes")), *({**self.PAGE, "of": n} for n in (0, -1, True, "6", 10**9)),
                *({**self.PAGE, "text": t} for t in (None, 5, "x" * (ocr.MAX_CHARS + 1), "a\0b", "a\x1b[2J", "a\x85b", "a\ud800b"))]
         for got in bad:
             with self.subTest(str(got)[:80]), self.assertRaises(ValueError):
@@ -737,7 +825,9 @@ class Untrusted(Forgetful):
         with self.assertRaises(ValueError):
             self.its("x" * ocr.MAX_CHARS).page({**self.PAGE, "page": 1})
         with self.assertRaises(ValueError):
-            self.its("a", "b").answer({"state": "read", "pages": 1, "capped": None})
+            its = self.its("a", "b")
+            its.last = {"state": "read", "pages": 1, "capped": None}
+            its.answer()
 
     def test_refused_and_nothing_of_it_kept(self):
         """What a reader that was taken over says, through the pipe: a made-up state, 10 MB of text, a message."""
