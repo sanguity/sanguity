@@ -195,7 +195,8 @@ class _Says:
         into = self.all.setdefault((tuple(head), after), {"lines": [], "n": collections.Counter(), "paused": 0})
         if at[0] == "med_reminders":
             from . import phone_review
-            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"])) or "a schedule line")
+            until = r["body"].get("until")   # (the days before a change have a line of their own that has ended: med_reminders.keep_before)
+            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"]) + (f" until {phone_review._date(until)}" if until else "")) or "a schedule line")
             into["paused"] += bool(off)
         else:
             into["n"][at[0]] += 1
@@ -212,7 +213,8 @@ class _Says:
         if same:
             where = [f" {be} under another medication of that name"]
         elif medications.med_key(name) == medications.med_key(to):
-            where = [f" {be} under it again, and no longer under ", (away,)] if away else [f" {be} under it again"]
+            it = [f" {be} under it again"] if name == to else [f" {be} under ", (to,), " again"]   # (another strength of it, by now)
+            where = [*it, ", and no longer under ", (away,)] if away else it
         else:
             where = [f" {be} under ", (to,), ", which isn't among your medications" if none else (", which you already have" if self.will else ", which you already had") if had else ""]
         self._add(at, r, ["What was set for ", (name,), *where], off, "Check that it belongs there." if check else "")

@@ -262,8 +262,9 @@ class _State:
 
     def __init__(self, db, meds, lost, rows, sets=None, mine=None):
         from . import medications
+        self._db = db
         self.meds, self.ok, self.lost, self.rows, self.sets = list(meds or ()), meds is not None, lost, rows, sets or {}
-        self.mine = mine or {}
+        self.mine, self._today = mine or {}, None
         self.by, self.where = {m["key"]: m for m in self.meds}, _where(self.meds)
         self.newest, self.came, self.titles = _came_as(db, self.where)
         self.own = {medications.med_key(m["name"]): m for m in self.meds if medications.is_own(m["key"])}   # (a side effect is linked by name)
@@ -277,10 +278,15 @@ class _State:
         return {i: x for i, x in self.mine.items() if x["key"] == key and i in self.where and i not in now}
 
     def able(self, at, row):
-        """Whether a schedule line would remind, or be due, where it isn't paused: its medication is shown, and it hasn't ended."""
-        from . import med_reminders
-        m, over = self.med(at, row), (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()   # (over wherever the person is)
-        return m is not None and not m.get("hidden") and str(readable(lambda: med_reminders.ends(row["body"], m)[0]) or "9") >= over
+        """Whether a schedule line would remind, or be due, where it isn't paused: its medication is shown and taken (not on hold, nor stopped
+        today by a press), and it hasn't ended by the person's own day, as the phone's reminders have it (phone_reminders.py)."""
+        from . import med_reminders, phone, settings
+        m = self.med(at, row)
+        if self._today is None:
+            day = readable(lambda: settings.local_now(self._db, phone.person_id(self._db)).date())   # (else over wherever the person is)
+            self._today = (day or (datetime.now(timezone.utc) - timedelta(days=1)).date()).isoformat()
+        return m is not None and not m.get("hidden") and not m.get("held") and med_reminders.stopped_at(m) is None \
+            and str(readable(lambda: med_reminders.ends(row["body"], m)[0]) or "9") >= self._today
 
 
 def _hanging(kept):
@@ -1054,6 +1060,10 @@ def _homes(db, pid, note, was, now, to, names, given, but=()):
                 home = m["name"] if t == "journal" else m["key"]
         if home is not None:
             out.setdefault(t, {})[i] = (at, home, returns)
+    for t in {"med_entries", "med_supply"} & out.keys():   # (a medication keeps one of each: one there already stays, medications._plan)
+        there = [({"id": i}, {"at": r["at"]}) for (t_, i), r in sorted(now.rows.items()) if t_ == t]
+        fit = {r["id"] for r, *_ in medications._plan(there, "at", {i: home for i, (at, home, _) in out[t].items() if at != home})}
+        out[t] = {i: x for i, x in out[t].items() if i in fit}
     return out
 
 

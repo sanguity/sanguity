@@ -408,7 +408,7 @@ def switch(db, pid, s, ip, name, rid, on, paused):
         there = mr.change(db, pid, rid, s, r if r is not was else None, active=on, paused=paused) is not None
         if there and on is not None:
             _log(db, s, pid, ip, "reminder.on" if on else "reminder.off")
-        if there and paused is False:
+        if there and (on or paused is False):
             phone_lines.set_anew(db, pid, rid)
         if there and paused is not None:
             _log(db, s, pid, ip, "reminder.pause" if paused else "reminder.resume")
