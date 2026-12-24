@@ -265,6 +265,7 @@ jobs:
       - name: "Results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is"
         if: matrix.shard == 5
         run: python tests/test_phone_type.py
+
       - name: "What a file may hold in the phone app: one it couldn't show is refused, with nothing of it kept"
         if: matrix.shard == 5
         run: python tests/test_phone_file.py
@@ -292,6 +293,7 @@ jobs:
       - name: "Scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked"
         if: matrix.shard == 5
         run: python tests/test_phone_words.py
+
       - name: "The phone app's More: what was changed and its undo, what has no screen, the profile and its removal, its export, whole or as far as it can be read"
         if: matrix.shard == 5
         run: python tests/test_phone_more.py

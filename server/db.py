@@ -1818,6 +1818,8 @@ def whole_drive(db):
     """What's saved is on the drive, not only in its cache, where an iPhone's plain sync stops. Elsewhere it changes nothing."""
     db.execute("PRAGMA fullfsync=ON")
     db.execute("PRAGMA checkpoint_fullfsync=ON")
+
+
 def copied(db):
     """A connection to a copy of db's database as it is now, which goes as it's closed: SQLite's own temporary one, in memory
     up to COPY_KEPT and past that in a file without a name, its values sealed as they are. db's writers wait for none of it."""
