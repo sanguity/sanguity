@@ -26,7 +26,7 @@ os.environ.update(ENV)
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import clock, crossmatch, db as dbm, edits, importers, med_reminders, phone, phone_backup, phone_labs, phone_overview, records, series, settings, units   # noqa: E402
+from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_overview, records, series, settings, units   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
@@ -891,6 +891,19 @@ class Headline(Same):
         bring(pid, {"events": [], "details": {}, "labs": [], "upcoming": [{"t": "2026-12-01T09:00:00", "title": "Checkup"}]})
         self.assertEqual(ask(pid)["headline"], "There are no lab results yet")
 
+    def test_empty_only_where_there_is_nothing(self):
+        """By which the app offers to add records: true for a new profile alone, whatever the sentence in the others is."""
+        seen_as()
+        pids = {what: profile(what) for what in ("new", "a visit", "a file", "a medication", "an import of nothing")}
+        bring(pids["a visit"], {"events": [{"id": 1, "t": "2026-01-10", "k": "visit", "title": "Visit"}], "details": {}, "labs": []})
+        bring(pids["an import of nothing"], {"events": [], "details": {}, "labs": []})
+        with dbm.transaction(made.DB):
+            made.DB.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('made-up', ?, ?, 'pdf')", (pids["a file"], crypto.enc(os.path.join(made.TMP, "none.pdf"))))
+            medications.add_own(made.DB, pids["a medication"], phone.session(made.DB), medications.check({"name": "Vitamin D", "start": "2026-01-10"}, True))
+        self.assertEqual({what: (got["empty"], got["headline"]) for what, got in ((what, ask(pid)) for what, pid in pids.items())}, {
+            "new": (True, "There are no records here yet"), "a visit": (False, "The records here hold 1 visit"), "a file": (False, "The records here hold 1 attached file"),
+            "a medication": (False, "There are no lab results yet"), "an import of nothing": (False, "There are no lab results yet")})
+
     def test_two_profiles(self):
         t = "2026-11-19T08:00:00"
         a, b = profile("Ben", drawn(t, one("Zinc", t, 12))), profile("Ada", drawn(t, one("Zinc", t)))
@@ -1055,7 +1068,11 @@ class Beside(Same):
         pid = profile("Next", drawn("2026-11-01T08:00:00", one("Zinc", "2026-11-01T08:00:00"), upcoming=up))
         self.agrees({"next": pid})
         seen_as()
-        self.assertEqual(ask(pid)["next"], {"said": "Next up: Scan, Clinic and Appointment with Dr. Example, Dec 20 (in 4 weeks).", "day": "2026-12-20"})
+        self.assertEqual(ask(pid)["next"], {"said": "Next up: Scan, Clinic and Appointment with Dr. Example, Dec 20 (in 4 weeks).", "day": "2026-12-20", "record": None})
+        # one alone has no record to open either: the Timeline lists no appointment that's still to come, so it opens none
+        pid = profile("One", {"events": [], "details": {}, "labs": [], "upcoming": up[1:2]})
+        self.assertEqual(ask(pid)["next"], {"said": "Next up: Scan with Dr. Example, Dec 20 (in 4 weeks).", "day": "2026-12-20", "record": None})
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/timeline").json()["groups"], [], "it lists one now: next's record can be its id")
         days = [0, 1, 2, 13, 14, 60, 61, 300, 730, 760, 1000, 20000]
         pids = {n: profile("Day", drawn([], upcoming=[{"t": (datetime.date(2026, 11, 20) + datetime.timedelta(n)).isoformat() + "T23:30:00", "title": "Visit"}])) for n in days}
         self.agrees(pids)

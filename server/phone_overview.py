@@ -429,7 +429,8 @@ def _in_days(n):
 
 
 def _next(b, clock):
-    """ovHeadline's lead: the soonest appointments from today on, those of one day together."""
+    """ovHeadline's lead: the soonest appointments from today on, those of one day together. record: None, as the Timeline has no
+    page for one: an import keeps them in a list beside its records, without an id."""
     up = []
     for u in _list(b.data.get("upcoming")):
         at = u.get("t") if isinstance(u, dict) else None
@@ -443,7 +444,7 @@ def _next(b, clock):
     titles = list(dict.fromkeys(titles))
     titles = titles[:NAMED] + ([f"{len(titles) - NAMED:,} more"] if len(titles) > NAMED else [])
     n = (datetime.date.fromisoformat(day) - b.today).days
-    return {"said": f"Next up: {_and(titles)}{f' with {who}' if who else ''}, {_no_year(b.dates.on(day))} ({_in_days(n)}).", "day": day}
+    return {"said": f"Next up: {_and(titles)}{f' with {who}' if who else ''}, {_no_year(b.dates.on(day))} ({_in_days(n)}).", "day": day, "record": None}
 
 
 def _backup(db, b):
@@ -477,7 +478,7 @@ def overview(db, pid, uid):
         b, clock = phone_meds._Book(db, pid, uid), series.zone(db, uid)
         ss, cfg, end = series.ready(db, pid, b.today, uid), settings.merged(db, pid, uid), _day_end(clock, b.today)
         draw, coming = _last_draw(b, clock, end), _next(b, clock)
-        under, hidden = None, _hidden(b, clock)
+        under, empty, hidden = None, False, _hidden(b, clock)
         of = [] if draw is None else [(s, *x) for s in ss if (x := _from(b, clock, s, draw, end, hidden))]
         counted = [(s, as_labs[id(p)]) for s, r, as_labs in of if (p := _counted_by(r))]
         listed, named = _outside(b, clock, ss, cfg, draw, end, counted, hidden)
@@ -490,7 +491,7 @@ def overview(db, pid, uid):
         elif b.data.get("imports"):
             head = phone_labs.NO_LABS.removesuffix(".")
         else:
-            head, under = EMPTY, EMPTY_UNDER
-        return {"day": b.iso, "notices": [], "headline": head, "under": under,
+            head, under, empty = EMPTY, EMPTY_UNDER, True
+        return {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,
                 **listed, "doses": _doses(b),
                 "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
