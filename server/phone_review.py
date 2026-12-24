@@ -33,7 +33,7 @@ What an export changes is told by the rows export.restore writes, in a transacti
 second reading of its rules, which could say something else than what's then saved. The file's records are stored in it as
 well, and all the app's pages built of them once: a file they can't be built of is refused there (phone_try.py).
 
-What changes a medication already here is said first, each of it, never only counted (_Meds): its own changes, its doses and
+What changes a medication already here is said first, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
 schedule lines, and what the file's records make of it. Doses later than now are left out, and said to be.
 
 A result dated after today is said to be ("ahead"), after those that aren't, and "to" leaves it out. Days are the
@@ -49,8 +49,8 @@ from .importers import _payments, common, csv_labs
 ROWS = 3            # of each group
 LINE, NOTE = 120, 400   # a name's or an option's characters at most, a note's
 NOTES, ASKS, CORRECTIONS = 40, 40, 20   # shown at most, the rest counted
-MEDS = 500          # lines of what changes medications here: all are shown, so an export with more can't be added
-TOO_MANY_MEDS = "This export changes more about the medications you have here than can be shown, so it can't be added."
+MEDS = 500          # lines of what changes medications here, and names of others it brings something for: all are shown, so an export with more can't be added
+TOO_MANY_MEDS = "This export changes more about medications than can be shown, so it can't be added."
 ANSWERS = 1000      # taken at once
 OPEN = "Answer the questions first."
 SEEN = "This isn't the review you saw. Look at it again."
@@ -397,6 +397,7 @@ class _Records:
         self.here = records.assemble(db, pid, raw=True) or {}   # by their keys as imported
         self.mine = _medications(shown)
         self.seen = {e["id"]: e for e in shown.get("events") or []}
+        self.as_, self.then = {}, {}
         self.new = data
         self.sides, self.points, self.meds = [self._index(self.here), self._index(data)], None, None
         self.tests = {(str(s.get("name")).casefold(), common.unit_key(str(s.get("unit") or ""))) for s in self.here.get("labs") or [] if isinstance(s, dict)}
@@ -468,10 +469,37 @@ class _Records:
         except (TypeError, ValueError, OverflowError):
             return "undated"
 
+    def meet(self, shown, after):
+        """What the medications are called once the file is in (after: the records as they'd be served): a medication here can
+        have another name by then, which is what the file's own parts may have it under."""
+        def ids(data):   # {a medication's key: the records it's made of}
+            return {m["key"]: [*(i for s in m["spans"] for i in s["ids"]), *(f["id"] for f in m["fills"])] for m in medications.history(data)}
+        was, self.then = {i: key for key, of in ids(shown).items() for i in of}, _medications(after)
+        for key, of in ids(after).items():
+            if key not in self.mine and (here := next((was[i] for i in of if was.get(i) in self.mine), None)):
+                self.as_[key] = here
+
+    def whose(self, key):
+        """(the medication here that something is kept for under key, in words, as it's called now and by then; its key), or None."""
+        if key in self.mine:
+            return quoted(self.mine[key]["name"]), key
+        if key in self.as_:
+            return f"{quoted(self.mine[self.as_[key]]['name'])}, as {quoted((self.then.get(key) or {}).get('name') or key)}", self.as_[key]
+        return None
+
+    def key_of(self, name):
+        """The key of the medication a name is of, as a journal entry has it: one of the person's own by its name too."""
+        key = medications.med_key(name)
+        return key if self.whose(key) else next((k for all_ in (self.mine, self.then) for k, m in all_.items() if medications.med_key(m["name"]) == key), key)
+
+    def unmet(self, key):
+        """The name of a medication that isn't here, that something is kept for under key."""
+        return quoted(self.then[key]["name"]) if key in self.then else self.medication(key)[0].rsplit(" (", 1)[0]
+
     def medication(self, key):
         """record(), for the medication something is kept for under key (medications.med_key, or one of the person's own)."""
-        if key in self.mine:
-            return f"{quoted(self.mine[key]['name'])} (already here)", True
+        if here := self.whose(key):
+            return f"{here[0]} (already here)", True
         if self.meds is None:
             self.meds = {}
             for here, data in ((True, self.here), (False, self.new)):
@@ -503,7 +531,7 @@ class _Records:
 # export.restore's tables whose rows change a record: what each is said by is _changes'
 _CHANGES = ("edits", "same_results", "look_marks", "cost_marks", "labmaps", "unit_choices", "csv_maps", "med_entries", "med_supply",
             "family_entries", "doc_catalog", "doc_links")
-_KEPT_BY = ("med_doses", "med_reminders")   # ...and those of what's logged and scheduled for a medication
+_KEPT_BY = ("med_doses", "med_reminders", "journal")   # ...and those of what's logged and scheduled for a medication, and its side effects
 _ADDED = ("journal", "photos", "doses", "reminders", "ownMeds", "costPlans", "costBills", "ownFamily", "insurance", "followups", "requests",
           "appeals", "prep", "prepOwn", "prepBare", "docTags", "docRules")   # its counts that are only added to what's here
 
@@ -515,13 +543,15 @@ _REFUSALS = (insurance.InsuranceError, costplan.PlanError, appeals.AppealError, 
 def _put_back(db, pid, name, data, dups, own, names):
     """{"back": what an export puts back (None: nothing), found by export.restore itself, undone after (export.tried): {"fix":
     {"said": [the first CORRECTIONS changes in words, those to records already here first], "more", "more_here"}, "adds":
-    {_ADDED's: n}, "left": what it can't, "here": how many are here as they are}; "meds": what changes about the medications
+    {_ADDED's: n}, "of": {_KEPT_BY's: the names of the medications not here that some of those are for}, "left": what it can't, "here": how many are here as they are}; "meds": what changes about the medications
     here, in words, each of it; "until": the time doses are put back until; "cant": why none of the file can be saved, or
     None}. own: jobs._own_shown's; names: the files read. Raises jobs.Failed for what can't be shown (phone_try.py), and never
     a ValueError: jobs._explain would show its text."""
     groups, unread = own or (None, False)
     back = {"fix": {"said": [], "more": 0, "more_here": 0}, "adds": {}, "left": {"own": "all"} if unread else {}, "here": 0} \
         if own or export.brings(data) else None
+    owner = _owner(db, pid)
+    uid = owner["id"] if owner else phone.person_id(db)
     out = {"back": back, "meds": [], "until": f"{settings.local_now(db, uid):%Y-%m-%dT%H:%M}", "cant": None}
     whole = groups or export.brings(data)
     if not whole and not (preview.adds_anything(preview.trim(data, dups)) or preview.changes(dups) or preview.updates(dups)):
@@ -545,15 +575,13 @@ def _put_back(db, pid, name, data, dups, own, names):
 def _with_meds(out, meds, shown, after):
     meds.compare(_medications(shown), _medications(after or shown))
     said = meds.told()
-    return {**out, "cant": TOO_MANY_MEDS} if len(said) > MEDS else {**out, "meds": said}
+    return {**out, "cant": TOO_MANY_MEDS} if len(said) + sum(map(len, ((out["back"] or {}).get("of") or {}).values())) > MEDS else {**out, "meds": said}
 
 
 def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     """_put_back's. Only what's gone after it's tried is fetched then, and it's all put in words once it's undone: where the
     database is the app's own (phone_try.aside), nothing else can write meanwhile."""
     rec, had = _Records(db, pid, data, shown), []
-    owner = _owner(db, pid)
-    uid = owner["id"] if owner else phone.person_id(db)
     last, preps = {t: db.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in _CHANGES + _KEPT_BY}, last_prep(db)
     refiled = labmap.refiled_as(db, pid)
 
@@ -567,14 +595,15 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
         bare = bare_preps(db, pid, preps)
         after = phone_try.tried(db, pid, uid, name, data, dups)
     lines = _Lines()
-    kept = lines.meds.kept(rec.mine, rows, out["until"])
+    rec.meet(shown, after or {})
+    kept, of = lines.meds.kept(rec, rows, out["until"])
     _changes(lines, rec, data, rows, *([_hits(_corrected(every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
     _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
     mine = {t: sum(bool(_open_row(r["body"]).get("own")) for r in rows[t]) for t in ("med_entries", "family_entries")}
     n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had), "prepBare": bare}
     n.update(doses=n["doses"] - kept["med_doses"], reminders=n["reminders"] - kept["med_reminders"])   # (those said each)
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
-    back = {"fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
+    back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["back"]["left"])}}
     return _with_meds({**out, "back": back}, lines.meds, shown, after)
 
@@ -629,40 +658,55 @@ class _Meds:
 
     def __init__(self):
         self.said, self.adds = {}, []   # {what's alike: [the first's words, how many]}; what's logged and scheduled
-        self.told_of = collections.defaultdict(set)   # {key: _medications' fields said to change}
+        self.told_of = collections.defaultdict(dict)   # {key: {_medications' field: what it's said to change to}}
 
     def add(self, words, alike=None):
         """alike: what tells it from another change; more of one and the same are counted beside the first (a year's fills)."""
         self.said.setdefault(alike or words, [words, 0])[1] += 1
 
-    def kept(self, mine, rows, now):
-        """The doses and schedule lines (_KEPT_BY's rows, an export's as they'd be kept) of medications here: how many of
-        each were said."""
-        n, doses = collections.Counter(), collections.defaultdict(list)
+    def kept(self, rec, rows, now):
+        """The doses, schedule lines and side effects (_KEPT_BY's rows, an export's as they'd be kept) of medications here, by
+        the name they have now or by then (_Records.whose): (how many of each were said, {of the others: whose they are})."""
+        n, doses, of = collections.Counter(), collections.defaultdict(list), {t: {} for t in _KEPT_BY}
+
+        def whose(t, key):
+            if not (here := rec.whose(key)):
+                of[t].setdefault(rec.unmet(key))
+            return here and here[0]
         for r in rows["med_doses"]:
             d = _open_row(r["body"])
-            if d["med"] in mine:
-                doses[d["med"]].append(d)
+            if name := whose("med_doses", d["med"]):
+                doses[name].append(d)
+        for r in rows["journal"]:
+            x = _open_row(r["body"])
+            if x.get("med") and (name := whose("journal", rec.key_of(x["med"]))):
+                n["journal"] += 1
+                how = f", {x['severity']} of 10" if x.get("severity") is not None else ""
+                self.adds.append(f"Adds to your {name}: the side effect {quoted(x.get('title'))}{how}, {_date(x['t'][:10])}")
         for r in rows["med_reminders"]:
             x = _open_row(r["body"])
-            if x["med"] in mine:
+            if name := whose("med_reminders", x["med"]):
                 n["med_reminders"] += 1
                 state = "paused" if r["paused"] else "reminders off" if not r["remind"] else None if x["asneeded"] else "reminders on"
                 until = f" until {_date(x['until'])}" if x.get("until") else ""
-                self.adds.append(f"Adds to your {quoted(mine[x['med']]['name'])}: {_scheduled(x)}, from {_date(x['from'])}{until}" + (f" ({state})" if state else ""))
-        for key, ds in doses.items():
+                self.adds.append(f"Adds to your {name}: {_scheduled(x)}, from {_date(x['from'])}{until}" + (f" ({state})" if state else ""))
+        for name, ds in doses.items():
             n["med_doses"] += len(ds)
-            self.adds.append(f"Adds to your {quoted(mine[key]['name'])}: {_doses(sorted(ds, key=lambda d: d['t']), now[:10])}")
-        return n
+            ds.sort(key=lambda d: d["t"])
+            how = list(dict.fromkeys(map(_took, ds)))
+            for i in range(0, len(how), 5):   # each amount is said, five to a line
+                some = set(how[i:i + 5])
+                self.adds.append(f"Adds to your {name}: {_doses([d for d in ds if _took(d) in some], now[:10])}")
+        return n, {t: list(names) for t, names in of.items() if names}
 
     def compare(self, was, now):
         """What the file's own records make of the medications: was, now: _medications'."""
         for key, m in was.items():
             x, name = now.get(key), quoted(m["name"])
-            if key in self.told_of and "all" in self.told_of[key]:
-                continue
+            told = self.told_of.get(key, {})
             if x is None or x["hidden"] and not m["hidden"]:
-                self.add(f"{name} won't be listed in your medications any more")
+                if not told.get("hidden"):   # (that it's hidden says so)
+                    self.add(f"{name} won't be listed in your medications any more")
                 continue
             if m["hidden"] != x["hidden"]:
                 self.add(f"{name}, which you hid, will be listed in your medications again")
@@ -670,7 +714,9 @@ class _Meds:
             for field, words in (("now", f"{name} {be} among the medications you take now"),
                                  ("name", f"{name} will be called {quoted(x['name'])}"),
                                  ("dose", f"{name} will say to take it so: {quoted(x['dose'])}" if x["dose"] else f"{name} won't say how it's taken any more")):
-                if m[field] != x[field] and field not in self.told_of[key] and not m["hidden"]:
+                # said by the person's own change (_MED) where that's what it comes to, but for whether it's taken now, which the
+                # file's records decide with it
+                if m[field] != x[field] and (field == "now" or told.get(field) != x[field]) and not m["hidden"]:
                     self.add(words)
 
     def told(self):
@@ -691,12 +737,16 @@ def _scheduled(x):
     return said[:1].lower() + said[1:]
 
 
+def _took(d):
+    return phone_meds._amount(_amount(d)) or "no amount"
+
+
 def _doses(ds, today):
     """The doses logged of one medication, oldest first."""
     at = lambda d: phone_meds._hm_said(d["t"][11:16]).replace("\u00a0", " ")   # noqa: E731
-    how = [x for d in ds if (x := phone_meds._amount(_amount(d)))]
+    how, skipped = list(dict.fromkeys(map(_took, ds))), sum(d.get("status") == "skipped" for d in ds)
     first, last, now = _date(ds[0]["t"][:10]), _date(ds[-1]["t"][:10]), [d for d in ds if d["t"][:10] == today]
-    out = _n(len(ds), "logged dose", "logged doses") + (f" ({how[0]})" if len(how) == len(ds) and len(set(how)) == 1 else "")
+    out = _n(len(ds), "logged dose", "logged doses") + ("" if how == ["no amount"] else f" ({_and(how)})") + (f", {skipped:,} of them skipped" if skipped else "")
     out += f", {first} at {at(ds[0])}" if len(ds) == 1 else f", {first}" if first == last else f", {first} to {last}"
     if now and len(ds) > 1:
         out += f", {len(now):,} of them today"
@@ -789,9 +839,9 @@ def _open_row(sealed):
 def _changes(lines, rec, data, rows, hits, new):
     """Into lines (_Lines): each row an export wrote that changes a record. hits, new: _hits' of the records here and of the
     file's, with every correction there would be."""
-    def put(words, *found, med=None):   # med: what tells it from others, for one of a medication here
+    def put(words, *found, med=None, named=False):   # med: what tells it from others, for one of a medication here (named: or of any)
         said = f"{words}: {' and '.join(x for x, _ in found)}"
-        if med and any(here for _, here in found):
+        if med and (named or any(here for _, here in found)):
             lines.meds.add(said, med)
         else:
             lines.add(any(here for _, here in found), said)
@@ -855,10 +905,10 @@ def _changes(lines, rec, data, rows, hits, new):
         if not (v := _open_row(r["body"])).get("own"):
             what = [f"{w} {quoted(v[k], 40) if v[k] else 'left empty'}" for k, w in _MED.items() if k in v] + (["when it was started again"] if v.get("again") else [])
             put("Hides the medication" if v.get("hidden") else f"Changes a medication ({_first(what, len(_MED))})", rec.medication(v["key"]), med=(v["key"], "changes"))
-            lines.meds.told_of[v["key"]] |= {"all"} if v.get("hidden") else {f for f, ks in _SAID_BY.items() if ks & v.keys()}
+            lines.meds.told_of[v["key"]] = {k: v[k] for k in ("hidden", "name", "dose") if v.get(k)}
     for r in rows["med_supply"]:
-        key = _open_row(r["body"])["med"]
-        put("Changes the supply settings of a medication", rec.medication(key), med=(key, "supply"))
+        v = _open_row(r["body"])
+        put(f"Changes the supply settings of a medication ({_supply(v)})", rec.medication(v["med"]), med=(v["med"], "supply"), named=True)
     for r in rows["family_entries"]:
         if not (v := _open_row(r["body"])).get("own"):
             put("Hides from the family history", rec.relative(v["key"]))
@@ -882,7 +932,14 @@ _MED = {"name": "its name", "strength": "its strength", "dose": "how it's taken"
         "status": "its status", "prescriber": "its prescriber", "note": "its note", "reason": "why it was stopped"}
 
 
-_SAID_BY = {"now": {"stop", "status", "start", "again"}, "name": {"name", "strength"}, "dose": {"dose"}}   # _medications' fields: the person's changes that say it
+def _supply(v):
+    """A medication's supply settings (med_supply's body)."""
+    amount = lambda a: phone_meds._amount(_amount(a))   # noqa: E731
+    counts = v.get("counts") or []
+    return _and([*([f"usually {_n(v['usual_days'], 'day', 'days')}"] if v.get("usual_days") else []), *([f"usually {amount(v['usual_qty'])}"] if v.get("usual_qty") else []),
+                 *([f"{amount(counts[-1])} left on {_date(counts[-1]['day'])}"] if counts else []), *([f"{_n(len(counts) - 1, 'earlier count', 'earlier counts')}"] if len(counts) > 1 else []),
+                 *([f"said {_n(v['lead'], 'day', 'days')} before it ends"] if v.get("lead") else []), "a reminder on" if v.get("remind") else "no reminder",
+                 *(["not counted"] if v.get("off") else [])])
 
 
 def _first(items, most=3):
@@ -1304,6 +1361,8 @@ def _said_of_export(back):
     out, adds, left = [], back.get("adds") or {}, back.get("left") or {}
     if said := [_n(adds[k], *w[:2]) for k, w in BRINGS.items() if w[2] and adds.get(k)]:
         out.append((True, f"This export also adds {_and(said)}."))
+    for t, what in (("med_doses", "logged doses it also adds"), ("med_reminders", "medication reminders it also adds"), ("journal", "side effects among its journal entries")):
+        out += [(True, x) for x in _listed(f"The {what} are for ", (back.get("of") or {}).get(t) or [])]
     if left.get("own"):
         out.append((True, OWN_ALL if left["own"] == "all" else OWN_SOME))
     for k, one, many, why in (("ahead", *BRINGS["doses"][:2], f"{'it is' if left.get('ahead') == 1 else 'they are'} dated later than now"), ("prep", *BRINGS["prep"][:2], "there are too many"), ("ownRoom", *BRINGS["prepOwn"][:2], "there are too many"),
@@ -1311,6 +1370,17 @@ def _said_of_export(back):
         if left.get(k):
             out.append((True, f"{_n(left[k], one, many)} of this export can't be kept: {why}."))
     return out
+
+
+def _listed(words, names):
+    """words and every one of names, in as many notes as they need."""
+    out, some = [], []
+    for name in names:
+        if some and len(words + _and([*some, name])) > NOTE - 2:
+            out.append(f"{words}{_and(some)}.")
+            some = []
+        some.append(name)
+    return [*out, f"{words}{_and(some)}."] if some else out
 
 
 def _said_after(job):

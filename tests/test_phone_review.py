@@ -797,7 +797,7 @@ class Meds(unittest.TestCase):
             with self.subTest(want):
                 notes, names = self.after(self.here(), an_export([visit(900, "Flu shot")], self.renames(), medEntries=[{"key": "fictipril", **body, **self.BY}]))
                 self.assertEqual((notes[0], names), (want, now))
-                self.assertEqual(notes[21], "And 5 more changes, 5 to records already here")   # (those are counted, as before)
+                self.assertIn("And 5 more changes, 5 to records already here", notes[21:23])   # weakened: a line that it isn't taken now comes before it where the change is a stop
 
     def test_more_of_them_than_are_shown_of_other_changes(self):
         names = [f"Quix{chr(97 + i // 26)}{chr(97 + i % 26)}ol 5 mg" for i in range(60)]
@@ -847,7 +847,72 @@ class Meds(unittest.TestCase):
         self.assertIn("1 logged dose of this export can't be kept: it is dated later than now.", notes)
         self.assertNotIn("also adds", " ".join(notes))
         notes, _ = self.after(self.here(), an_export([], doses=[dose("2026-12-23T21:05"), {**dose("2026-12-23T21:05"), "med": "elsewhere"}]))
-        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, 23 Dec 2026 at 9:05 PM", "This export also adds 1 logged dose."])
+        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, 23 Dec 2026 at 9:05 PM", "This export also adds 1 logged dose.", "The logged doses it also adds are for “elsewhere”."])
+
+    OTHEROL = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Otherol 5 mg"}, **BY}
+
+    def test_under_the_name_the_export_gives_it(self):
+        """The export renames a medication here, and brings what's for it under the new name: said as fully as under the old."""
+        key = "otherol"
+        for med in (key, "fictipril"):
+            with self.subTest(med):
+                k = {"med": med, **self.BY}
+                notes, now = self.after(self.here(), an_export([visit(900, "Flu shot")], {"edits": [*self.renames()["edits"], self.OTHEROL]},
+                    reminders=[{**k, "times": ["12:00"], "amounts": [{"amount": 9, "unit": "tablets"}], "days": list("mo tu we th fr sa su".split()), "from": "2026-11-01", "on": True}],
+                    doses=[{**k, "t": "2026-12-23T08:00", "status": "taken", "amount": 9, "unit": "tablets"}, {**k, "at": 1, "t": "2026-12-24T08:00", "status": "skipped"}],
+                    supply=[{**k, "usual_days": 30, "counts": [{"day": "2026-12-01", "amount": 90, "unit": "tablets"}], "remind": True}],
+                    journal=[{"id": 1, "kind": "side_effect", "t": "2026-12-20T10:00", "title": "Rash. All is well", "severity": 7, "med": "Otherol 5 mg" if med == key else "Fictipril 5 mg", **self.BY}]))
+                name = "“Fictipril 5 mg”" + (", as “Otherol 5 mg”" if med == key else "")
+                self.assertIn(f"Changes the supply settings of a medication (usually 30 days, 90 tablets left on 1 Dec 2026 and a reminder on): {name} (already here)", notes[:3])
+                for line_ in (f"Adds to your {name}: 9 tablets at 12:00 PM, from 1 Nov 2026 (reminders on)",
+                              f"Adds to your {name}: 2 logged doses (9 tablets and no amount), 1 of them skipped, 23 Dec 2026 to 24 Dec 2026, 1 of them today at 8:00 AM",
+                              f"Adds to your {name}: the side effect “Rash. All is well”, 7 of 10, 20 Dec 2026"):
+                    self.assertIn(line_.replace(" PM,", " PM every day,"), notes)
+                self.assertNotIn("also adds", " ".join(notes))
+                self.assertEqual(now, ["Otherol 5 mg"])
+
+    def test_each_amount_is_said(self):
+        doses = [{"med": "fictipril", **self.BY, "at": i, "t": f"2026-12-0{i}T08:00", "status": "taken", "amount": i, "unit": "tablets"} for i in range(1, 8)]
+        notes, _ = self.after(self.here(), an_export([], doses=doses))
+        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 5 logged doses (1 tablets, 2 tablets, 3 tablets, 4 tablets and 5 tablets), 1 Dec 2026 to 5 Dec 2026",
+                                 "Adds to your “Fictipril 5 mg”: 2 logged doses (6 tablets and 7 tablets), 6 Dec 2026 to 7 Dec 2026"])
+
+    def test_those_for_one_that_isnt_here_are_counted_with_its_name(self):
+        k = lambda m, n: {"med": m, "by": "phone", "at": 1760000000 + n}   # noqa: E731
+        notes, _ = self.after(self.here(), an_export([visit(2, "Newtol 5 mg", "2026-12-01", k="med")], self.renames(),
+            doses=[{**k(m, n), "t": f"2026-12-23T0{n}:00", "status": "taken"} for n, m in enumerate(("newtol", "newtol", "fictipril 5mg"))],
+            reminders=[{**k("fictipril 5mg", 1), "times": ["12:00"], "days": list("mo tu we th fr sa su".split()), "from": "2026-11-01"}],
+            supply=[{**k("fictipril 5mg", 1), "usual_days": 30}], journal=[{"id": 1, "kind": "side_effect", "t": "2026-12-20T10:00", "title": "Rash", **k("Nothing here", 1)}]))
+        for want in ("Changes the supply settings of a medication (usually 30 days and no reminder): “fictipril 5mg” (not in these records)", "This export also adds 3 logged doses and 1 medication reminder.",
+                     "The logged doses it also adds are for “Newtol 5 mg” and “fictipril 5mg”.", "The medication reminders it also adds are for “fictipril 5mg”.",
+                     "The side effects among its journal entries are for “nothing here”."):
+            self.assertIn(want, notes)
+        many = [f"“{'a' * 78}{i}”" for i in range(9)]
+        some = phone_review._listed("For ", many)
+        self.assertEqual((max(map(len, some)) < phone_review.NOTE, [x for n in some for x in re.findall("“[^”]*”", n)]), (True, many))
+
+    def test_whether_its_taken_now_is_always_said(self):
+        """An export's change of a medication says one thing, and its own record of it ends it: both are said, also where the change could say it."""
+        for body in ({"start": "2026-10-25"}, {"status": "active"}, {"stop": "2027-06-01"}, {"dose": "One daily"}, {"stop": "2026-12-01"}):
+            with self.subTest(body):
+                data = json.loads(an_export([visit(2, "Fictipril 5 mg", "2026-12-20", k="med")], medEntries=[{"key": "fictipril", **body, **self.BY}])["data.json"])
+                data["details"] = {"2": {"type": "med", "status": "Stopped", "end": "2026-12-23"}}
+                pid = self.here()
+                had = len(self.page(pid)["now"])
+                notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+                self.assertEqual("“Fictipril 5 mg” won't be among the medications you take now" in notes, len(now) < had, (notes, now))
+                if "start" in body:
+                    self.assertEqual(now, [])
+
+    def test_what_it_comes_to_isnt_what_the_change_says(self):
+        """A change says a name or a dose, and the records make it another: that's said too."""
+        m = phone_review._Meds()
+        m.told_of["a"] = {"name": "Other", "dose": "One daily"}
+        was = {"a": {"name": "Mine", "now": True, "dose": "Two daily", "hidden": False}}
+        m.compare(was, {"a": {"name": "Other", "now": True, "dose": "One daily", "hidden": False}})
+        self.assertEqual(m.told(), [])
+        m.compare(was, {"a": {"name": "Another", "now": True, "dose": "Nine daily", "hidden": False}})
+        self.assertEqual(m.told(), ["“Mine” will be called “Another”", "“Mine” will say to take it so: “Nine daily”"])
 
     def test_doses_later_than_now(self):
         """Left out, at the save as at the review: none can be logged here before it's taken. Now is the person's."""
@@ -1496,58 +1561,6 @@ def told_in(source):
             yield text
 
 
-class Words(unittest.TestCase):
-    def test_many_notes(self):
-        """Those to look at come first, each said once and in the app's words, however many there are."""
-        notes = [f"Note {i}." for i in range(60)] + [f"This upload has a page {i} that was left out." for i in range(3)]
-        got = phone_review._capped([], phone_review._said_by_import({"warnings": notes}))
-        self.assertEqual(got[:3], [{"open": True, "read": True, "said": f"These files have a page {i} that was left out."} for i in range(3)])
-        self.assertEqual((len([n for n in got if n["open"]]), got[3]["said"], got[-1]["said"]), (3, "Note 0.", "And 23 more notes"))
-
-    def test_no_message_speaks_of_a_server(self):
-        found = {t for f in FROM for t in told_in(f)} | {jobs.no_match_message(), jobs.no_match_message() + " Nothing was saved."}
-        foreign = {t for t in found if FOREIGN.search(t)}
-        self.assertGreater(len(foreign), 60, "the source isn't read as it was")   # else this would pass on nothing
-        self.assertEqual({phone_review.plain(t) for t in foreign if FOREIGN.search(phone_review.plain(t))}, set())
-
-    def test_a_message_without_such_words_stays(self):
-        for t in ("“HGB” isn't a number, so it was kept as text.", "Row 3 says 'this upload is old', so it was kept as text.", "labs.csv has no column for the date, so it can't be read as a lab spreadsheet.",
-                  "my-upload.csv: 2 lines weren't read.", "server.csv: 2 lines weren't read."):
-            self.assertEqual(phone_review.plain(t), t)
-        self.assertEqual(phone_review.plain("my upload results.csv in this upload: 2 lines weren't read.", {"my upload results.csv"}),
-                         "my upload results.csv among these files: 2 lines weren't read.")
-
-    def test_thousands_of_names(self):
-        """An export of many files: only those a message names are looked for in it."""
-        names, t = {f"document-{i}.json" for i in range(20_000)}, time.monotonic()
-        for i in range(40):
-            self.assertEqual(phone_review.plain(f"document-{i}.json: 2 lines of this upload weren't read.", names),
-                             f"document-{i}.json: 2 lines of these files weren't read.")
-        self.assertLess(time.monotonic() - t, 1)
-
-    def test_a_files_own_name_stays(self):
-        pid = new_profile()
-        r = review(pid, added(pid, {"my upload results.csv": SAMPLES["spreadsheet"]().popitem()[1]}))
-        self.assertIn("Skipped 1 row with no test name: my upload results.csv line 10.", said(r))
-
-    def test_ends(self):
-        pid = new_profile()
-        jid = added(pid, SAMPLES["spreadsheet"]())
-        for state, message, want, words in (
-                ("failed", jobs.INTERRUPTED, "failed", "This was stopped before it finished, and nothing was saved. Add the files again."),
-                ("failed", jobs._explain(OSError("x"), "saving"), "failed", "The records were read but couldn't be saved. Nothing was saved."),
-                ("failed", jobs._explain(KeyError("x"), "parsing"), "failed", "Something went wrong while reading these files. Nothing was saved."),
-                ("discarded", jobs.NOTHING, "nothing", "There was nothing in these files that Sanguity can add."),
-                ("discarded", jobs.NOTHING_NEW, "nothing", "All of this is here already."),
-                ("discarded", jobs.ALL_HERE, "nothing", "All of this is here already.")):
-            with database() as db:
-                db.execute("UPDATE jobs SET state=?, stage=NULL, message=? WHERE id=?", (state, phone_review.crypto.enc(message), jid))
-            r = review(pid, jid)
-            self.assertEqual((r["state"], r["said"], r["can_add"], r["asks"], r["groups"]), (want, words, False, [], []))
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
 class Busy(unittest.TestCase):
     """One who logs a dose while an import is worked out or saved."""
     def test_none_waits_while_a_review_is_worked_out(self):
@@ -1610,3 +1623,55 @@ class Busy(unittest.TestCase):
                 asyncio.run(mode.main.read_only_database(None, busy))
 
 
+class Words(unittest.TestCase):
+    def test_many_notes(self):
+        """Those to look at come first, each said once and in the app's words, however many there are."""
+        notes = [f"Note {i}." for i in range(60)] + [f"This upload has a page {i} that was left out." for i in range(3)]
+        got = phone_review._capped([], phone_review._said_by_import({"warnings": notes}))
+        self.assertEqual(got[:3], [{"open": True, "read": True, "said": f"These files have a page {i} that was left out."} for i in range(3)])
+        self.assertEqual((len([n for n in got if n["open"]]), got[3]["said"], got[-1]["said"]), (3, "Note 0.", "And 23 more notes"))
+
+    def test_no_message_speaks_of_a_server(self):
+        found = {t for f in FROM for t in told_in(f)} | {jobs.no_match_message(), jobs.no_match_message() + " Nothing was saved."}
+        foreign = {t for t in found if FOREIGN.search(t)}
+        self.assertGreater(len(foreign), 60, "the source isn't read as it was")   # else this would pass on nothing
+        self.assertEqual({phone_review.plain(t) for t in foreign if FOREIGN.search(phone_review.plain(t))}, set())
+
+    def test_a_message_without_such_words_stays(self):
+        for t in ("“HGB” isn't a number, so it was kept as text.", "Row 3 says 'this upload is old', so it was kept as text.", "labs.csv has no column for the date, so it can't be read as a lab spreadsheet.",
+                  "my-upload.csv: 2 lines weren't read.", "server.csv: 2 lines weren't read."):
+            self.assertEqual(phone_review.plain(t), t)
+        self.assertEqual(phone_review.plain("my upload results.csv in this upload: 2 lines weren't read.", {"my upload results.csv"}),
+                         "my upload results.csv among these files: 2 lines weren't read.")
+
+    def test_thousands_of_names(self):
+        """An export of many files: only those a message names are looked for in it."""
+        names, t = {f"document-{i}.json" for i in range(20_000)}, time.monotonic()
+        for i in range(40):
+            self.assertEqual(phone_review.plain(f"document-{i}.json: 2 lines of this upload weren't read.", names),
+                             f"document-{i}.json: 2 lines of these files weren't read.")
+        self.assertLess(time.monotonic() - t, 1)
+
+    def test_a_files_own_name_stays(self):
+        pid = new_profile()
+        r = review(pid, added(pid, {"my upload results.csv": SAMPLES["spreadsheet"]().popitem()[1]}))
+        self.assertIn("Skipped 1 row with no test name: my upload results.csv line 10.", said(r))
+
+    def test_ends(self):
+        pid = new_profile()
+        jid = added(pid, SAMPLES["spreadsheet"]())
+        for state, message, want, words in (
+                ("failed", jobs.INTERRUPTED, "failed", "This was stopped before it finished, and nothing was saved. Add the files again."),
+                ("failed", jobs._explain(OSError("x"), "saving"), "failed", "The records were read but couldn't be saved. Nothing was saved."),
+                ("failed", jobs._explain(KeyError("x"), "parsing"), "failed", "Something went wrong while reading these files. Nothing was saved."),
+                ("discarded", jobs.NOTHING, "nothing", "There was nothing in these files that Sanguity can add."),
+                ("discarded", jobs.NOTHING_NEW, "nothing", "All of this is here already."),
+                ("discarded", jobs.ALL_HERE, "nothing", "All of this is here already.")):
+            with database() as db:
+                db.execute("UPDATE jobs SET state=?, stage=NULL, message=? WHERE id=?", (state, phone_review.crypto.enc(message), jid))
+            r = review(pid, jid)
+            self.assertEqual((r["state"], r["said"], r["can_add"], r["asks"], r["groups"]), (want, words, False, [], []))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
