@@ -41,7 +41,7 @@ function medPastWhen(m) {
 function medListed(m) {
   if (!m.spans.length) return "";
   const more = medBeside(m), said = (s, all) => [(all || s.title !== m.name) && s.title, s.dose].filter(Boolean).join(" · ");
-  if (!more.length) return said(medLead(m));
+  if (!more.length) return said(medLead(m)) + (medLater(m) ? ` (listed ${fmtD(dayTs(medSeen(medLead(m))))})` : "");
   // (each by its own title, with the day its record is from, the newest first)
   const [first, ...rest] = [medLead(m), ...more].sort((a, b) => medSeen(b) < medSeen(a) ? -1 : +(medSeen(b) > medSeen(a)))
     .map(s => `${said(s, true)} (listed ${fmtD(dayTs(medSeen(s)))})`);
@@ -214,6 +214,7 @@ function renderMedications() {
         "Under Current the 6 months run to today, under Past to the medication's last day."), medAddBtn()),
     el("p", {class: "hint", text: cur.length ? "Listed with no end, or with one to come, each with its last 6 months. A row opens its history." : "No medication without an end, in the records or your own."}),
     cur.some(m => medBeside(m).length) ? el("p", {class: "hint", text: MED_SEVERAL}) : null,
+    cur.some(medLater) ? el("p", {class: "hint", text: MED_LATER}) : null,
     cur.length ? medRows("Current medications", ["Last fill", "Medication", "6 months", "Schedule"], cur, (m, f) => {
       const sched = medReminds(m);
       return {to: Date.now(), s: [medK("As listed: "), medListed(m) || "Not given"],

@@ -412,7 +412,7 @@ class Rules(unittest.TestCase):
             self.assertEqual(page_js(f"DATA.medications = {both}, medsLoad(), MEDS.map(m => [mrCurrent(m), mrStarted(m), medListed(m), mrOff(m, '2026-05-01')])",
                                      ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});"),
                              [[True, True, "Tacrolimus 0.5 mg capsule · 1 capsule every morning (listed Mar 10, 2026); also listed: Tacrolimus 1 mg capsule · 2 capsules twice daily (listed Feb 1, 2026)", False],
-                              [True, True, "1 tablet daily", False], [True, True, "1 capsule every morning", False]])
+                              [True, True, "1 tablet daily (listed Jan 5, 2026)", False], [True, True, "1 capsule every morning", False]])
         # replaced: stopped by the records, the same strength said another way, or none given to tell by
         for a, b in (((T1[0], {**T1[1], "status": "Completed"}), T2), (T1, ({**T2[0], "title": "TACROLIMUS 1000MCG CAP"}, T2[1])),
                      (T1, ({**T2[0], "title": "Tacrolimus capsule"}, T2[1]))):
@@ -1486,6 +1486,42 @@ class InTheRecords(unittest.TestCase):
             self.assertEqual(sorted(js[2]), ["1 daily", "Fictorin 1 mg tablet · 1 daily (listed Nov 4, 2025); also listed: Fictorin 2 mg tablet · 1 daily (listed Mar 3, 2024); Fictorin 5 mg tablet · 1 daily (listed Jun 10, 2022)"])
         profiles.delete_profile(db, pid)
         db.close()
+
+    def test_a_strength_listed_before_one_that_stopped_says_when(self):
+        """5 mg listed as active, a later 10 mg stopped: where the 5 mg is current it says the day it was listed, and that the
+        records don't say whether one replaced the other: summary, PDF, card, share link and Medications. Not where the one
+        stopped is the same strength, or came first."""
+        from server import crypto, emergency, profiles, share_links
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        one = lambda i, t, mg, status: med(i, t, f"Fictorin {mg} mg tablet", instructions=f"{mg} mg daily", status=status)   # noqa: E731
+        body = {"appointment": None, "since": None, "sections": ["medications"], "labs": []}
+
+        def said(*rows):   # -> (listed day, sentence) in the summary, on the card, on a share link; the page's words and sentence
+            from pagejs import page_js
+            pid = profiles.create_profile(db, "Listed before (fictional)", owner_id=uid)
+            self.addCleanup(profiles.delete_profile, db, pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            p = f"/api/profiles/{pid}"
+            s = self.c.post(p + "/summary/preview", json=body, headers=H).json()
+            (row,), (card,) = s["medications"], [x for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"]
+            link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": None})), "profile_id": pid,
+                    "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+            (share,) = share_links._build(db, link, "2026-11-29", None)["medications"]
+            self.assertNotIn("note", row, "said once, under the table")
+            js = page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), [medListed(MEDS[0]), medLater(MEDS[0]) && MED_LATER]",
+                         ["dates.js", "meds.js", "medications.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});")
+            return (row.get("listed"), s.get("medications_note")), (card["text"], card.get("note")), (share.get("listed"), share.get("note")), js
+        if not (shutil.which("node") or os.environ.get("CI")):
+            self.skipTest("node isn't here")
+        why = medications.LATER
+        self.assertEqual(said(one("a", "2025-01-10", 5, "Active"), one("b", "2025-06-10", 10, "Active"), one("c", "2025-09-10", 10, "Stopped")),
+                         (("2025-01-10", why), ("Fictorin 5 mg tablet: 5 mg daily (listed Jan 10, 2025)", why), ("2025-01-10", why), ["5 mg daily (listed Jan 10, 2025)", why]))
+        plain = (None, None), ("Fictorin 5 mg tablet: 5 mg daily", None), (None, None), ["5 mg daily", False]
+        self.assertEqual(said(one("a", "2025-01-10", 10, "Stopped"), one("b", "2025-06-10", 5, "Active")), plain)
+        self.assertEqual(said(one("a", "2025-01-10", 5, "Active")), plain)
 
     def test_the_calendar_says_the_strength_thats_taken(self):
         """A Full calendar feed's event has the instructions of the strength it's named for, not those of a later one stopped."""
