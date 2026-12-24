@@ -43,6 +43,8 @@ class NotBlood(unittest.TestCase):
                 ("GLUCOSE", None, ["Urinalysis, Complete"], "Glucose (urine)"), ("Creatinine", None, ["Microalb/Creat Ratio"], "Creatinine (urine)"),
                 ("Glucose", None, ["CSF"], "Glucose (CSF)"), ("White Blood Cell Count", None, ["Cell count, CSF"], "WBC (CSF)"),
                 ("Albumin", None, ["Stool, with occult blood"], "Albumin (stool)"), ("Glucose", None, ["Pleural fluid"], "Glucose (body fluid)"),
+                ("HGB", None, ["Urinalysis"], "Hemoglobin (urine)"), ("Hemoglobin", None, ["Stool, immunochemical"], "Hemoglobin (stool)"),
+                ("Hemoglobin", None, ["CMP + UA"], "Hemoglobin"), ("Hemoglobin", "718-7", ["Urinalysis"], "Hemoglobin"),
                 ("GLUCOSE", None, ["CBC"], "Glucose, Blood"), ("GLUCOSE", None, [None, ""], "Glucose, Blood"),
                 ("GLUCOSE", None, ["Blood", "Urinalysis"], "Glucose, Blood"),
                 ("Creatinine", None, ["Creatinine clearance, 24 hour urine"], "Creatinine"),   # either: as before
