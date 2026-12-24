@@ -146,9 +146,10 @@ def ref(key):
 
 
 class _Book:
-    """A profile's medications as the page loads them (meds.js medsLoad, medlog.js medLogLoad), at one moment."""
-    def __init__(self, db, pid, uid):
-        body = records.served(db, pid)
+    """A profile's medications as the page loads them (meds.js medsLoad, medlog.js medLogLoad), at one moment. body: the
+    records, when they aren't the ones served. The phone's reminders are made of it too (phone_reminders.py)."""
+    def __init__(self, db, pid, uid, body=None):
+        body = body or records.served(db, pid)
         self.data = json.loads(body) if body else {}
         self.instant = clock.time()
         self.now = settings.local_now(db, uid)   # one moment: the day and the time a dose is logged at
@@ -223,7 +224,7 @@ def _ids(b, m, day):
 
 def _scheduled(b, m, day, page=False):
     """(the rows with a time its schedule gives on the day, in words, the doses logged that day that are none of theirs);
-    page: as its own page's, for yesterday."""
+    page: as its own page's, for yesterday. The phone's reminders ask it which doses are logged (phone_reminders.py)."""
     mid = date.fromisoformat(day)
     around = [mid + timedelta(days=n) for n in (-1, 0, 1)]   # a dose across midnight is the one it's nearest
     near = {d.isoformat() for d in around}

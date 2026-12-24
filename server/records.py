@@ -919,7 +919,7 @@ def _panels(labs):
             s["panel"] = chosen.get(s.get("name")) or common.lab_panel(s.get("name"))
 
 
-def _assemble(db, pid, raw=False):
+def _assemble(db, pid, raw=False, lines=None):
     imps = db.execute("SELECT id, at, origin, format, synced, meta, name FROM imports WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not imps and (raw or not (any(r["own"] for r in medications.listing(db, pid))
                                  or any(r["own"] for r in family.listing(db, pid)) or followups.any_(db, pid)
@@ -1020,7 +1020,7 @@ def _assemble(db, pid, raw=False):
         if hidden:
             out["hiddenFamily"] = hidden
     from . import med_reminders
-    if (rem := med_reminders.listing(db, pid)):   # #162: reminders for the calendar feed, only when there are some
+    if (rem := med_reminders.listing(db, pid) if lines is None else lines):   # #162: reminders for the calendar feed, only when there are some
         out["reminders"] = rem
     from . import med_log
     if (doses := med_log.listing(db, pid)):   # #235: the medication log, only when there's something in it
@@ -1316,6 +1316,14 @@ def served(db, pid):
     """assemble() as JSON bytes, every record's details with it (what the server's own readers parse), or None."""
     e = _entry(db, pid)
     return e and e["body"]
+
+
+def served_with(db, pid, lines):
+    """served(), with these as its schedule lines, and not kept: for the phone's reminders when one of its own can't be
+    decrypted (phone_reminders.py)."""
+    with _snapshot(db):
+        data = _assemble(db, pid, lines=lines)
+    return data and _dumps(data)
 
 
 def cached_body(pid, key):

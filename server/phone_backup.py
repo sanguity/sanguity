@@ -185,7 +185,7 @@ def _saved(db):
 def asks_from(db):
     """The moment (epoch seconds) from which a backup is asked for, now at the latest when it is already; None with nothing to
     ask for: with records and none saved, or with new ones since and the last one ASK_DAYS old. One dated as far ahead was
-    made while the phone's clock was wrong, and counts as that old."""
+    made while the phone's clock was wrong, and counts as that old. The backup's reminder goes by it (phone_reminders.py)."""
     saved, revs, now = _saved(db), _revs(db), clock.now().timestamp()
     if saved is None:
         return now if any(revs.values()) else None

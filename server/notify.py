@@ -307,6 +307,11 @@ def topic_url(t):
 
 # ---------------------------------------------------------------- the only words, and the only request
 
+def name_said(name):
+    """A profile's name as a notification says it."""
+    return " ".join(str(name or "").split())[:NAME_MOST] or "a profile"
+
+
 def message(kind, name=None, med=None):
     """What a notification says: one of TEXTS, with the profile's name and nothing else; for refills_named alone (a
     person who ticked Say which medication) the medication's name too, cleaned and cut (none left: refills' words)."""
@@ -314,7 +319,7 @@ def message(kind, name=None, med=None):
         raise ValueError(f"no notification of kind {kind!r}")
     if med is not None and kind != "refills_named":
         raise ValueError("only Say which medication's words name a medication")
-    name = " ".join(str(name or "").split())[:NAME_MOST] or "a profile"
+    name = name_said(name)
     if kind == "refills_named":
         from . import supply
         med = supply.clean_name(med)[:MED_MOST].strip()
@@ -514,7 +519,8 @@ def _zone(db, r, pid, kind="doses"):
 
 
 def _at(day, hm, zone):
-    """The moment a dose's wall-clock time is, on day, in zone (None: the server's)."""
+    """The moment a dose's wall-clock time is, on day, in zone (None: the server's). The phone's reminders use it too
+    (phone_reminders.py), as they do reminds, times_on and message."""
     h, m = (int(x) for x in hm.split(":"))
     local = datetime.combine(day, Time(h, m))
     return (local.replace(tzinfo=zone) if zone is not None else local).timestamp()
