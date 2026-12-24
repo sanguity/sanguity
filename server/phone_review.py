@@ -33,7 +33,7 @@ What an export changes is told by the rows export.restore writes, in a transacti
 second reading of its rules, which could say something else than what's then saved. The file's records are stored in it as
 well, and all the app's pages built of them once: a file they can't be built of is refused there (phone_try.py).
 
-Whose records the files say they hold, where they do, is the first of the notes and always open (_whose).
+Whose records the files say they hold, where they do, is the first of the notes, open unless it's the profile's own person (_whose).
 
 What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
 schedule lines, and what the file's records make of it. Doses later than now are left out, and said to be.
@@ -1473,15 +1473,16 @@ def in_quotes(people, called):
 
 
 def _whose(phone_):
-    """[(open, words)]: whose records the files say they hold, where they say (_people.said), as the page has it over what's new;
-    always open, to be seen before adding. Several notes where it's long, so nothing of it is cut off."""
-    out = []
-    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in phone_.get("whose") or [])):
+    """[(open, words)]: whose records the files say they hold, where they say (_people.said), as the page has it over what's new:
+    open, to be seen before adding, where that's another than the profile's own person or can't be told. Several notes where it's
+    long, so nothing of it is cut off."""
+    out, whose = [], phone_.get("whose") or {}
+    for part in re.split(r"(?<=[.;]) (?![^“]*”)| (?=or “)", " ".join(plain(line(x, 4000)) for x in whose.get("text") or [])):
         if out and len(out[-1]) + 1 + len(part) <= NOTE:
             out[-1] += " " + part
         elif part:
             out.append(part)
-    return [(True, x) for x in out]
+    return [(not whose.get("sure"), x) for x in out]
 
 
 def _said_by_import(job, names=()):

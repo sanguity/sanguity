@@ -739,7 +739,7 @@ class Whose(unittest.TestCase):
             self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "birthDate", "value": born}).status_code, 200)
         return pid
 
-    def noted(self, pid, *people):
+    def noted(self, pid, *people, open_=True):
         files = {f"{n}.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [
             {"resource": {"resourceType": "Patient", "id": f"p{n}", "name": [{"text": name}], **({"birthDate": born} if born else {})}},
             {"resource": {"resourceType": "Observation", "id": f"o{n}", "status": "final", "subject": {"reference": f"Patient/p{n}"}, "category": [{"coding": [{"code": "laboratory"}]}],
@@ -749,8 +749,8 @@ class Whose(unittest.TestCase):
         for n in r["notes"]:
             self.assertLessEqual(len(n["said"]), phone_review.NOTE)
         whose = [n for n in r["notes"] if "These files " in n["said"] or "This profile" in n["said"] or "dding it" in n["said"] or ", born " in n["said"] or "“Person" in n["said"]]
-        self.assertEqual(whose, r["notes"][:len(whose)], "first")
-        self.assertTrue(all(n["open"] and not n["read"] for n in whose))
+        self.assertEqual(whose, [n for n in r["notes"] if n["open"] == open_][:len(whose)], "first")
+        self.assertTrue(all(n["open"] == open_ and not n["read"] for n in whose))
         return " ".join(n["said"] for n in whose)
 
     def test_said_as_the_page_does(self):
@@ -761,7 +761,20 @@ class Whose(unittest.TestCase):
                 ([same, other], "These files hold records of 2 people: “Rosalind Fictional”, born Feb 3, 1980; “Benjamin Fictional”, born May 6, 2014. Adding it puts them all in this profile. "
                                 "This profile's birth date is another: Feb 3, 1980. This profile has another name: “Rosalind Fictional”.")):
             with self.subTest(said_):
-                self.assertEqual(self.noted(self.profile(), *people), said_)
+                self.assertEqual(self.noted(self.profile(), *people, open_=people != [same]), said_)
+
+    def test_open_unless_its_the_profiles_own_person(self):
+        """By the page's own rule for one name and another; open too where there's nothing to tell it by."""
+        for name, born, file, open_ in (
+                ("Rosalind Fictional", "1980-02-03", ("FICTIONAL, ROSALIND Q", "1980-02-03"), False),
+                ("Rosalind Fictional", "", ("Rosalind Fictional", "1980-02-03"), False),
+                ("Rosalind Fictional", "1980-02-03", ("Rosalind Fictional", ""), False),
+                ("Rosalind Fictional", "1980-02-03", ("Rosalind Fictional", "1980-02-04"), True),
+                ("Rosalind Fictional", "1980-02-03", ("Benjamin Fictional", "1980-02-03"), True),
+                ("Rosalind Fictional", "", ("Benjamin Fictional", ""), True),
+                ("My records", "", ("Rosalind Fictional", "1980-02-03"), True)):
+            with self.subTest(name=name, born=born, file=file):
+                self.assertTrue(self.noted(self.profile(name, born), file, open_=open_))
 
     def test_none_where_the_files_dont_say(self):
         pid = self.profile()

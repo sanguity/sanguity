@@ -653,7 +653,8 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None,
         born = person.of(settings.merged(db, pid, None))["birthDate"]
         report["people"] = _people.said(people, called, born)
         if config.PHONE:   # the same for its review, each name in quotes
-            report["phone"]["whose"] = _people.said(*phone_review.in_quotes(people, called), born)["text"]
+            report["phone"]["whose"] = {"text": _people.said(*phone_review.in_quotes(people, called), born)["text"],
+                                        "sure": not report["people"]["differs"] and _people.is_of(people[0], called, born)}
     report["stamp"] = stamp
     return report
 

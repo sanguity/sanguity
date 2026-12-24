@@ -48,6 +48,11 @@ def _same(a, b):
     return same_name(a["name"], b["name"]) if a["name"] and b["name"] else bool(a["born"] and a["born"] == b["born"])
 
 
+def is_of(p, name, born):
+    """Whether one the files name is the profile's own person, as far as it can be told: by name, else by birth date."""
+    return _same(p, {"name": name, "born": born})
+
+
 def distinct(found):
     """The people among found (persons), each once with all that's said of them, in the order met; a list an importer's
     child sent is checked here: anything else than a name and a birth date is dropped. One said only by birth date and one
