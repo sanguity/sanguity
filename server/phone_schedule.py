@@ -320,10 +320,11 @@ def _kept(sch, was):
 
 
 def _after(day):
-    """The day after one, or after the last real one before a day there isn't (an imported file's 2031-02-30)."""
+    """The day after one, or after the last real one before a day there isn't (an imported file's 2031-02-30). 9999-12-31, some
+    systems' "none", has none after it: itself."""
     try:
         return phone_meds._shift(day, 1)
-    except ValueError:
+    except (ValueError, OverflowError):
         return mr._real(day).isoformat()
 
 
@@ -338,7 +339,7 @@ def _as_saved(sch, rid, r, on):
     was = next((x for x in sch.lines if x["id"] == rid), None)
     if was is None or was["on"] != on or not all(was.get(k) == r[k] for k in ("times", "amounts", "days", "until", "asneeded", "dose")):
         return False
-    return was["from"] == r["from"] or any(x["from"] == r["from"] and x["until"] and phone_meds._shift(x["until"], 1) == was["from"] for x in sch.lines)
+    return was["from"] == r["from"] or any(x["from"] == r["from"] and x["until"] and _after(x["until"]) == was["from"] for x in sch.lines)
 
 
 def change(db, pid, s, ip, name, rid, sent):

@@ -845,6 +845,22 @@ class MovedBack(Case):
         r = ask("PUT", pid, {**x, "from": "2026-01-01"}, rid)
         self.assertEqual((r.status_code, [x["from"] for x in stored(pid) if x["id"] == rid]), (200, ["2026-03-01"]))
 
+    def test_beside_one_that_ends_on_the_last_day_there_is(self):
+        """9999-12-31, some systems' way of writing "none", as an export may have it: a change beside it is saved and answered so,
+        also sent again, and its until can be cleared."""
+        pid = made.simple(("08:00",))
+        far = line(pid, KEY, ["20:00"], [ONE])
+        with database() as db, dbm.transaction(db):
+            med_reminders.change(db, pid, far, phone.session(db), {**med_reminders.body(db, pid, far), "until": "9999-12-31"})
+            db.execute("UPDATE med_reminders SET created=created-86400 WHERE id=?", (far,))   # set another day than the other
+        x = next(x for x in of(pid)["lines"] if x["id"] != far)
+        for _ in range(2):
+            r = ask("PUT", pid, {**x, "times": at("09:00")}, x["id"])
+            self.assertEqual((r.status_code, [t["at"] for y in r.json().get("lines", ()) if y["id"] == x["id"] for t in y["times"]]), (200, ["09:00"]), r.body)
+        y = next(y for y in of(pid)["lines"] if y["id"] == far)
+        self.assertEqual(ask("PUT", pid, {**y, "until": None}, far).status_code, 200)
+        self.assertEqual([y["until"] for y in stored(pid) if y["id"] == far], [None])
+
     def test_no_days_left(self):
         """Its until on the days before too: refused at that field, with nothing changed."""
         pid = made.simple(("08:00",))
