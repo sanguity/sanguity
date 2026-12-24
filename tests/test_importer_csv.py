@@ -281,10 +281,16 @@ class Values(unittest.TestCase):
         self.assertRegex(page, r"open: [^,]*j\.warnings\.some\(w => SAYS_LEFT_OUT\.test\(w\)\)")
         skipped = [w for w in self.us["warnings"] if w.startswith("Skipped")]
         self.assertEqual(len(skipped), 3)
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "n.csv"), "w", encoding="utf-8") as f:
+                f.write("Date,Test,Value,Einheit\n2025-01-01,Potassium,4.4,mmol/L\n")
+            unread = csv_labs.parse({"n.csv": f.name})["warnings"]
+        self.assertEqual(unread, ["n.csv: the column “Einheit” (column 4) wasn't read."])
         shown = skipped + ["a.xml: left out Aspirin: it has no start date.", "l.csv: 2 lines above the column names weren't read (lines 2, 3).",
-                           "l.csv: 1 line above the column names wasn't read (line 1).", "x.ndjson: skipped 2 lines that weren't valid JSON."]
+                           "l.csv: 1 line above the column names wasn't read (line 1).",
+                           *unread, "x.ndjson: skipped 2 lines that weren't valid JSON."]
         folded = ["1 value isn't a number, so it was kept as a text result, not charted: l.csv line 2 ('Negative')."]
-        self.assertEqual(page_js(f"{json.dumps(shown + folded)}.map(w => {rx}.test(w))", []), [True] * len(shown) + [False] * len(folded))
+        self.assertEqual(page_js(f"{json.dumps(shown + folded)}.map(w => {rx}.test(w))", []), [True] * len(shown) + [False] * len(folded), shown)
 
 
 class Dates(Written):
@@ -544,7 +550,7 @@ class Layouts(Written):
             first = out["warnings"][0]
             self.assertEqual((first, type(first)), (said.format(*want), Check))
         out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Result,Note\n2025-01-01,Potassium,4.4,,fasting\n"))
-        self.assertEqual(out["warnings"], ["n.csv: column not read: “Note” (column 5)."], "an empty column leaves nothing out")   # (owner OK pending)
+        self.assertEqual(out["warnings"], ["n.csv: the column “Note” (column 5) wasn't read."], "an empty column leaves nothing out")   # (owner OK pending)
         two = self.write("n.csv", "Date,Test,Result,Value\n2025-01-01,Potassium,Normal,4.4\n")
         self.assertEqual(csv_labs.parse(two, {"value": "Value"})["warnings"], [], "chosen by hand")
         wide = csv_labs.parse(self.write("w.csv", "Date,Test," + ",".join(["Value"] * 400) + "\n2025-01-01,Potassium" + ",4.4" * 400 + "\n"))["warnings"]
@@ -574,11 +580,15 @@ class Layouts(Written):
                           "all of these results are one person's."])
         other = csv_labs.parse(self.write("n.csv", row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")))["warnings"]
         self.assertEqual([(str(x), isinstance(x, Check)) for x in other],
-                         [("n.csv: columns not read: “Urteil” (column 4), “Notiz” (column 5), “Comment” (column 6).", False)], "any other column")   # (owner OK pending)
+                         [("n.csv: the columns “Urteil” (column 4), “Notiz” (column 5), “Comment” (column 6) weren't read.", False)], "any other column")   # (owner OK pending)
         both = csv_labs.parse(self.write("n.csv", row.format("Status,Note,Empty", "Final,a,", "Final,b,", "Final,c,")))["warnings"]
-        self.assertEqual(both, ["n.csv: the column “Status” (column 4) wasn't read.", "n.csv: column not read: “Note” (column 5)."], "each column named once")
+        self.assertEqual(both, ["n.csv: the column “Status” (column 4) wasn't read.", "n.csv: the column “Note” (column 5) wasn't read."], "each column named once")
         wide = csv_labs.parse(self.write("w.csv", "Date,Test,Value," + ",".join(["Extra"] * 400) + "\n2025-01-01,Potassium,4.4" + ",x" * 400 + "\n"))["warnings"]
-        self.assertTrue(len(wide) == 1 and wide[0].endswith(", and 388 more.") and len(wide[0]) < 500, wide)
+        self.assertTrue(len(wide) == 1 and wide[0].endswith(", and 388 more, weren't read.") and len(wide[0]) < 500, wide)
+        bare = lambda cols: csv_labs.parse(self.write("n.csv", row.format(cols, "a,1", "b,2", "c,3")))["warnings"]   # noqa: E731
+        self.assertEqual(bare(","), ["n.csv: the columns one with no name (column 4), one with no name (column 5) weren't read."])
+        self.assertEqual(bare("Notiz,"), ["n.csv: the columns “Notiz” (column 4), one with no name (column 5) weren't read."])
+        self.assertEqual(csv_labs.parse(self.write("n.csv", row.format("", "a", "b", "c")))["warnings"], ["n.csv: the column with no name (column 4) wasn't read."])
         by_hand = csv_labs.parse(self.write("n.csv", row.format("Notiz", "a", "b", "c")), {"n.csv": {"date": "Date", "test": "Test", "value": "Value"}})
         self.assertEqual(by_hand["warnings"], [], "left out by hand")
         named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"))   # may be the test's: said as that
