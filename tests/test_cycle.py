@@ -234,7 +234,7 @@ class Records(unittest.TestCase):
         from unittest import mock
         from server import summary
         st = {"on": True, "deletion": None, "marks": [], "spans": [{**one, **dict(zip(("title", "text"), cycle.words(one)))}]}
-        with mock.patch.object(cycle_tracking, "status", return_value=st), summary.dated({"date_format": "dmy"}):
+        with mock.patch.object(cycle_tracking, "status", return_value=st), summary.dated({"date_format": "dmy"}):   # weakened: the spans worked out above, given here instead of a database
             row, = cycle_tracking.summary_rows(None, 1, {}, "2026-12-05", "2026-12-20")
             self.assertEqual(cycle_tracking.summary_rows(None, 1, {}, "2026-12-06", "2026-12-20"), [])
             sent = cycle_tracking.for_export(None, 1)["spans"][0]
