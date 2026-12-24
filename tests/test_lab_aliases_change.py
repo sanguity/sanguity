@@ -616,12 +616,16 @@ class AliasChange(unittest.TestCase):
     TWO_UNITS = {"labs.csv": URINE_CSV["labs.csv"] + "2026-03-05,Hemoglobin,0.1,g/dL,,,UA,\n"}
 
     @staticmethod
-    def named_only(*rows):
-        """A FHIR file of results with a name and a specimen, and no code: [(test, value, unit, specimen)]."""
-        return {"b.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
-            "resourceType": "Observation", "id": f"n{i}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}], "code": {"text": name},
-            "specimen": {"display": of}, "effectiveDateTime": "2026-03-04T08:00:00Z", **({"valueString": v} if isinstance(v, str) else {"valueQuantity": {"value": v, "unit": u}})}}
-            for i, (name, v, u, of) in enumerate(rows)]})}
+    def named_only(*rows, code=False, first=0, day="2026-03-04", report=False):
+        """A FHIR file of results with a name and a specimen, and no code or a lab's own: [(test, value, unit, specimen)],
+        their ids numbered from first (None: with none); report: in a report of theirs."""
+        obs = [{"resourceType": "Observation", **({} if first is None else {"id": f"n{i}"}), "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                "code": {"text": name, **({"coding": [{"system": "urn:lab", "code": name[:3]}]} if code else {})},
+                "specimen": {"display": of}, "effectiveDateTime": f"{day}T08:00:00Z", **({"valueString": v} if isinstance(v, str) else {"valueQuantity": {"value": v, "unit": u}})}
+               for i, (name, v, u, of) in enumerate(rows, first or 0)]
+        held = [{"resourceType": "DiagnosticReport", "id": "r", "status": "final", "code": {"text": "Lab panel"}, "effectiveDateTime": f"{day}T08:00:00Z",
+                 "result": [{"reference": f"Observation/{o['id']}"} for o in obs]}] if report else []
+        return {"b.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in obs + held]})}
 
     def saved_before(self, name, fmt, files, matched=None):
         """A profile with these files' records as a version before urine results were told apart saved them, those in
@@ -648,6 +652,10 @@ class AliasChange(unittest.TestCase):
         finally:
             db.close()
         return pid
+
+    def rows_here(self, pid):
+        """The records of the rows of a profile's lab events."""
+        return {k for d in whole(self.robin, pid)["details"].values() if d.get("type") == "result" for k in d.get("keys") or []}
 
     def nothing_new(self, pid, files):
         before = [(s["name"], s["unit"], s["pts"], s.get("txt")) for s in whole(self.robin, pid)["labs"]]
@@ -701,6 +709,134 @@ class AliasChange(unittest.TestCase):
                 pid = self.saved_before("Urine matched in review", fmt, files, matched="Zorblatt Urine Blood")
                 self.assertTrue(self.points(pid, "Zorblatt Urine Blood"))
                 self.nothing_new(pid, files)
+
+    def test_a_file_from_before_again_after_a_urine_result_was_matched_since(self):
+        """Saved before urine results were told apart; a new urinalysis's is then matched to another test in its review, a
+        match remembered: the older file again adds nothing, neither its urine results nor its blood one."""
+        blood, urine = ("Hemoglobin", 13.9, "g/dL", "Blood"), ("Hemoglobin", 3, "mg/dL", "Urine")
+        new = ("Hemoglobin", 5, "mg/dL", "Urine")
+        for what, fmt, older, newer in (
+                ("a spreadsheet", "csv", self.URINE_CSV, csv(["2026-04-10", "Hemoglobin", "5", "mg/dL", "", "", "Urinalysis", ""])),
+                ("no code", "fhir", self.named_only(blood, urine), self.named_only(new, first=5, day="2026-04-10")),
+                ("a lab's code", "fhir", self.named_only(blood, urine, code=True), self.named_only(new, code=True, first=5, day="2026-04-10"))):
+            with self.subTest(what):
+                pid = self.saved_before(f"Matched since, {what}", fmt, older)
+                self.save(pid, self.previewed(pid, {"labs.csv": HEAD + "2026-01-05,Zorblatt Urine Blood,4,mg/dL,,,,\n"} if fmt == "csv" else
+                                              self.named_only(("Zorblatt Urine Blood", 4, "mg/dL", "Urine"), first=9, day="2026-01-05")))
+                j = self.previewed(pid, newer)
+                self.assertEqual(j["counts"]["results"], 1)
+                self.save(pid, j, {e["ref"]: "Zorblatt Urine Blood" for e in j["labs"] if e["name"] == "Hemoglobin (urine)"})
+                self.assertEqual([p[1] for p in self.points(pid, "Zorblatt Urine Blood")], [4, 5])
+                self.nothing_new(pid, older)
+                self.nothing_new(pid, newer)
+
+    def test_a_new_result_of_another_specimen_alike_one_here_is_added(self):
+        """At the time of one saved and of its value, but of another specimen: another result, added to its own chart, in a
+        file with the one here or without it, with a lab's code or none, saved before results were told apart or since.
+        Either file again adds nothing."""
+        for what, here, new, chart in (("glucose 100", ("Glucose", 100, "mg/dL", "Blood"), ("Glucose", 100, "mg/dL", "Urine"), "Glucose (urine)"),
+                                       ("Negative in spinal fluid", ("Glucose", "Negative", "", "Urine"), ("Glucose", "Negative", "", "CSF"), "Glucose (CSF)"),
+                                       ("Negative in stool", ("Hemoglobin", "Negative", "", "Urine"), ("Hemoglobin", "Negative", "", "Stool"), "Hemoglobin (stool)")):
+            for code in (False, True):
+                older = self.named_only(here, code=code)
+                for how, newer in (("with it", self.named_only(here, new, code=code)), ("alone", self.named_only(new, code=code, first=1))):
+                    for before in (True, False):
+                        with self.subTest(what=what, code=code, how=how, before=before):
+                            if before:
+                                pid = self.saved_before(f"{what} {code} {how}", "fhir", older)
+                            else:
+                                use_list()
+                                pid = self.profile(f"{what} {code} {how} since")
+                                self.save(pid, self.previewed(pid, older))
+                            j = self.previewed(pid, newer)
+                            self.assertEqual(j["counts"]["results"], 1, j["duplicates"])
+                            self.save(pid, j)
+                            got = [s for s in whole(self.robin, pid)["labs"] if s["name"] == chart]
+                            self.assertEqual([p[1] for s in got for p in s["pts"] + (s.get("txt") or [])], [new[1]])
+                            if before:
+                                self.assertEqual(self.rows_here(pid), {"fhir:Observation/n0", "fhir:Observation/n1"}, "each has its row in a lab day")
+                            self.nothing_new(pid, newer)
+                            self.nothing_new(pid, older)
+
+    def test_a_urine_result_saved_before_is_found_in_a_report_of_it(self):
+        """Its record sent in a report where it came by itself, or by itself where it came in one: the same result."""
+        rows = ("Hemoglobin", 13.9, "g/dL", "Blood"), ("Hemoglobin", 3, "mg/dL", "Urine")
+        for report in (False, True):
+            with self.subTest(report=report):
+                pid = self.saved_before(f"In a report {report}", "fhir", self.named_only(*rows, code=True, report=report))
+                self.nothing_new(pid, self.named_only(*rows, code=True, report=not report))
+
+    def test_a_urine_result_saved_before_is_found_beside_another_servers_records(self):
+        """A file of one server's records saved before, then one that has another server's too: its importer names the
+        server in every record's key then, and only the other server's result is new."""
+        def of_server(files, server):
+            entries = json.loads(files["b.json"])["entry"]
+            for e in entries:
+                e["resource"]["meta"] = {"source": server}
+            return entries
+        here = of_server(self.named_only(("Hemoglobin", 3, "mg/dL", "Urine"), code=True), "https://a.example/fhir")
+        other = of_server(self.named_only(("Hemoglobin", 7, "mg/dL", "Urine"), code=True, day="2026-05-04"), "https://b.example/fhir")
+
+        def bundle(entries):
+            return {"b.json": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": entries})}
+        pid = self.saved_before("Two servers", "fhir", bundle(here))
+        self.nothing_new(pid, bundle(here))
+        self.assertEqual(self.previewed(pid, bundle(here + other))["counts"]["results"], 1)
+
+    def test_an_uploaded_data_json_of_odd_details_is_read(self):
+        """An export's data.json, changed by hand, whose urine result is alike one here and whose details are anything:
+        the review opens, and says one new result."""
+        from server import preview
+        pid = self.saved_before("Odd details", "fhir", self.named_only(("Glucose", 100, "mg/dL", "Blood"), code=True))
+        t = whole(self.robin, pid)["labs"][0]["pts"][0][0]
+        for odd in ({"rows": 5}, {"rows": [5, [], [None, {"a": 1}], ["Glucose", "100"]], "keys": 7}, {"rows": [["Glucose", "100"]], "keys": [[1]], "order": 3, "specimen": []}):
+            for ids in (None, 5, [5, None]):
+                with self.subTest(odd=odd, ids=ids):
+                    data = {"events": [{"id": 1, "t": t, "k": "labitem", "title": "x", "sub": "", "key": "x:1"}], "details": {"1": {"type": "result", **odd}}, "costs": [],
+                            "labs": [{"name": "Glucose (urine)", "unit": "mg/dL", "key": "x:2", "n": 1, "pts": [[t, 100, None, None, "", "100", ""]], "txt": [], common.RECORDS: ids}]}
+                    db = dbm.connect()
+                    try:
+                        kept = preview.trim(data, preview.find(db, pid, "sanguity", data))
+                    finally:
+                        db.close()
+                    self.assertEqual([(s["name"], len(s["pts"]), common.RECORDS in s) for s in kept["labs"]], [("Glucose (urine)", 1, False)])
+
+    def test_a_new_result_alike_one_here_is_added_from_a_file_without_ids(self):
+        """Results with no id of their own: as many are here as there are rows of them, so the one more is added."""
+        blood, urine, csf = (("Glucose", "Negative", "", of) for of in ("Blood", "Urine", "CSF"))
+        for what, older, newer in (("blood, then urine", (blood,), (blood, urine)), ("urine, then blood", (urine,), (urine, blood)),
+                                   ("both, then spinal fluid", (blood, urine), (blood, urine, csf))):
+            with self.subTest(what):
+                pid = self.saved_before(f"No ids: {what}", "fhir", self.named_only(*older, first=None))
+                self.nothing_new(pid, self.named_only(*older, first=None))
+                self.assertGreaterEqual(self.previewed(pid, self.named_only(*newer, first=None))["counts"]["results"], 1)
+
+    def test_a_new_blood_result_alike_a_urine_one_saved_before_is_added(self):
+        """The urine result saved is in the blood test's series: a blood result of its time and value, in a file with both,
+        is another. Both again: neither is new."""
+        for value, unit in ((100, "mg/dL"), ("Negative", "")):
+            for code in (False, True):
+                with self.subTest(value=value, code=code):
+                    urine, blood = ("Glucose", value, unit, "Urine"), ("Glucose", value, unit, "Blood")
+                    pid = self.saved_before(f"New blood {value} {code}", "fhir", self.named_only(urine, code=code))
+                    both = self.named_only(urine, blood, code=code)
+                    j = self.previewed(pid, both)
+                    self.assertEqual(j["counts"]["results"], 1, j["duplicates"])
+                    self.save(pid, j)
+                    self.assertFalse([s["name"] for s in whole(self.robin, pid)["labs"] if "(urine)" in s["name"]])
+                    self.assertEqual(self.rows_here(pid), {"fhir:Observation/n0", "fhir:Observation/n1"})
+                    self.nothing_new(pid, both)
+
+    def test_blood_and_urine_alike_saved_before_are_found_as_here(self):
+        """One file with both at one time, of one value: again, neither is new; a third specimen's is."""
+        for value, unit in ((100, "mg/dL"), ("Negative", "")):
+            for code in (False, True):
+                with self.subTest(value=value, code=code):
+                    rows = ("Glucose", value, unit, "Blood"), ("Glucose", value, unit, "Urine")
+                    files = self.named_only(*rows, code=code)
+                    pid = self.saved_before(f"Alike {value} {code}", "fhir", files)
+                    self.nothing_new(pid, files)
+                    self.assertEqual(self.previewed(pid, self.named_only(*rows, ("Glucose", value, unit, "CSF"), code=code))["counts"]["results"], 1)
 
     def link(self, pid, labs, before=False):
         """A share link to Lab results picking labs; before: as one made before #1695 saved it (its scope's sections,
