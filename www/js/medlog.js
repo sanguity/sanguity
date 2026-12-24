@@ -281,8 +281,9 @@ async function doseSend(path, opts, msg, after) {
 /* ---------------------------------------------------------------- today's doses: the Medications tab's and the Overview's
    For each current medication, and one no longer listed, or on its last day, with a dose to remind of (meds.js mrToday): a row for each dose its schedule gives today (#1095, meds.js mrDoses: every line whose
    days have today, between from and its end), two at one time two, each with its amount, logged one by one; a row
-   As needed when its schedule has that line (Log a dose, with its usual amount); else one row when it has no schedule
-   ("Any time"). Each logged dose of today beside the scheduled one it is (doseMatch: logged against its time, or the
+   As needed when its schedule has that line (Log a dose, with its usual amount); else one row: "Any time" when it has no
+   schedule, "Not today" when the one it has gives nothing today (meds.js mrNotToday: a weekly one on its other days, one
+   that starts later), with nothing to press but its name, so that it never reads as one to take today. Each logged dose of today beside the scheduled one it is (doseMatch: logged against its time, or the
    phone's within DOSE_WINDOW of it), the rest in an "Also" row after the medication's last (in its As needed row, with
    one). The rows in order of their times, those with none last. Owners and editors log with one click (Taken: the
    dose's own time, #1361; Taken late, Skipped and a dose with no time: now; the amount the schedule's); viewers see what was logged, or that nothing was. None for a profile without
@@ -336,6 +337,8 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
     });
     const last = (sched.at(-1)?.at || "") + "~";
     if (need) add(last, m, L.asNeeded(m, need.dose, also()), true, other);   // As needed (#1095): Log a dose, its usual amount to start with; what was logged beside it
+    else if (!sched.length && mrNotToday(m, today)) add(last, m, el("li", {class: "dose-today" + (other.length ? " logged" : ""), "data-dose-row": m.key + " "},
+      el("span", {class: "dose-slot", text: "Not today"}), open(m), other.length ? el("span", {class: "dose-got"}, ...also()) : null, ...L.at(m.key + " ", false)), false, other);
     else if (!sched.length || other.length) add(last, m, el("li", {class: "dose-today" + (other.length ? " logged" : ""), "data-dose-row": m.key + " "},
       el("span", {class: "dose-slot", text: sched.length ? "Also" : "Any time"}), open(m),
       write || other.length ? el("span", {class: "dose-got"}, ...also(), !write ? null

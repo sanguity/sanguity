@@ -424,6 +424,9 @@ function mrDoses(m, day, lines = mrOf(m)) {
     .flatMap(r => r.times.map((at, i) => ({at, amount: null, unit: "", ...(r.amounts || [])[i], ...(r.tz ? {tz: r.tz} : {})})))
     .sort((a, b) => (a.at > b.at) - (a.at < b.at));
 }
+/* whether it has a schedule, with times, that gives nothing on a day it gives no dose: a line not ended by then, on other
+   days of the week or from a later day (medlog.js: "Not today", never "Any time") */
+const mrNotToday = (m, day) => mrToday(m).some(r => !r.asneeded && !(mrEnds(r, m) && mrEnds(r, m).day < day));
 /* its As needed line that day, or null */
 const mrAsNeeded = (m, day) => mrOff(m, day) || m.start > day ? null : mrOf(m).find(r => r.asneeded && r.from <= day && !mrLineOff(r, day) && !(mrEnds(r, m) && mrEnds(r, m).day < day)) || null;
 function medReminderSection(m) {
