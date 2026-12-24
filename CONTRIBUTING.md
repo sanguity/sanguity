@@ -141,6 +141,8 @@ python tests/test_phone_reader.py      # the phone app's file reader: the same r
 python tests/test_phone_timeline.py    # the phone app's Timeline and one record in words: the same as the page's own code gives; its search, and the corrections made there
 python tests/test_phone_labs.py        # the phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives
 python tests/test_phone_add.py         # files added in the phone app: one import, nothing left of it whatever stops it, one read at a time; its corrections and choices undone in any order
+python tests/test_phone_review.py      # the review of an import in the phone app: all that a file brings and changes said in words, nothing kept before Add, only what was shown saved
+python tests/test_phone_file.py        # what a file may hold on a phone: one the app couldn't show is refused at its review, and nothing of it is kept
 python tests/test_phone_undo.py        # undo in the phone app: every table and file as before, but for what the person changed since; never stuck
 python tests/test_phone_overview.py    # the phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so
 python tests/test_phone_documents.py   # the phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with
