@@ -2568,8 +2568,8 @@ plain on purpose (`AtRest`).
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
   | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
-  | An export's settings | `phone_move._settings_read` in the reader: 1 MB, 12 levels and 50,000 values at most, or all are left out. Then in the app `phone_move.cleaned`: each by its own check in `settings.SETTINGS`, as if it were typed; one refused is left out alone and said by the app's name for it, one that isn't a profile's setting is only counted. The birth date, heights and due date are checked together |
-  | An export's watch data | `phone_move.clean` in the reader: only the fields a watch summary has, each entry in its shape, any other left out and counted. The app asks the same of the answer (`phone_move.watch_ok`) and refuses one that isn't so. A logged dose of a time to come is taken out |
+  | An export's settings | `phone_move._settings_read` in the reader: 1 MB, 12 levels and 50,000 values at most, or all are left out. Then in the app `phone_move.cleaned`: each by its own check in `settings.SETTINGS`, as if it were typed; one refused is left out alone and said by the app's name for it, one that isn't a profile's setting is only counted. The birth date, heights and due date are checked together, and again with those the person chose in the profile, which win |
+  | An export's watch data | `phone_move.clean` in the reader: only the fields a watch summary has, each entry in its shape, any other left out and counted, as is a daily measure in another unit than Sanguity's own for it. The app asks the same of the answer (`phone_move.watch_ok`) and refuses one that isn't so. A logged dose must say its time with an offset, and one of a time to come is taken out |
   | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
   | Cycle records | `jobs._check_answer`: taken out unless tracking is on |
   | Payments: what to choose from, what was chosen, the signs | `_payments.offered`, `clean_choice`, `jobs._check_answer`: only what the person asked for is remembered |
@@ -2741,15 +2741,18 @@ plain on purpose (`AtRest`).
   start that may delete them does, and the answer says so (`said`). The rows of each of its tables are found without an index,
   as one that lacks a row would leave it behind; where SQLite then finds the index wrong, that's damage. A removal that damage stops has removed nothing, and says that.
 - **A whole profile brought** (`phone_move.py`): on a phone, an export's settings, watch data, home readings and ECG recordings come
-  with its records. The settings come only into a profile with nothing in it: no record, nothing the person typed, scanned or
-  scheduled, no setting they chose. Any other keeps its own, and the review says so. The review lists what comes about the
-  person first, under their name.
+  with its records. The settings come only into a profile without records, nothing the person typed, scanned or scheduled among
+  them. A setting they chose there stays, and what comes has to fit with it; the review names those that stay where the export
+  says something else, and those left out. Any other profile keeps its own, and the review says so. The review lists what comes
+  about the person first, under their name.
   - **Someone else's export:** where the export and the profile both have a birth date and it isn't the same, the review asks first
     whose export it is. Until that's answered nothing else is asked, and nothing can be added; "Someone else" adds nothing.
+    What the review says of the settings follows the answer, a birth date that changes with it too.
   - **The settings change how results read** (own ranges, sex, units), so they're part of what the review shows and what its mark
     stands for: one changed meanwhile has the review read again before anything is saved (`phone_move.stamp`). The pages are built
     once with them, as with the records, before they're kept.
-  - **The units** are the person's, not the profile's, so they come only while the person has chosen none.
+  - **The units** are the person's, not the profile's, so they come only while the person has chosen none, and the review says
+    they're for every profile where there's another.
   - **What doesn't come:** the phone's own settings (time zone, lock, reminders on or off) and any other of an account's, which an
     export doesn't hold and which count as unknown in a file that names them; and cycle records, which are taken out of an export
     as it's added (`export.strip_uploads`).

@@ -642,7 +642,7 @@ def _report(db, pid, name, data, watch, labs, units=None, own=None, names=(), ab
         move = phone_move.Move(db, pid, about, watch)
         report["phone"] = phone_review.prepared(db, pid, name, named, dups, _watch_split(db, pid, watch)[2] if watch else None,
                                                 len(possible), own, names, move.fill if move else None)
-        report["phone"]["about"] = move.told()
+        report["phone"]["about"] = phone_move.told(db, pid, about, watch, move)
         report["new"] = report["new"] or phone_review.brings(report["phone"])
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back

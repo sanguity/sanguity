@@ -293,7 +293,7 @@ jobs:
         if: matrix.shard == 5
         run: python tests/test_phone_words.py
 
-      - name: "A whole profile brought to the phone: the same records, settings and watch data there and back; only into an empty profile, and never someone else's unasked"
+      - name: "A whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked"
         if: matrix.shard == 5
         run: python tests/test_phone_move.py
 

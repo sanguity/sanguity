@@ -857,7 +857,7 @@ def _said_as_chosen(chosen, counts):
 def brings(phone_):
     """Whether an export's own parts (prepared's) change or add anything, or say why they can't."""
     back, about = phone_["back"] or {}, phone_.get("about") or {}
-    return bool(about.get("rows") or about.get("doses") or phone_["meds"] or phone_["cant"] or back and (back["adds"] or back["fix"]["said"]))
+    return bool(phone_move.adds(about) or phone_["meds"] or phone_["cant"] or back and (back["adds"] or back["fix"]["said"]))
 
 
 def _open_row(sealed):
@@ -1326,6 +1326,8 @@ def _worded(db, pid, r, summary, job):
         return out, asks, True
     fix, adds, meds = back.get("fix") or {}, back.get("adds") or {}, phone_.get("meds") or []
     changes, about = bool(fix.get("said") or meds), phone_.get("about") or {}
+    born = next((q["ask"]["picked"] for q in asks if q["kind"] == "born"), None)
+    more, about = phone_move.adds(about), phone_move.answered(about, born)
     out.update({"from": phone_.get("from"), "to": phone_.get("to")}, later=_later(counts, adds),
                groups=([phone_move.group(db, pid, about)] if about.get("rows") else []) + _groups(db, pid, counts, phone_, _names_as_saved(asks, summary.get("units"))),
                already=f"{s['skipped']:,} {'is' if s['skipped'] == 1 else 'are'} here already and won't be added again" if s["skipped"] else None)
@@ -1333,7 +1335,7 @@ def _worded(db, pid, r, summary, job):
     updated = s["updates"] + s["changed"]
     out["headline"] = (_n(fresh, "new record", "new records") if fresh else f"{_n(s['same'], 'result', 'results')} that may be here already" if s["same"]
                        else f"{_n(updated, 'record', 'records')} to update" if updated else f"{_n(s['copies'], 'result', 'results')} here already, with more said of {'it' if s['copies'] == 1 else 'them'}" if s["copies"]
-                       else "Changes to your records" if changes else "More from your export" if adds or about.get("rows") or about.get("doses") else "Nothing new")
+                       else "Changes to your records" if changes else "More from your export" if adds or about.get("rows") or about.get("doses") or more and born != "keep" else "Nothing new")
     adds = shown or s["later"]
     button = (f"Add {_n(adds, 'record', 'records')}" if adds else f"Update {_n(updated, 'record', 'records')}" if updated
               else "Make these changes" if changes else "Add these")
@@ -1348,6 +1350,8 @@ def _worded(db, pid, r, summary, job):
         if summary.get("choices"):
             return {**out, "headline": "Nothing new", "said": "None of the payments you chose are new."}, asks, False
         return {**out, "state": "nothing", "headline": "Nothing new", "said": ALL_HERE if s["here"] or back.get("here") else EMPTY, "groups": [], "asks": []}, [], False
+    if born == "keep" and more and out["headline"] == "Nothing new" and not (out["groups"] or out["later"]):   # (all it had was another birth date, or what goes with that)
+        return {**out, "said": phone_move.NOTHING}, asks, False
     checked = not (getattr(mod, "READS_SCAN", False) and jobs._undecided(summary.get("scan")))
     out.update(button=button, can_add=not todo and checked, said=None if checked else plain(jobs.SCAN_UNDECIDED))
     if any(q["kind"] == "born" and q["ask"]["picked"] == "other" for q in asks):
@@ -1435,15 +1439,15 @@ def _said_of_export(back):
     return out
 
 
-def _listed(words, names):
-    """words and every one of names, in as many notes as they need."""
+def _listed(words, names, end="."):
+    """words, every one of names and end, in as many notes as they need."""
     out, some = [], []
     for name in names:
-        if some and len(words + _and([*some, name])) > NOTE - 2:
-            out.append(f"{words}{_and(some)}.")
+        if some and len(words + _and([*some, name]) + end) > NOTE - 1:
+            out.append(f"{words}{_and(some)}{end}")
             some = []
         some.append(name)
-    return [*out, f"{words}{_and(some)}."] if some else out
+    return [*out, f"{words}{_and(some)}{end}"] if some else out
 
 
 def _said_after(job, about=()):
