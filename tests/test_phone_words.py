@@ -720,7 +720,7 @@ class GivesWay(Forgetful):
                 time.sleep(0.01)
             return f"the words of {picture.width}"
         with reading(words):
-            until(lambda: asked == [600, 601])
+            until(lambda: asked == [600, 601] and phone_words._reads.texts)   # (the first page's words are here, not only read)
             phone_words.pause()
             until(lambda: idle())
             self.assertEqual(phone_words._partly[long].texts, ["the words of 600"])
