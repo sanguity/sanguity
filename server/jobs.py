@@ -1211,7 +1211,10 @@ def _head(path):
 
 def _prep_owner(db, pid, upload_id):
     """(visit-prep 8) The account an uploaded export's own items go to: the upload's (uploads.created_by: the file is
-    theirs), only while it's a member of the profile, else None: nobody's (the command line's uploads have none)."""
+    theirs), only while it's a member of the profile, else None: nobody's (the command line's uploads have none). In phone
+    mode the one person's, as the review said (phone_review._owner)."""
+    if config.PHONE:
+        return phone.person(db)
     r = db.execute("""SELECT u.id, u.username FROM uploads up JOIN users u ON u.id = up.created_by
                       JOIN memberships m ON m.user_id = u.id AND m.profile_id = up.profile_id
                       WHERE up.id=? AND up.profile_id=?""", (upload_id, pid)).fetchone()

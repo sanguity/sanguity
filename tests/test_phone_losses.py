@@ -15,7 +15,7 @@ Phone mode, asked as the app does. Fictional data only.
 
   python3 tests/test_phone_losses.py
 """
-import collections, contextlib, json, logging, os, random, shutil, sqlite3, tempfile, unittest
+import collections, contextlib, logging, os, random, shutil, sqlite3, tempfile, unittest
 from unittest import mock
 
 import test_phone_more as more   # (first: it points the app at a folder of its own, in phone mode)
@@ -422,6 +422,16 @@ class Person(Whole):
         with self.started():
             self.assertEqual((self.me()["damaged"], self.clears()), (phone_damage.DAMAGED_SAID, False))
 
+    def test_a_second_fault_leaves_the_name_taken(self):   # by the index, which isn't made again beside a fault in a table
+        self.quiet()
+        pages = self.nobody(index_too=False)
+        pages[max(self.all_of("journal")) - 1] = b"\xff" * self.size
+        for _ in range(2):
+            self.back(pages)
+            with self.assertRaises(sqlite3.DatabaseError) as e, self.started():
+                pass
+            self.assertEqual(str(e.exception), phone.DAMAGED_SAID)
+
     def test_a_loss_that_cant_be_noted_makes_nobody(self):   # with them back, nothing would say that anything was lost
         self.quiet()
         self.back(self.nobody())
@@ -465,6 +475,23 @@ class NoMembership(Whole):
             with database() as db:
                 db.execute("DELETE FROM memberships WHERE profile_id=?", (IDS[1],))
             self.assertEqual(said(), whole)
+
+    def test_their_saved_views_stay_as_anothers_are_saved_or_go(self):
+        view, less = (docviews.check([{"name": n, "q": "made up"}]) for n in ("Letters", "Scans"))
+        with self.started():
+            with database() as db:
+                with dbm.transaction(db):
+                    for pid in IDS:
+                        docviews.save(db, pid, mode.person_id(), view)
+                uids = [db.execute("SELECT uid FROM profiles WHERE id=?", (pid,)).fetchone()[0] for pid in IDS]
+                db.execute("DELETE FROM memberships WHERE profile_id=?", (IDS[1],))
+                with dbm.transaction(db):
+                    docviews.save(db, IDS[0], mode.person_id(), less)
+                self.assertEqual(settings.whole_of(db, docviews.KEY, mode.person_id()), {u: less if u == uids[0] else view for u in uids})
+            self.assertTrue(self.clears(), "nothing says that anything was lost")
+            self.assertEqual(inside("DELETE", f"/api/profiles/{IDS[2]}", {"confirm_name": NAMES[2]}).status_code, 200)
+            with database() as db:
+                self.assertEqual(settings.whole_of(db, docviews.KEY, mode.person_id()), {uids[0]: less, uids[1]: view})
 
 
 class Removing(Whole):

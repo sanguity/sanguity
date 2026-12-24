@@ -2396,10 +2396,11 @@ plain on purpose (`AtRest`).
   the notes in `meta` are read from their tables, so a wrong index never
   makes a second person. If the person's own row was lost, they're made again with the id `meta` has (`phone_person`), which their
   settings and private questions go by, and that's noted first as a loss (`phone.on_start`). Where nothing says who they were and
-  a row names someone, the start stops, as it does when a restored database is damaged and what
+  a row names someone, or an index that couldn't be made again still has their name, the start stops, as it does when a restored database is damaged and what
   it replaced is still there. Each profile there is belongs to that one person, so their access goes by the table of profiles
   alone (`main.role_of`), not by the table of memberships, which damage could close. So do their dose reminders, the time zone's
-  notice and which settings are said to be damaged (`phone_damage.people`). `GET /api/me` gives every profile that
+  notice and which settings are said to be damaged (`phone_damage.people`), whose an export's Only me items are, at its review
+  and its save (`phone.person`), and which saved views of Documents stay (`docviews.py`). `GET /api/me` gives every profile that
   can be read, a default for what else of it can't, and says that something is damaged (`damaged`), in words that name nothing.
 - **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
   (`phone.faulty`), but no clean-up deletes anything by it either. Such an undo deletes the import's records and its watch

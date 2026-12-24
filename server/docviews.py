@@ -6,6 +6,7 @@ a name; pinned, a card of its five newest documents on the Overview (doc-views.j
 document, and nothing of a view is logged."""
 import json, re
 
+from . import config
 from .documents import KINDS
 
 KEY, LABEL = "documents.views", "Saved document views"
@@ -129,6 +130,14 @@ def check_map(whole):
     return {k: check(v) for k, v in whole.items()}
 
 
+def _has(db, uid):
+    """The uids of the profiles account uid is a member of: on a phone every one there is, as a membership may be lost
+    (main.role_of)."""
+    if config.PHONE:
+        return {r["uid"] for r in db.execute("SELECT uid FROM profiles NOT INDEXED")}
+    return {r["uid"] for r in db.execute("SELECT p.uid FROM memberships m JOIN profiles p ON p.id = m.profile_id WHERE m.user_id=?", (uid,))}
+
+
 def save(db, pid, uid, views, was=None, has_was=False):
     """In the caller's transaction: account uid's saved views on profile pid made exactly views (checked; [] takes the
     profile's entry away), refused (Changed) when has_was and its views now aren't was. Entries of profiles the account
@@ -140,7 +149,7 @@ def save(db, pid, uid, views, was=None, has_was=False):
     have = settings.whole_of(db, KEY, uid)
     if has_was and was != have.get(me, []):
         raise Changed(CHANGED)
-    on = {r["uid"] for r in db.execute("SELECT p.uid FROM memberships m JOIN profiles p ON p.id = m.profile_id WHERE m.user_id=?", (uid,))}
+    on = _has(db, uid)
     keep = {k: v for k, v in have.items() if k in on and k != me}
     if views:
         keep[me] = views
@@ -162,7 +171,7 @@ def drop_without_access(db, removed=None):
     for r in db.execute("SELECT user_id FROM settings WHERE key=? AND profile_id IS NULL AND user_id IS NOT NULL", (KEY,)).fetchall():
         uid = r["user_id"]
         have = settings.whole_of(db, KEY, uid)
-        on = {m["uid"] for m in db.execute("SELECT p.uid FROM memberships m JOIN profiles p ON p.id = m.profile_id WHERE m.user_id=?", (uid,))}
+        on = _has(db, uid)
         keep = {k: v for k, v in have.items() if (k in on if may else k != removed)}
         if keep == have:
             continue

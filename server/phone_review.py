@@ -275,9 +275,8 @@ def zone_of(db, pid):
 
 
 def _owner(db, pid):
-    """The account profile pid is of ({"id", "username"}), or None."""
-    return db.execute("""SELECT u.id, u.username FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.profile_id=? AND m.role='owner'
-                         ORDER BY u.id LIMIT 1""", (pid,)).fetchone()
+    """The account profile pid is of ({"id", "username"}), or None: the one person's (phone.person)."""
+    return phone.person(db)
 
 
 def _owners(db, pid, key):

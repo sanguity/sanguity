@@ -1552,6 +1552,20 @@ class Promise(unittest.TestCase):
         r = review(pid, jid)   # the same, in a review that waited
         self.assertEqual((r["state"], r["said"], r["can_add"]), ("nothing", phone_review.ALL_HERE, False))
 
+    def test_a_persons_own_notes_where_their_membership_is_lost(self):
+        """Every profile on a phone is the person's, whatever has become of the table that says so."""
+        for more in ({}, {"data.json": an_export([visit(1, "Office visit")])["data.json"]}):
+            pid = new_profile()
+            with database() as db:
+                db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
+            jid = added(pid, {**self.own("One?", "Two?"), **more})
+            r = review(pid, jid)
+            self.assertEqual((r["state"], r["later"]), ("review", "Saved, but not shown in this version: 2 visit prep notes of your own"))
+            r = add(pid, jid)
+            self.assertEqual((r["state"], r["later"]), ("saved", "Saved, but not shown in this version: 2 visit prep notes of your own"))
+            with database() as db:
+                self.assertEqual([x[0] for x in db.execute("SELECT private_to FROM visit_prep_items WHERE profile_id=?", (pid,))], [mode.person_id()] * 2)
+
     def test_own_notes_that_arent_what_was_shown(self):
         """The reader reads them again at the save: said otherwise than for the review, they aren't put back."""
         pid = new_profile()

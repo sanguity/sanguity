@@ -57,6 +57,12 @@ def person_id(db):
     return int(v) if v and v.isdigit() else None
 
 
+def person(db):
+    """The built-in person's account, {"id", "username"}, or None: whose every profile and file on a phone is, whatever has
+    become of the table of memberships that says so (main.role_of)."""
+    return db.execute("SELECT id, username FROM users NOT INDEXED WHERE id=?", (person_id(db),)).fetchone()
+
+
 def zone(db, uid=None):
     """The zone uid's days are read in in phone mode: the one they chose (Dates and times), else the phone's own, wherever it
     is (clock.HERE), and never one some data names. None outside phone mode."""
@@ -629,7 +635,11 @@ def on_start(db):
                 stop_unless_sound()
                 if phone_damage.named(db):
                     raise sqlite3.DatabaseError(DAMAGED_SAID)
-            dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32), uid=uid)[0]))
+            try:
+                made = accounts.create(db, PERSON, password=secrets.token_urlsafe(32), uid=uid)[0]
+            except accounts.AccountError:   # the name is taken where nobody is: by its index, not made again beside another fault
+                raise sqlite3.DatabaseError(DAMAGED_SAID) from None
+            dbm.meta_set(db, PERSON_META, str(made))
     clean_up(lambda: phone_backup.start_ends(db))
     phone_backup.opened()
     clean_up(lambda: phone_damage.opened(db))
