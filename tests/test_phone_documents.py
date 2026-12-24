@@ -939,8 +939,7 @@ class Copies(unittest.TestCase):
         pid = made_up("Removed")
         doc = id_of(pid, "Consent form")
         inside("POST", at(pid, doc, "/copy"))
-        with mock.patch.dict(rp.PHONE, {("DELETE", "/api/profiles/{pid}"): rp.ALLOW}), mock.patch.object(pm.main, "fresh"):   # weakened: its route isn't open yet, and a phone has no sign-in to ask for again
-            self.assertEqual(inside("DELETE", f"/api/profiles/{pid}", {"confirm_name": "Removed"}).status_code, 200)
+        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}", {"confirm_name": "Removed"}).status_code, 200)
         self.assertEqual(os.listdir(PLAIN), [])
 
     def test_one_at_a_time(self):

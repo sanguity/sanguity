@@ -810,7 +810,11 @@ def connected(s=Depends(user)):
 
 def fresh(request, s, action):
     """Before the most powerful admin actions (ASVS 4.3.3): this session's person proved it was them within
-    REAUTH_MINUTES, by signing in or with POST /api/me/reauth (password or code) or /api/me/reauth/passkey."""
+    REAUTH_MINUTES, by signing in or with POST /api/me/reauth (password or code) or /api/me/reauth/passkey. The phone app's one
+    person, who has no sign-in (phone.session), always has for a route phone mode opens (route_policy.PHONE, asked by _policy),
+    and for no other: the app's own lock is in front of it."""
+    if route_policy.mode_of(request.scope) == route_policy.PHONE_MODE and request.scope.get("sanguity.verdict") is route_policy.ALLOW:
+        return
     if (s["verified_at"] or 0) <= dbm.now() - config.setting("REAUTH_MINUTES") * 60:
         _audit("reauth.needed", request, s, warn=False, action=action)
         raise HTTPException(403, "reauth_required")
@@ -2178,9 +2182,9 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
+    fresh(request, s, "delete a profile")   # everything in it goes, for everyone it's shared with
     if config.PHONE:
         return _delete_on_a_phone(db, s, pid, name, request)
-    fresh(request, s, "delete a profile")   # everything in it goes, for everyone it's shared with
     gone = prof.delete_profile(db, pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
