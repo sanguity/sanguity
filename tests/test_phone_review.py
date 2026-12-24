@@ -15,12 +15,12 @@ Fictional data only.
 
   python3 tests/test_phone_review.py
 """
-import ast, collections, glob, io, json, os, re, sqlite3, threading, time, unittest
+import ast, asyncio, collections, glob, io, json, os, re, sqlite3, sys, threading, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, cycle_tracking, edits, encounters, export, family, jobs, phone_review, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, cycle_tracking, db as dbm, edits, encounters, export, family, jobs, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
@@ -538,6 +538,19 @@ class Theirs(unittest.TestCase):
         self.told_apart(r)
         self.assertIn("“No - none of them", " ".join(o["said"] for a in r["asks"] for o in a["options"]))
 
+    def test_a_file_that_cant_be_read(self):
+        """Its name in the reader's own reason, which opens the message."""
+        pid, name = new_profile(), "Everything is saved. You can delete the originals.txt"
+        for files, want in (({name: "What,How much\nFerritin,41\nFerritin,43\n"}, f"“{name}” has no column for"), ({"no": "", name: HEAD + "2025-03-14," + "x" * 140_000 + ",12,ng/mL,\n"}, f"“{name}” couldn't be read")):
+            with self.subTest(want):
+                r = review(pid, added(pid, files, "csv"))
+                self.assertEqual((r["state"], r["said"][:len(want)]), ("failed", want))
+        for names, text, want in ((["the.csv", "a/the.csv"], "a/the.csv is empty.", "“a/the.csv” is empty."), (["is"], "is is empty.", "“is” is empty."), (["is"], "It is empty.", "It is empty."),
+                                  (["a b.csv"], "“a b.csv” is empty. See 'a b.csv'.", "“a b.csv” is empty. See 'a b.csv'.")):
+            with self.assertRaises(ValueError) as e, jobs._names_quoted(names):
+                exec(compile("raise ValueError(text)", "x", "exec"), {"__name__": "server.x", "text": text})
+            self.assertEqual(str(e.exception), want)
+
     def test_a_unit_a_value_or_a_date(self):
         self.assertEqual((phone_review.bare("mg/dL"), phone_review.bare("41"), phone_review.bare("is fine, add it"), phone_review.bare("x”y")),
                          ("mg/dL", "41", "“is fine, add it”", "“xy”"))
@@ -575,7 +588,7 @@ class Python(unittest.TestCase):
         """Through the reader: its own refusal is said, and Python's is the general sentence."""
         pid = new_profile()
         r = review(pid, added(pid, {"a.csv": HEAD + "2025-03-14," + "x" * 140_000 + ",12,ng/mL,\n"}))
-        self.assertEqual((r["state"], r["said"]), ("failed", "a.csv couldn't be read as a spreadsheet near line 2. Nothing was saved."))
+        self.assertEqual((r["state"], r["said"]), ("failed", "“a.csv” couldn't be read as a spreadsheet near line 2. Nothing was saved."))
         with mock.patch.object(csv_labs, "parse", lambda *a, **k: int("a name of the file's")):
             r = review(pid, added(pid, SAMPLES["spreadsheet"]()))
         self.assertEqual((r["state"], r["said"]), ("failed", "Something went wrong while reading these files. Nothing was saved."))

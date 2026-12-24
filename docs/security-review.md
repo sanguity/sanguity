@@ -2510,7 +2510,8 @@ plain on purpose (`AtRest`).
   the try is fetched in it, and the words are worked out once it's undone, so a file of many corrections doesn't keep
   other writes waiting. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
   the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
-  words stand in quotes in the app's sentences and among the choices, and each choice says whether it's the app's own
+  words stand in quotes in the app's sentences, a reader's own reason for refusing the file (`jobs._names_quoted`)
+  included, and among the choices, and each choice says whether it's the app's own
   (`"own"`).
 - **Agreed to as it was seen:** each review has a mark, a digest of what it shows and asks and of what's picked
   (`phone_review._marked`). `add` has to send it back: without it, or with one that isn't the review's any more, it answers 409
