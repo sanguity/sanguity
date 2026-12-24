@@ -121,7 +121,7 @@ const SH_DRAW = {
   // one started again after a stop: the days it wasn't taken, beside its first)
   medications: list => (t => list.some(m => m.note) ? el("div", {}, t, el("p", {class: "muted", text: [...new Set(list.map(m => m.note).filter(Boolean))].join(" ")})) : t)(
     shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.strength ? ` ${m.strength}` : "") + (m.status ? ` (${m.status})` : "") + (m.listed ? ` (listed ${shDay(m.listed)})` : ""),
-      m.instructions, shDay(m.since) + (m.gaps || []).map(g => `; stopped ${shDay(g.stopped)}, started again ${shDay(g.again)}`).join(""), m.until ? shDay(m.until) : "—"]), "No medications in this period.")),
+      m.instructions, shDay(m.since) + (m.gaps || []).map(g => `; ${g.stopped ? `stopped ${shDay(g.stopped)}, ` : ""}${g.again > isoDay(Date.now()) ? "starts" : "started"} again ${shDay(g.again)}`).join(""), m.until ? shDay(m.until) : "—"]), "No medications in this period.")),
   results: list => shResults(list),
   appointments: list => shTable(["When", "What", "With", "Where"], list.map(a => [shDated(a.t, null, a.offset), a.title, a.who, a.where]), "No upcoming appointments.", "share-dated"),
   journal: list => list.length ? el("div", {}, ...list.map(j => el("div", {class: "share-entry"},

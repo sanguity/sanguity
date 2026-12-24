@@ -516,8 +516,7 @@ def _build(db, link, today, section):
             # (#1358) the strength typed in (an own entry's, or a change's to a record's listing), as the drawer shows
             # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
             typed = _text(medications.typed_strength(m), 100)
-            # (#1161) started again after a stop: the last day before each time it wasn't taken, and the day it was again
-            off = [{"stopped": medications._shift(a, -1), "again": medications._shift(b, 1)} for a, b in medications.gaps(m) if a <= b]
+            off = medications.restarts(m)   # (#1161: its first day alone would hide the time it wasn't taken)
             # another strength current beside it: a row of its own, each from its own first day
             more = [s for s in medications.beside(spans) if medications.runs(s, on)]
             mine = [(known, {"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
