@@ -21,9 +21,9 @@ KINDS = {
                            "watch": ".env's WATCH_DIR (./watch-data by default)", "config": "the checkout's own folder",
                            "user": ".env's PUID and PGID (1000 by default)"}},
     "release": {"name": "Docker Compose, the released image (compose.release.yaml)",
-                "settings": ".env, beside compose.release.yaml, then docker compose -f compose.release.yaml up -d",
-                "deployed": "Ports, folders and the user it runs as, and the sign-in provider's secret and the notification token, are set in .env beside compose.release.yaml, then docker compose -f compose.release.yaml up -d.",
-                "logs": ("docker compose -f compose.release.yaml logs app", "in its folder"),
+                "settings": ".env, beside compose.yaml (the release's compose.release.yaml), then docker compose up -d",
+                "deployed": "Ports, folders and the user it runs as, and the sign-in provider's secret and the notification token, are set in .env beside compose.yaml (the release's compose.release.yaml), then docker compose up -d.",
+                "logs": ("docker compose logs app", "in the folder compose.yaml is in"),
                 "mounts": {"data": ".env's DATA_DIR (./data by default)", "backups": ".env's BACKUP_DIR (./backups by default)",
                            "key": ".env's AUTH_DIR (./auth by default)", "records": ".env's RECORDS_DIR (./records by default)",
                            "watch": ".env's WATCH_DIR (./watch-data by default)", "config": ".env's CONFIG_DIR (./config by default)",
@@ -76,14 +76,20 @@ KINDS = {
 # update notice (Install → General → This server); an install that isn't named gets every one
 UPDATE = {
     "release": ("A release install", "back up, then pick the new version and start it (if .env sets SANGUITY_VERSION, "
-                "change it to the new version, or the old one is pulled again):",
+                "change it to the new version, or the old one is pulled again). The new compose.yaml replaces yours: first "
+                "move any change you made in it, such as uncommented ports, to compose.override.yaml "
+                "(for a port you changed rather than added, with ports: !override):",
                 ["curl -fsSL -o compose.yaml https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml",
                  "docker compose pull && docker compose up -d"]),
     "compose": ("A checkout install", "back up, then run the update command in the checkout's folder:",
                 ["git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d"]),
-    "truenas": ("The TrueNAS app", "back up, then in TrueNAS: Apps, Sanguity, then Update.", []),
+    "truenas": ("The TrueNAS app", "back up, then in TrueNAS: Apps, Sanguity, then Update."
+                " Installed as a custom app, it stays on the version its YAML names: in its Application Info, press Edit instead, and put the new"
+                " version in place of the old in every image line.", []),
     "unraid": ("Unraid", "back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.", []),
-    "casaos": ("CasaOS", "back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update.", []),
+    "casaos": ("CasaOS", "back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update."
+                " Installed by importing its file, it stays on the version the file names: in the app's settings, "
+                "change the image's tag to the new version on each of its four services instead.", []),
     "allinone": ("The all-in-one container, run by itself", "back up, then pull the new image, and remove the container "
                  "and run it again with the same docker run options:", ["docker pull ghcr.io/sanguity/sanguity:latest"]),
 }

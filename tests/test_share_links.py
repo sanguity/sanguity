@@ -181,7 +181,10 @@ class ShareLinks(unittest.TestCase):
         else the first), as "base" beside its path, which the page makes the link from in place of its own address;
         without one, none, and the page uses its own, as before. Read at each link: set or changed, it applies at once."""
         from unittest import mock
+        with given.settings(PUBLIC_ORIGINS="https://records.example.org"):
+            self.assertEqual(self.c["robin"].get(f"/api/profiles/{self.pid}/links").json()["base"], "https://records.example.org/", "the form knows it beforehand")
         with given.settings(PUBLIC_ORIGINS=""):
+            self.assertNotIn("base", self.c["robin"].get(f"/api/profiles/{self.pid}/links").json())
             r = self.c["robin"].post(f"/api/profiles/{self.pid}/links", json={"sections": ["visits"]}, headers=H).json()
             self.assertNotIn("base", r)
         for origins, base in (("http://sanguity.lan:8730, https://health.example.test, https://zz-second.example.test", "https://health.example.test/"),

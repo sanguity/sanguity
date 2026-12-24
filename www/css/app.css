@@ -1555,6 +1555,9 @@ dialog.ins-desk:not([open]){display:none}
 .jform{display:flex;flex-direction:column;gap:var(--sp-2);max-width:520px}
 .jfield{display:flex;flex-direction:column;gap:var(--sp-1);color:var(--ink2);font-size:var(--fs-3);min-width:0}
 .jfield textarea{resize:vertical}
+.jboth{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border:1px solid var(--field-line);border-radius:var(--r-md)}   /* an entry someone else changed too: the other of each to choose (journal.js) */
+.jboth .btn{align-self:flex-start}
+.jboth-v{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .jwhen{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 .jwhen .jfield{flex:1 1 140px;min-width:auto}
 :is(.jwhen,.mr-time) input{min-width:max-content}   /* never narrower than its date or time: the second on a line of its own where both don't fit (#987, as #797) */
@@ -1755,7 +1758,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 /* (these rules' comment is in share.css, with the first of them) */
 .share-latest .share-v>small{color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-regular)}
 .share-latest .orig{display:block;color:var(--muted);font-size:var(--fs-1)}
-.share-latest :is(td.share-n,thead th:last-child){text-align:right}
+.share-latest td.share-n,.share-latest>thead th:last-child{text-align:right}   /* (its own head, not a history's inside it) */
 .acct .share-latest>tbody>.share-hist>td{border-top:0;padding:0 0 var(--sp-3) var(--sp-5)}
 /* a history's head and cells wrap, its dates (share.js keepDates), ranges and flags kept whole (#514: at 320 px its Flag
    was out of sight; #518: "▲ High" broke after its ▲, so its flag is at the heads' size and its columns closer, to fit;
@@ -2555,7 +2558,7 @@ svg text.growth-pct{font-size:var(--fs-1)}
    semibold zero is 15% narrower than Inter's, so the headline took three lines there and two in Inter and the page
    under it moved 36 px when the font arrived */
 .page-lead{margin:var(--sp-2) 0 0;color:var(--ink2);font-size:var(--fs-4);line-height:1.5}
-@media (forced-colors:active){ :is(header.topbar,.page-bar-add) #addMenuBtn:is(*,:not(:disabled):is(:hover,:active,[aria-expanded="true"])){border-color:ButtonText;color:ButtonText} }   /* Add, filled, as a filled button is (above, #202, #1316) */
+@media (forced-colors:active){ :is(header.topbar,.page-bar-add) #addMenuBtn:is(*,:not(:disabled):is(:hover,:active,[aria-expanded="true"])){background:ButtonFace;border-color:ButtonText;color:ButtonText} }   /* Add, filled, as a filled button is (above, #202, #1316) */
 @media (min-width:701px){
     main>#view-overview{margin-top:var(--sp-5)}
   html:has(#view-overview:not([hidden])){scroll-padding-top:calc(var(--sp-7) + var(--sp-5))}   /* focus clear of the bar stuck over it */
@@ -2924,6 +2927,7 @@ main>section[aria-busy="true"]>:not(.tab-wait){display:none}
 .med-scheds .cell-btn{text-align:left}
 .sup-rows .cell-btn,.sup-off-list .cell-btn{text-align:left}
 .sup-rows>li:last-child{border-bottom:0}
+.ov-row.sup-row:not(.ov-out>*)>.n{flex:1 1 9em}   /* the medication's name whole: its count goes under it where both don't fit */
 @media (max-width:640px),(pointer:coarse){ .apl-lines .cell-btn,.apl-fold>summary,.cost-show,.apl-show label.toggle{min-height:44px} }
 .ofs .ofs-list td.acts{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
 .ofs .ofs-warn p{margin:var(--sp-1) 0;font-size:var(--fs-3)}

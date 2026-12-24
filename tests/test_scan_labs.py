@@ -7,7 +7,7 @@ only.
   python3 tests/test_scan_labs.py
   python3 tests/test_scan_labs.py Lines.test_the_quest_table_read_exactly
 """
-import io, json, math, os, re, secrets, struct, sys, tempfile, threading, time, unittest, zlib
+import io, json, math, os, re, secrets, shutil, struct, sys, tempfile, threading, time, unittest, zlib
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -3084,6 +3084,29 @@ class ReadCopyGoesWithTheDocument(unittest.TestCase):
         self.assertEqual(save(self.pid, run(self.pid, jid)["id"], self.robin)["state"], "done")
         self.assertEqual(one("SELECT state FROM uploads WHERE id=?", up), "ready")
         self.assertEqual(len(self.holders()), 1)
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class CheckCard(unittest.TestCase):
+    """www/js/scan-check.js in node: the card drawn again, as each decision does, keeps what's being typed in another row"""
+
+    def test_a_correction_being_typed_stays_as_another_value_is_decided(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import NODES, page_js
+        row = lambda ref, name, value, state="to check": {"ref": ref, "name": name, "value": value, "flag": "", "unit": "g/dL", "range": "", "checks": [], "state": state, "page": 1, "line": 1}   # noqa: E731
+        rows = [row("a", "HEMOGLOBIN", "1.4"), row("b", "GLUCOSE", "90")]
+        after = [rows[0], {**rows[1], "state": "confirmed"}]
+        by_other = [{**rows[0], "state": "left out"}, after[1]]
+        job = lambda rs: {"id": 5, "profile_id": 1, "state": "preview", "scan": {"rows": rs, "pages": []}}   # noqa: E731
+        pre = NODES + f"""
+          var PHONE = {{matches: false, addEventListener() {{}}, removeEventListener() {{}}}}, matchMedia = () => PHONE, window = {{matchMedia, devicePixelRatio: 1}}, announce = () => {{}}, NEXT = {json.dumps([job(after), job(by_other)])},
+            fetch = async u => ({{ok: true, status: 200, json: async () => u === "api/me" ? {{user: {{username: "robin"}}}} : NEXT.shift()}});"""
+        got = page_js(f"""(async () => {{ const settle = async () => {{ for (let i = 0; i < 100; i++) await null; }}; let box = null;
+          const show = j => {{ box = node("div", {{}}, []); SgScanCheck.draw(j, box, show); }}, press = async label => {{ box.all(c => c.attrs["aria-label"] === label)[0].fire("click"); await settle(); }},
+            typed = () => box.all(c => c.tag === "form").map(f => f.querySelector("input").value);
+          show({json.dumps(job(rows))}); await settle(); await press("Change: HEMOGLOBIN 1.4 g/dL"); box.querySelector("form").querySelector("input").value = "11.4"; const out = [typed()];
+          await press("Confirm as read: GLUCOSE 90 g/dL"); out.push(typed()); await press("Undo the decision on GLUCOSE 90 g/dL"); out.push(typed()); return out; }})()""", ["scan-check.js"], pre)
+        self.assertEqual(got, [["11.4"], ["11.4"], []], "and one decided by someone else has no form left")
 
 
 if __name__ == "__main__":

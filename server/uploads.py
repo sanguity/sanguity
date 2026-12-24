@@ -816,6 +816,16 @@ def take_out(db, pid, upload_id, rels=None):
         dbm.after_commit(db, lambda: [_remove(os.path.join(where, e["f"])) for e in gone])
 
 
+def kept_from_before(db, upload_id):
+    """Whether a saved payments import of a version that kept its file with it (0.3.7) is held to this upload: its job's
+    summary doesn't name its files, as each save since does (jobs._save), which deletes them."""
+    from . import importers
+    choosing = importers.chooses()
+    return any("files" not in (json.loads(crypto.dec(r["summary"])) if r["summary"] else {}) for r in db.execute(
+        f"""SELECT summary FROM jobs WHERE upload_id=? AND state='done' AND import_id IS NOT NULL
+            AND importer IN ({",".join("?" * len(choosing)) or "''"})""", (upload_id, *choosing)))
+
+
 def orphaned(db, now=None):
     """The ready uploads nothing holds any more (#547), by id: read by an import job once, and now used by none
     (queued, being read, in review, or saved as an import; jobs.py), with no document stored in them; and those that
@@ -824,7 +834,7 @@ def orphaned(db, now=None):
     put back from an export (put_back) is kept, as is a typed-in record's file once it's saved (its document). The
     files an upload's read set aside (jobs.aside, #1863) are kept while that job is queued, being read or in review, so
     a review left open over a day still offers them; once it's saved, failed or cancelled, an aside upload nothing was
-    added from is swept a day on."""
+    added from is swept a day on. A payments file an earlier version kept with its import is kept (kept_from_before)."""
     now = now or dbm.now()
     from . import importers   # (#1164) a payments file chosen from isn't held by its saved import: its file is deleted at the save
     choosing = importers.chooses()
@@ -842,7 +852,7 @@ def orphaned(db, now=None):
             docs[r["profile_id"]] = [os.path.realpath(crypto.dec(d["path"]))
                                      for d in db.execute("SELECT path FROM documents WHERE profile_id=?", (r["profile_id"],)) if d["path"]]
         root = os.path.realpath(folder(r["profile_id"], r["id"]))
-        if not any(p.startswith(root + os.sep) for p in docs[r["profile_id"]]):
+        if not any(p.startswith(root + os.sep) for p in docs[r["profile_id"]]) and not kept_from_before(db, r["id"]):
             out.append(r["id"])
     return out
 

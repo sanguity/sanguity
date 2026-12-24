@@ -284,6 +284,10 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   spreadsheet, a photo), the import's review, or its card when nothing could be imported, offers Add as documents,
   to keep them on the Documents tab. Files dropped while Sources → Documents is shown open Add documents (#1863).
 - Loading an Export everything file now says how many links between documents and records were left out because their records weren't in the file (#1899).
+- Search finds allergies, problems and relatives in the family history by name, on every page, and opens each where
+  it's listed. An allergy recorded as resolved, inactive or refuted, which the Overview leaves out, is said to be on
+  file, with its status. "Vaccine" finds immunizations, and "log out" finds Log out.
+- Password: a count toward the shortest password allowed as a new one is typed.
 
 ### Changed
 - The anonymiser has a rule for every field an export can hold, visit prep, follow-ups, document details, tags and rules included.
@@ -395,6 +399,28 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
   they're added (#1863).
 - Licence: an [exception](LICENSE-EXCEPTION.md) to the AGPL-3.0 lets Sanguity's code be published in app stores, with its
   full source still free to everyone; contributions are made under both (#2017)
+- Built-in HTTPS's and the sharing port's lines go in `compose.override.yaml`, which an upgrade leaves alone, and no
+  longer in `compose.yaml`, which it replaces. One-click updates keep working with them there.
+- Export as FHIR: the page and the zip's README.txt name everything that stays out (logged doses, dose schedules,
+  visit questions, follow-ups, bills, insurance cards and more), and README.txt says how many of each.
+- Help and the README say what an admin can do: one could give themselves access to a profile. They also say that an
+  admin may send encrypted backup copies to storage they choose.
+- README: running a command and restoring a backup on CasaOS and TrueNAS, and what you need before installing (Docker
+  Compose 2.24 or later).
+- The released image carries Sanguity's licence and Tesseract's, in `/app/licenses`.
+- Search finds blood pressure, heart rate, oxygen and the other measurements on Body and activity, where they're
+  charted, not only where one is typed in.
+- Settings, Install: until an admin has two-factor sign-in, each page says so once, with a button that goes to set it
+  up, not on every card.
+- Creating the first other account says beforehand that the admin will then need two-factor sign-in to manage the
+  server.
+- New share link: a link that would open only on the home network says so before it's made, and offers the visit
+  summary to print or download instead.
+- Settings, General: a server name typed and not saved counts as a change: leaving the page asks first, and Save and
+  Discard take it in.
+- The getting-started guide's last step is shorter: how a medication's supply is counted opens when it's wanted.
+- Documents: search finds words in any order, some in a document's title, tags, From or notes and some in its text.
+- Document rules and the Documents search match words with or without their accents ("resume" finds "résumé").
 
 ### Fixed
 - Many copies of one result no longer slow an import's review and the page (#96).
@@ -720,12 +746,63 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - Phone receiver: steps, distance and calories an iPhone sent before this version are now kept as the iPhone's too, once,
   when the receiver next starts, so the day it was updated on, and any earlier day the iPhone sends again, shows the
   iPhone's newest figure and not the one from before (#2043).
+- The update steps for CasaOS and for a TrueNAS custom app say to change the image's tag: those apps stay on the
+  version their file names.
+- A one-click update gives the new version the 20 minutes it says to upgrade a large database. It could be called
+  unhealthy after about 3.
+- Someone running a prerelease, such as 0.4.0-rc.1, is told when its release is out.
+- On a release install, About's commands no longer name a file the README has you save under another name.
+- A first start by hand on a new data folder no longer says it couldn't write its settings.
+- Medications: on a phone, a medication running low keeps its whole name on Supply, with the count under it.
+- Add a medication, a follow-up, a records request or a relative: what's missing is said under its field, which is
+  marked, not at the foot of the form, How often's too. A new password refused is said the same way.
+- Deleting a profile says the files uploaded to it go too; only the exports kept elsewhere and older backups stay.
+  Deleting a document says it can't be undone.
+- Lab names, milestones and visits counted as workouts: each row is named, so a screen reader says which one Remove
+  this row removes.
+- Share link: in a lab's history, the Reference range heading is over its values.
+- In a high contrast theme, Add in the sidebar shows its + and arrow again.
+- The time zone setting, the visit summary and an Apple Health import name the right tab or page: Body and activity,
+  not Health; key labs on the profile's page, not Settings. Labs with nothing to draw says "in this period", as the
+  rest of the page does.
+- Journal: when two people change the same entry, Load it again shows what the other person changed and every version
+  of what both changed, to choose from. Nothing typed is lost, also when the entry changes again, a photo was removed
+  or its kind changed. Deleting an entry someone changed meanwhile is refused, with a button to load it again.
+- Journal: a new mood entry saves only what was rated, Mood, Energy or both.
+- Renaming one scan renames only that one, unless the similar ones are ticked.
+- A document's Details: a tag typed but not added is added by Save.
+- A document held by two records keeps its Kind, tags, From and note when one of them is hidden or merged.
+- Add documents: Escape, a swipe down or ✕ asks before files chosen or pages scanned are dropped, and Cancel stops an
+  Add on its way.
+- Search on the Timeline and in the palette finds a document added since the same words were last searched for,
+  without a reload.
+- Checking a scanned lab report: a correction being typed stays while another value is confirmed.
+- Payments files imported with 0.3.7 stay after the update, until their import is undone.
+- Downloaded and zipped documents keep the vowel signs in their names (Hindi, Thai, Tamil, Arabic), and a family emoji
+  in a title, From or note stays one emoji.
+- Lab spreadsheets and Type records in: a value with more in it than a number, its unit and a flag ("1l.9", "9 or 90",
+  "1.5 x10^3") is kept as text and named in the notes, not cut to its first number and charted. Results saved from a
+  sheet before keep their old value until that import is undone and the sheet added again.
+- Lab spreadsheets with tabs or semicolons: "1,250" is read as 1250 or 1.25 by what the file's other numbers show.
+  Where they don't settle it, it's kept as text and the review says so.
+- Lab spreadsheets: where two columns could be the same part of a result (Result and Value, Date Reported and Date
+  Collected), the review says which was read and which were left out.
+- An import's review shows its notes open when they say rows were skipped or not read.
+- Lab spreadsheets and Type records in: a reference range in brackets, "(0-4)", is read, and a range with numbers that
+  can't be read is named in the import's notes.
+- Lab spreadsheets: a column with a result's status or a patient's name, id or birth date that isn't read is named on
+  the review, with how many rows are marked cancelled, withdrawn or entered in error, and with a line to check whose
+  the results are where a patient's column has more than one value.
+- C-CDA documents: a result such as "1,250", kept as text because its comma could be either kind, is named in the
+  import's notes.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
   breaks off is refused (#94).
 - Backups are sealed with the encryption key, so Check a backup and a restore notice when one isn't as it was made. A backup from
   0.3.7 or earlier has no seal: Check says it can't tell, and a restore asks first (`--unsealed` in a script) (#200).
+- Check a backup and a restore also look at the names a backup's database gives the files stored with it (journal photos,
+  insurance cards, uploads, a phone's folder), and refuse one with a name Sanguity never gives a file.
 - Phone receiver: at most 256 connections at once, the start of a request within a minute, and an upload is refused when reading it
   would take far more memory than health data does. When the disk is nearly full it answers 503 and the phone tries again later, so nothing is half kept (#222).
 - Uploads: a zip that isn't packed as zips usually are, one that lists far more files than an upload can hold, and a picture in far
@@ -769,6 +846,24 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 ### Upgrade notes
 - If the `build` or `web` folder in `DATA_DIR`, or `public` or `keys` in `WATCH_DIR`, is a link to another disk, setup now stops and
   says so: mount that disk's folder there instead (#1523).
+- Built-in HTTPS on a release install: if you uncommented its ports in `compose.yaml`, put them in a file beside it,
+  `compose.override.yaml`, before you upgrade. The upgrade replaces `compose.yaml`, and without them that address
+  stops answering. The README's "Ports and other changes of your own" has the lines, and how to move a port you
+  changed rather than added (`ports: !override`).
+- CasaOS, and TrueNAS as a custom app: the app stays on the version its file names. Change the image's tag to `0.4.0`
+  on all four services (setup, app, web, receiver). On TrueNAS, set `SANGUITY_DEPLOYMENT` to `truenas` too, so
+  Sanguity shows TrueNAS's update steps.
+- Your own `nginx.conf` on a release install: move its line from `compose.yaml` to `compose.override.yaml` too, or
+  your copy is no longer used. And compare it with this release's, or the new Household and Help pages answer 404.
+- Unraid: if the container has an empty "Built-in HTTPS port" field, edit it and remove that field, or Docker
+  publishes it on a port it picks (#2019).
+- Urine and other coded tests that were filed under a blood test's name stay on that test's chart until their import
+  is undone and imported again (#1954).
+- C-CDA files imported before 0.4.0 need importing again for a condition's or an allergy's second status, which the
+  emergency card and the visit summary now show.
+- A backup made by 0.3.7 or earlier has no seal: Check a backup says it can't tell whether it was changed, and a
+  restore asks you to type yes.
+- This update can't be made with one click: update by hand, as the README's Updating says.
 
 ## [0.3.7] - 2026-12-12
 

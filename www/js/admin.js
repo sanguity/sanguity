@@ -63,24 +63,27 @@ function syncNotice(rows) {
 
 /* ---------------------------------------------------------------- accounts (admin) */
 /* admins need a second factor of their own once the server has more than one account: until then, say so (the
-   server refuses the rest of this page until then too) */
+   server refuses the rest of this page until then too), once in each group: on its first card, with the way there, the
+   others hidden (Accounts' first is People, which says it itself, #adminTf) */
 function adminGate() {
   cancelReauth();
   $("#adminTf").hidden = false; $("#adminTools").hidden = $("#userDanger").hidden = true; $("#users").hidden = false;
   $("#secNotice").hidden = $("#codeNotice").hidden = $("#syncNotice").hidden = $("#backupNotice").hidden = true;
   // (#1153) connected sources' parts only while they're on (a group's csHas): off, their group holds the switch alone
   const off = sgConnected(ME) ? [] : SG_PAGES.settings.groups.flatMap(g => g.cs ? g.has : g.csHas || []);   // (#1442) a cs group's all
-  for (const id of ["gen-instance", "gen-host", "gen-sharing", "signin-rules", "signin-provider", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo", "backups", "bk-files",
-                    "logging", "installLog", "cs-switch", "admin", "sec-sync", "directory", "install-about"]) if (!off.includes(id)) gateCard($("#" + id));
+  for (const id of ["gen-instance", "gen-host", "gen-sharing", "signin-rules", "signin-provider", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo", "backups", "offsite", "bk-files",
+                    "logging", "installLog", "cs-switch", "admin", "sec-sync", "directory", "install-about"]) if (!off.includes(id)) {
+    gateCard($("#" + id));
+    $("#" + id).hidden = SG_PAGES.settings.groups.find(g => g.has.includes(id))?.has[0] !== id;
+  }
 }
 function gateCard(card) {
   if (card.querySelector(".adm-gate")) return;
   const title = card.querySelector("h2")?.textContent;   // the card's title, wherever it sits in the card
   for (const c of card.children) c.hidden = true;
-  card.append(...(title ? [el("h2", {text: title})] : []), el("p", {class: "warn adm-gate"},
-    "First turn on two-factor sign-in (the authenticator app) or add a passkey for your own account, under ",
-    el("a", {href: "#security", text: "Settings → Sign-in and security"}), "."));
-  card.hidden = false;
+  card.append(...(title ? [el("h2", {text: title})] : []), el("div", {class: "adm-gate"},
+    el("p", {class: "warn", text: "First turn on two-factor sign-in (the authenticator app) or add a passkey for your own account."}),
+    el("a", {class: "btn", href: "#security", text: "Go to Sign-in and security"})));
 }
 /* (#1583) only one "Confirm it's you" check may wait at a time: starting another action or switching Settings groups
    cancels and closes any pending one so typing a password later can never complete an earlier action */
@@ -223,6 +226,13 @@ function showTemp(username, pw, days, id) {
    of those can be done to your own account here. Removing one is the danger zone's, under the list. On a phone each row
    is a little card, each value under its column's name (util-app.js labelCells, #320). */
 const devices = n => n ? plural(n, "device") : "no device";
+/* the only account, an admin's with no second factor: said by Create account that a second one makes it needed here
+   (adminGate); solo: whether it's the only one (once known, the account's second factor may change: account.js adminAgain) */
+let SOLO = false;
+function userSolo(solo = SOLO) {
+  SOLO = solo;
+  $("#userSolo").hidden = !solo || !!ME.user.two_factor;
+}
 /* mine: the account whose ⋯ focus goes back to once drawn again (a change from its row, #493: remembered before it's
    asked or checked, by which time focus has moved on); by default the row focus is in now */
 async function loadUsers(mine = document.activeElement?.closest?.("#userList tr[data-user]")?.dataset.user) {
@@ -231,6 +241,7 @@ async function loadUsers(mine = document.activeElement?.closest?.("#userList tr[
   const [list] = await Promise.all([call("users"), loadOwnerless()]);
   const t = TEMP.isConnected && list.find(u => String(u.id) === TEMP.dataset.user);
   if (TEMP.isConnected && (!t || t.disabled || t.username !== TEMP.dataset.name)) TEMP.remove();   // its password no use now (#502)
+  userSolo(list.length < 2);
   $("#userList").replaceChildren(el("table", {class: "tbl users"},
     el("thead", {}, el("tr", {}, ...["Account", "Signed in on", ""].map(thOf))),
     el("tbody", {}, ...list.map(u => {

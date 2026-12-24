@@ -1809,11 +1809,12 @@ def _summary_of(db, jid):
 def _used_elsewhere(db, upload_id, jid):
     """Whether a job other than jid uses the upload: one queued, being read or waiting in review, or one saved as an
     import (#547: not one that failed, was cancelled or kept nothing). A payments file chosen from (#1164) isn't used by
-    its saved import: the rows are saved and the file is deleted, so a saved one doesn't keep it."""
+    its saved import: the rows are saved and the file is deleted, so a saved one doesn't keep it, but one an earlier
+    version saved and kept the file of does (uploads.kept_from_before)."""
     marks = ",".join("?" * len(registry.chooses()))
     return db.execute(f"""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
                          OR state='done' AND import_id IS NOT NULL AND IFNULL(importer, '') NOT IN ({marks or "''"})) LIMIT 1""",
-                      (upload_id, jid, *registry.chooses())).fetchone() is not None
+                      (upload_id, jid, *registry.chooses())).fetchone() is not None or uploads.kept_from_before(db, upload_id)
 
 
 def _drop_upload(db, pid, upload_id, jid):

@@ -9,7 +9,9 @@
                                                         sent (a key sent as null or "" removes it) and filed; refused in
                                                         words (400; 404 for a document not the profile's), logged as a
                                                         count ({"change": "details", "count": 1}); the reply carries the
-                                                        records as the page loads them (#271)
+                                                        records as the page loads them (#271). was: what each field
+                                                        sent held on the page; one someone changed since is refused
+                                                        (409, {detail, now: what those fields hold}), nothing saved
   POST   /api/profiles/{pid}/documents/bulk             editors and up: several documents at once, {docs, add_tags?,
                                                         remove_tags?, kind?, from?, filed?}: each still in the records
                                                         changed in only what's sent, and filed (doccat.bulk); the reply's
@@ -62,16 +64,17 @@
                                                         label only, never in the profile's log. Another account never
                                                         reads them: GET …/settings gives each its own (settings.of_profile)
 
-A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event): one
-catalogue a document, however many records link to it.
+A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event, whose
+Title and Date are corrected; doccat.row_key, the catalogue's, one hidden or merged away included): one catalogue a document, however many records link to it.
 """
+import json
 import re
 from typing import Any, List, Literal, Optional
 
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, StrictInt, constr
 
 from . import activity, clock, crypto, db as dbm, doccat, docviews, documents, edits, records, settings
@@ -80,6 +83,17 @@ from .routes_edits import with_records
 
 router = APIRouter()
 _CLOCK = re.compile(r"T\d{2}:\d{2}(:\d{2})?")
+
+
+class Was(BaseModel):
+    """What each field a Details save changes held on the page (Details.was): None, nothing."""
+    title: Optional[str] = Field(None, max_length=4000)
+    date: Optional[str] = Field(None, max_length=40)
+    kind: Optional[str] = Field(None, max_length=40)
+    keyKind: Optional[str] = Field(None, max_length=40)
+    from_: Optional[str] = Field(None, alias="from", max_length=doccat.FROM_MOST * 2)
+    note: Optional[str] = Field(None, max_length=doccat.NOTE_MOST * 2)
+    kept: Optional[str] = Field(None, max_length=doccat.KEPT_MOST * 2)
 
 
 class Details(BaseModel):
@@ -97,6 +111,19 @@ class Details(BaseModel):
     title: Optional[constr(max_length=300)] = None
     date: Optional[constr(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None
     suggest: Optional[Literal[False]] = None   # (documents 4) the suggestions from its text put away: Use these, Not these
+    was: Optional[Was] = None   # (left out: nothing is compared)
+
+
+def _changed_since(db, pid, eid, key, sent, was):
+    """{field: what it holds now} of the fields sent that someone changed since the page read them (was), to something
+    other than what's sent. The Kind only once it's picked, and Title and Date as the record eid is shown (a Title
+    without the spaces at its ends, as the page sends it)."""
+    have = doccat.row(db, pid, key)
+    now = {k: v for k, v in (have["body"] if have else {}).items() if k in was}
+    if "title" in was or "date" in was:
+        e = next((e for e in json.loads(records.served(db, pid) or b"{}").get("events") or [] if e.get("id") == eid), {})
+        now.update({k: v for k, v in (("title", str(e.get("title") or "").strip()), ("date", str(e.get("t") or "")[:10])) if k in was})
+    return {k: now.get(k) for k in was if k in sent and (k != "kind" or now.get(k)) and (now.get(k) or "") not in ((was[k] or "").strip(), (sent[k] or "").strip())}
 
 
 def _clock(db, pid, e):
@@ -113,6 +140,7 @@ def _clock(db, pid, e):
 def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     sent = body.model_dump(exclude_unset=True, by_alias=True)   # (lead ruling F9) what's left out is kept
+    was, asked = sent.pop("was", None) or {}, dict(sent)
     title, date = sent.pop("title", None), sent.pop("date", None)
     if not sent and title is None and date is None:
         raise HTTPException(400, "There's nothing to change.")
@@ -120,7 +148,9 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
     try:
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock: the role may have changed since the first look
-            e = doccat.first_event(db, pid, doc)
+            e, key = doccat.first_event(db, pid, doc), doccat.row_key(db, pid, doc)
+            if now := _changed_since(db, pid, e["id"], key, asked, was):   # refused before anything is written
+                return JSONResponse({"detail": "Someone changed this document since you opened it.", "now": now}, 409)
             ip = _client_ip(request)
             if title is not None:
                 edits.add(db, pid, s["id"], "rename", e["id"], title=title)
@@ -128,7 +158,7 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
             if date is not None:
                 edits.add(db, pid, s["id"], "date", e["id"], t=date + _clock(db, pid, e))
                 activity.log(db, "edit", s, pid, {"action": "date", "title": e.get("title")}, ip)
-            doccat.change(db, pid, edits.key_of(e), (lambda was: sent) if quiet else (lambda was: {**sent, "filed": True}), s["id"])
+            doccat.change(db, pid, key, (lambda was: sent) if quiet else (lambda was: {**sent, "filed": True}), s["id"])
             if not quiet:
                 activity.log(db, "documents", s, pid, {"change": "details", "count": 1}, ip)
     except doccat.CatalogError as x:
@@ -332,7 +362,7 @@ def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(use
     try:
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock
-            key = edits.key_of(doccat.first_event(db, pid, doc))
+            key = doccat.row_key(db, pid, doc)
             ref = doccat.ref_of(db, pid, body.rec.model_dump())
             h = doccat.rec_hash(db, ref)
             made = h in _made_hashes(db, pid, doc)   # (review of Tasks 4-5) hidden or not: the listing drops a hidden one
@@ -353,7 +383,7 @@ def unlink_doc(pid: int, doc: str, rec_hash: str, request: Request, s=Depends(us
         doccat.check_rec_hash(rec_hash)   # (before the document's looked up: NO_LINK, as unlink says it)
         with dbm.transaction(db):
             need(db, s, pid, "editor")   # again, inside the write lock
-            key = edits.key_of(doccat.first_event(db, pid, doc))
+            key = doccat.row_key(db, pid, doc)
             hid = doccat.unlink(db, pid, key, rec_hash, _made(db, pid, doc, rec_hash), s["id"])
             activity.log(db, "documents", s, pid, {"change": "unlink", "count": 1, **({"import": True} if hid else {})},
                          _client_ip(request))

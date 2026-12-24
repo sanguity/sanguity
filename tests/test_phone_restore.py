@@ -849,6 +849,11 @@ out["heard"] = heard.getvalue()
             "PRAGMA writable_schema=ON",
             "UPDATE sqlite_master SET rootpage=(SELECT rootpage FROM sqlite_master WHERE name='profiles') WHERE name='documents_profile'")])
 
+    def test_a_column_that_fills_itself(self):   # as no phone's own does
+        filled = ("PRAGMA writable_schema=ON",
+                  "UPDATE sqlite_master SET sql=replace(sql, 'front TEXT,', 'front TEXT DEFAULT ''x'',') WHERE name='insurance_plans'")
+        self.damaged("column", [in_database(*filled), of_version(71, *filled)])
+
     def damaged(self, home, changes):
         """Each change makes a file that's refused as damaged."""
         for n, got in enumerate(self.tried(phone_like(home, THEIRS), [(put_together(c), None) for c in changes])):

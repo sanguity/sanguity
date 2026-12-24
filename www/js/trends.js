@@ -338,7 +338,7 @@ function drawChart(svg, s, pts, read, live) {   // live: a frame of a drag, at t
     const dense = pts.length > 120 || s.watch;
     for (const p of ckOnTop(pts)) if (!dense || p[4]) g.push(p[4] ? abnMark(x(p.ts), y(p[1]), p[4]) : el("svg:circle", {class: "pt", cx: x(p.ts), cy: y(p[1]), r: 3}));   // ▲ above, ▼ below its range (#60), never under a dot (#825)
   }
-  if (!pts.length) g.push(el("svg:text", {x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", text: "No values in this date range"}));
+  if (!pts.length) g.push(el("svg:text", {x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", text: "No values in this period"}));
   const cross = ckCross(T, B);
   const dot = ckRing(5.5);
   const hit = el("svg:rect", {x: L, y: T - 12, width: R - L, height: B - T + 12, fill: "transparent"});

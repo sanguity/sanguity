@@ -35,11 +35,19 @@ refused, saying how much it needs. nginx passes large answers (Export everything
 After installing, the app's notes (on its page under Apps) say where the setup code is: the logs of the app container
 (Apps → Sanguity → Workloads → app → logs), and `setup-code.txt` in the Data storage.
 
+For commands and restoring a backup, see the README's
+[Running a command on each kind of install](../../README.md#running-a-command-on-each-kind-of-install) and
+[Backup and restore](../../README.md#backup-and-restore).
+
 ## Before the catalog: install it as a custom app
 
 Until it's in the catalog, `compose.release.yaml` installs as a custom app: Apps → Discover → ⋮ → Install via YAML.
 Replace each `${...}` with its value, or with the default after `:-`, and use absolute host paths. That's what
-`docker/dev-stack.sh --truenas-app` does for a checkout.
+`docker/dev-stack.sh --truenas-app` does for a checkout. Set the app's `SANGUITY_DEPLOYMENT` to `truenas` instead of
+`release`, so Sanguity says how to update it here and not with Docker Compose's commands.
+
+**Updating it:** the YAML names one version, so TrueNAS never finds a newer one by itself. Back up, then press Edit in
+the app's Application Info, put the new version in place of the old in every image line, and save.
 
 ## Submitting it to the catalog
 

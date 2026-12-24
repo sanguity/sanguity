@@ -26,7 +26,7 @@ import fhir_schema_check   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server.importers import common   # noqa: E402
-from server import (accounts, atrest, cycle_tracking, db as dbm, export, fhir_export, importers, journal, main, profiles,   # noqa: E402
+from server import (accounts, atrest, crypto, cycle_tracking, db as dbm, export, fhir_export, importers, journal, main, profiles,   # noqa: E402
                     records, settings, watch_store)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -630,6 +630,37 @@ class FhirExport(unittest.TestCase):
         self.assertNotIn("journal note", json.dumps(self.bundle(self.export())[0]), "the journal never goes in")
         with self.assertRaises(ValueError):
             fhir_export.parts_of("labs,nonsense")
+
+    def test_everything_left_out_is_named_with_how_many(self):
+        """Someone may delete the profile after this export, so README.txt and the page name all of what stays behind: what
+        people wrote (export.PARTS) but what a bundle holds, with counts; another's Only me questions aren't counted."""
+        pid = profiles.create_profile(self.db, "Left behind (fictional)")
+        sealed = crypto.enc("{}")
+        want = {"med_doses": ("logged doses", 3), "med_reminders": ("dose schedules", 2), "followups": ("follow-ups", 1),
+                "visit_prep_items": ("visit questions and notes", 2)}
+        with dbm.transaction(self.db):
+            for table, (_, n) in want.items():
+                for _ in range(n):
+                    self.db.execute(f"INSERT INTO {table}(profile_id, body, created_name, created{', position' if table == 'visit_prep_items' else ''}) "
+                                    f"VALUES(?, ?, 'robin', 1{', 0' if table == 'visit_prep_items' else ''})", (pid, sealed))
+            self.db.execute("INSERT INTO visit_prep_items(profile_id, private_to, position, body, created_name, created) VALUES(?, ?, 0, ?, 'lee', 1)",
+                            (pid, self.uids["lee"], sealed))
+            for i, state in enumerate(("linked", "unlinked")):   # (an unlinked one is a link someone took away)
+                self.db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, 'd', ?, ?, ?, 1)",
+                                (pid, str(i), sealed, state))
+        readme = self.bundle(self.export(pid=pid))[2]
+        self.assertRegex(readme, r"(?m)^  documents' links to records: 1$")
+        for label, n in want.values():
+            self.assertRegex(readme, rf"(?m)^  {label}[^:\n]*: {n}\b")
+        self.assertRegex(self.bundle(self.export(parts={"labs"}))[2], r"(?m)^  workouts: \d+$", "whatever is ticked")
+        with open(os.path.join(ROOT, "www", "sharing.html"), encoding="utf-8") as f:
+            page = " ".join(re.search(r'id="exportNotMapped">(.*?)</p>', f.read(), re.S).group(1).split())
+        with open(os.path.join(ROOT, "docs", "fhir-export.md"), encoding="utf-8") as f:
+            doc = " ".join(f.read().replace("**", "").split())
+        self.assertEqual(set(export.PARTS) - set(fhir_export.LEFT_PARTS), {"medEntries", "familyEntries"}, "a new part: mapped, or named here")
+        for left in fhir_export.NOT_MAPPED:
+            for text in (page, doc, " ".join(readme.split())):
+                self.assertIn(left.split(" (")[0], text)
 
     def test_the_page_offers_the_same_parts(self):
         with open(os.path.join(ROOT, "www", "sharing.html"), encoding="utf-8") as f:

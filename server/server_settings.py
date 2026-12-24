@@ -910,6 +910,7 @@ def start(now=None, say=_say):
             demo.check_sharing(will.get("SHARING_PORT", DEFS["SHARING_PORT"].default))   # (#1339)
         if took:
             try:
+                os.makedirs(os.path.dirname(path()), exist_ok=True)   # (a first start by hand: the database's start makes it later)
                 write_doc(doc)
             except OSError as e:
                 say(f"[settings] couldn't write {path()} ({type(e).__name__}): what the environment set is used this time only")

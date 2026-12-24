@@ -158,8 +158,9 @@
   const forTests = (n, series) => series && series < n ? " for " + plural(series, ["test", "tests"]) : "";
   const countItems = c => counted(c).map(x => node("li", {text: plural(x.n, x.words) + (x.k === "results" ? forTests(x.n, c.series) : "")}));
   const rangeText = r => r ? (r.from === r.to ? ` from ${day(r.from)}` : ` from ${day(r.from)} to ${day(r.to)}`) : "";
-  // (#1432) open when one says records were left out (an importer's "left out …"), so it's seen beside the counts
-  const notes = j => (j.warnings || []).length ? node("details", {open: !!(j.unread || j.unchecked) || j.warnings.some(w => /\bleft out\b/.test(w)) || null}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
+  // (#1432) open when one says something of the file was left out, skipped or not read, so it's seen beside the counts
+  const SAYS_LEFT_OUT = /\b(?:left out|skipped|(?:weren't|wasn't) read)\b/i;
+  const notes = j => (j.warnings || []).length ? node("details", {open: !!(j.unread || j.unchecked) || j.warnings.some(w => SAYS_LEFT_OUT.test(w)) || null}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
                                                  node("ul", {}, j.warnings.map(w => node("li", {text: w})))) : null;
   // (#1383) in a review, those marked to be looked at before Add stand open (j.check: dates read either way); the rest stay notes
   const reviewNotes = j => { const open = new Set(j.check || []), all = j.warnings || [];

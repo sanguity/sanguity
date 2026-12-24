@@ -48,13 +48,14 @@
        own page's (sharing.html, #1166) -->
   <section class="card" id="password" hidden>
     <h2>Password</h2>
-    <p class="hint" id="pwHint"></p>
+    <p class="hint">The password this account signs in with.</p>
     <!-- a setting row (#286, app.css .set-row): its name on the left, the control on the right, under the card's head (#494) -->
     <div class="set-row">
       <div class="set-row-lbl"><p class="set-row-name">Change your password</p></div>
       <div class="set-row-ctl"><form id="pwForm" class="form" aria-describedby="pwFeeds" novalidate>
         <label>Current password <input type="password" id="pwCur" autocomplete="current-password" required></label>
-        <label>New password <input type="password" id="pwNew" autocomplete="new-password" required></label>
+        <label>New password <input type="password" id="pwNew" autocomplete="new-password" aria-describedby="pwHint" required></label>
+        <p class="howto" id="pwHint">At least 12 characters. A few unrelated words make a strong password you can remember.</p>   <!-- with a count toward it (account.js) -->
         <label>Repeat new password <input type="password" id="pwNew2" autocomplete="new-password" required></label>
         <!-- what changing it ends besides other devices' sign-ins, said beforehand (#597, account.js): the form's
              description and its button's, heard there (#962) -->
@@ -228,11 +229,14 @@
       <!-- adding someone: a setting row, as Sharing's Share with someone is (#494) -->
       <div class="set-row" id="userNewRow">
         <div class="set-row-lbl"><p class="set-row-name">Create an account</p>
-          <p class="hint">Its person chooses their own password at first sign-in.</p></div>
+          <p class="hint">Its person chooses their own password at first sign-in.</p>
+          <p class="hint" id="userSolo" hidden>Once there's a second account, you need two-factor sign-in (the authenticator app) or a passkey
+            of your own to manage accounts, this server's settings and its backups here. Set it up first under
+            <a href="#security">Settings → Sign-in and security</a>.</p></div>
         <div class="set-row-ctl"><form id="userNew" class="row user-new">
           <input id="userName" autocapitalize="none" spellcheck="false" required placeholder="username" aria-label="Username for the new account">
           <label class="check"><input type="checkbox" id="userAdmin"> Admin</label>
-          <button class="btn" type="submit">Create account</button>
+          <button class="btn" type="submit" aria-describedby="userSolo">Create account</button>
         </form><p class="msg" id="userNewMsg"></p></div>   <!-- its replies; its one-time password under the row (admin.js showTemp, #499) -->
       </div>
       <div id="userList"></div>

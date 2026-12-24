@@ -8,7 +8,7 @@ Fictional data only.
 
   python3 tests/test_documents.py
 """
-import contextlib, io, json, os, shutil, sys, tempfile, unittest
+import contextlib, io, json, os, re, shutil, sys, tempfile, unicodedata, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,6 +106,15 @@ class Pure(unittest.TestCase):
                 ("Report", "2026", "pdf", "Report.pdf")):
             self.assertEqual(documents.file_name(title, day, ext), want, title)
 
+    def test_file_name_keeps_vowel_signs(self):
+        for title in ("हिन्दी रिपोर्ट", "รายงานผู้ป่วยที่นี่", "மருத்துவ அறிக்கை", "تَقْرِير طِبِّي"):
+            title = unicodedata.normalize("NFC", title)
+            self.assertEqual(documents.file_name(title, None, "pdf"), title + ".pdf")
+        self.assertEqual(documents.file_name("\u2764\ufe0f Heart \u0301 1\ufe0f\u20e3", None, "pdf"), "Heart 1.pdf", "a mark on nothing kept goes with it")
+        long = documents.file_name("हि" * 100, None, None)
+        self.assertEqual(long, "हि" * (len(long) // 2), "cut between letters, never between a letter and its sign")
+        self.assertLessEqual(len(long.encode("utf-8")), 240)
+
     def test_file_name_fits_every_file_system(self):   # (#1401) Export everything and the zips write these names
         D = "2026-10-26"
         long = documents.file_name("検査結果" * 40, D, "pdf")
@@ -137,6 +146,105 @@ AGAIN = """
   const text = x => x == null ? "" : typeof x !== "object" ? String(x) : [x.attrs.text, ...x.kids].map(k => typeof k === "object" ? text(k) : k || "").join(" ");
   const shown = x => { while (x.now) x = x.now; return text(x); };
 """
+
+
+
+def js_function(file, name):
+    """The one function name of www/js/file, as written: for a file too much of whose page is needed to load it whole"""
+    with open(os.path.join(ROOT, "www", "js", file), encoding="utf-8") as f:
+        return re.search(rf"^(?:async )?function {name}\(.*?^}}$", f.read(), re.M | re.S).group(0)
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class RenameOne(unittest.TestCase):
+    """www/js/drawer.js similarChoice: renaming a document offers the others of its title (every scan starts as "Scanned
+    pages") with none chosen; other records, a visit with its papers too, start chosen as before"""
+
+    def test_the_others_of_a_documents_title_start_unchosen(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        pre = AGAIN_PAGE + """ api = async () => ({ok: true, json: async () => ({label: "", items: [{id: 2, t: "a", title: "Scanned pages"}, {id: 3, t: "b", title: "Scanned pages"}]})});
+          var fmtDT = t => t, quoted = t => t; el = (f => (...a) => { const x = f(...a); x.replaceChildren = () => {}; x.value = x.attrs.value; return x; })(el);""" + js_function("drawer.js", "similarChoice")
+        chosen = lambda e, rule: page_js(f"(async () => {{ const [, got] = similarChoice({json.dumps(e)}, {rule}); for (let i = 0; i < 50; i++) await null;"   # noqa: E731
+                                         " return got.ids(); })()", [], pre)
+        self.assertEqual(chosen({"id": 1, "k": "document", "title": "Scanned pages", "doc": {"kind": "other"}}, "false"), [])
+        self.assertEqual(chosen({"id": 1, "k": "visit", "title": "Physical therapy", "doc": {"kind": "report"}}, "false"), [2, 3])
+        self.assertEqual(chosen({"id": 1, "k": "visit", "title": "Physical therapy"}, "false"), [2, 3])
+
+
+# a document's drawer, its Details' form open: ANSWERS, one a request in turn ([status, body]); SENT, what was sent; SAID, its line
+DETAILS_PAGE = """
+  var PROFILE = {id: 1}, ANSWERS = [], SENT = [], SAID = null, FMT = {}, DATA = {events: [], docTags: [{id: 1, name: "Clinic", colour: 0}]}, DOC_KINDS = {letter: "Letter", other: "Other"},
+    KEYDOC = {poa: "Power of attorney"}, docList = null, docTagChip = t => t.name, docOf = u => u.split("/").pop(), canEdit = () => true, fmtD = t => "day " + t, dayTs = d => d,
+    drawerBusy = () => () => {}, drawerNow = () => 0, afterEdit = () => { AFTER++; }, AFTER = 0, signedOutSaid = () => "signed out", sayIn = (m, t) => { SAID = t; },
+    api = async (p, o) => { SENT.push([p.split("/").pop(), JSON.parse(o.body)]); const [status, body] = ANSWERS.shift() || [200, {records: {}}]; return {ok: status < 400, status, json: async () => body}; };"""
+DETAILS = """
+  const settle = async () => { for (let i = 0; i < 100; i++) await null; };
+  const e = {id: 3, k: "document", title: "Letter", t: "2026-05-02T09:00", doc: {kind: "letter", note: "Old", tags: []}}, part = docDetailsPart(e, {type: "file", url: "documents/AAA"}).part[0];
+  for (const x of [part, ...part.all(() => true)]) x.isConnected = true;
+  const f = q => part.querySelector(q), press = async t => { part.all(c => c.tag === "button" && c.textContent === t).at(-1).fire("click"); await settle(); };
+  await press("Edit");
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class SearchWords(unittest.TestCase):
+    """www/js/documents.js docMatch: every word searched for is in the document's title, tags, From or note, or in its
+    text, in any order, some here and some there"""
+
+    def rows(self, q, text):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        return page_js(f"""docMatch([{{doc: "A", words: "insurance letter bill", e: {{title: "Insurance letter", ts: 1}}, tags: [], ids: [1]}}],
+          {{...docState, q: {json.dumps(q)}}}, docTextHits({json.dumps({"snippets": {"A": "…we deny your claim…"}, "words": {"A": text}})})).map(r => r.snip)""", ["dates.js", "documents.js"], AGAIN_PAGE)
+
+    def test_words_apart(self):
+        self.assertEqual(self.rows("claim deny", ["claim", "deny"]), ["…we deny your claim…"])
+        self.assertEqual(self.rows("insurance denial", ["denial"]), ["…we deny your claim…"], "one in its title, one in its text")
+        self.assertEqual(self.rows("letter insurance", []), [None])
+        self.assertEqual(self.rows("insurance refund", []), [])
+        self.assertEqual(self.rows("claim refund", ["claim"]), [])
+        self.assertEqual(self.rows("L\u00e9tter insura\u0301nce", []), [None], "accents, however they're typed, or none")
+        self.assertEqual(self.rows("d\u00e9nial", ["denial"]), ["…we deny your claim…"], "as the server answers its words")
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class FoundAgain(unittest.TestCase):
+    """www/js/util-app.js docsFound, with core.js's and palette.js's copies: a search of the documents' text is asked again
+    once the records changed, a text was read, or, while one is still being read, a few seconds later"""
+
+    def test_asked_again(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        src = lambda f: open(os.path.join(ROOT, "www", "js", f), encoding="utf-8").read()   # noqa: E731, SIM115
+        util = re.search(r"^const DOCS_FOUND = .*?^}$(?:\n^function docsFoundAgain.*?$)?", src("util-app.js"), re.M | re.S).group(0)
+        core = re.search(r"^const DOC_HITS = .*?^}$", src("core.js"), re.M | re.S).group(0)
+        pal = re.search(r"^  const TEXT = .*?^  }$", src("palette.js"), re.M | re.S).group(0)
+        docs = re.search(r"^storeOn\(\[\"events\"\].*?$", src("documents.js"), re.M).group(0)
+        got = page_js("""(async () => {
+          const settle = async () => { for (let i = 0; i < 50; i++) await null; }, look = async () => { docHits("denial"); textHits("denial"); await settle(); return [ASKED, [...docHits("denial")], [...textHits("denial")]]; };
+          const out = [await look(), await look()];
+          ANSWER = {events: [4], reading: true}; CHANGED(); out.push(await look(), await look()); TIMERS.splice(0).forEach(f => f()); ANSWER = {events: [4, 5]}; out.push(await look()); return [out, TIMERS.length]; })()""", [],
+                      """var PROFILE = {id: 1}, ASKED = 0, ANSWER = {events: []}, TIMERS = [], state = {q: ""}, renderAll = () => {}, docList = null, docNext = null, CHANGED = null, storeOn = (p, f) => { CHANGED = f; },
+                      setTimeout = f => TIMERS.push(f), pid = () => 1, dlg = {}, input = {value: ""}, api = async () => { ASKED++; const j = ANSWER; return {ok: true, json: async () => j}; };\n""" + "\n".join((util, core, pal, docs)))
+        self.assertEqual(got, [[[1, [], []], [1, [], []], [2, [4], [4]], [2, [4], [4]], [3, [4, 5], [4, 5]]], 0])
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class DetailsForm(unittest.TestCase):
+    """www/js/doc-details.js: what a document's Details form sends, and what it says when it's refused"""
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import NODES, page_js
+        return page_js("(async () => {" + DETAILS + body + "})()", ["doc-details.js"], NODES + DETAILS_PAGE)
+
+    def test_a_tag_typed_but_not_added_is_added_by_save(self):
+        got = self.page("""ANSWERS = [[201, {tag: {id: 7, name: "School", colour: 1}}]]; await press("+ Tag"); f("#docNewTag").value = "School"; await press("Save"); return SENT;""")
+        self.assertEqual(got, [["doc-tags", {"name": "School", "colour": 1}], ["details", {"add_tags": [7]}]])
+        got = self.page("""ANSWERS = [[409, {detail: "There's a tag of that name already."}]]; await press("+ Tag"); f("#docNewTag").value = "Clinic"; f("#docNote").value = "New";
+          await press("Save"); return [SENT.length, SAID, f("#docNewTag").value, AFTER];""")
+        self.assertEqual(got, [1, "There's a tag of that name already.", "Clinic", 0], "refused: nothing saved, said, the words still there")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
@@ -336,6 +444,9 @@ class Listing(unittest.TestCase):
         self.assertLessEqual(len(ocr.snippet("x" * 10_000 + " zinnwaldite", "zinnwaldite")), 122)
         self.assertTrue(ocr.snippet("x" * 10_000 + " zinnwaldite", "zinnwaldite").endswith("zinnwaldite"))
         self.assertEqual(ocr.snippet("zinnwaldite and more", "zinn"), "zinnwaldite and more")
+        for q in ("resume", "R\u00e9sum\u00e9", "re\u0301sume\u0301"):   # accents, however they're stored, or none: shown as they're written
+            self.assertEqual(ocr.snippet("b " * 200 + "Re\u0301sume\u0301 clinique", q), "…" + ("b " * 200 + "R\u00e9sum\u00e9 clinique")[-120:])
+            self.assertIn(ocr._flat(q), ocr._flat("Un RE\u0301SUME\u0301 clinique"))
         long_q = "y" * 150
         self.assertTrue(ocr.snippet("a " * 100 + long_q, long_q).startswith("…" + "y" * 120))
 
@@ -350,6 +461,23 @@ class Listing(unittest.TestCase):
         self.assertIn(WORD, got["snippets"][self.docs["scan.png"]].lower())
         self.assertEqual(self.opened(), before, "a search, and its snippets, open no document")
         self.assertEqual(self.c["lee"].post(url, json={"q": WORD, "snippets": True}, headers=H).status_code, 404)
+        # one still to be read: the page asks again later
+        dbx = dbm.connect()
+        try:
+            state = lambda st: dbx.execute("UPDATE document_text SET state=?, tries=1 WHERE doc_id=?", (st, self.docs["scan.png"]))   # noqa: E731
+            state("reading")
+            try:
+                with mock.patch.object(ocr, "available", return_value=True):   # weakened: that text recognition is installed; nothing is read here
+                    self.assertEqual(self.c["kim"].post(url, json={"q": WORD}, headers=H).json(), {"events": [], "reading": True})
+            finally:
+                state("found")
+        finally:
+            dbx.close()
+        # the words anywhere in it, in any order; one it hasn't is left to the title, tags, From and notes (the page's)
+        got = self.c["kim"].post(url, json={"q": f"nowhereword {WORD}", "snippets": True}, headers=H).json()
+        self.assertEqual((got["events"], got["words"]), ([], {self.docs["scan.png"]: [WORD]}))
+        self.assertIn(WORD, got["snippets"][self.docs["scan.png"]].lower())
+        self.assertEqual(self.c["kim"].post(url, json={"q": "nowhereword elsewhere", "snippets": True}, headers=H).json(), {"events": [], "snippets": {}, "words": {}})
         hid = self.edit(event=self.ids["Discharge instructions"], action="hide")
         try:   # a hidden record's document gives no snippet
             self.assertEqual(self.c["kim"].post(url, json={"q": WORD, "snippets": True}, headers=H).json()["snippets"], {})

@@ -191,9 +191,11 @@ function fuForm(f, e = null, o = null) {
     row("When", when), onBox, inBox, ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: f ? "Save" : "Add follow-up"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : o ? o.back() : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+  const refused = fieldBad(msg);   // (util-app.js: said under the field, which is marked)
   form.onsubmit = async ev => {
     ev.preventDefault();
-    const bad = (t, x) => { sayIn(msg, t, true); x.focus(); };
+    refused.clear();
+    const bad = refused.at;
     if (!text.value.trim()) return bad("Say what the follow-up is.", text);
     const out = {text: text.value.trim(), about, ...shows(), done: f ? f.done : false};
     if (when.value === "on") { if (!due.value) return bad("Give the date.", due); out.due = due.value; }

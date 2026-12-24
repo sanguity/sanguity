@@ -25,6 +25,7 @@ function docTagChip(tag) {
   return el("span", {class: "tag-chip", "data-c": String(c), text: tag?.name || ""});
 }
 const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Chart activity",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
+const KIND_WORDS = {immunization: "immunizations vaccines vaccinations shots"};   // what else a kind is searched by, on the Timeline and in the palette
 /* the app's neutral inks for a mark JS colours: the system's text in forced colours (--fc-ink, app.css), where SVG
    keeps the app's, under 3:1 on the system's background with the app's theme opposite (#1053). Not --ink2 itself:
    the heatmap's marks keep the app's ink on cells in its colours. OTHER is the data's neutral grey (--other, #1265):
@@ -82,6 +83,24 @@ const KIND_SHAPE = {labitem: "circle", procedure: "plus", imaging: "square",
 /* an id part unique on the page, for a form's labels and controls (a count, not a secret: nothing to guess) */
 let UID_N = 0;
 const uidNext = () => (++UID_N).toString(36) + "u";
+/* a drawer form's refusal at the field it's about: the form's one message line, msg, put under the field, which is
+   marked and described by it, both in sight (util.js fieldSaid), and said; at the form's foot it was out of sight on a
+   long form. at(words, field, place: what they go after, if not the field); clear() puts the line back at its place, empty, as each send starts and once the field is
+   typed in, so what's said next ("Saving…", the server's words) is by the button again */
+function fieldBad(msg) {
+  let home = null, heard = false;   // (a button pressed may have words of its own for the line: back at its place first)
+  const clear = () => { if (home) { fieldSaid(msg, "", null, home); msg.classList.remove("bad"); home = null; } };
+  const at = (words, field, place) => {
+    clear();
+    if (!heard) { heard = true; msg.closest("form")?.addEventListener("click", ev => { if (ev.target.closest("button")) clear(); }, true); }
+    home = msg.previousElementSibling;
+    msg.id ||= "said-" + uidNext();
+    fieldSaid(msg, words, field, home, place);
+    sayIn(msg, words, true);
+    field.addEventListener("input", clear, {once: true});
+  };
+  return {at, clear};
+}
 
 function shapeMark(shape, x, y, r, attrs = {}) {
   const poly = pts => "M" + pts.map(([dx, dy]) => `${(x + dx).toFixed(2)},${(y + dy).toFixed(2)}`).join("L") + "Z";
@@ -363,17 +382,22 @@ function sgDemo() { try { return localStorage.getItem("sg-demo") === "1"; } catc
 function sgDemoSet(on) { try { on ? localStorage.setItem("sg-demo", "1") : localStorage.removeItem("sg-demo"); } catch { /* storage blocked */ } }
 /* (#1129) the records of profile pid whose documents' text (a scan's, read by text recognition, or a PDF's own) has
    q, all of it, as the Timeline's search finds an event's words: a promise of a Set of their ids, from the server, asked
-   in a request's body so what's searched is in no address. The last 30 kept; one that couldn't be asked, not kept */
+   in a request's body so what's searched is in no address. The last 30 kept; one that couldn't be asked, not kept.
+   Asked again (docsFoundAgain, which every copy of an answer is kept under: DOCS_GEN) once the records change or a text
+   is read (documents.js), and a few seconds after an answer given while a text was still being read.
+   words (documents.js docTextHits): what it makes of the answer to a search for each word on its own instead */
 const DOCS_FOUND = new Map();
-function docsFound(pid, q) {
-  const k = pid + " " + q;
+let DOCS_GEN = 0;
+function docsFound(pid, q, words = null) {
+  const k = (words ? "w" : "") + pid + " " + q, made = words || (j => new Set(j.events || []));
   if (!DOCS_FOUND.has(k)) {
-    DOCS_FOUND.set(k, api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify({q}), reads: true})
-      .then(r => r.ok ? r.json() : Promise.reject()).then(j => new Set(j.events || []), () => { DOCS_FOUND.delete(k); return new Set(); }));
+    DOCS_FOUND.set(k, api(`profiles/${pid}/documents/search`, {method: "POST", body: JSON.stringify(words ? {q, snippets: true} : {q}), reads: true})
+      .then(r => r.ok ? r.json() : Promise.reject()).then(j => { if (j.reading) setTimeout(docsFoundAgain, 5000); return made(j); }, () => { DOCS_FOUND.delete(k); return made({}); }));
     if (DOCS_FOUND.size > 30) DOCS_FOUND.delete(DOCS_FOUND.keys().next().value);
   }
   return DOCS_FOUND.get(k);
 }
+function docsFoundAgain() { DOCS_FOUND.clear(); DOCS_GEN++; }
 
 /* A whole-value setting (a list, a map) saved as the page made it from the value it read (read), which the server
    refuses (409) if the setting holds another by then: a change made in another tab or by someone else (#923). One save

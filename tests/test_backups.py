@@ -24,7 +24,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, backup, backup_jobs, crypto, db as dbm, main, manage, ocr, profiles as prof, twofactor, uploads   # noqa: E402
+from server import accounts, atrest, backup, backup_jobs, crypto, db as dbm, main, manage, notify, ocr, offsite_jobs, \
+    profiles as prof, sync, twofactor, updater, uploads   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -109,9 +110,12 @@ def other_key():
 class Backups(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # weakened: the text-recognition thread isn't started. A restore here points the running app at a folder of its own,
-        # where a turn of that thread made an empty database, taken for today's (a real restore refuses while the app runs)
-        with mock.patch.object(ocr, "start"):
+        # weakened: the app's threads these tests don't use aren't started. A restore here points the running app at a
+        # folder of its own, where a turn of theirs made an empty database, taken for today's (a real restore refuses
+        # while the app runs). The backups thread, which they do use, looks when it's woken, not each minute as well
+        with mock.patch.object(ocr, "start"), mock.patch.object(notify, "start"), mock.patch.object(offsite_jobs, "start"), \
+                mock.patch.object(sync, "start"), mock.patch.object(updater, "start"):
+            backup_jobs.TICK = 86400
             cls.ctx = client().__enter__()   # lifespan: database, key, and the backups thread
         db = dbm.connect()
         cls.uids = {n: accounts.create(db, n, password=pw, is_admin=n == "ada")[0] for n, pw in PW.items()}
@@ -1603,6 +1607,212 @@ class Backups(unittest.TestCase):
         self.assertEqual(backup.foreign_objects(con, len(dbm.SCHEMA)), [])
         con.execute("CREATE VIEW planted AS SELECT 1")
         self.assertEqual(backup.foreign_objects(con, len(dbm.SCHEMA)), ["view planted"])
+
+    def every_stored_file(self):
+        """A profile with each kind of row that names a stored file, made as the app makes them: a journal photo, an insurance
+        card's photo, an upload that's finished and one still being sent, and a phone's secret. Its id."""
+        from server import insurance, journal_photos, watch_keys
+        db = dbm.connect()
+        try:
+            who = db.execute("SELECT * FROM users WHERE id=?", (self.uids["robin"],)).fetchone()
+            pid = prof.create_profile(db, "Sam (fictional)", owner_id=who["id"])
+            journal_photos.add(db, pid, who["id"], tiny_png())
+            with dbm.transaction(db):
+                plan = insurance.add(db, pid, who, insurance.check({"name": "Fictional Health Plan"}))
+                insurance.set_photo(db, pid, plan, "front", tiny_png(), who)
+                watch_keys.rotate(db, pid, who["id"])
+            for last in (False, True):
+                up = uploads.create(db, pid, who["id"])
+                uploads.add_file(db, pid, up, "notes/visit.txt", io.BytesIO(b"A fictional visit note."))
+                if not last:
+                    uploads.finish(db, pid, up)
+        finally:
+            db.close()
+
+        def gone():
+            db = dbm.connect()
+            try:
+                prof.delete_profile(db, pid)
+            finally:
+                db.close()
+        self.addCleanup(gone)
+        return pid
+
+    @staticmethod
+    def other_index(con):
+        """An index of journal_photos left with other values than its table."""
+        con.execute("DROP INDEX journal_photos_profile")
+        con.execute("CREATE INDEX journal_photos_profile ON journal_photos(profile_id, file)")
+        row = con.execute("SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master WHERE name='journal_photos_profile'").fetchone()
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("DELETE FROM sqlite_master WHERE name='journal_photos_profile'")
+        con.commit()
+        con.execute("PRAGMA writable_schema=RESET")   # the table is changed while its index isn't known
+        con.execute("UPDATE journal_photos SET file='another/folder.img'")
+        con.execute("PRAGMA writable_schema=ON")
+        con.execute("INSERT INTO sqlite_master VALUES(?, ?, ?, ?, ?)", row)
+
+    def test_13d8_a_restore_checks_the_names_of_stored_files(self):
+        """Each row that names a stored file has a name the app gives one. A backup with every kind of them, as the app made
+        it, checks and restores; one where a name is another is refused, by Check too, and nothing is replaced."""
+        pid = self.every_stored_file()
+
+        def written(change):
+            """altered()'s change: change(con) made to the backup's database."""
+            def to(items):
+                p = os.path.join(TMP, "names-edit.db")
+                with open(p, "wb") as f:
+                    f.write(items["sanguity.db"])
+                con = sqlite3.connect(p)
+                change(con)
+                con.commit()
+                con.close()
+                with open(p, "rb") as f:
+                    items["sanguity.db"] = f.read()
+                os.remove(p)
+            return to
+
+        def sealed(table, column, where, change):   # a sealed JSON value of the backup's, changed
+            def to(con):
+                rowid, value = con.execute(f"SELECT rowid, {column} FROM {table} WHERE {where}").fetchone()
+                value = json.loads(crypto.dec(value))
+                change(value)
+                con.execute(f"UPDATE {table} SET {column}=? WHERE rowid=?", (crypto.enc(json.dumps(value)), rowid))
+            return to
+        name = "another/folder.img"
+        cases = {
+            "as it was made": (lambda con: None, None),
+            "photo": (lambda con: con.execute("UPDATE journal_photos SET file=? WHERE profile_id=?", (name, pid)), "a journal photo"),
+            "card": (lambda con: con.execute("UPDATE insurance_plans SET front=? WHERE profile_id=?", (name, pid)),
+                     "an insurance card's photo"),
+            "upload": (sealed("uploads", "manifest", f"profile_id={pid} AND state='ready'", lambda v: v[0].update(f=name)),
+                       "an uploaded file"),
+            "upload being sent": (lambda con: con.execute(
+                "UPDATE upload_files SET file=? WHERE upload_id IN (SELECT id FROM uploads WHERE profile_id=?)", (name, pid)),
+                "an uploaded file"),
+            "phone": (sealed("settings", "sealed", f"profile_id={pid} AND key='_watch.receiver'", lambda v: v.update(slot="abc")),
+                      "a phone's folder"),
+            "indexes that aren't its tables'": (self.other_index, "a journal photo")}
+        for n, (case, (change, said)) in enumerate(cases.items()):
+            with self.subTest(case):
+                path = self.altered(f"names-{n}.tar.gz", written(change), seal="again")
+                folder = os.path.join(TMP, f"names-data-{n}")
+                os.makedirs(folder)
+                self.addCleanup(shutil.rmtree, folder, True)
+                got = backup.check(path)
+                with self.new_machine(folder):
+                    if said is None:
+                        self.assertTrue(got["ok"], got["problems"])
+                        backup.restore(path)
+                        self.assertTrue(os.path.isfile(os.path.join(folder, "sanguity.db")))
+                        continue
+                    self.assertFalse(got["ok"])
+                    self.assertIn("is damaged" if change == self.other_index else f"({said})", " ".join(got["problems"]))
+                    with self.assertRaises(backup.BackupError) as e:
+                        backup.restore(path)
+                self.assertIn(f"({said})", str(e.exception))
+                self.assertIn("Nothing was replaced. Don't restore it; restore another backup.", str(e.exception))
+                self.assertEqual(os.listdir(folder), [], "nothing was put in the data folder")
+
+    def test_13d8b_which_names_are_a_stored_files(self):
+        """What misnamed takes: a name with no folder in it, none at all where a row may have none, and a value this
+        install's key doesn't open (nothing can follow it). At every version of the database a backup may have."""
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        for sql in dbm.SCHEMA:
+            con.executescript(sql)
+            self.assertEqual(backup.misnamed(con), [])
+        con.execute("PRAGMA foreign_keys=OFF")
+        con.execute("INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES(1, 'x', 'png', 1, 1)")
+        for name, ok in (("0f" * 16 + ".img", True), ("0f" * 16, True), ("a" * 255, True), ("a" * 256, False), ("", False), (".", False),
+                         ("..", False), (".hidden", False), ("a/b", False), ("/a", False), ("a\\b", False), ("a\n", False), ("a\0b", False),
+                         ("\u00e9.img", False), (b"a.img", False)):
+            con.execute("UPDATE journal_photos SET file=?", (name,))
+            self.assertEqual(backup.misnamed(con), [] if ok else ["a journal photo"], name)
+        con.execute("DELETE FROM journal_photos")
+        con.execute("INSERT INTO insurance_plans(profile_id, body, created_name, created) VALUES(1, 'x', 'robin', 1)")
+        self.assertEqual(backup.misnamed(con), [], "a card with no photo")
+        con.execute("INSERT INTO uploads(profile_id, created, state) VALUES(1, 1, 'discarded')")
+        self.assertEqual(backup.misnamed(con), [], "an upload that was discarded")
+        other = json.dumps([{"f": "a/b", "p": "x.txt", "n": 1}])
+        with other_key():
+            con.execute("UPDATE uploads SET manifest=?", (crypto.enc(other),))
+        self.assertEqual(backup.misnamed(con), [], "sealed with a key this install hasn't")
+        for state in ("ready", "receiving", "discarded"):   # (a state can change)
+            con.execute("UPDATE uploads SET state=?, manifest=?", (state, crypto.enc(other)))
+            self.assertEqual(backup.misnamed(con), ["an uploaded file"], state)
+        con.execute("UPDATE uploads SET manifest=?", (crypto.enc("[" * 200_000),))
+        self.assertEqual(backup.misnamed(con), ["an uploaded file"], "nested far deeper than the app writes one")
+        con.execute("DELETE FROM uploads")
+        for slot, ok in (("", True), ("7", True), ("abc", False), ("7/8", False), (7, False), (None, False)):
+            con.execute("DELETE FROM settings")
+            con.execute("INSERT INTO settings(key, profile_id, sealed, changed) VALUES('_watch.receiver', 1, ?, 1)",
+                        (crypto.enc(json.dumps({"secret": "x", "slot": slot})),))
+            self.assertEqual(backup.misnamed(con), [] if ok else ["a phone's folder"], slot)
+        con.execute("DELETE FROM settings")
+        con.execute("INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES(1, CAST(x'ff61' AS TEXT), 'png', 1, 1)")
+        self.assertEqual(backup.misnamed(con), ["a journal photo"], "text that isn't UTF-8")
+
+    def test_13d8c_a_database_whose_indexes_cant_be_made_again(self):
+        """A restore makes the indexes again before it asks; where the tables hold what an index can't, it says the backup's
+        damaged, and a disk with no room is still said as that."""
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        for sql in dbm.SCHEMA:
+            con.executescript(sql)
+        for code, kind in ((sqlite3.SQLITE_CONSTRAINT_UNIQUE, sqlite3.IntegrityError), (sqlite3.SQLITE_CORRUPT, sqlite3.DatabaseError),
+                           (sqlite3.SQLITE_FULL, sqlite3.OperationalError)):
+            e = kind("fictional")
+            e.sqlite_errorcode = code
+            with mock.patch.object(backup, "misnamed", side_effect=e):   # weakened: SQLite's own answer, which takes a damaged file to get
+                with self.assertRaises(kind if code == sqlite3.SQLITE_FULL else backup.BackupError) as got:
+                    backup._refuse_misnamed(con)
+            if code != sqlite3.SQLITE_FULL:
+                self.assertIn("is damaged. Nothing was replaced", str(got.exception))
+
+    def test_13d8d_a_column_that_fills_itself_in_another_way(self):
+        """A column with a default, or a computed one, where the schema gives it none, or another default, isn't the schema's;
+        at every version of the database, its own are."""
+        def made(was="", now=""):
+            con = sqlite3.connect(":memory:")
+            self.addCleanup(con.close)
+            for sql in dbm.SCHEMA:
+                con.executescript(sql.replace(was, now) if was else sql)
+                yield con
+        for n, con in enumerate(made(), 1):
+            self.assertEqual(backup.foreign_objects(con, n), [])
+        for was, now, column in (
+                ("front TEXT,", "front TEXT DEFAULT 'x',", "insurance_plans.front"),
+                ("front TEXT,", "front TEXT AS (created_name),", "insurance_plans.front"),
+                ("front TEXT,", "front TEXT AS (created_name) STORED,", "insurance_plans.front"),
+                ("settings_seeded INTEGER NOT NULL DEFAULT 0", "settings_seeded INTEGER NOT NULL DEFAULT 1", "profiles.settings_seeded")):
+            *_, con = made(was, now)
+            self.assertIn(f"column {column}", backup.foreign_objects(con, len(dbm.SCHEMA)), now)
+
+    def test_13d8e_a_backup_with_a_damaged_index_still_restores(self):
+        """A backup of a database with a damaged index of its records isn't good, says Check; a restore still takes it, as it
+        may be the only one there is."""
+        def damage(items):
+            p = os.path.join(TMP, "index-edit.db")
+            with open(p, "wb") as f:
+                f.write(items["sanguity.db"])
+            con = sqlite3.connect(p)
+            page = con.execute("SELECT rootpage FROM sqlite_master WHERE name='events_key'").fetchone()[0]
+            size = con.execute("PRAGMA page_size").fetchone()[0]
+            con.close()
+            os.remove(p)
+            db = items["sanguity.db"]
+            items["sanguity.db"] = db[:(page - 1) * size] + bytes(size) + db[page * size:]
+        path = self.altered("damaged-index.tar.gz", damage, seal="again")
+        self.assertFalse(backup.check(path)["ok"])
+        folder = os.path.join(TMP, "damaged-index-data")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        with self.new_machine(folder):
+            backup.restore(path)
+            con = sqlite3.connect(config.DB_PATH)
+            self.addCleanup(con.close)
+            self.assertGreater(con.execute("SELECT COUNT(*) FROM events NOT INDEXED").fetchone()[0], 0)
 
     def test_13d6_only_the_server_files_a_backup_writes_are_put_back(self):
         """Disaster recovery puts back server-settings.json and the certificate and key it names: not another file under

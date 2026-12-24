@@ -859,6 +859,48 @@ class DetailsRoute(unittest.TestCase):
         self.assertNotIn("note", doc)
         self.assertEqual(doc["tags"], [self.tag])
 
+    def test_a_field_changed_since_is_refused_with_both_kept(self):
+        """A save says what each field it changes held ("was"): one someone else changed since is refused (409), nothing
+        saved, with what it holds now; sent again with that, it's saved. A field nobody else changed is saved at once."""
+        self.assertEqual(self.put("robin", self.url, {"note": "Ask Dr Lee about page 2", "was": {"note": None}}).status_code, 200)
+        r = self.put("eddie", self.url, {"note": "Copy sent to school", "from": "Clinic", "was": {"note": None, "from": None}})
+        self.assertEqual((r.status_code, r.json()["now"]), (409, {"note": "Ask Dr Lee about page 2"}))
+        doc = self.served_id(self.event_id)["doc"]
+        self.assertEqual((doc["note"], doc.get("from")), ("Ask Dr Lee about page 2", None), "nothing of a refused save is kept")
+        self.assertEqual(self.put("eddie", self.url, {"kept": "Safe", "was": {"kept": None}}).status_code, 200)
+        r = self.put("eddie", self.url, {"note": "Copy sent to school", "was": {"note": "Ask Dr Lee about page 2"}})
+        self.assertEqual((r.status_code, self.served_id(self.event_id)["doc"]["note"]), (200, "Copy sent to school"))
+        # a Title and Date, compared as shown; what both changed to the same is no conflict
+        try:
+            self.assertEqual(self.put("robin", self.url, {"title": "Clinic letter, May", "date": "2026-10-15", "was": {"title": "Clinic letter", "date": DAY}}).status_code, 200)
+            r = self.put("eddie", self.url, {"title": "Letter", "date": "2026-10-15", "was": {"title": "Clinic letter", "date": DAY}})
+            self.assertEqual((r.status_code, r.json()["now"]), (409, {"title": "Clinic letter, May"}))
+        finally:
+            with dbm.transaction(db):
+                db.execute("DELETE FROM edits WHERE profile_id=?", (self.pid,))
+                records._bump(db, self.pid)
+        # the Kind worked out for it, until someone picks one
+        self.assertEqual(self.put("robin", self.url, {"kind": "report", "was": {"kind": "letter"}}).status_code, 200)
+        r = self.put("eddie", self.url, {"kind": "other", "was": {"kind": "letter"}})
+        self.assertEqual((r.status_code, r.json()["now"]), (409, {"kind": "report"}))
+        self.assertEqual(self.put("eddie", self.url, {"note": "x", "was": {"note": 5}}).status_code, 422)
+
+    def test_a_title_with_a_space_at_its_end_is_no_change(self):
+        """A title imported with a space at its end, which the page sends without it, isn't someone else's change"""
+        pid = prof.create_profile(db, "Kim (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "spaced"), [{"id": 1, "t": DAY + "T09:00:00", "k": "letter", "title": " Discharge letter ", "key": "fhir:DocumentReference/spaced"}],
+                                             {"a.pdf": b"%PDF-1.4 spaced"}))
+        url = f"/api/profiles/{pid}/documents/{documents.listing(db, pid)['docs'][0]['doc']}/details"
+        for was in ("Other", "Discharge letter", " Discharge letter "):
+            r = self.put("robin", url, {"title": "Discharge", "was": {"title": was}})
+            if was == "Other":
+                self.assertEqual((r.status_code, r.json()["now"]), (409, {"title": "Discharge letter"}))
+                continue
+            self.assertEqual(r.status_code, 200, r.text)
+            with dbm.transaction(db):
+                db.execute("DELETE FROM edits WHERE profile_id=?", (pid,))
+                records._bump(db, pid)
+
     def test_title_and_date_are_corrections(self):
         r = self.put("robin", self.url, {"title": "Letter from Dr. Lin", "date": "2026-10-26"})
         self.assertEqual(r.status_code, 200, r.text)
@@ -944,6 +986,63 @@ class DetailsRoute(unittest.TestCase):
         letter_ = next(e for e in self.events(pid) if e.get("title") == "Visit letter")
         self.assertLess(visit["id"], letter_["id"])
         return pid, visit, letter_
+
+    def test_hiding_or_merging_a_record_keeps_the_catalogue(self):
+        """A document two records hold keeps its catalogue, its key mark and its links while its first record is hidden, or
+        merged into the other: what's said of it meanwhile is in the same one row, there still once it's undone."""
+        for action in ("hide", "merge"):
+            with self.subTest(action=action):
+                pid, visit, letter_ = self.shared_file(f"kept-{action}")
+                doc = documents.listing(db, pid)["docs"][0]["doc"]
+                url = f"/api/profiles/{pid}/documents/{doc}"
+                self.assertEqual(self.put("robin", f"{url}/details", {"kind": "key", "keyKind": "advance_directive", "note": "First", "kept": "Blue folder"}).status_code, 200)
+                self.c["robin"].post(f"/api/profiles/{pid}/followups", json={"text": "Ask about it"}, headers=H)
+                fid = db.execute("SELECT id FROM followups WHERE profile_id=?", (pid,)).fetchone()["id"]
+                self.assertEqual(self.c["robin"].post(f"{url}/links", json={"rec": {"type": "followup", "id": fid}}, headers=H).status_code, 201)
+                with dbm.transaction(db):
+                    eid, _ = edits.add(db, pid, ROBIN["id"], action, visit["id"] if action == "hide" else letter_["id"],
+                                       **({} if action == "hide" else {"other_id": visit["id"]}))
+                shown = lambda: next(e for e in self.events(pid) if e["id"] == letter_["id"])   # noqa: E731
+                linked = lambda: any(x["type"] == "followup" for x in documents.listing(db, pid)["docs"][0]["links"])   # noqa: E731
+                self.assertNotIn(visit["id"], [e["id"] for e in self.events(pid)])
+                self.assertEqual((shown()["doc"]["note"], shown()["keyDoc"]), ("First", {"kind": "advance_directive", "kept": "Blue folder"}))
+                self.assertTrue(linked())
+                self.assertEqual(self.put("robin", f"{url}/details", {"note": "Meanwhile"}).status_code, 200)
+                self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/documents/bulk", json={"docs": [doc], "from": "Dr. Lin"}, headers=H).status_code, 200)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_catalog WHERE profile_id=?", (pid,)).fetchone()[0], 1)
+                with dbm.transaction(db):
+                    edits.remove(db, pid, eid)
+                self.assertEqual({k: shown()["doc"][k] for k in ("kind", "note", "from")}, {"kind": "key", "note": "Meanwhile", "from": "Dr. Lin"})
+                self.assertTrue(linked())
+
+    def test_described_under_the_record_shown_while_the_first_was_hidden(self):
+        """Details, a key mark or a link an earlier version kept under the record still shown, its document's first record
+        hidden: they still show, and what's said of the document next is in that same row"""
+        for what in ("row", "link"):
+            with self.subTest(what):
+                pid, visit, letter_ = self.shared_file(f"under-{what}")
+                doc = documents.listing(db, pid)["docs"][0]["doc"]
+                url = f"/api/profiles/{pid}/documents/{doc}"
+                if what == "row":
+                    with dbm.transaction(db):
+                        doccat.put(db, pid, edits.key_of(letter_), {"kind": "key", "keyKind": "advance_directive", "kept": "Blue folder", "note": "Signed copy", "filed": True}, None)
+                else:
+                    self.c["robin"].post(f"/api/profiles/{pid}/followups", json={"text": "Ask about it"}, headers=H)
+                    fid = db.execute("SELECT id FROM followups WHERE profile_id=?", (pid,)).fetchone()["id"]
+                    self.assertEqual(self.c["robin"].post(f"{url}/links", json={"rec": {"type": "followup", "id": fid}}, headers=H).status_code, 201)
+                    with dbm.transaction(db):
+                        db.execute("UPDATE doc_links SET doc_hash=? WHERE profile_id=?", (doccat.key_hash(db, edits.key_of(letter_)), pid))
+                with dbm.transaction(db):
+                    edits.add(db, pid, ROBIN["id"], "hide", visit["id"])
+                    records._bump(db, pid)
+                shown = lambda: next(e for e in self.events(pid) if e["id"] == letter_["id"])   # noqa: E731
+                if what == "link":
+                    self.assertTrue(any(x["type"] == "followup" for x in documents.listing(db, pid)["docs"][0]["links"]))
+                    continue
+                self.assertEqual((shown()["doc"]["note"], shown().get("keyDoc")), ("Signed copy", {"kind": "advance_directive", "kept": "Blue folder"}))
+                self.assertEqual(self.put("robin", f"{url}/details", {"note": "Meanwhile"}).status_code, 200)
+                self.assertEqual((shown()["doc"]["note"], shown()["doc"]["kind"]), ("Meanwhile", "key"))
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_catalog WHERE profile_id=?", (pid,)).fetchone()[0], 1)
 
     def test_a_key_mark_is_the_documents(self):   # (final review, Important 1) the ⋯ mark and Details' Kind one row
         pid, visit, letter_ = self.shared_file("key-shared")

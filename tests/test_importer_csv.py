@@ -4,14 +4,16 @@ tests/fixtures/csv/ and a few written on the fly.
 
   python3 -m pytest tests/test_importer_csv.py
 """
-import os, shutil, sys, tempfile, unittest
+import json, os, re, shutil, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "csv")
-sys.path.insert(0, ROOT)
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
 from server.importers import csv_labs   # noqa: E402
+from server.importers.common import Check   # noqa: E402
+from pagejs import page_js   # noqa: E402
 
 
 def fixture(*names):
@@ -271,6 +273,19 @@ class Values(unittest.TestCase):
         self.assertIn("no value: us_comma.csv line 12", w)
         self.assertIn("'yesterday'", " ".join(self.tab["warnings"]))
 
+    def test_the_review_shows_what_was_skipped(self):
+        """import-jobs.js opens the import's notes where one says something wasn't kept, not where they only say how it was read."""
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            page = f.read()
+        rx = re.search(r"const SAYS_LEFT_OUT = (/.+/i);", page).group(1)
+        self.assertRegex(page, r"open: [^,]*j\.warnings\.some\(w => SAYS_LEFT_OUT\.test\(w\)\)")
+        skipped = [w for w in self.us["warnings"] if w.startswith("Skipped")]
+        self.assertEqual(len(skipped), 3)
+        shown = skipped + ["a.xml: left out Aspirin: it has no start date.", "l.csv: 2 lines above the column names weren't read (lines 2, 3).",
+                           "l.csv: 1 line above the column names wasn't read (line 1).", "x.ndjson: skipped 2 lines that weren't valid JSON."]
+        folded = ["1 value isn't a number, so it was kept as a text result, not charted: l.csv line 2 ('Negative')."]
+        self.assertEqual(page_js(f"{json.dumps(shown + folded)}.map(w => {rx}.test(w))", []), [True] * len(shown) + [False] * len(folded))
+
 
 class Dates(Written):
     def test_iso_forms(self):
@@ -329,6 +344,46 @@ class Layouts(Written):
         p = series(csv_labs.parse(f)["data"], "Potassium, Blood")["pts"][0]
         self.assertEqual(p[1:5], [3.2, 3.5, 5.1, "L"])
 
+    def test_a_comma_is_read_as_the_file_shows(self):
+        """"1,250" was 1.25 in every file with tabs or semicolons. Its other numbers now say whether a comma is decimal;
+        where they don't, or say both, it's kept as text and said."""
+        head = "Date\tTest\tValue\tUnits\tReference Range\n2025-01-01\tVitamin B12\t1,250\tpg/mL\t{}\n"
+        ask = ('n.tsv: the file\'s other numbers don\'t settle whether the comma in a number like "1,250" groups thousands or is a decimal '
+               "comma, so they weren't read. A value like that is kept as text, not charted.")
+        for rng, other, x, hi in (("200 - 1,100", "Hemoglobin\t14.2\tg/dL\t", 1250, 1100),   # a value with a decimal point
+                                  ("200 - 1,100", "Potassium\t4\tmmol/L\t3.5 - 5.1", 1250, 1100),   # a range
+                                  ("200 - 1,100", "Ferritin\t1,234.5\tng/mL\t", 1250, 1100),
+                                  ("0,2 - 1,1", "Potassium\t4\tmmol/L\t", 1.25, 1.1),
+                                  ("", "Ferritin\t1.234,5\tng/mL\t", 1.25, None), ("", "CRP\t<0,500\tmg/L\t", 1.25, None),
+                                  ("", "Sodium\t140\tmmol/L\t", None, None),   # nothing says
+                                  ("", "TSH\t2.345\tmU/L\t", None, None),   # (as unsure as the comma)
+                                  ("", "Hemoglobin\t14.2\tg/dL\t13,5 - 17,5", None, None)):   # both
+            f = self.write("n.tsv", head.format(rng) + f"2025-01-01\t{other}\n")
+            out = csv_labs.parse(f)
+            b12 = next(s for s in out["data"]["labs"] if "B12" in s["name"])
+            if x is None:
+                self.assertEqual((b12["pts"], [t[1] for t in b12["txt"]]), ([], ["1,250"]), other)
+                self.assertEqual(out["warnings"], [ask, "1 value couldn't be read as a number, so it was kept as text, not charted: "
+                                                        "n.tsv line 2 ('1,250')."], other)
+                self.assertIsInstance(out["warnings"][0], Check)   # open on the review
+            else:
+                self.assertEqual((b12["pts"][0][1], b12["pts"][0][3], out["warnings"]), (x, hi, []), (rng, other))
+        f = self.write("s.csv", "Date;Test;Value;Low;High\n2025-01-01;Platelets;1,250;150;400\n2025-01-01;Potassium;4;3.5;5.1\n")
+        self.assertEqual(csv_labs.parse(f)["data"]["labs"][0]["pts"][0][1:5], [1250, 150, 400, "H"])   # its limits' own columns
+
+    def test_a_comment_doesnt_say_what_a_comma_is(self):
+        """A value's cell that starts with a number but is a comment ("12.03. nicht auswertbar") isn't one of the numbers that show
+        the file's decimal mark."""
+        head = "Date;Test;Value;Unit;Range\n2025-02-01;TSH;2,345;mU/l;\n"
+        for more in ("2025-02-01;Kalium;4,1;mmol/l;\n2025-02-01;Befund;12.03. nicht auswertbar;;\n", "2025-02-01;Kalium;4,1 mmol/l;;\n2025-02-01;Befund;1.5 of 3;;\n",
+                     "2025-02-01;Kalium;4,1 H;mmol/l;\n2025-02-01;Befund;2.5 siehe Text;mg/l;\n"):
+            out = csv_labs.parse(self.write("n.csv", head + more))
+            tsh = next(s for s in out["data"]["labs"] if "TSH" in s["name"])
+            self.assertEqual([p[1] for p in tsh["pts"]], [2.345], more)
+            self.assertFalse([w for w in out["warnings"] if "comma" in w], more)
+        out = csv_labs.parse(self.write("n.csv", head + "2025-02-01;Befund;4,1 siehe Text;;\n"))   # a comment's alone settles nothing
+        self.assertEqual([s["pts"] for s in out["data"]["labs"] if "TSH" in s["name"]], [[]])
+
     def test_no_thousands_after_a_leading_zero(self):
         """#859: "0,500" was 500 in a comma-delimited file that writes decimal points (a leading 0 read as a thousands
         group). Now, in each mode, values, ranges and Low and High columns alike: where the file's commas group thousands
@@ -361,6 +416,167 @@ class Layouts(Written):
             self.assertEqual((got, txt), (([0.5, 0.05, 1.25, 12.5], [0.5, 0.05, 1.25, 12.5] * 2), []), name)
             self.assertFalse([w for w in warnings if "couldn't be read" in w], name)
         self.assertEqual([csv_labs.number(n) for n in nums], [None, 0.05, 1250, 12500], "Type them in's other records' numbers")
+
+    def test_a_value_not_fully_understood_is_kept_as_text(self):
+        """A number with more after it than its unit or a flag ("1l.9", "9 or 90") was cut to its first number, charted
+        and flagged by the range. Typed rows are read with read_row too."""
+        def read(value, unit=""):
+            row = {"test": "Probe", "date": "2025-01-01", "value": value, "unit": unit, "range": "3 - 500"}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"], r["flag"]
+        for value, unit in (("1l.9", "g/dL"), ("1O.2", "mmol/L"), ("9 or 90", "mg/dL"), ("0.9 to 1.1", "mg/dL"), ("4 repeat 14", "mmol/L"),
+                            ("13.8 see note 2", "g/dL"), ("1O", "g/dL"), ("1l", "L"), ("5.2 mmol/L", "mg/dL"), ("1.5 x10^3", "uL"),
+                            ("4.5x", "mmol/L"), ("1l.9", ""), ("1O.2 mmol/L", ""), ("1Og/dL", ""), ("1l g/dL", ""), ("1l/min", ""),
+                            ("9 or 90", ""), ("9 repeat/14", ""), ("4,5x", ""), ("1.5 x10^3", ""), ("2 fasting", "")):
+            self.assertEqual(read(value, unit), (None, unit, ""), (value, unit))
+        for value, unit, got in (("5.2 mg/dL", "", (5.2, "mg/dL", "")), ("5.2 mg/dl", "mg/dL", (5.2, "mg/dL", "")), ("180mg/dL", "", (180, "mg/dL", "")),
+                                 ("250 10^3/uL", "K/uL", (250, "K/uL", "")), ("250 x10E3/uL", "", (250, "x10E3/uL", "")),
+                                 ("6 10^9/L", "", (6, "10^9/L", "")), ("90 mL/min/1.73 m2", "", (90, "mL/min/1.73 m2", "")),
+                                 ("5.4 % of total Hgb", "", (5.4, "% of total Hgb", "")), ("12 mg/g creat", "", (12, "mg/g creat", "")),
+                                 ("4 /hpf", "", (4, "/hpf", "")), ("90 fL", "", (90, "fL", "")), ("15 mm/hr", "", (15, "mm/hr", "")),
+                                 ("30 mg/24 h", "", (30, "mg/24 h", "")), ("6 mIU/mL", "", (6, "mIU/mL", "")), ("2 L", "g/dL", (2, "g/dL", "L")),
+                                 ("600 mg/dL H", "mg/dL", (600, "mg/dL", "H")), ("5%", "", (5, "%", ""))):
+            self.assertEqual(read(value, unit), got, (value, unit))
+        f = self.write("n.csv", "Date,Test,Value,Unit,Range\n2025-01-01,Hemoglobin,1l.9,g/dL,13.5-17.5\n2025-01-02,Hemoglobin,14.2,g/dL,13.5-17.5\n")
+        out = csv_labs.parse(f)
+        s = out["data"]["labs"][0]
+        self.assertEqual(([p[1] for p in s["pts"]], [t[1] for t in s["txt"]]), ([14.2], ["1l.9"]))
+        self.assertEqual(out["warnings"], ["1 value isn't a number, so it was kept as a text result, not charted: n.csv line 2 ('1l.9')."])
+
+    def test_a_flag_word_after_the_number_is_its_flag(self):
+        def read(value, unit="mmol/L", rng="3.5 - 5.1", flag=""):
+            row = {"test": "Probe", "date": "2025-01-01", "value": value, "unit": unit, "range": rng, "flag": flag}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"], r["flag"]
+        for word, flag in (("A", "A"), ("AA", "A"), ("Abnormal", "A"), ("Critical", "A"), ("N", ""), ("Normal", ""), ("HI", "H"), ("LO", "L"), ("h", "H"),
+                           ("H*", "H"), ("(H)", "H"), ("Critical High", "H"), ("Panic low", "L"), ("H", "H"), ("low", "L")):
+            for value, unit in ((f"4.1 {word}", "mmol/L"), (f"4.1 mmol/L {word}", "mmol/L"), (f"4.1 mmol/L {word}", ""), (f"4.1 {word} mmol/L", "")):
+                self.assertEqual(read(value, unit), (4.1, "mmol/L", flag), (value, unit))
+        self.assertEqual(read("5.9 A"), (5.9, "mmol/L", "H"), "placed by the range")
+        self.assertEqual(read("4.1 A", flag="L")[2], "L", "the flag column first")
+        self.assertEqual(read("4.1 N", unit=""), (4.1, "", ""))
+        for value, unit, got in (("30 mg/24 h", "", (30, "mg/24 h", "H")), ("2 l", "", (2, "l", "L")), ("2 L", "L", (2, "L", "L")), ("5 h", "", (5, "h", ""))):
+            self.assertEqual(read(value, unit), got, "a unit, not a flag")
+        # a unit in letters the flag words drop, or spelled as one of them, is never a printed flag
+        for value, unit, got in (("25.3 万/μL", "", (None, "", "")), ("250 千/µL", "K/uL", (None, "K/uL", "")), ("120 г/L", "", (None, "", "")),
+                                 ("250 #/L", "", (None, "", "")), ("5 µL", "g/dL", (None, "g/dL", "")), ("40 HU", "", (40, "HU", "")),
+                                 ("5 LU", "", (5, "LU", "")), ("40 HU", "g/L", (None, "g/L", "")), ("40 HU H", "", (40, "HU", "H"))):
+            self.assertEqual(read(value, unit, "0 - 500"), got, value)
+        for word, flag in (("H", "H"), ("(L)", "L"), ("[H]", "H"), ("H*", "H"), ("*L", "L"), ("Critical high", "H"), ("Critical-High", "H"), ("mg/dL H", "H")):
+            self.assertEqual(read("40 " + word, "mg/dL", "0 - 500"), (40, "mg/dL", flag), word)
+        for value in ("9 or 90 A", "4.1 final", "13.8 see note 2", "4.1 yes", "4.1 no", "4.1 y", "1l.9 A", "4.1 A 5.2"):
+            self.assertIsNone(read(value)[0], value)
+
+    def test_the_rows_unit_spelled_two_ways_is_one(self):
+        def read(value, unit, test="Probe"):
+            row = {"test": test, "date": "2025-01-01", "value": value, "unit": unit}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"]
+        for a, b in (("K/uL", "K/mcL"), ("K/mcL", "10^9/L"), ("mcg/dL", "ug/dL"), ("sec", "seconds"), ("Million/uL", "M/uL"), ("Mill/mcL", "10*6/uL"),
+                     ("units/L", "U/L"), ("IU/L", "U/L"), ("mg/g creat", "mg/g"), ("Thousands/uL", "Tsd/µl"), ("%", "% of total Hgb"), ("Bil/L", "K/uL"),
+                     ("mg/24 hours", "mg/24h"), ("ng/mL", "ug/L"), ("mL/min/1.73 m2", "mL/min/1.73m2"), ("mU/L", "uIU/mL"), ("T/L", "10^12/L")):
+            self.assertEqual((read("5 " + a, b), read("5 " + b, a)), ((5, b), (5, a)), (a, b))
+        for a, b in (("mg/dL", "mg/L"), ("mg/dL", "mmol/L"), ("K/uL", "M/uL"), ("ug/dL", "mg/dL"), ("ng/mL FEU", "ng/mL DDU"), ("U/L", "U/mL"),
+                     ("mEq/L", "mmol/L"), ("%", "g/dL"), ("T/L", "K/uL"), ("g/L", "10^9/L"), ("ug/mg creat", "mg/mmol creat")):
+            self.assertEqual((read("5 " + a, b)[0], read("5 " + b, a)[0]), (None, None), (a, b))
+        self.assertEqual(read("4 mEq/L", "mmol/L", "Potassium"), (4, "mmol/L"))   # one unit for this test
+        for u in ("5 EU", "5 AU", "5 percent", "5 s/co ratio"):   # and with no unit of its own
+            self.assertEqual(read(u, "")[0], 5)
+
+    # units as a US, a UK and a German sheet write them in the value's own cell, and others labs print
+    UNITS = ("g/dL|mg/dL|K/uL|K/mcL|M/mcL|x10^3/mcL|x10E3/uL|x 10(3)/uL|10*3/uL|10*6/uL|x10*3/uL|Thousand/uL|Thousands/uL|Thousand/mcL|"
+             "Million/uL|Millions/uL|Mill/uL|cells/mcL|cells/uL|/mcL|/uL|10^3 cells/uL|%|fL|pg|mEq/L|U/L|IU/L|units/L|mcg/dL|ug/dL|ng/mL|pg/mL|"
+             "uIU/mL|mIU/L|mL/min/1.73m2|mL/min/1.73 m2|mL/min/1.73m^2|mL/min/1.73|mm/hr|mg/g creat|ug/mg creat|mcg/mg creat|% of total Hgb|"
+             "% A1c|ng/mL FEU|ug/mL FEU|/HPF|/100 WBC|WBC/hpf|mg/24 h|mg/24 hours|log10 IU/mL|log10 copies/mL|copies/mL|mOsm/kg|sec|seconds|ratio|"
+             "mg/dL calc|S/CO|10^9/L|x 10^9/L|10*9/L|10 9/L|10^12/L|g/L|mmol/L|umol/L|µmol/L|nmol/L|pmol/L|fmol/L|miu/L|mU/L|kU/L|ml/min/1.73m2|"
+             "mg/mmol|mg/mmol Cr|mmol/mol|mmol/mol Hb|ug/L|% HbA1c|% Hb|mm/h|mm/1h|Bil/L|Billion/L|Trillion/L|"
+             "Tsd/µl|Tsd./µl|Mio/µl|Mio./µl|Mrd/l|Gpt/l|Tpt/l|G/l|T/l|Giga/L|Tera/L|mg/dl|µg/l|ng/ml|µU/ml|mU/l|µkat/l|mval/l|mg/g Krea|l/l|"
+             "UI/L|mUI/L|µUI/mL|kIU/L|kUA/L|gm|mg|nmol/min/mL|U/g Hb|lakhs/cumm").split("|")
+    NOT_UNITS = ("or 90|- 5|to 7|(repeat)|, 4.2|x10^3|x 10(3)|10*6|casts|repeat|nicht auswertbar|see note 2|of 3|fasting|O.2 mmol/L|l g/dL|O/L|"
+                 "14 mg/dL|/80 mmHg|/10|n/a|H/L|repeat/14|or 90 mg/dL|- 5/hpf|mg/dL 10 mg/dL|mg/dL see note|mg/dL (repeat)|g/dL or 14|h after a meal/drink").split("|")
+
+    def test_a_unit_in_the_values_cell_is_known_by_its_shape(self):
+        """Where the row has no unit, what follows the number is one by its shape, not only by a list; never a letter used as a
+        digit, a second value, the number's own power of ten or a comment."""
+        def read(value):
+            row = {"test": "Probe", "date": "2025-01-01", "value": value, "range": "3 - 500"}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["x"], r["unit"], r["flag"]
+        for u in self.UNITS:
+            self.assertEqual(read("5.2 " + u), (5.2, u, ""), u)
+        self.assertEqual(csv_labs.read_row(lambda f: {"test": "Urobilinogen", "date": "2025-01-01", "value": "0.2 E.U./dL", "range": "0.2 - 1.0"}
+                                           .get(f, ""))[0]["x"], 0.2)
+        self.assertEqual(csv_labs.read_row(lambda f: {"test": "Urobilinogen", "date": "2025-01-01", "value": "0.2 E.U./dL", "unit": "EU/dL"}
+                                           .get(f, ""))[0]["x"], 0.2)
+        for u in self.NOT_UNITS:
+            self.assertEqual(read("9 " + u), (None, "", ""), u)
+        for v in ("1l.9", "1O.2", "1O.2 mmol/L", "1Og/dL", "1Omg/dL", "1lg/dL", "1l g/dL", "1l/min", "1Smg/dL", "4.5x", "1O", "1l"):
+            self.assertEqual(read(v), (None, "", ""), v)
+        for v, u in (("6.1K/mcL", "K/mcL"), ("5IU/L", "IU/L"), ("6,1Tsd/µl", "Tsd/µl"), ("12sec", "sec"), ("280mOsm/kg", "mOsm/kg")):
+            self.assertEqual(read(v)[1], u, v)
+
+    def test_a_range_in_brackets_is_read_and_one_unread_said(self):
+        def read(rng, **more):
+            row = {"test": "Probe", "date": "2025-01-01", "value": "12", "range": rng, **more}
+            r = csv_labs.read_row(lambda f: row.get(f, ""))[0]
+            return r["lo"], r["hi"], r["edge"], r["flag"], r["range"], r["unread"]
+        for rng, got in (("(0-4)", (0, 4, "", "H")), ("[0 - 4]", (0, 4, "", "H")), ("( <12 )", (None, 12, "<", "H")), ("(>=60)", (60, None, "", "L"))):
+            self.assertEqual(read(rng), (*got, rng, []), rng)
+        for rng in ("(0-4) (5-9)", "Adult 0-4", "see note 2"):
+            self.assertEqual(read(rng), (None, None, "", "", rng, [("range", rng)]), rng)
+        self.assertEqual(read("see note 2", low="0", high="4")[3:], ("H", "see note 2", []), "the limits' own columns say it")
+        self.assertEqual(read("Negative")[5], [])
+        out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Range\n2025-01-01,Potassium,4.4,adult 3.5-5.1\n"))
+        self.assertEqual(out["warnings"], ["1 range couldn't be read, so it isn't used for the flag: n.csv line 2 ('adult 3.5-5.1')."])
+        out = csv_labs.parse(self.write("n.tsv", "Date\tTest\tValue\tRange\n2025-01-01\tPlatelets\t1,250\t(150.0-400.0)\n"))
+        self.assertEqual(out["data"]["labs"][0]["pts"][0][1:5], [1250, 150.0, 400.0, "H"])   # its numbers show the file's decimal mark
+
+    def test_two_columns_for_one_part_are_said(self):
+        """The first of two columns that could be one part of a result is read, and the review says which, before Add."""
+        said = "n.csv: more than one column could be {}: “{}” (column {}) was read, and {} left out. If that's the wrong one, take it out of the file and upload it again."
+        for head, row, want in (
+                ("Name,Date,Test,Result", "Ann Roe,2025-01-01,Potassium,4.4", ("the test name", "Name", 1, "“Test” (column 3) was")),
+                ("Date,Test,Result,Value", "2025-01-01,Potassium,Normal,4.4", ("the result value", "Result", 3, "“Value” (column 4) was")),
+                ("Date Reported,Date Collected,Test,Value", "2025-01-09,2025-01-04,Potassium,4.4", ("the date", "Date Reported", 1, "“Date Collected” (column 2) was")),
+                ("Date,Test,Value,Unit,Normal,Ref Range", "2025-01-01,Potassium,4.4,mmol/L,Yes,3.5-5.1", ("the reference range", "Normal", 5, "“Ref Range” (column 6) was")),
+                ("Date,Test,Value,Value,Level", "2025-01-01,Potassium,4.4,4.5,4.6", ("the result value", "Value", 3, "“Value” (column 4), “Level” (column 5) were"))):
+            out = csv_labs.parse(self.write("n.csv", f"{head}\n{row}\n"))
+            first = out["warnings"][0]
+            self.assertEqual((first, type(first)), (said.format(*want), Check))
+        out = csv_labs.parse(self.write("n.csv", "Date,Test,Value,Result,Note\n2025-01-01,Potassium,4.4,,fasting\n"))
+        self.assertEqual(out["warnings"], [], "an empty column leaves nothing out")
+        two = self.write("n.csv", "Date,Test,Result,Value\n2025-01-01,Potassium,Normal,4.4\n")
+        self.assertEqual(csv_labs.parse(two, {"value": "Value"})["warnings"], [], "chosen by hand")
+        wide = csv_labs.parse(self.write("w.csv", "Date,Test," + ",".join(["Value"] * 400) + "\n2025-01-01,Potassium" + ",4.4" * 400 + "\n"))["warnings"]
+        self.assertIn("“Value” (column 15), and 387 more were left out", wide[0])
+        self.assertLess(len(wide[0]), 700)
+
+    def test_a_status_or_a_patients_column_not_read_is_said(self):
+        def said(text, mapping=None):
+            w = csv_labs.parse(self.write("n.csv", text), mapping)["warnings"]
+            self.assertTrue(all(isinstance(x, Check) for x in w), w)   # open on the review
+            return w
+        row = "Date,Test,Value,{}\n2025-01-01,Potassium,4.4,{}\n2025-01-02,Potassium,9.9,{}\n2025-01-03,Potassium,4.5,{}\n"
+        self.assertEqual(said(row.format("Result Status", "Final", "Corrected", "Not cancelled")), ["n.csv: the column “Result Status” (column 4) wasn't read."])
+        self.assertEqual(said(row.format("Status", "Final", "Cancelled - hemolyzed", "entered-in-error")),
+                         ["n.csv: the column “Status” (column 4) wasn't read. 2 rows are marked cancelled, withdrawn or entered in error there, "
+                          "and were read as results all the same (lines 3, 4)."])
+        self.assertIn("1 row is marked cancelled, withdrawn or entered in error there, and was read as a result all the same (line 3).",
+                      said(row.format("Order Status", "Final", "WITHDRAWN", ""))[0])
+        self.assertEqual(said(row.format("Patient Name,DOB", "Ann Roe,1970-01-01", "ann  roe,1970-01-01", '"Roe, Ann",1970-01-01')),
+                         ["n.csv: the columns “Patient Name” (column 4), “DOB” (column 5) weren't read."])
+        two = said(row.format("Patient,MRN", "Ann Roe,", "Bob Poe,", "Ann Roe,"))
+        self.assertEqual(two, ["n.csv: the column “Patient” (column 4) wasn't read. It has more than one value, so check that all of "
+                               "these results are one person's."])
+        self.assertEqual(said(row.format("Status,MRN", "Cancelled,17", "Final,18", "Final,17")),
+                         ["n.csv: the columns “Status” (column 4), “MRN” (column 5) weren't read. 1 row is marked cancelled, withdrawn or entered in error "
+                          "there, and was read as a result all the same (line 2). “MRN” (column 5) has more than one value, so check that "
+                          "all of these results are one person's."])
+        self.assertEqual(said(row.format("Urteil,Notiz,Comment", "ok,a,", "ok,b,cancelled", "ok,c,")), [], "any other column")
+        named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"))   # may be the test's: said as that
+        self.assertEqual((len(named), "could be the test name" in named[0]), (1, True))
+        named = said(row.format("Name", "Ann Roe", "Bob Poe", "Ann Roe"), {"test": "Test"})   # not where the test's was chosen
+        self.assertIn("the column “Name” (column 4) wasn't read. It has more than one value", named[0])
 
     def test_flag_column_wins_and_words(self):
         f = self.write("f.csv", "Date,Test,Value,Range,Flag\n2025-01-01,A,5,1-10,High\n2025-01-01,B,0.5,1-10,A\n"

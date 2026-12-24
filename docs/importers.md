@@ -191,7 +191,8 @@ or equal to 5", "3.5-5.1 mmol/L", "5,0 - 10,0") is read by `common.range_text(te
 parser of a range as text, every importer's, Type them in's and the FHIR export's: `(low, high, edge)` (#827, #850).
 Pass `decimal_comma` where the file says whether it writes decimal commas (a spreadsheet's: `"1,250"` is 1.25 with
 them, 1250 without); left out, a comma that can't be a thousands separator is a decimal one (`"3,5"`, `"0,500"`) and
-one that can (`"1,250"`) isn't read. No thousands follow a leading 0 (#859): where a file's commas group thousands,
+one that can (`"1,250"`) isn't read, as in a spreadsheet with tabs or semicolons whose other numbers don't settle it
+(`csv_labs`, which says so). No thousands follow a leading 0 (#859): where a file's commas group thousands,
 `"0,500"` isn't read, and the CSV importer keeps it as printed and says so in the upload's warnings. `whole=True`
 reads a cell that is the range and nothing else (a PDF report's); a layout's cell holding a range and a unit is split
 by `common.range_part`. Don't write a parser of your own. A value's number is read the same way, by

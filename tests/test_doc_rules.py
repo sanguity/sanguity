@@ -106,6 +106,10 @@ class Matching(unittest.TestCase):
 
     def test_whole_words_any_case_and_spacing(self):
         self.assertTrue(docrules.matches(r("any", "Shield"), p("", "BLUE\n  shield plan")))
+        for text in ("R\u00e9sum\u00e9 clinique", "Re\u0301sume\u0301 clinique", "RESUME CLINIQUE"):   # accents, however they're stored, or none
+            for words in ("r\u00e9sum\u00e9 clinique", "re\u0301sume\u0301 clinique", "resume clinique"):
+                for how in ("all", "phrase"):
+                    self.assertTrue(docrules.matches(r(how, words), p("", text)), (how, words, text))
         self.assertFalse(docrules.matches(r("any", "shield"), p("", "shields")))
         self.assertTrue(docrules.matches(r("phrase", "blue shield"), p("", "Blue-Shield, Inc.")))
         self.assertFalse(docrules.matches(r("phrase", "blue shield"), p("", "blue big shield")))

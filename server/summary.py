@@ -1368,7 +1368,7 @@ def _render(s, charts):
                 rows = s["trends"]
                 lay.heading(f"Trends since {fmt_date(since['date'])}", len(rows))
                 if not rows:
-                    lay.note("None of the key labs has results. Pick labs on the summary page, or set the key labs in Settings.")
+                    lay.note("None of the key labs has results. Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard.")
                     if said.get("trends"):
                         lay.note(said["trends"], 7.5)
                     continue

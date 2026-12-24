@@ -85,14 +85,14 @@ const pwSent = box => box.querySelectorAll(".pw > input").forEach(i => i.dispatc
 /* sign-in's and setup's reason (#505): err, their alert line, put under the field it's about, which is marked invalid,
    described by it (aria-errormessage and -describedby) and given focus, the field's label, the field and the reason
    scrolled into sight together (on a phone the reason was under the button, out of sight); with no field, back at its
-   place, after home. Each send clears the last mark ("" and no field) */
-function fieldSaid(err, text, field, home) {
+   place, after home; place: what to put it after instead of the field. Each send clears the last mark ("" and no field) */
+function fieldSaid(err, text, field, home, place) {
   for (const f of document.querySelectorAll(`[aria-errormessage="${err.id}"]`)) {
     const d = f.getAttribute("aria-describedby").split(" ").filter(x => x !== err.id).join(" ");
     f.removeAttribute("aria-invalid"); f.removeAttribute("aria-errormessage");
     if (d) f.setAttribute("aria-describedby", d); else f.removeAttribute("aria-describedby");
   }
-  (field ? field.closest(".pw") || field : home).after(err);   // moved before its words, so they're said where it is
+  (field ? place || field.closest(".pw") || field : home).after(err);   // moved before its words, so they're said where it is
   err.textContent = text;
   if (!field) { if (text) err.scrollIntoView({block: "nearest"}); return; }
   field.setAttribute("aria-invalid", "true");

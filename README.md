@@ -10,7 +10,8 @@
 ## What beta means
 
 - Public beta. A few people now use and test it day to day.
-- The newest features (the emergency card, Costs, insurance cards, notifications) have had the least use.
+- The newest features (Documents and its rules, off-site copies, the sharing port, one-click updates, appeals and
+  disputes, reading lab results from a scan) have had the least use.
 - Check your emergency card against your records before relying on it.
 - Keep your original exports: Sanguity shouldn't be your only copy.
 - The sample anonymiser (`tools/anonymise.py`) is a first pass, not a guarantee: read its copy through before you
@@ -155,6 +156,10 @@ Switching the **profile** in its menu switches it on every page.
 
 ## Install (Docker)
 
+You need [Docker](https://docs.docker.com/engine/install/) with [Docker Compose](https://docs.docker.com/compose/install/)
+2.24 or later (`docker compose version` says which you have). TrueNAS, Unraid and CasaOS bring their own Docker: see
+[`deploy/`](deploy/) for each.
+
 There are two ways to run it, with the same folders and ports (`.env`; every other setting is changed in the app):
 
 - **From a release** (`compose.release.yaml`): every service runs the published image,
@@ -174,8 +179,7 @@ from, so `compose.release.yaml` mounts only your data folders. The TrueNAS, Unra
 From 0.4.0, each release's images have build attestations. To check that an image was built by this repository's release
 workflow: `gh attestation verify oci://ghcr.io/sanguity/sanguity:X.Y.Z --owner sanguity` (#1598).
 
-> Releases start with 0.2.1, on the [releases page](https://github.com/sanguity/sanguity/releases). If it lists none
-> yet, install from a git checkout.
+Every release is on the [releases page](https://github.com/sanguity/sanguity/releases).
 
 **From a release**, in an empty folder:
 
@@ -237,6 +241,22 @@ and aren't read from the file after that (see `corrections.example.json`).
 | `docker compose exec app python -m server.manage lab-names [--profile ID] [--names] [--json]` | Each lab name in the records with its units, LOINC codes, result count and the test Labs charts it as, then names that are likely one test, then the names not in Sanguity's list with the name Labs shows each by; names only (no values, dates or sources), read-only, safe while the app runs |
 | `git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d` | Update a checkout install, and the images it runs on |
 
+### Running a command on each kind of install
+
+The commands here start with `docker compose exec app python -m server.manage`, which is for Docker Compose, in the
+install's folder. On the others, put this in place of that, in a terminal on the server (with `sudo` if you aren't root):
+
+| Install | Instead of `docker compose exec app python -m server.manage` |
+|---|---|
+| Docker Compose | `docker compose exec app python -m server.manage`, as it is |
+| CasaOS | `docker exec -it sanguity-app python3 -m server.manage` |
+| TrueNAS (System → Shell) | `docker exec -it NAME python3 -m server.manage`, NAME the app container's, usually `ix-sanguity-app-1` (`docker ps` lists them) |
+| Unraid | `docker exec -it -u 99:100 Sanguity python3 -m server.manage` |
+| The all-in-one container, run by itself | `docker exec -it NAME python3 -m server.manage`, with the name you gave the container |
+
+So a locked-out admin on CasaOS runs `docker exec -it sanguity-app python3 -m server.manage reset-password NAME`.
+**Restoring** a backup needs the app stopped, so it has steps of its own ([Backup and restore](#backup-and-restore)).
+
 ### The server's settings
 
 Sanguity is configured the way Sonarr and Radarr are (#1158): **every server setting is changed in the app**, under
@@ -285,7 +305,7 @@ checkout install (`compose.yaml`, whose nginx is the repo's `nginx.conf` as it i
 is a 404; built-in HTTPS (below) serves under the base itself. Still, **one app per host name is recommended**: pages
 of other apps on the same host share Sanguity's origin, so a host name of its own (`health.example.com`) keeps them apart. Its cookies are named for the
 base, so changing it signs everyone out. Built-in HTTPS is the app's own port 8443: publish it (a field in the TrueNAS
-template, a port to add on Unraid ([how](deploy/unraid/README.md)), a mapping to uncomment in `compose.release.yaml` and CasaOS's) once a certificate is set. It
+template, a port to add on Unraid ([how](deploy/unraid/README.md)), a few lines in `compose.override.yaml` on a release install ([how](#ports-and-other-changes-of-your-own)), a mapping to uncomment in CasaOS's file) once a certificate is set. It
 keeps nginx's limits (#1519, #1640): a connection's TLS handshake must finish within 60 seconds (Python's own limit),
 a request's head must all arrive within 60 seconds, and its body may not stop arriving for 60 seconds, or the
 connection is closed; and it holds at most 1,024 connections at once, closing any more without an answer as soon as
@@ -422,6 +442,41 @@ To turn it off, stop the container and delete its data folder. A data folder tha
 `python -m server.manage create-user NAME --admin`; that admin also owns the leftover fictional demo profile, so for a
 clean start use an empty folder instead.
 
+### Ports and other changes of your own
+
+`.env` picks the web and phone-upload ports and the folders. Anything else you'd change in the compose file goes in a file
+of your own beside it, `compose.override.yaml`, which `docker compose` reads after `compose.yaml`. Don't edit
+`compose.yaml` itself: upgrading a release install replaces it, and a checkout's `git pull` refuses to update a file you
+changed. An upgrade leaves `compose.override.yaml` as it is.
+
+To publish built-in HTTPS's port and the sharing port, for example (leave out the line you don't use):
+
+```yaml
+services:
+  app:
+    ports:
+      - "${HTTPS_PUBLISHED_PORT:-8443}:8443"     # built-in HTTPS (a release install)
+      - "${SHARING_PUBLISHED_PORT:-8732}:8444"   # the sharing port
+```
+
+Then run `docker compose up -d --force-recreate`: starting every container again tells the optional
+[updater](#one-click-updates-optional) about the file too. A command with `-f compose.yaml` leaves the file out: run
+`docker compose` without `-f`.
+
+**To change a port that's already published**, rather than add one, write `ports: !override` (Docker Compose 2.24.4 or
+later). Without it Compose adds your line to `compose.yaml`'s, and both ports are published. The list then replaces the
+service's whole list, so give every port it should have. For example, the web page for a reverse proxy on this machine only:
+
+```yaml
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-8730}:8080"
+```
+
+**If you uncommented those lines in `compose.yaml`**, as earlier versions said to, put them in `compose.override.yaml` before
+you upgrade, or the ports are no longer published afterwards and those addresses stop answering.
+
 ### Updating
 
 **Database migrations run at start-up.** Each time the app starts, it upgrades its database to the version it
@@ -432,13 +487,17 @@ upgrading instead. [`CHANGELOG.md`](CHANGELOG.md) lists what each release change
 upgrading to it. CI checks every change by upgrading the previous release's data with it.
 
 **A release install:** back up, then pick the new version and start it (if `.env` sets `SANGUITY_VERSION`, change it
-to the new version, or the old one is pulled again):
+to the new version, or the old one is pulled again). The new `compose.yaml` replaces yours: first move any change you made
+in it, such as uncommented ports, to `compose.override.yaml` (for a port you changed rather than added, with
+`ports: !override`):
 
 ```sh
 docker compose exec app python -m server.manage backup
 curl -fsSL -o compose.yaml https://github.com/sanguity/sanguity/releases/latest/download/compose.release.yaml   # or set SANGUITY_VERSION in .env
 docker compose pull && docker compose up -d
 ```
+
+[Ports and other changes of your own](#ports-and-other-changes-of-your-own) shows what goes in `compose.override.yaml`.
 
 Read the **Upgrade notes** in `CHANGELOG.md` for every release since yours first. Each release image is built on
 the Python and Alpine images of its day, so upgrading also brings their security patches.
@@ -454,16 +513,19 @@ git pull && docker compose pull --ignore-buildable && docker compose build --pul
 Run it at least once a month, and soon after a
 security fix is announced (watch the repository's releases). Besides the code, it pulls the newest nginx image and
 rebuilds the app on the newest Python base image, so the operating system and Python get their security patches;
-`docker compose up -d --build` alone keeps the images of the day you installed. It needs Docker Compose 2.15 or
-later (`docker compose version`). Dependency updates are proposed weekly in this repository by Dependabot
+`docker compose up -d --build` alone keeps the images of the day you installed. Dependency updates are proposed weekly in this repository by Dependabot
 (`.github/dependabot.yml`) and reach `main` with each release. `main` is the latest release; to follow the next one
 as it's built, `git checkout dev`; to pin a release, check out its tag: `git fetch --tags && git checkout v1.2.0`.
 
-**The TrueNAS app:** back up, then in TrueNAS: Apps, Sanguity, then Update.
+**The TrueNAS app:** back up, then in TrueNAS: Apps, Sanguity, then Update. Installed as a custom app, it stays on the
+version its YAML names: in its Application Info, press Edit instead, and put the new version in place of the old in every
+image line.
 
 **Unraid:** back up, then on Unraid's Docker tab: Check for Updates, then apply update beside Sanguity.
 
-**CasaOS:** back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update.
+**CasaOS:** back up, then in CasaOS: Sanguity's menu on the dashboard, then Check then update. Installed by importing
+its file, it stays on the version the file names: in the app's settings, change the image's tag to the new version on
+each of its four services instead.
 
 **The all-in-one container, run by itself:** back up, then pull the new image, and remove the container and run it
 again with the same docker run options:
@@ -490,8 +552,9 @@ updates on its own. **Check for new versions** must be on.
 
 It needs the optional **updater**, a small second container (`ghcr.io/sanguity/sanguity-updater`, built with each
 release). It's the only container given the Docker socket, which is root on this machine, so it's off unless you
-add it. It has no network and no ports, reads and writes only `DATA_DIR/updater`, and only ever updates this install
-to a newer release whose image digests that release's notes list. The app never gets the socket. To add it, put
+add it. It has no network and no ports, reads and writes only `DATA_DIR/updater`, and only installs images
+from Sanguity's own repository (`SANGUITY_IMAGE`) whose version is newer than the one running and isn't a prerelease. Sanguity
+tells it which, by the image digests the release's notes list. The app never gets the socket. To add it, put
 this line in `.env`, then run `docker compose up -d`:
 
 ```sh
@@ -521,7 +584,8 @@ finished, or gone back from, when the updater starts again. If going back fails 
 can be, and the page and `DATA_DIR/updater/WHAT-HAPPENED.txt` give the commands to finish by hand.
 `docker compose logs updater` shows where an update is, and the new version's last lines when it went back.
 
-**Update now** isn't offered when your `compose.yaml` was edited by hand and the new release changes it, when the
+**Update now** isn't offered when your `compose.yaml` was edited by hand and the new release changes it (keep your own
+changes in [`compose.override.yaml`](#ports-and-other-changes-of-your-own) instead), when the
 release's upgrade notes ask for something by hand, on an install built from a checkout, or while a backup, a check
 or an import runs: the page says why, and the steps by hand above still work. To take the updater out, remove the
 line from `.env`, then run `docker compose --profile updater rm -sf updater`.
@@ -707,7 +771,7 @@ a zip as you downloaded it, a folder you've unpacked (its folders are kept), or 
 dropped anywhere on a signed-in page too. Viewers can't upload. It starts as soon as they're chosen, and one
 card follows it from Sending to Saved. Each file streams to the server on its own, with progress, and is kept in the profile's folder encrypted, as the
 import's original files: they're included in **Export everything** and in backups, and go when the profile is
-deleted. A payments file is the exception (#1164): only the payments you choose as care are kept, and the file itself is deleted once the import is saved; while its review waits it's kept encrypted, left out of **Export everything**, and discarded after 7 days. What you chose is remembered for the next file of that kind and shown on **Profile → Dashboard → Costs**, where you can change or forget it. A zip is unpacked on the server, never in the browser; zips inside it stay zips. The upload is then read in
+deleted. A payments file is the exception (#1164): only the payments you choose as care are kept, and the file itself is deleted once the import is saved; while its review waits it's kept encrypted, left out of **Export everything**, and discarded after 7 days. A payments file imported with 0.3.7, which kept it, stays until its import is undone. What you chose is remembered for the next file of that kind and shown on **Profile → Dashboard → Costs**, where you can change or forget it. A zip is unpacked on the server, never in the browser; zips inside it stay zips. The upload is then read in
 the background: its format is detected, a preview shows what's new and what's already in the profile, and nothing
 is saved until you confirm. One upload is read as one kind of file: any zip or file it read nothing of that could be read by itself (lab spreadsheets chosen with a portal's XML, say) is named at the review and in Import history, to be added again by itself; one that couldn't be read by itself either is named without that advice. A lab spreadsheet whose column names Sanguity doesn't know asks which column holds the date,
 the test, the value and the rest; your choices are remembered for spreadsheets with exactly the same column names, whose
@@ -894,9 +958,9 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   429. No cookie is read or set.
 - **Ports and templates:** nothing listens until you enter a port as **Sharing port** (`SHARING_PORT`, empty by default; in a
   container use `8444`, the port every template can publish) and the **Sharing address** (`SHARING_ADDRESS`, e.g. `https://share.example.org`, required when the
-  port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: uncomment
-  `ports:` and the sharing port line in `compose.yaml`, `compose.release.yaml` (`SHARING_PUBLISHED_PORT`, default `8732`)
-  or `deploy/casaos/Sanguity/docker-compose.yml`, enable the optional **Sharing port** field in the TrueNAS template (default
+  port is set; it drives the listener's `Host` and `Origin` checks). Port `8444` is unpublished by default: with Docker
+  Compose, publish it in `compose.override.yaml` ([how](#ports-and-other-changes-of-your-own); `SHARING_PUBLISHED_PORT`,
+  default `8732`); otherwise uncomment its lines in CasaOS's `deploy/casaos/Sanguity/docker-compose.yml`, enable the optional **Sharing port** field in the TrueNAS template (default
   host port `38732`, off until published), or add the port to the Unraid container
   ([how](deploy/unraid/README.md)). With **Sharing port's HTTPS** off, that
   port serves plain HTTP: when your tunnel or reverse proxy runs on the same host, bind
@@ -921,11 +985,13 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
 
 ## Privacy and security
 
-- **Self-hosted only.** Your data stays on your server; Sanguity makes no outside requests and has no telemetry.
+- **Self-hosted only.** Your data is kept on your server. Sanguity has no telemetry, and makes no outside requests unless
+  someone here turns them on or asks for them. With [off-site copies](#off-site-copies) on, an encrypted copy of the
+  backups, every profile's records in it, goes to the storage an admin chose; that storage can't read what's in it.
   (A "?" beside a lab opens a short explanation of the test inside the app. Its "Read more" link, and a lab's "What is
   this test?" link, are opened by your browser, in a new tab, only when you follow them, and are the page's own address
   alone: nothing about the result or the person goes with them.)
-  Outside contact happens only when you ask for it: importing a pasted SMART Health Link (experimental) fetches it from its host
+  What makes outside contact: importing a pasted SMART Health Link (experimental) fetches it from its host
   (and, for a Health Card, the issuer's public keys) after you confirm, HTTPS only, and any other server the link
   names (its files elsewhere, a card's issuer) only once the page has named it and you've confirmed that too (#919);
   and, once an
@@ -936,7 +1002,7 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   for new versions** (Settings → Install → General → This server; off by default), api.github.com once a day for
   Sanguity's latest release, with nothing about the server or anyone on it sent; and, when an admin presses **Update now** with the optional updater ([One-click updates](#one-click-updates-optional)), the Docker daemon pulls that release's two images from ghcr.io (listed as One-click update); and, once an admin sets up off-site
   copies (Settings → Install → Backups → Off-site copies), that storage's address. **Settings → Install →
-  [Outside connections](www/settings.html)** (`settings.html#outside` on your install, for admins) lists every host the install
+  Outside connections** (`settings.html#outside` on your install, for admins) lists every host the install
   may contact, grouped by purpose, with the scopes asked for and granted and when each was last contacted, for
   the whole install. There an admin turns each kind of outside contact off with its switch, or every one at once
   with **No outside connections at all** (then every feature that would contact a host says why it doesn't); blocks
@@ -963,7 +1029,9 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   their own identity there; optionally the only way in. See [Sign in with OIDC](#sign-in-with-oidc).
 - **Every request for records or documents checks the account's role on that profile.** Documents are served
   only through that check, read-only, with scripts blocked; no folder of health data is served directly.
-- **Admins manage accounts, not records:** being an admin doesn't show anyone's records.
+- **Admins manage accounts, not records:** being an admin doesn't show anyone's records. But
+  an admin looks after the accounts, so one could give themselves access, for example by resetting someone's password or
+  by owning a profile that has no owner left (which the profile's activity says). Use a server whose admins you trust.
 - **Admins need a second factor:** once the server has more than one account, an admin needs an authenticator app
   or a passkey on their own account to use any admin action under **Settings → Install**; until then the page says to set one
   up. A one-person install (one admin, no other accounts) is exempt. Resetting someone's password, turning off their
@@ -1224,18 +1292,21 @@ Examples (`health.example.com` is your Sanguity's address):
 A release install's web server is the one in the image, with the repo's `nginx.conf` at
 `/etc/sanguity/nginx.d/default.conf`, so editing the `nginx.conf` in a checkout changes nothing there. To raise
 `client_max_body_size` or to trust your proxy's addresses, take that release's `nginx.conf` (from the repo at the
-release's tag), edit your copy, and mount it over the image's in the `web` service of `compose.yaml`:
+release's tag), edit your copy, and mount it over the image's in `compose.override.yaml`
+([why there](#ports-and-other-changes-of-your-own)), under the same `services:` as anything it already has:
 
 ```yaml
+services:
+  web:
+    volumes:
       - ./nginx.conf:/etc/sanguity/nginx.d/default.conf:ro
 ```
 
-(a line added to the `web` service's existing `volumes:` list)
-
-then `docker compose up -d`. Keep every `location` as it is, and the lines `server_tokens off;` and
+then `docker compose up -d --force-recreate`. Keep every `location` as it is, and the lines `server_tokens off;` and
 `location = / { try_files /index.html =404; }` as they are, which the URL base setting rewrites; change only the
 values you mean to. Your copy is not updated when Sanguity is: compare it with the new release's `nginx.conf` after each
-update. The all-in-one container's (TrueNAS, Unraid, CasaOS) web server is the same file, at the same path.
+update. A page that's new since your copy isn't in its list, so it answers 404 until you add it. The web server of the other
+installs (TrueNAS, CasaOS, Unraid and the all-in-one container) is the same file, at the same path.
 
 ### Install as a phone app
 
@@ -1348,6 +1419,27 @@ docker run --rm -it -v /mnt/user/appdata/sanguity/data:/data -v /mnt/user/appdat
 docker start Sanguity
 ```
 
+**Restoring on CasaOS:** stop Sanguity from its menu on the dashboard, then in a terminal on the server, as root, with the
+version the app runs in place of `X.Y.Z`:
+
+```sh
+docker run --rm -it -v /DATA/AppData/sanguity/data:/data -v /DATA/AppData/sanguity/key:/run/secrets/sanguity \
+  -v /DATA/AppData/sanguity/backups:/backups -v /DATA/AppData/sanguity/watch:/watch ghcr.io/sanguity/sanguity:X.Y.Z \
+  python3 -m server.manage restore /backups/sanguity-backup-YYYYMMDD-HHMMSS.tar.gz
+```
+
+Then start it from the same menu.
+
+**Restoring on TrueNAS:** the same command in System → Shell (with `sudo`), with the app's own folders in place of CasaOS's:
+the Data, Encryption Key, Backups and Watch Data storage. To see where those are, run this while the app is running (the
+name as in [Running a command](#running-a-command-on-each-kind-of-install)):
+
+```sh
+sudo docker inspect --format '{{range .Mounts}}{{.Destination}} is {{.Source}}{{println}}{{end}}' ix-sanguity-app-1
+```
+
+Then stop Sanguity under Apps, run the restore, and start it again.
+
 The image starts as root; a `server.manage` command run as root becomes the data folder's owner (`PUID:PGID`) first,
 and says so, so what it writes is the app's to open (#1538). On a new machine, start the container once before the
 restore (its setup makes the folders and hands them to `PUID:PGID`), then stop it: with a data folder that's root's or
@@ -1417,7 +1509,9 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 #### Settings by provider
 
 [docs/off-site-storage.md](docs/off-site-storage.md) has the address, the permissions and the deletion rule for Amazon S3,
-Backblaze B2, Cloudflare R2, Hetzner Storage Box, Nextcloud and Wasabi, each checked against the provider's own pages.
+Backblaze B2, Cloudflare R2, Hetzner Storage Box, Nextcloud and Wasabi, taken from the provider's own pages.
+Sanguity's tests recover a server from copies in MinIO; none of the providers has been tried yet. So after setting up,
+press **Check** on the first copy, which downloads it and test-restores it.
 They're listed because people use them. Sanguity has no tie to any of them.
 
 #### A WebDAV folder
@@ -1474,8 +1568,7 @@ recovery phrase or a copy of the key file.
    docker compose up -d
    ```
 
-**From a release install** (`compose.release.yaml`): the same, with `-f compose.release.yaml`, and the key file in
-`AUTH_DIR`.
+**On a release install** the commands are the same; the key file is in `AUTH_DIR` (`./auth` by default).
 
 **Unraid and the all-in-one container**, and **TrueNAS** (its setup step has no network) **and CasaOS**: from the host's
 shell, with the app's own folders:
@@ -1670,6 +1763,14 @@ family, and [Source Serif 4](https://github.com/adobe-fonts/source-serif) © 201
 They're the Latin and Latin Extended files of Inter's variable font and the Latin file of Source Serif 4's as
 [Fontsource](https://fontsource.org) publishes them (`@fontsource-variable/inter` 5.3.0, and
 `@fontsource-variable/source-serif-4` 5.3.1's file with the weight axis only, `wght`), unchanged.
+
+The released image holds [Tesseract](https://github.com/tesseract-ocr/tesseract) and its English data
+([tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)), which read the words in scans, under the Apache License 2.0
+(`docker/licenses/tesseract-LICENSE.txt`), and the library Tesseract uses, [Leptonica](http://www.leptonica.org), under a
+BSD 2-clause licence. The image's `/app/licenses` has Sanguity's own licence and Tesseract's.
+
+The list of passwords found in public breaches (`server/passwords/common.txt.gz`) is made from
+[SecLists](https://github.com/danielmiessler/SecLists), under the MIT License ([its text](server/passwords/README.md)).
 
 The recovery phrase's words in `server/wordlist/eff-large.txt` are the [Electronic Frontier
 Foundation](https://www.eff.org/dice)'s large wordlist, unchanged, under the Creative Commons Attribution 3.0 licence.

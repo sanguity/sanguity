@@ -306,5 +306,62 @@ class SecurityReviewTests(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class ReleaseInstallCommands(unittest.TestCase):
+    def test_no_command_names_a_file_the_install_steps_dont_leave(self):
+        """The README saves compose.release.yaml as compose.yaml, so `-f compose.release.yaml` finds nothing."""
+        self.assertNotIn("-f compose.release.yaml", read("README.md"))
+
+
+class Recovering(unittest.TestCase):
+    def test_the_first_page_links_the_steps(self):
+        self.assertIn("https://github.com/sanguity/sanguity#recovering-on-a-new-machine", read("www/setup.html"))
+        self.assertIn("\n#### Recovering on a new machine\n", read("README.md"))
+
+
+class Links(unittest.TestCase):
+    def test_a_link_within_the_docs_goes_somewhere(self):
+        """Each .md's links to a file here, and to a heading of one, as GitHub names headings."""
+        def anchors(p):
+            text, seen = re.sub(r"(?ms)^\s*```.*?^\s*```", "", read(p)), {}
+            for h in re.findall(r"(?m)^#+ (.*)", text):
+                s = re.sub(r"[^\w\s-]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", h).strip().lower()).replace(" ", "-")
+                seen[s] = seen.get(s, -1) + 1
+                yield f"{s}-{seen[s]}" if seen[s] else s
+            yield from re.findall(r'(?:id|name)="([^"]+)"', text)
+        files = [p for p in DOCS if p.endswith(".md")]
+        known, bad = {}, []
+        for p in files:
+            for u in re.findall(r"\]\(([^)\s]+)\)", re.sub(r"`[^`\n]*`", "", read(p))):
+                path, _, a = u.partition("#")
+                if re.match(r"[a-z]+:", u):
+                    continue
+                to = (path.lstrip("/") if path.startswith("/") else os.path.normpath(os.path.join(os.path.dirname(p), path))) if path else p
+                if not os.path.exists(os.path.join(ROOT, to)):
+                    bad.append(f"{p}: {u}")
+                elif a and to.endswith(".md") and a not in known.setdefault(to, set(anchors(to))):
+                    bad.append(f"{p}: {u}")
+        self.assertEqual(bad, [])
+
+
+class HelpsPromises(unittest.TestCase):
+    """What Help's "Is my data safe?" says is what the server does: people decide by it what to keep here."""
+    def safe(self):
+        return " ".join(re.sub(r"<[^>]+>", " ", re.search(r'<section class="card" id="safe".*?</section>', read("www/help.html"), re.S).group(0)).split())
+
+    def test_an_admin_looks_after_the_accounts_and_could_give_themselves_access(self):
+        text = self.safe()
+        self.assertNotIn("even an admin can't", text)
+        for w in ("one could give themselves access", "resetting someone's password", "themselves included"):
+            self.assertIn(w, text)
+        self.assertIn("could give themselves access", " ".join(read("README.md").split()))
+
+    def test_backups_may_go_off_the_server(self):
+        text, readme = self.safe(), " ".join(read("README.md").split())
+        self.assertNotIn("Your records stay on the server that runs Sanguity.", text)
+        for w in ("encrypted copies of its backups to storage they choose", "can't read what's in them", "name medications only if"):
+            self.assertIn(w, text)
+        self.assertNotIn("Sanguity makes no outside requests and", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

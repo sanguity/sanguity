@@ -23,7 +23,8 @@ const SgScanCheck = (() => {
   const OTHER = "Other results";
   const NOPIC = "This page's picture can't be shown here: compare with the report itself.";
   // each review's page pictures (#1833), by `${profile}/${job}`: {pages: n -> Promise(img or null), box: the card's
-  // element drawn last, job: the job it drew, turn: its listener for PHONE}; each picture loaded once while its review
+  // element drawn last, job: the job it drew, turn: its listener for PHONE, typing: the forms open in it, ref -> its
+  // inputs, opened again with what's typed as the card is drawn again}; each picture loaded once while its review
   // is open, a load that failed forgotten (tried again on the next draw), dropped when the review ends (end) or its
   // card is no longer on the page
   const reviews = new Map();
@@ -60,7 +61,7 @@ const SgScanCheck = (() => {
     const key = keyOf(job.profile_id, job.id);
     for (const [k, r] of reviews) if (k !== key && r.box && !r.box.isConnected) forget(k);
     if (!reviews.has(key)) {
-      const r = {pages: new Map(), box: null, job: null};
+      const r = {pages: new Map(), box: null, job: null, typing: new Map()};
       r.turn = () => turn(key, r);
       PHONE.addEventListener("change", r.turn);
       reviews.set(key, r);
@@ -184,7 +185,8 @@ const SgScanCheck = (() => {
 
   // ------------------------------------------------------------------ the card
   function draw(job, box, onChange) {
-    review(job, box);
+    const mine = review(job, box), typing = mine.typing;   // (what the card before had open)
+    mine.typing = new Map();
     const scan = job.scan, tag = `sc${job.id}`, total = items(job).length, open = left(job), done = total - open;
     const err = el("p", {class: "scan-err", role: "alert", id: `${tag}err`, text: notice});
     if (notice) { announce(notice); notice = ""; }
@@ -237,10 +239,11 @@ const SgScanCheck = (() => {
         inputs[k] = input;
         form.append(el("div", {class: "scan-field"}, el("label", {for: id(k), text: label}), input));
       }
+      mine.typing.set(item.ref, inputs);
       const save = el("button", {class: "btn primary", type: "submit", text: "Save"});
       const cancel = el("button", {class: "btn", type: "button", text: "Cancel"});
       form.append(alert, el("div", {class: "scan-acts"}, save, cancel));
-      const close = () => { form.remove(); holder.hidden = false; opener.focus(); };
+      const close = () => { mine.typing.delete(item.ref); form.remove(); holder.hidden = false; opener.focus(); };
       cancel.addEventListener("click", close);
       form.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
       form.addEventListener("submit", async e => {
@@ -272,12 +275,18 @@ const SgScanCheck = (() => {
       const undo = go("Undo", `Undo the decision on ${label}`, () => decide({undo: [item.ref]}, {ref: item.ref}));
       if (item.state === "to check") {
         const leave = go("Leave out", `Leave out ${label}`, () => decide({leave: [item.ref]}, {ref: item.ref}));
-        const change = go(kind === "line" ? "Type it in…" : "Change…", kind === "line" ? `Type it in: ${label}` : `Change: ${label}`, () => {
+        const change = go(kind === "line" ? "Type it in…" : "Change…", kind === "line" ? `Type it in: ${label}` : `Change: ${label}`, () => open().querySelector("input, select").focus());
+        const open = () => {
           holder.hidden = true;
           const f = form(item, kind, change, holder);
           box2.append(f);
-          f.querySelector("input, select").focus();
-        });
+          return f;
+        };
+        if (typing.has(item.ref)) {
+          open();
+          const now = mine.typing.get(item.ref);
+          for (const [k, i] of Object.entries(typing.get(item.ref))) if (now[k]) now[k].value = i.value;
+        }
         holder.append(...(kind === "line" ? [change, leave]
           : [go(kind === "head" ? "Confirm" : "Confirm as read", kind === "head" ? `Confirm ${label}` : `Confirm as read: ${label}`, () => decide({confirm: [item.ref]}, {ref: item.ref})),
             change, ...(kind === "head" ? [] : [leave])]));

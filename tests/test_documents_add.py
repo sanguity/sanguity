@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 import pypdf   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, clock, config, crypto, db as dbm, doc_add, doc_sha, documents, edits, history, journal_photos, main, notify, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, doc_add, doc_sha, doccat, documents, edits, history, journal_photos, main, notify, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
 
 db = None
 
@@ -461,6 +461,12 @@ class Checks(unittest.TestCase):
                            ("Report v1.final", "Report v1.final"), ("scan.JPG", "scan"), ("a.JpEg", "a"), ("b.HEIC", "b"),
                            ("c.heif", "c"), ("d.Png", "d"), ("notes.txt", "notes.txt")):
             self.assertEqual(doc_add.title_of(name), want, name)
+
+    def test_a_family_emoji_stays_one(self):
+        family, heart = "\U0001f468\u200d\U0001f469\u200d\U0001f467", "\u2764\ufe0f\u200d\U0001f525"
+        self.assertEqual(doc_add.title_of(f"{family} plan {heart}.pdf"), f"{family} plan {heart}")
+        self.assertEqual(doc_add.title_of(f"a\u200db\u200d{family}\u200d.pdf"), f"ab{family}", "a joiner anywhere else goes")
+        self.assertEqual(doccat.clean({"from": f"The {family}", "note": f"{family}\nx\u200dy"}, set()), {"from": f"The {family}", "note": f"{family}\nxy"})
 
 
 def letter(words):
@@ -964,6 +970,54 @@ class DialogKeeps(unittest.TestCase):
         got = self.send(400, {"detail": "That upload doesn't hold a.pdf.", "known": None})
         self.assertEqual((got["status"], got["upload"]), (400, None))
         self.assertIn(["profiles/1/uploads/7", "DELETE"], got["calls"])
+
+
+# the Add documents dialog in node, over pagejs's NODES: D, the dialog; ASKED, the questions asked (answered YES); CALLS, the requests
+ADD_PAGE = """
+  var PROFILE = {id: 1}, D = null, YES = false, ASKED = [], CALLS = [], HOLD = null, TOASTS = [], sgLeaving = false, DATA = null, canEdit = () => true, icon = () => node("i", {}, []), addEventListener = () => {},
+    removeEventListener = () => {}, PHONE = {matches: true, addEventListener() {}, removeEventListener() {}}, openDialog = d => { d.open = true; }, toast = t => { TOASTS.push(t); }, announce = () => {}, signedOutSaid = () => [],
+    ask = async o => { ASKED.push([o.title, o.message]); return YES; }, FILE = {name: "a.pdf"},
+    phoneSheet = (t, ...kids) => { D = node("dialog", {}, kids); D.classList.contains = () => false; D.remove = () => {}; D.close = () => { D.open = false; D.fire("close"); }; return D; },
+    api = async (p, o) => { CALLS.push([o.method, p.split("/").slice(2).join("/").split("?")[0]]); if (HOLD) await HOLD(p, o); return {ok: true, status: 200, json: async () => ({id: 7, added: [{title: "a", doc: "x"}]})}; };"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class DialogCloses(unittest.TestCase):
+    """www/js/doc-add.js: Escape (or a sheet swiped down, or its ✕) asks before files chosen or pages scanned are
+    dropped; Cancel closes, and an Add on its way then goes no further"""
+
+    def page(self, body):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import NODES, page_js
+        return page_js("(async () => { const settle = async () => { for (let i = 0; i < 100; i++) await null; };"
+                       " const escape = async (target = D) => { let kept = false; for (const f of D.on.cancel || []) f({target, preventDefault() { kept = true; }}); if (!kept && target === D) D.close(); await settle(); };"
+                       + body + "})()", ["doc-add.js"], NODES + ADD_PAGE)
+
+    def test_escape_asks_with_files_chosen(self):
+        got = self.page("""docAddOpen([FILE]); await escape(); const kept = [ASKED.length, D.open, docAddUI?.files.length];
+          await escape(D.querySelector("#docAddPick")); const picker = ASKED.length;   // (the file picker's own cancel)
+          const swiped = D.sgDismiss?.(); await settle(); YES = true; await escape(); return [kept, picker, swiped, ASKED.length, D.open, ASKED[0]];""")
+        self.assertEqual(got, [[1, True, 1], 1, False, 3, False, ["Close without adding?", "What you chose or scanned here isn't added yet."]])
+
+    def test_escape_asks_with_pages_scanned_and_not_with_nothing(self):
+        got = self.page("""docAddOpen(); docAddUI.scan.pages.push(FILE); await escape(); const pages = [ASKED.length, D.open];
+          docAddUI.scan.pages.length = 0; await escape(); return [pages, ASKED.length, D.open];""")
+        self.assertEqual(got, [[1, True], 1, False])
+
+    def test_cancel_stops_an_add_on_its_way(self):
+        got = self.page("""docAddOpen([FILE, {name: "b.pdf"}]); HOLD = p => { if (p.includes("a.pdf")) D.querySelector("#docAddCancel").fire("click"); };
+          D.querySelector("#docAddGo").fire("click"); await settle(); return [CALLS, TOASTS, D.open];""")
+        self.assertEqual(got, [[["POST", "uploads"], ["PUT", "uploads/7/files"], ["DELETE", "uploads/7"]], [], False])
+
+    def test_cancel_once_everything_is_sent_stops_it_too(self):
+        got = self.page("""docAddOpen([FILE]); HOLD = p => { if (p.endsWith("/finish")) D.querySelector("#docAddCancel").fire("click"); };
+          D.querySelector("#docAddGo").fire("click"); await settle(); return [CALLS.slice(2), TOASTS];""")
+        self.assertEqual(got, [[["POST", "uploads/7/finish"], ["DELETE", "uploads/7"]], []])
+
+    def test_cancel_as_the_server_adds_them_says_they_were_added(self):
+        got = self.page("""docAddOpen([FILE]); docsFoundAgain = () => {}; HOLD = p => { if (p.endsWith("documents/add")) D.querySelector("#docAddCancel").fire("click"); };
+          D.querySelector("#docAddGo").fire("click"); await settle(); return [CALLS.filter(c => c[0] === "DELETE"), TOASTS];""")
+        self.assertEqual(got, [[], ["Added a."]])
 
 class ReadyIn(unittest.TestCase):
     def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):

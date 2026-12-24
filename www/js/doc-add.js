@@ -53,8 +53,9 @@ function docAddNames(files) {
 const docAddFail = (status, detail, more = {}) => Object.assign(new Error(detail), {status, detail, known: null, upload: null, ...more});
 
 /* the files sent and added: one upload (or the one kept from a refusal, upload: {id, names}), then the Add.
-   -> {added, skipped, upload}; a refusal throws {status, detail, known, upload} (upload kept only on Already here: a 409 with known) */
-async function docAddSend(files, {one = false, title = null, skip = false, upload = null, link = null} = {}) {
+   -> {added, skipped, upload}; a refusal throws {status, detail, known, upload} (upload kept only on Already here: a 409 with known).
+   gone(): whether it was cancelled meanwhile, asked before each step up to the Add: it goes no further, and nothing is added */
+async function docAddSend(files, {one = false, title = null, skip = false, upload = null, link = null, gone = () => false} = {}) {
   const pid = docAddPid();
   const call = async (path, opts) => {
     let r;
@@ -64,14 +65,19 @@ async function docAddSend(files, {one = false, title = null, skip = false, uploa
     if (!r.ok) throw docAddFail(r.status, typeof j.detail === "string" ? j.detail : `The server said ${r.status}.`, {known: Array.isArray(j.known) ? j.known : null});
     return j;
   };
+  const stop = () => { if (gone()) throw docAddFail(0, "Nothing was added."); };
   const drop = id => api(`profiles/${pid}/uploads/${id}`, {method: "DELETE"}).catch(() => {});
   let up = upload;
   if (!up) {
     const id = (await call("uploads", {method: "POST"})).id, names = docAddNames(files);
     try {
-      for (let i = 0; i < files.length; i++)
+      for (let i = 0; i < files.length; i++) {
+        stop();
         await call(`uploads/${id}/files?path=${encodeURIComponent(names[i])}`, {method: "PUT", body: files[i], headers: {"Content-Type": "application/octet-stream"}});
+      }
+      stop();
       await call(`uploads/${id}/finish`, {method: "POST"});
+      stop();
     } catch (e) { drop(id); throw e; }
     up = {id, names};
   }
@@ -140,6 +146,18 @@ function docAddOpen(files = [], {link = null} = {}) {
   go.addEventListener("click", () => docAddGo(false));
   skip.addEventListener("click", () => docAddGo(true));
   cancel.addEventListener("click", () => d.close());
+  // closed another way (Escape, a phone's Back, the sheet swiped down, ✕) with files chosen or pages scanned: asked first
+  let asking = false;
+  d.sgDismiss = () => {
+    if (!ui.files.length && !ui.scan.pages.length) { d.close(); return true; }
+    if (!asking) {
+      asking = true;
+      ask({title: "Close without adding?", message: "What you chose or scanned here isn't added yet.", action: "Discard", cancel: "Keep them", danger: true})
+        .then(yes => { asking = false; if (yes && d.open) d.close(); });
+    }
+    return false;
+  };
+  d.addEventListener("cancel", ev => { if (ev.target !== d) return; ev.preventDefault(); d.sgDismiss(); });   // (not the file picker's own cancel)
   // (#1400) leaving the page asks first while files are chosen or pages scanned (the browser's own "Leave site?"), so a
   // sign-in that ended doesn't take the page away with them (pwa.js SgIdle)
   const leaving = ev => { if (!sgLeaving && (ui.files.length || ui.scan.pages.length)) { ev.preventDefault(); ev.returnValue = ""; } };
@@ -236,7 +254,7 @@ async function docAddRun(ui, files, {one = false, title = null, skipping = false
   let got;
   try {
     // (documents 3b) from a record's drawer: each added linked to it, and each already here linked instead of refused
-    got = await docAddSend(files, {one, title, skip: skipping || !!ui.link, upload: skipping ? ui.kept : null, link: ui.link?.rec || null});
+    got = await docAddSend(files, {one, title, skip: skipping || !!ui.link, upload: skipping ? ui.kept : null, link: ui.link?.rec || null, gone: () => docAddUI !== ui});
   } catch (e) {
     if (docAddUI !== ui) {   // closed while it was on its way: the upload the server kept for Skip is discarded here
       if (e.status === 409 && e.upload) api(`profiles/${pid}/uploads/${e.upload.id}`, {method: "DELETE"}).catch(() => {});
@@ -341,6 +359,7 @@ async function docScanPage(file, n) {
    the page's body) on the first document added's row, as a Delete puts it on the list (documents.js docFocusFirst) */
 async function docAddDone(pid, {added, skipped, linked}, focus = false, link = null) {
   const n = added.length;
+  docsFoundAgain();   // (what's searched for may be in it: util-app.js)
   if (typeof SgSources !== "undefined") return SgSources.docsAdded(pid, added, focus);   // on Sources: said there, with the way to them (#1862)
   if (link && typeof recDocsAdded === "function") return recDocsAdded(pid, {added, skipped, linked}, link);   // (documents 3b) back to the record's drawer
   toast(!n ? "Nothing added: every file is already here." : n === 1 ? `Added ${added[0].title}.` : `Added ${n} documents.`);

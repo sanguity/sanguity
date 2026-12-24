@@ -61,7 +61,8 @@ function docDetailsPart(e, d) {
   const sect = el("section", {class: "doc-cat", id: "docCat", "data-doc": id, "data-url": d.url, "aria-labelledby": "docCatHead"}, el("h4", {id: "docCatHead", text: "Details"}));
   const dl = el("dl", {class: "kv"}, ...rows.flatMap(([k, v]) => [el("dt", {text: k}), el("dd", {}, v)]));
   // one save at a time, from the form or Mark filed; the records come back with it (afterEdit draws the drawer again)
-  const send = async (body, from, button) => {
+  // stale(now): refused as someone changed the same fields since (409): what they hold now, before it's said
+  const send = async (body, from, button, stale) => {
     if (button?.getAttribute("aria-disabled") === "true") return;
     const free = drawerBusy(from), at = drawerNow();
     if (!free) return;
@@ -72,7 +73,7 @@ function docDetailsPart(e, d) {
     catch (err) { free(); button?.removeAttribute("aria-disabled"); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
     if (!r.ok) {
       free(); button?.removeAttribute("aria-disabled");
-      const why = r.status === 401 ? signedOutSaid(button?.id === "docFile" ? "try again." : "press Save again: what you typed is still here.")   // (#1400)
+      const why = r.status === 409 && j.now && stale ? stale(j.now) : r.status === 401 ? signedOutSaid(button?.id === "docFile" ? "try again." : "press Save again: what you typed is still here.")   // (#1400)
         : typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
       sayIn(msg, why, true);
       return;
@@ -131,7 +132,7 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
   const fromList = el("datalist", {id: "docFromList"}, ...docFromNames().map(n => el("option", {value: n})));
   const note = el("textarea", {id: "docNote", maxlength: 2000, rows: 3}); note.value = doc.note || "";
   const kept = el("input", {type: "text", id: "docKept", maxlength: 200}); kept.value = doc.kept || "";
-  // the tags: a checkbox each, labelled by its chip; "+ Tag" makes one (POST …/doc-tags), ticked once it's made
+  // the tags: a checkbox each, labelled by its chip; "+ Tag" makes one (POST …/doc-tags), ticked once it's made, or Save does with one still typed
   const had = new Set(doc.tags || []);
   const pick = t => el("label", {class: "check"}, el("input", {type: "checkbox", class: "tag-pick", value: String(t.id), checked: had.has(t.id) || null}), docTagChip(t));
   const picks = el("div", {class: "tag-picks"}, ...(DATA.docTags || []).map(pick));
@@ -143,8 +144,8 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
   const newRow = el("div", {class: "tag-new", id: "docTagNew", hidden: ""}, field("New tag", newName), addTag,
     el("button", {class: "btn small", type: "button", text: "Cancel", onclick: putAway}));
   plus.onclick = () => { newRow.hidden = false; plus.setAttribute("aria-expanded", "true"); newName.focus(); };
-  const make = async () => {
-    if (addTag.getAttribute("aria-disabled") === "true") return;
+  const make = async () => {   // -> true once it's made and ticked
+    if (addTag.getAttribute("aria-disabled") === "true") return false;
     const pid = PROFILE.id, colour = (DATA.docTags || []).length % 12;
     addTag.setAttribute("aria-disabled", "true");
     try {
@@ -153,9 +154,9 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
       if (!r.ok || !j.tag) {
         const why = r.status === 401 ? signedOutSaid("press Add again: what you typed is still here.")
           : typeof j.detail === "string" ? j.detail : `Couldn't add the tag (${r.status}).`;
-        sayIn(msg, why, true); newName.focus(); return;
+        sayIn(msg, why, true); newName.focus(); return false;
       }
-      if (PROFILE?.id !== pid || !form.isConnected) return;
+      if (PROFILE?.id !== pid || !form.isConnected) return false;
       // kept here until the next save's records bring it (a Cancel leaves it made, as it is on the server)
       if (!(DATA.docTags || []).some(t => t.id === j.tag.id)) DATA.docTags = [...(DATA.docTags || []), j.tag];
       const row = pick(j.tag), box = row.querySelector("input");
@@ -164,7 +165,8 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
       newName.value = ""; newRow.hidden = true; plus.setAttribute("aria-expanded", "false");
       sayIn(msg, "");
       box.focus();
-    } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); }
+      return true;
+    } catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return false; }
     finally { addTag.removeAttribute("aria-disabled"); }
   };
   addTag.onclick = make;
@@ -173,22 +175,31 @@ function docDetailsForm(e, doc, form, msg, send, editBtn, close) {
     else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); putAway(); }
   };
   const tagSet = el("fieldset", {class: "doc-tags"}, el("legend", {text: "Tags"}), picks, el("div", {class: "btns"}, plus), newRow);
+  // what the fields held when the form was opened, or once a refusal has said what they hold now
+  const base = {title: (e.title || "").trim(), date: day, kind: DOC_KINDS[doc.kind] ? doc.kind : "other", keyKind: doc.keyKind || "", from: doc.from || "", note: doc.note || "", kept: doc.kept || ""};
+  const stale = now => {
+    for (const k of Object.keys(now)) base[k] = now[k] || "";
+    const says = {title: ["Title"], date: ["Date", v => fmtD(dayTs(v))], kind: ["Kind", v => DOC_KINDS[v] || v], keyKind: ["Legal kind", v => KEYDOC[v] || v], from: ["From"], note: ["Note"], kept: ["Kept at"]};
+    return "Someone else changed this since you opened it. " + Object.entries(now).map(([k, v]) => v ? `${says[k][0]} now says “${(says[k][1] || String)(v)}”.` : `${says[k][0]} is now empty.`).join(" ")
+      + " What you typed is still here: press Save again to save yours instead.";
+  };
   const save = el("button", {class: "btn primary", type: "button", text: "Save"});
-  save.onclick = () => {
+  save.onclick = async () => {
+    if (!newRow.hidden && newName.value.trim() && !await make()) return;   // a tag typed and not added yet: added first, or said why not
     const body = {}, was = new Set(doc.tags || []);
-    if (title.value.trim() !== (e.title || "").trim()) body.title = title.value;
-    if (date.value && date.value !== day) body.date = date.value;
-    const k = kind.value, wasKind = DOC_KINDS[doc.kind] ? doc.kind : "other";
-    if (k !== wasKind) body.kind = k;
-    if (k === "key" && (k !== wasKind || keyKind.value !== doc.keyKind)) body.keyKind = keyKind.value;
-    for (const [name, input] of [["from", from], ["note", note], ["kept", kept]]) if (input.value !== (doc[name] || "")) body[name] = input.value;
+    if (title.value.trim() !== base.title) body.title = title.value;
+    if (date.value && date.value !== base.date) body.date = date.value;
+    const k = kind.value;
+    if (k !== base.kind) body.kind = k;
+    if (k === "key" && (k !== base.kind || keyKind.value !== base.keyKind)) body.keyKind = keyKind.value;
+    for (const [name, input] of [["from", from], ["note", note], ["kept", kept]]) if (input.value !== base[name]) body[name] = input.value;
     const now = [...picks.querySelectorAll("input.tag-pick:checked")].map(x => +x.value);
     // only what was ticked and unticked, so a tag added since the page loaded (by a rule, or another editor) stays
     const added = now.filter(t => !was.has(t)), taken = [...was].filter(t => !now.includes(t));
     if (added.length) body.add_tags = added;
     if (taken.length) body.remove_tags = taken;
     if (!Object.keys(body).length) { sayIn(msg, "There's nothing to change.", true); return; }
-    send(body, form, save);
+    send(body, form, save, stale);
   };
   const cancel = el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { close(); sayIn(msg, ""); editBtn.focus(); }});
   return [field("Title", title), field("Date", date), field("Kind", kind), keyRow, field("From", from), fromList, tagSet,

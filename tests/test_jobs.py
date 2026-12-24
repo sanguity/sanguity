@@ -1123,6 +1123,25 @@ class Jobs(unittest.TestCase):
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200)
         self.remember(None)
 
+    def test_a_payments_file_from_before_they_were_deleted_is_kept(self):
+        """0.3.7 kept a payments import's file with it, and said so: it stays, at a start and as its upload is read again,
+        until its import is undone. (Its job's summary doesn't name its files, as each save's since does.)"""
+        up = self.upload({"withdoc.txt": "x", "notes/visit.txt": "Seen, kept from before."})
+        done = self.wait(self.start(up))
+        self.assertEqual(done["state"], "done")
+        db = dbm.connect()
+        try:
+            db.execute("UPDATE jobs SET importer='payments-csv' WHERE upload_id=?", (up,))
+            uploads.cleanup(db)
+            self.assertEqual(self.upload_state(up), "ready")
+            self.assertTrue(os.listdir(uploads.folder(self.pid, up)))
+            jobs._take_upload(db, self.pid, up, 0)
+            self.assertEqual(self.upload_state(up), "ready")
+            self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200)
+            self.assertEqual(self.upload_state(up), "discarded")
+        finally:
+            db.close()
+
     def test_1164_two_reviews_of_one_upload_the_file_goes_with_the_last(self):
         self.remember(None)
         up = self.chooser()

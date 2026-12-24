@@ -55,6 +55,111 @@ class Versions(unittest.TestCase):
             self.assertTrue(fails and all("is the version being released" in f for f in fails), (other, fails))
 
 
+class OwnPorts(unittest.TestCase):
+    """The ports a person publishes (built-in HTTPS, the sharing port) go in compose.override.yaml, which an upgrade leaves
+    alone: compose.yaml is replaced by it, so a line uncommented there was lost."""
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+
+    def read(self, name):
+        with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_commented_lines_are_an_override_as_they_stand(self):
+        HTTPS, SHARING = "${HTTPS_PUBLISHED_PORT:-8443}:8443", "${SHARING_PUBLISHED_PORT:-8732}:8444"
+        for name, want in (("compose.release.yaml", [HTTPS, SHARING]), ("compose.yaml", [SHARING])):
+            text = self.read(name)
+            block = re.search(r"^    # services:\n(?:    #.*\n)+", text, re.M)
+            self.assertIsNotNone(block, name)
+            self.assertEqual(yaml.safe_load(re.sub(r"(?m)^    # ", "", block.group(0))), {"services": {"app": {"ports": want}}}, name)
+            self.assertIn("compose.override.yaml", text[:block.start()].rsplit("read_only:", 1)[-1], name)
+            self.assertNotIn("uncomment", text, name)
+            if "updater:" in text:   # (its container names the compose files it was started with)
+                self.assertIn("--force-recreate", text[:block.start()].rsplit("read_only:", 1)[-1], name)
+
+    def test_the_readme_and_env_example_send_nobody_to_edit_the_compose_file(self):
+        readme = self.read("README.md")
+        part = re.search(r"^### Ports and other changes of your own\n(.*?)^### ", readme, re.M | re.S).group(1)
+        ports = yaml.safe_load(re.search(r"```yaml\n(.*?)```", part, re.S).group(1))["services"]["app"]["ports"]
+        self.assertEqual([p.rsplit(":", 1)[1] for p in ports], ["8443", "8444"])
+        self.assertIn("docker compose up -d --force-recreate", part)   # (the updater's container names the files it was started with)
+        nginx = re.search(r"^### Changing nginx's settings.*?```yaml\n(.*?)```", readme, re.M | re.S).group(1)
+        self.assertEqual(yaml.safe_load(nginx), {"services": {"web": {"volumes": ["./nginx.conf:/etc/sanguity/nginx.d/default.conf:ro"]}}})
+        self.assertNotIn("uncommented", self.read(".env.example"))
+
+
+class ChangedPort(unittest.TestCase):
+    def test_the_readme_says_how_a_port_is_replaced(self):
+        """Compose adds an override's ports to compose.yaml's: a changed one needs `ports: !override`, or both are published."""
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        part = re.search(r"^### Ports and other changes of your own\n(.*?)^### ", readme, re.M | re.S).group(1)
+        self.assertIn("2.24.4", part)
+
+        class Loader(yaml.SafeLoader):
+            pass
+        Loader.add_constructor("!override", lambda loader, node: ("override", loader.construct_sequence(node)))
+        blocks = [yaml.load(b, Loader) for b in re.findall(r"```yaml\n(.*?)```", part, re.S)]
+        self.assertIn({"services": {"web": {"ports": ("override", ["127.0.0.1:${WEB_PORT:-8730}:8080"])}}}, blocks)
+        updating = re.search(r"^### Updating\n(.*?)^### ", readme, re.M | re.S).group(1)
+        self.assertIn("ports: !override", updating)
+        with open(os.path.join(ROOT, "server", "general.py"), encoding="utf-8") as f:
+            self.assertIn("ports: !override", f.read())
+
+
+class SlowStart(unittest.TestCase):
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+
+    def test_a_slow_first_start_isnt_called_unhealthy_before_the_updater_gives_up(self):
+        """The app answers its health check only once its database is upgraded. `up --wait` fails at the first unhealthy, so
+        the app's start_period is as long as the updater waits (and says it waits)."""
+        with open(os.path.join(ROOT, "docker", "updater.py"), encoding="utf-8") as f:
+            wait = int(re.search(r"^UP_WAIT = (\d+)", f.read(), re.M).group(1))
+        with open(os.path.join(ROOT, "compose.release.yaml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(yaml.safe_load(text)["services"]["app"]["healthcheck"].get("start_period"), f"{wait // 60}m")
+        with open(os.path.join(ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+            old = re.search(r"old_hc = \(\n(.*?)\n +\)", f.read(), re.S).group(1)
+        self.assertEqual(text.count("".join(json.loads(line.strip()) for line in old.splitlines())), 1,
+                         "the updater job's path 3b swaps this block, whole, for one that fails fast")
+
+
+class CommandsPerInstall(unittest.TestCase):
+    """README's commands and restore steps for the installs that aren't run with docker compose by hand."""
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            self.readme = f.read()
+
+    def test_a_command_for_each_kind(self):
+        part = re.search(r"^### Running a command on each kind of install\n(.*?)^### ", self.readme, re.M | re.S).group(1)
+        with open(os.path.join(ROOT, "deploy", "casaos", "Sanguity", "docker-compose.yml"), encoding="utf-8") as f:
+            app = yaml.safe_load(f)["services"]["app"]
+        for kind, need in (("Docker Compose", "docker compose exec app"), ("CasaOS", f"docker exec -it {app['container_name']} "),
+                           ("TrueNAS", "docker exec -it"), ("Unraid", "docker exec -it -u 99:100 Sanguity "), ("all-in-one", "docker exec -it")):
+            row = next((l for l in part.splitlines() if l.startswith("|") and kind in l.split("|")[1]), "")
+            self.assertIn(need, row, kind)
+            self.assertIn("-m server.manage", row, kind)
+
+    def test_the_casaos_restore_uses_the_apps_own_folders(self):
+        block = re.search(r"\*\*Restoring on CasaOS:\*\*.*?```sh\n(.*?)```", self.readme, re.S).group(1)
+        self.assertIn("server.manage restore /backups/", block)
+        given = dict(reversed(v.split(":")) for v in re.findall(r"-v (\S+)", block))
+        with open(os.path.join(ROOT, "deploy", "casaos", "Sanguity", "docker-compose.yml"), encoding="utf-8") as f:
+            setup = yaml.safe_load(f)["services"]["setup"]
+        own = {v.split(":")[1]: v.split(":")[0].replace("$AppID", "sanguity") for v in setup["volumes"]}
+        self.assertEqual(given, {k: own[k] for k in ("/data", "/run/secrets/sanguity", "/backups", "/watch")})
+        self.assertIn("**Restoring on TrueNAS:**", self.readme)
+
+
 class UnraidHardening(unittest.TestCase):
     def setUp(self):
         if not HAVE_YAML:

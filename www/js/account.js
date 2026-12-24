@@ -25,7 +25,7 @@ const proved = (send, card, what) => pwOff() ? fresh(send, reauthIn(card), what)
 /* each with Show (util.js pwField, #492), hidden again only as it's sent: not over a mismatch. Its reply brought into
    view with Change password, clear of a phone's tabs, focus where it was (#544: under the tabs, or below the screen) */
 pwField($("#pwCur"), {name: "current password"});
-pwField($("#pwNew"), {name: "new password"});
+const pwNewCount = pwField($("#pwNew"), {name: "new password", min: 12, hint: $("#pwHint")});   // (the server's minimum: acctLock)
 pwField($("#pwNew2"), {name: "repeated password"});
 const pwSay = (text, bad) => { say("#pwMsg", text, bad); $("#pwMsg").parentElement.scrollIntoView({block: "nearest"}); };
 /* your calendar feeds, which changing your password and removing a passkey end as signing out everywhere does (#597,
@@ -74,13 +74,22 @@ $("#pwForm").onsubmit = async ev => {
   pwSent(ev.target);
   try {
     const r = await call("me/password", "POST", {current: $("#pwCur").value, new: $("#pwNew").value});
-    $("#pwForm").reset();
+    $("#pwForm").reset(); pwNewCount.count(ME.password_min);
     if (ME.user.must_change_pw) { location.replace("./"); return; }
     pwSay("Password changed." + (r.signed_out_elsewhere ? ` Signed out ${r.signed_out_elsewhere} other device${r.signed_out_elsewhere > 1 ? "s" : ""}.` : "") +
       feedsGone(r.calendar_feeds) + topicGone(r.notify_topic));   // (#597)
     ME.calendar_feeds = 0; pwFeeds();
     loadSessions();
   } catch (e) {
+    if (e.status === 400) {   // what's wrong with the new password: on its field; sent by Enter in Repeat, focus stays there (#544), and it's said
+      const from = document.activeElement;
+      say("#pwMsg", "");
+      said($("#pwNew"), e.message);
+      if (from !== $("#pwNew2")) return;
+      from.focus({preventScroll: true}); from.scrollIntoView({block: "nearest"});
+      announce(e.message, {error: true});
+      return;
+    }
     pwSay(e.message, true);
     if ($("#pwCur").closest("label").hidden && e.status === 403) { curAsked(true); $("#pwCur").focus(); }   // (#1430) the sign-in isn't fresh now
   }
@@ -282,6 +291,7 @@ function showRecoveryCodes(codes, justTurnedOn, signedOut = 0) {
 async function adminAgain(m) {
   const had = ME.user.admin_needs_two_factor;
   ME = await call("me");
+  if (ME.user.is_admin && typeof userSolo === "function") userSolo();   // (admin.js: Create account's note)
   if (had && !ME.user.admin_needs_two_factor) $(m).append(" Install is open to you again: ", el("a", {href: "#accounts", text: "go to Accounts and sign-in",
     onclick: ev => { ev.preventDefault(); location.replace("#accounts"); location.reload(); }}), ".");
 }
@@ -482,7 +492,7 @@ async function oidcUnlink(i, label) {
    the top bar's menus put away (nav.js lock) and nothing else asked of the server, which refuses it until then.
    -> true if so (settings-nav.js then hides the sidebar, listing that group alone) */
 function acctLock() {
-  $("#pwHint").textContent = `At least ${ME.password_min} characters. A few unrelated words make a strong password you can remember.`;
+  pwNewCount.count(ME.password_min);
   pwFeeds();   // (#597)
   if (ME.user.must_change_pw) {   // nothing else is available until the one-time password is replaced
     $("#mustChange").hidden = $("#password").hidden = false; SgNav.lock();

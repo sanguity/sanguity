@@ -104,7 +104,7 @@ function cmpDraw(svg, live) {
     const dense = r.pts.length > 120;   // as on a lab's chart: then only the flagged ones' marks
     for (const p of r.pts) if (p[4]) g.push(abnMark(x(p.ts), at(p), p[4])); else if (!dense) g.push(ckSeriesMark(r.i, x(p.ts), at(p), 3.4));
   }
-  if (!all.length) g.push(el("svg:text", {x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", text: "No results of these labs in this date range"}));
+  if (!all.length) g.push(el("svg:text", {x: (L + R) / 2, y: (T + B) / 2, "text-anchor": "middle", text: "No results of these labs in this period"}));
   const cross = ckCross(T, B), rings = on.map(() => ckRing(6));
   const hit = el("svg:rect", {x: L, y: T - 12, width: R - L, height: B - T + 12, fill: "transparent"});
   g.push(cross, ...rings, hit);

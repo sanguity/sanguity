@@ -338,7 +338,7 @@ def compose_variables():
     """(#1222) No variable a compose file interpolates where its value reaches the app is a name the server reads as a
     setting (one the page owns, a restart setting, or one an install may manage), but INTERPOLATED_SETTINGS. compose.yaml
     and compose.release.yaml hand .env to the app as it is (env_file), so each name either asks .env for (commented-out
-    lines too: they're there to uncomment) is in the app's environment as well; CasaOS's has no .env, so there only what
+    lines too: they're there to use) is in the app's environment as well; CasaOS's has no .env, so there only what
     the app's own environment takes counts. compose.release.yaml published built-in HTTPS as "${HTTPS_PORT:-8443}:8443",
     so HTTPS_PORT=9443 in .env, meant for this machine's port, was taken in as the app's own: it listened on 9443 inside
     its container while compose forwarded to 8443."""
@@ -454,7 +454,7 @@ WEB = ["python3", "-I", "/app/docker/web.py"]
 
 def web_and_https():
     """(#1159) nginx is written under the URL base from the settings file (docker/web.py), in every template; built-in
-    HTTPS is the app's port 8443, which compose.release.yaml documents as a mapping to uncomment."""
+    HTTPS is the app's port 8443, which compose.release.yaml documents as commented-out lines to put in compose.override.yaml."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("sanguity_web", os.path.join(ROOT, "docker", "web.py"))
     web = importlib.util.module_from_spec(spec)
@@ -505,7 +505,7 @@ def web_and_https():
 
 
 def sharing_port():
-    """(#1339) The sharing port is the app's port 8444, documented as a mapping to uncomment in compose.yaml,
+    """(#1339) The sharing port is the app's port 8444, documented as commented-out lines in compose.yaml,
     compose.release.yaml and CasaOS (and never actively published by default), listed in docker/allinone.py's docstring,
     and exposed by docker/app.Dockerfile."""
     import ast

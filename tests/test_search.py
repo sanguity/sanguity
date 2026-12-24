@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""The search box on every page (www/js/palette.js), run in node over a small document (tests/pagejs.py DOM_PAGE): what it
+finds for what's typed, on the records page and on another, and where each one found goes. Fictional records only.
+
+  python3 tests/test_search.py
+"""
+import json, os, sys, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from tests.pagejs import DOM_PAGE, page_js   # noqa: E402
+
+FILES = ["util.js", "dates.js", "util-app.js", "groups.js", "palette.js"]
+RECORDS = {
+    "problems": [
+        {"name": "Allergy: Penicillin", "type": "Allergy", "substance": "Penicillin", "reactions": ["Rash"], "severity": "Mild", "status": "Active"},
+        {"name": "Allergy: Penicillin", "type": "Allergy", "substance": "Penicillin", "status": "Active", "src": "Another clinic"},
+        {"name": "Allergy: Latex", "type": "Allergy", "substance": "Latex", "status": "Refuted"},
+        {"name": "Hodgkin lymphoma", "type": "Problem", "status": "Active"},
+        {"name": "Anemia", "type": "Problem", "status": "Resolved"},
+        {"name": "Gout", "type": "Problem", "status": "Entered in error"}],
+    "familyHistory": [{"key": "f1", "relation": "Mother", "name": "Ann", "conditions": [{"name": "Breast cancer"}, {"name": "Glaucoma"}]}],
+    "events": [{"id": 7, "t": "2025-03-04T09:45:00", "k": "immunization", "title": "Influenza, seasonal"}],
+    "labs": [], "medications": [], "details": {}}
+ME = {"user": {"is_admin": True}, "profiles": [{"id": 1, "name": "Sam", "role": "owner"}]}
+# a page with the top bar, its Search button and menus, the signed-in person and the profile's records behind the API
+PAGE = DOM_PAGE + r"""
+{ const mk = (t, a) => { const x = new N(t); for (const [k, v] of Object.entries(a)) x.setAttribute(k, v); document.body.append(x); return x; };
+  mk("button", {id: "barSearch"}); mk("select", {id: "profile"}).value = "1"; mk("main", {});
+  mk("button", {id: "theme"}).textContent = "Dark mode"; mk("button", {id: "logout"}).textContent = "Log out"; }
+document.getElementById("logout").addEventListener("click", () => CALLED.push("log out"));
+var CALLED = [], SgNav = {TABS: []}, ME_ = %s, RECORDS = %s;
+var fetch = async path => ({ok: true, status: 200, clone() { return this; }, json: async () => path === "api/me" ? ME_ : path.endsWith("/data") ? RECORDS : {}});
+location.pathname = "/%s";
+""".replace("%", "%%").replace("%%s", "%s")
+# the records page's own: its records in place, and what it does with one found
+RECORDS_PAGE = r"""
+{ const v = new N("div"); v.id = "view-overview"; document.body.append(v); }
+var DATA = RECORDS, booted = true, EV = [], SERIES = [], MEDS = [], CFG = {}, state = {tab: "labs", sel: new Set(), q: ""};
+var pickTab = t => { state.tab = t; CALLED.push("tab " + t); }, keepFocus = f => f(), openFamily = k => CALLED.push("relative " + k);
+"""
+ASK = ("(async () => { const out = {}; for (const q of %s) { SgPalette.open(q); for (let i = 0; i < 30; i++) await null; "
+       " out[q] = [...document.querySelectorAll('.pal-opt')].map(o => [o.closest('[role=group]').firstChild.textContent, o.querySelector('.pal-t').textContent, (o.querySelector('.pal-c')?.textContent || '').replace(/^, /, '')]);"
+       " document.querySelector('dialog').close(); } return out; })()")
+
+
+def page(records=True, me=ME, name="index.html"):
+    return (PAGE % (json.dumps(me), json.dumps(RECORDS), name)) + (RECORDS_PAGE if records else "")
+
+
+def search(typed, records=True, me=ME, name="index.html"):
+    """What each of typed finds: {typed: [[group, title, where it is], …]}, in the order shown."""
+    return page_js(ASK % json.dumps(typed), FILES, page(records, me, name))
+
+
+def pick(typed, title, then, before=""):
+    """The one titled title, found for typed on the records page, chosen; then: an expression for what it did."""
+    return page_js(f"(async () => {{ {before}; SgPalette.open({json.dumps(typed)}); for (let i = 0; i < 30; i++) await null;"
+                   f" [...document.querySelectorAll('.pal-opt')].find(o => o.querySelector('.pal-t').textContent === {json.dumps(title)}).click(); return {then}; }})()",
+                   FILES, page())
+
+
+class HealthRecord(unittest.TestCase):
+    def test_allergies_and_problems_are_found_by_name(self):
+        for records in (True, False):   # on the records page, and on another (from the API)
+            got = search(["penicillin", "lymphoma", "anemia", "latex", "gout"], records, name="index.html" if records else "sources.html")
+            mine = {q: [x for x in xs if x[0] == "Health record"] for q, xs in got.items()}
+            self.assertEqual(mine, {"penicillin": [["Health record", "Penicillin", "Allergy"]], "lymphoma": [["Health record", "Hodgkin lymphoma", "Problem"]],
+                                    "anemia": [["Health record", "Anemia", "Problem · Resolved"]], "latex": [], "gout": []},
+                             "each the Overview lists, once, with the status the record gives")
+
+    def test_an_allergy_recorded_as_ended_is_said_to_be_on_file(self):
+        was, line = RECORDS["problems"], "On file, not on the Overview: "
+        allergy = lambda name, status: {"name": "Allergy: " + name, "type": "Allergy", "substance": name, "status": status}
+        ended = [allergy("Latex", "Resolved"), allergy("Sulfa", "Inactive"), allergy("Morphine", "Refuted"), allergy("Codeine", "Entered in error")]
+        RECORDS["problems"] = [allergy("Penicillin", "Active"), allergy("Penicillin", "Resolved"), *ended]
+        try:
+            for records in (True, False):   # on the records page, and on another
+                at = page(records, name="index.html" if records else "sources.html")
+                got = page_js("(async () => { const out = {}; for (const q of %s) { runTimers(); SgPalette.open(q); for (let i = 0; i < 30; i++) await null; const n = document.querySelector('.pal-note');"
+                              " runTimers(); out[q] = [n.hidden ? '' : n.textContent, document.getElementById('sgStatus').textContent, document.querySelectorAll('.pal-opt').length];"
+                              " document.querySelector('dialog').close(); } return out; })()" % json.dumps(["latex", "sulfa", "morphine", "penicillin", "allergy", "codeine", "zzz"]), FILES, at)
+                for q, says in (("latex", "Latex (Allergy · Resolved)."), ("sulfa", "Sulfa (Allergy · Inactive)."), ("morphine", "Morphine (Allergy · Refuted).")):
+                    self.assertEqual(got[q], [line + says, line + says, 0], "said in place of “Nothing matches”, and announced")
+                self.assertEqual(got["penicillin"][0], line + "Penicillin (Allergy · Resolved).", "beside the current one")
+                self.assertEqual(got["penicillin"][1], f"{got['penicillin'][2]} found. {got['penicillin'][0]}")
+                for name in ("Latex", "Sulfa", "Morphine", "Penicillin"):
+                    self.assertIn(name + " (", got["allergy"][0])
+                for q in ("codeine", "zzz"):   # (the record took back what was entered in error)
+                    self.assertEqual(got[q][0], f"Nothing matches “{q}”.")
+        finally:
+            RECORDS["problems"] = was
+
+    def test_a_problem_recorded_twice_opens_the_one_picked(self):
+        was, row = RECORDS["problems"], "el('div', {class: 'ov-row', id: '%s'}, el('span', {class: 'n', text: 'Asthma'}), el('span', {class: 'pill', text: '%s'}))"
+        RECORDS["problems"] = [{"name": "Asthma", "type": "Problem", "status": s} for s in ("active", "resolved")]
+        try:
+            for i in (0, 1):
+                got = page_js(f"(async () => {{ document.body.append(el('div', {{id: 'ovProblems'}}, {row % ('first', 'Active')}, {row % ('second', 'Resolved')})); SgPalette.open('asthma'); for (let i = 0; i < 30; i++) await null;"
+                              f" document.querySelectorAll('.pal-opt').filter(o => o.querySelector('.pal-t').textContent === 'Asthma')[{i}].click(); return document.activeElement.id; }})()", FILES, page())
+                self.assertEqual(got, ("first", "second")[i])
+        finally:
+            RECORDS["problems"] = was
+
+    def test_and_by_what_they_are(self):
+        got = search(["allergy", "allergies", "problem list", "diagnosis"])
+        for q in ("allergy", "allergies"):
+            self.assertIn(["Health record", "Penicillin", "Allergy"], got[q])
+        for q in ("problem list", "diagnosis"):
+            self.assertIn(["Health record", "Hodgkin lymphoma", "Problem"], got[q])
+
+    def test_a_relatives_condition_is_said_to_be_theirs(self):
+        for records in (True, False):
+            got = search(["breast cancer", "mother"], records, name="index.html" if records else "sources.html")
+            self.assertIn(["Health record", "Mother (Ann)", "Family history · Breast cancer"], got["breast cancer"])
+            self.assertIn(["Health record", "Mother (Ann)", "Family history"], got["mother"])
+
+    def test_vaccines_are_found_by_the_everyday_words(self):
+        got = search(["vaccine", "vaccines", "immunizations", "shot"], records=False, name="sources.html")
+        for q, xs in got.items():
+            self.assertIn("Influenza, seasonal", [t for g, t, _ in xs if g == "Events"], q)
+
+    def test_one_found_opens_where_it_is(self):
+        rows = ("const c = el('div', {id: 'ovAllergies'}, el('div', {class: 'ov-row'}, el('span', {class: 'n', text: 'Penicillin'}))); document.body.append(c);"
+                "const p = el('div', {id: 'ovProblems'}, el('div', {class: 'ov-row', hidden: ''}, el('span', {class: 'n', text: 'Anemia'})),"
+                " el('button', {'aria-expanded': 'false', onclick: () => { p.querySelector('.ov-row').hidden = false; }})); document.body.append(p)")
+        focus = "[state.tab, document.activeElement.textContent, document.activeElement.checkVisibility(), IN_SIGHT.includes(document.activeElement)]"
+        self.assertEqual(pick("penicillin", "Penicillin", focus, rows), ["overview", "Penicillin", True, True])
+        self.assertEqual(pick("anemia", "Anemia", focus, rows), ["overview", "Anemia", True, True], "one behind the card's “more” is shown")
+        self.assertEqual(pick("glaucoma", "Mother (Ann)", "CALLED"), ["tab overview", "relative mother|ann"])
+
+
+class Places(unittest.TestCase):
+    def test_measurements_are_found_where_theyre_charted(self):
+        tabs = "{ const n = document.createElement('a'); n.id = 'tab-health'; n.textContent = 'Body and activity'; document.body.append(n); SgNav.TABS.push('health'); }"
+        words = ["blood pressure", "bp", "heart rate", "pulse", "oxygen", "temperature", "glucose", "ecg", "growth chart", "body mass index", "workouts"]
+        got = page_js(ASK % json.dumps(words), FILES, page() + tabs)
+        for q in words:
+            self.assertIn(["Records tabs", "Body and activity", "Records tab"], got[q], q)
+
+    def test_log_out(self):
+        for typed in ("log out", "logout", "sign out"):
+            self.assertIn(["Actions", "Log out", "Your account"], search([typed])[typed])
+        first = search(["log out", "logout", "sign out"])
+        self.assertEqual(first["log out"][0][1], "Log out")
+        for typed in ("logout", "sign out"):   # the other devices' first, as before
+            self.assertEqual(first[typed][0][1], "Where you're signed in")
+        self.assertEqual(pick("log out", "Log out", "CALLED"), ["log out"], "the menu's own, which asks about what isn't saved")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

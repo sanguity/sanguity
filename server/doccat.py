@@ -7,7 +7,8 @@ A row of doc_catalog (schema step DOC-2) is one document's: its body is encrypte
 checks a change and gives the body it makes; put() keeps it.
 
 A row is written under the key the corrections use for the document's first record (edits.key_of of the lowest id of
-the records linking to the file, records.document_events) and found by a keyed hash of it (key_hash, records.key_hashes,
+the records linking to the file, one hidden or merged into another included, so hiding or merging it changes nothing here:
+row_key) and found by a keyed hash of it (key_hash, records.key_hashes,
 which stays the same across a rotation of the data key), from any of the keys a mark finds a record by
 (edits.marked_keys), so a re-pull that gives the document a new id and its record a new event id keeps it, and so does
 a rename or a re-date of a document with no source key (#1190). A row whose record is gone stays, unapplied, until it
@@ -62,17 +63,17 @@ class NotFound(CatalogError):
     """A document, a record or a link this profile hasn't (404): NO_SUCH, NO_REC or NO_LINK."""
 
 
-def _plain(c):
-    """Whether a character is kept in a catalogue's text: no control (Cc), format (Cf: direction marks and overrides,
-    zero-width ones), private-use, unassigned or surrogate character."""
-    return unicodedata.category(c) not in ("Cc", "Cf", "Co", "Cn", "Cs")
+def _plain(v, i):
+    """Whether v's character i is kept in a catalogue's text: no control (Cc), format (Cf: direction marks and overrides,
+    zero-width ones, but for an emoji's joiners), private-use, unassigned or surrogate character."""
+    return unicodedata.category(v[i]) not in ("Cc", "Cf", "Co", "Cn", "Cs") or documents.joins_emoji(v, i)
 
 
 def _folded(v):
     """One line of text, whitespace folded, the characters _plain() refuses removed."""
     if not isinstance(v, str):
         return None
-    return " ".join("".join(c if _plain(c) or c.isspace() else "" for c in v).split())
+    return " ".join("".join(c if _plain(v, i) or c.isspace() else "" for i, c in enumerate(v)).split())
 
 
 def _note(v):
@@ -81,7 +82,7 @@ def _note(v):
     if not isinstance(v, str):
         return None
     lines = _LINES.sub("\n", v).split("\n")
-    lines = ["".join(c for c in line if _plain(c)).rstrip() for line in lines]
+    lines = ["".join(c for i, c in enumerate(line) if _plain(line, i)).rstrip() for line in lines]
     return "\n".join(lines).rstrip()
 
 
@@ -155,6 +156,16 @@ def key_hash(db, key):
     return got
 
 
+def row_key(db, pid, doc):
+    """The key the document's catalogue row and links are kept under (annotate's, kept with the records): its first
+    record's, hidden or merged away or not. NotFound(NO_SUCH) when no record shown holds it."""
+    from . import records
+    key = records.document_key(db, pid, doc) if isinstance(doc, str) else None
+    if not key:
+        raise NotFound(NO_SUCH)
+    return key
+
+
 def scan_key(db, pid, doc):
     """(#1398) The key of the document's first record (edits.key_of), kept beside its id in the details of results read from
     it, so they find it again when the documents get new ids; None when no record of the profile holds it."""
@@ -166,8 +177,8 @@ def scan_key(db, pid, doc):
 
 def first_event(db, pid, doc):
     """The stored body (edits._event, as imported) of the document's first record, the lowest id of the profile's
-    records linking to it (records.document_events), with its "id": what its Title and Date corrections and its
-    catalogue row are kept under. NotFound(NO_SUCH) when no record of the profile links to it."""
+    records linking to it (records.document_events), with its "id": what its Title and Date corrections are kept
+    under (its catalogue row: row_key). NotFound(NO_SUCH) when no record of the profile links to it."""
     from . import records
     ids = records.document_events(db, pid, [doc]) if isinstance(doc, str) else []
     if not ids:
@@ -579,7 +590,20 @@ def annotate(db, pid, data):
         if doc not in first or eid < first[doc]:
             first[doc] = eid
     by_id = {e.get("id"): e for e in events}
+    of = {doc: by_id[eid] for doc, eid in first.items() if isinstance(doc, str)}   # document id: the record its row and links are kept under
+    kept = {}
+    for e, url in data.pop(edits.FILES, None) or []:   # one of the records hidden or merged away: the first as imported
+        if (m := documents.DOC_URL.search(url)) and m.group(1) in of:
+            kept.setdefault(m.group(1), e)
     have = rows(db, pid)
+    if kept:   # but where only the record shown has a row or a link (an earlier version kept them under it): that one
+        said = {*have, *(r["doc_hash"] for r in link_rows(db, pid))}
+        marks = {id(e): edits.marked_keys(e) for doc, k in kept.items() for e in (k, of[doc])} if said else {}
+        its = _hashes(db, {k for ks in marks.values() for k in ks}) if said else {}
+        has = lambda e: any(its.get(k) in said for k in marks.get(id(e), ()))   # noqa: E731
+        kept = {doc: e for doc, e in kept.items() if has(e) or not has(of[doc])}
+    of.update(kept)
+    data[KEYS] = {doc: edits.key_of(e) for doc, e in of.items()}
     tag_list = tags(db, pid)
     from . import docrules
     brief = docrules.brief(db, pid)   # (documents 4) the rules, by their labels
@@ -588,9 +612,10 @@ def annotate(db, pid, data):
     held = [e for e in events if e.get("k") in keydocs.DOC_KINDS or e.get("id") in files]
     if (seen := _SEEN.get()) is not None:   # (move_profile) the keys each record is found by, and the one it's kept under:
         # its document's first record's, for a record holding a file (its row is the document's)
-        seen.extend((edits.marked_keys(e), edits.key_of(by_id[first[files[e.get("id")]]] if e.get("id") in files else e),
-                     e.get("id") in files and first[files[e.get("id")]] != e.get("id")) for e in held)
+        its = {e.get("id"): of.get(files.get(e.get("id")), e) for e in held}
+        seen.extend((edits.marked_keys(e), edits.key_of(its[e.get("id")]), its[e.get("id")].get("id") != e.get("id")) for e in held)
     if have:
+        held += list(kept.values())
         keys = {id(e): edits.marked_keys(e) for e in held}
         hashes = _hashes(db, {k for ks in keys.values() for k in ks})
         for e in held:
@@ -609,7 +634,7 @@ def annotate(db, pid, data):
         for eid, doc in files.items():
             holding.setdefault(doc, []).append(eid)
         for doc, eid in first.items():
-            body = own.get(eid) or {}
+            body = own.get(of[doc]["id"] if doc in of else eid) or {}
             kind = body.get("kind")
             if not kind:   # (lead ruling F3) worked out from the record its title is, as documents.listed's title
                 if order is None:
@@ -631,14 +656,15 @@ def annotate(db, pid, data):
         data["docTags"] = tag_list
     if brief:
         data["docRules"] = brief
-    _links(db, pid, data, events, details, files, first, by_id)
+    _links(db, pid, data, events, details, files, of)
 
 
 LINKS = "_docLinks"   # (documents 3b) each document's links, in the assembled data only until records._entry/assemble pop it
+KEYS = "_docKeys"   # {document id: row_key's}, popped as LINKS is
 MADE = "_docMade"   # (documents 3b) each document's links Sanguity made, hidden ones too: their rec_hashes, popped as LINKS is
 
 
-def _links(db, pid, data, events, details, files, first, by_id):
+def _links(db, pid, data, events, details, files, of):
     """(annotate's, documents 3b) data[LINKS] = {document id: its links}, each {"h" (the record's rec_hash), "type",
     "id"? (an event's served id, or the own row's), "from"?: "import", "gone"?: True, "hidden"?: True}: the links Sanguity made, in
     record order (each record holding the file, each whose details' scan.doc is the document's id, #1672), then each
@@ -693,7 +719,7 @@ def _links(db, pid, data, events, details, files, first, by_id):
     rows = link_rows(db, pid)
     if rows:
         doc_of = {}   # doc_hash: document, by any key its first record is found by
-        keys = {doc: edits.marked_keys(by_id[first[doc]]) for doc in docs}
+        keys = {doc: edits.marked_keys(of[doc]) for doc in docs}
         kh = _hashes(db, {k for ks in keys.values() for k in ks})
         for doc, ks in keys.items():
             for k in ks:
@@ -731,6 +757,8 @@ def settle_links(data, made=None):
     popped too; made (a dict): filled with {document id: frozenset of the rec_hashes of the links Sanguity made, the
     ones a person hid included} (what tells a hidden link the import still makes from one it no longer does)."""
     got = data.pop(MADE, None) if isinstance(data, dict) else None
+    if isinstance(data, dict):
+        data.pop(KEYS, None)   # (records._entry reads it first)
     if isinstance(made, dict) and isinstance(got, dict):
         made.update({d: frozenset(hs) for d, hs in got.items()})
     links = data.pop(LINKS, None) if isinstance(data, dict) else None
@@ -794,13 +822,9 @@ def bulk(db, pid, docs, change, by):
             raise CatalogError(NO_TAG)
     listed = (records.document_list(db, pid) or (None, {}))[1]
     have = rows(db, pid)   # one read: {key_hash: body}
-    found = {}   # doc: its first record's key (the lowest id of those linking to it, as first_event's)
+    found = {}   # doc: its row's key (row_key)
     for d in docs:
-        ids = (listed.get(d) or {}).get("events") or []
-        try:
-            found[d] = edits.key_of(edits._event(db, pid, min(ids))) if ids else None
-        except edits.EditError:
-            found[d] = None
+        found[d] = records.document_key(db, pid, d) if d in listed else None
     hashes = records.key_hashes(db, [k for k in found.values() if isinstance(k, str)])
     missing = [d for d in docs if not hashes.get(found[d])]
     made = {}
@@ -1113,14 +1137,14 @@ def relink_plan(db, pid, docs):
     """(#1897) A Remove's Undo, read before the add writes anything (a read of the records after a write in the same
     transaction would keep records built from it under the moved revision, there still when a refusal rolls it back):
     [(the document's key, the rec_hashes of the links Sanguity makes to it)] of each of docs (document ids, links_to's
-    as the page sent them back) that's still a document of profile pid, read from the listing and first_event. One
+    as the page sent them back) that's still a document of profile pid, read from the listing and row_key. One
     deleted since, or not of this profile, is left out without a word."""
     from . import records
     listed = (records.document_list(db, pid) or (None, {}))[1]
     out = []
     for doc in dict.fromkeys(d for d in docs if isinstance(d, str) and d in listed):
         try:
-            key = edits.key_of(first_event(db, pid, doc))
+            key = row_key(db, pid, doc)
         except CatalogError:   # listed by no record now
             continue
         out.append((key, frozenset(listed[doc].get("made") or ())))

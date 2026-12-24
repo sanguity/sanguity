@@ -224,6 +224,16 @@ class UnlistedCodes(unittest.TestCase):
             obs.append(f'<code {c}displayName="{name}"/><effectiveTime value="2026030{1 + i % 3}080000-0500"/>{v}')
         return {x["name"]: (sorted(p[1] for p in x["pts"]), [t[1] for t in x["txt"]], x.get("loinc")) for x in self.read(obs)}
 
+    def test_a_number_kept_as_text_is_said(self):
+        """"1,250" may be 1250 or 1.25 in a document: kept as text, and the import's notes say so. Words that are the result
+        ("Negative") aren't said, nor is a number read."""
+        value = lambda v: f'<code displayName="Vitamin B12"/><effectiveTime value="20260301080000-0500"/><value xsi:type="ST">{v}</value>'   # noqa: E731
+        for given, want in ((("1,250", "&lt;1,000", "Negative", "4,5"), "2 values couldn't be read as a number, so they were kept as text, not "
+                             "charted: Vitamin B12 ('1,250'), Vitamin B12 ('<1,000')."),
+                            (("1,250",), "1 value couldn't be read as a number, so it was kept as text, not charted: Vitamin B12 ('1,250').")):
+            self.read([value(v) for v in given])
+            self.assertEqual([w for w in self.warnings if "number" in w], ["x.xml: " + want])
+
     def read(self, obs):
         """The fixture's lab series, with its urine color replaced by observations (each one's code, time and value)."""
         tmp = tempfile.mkdtemp()
@@ -239,6 +249,7 @@ class UnlistedCodes(unittest.TestCase):
         out = ccda.parse({"x.xml": p})
         from server import importers
         self.assertEqual(importers.check(out), [])
+        self.warnings = out["warnings"]
         return out["data"]["labs"]
 
     def test_a_urine_test_is_never_the_blood_test_of_its_name(self):

@@ -41,9 +41,9 @@ English. Each run gets a folder of its own in the temporary folder with links to
 
   python -m server.ocr check      recognises SAMPLE with the built-in English (CI's Docker jobs run it)
 """
-import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.parse
+import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, unicodedata, urllib.parse
 
-from . import config, crypto, db as dbm, doc_sha, docrules, net, ocr_lines, records, settings, updater
+from . import config, crypto, db as dbm, doc_sha, docrules, documents, net, ocr_lines, records, settings, updater
 
 log = logging.getLogger("sanguity.ocr")
 
@@ -902,7 +902,7 @@ def status(db):
 # ---------------------------------------------------------------- finding documents, and a document's text
 
 def _flat(text):
-    return " ".join(text.lower().split())
+    return " ".join(documents.unaccented(text.lower()).split())
 
 
 def found_texts(db, pid, q):
@@ -929,9 +929,9 @@ def search(db, pid, q):
 def snippet(text, q, width=120):
     """The words around q's first match in text (documents 1, #1399: the Documents page's "in its text: “…”"):
     whitespace folded, width characters centred on the match (starting at it when q is longer), "…" where it's cut."""
-    text, q = " ".join(str(text or "").split()), _flat(str(q or ""))[:200]
-    low = text.lower()
-    if len(low) != len(text):   # a letter whose lower case is longer (İ): cut the lower-cased text, so the match lines up
+    text, q = " ".join(unicodedata.normalize("NFC", str(text or "")).split()), _flat(str(q or ""))[:200]
+    low = documents.unaccented(text.lower())
+    if len(low) != len(text):   # a letter whose lower case is another length: cut the lower-cased text, so the match lines up
         text = low
     at = low.find(q) if q else -1
     if at < 0:
@@ -945,12 +945,36 @@ def snippet(text, q, width=120):
     return ("…" if start > 0 else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
-def snippets(db, pid, q):
-    """{document id: snippet(its text, q)} of the documents found_texts finds that a record the page has links to (a
-    hidden record's document gives none). Never logged: a search isn't an open (documents design §5.3)."""
-    linked = records.document_list(db, pid)
-    linked = linked[1] if linked else {}
-    return {d: snippet(text, q) for d, text in found_texts(db, pid, q) if linked.get(d, {}).get("events")}
+def still_reading(db, pid):
+    """Whether the text of one of profile pid's documents is still to be read, so a search may find more later."""
+    return available() and db.execute(f"""SELECT 1 FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+        WHERE d.profile_id=? AND d.ext IN ({_TYPES_SQL}) AND (t.state IS NULL OR (t.state = 'reading' AND t.tries < ?)) LIMIT 1""",
+                                      (pid, *TYPES, TRIES)).fetchone() is not None
+
+
+def words_found(db, pid, q):
+    """The Documents page's search of the texts, each of q's words on its own: {"events", as search gives them, "words":
+    {document id: those of q's words its text has}, "snippets": {document id: snippet(its text, q; else, where the words
+    aren't side by side, the longest of them it has)}}, of the documents with any of them that a record the page has links to
+    (a hidden record's gives none). Never logged: a search isn't an open (documents design §5.3)."""
+    flat, out = _flat(str(q or ""))[:200], {"events": [], "snippets": {}, "words": {}}
+    if len(flat) < MIN_QUERY:
+        return out
+    linked = (records.document_list(db, pid) or (None, {}))[1]
+    whole, words = [], list(dict.fromkeys(flat.split()))
+    for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
+                           WHERE d.profile_id=? AND t.state='found'""", (pid,)):
+        text = crypto.dec(r["body"]) or ""
+        low, doc = _flat(text), r["doc_id"]
+        has = [w for w in words if w in low]
+        if not has or not linked.get(doc, {}).get("events"):
+            continue
+        if flat in low:
+            whole.append(doc)
+        out["words"][doc] = has
+        out["snippets"][doc] = snippet(text, flat if flat in low else max(has, key=len))
+    out["events"] = records.document_events(db, pid, whole) if whole else []
+    return out
 
 
 def text_state(ext, state, tries):

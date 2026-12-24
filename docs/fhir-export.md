@@ -122,9 +122,12 @@ and activity (`Activity`, `Heart`, `Sleep`, `Body`, `Glucose`...), as a second `
 ## What isn't in it
 
 A FHIR bundle has no place for these, so they stay out, and the page and README.txt say so: **the journal**, the
-profile's **settings** (other than About this person), **workouts**, **out-of-pocket payments**, the **activity log**
-and the **original uploads**. Whatever is unticked stays out too, and cycle records unless ticked for this export.
-README.txt also counts anything else left out, such as a document whose file is no longer on the server. For
+profile's **settings** (other than About this person), **workouts**, **out-of-pocket payments**, **logged doses**,
+**dose schedules**, **medications' supply settings**, **visit questions and notes**, **follow-ups**, **records requests**,
+**appeals of claims and disputes of bills**, **bills and plan years typed in**, **insurance plans and cards**,
+**documents' tags, notes, links and rules**, **the activity log** and **the original uploads**. Whatever is unticked stays out too, and cycle records unless ticked for this export.
+README.txt says how many of most of them were left out (your own Only me questions for a visit aren't counted), and anything else
+that was, such as a document whose file is no longer on the server. For
 everything, settings and the journal included, use Sanguity's own format.
 
 ## Reading it back

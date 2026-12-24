@@ -71,6 +71,8 @@ EDITED_DAY = "editedDay"   # sparse map on a series: {str(idx) / "t"+str(idx): {
 DAYS_MOST, MINS_MOST = 4_000_000, 24 * 60   # how far a result_day edit may move a result, in days and the minutes of a clock change
 SYNTH_BASE = 1_000_000_000   # synthetic split-out labitem/labday ids (disjoint from real ids, journal <0, cycle 5e8, watch >2e9)
 UNLISTED = "_unlisted"   # (#950) apply()'s lab events hidden, for records._assemble to pop (never served)
+FILES = "_fileRecords"   # the records holding a file as imported, in id order, [(event, file's address)], when one of
+                         # them is hidden or merged away: a document's catalogue stays its first's (doccat.annotate, which pops it)
 HIDDEN = "_hiddenKeys"   # (#1905) apply()'s events hidden by hand: the keys a mark finds each by (marked_keys), for
                          # doccat._links to pop (never served): a link to one is "hidden", not gone
 RULE = "kind_rule"   # not made with add(): add_batch()
@@ -675,10 +677,13 @@ def apply(db, pid, data):
     listed = []
     data.pop("edits", None)   # never one an import brought along (an export's data.json)
     data.pop(HIDDEN, None)   # (#1905) nor its hidden keys: only this apply sets them
+    data.pop(FILES, None)
     if not rows:
         return data
     events, details, costs = list(data.get("events") or []), data.get("details") or {}, data.get("costs") or []
     labs = data.get("labs") or []
+    files = [(e, d["url"]) for e in sorted(events, key=lambda e: e["id"])   # (before a merge gives one the other's file)
+             if isinstance(d := details.get(str(e["id"])), dict) and d.get("type") == "file" and isinstance(d.get("url"), str)]
     hidden, folded, moved = set(), {}, False   # folded: id of a merged-in event -> the id it went into
     days = set()   # the lab days whose lists change: one merged into, or listing an event hidden or merged in (#889)
 
@@ -781,6 +786,8 @@ def apply(db, pid, data):
     if off:
         data[UNLISTED] = {"events": off, "details": {str(e["id"]): details[str(e["id"])] for e in off if str(e["id"]) in details}}
     gone = hidden | set(folded)
+    if any(e["id"] in gone for e, _ in files):
+        data[FILES] = files
     if gone:
         for i in gone:
             details.pop(str(i), None)

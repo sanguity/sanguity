@@ -98,7 +98,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   const baseY = ry => ry + 1 + (rowH - gap) / 2 + fsz * .36;   // a row's words' baseline, their middle on its cells'
   if (!rows.length || !cols.length) {   // a plot kept to drag back to where the draws are, and double-click (#382)
     svg.replaceChildren(el("svg:rect", {width: avail, height: 96, fill: "transparent"}),
-      el("svg:text", {x: avail / 2, y: 52, "text-anchor": "middle", text: !rows.length && state.labQ ? "No lab names match the filter." : "No lab draws in this date range."}));
+      el("svg:text", {x: avail / 2, y: 52, "text-anchor": "middle", text: !rows.length && state.labQ ? "No lab names match the filter." : "No lab draws in this period."}));
     svg.setAttribute("viewBox", `0 0 ${avail} 96`); svg.setAttribute("width", avail); svg.setAttribute("height", 96); svg.setAttribute("aria-label", hmSays(0, 0));
     svg._geom = {L: LW, R: avail - 8, w: avail}; axis.replaceChildren(); axis.setAttribute("height", 0); return;
   }
@@ -341,7 +341,7 @@ function rowRanges(s) {
 let hmAbout = 0;
 function hmTable(rows, cols, grp) {
   const box = $("#hmTable");
-  if (!rows.length || !cols.length) { box.replaceChildren(el("p", {class: "hint", text: "No lab draws in this date range."})); return; }
+  if (!rows.length || !cols.length) { box.replaceChildren(el("p", {class: "hint", text: "No lab draws in this period."})); return; }
   const bodies = [];
   let panel = null, tb = null;
   for (const s of rows) {

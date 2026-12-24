@@ -57,7 +57,8 @@ def state(pid: int, s=Depends(user), db=Depends(get_db)):
     prof.sync_build(db, pid)
     return {"links": links.listing(db, pid, s["id"]), "labs": links.lab_names(db, pid, s["id"]), "max_hours": links.MAX_HOURS,
             "sections": links.offered(db, pid, s["id"]),   # a measure only when there's some (#225)
-            "sharing": server_settings.sharing_state()}   # (#1339) the sharing address while one is on, else None
+            "sharing": server_settings.sharing_state(),   # (#1339) the sharing address while one is on, else None
+            **server_settings.sharing_base(False)}   # base: the public address a link is made at, where one is set (make, below)
 
 
 @router.post("/api/profiles/{pid}/links")

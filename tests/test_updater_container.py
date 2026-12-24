@@ -25,6 +25,16 @@ class AppImage(unittest.TestCase):
         self.assertIn('sed -i "s/\\${SANGUITY_VERSION:-latest}/\\${SANGUITY_VERSION:-${VERSION}}/" /app/compose.release.yaml', s)
         self.assertIn('grep -qF "\\${SANGUITY_VERSION:-${VERSION}}" /app/compose.release.yaml', s)
 
+    def test_the_image_carries_the_licences(self):
+        s = self.release_stage()
+        self.assertRegex(s, r"(?m)^COPY LICENSE LICENSE-EXCEPTION\.md docker/licenses/ /app/licenses/$")
+        with open(os.path.join(ROOT, "docker", "licenses", "tesseract-LICENSE.txt"), encoding="utf-8") as f:
+            self.assertIn("Apache License", f.read())
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            part = f.read().split("\n## License\n", 1)[1]
+        for name in ("Tesseract", "Leptonica", "tessdata_fast", "SecLists"):
+            self.assertIn(name, part)
+
     def test_the_asset_sed_is_the_same(self):
         with open(os.path.join(ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
             self.assertIn('sed "s/\\${SANGUITY_VERSION:-latest}/\\${SANGUITY_VERSION:-$VERSION}/" compose.release.yaml', f.read())

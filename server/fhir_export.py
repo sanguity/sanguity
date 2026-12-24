@@ -50,8 +50,8 @@ stay" is made, and a result two sources gave goes once, linked as the same resul
 copies once, one Observation in each report that holds it).
 Ids are stable: a uuid5 of the profile and of each record's source key (else its kind, time and title), so the same
 record exported again has the same id, and fullUrls are urn:uuid: of them.
-Not in it, as FHIR has no place for them: the journal, settings (other than About this person), workouts,
-out-of-pocket payments, the activity log and the original uploads; and whatever was left unticked.
+Not in it: NOT_MAPPED, which the page and README.txt name too (README.txt with how many of each); and whatever was
+left unticked.
 Written as it's sent, a resource at a time, like Export everything (export.py).
 """
 import collections, datetime, html, json, os, re, urllib.parse, uuid, zipfile
@@ -76,8 +76,21 @@ PARTS = [
     ("person", "About this person: birth date, sex used for reference ranges, heights"),
 ]
 PART_KEYS = [k for k, _ in PARTS]
-NOT_MAPPED = ["the journal", "settings (other than About this person)", "workouts", "out-of-pocket payments",
-              "the activity log", "the original uploads"]
+NOT_MAPPED = ["the journal", "settings (other than About this person)", "workouts", "out-of-pocket payments", "logged doses",
+              "dose schedules", "medications' supply settings", "visit questions and notes (Only me ones aren't counted)", "follow-ups", "records requests",
+              "appeals of claims and disputes of bills", "bills and plan years typed in", "insurance plans and cards",
+              "documents' tags, notes, links and rules", "the activity log", "the original uploads"]
+# what people wrote that stays out, counted in README.txt: (what it's called there, its table, which of its rows)
+LEFT_TABLES = [("journal entries", "journal", ""), ("logged doses", "med_doses", ""), ("dose schedules", "med_reminders", ""),
+               ("medications' supply settings", "med_supply", ""),
+               ("visit questions and notes shared with the profile", "visit_prep_items", " AND private_to IS NULL"),
+               ("follow-ups", "followups", ""), ("records requests", "records_requests", ""),
+               ("appeals of claims and disputes of bills", "claim_appeals", ""), ("bills typed in", "cost_bills", ""),
+               ("plan years typed in", "cost_plans", ""), ("insurance plans", "insurance_plans", ""),
+               ("documents' tags", "doc_tags", ""), ("documents' links to records", "doc_links", " AND state='linked'"), ("document rules", "doc_rules", "")]
+# export.PARTS' keys that NOT_MAPPED covers; the rest (medEntries, familyEntries) go in the bundle
+LEFT_PARTS = ("journal", "doses", "reminders", "supply", "costPlans", "costBills", "followups", "requests", "appeals", "prep",
+              "docCatalog", "docTags", "docLinks", "docRules")
 
 NS = uuid.UUID("6d1c3f2e-2a5b-5c1f-9a0e-205f4e1b0c3d")   # the namespace of every id this writes (uuid5)
 DOC = "https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md"
@@ -167,7 +180,9 @@ def plan(db, pid, parts, cycle=False):
     base = export.plan(db, pid, cycle=cycle, shown=True)
     have = settings.stored(db, "profile", pid)
     created = db.execute("SELECT created FROM profiles WHERE id=?", (pid,)).fetchone()["created"]
-    return {**base, "parts": set(parts), "created": created,
+    left = {what: n for what, table, more in LEFT_TABLES
+            if (n := db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?{more}", (pid,)).fetchone()[0])}
+    return {**base, "parts": set(parts), "created": created, "left": left,
             "person": {"birthDate": have.get("person.birthDate") or "", "sex": have.get("person.sex") or "",
                        "heights": have.get("person.heights") or []}}
 
@@ -1150,8 +1165,6 @@ def _home(b, watch):
             yield _obs(b, ("phone-height", h[0]), cc("Body height", coding(LOINC, "8302-2", "Body height")), dt(h[0], zone),
                        {"valueQuantity": qty(_num(h[1]), "cm")}, ("vital-signs",), performer=b.subject(),
                        device=_device(b, h[2] if len(h) > 2 else None, "Apple Health"), profile="bodyheight")
-    if watch.get("exercise"):
-        b.leave("workouts", len(watch["exercise"]))
 
 
 def _waveform(path):
@@ -1264,8 +1277,12 @@ def resources(p, b):
         yield from _cycle(b, p["cycle"])
     if (data.get("outOfPocket") or {}).get("payments"):
         b.leave("out-of-pocket payments", len(data["outOfPocket"]["payments"]))
-    if data.get("journal"):
-        b.leave("journal entries", len(data["journal"]))
+    if watch.get("exercise"):
+        b.leave("workouts", len(watch["exercise"]))
+    for what, n in p["left"].items():
+        b.leave(what, n)
+    if (phone := watch.get("med_doses")):
+        b.leave("doses logged on the phone", len(phone))
     yield from (_clean(r) for _, r in sorted(b.shared.items(), key=lambda kv: kv[1]["id"]))
 
 
@@ -1337,8 +1354,8 @@ source says what each record became. Another Sanguity reads it too, through its 
 What it holds:
 {lines}
 
-Not in it, as a FHIR bundle has no place for them: {', '.join(NOT_MAPPED)}.
-{'Left unticked for this export: ' + '; '.join(left_out) + '.' + chr(10) if left_out else ''}{'Cycle records: ticked in for this export.' + chr(10) if p.get('cycle') else ''}{'Also left out:' + chr(10) + gone + chr(10) if gone else ''}
+Not in it, as Sanguity's FHIR export has no place for them: {', '.join(NOT_MAPPED)}.
+{'Left unticked for this export: ' + '; '.join(left_out) + '.' + chr(10) if left_out else ''}{'Cycle records: ticked in for this export.' + chr(10) if p.get('cycle') else ''}{'How many were left out:' + chr(10) + gone + chr(10) if gone else ''}
 To keep everything, settings and the journal included, use Export everything's Sanguity zip instead.
 """
     zf.writestr(info("README.txt"), readme.encode())
