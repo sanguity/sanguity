@@ -603,7 +603,7 @@ def _medications(data, now):
             name = " ".join(x for x in (m.get("name") or "Medication", medications.typed_strength(m)) if x) if s is known else s.get("title") or "Medication"
             mine.append(({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
                           "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])}, medications.listed_on(s)))
-        if note := medications.unsure(m, len(mine)):
+        if note := medications.unsure(m, len(mine), now):
             mine = sorted(mine, key=lambda x: x[1], reverse=True)
             mine = [({**r, "listed": day, "note": note, **({"more": True} if i else {})}, day) for i, (r, day) in enumerate(mine)]
         if mine:
