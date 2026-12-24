@@ -532,12 +532,12 @@ def reminds(r):
 
 
 def times_on(r, day, m=None):
-    """The times "HH:MM" a line gives on day; m, its medication from the records: none once they say it stopped, nor on a day
+    """The times "HH:MM" a line gives on day, one as often as the line has it; m, its medication from the records: none once they say it stopped, nor on a day
     between the times it was taken (#1161), nor before it starts (#1412), nor once the listing it was set by stopped
     (med_reminders.stopped_on)."""
     from . import med_log, medications
     of = (m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by")) if m else ()
-    return {at for at, _ in med_log.scheduled([r], day, *of)}
+    return [at for at, _ in med_log.scheduled([r], day, *of)]
 
 
 def _dose_times(db, pid, since, until):
@@ -550,7 +550,7 @@ def _dose_times(db, pid, since, until):
         zone = _zone(db, r, pid)
         today = (datetime.fromtimestamp(until, zone) if zone is not None else datetime.fromtimestamp(until)).date()
         for day in (today - timedelta(days=1), today):
-            for hm in sorted(times_on(r, day)):
+            for hm in sorted(set(times_on(r, day))):
                 at = _at(day, hm, zone)
                 if since <= at <= until:
                     out.append((r, day, hm, at))

@@ -9,7 +9,7 @@ it (latest_seen). A lab's page is its chart (trends.js drawChart, ranges.js rang
 A value, everywhere here: {"said": "11.4", "unit": "g/dL", "flag": "low", "high", "flagged" (its report flags it and says
 neither way) or null, "flag_said": "Low", "range_said": "Range 11.7–15.5" or null, "place": 0 to 1 on a strip whose
 middle half is the range, or null, "day": the person's day of it, "reported_said": "Reported 6.2 mmol/L, ref 3.9–5.5" where
-that's in another unit, or null, "note": "no reference range" where it has none and no flag, "given in words, not judged
+that's in another unit, or null, "note": "critical on its report" where its report flags it so, "no reference range" where it has none and no flag, "given in words, not judged
 here" where it can't be told whether its report flags it, "given in words, not flagged by its report", or
 null, "ahead_said": "Dated ahead" or null}.
 
@@ -68,6 +68,7 @@ NOT_WORKED_OUT = "change not worked out"
 NOT_JUDGED = "given in words, not judged here"
 NOT_FLAGGED = "given in words, not flagged by its report"
 NO_RANGE = "no reference range"
+CRITICAL = "critical on its report"   # (ranges.js CRITICAL_SAID)
 AHEAD = "Dated ahead"
 # explain.js EXPLAIN_SAYS (test_phone_labs holds them to it)
 GENERAL = "This is about the test in general, not about any result in these records."
@@ -98,7 +99,7 @@ def _value(s, p, today, most=SHORT):
         return {**v, "range_said": p.range_said and _cut(f"ref {p.range_said}", most),
                 "note": NOT_JUDGED if p.unknown else None if p.flag else NOT_FLAGGED}
     return {**v, "unit": _cut(s.unit, SHORT), "range_said": p.range_said and f"Range {p.range_said}", "place": p.place,
-            "note": None if p.range_said or p.flag else NO_RANGE, "reported_said": p.reported and _cut(f"Reported {p.reported}", most)}
+            "note": CRITICAL if p.critical and p.flag else None if p.range_said or p.flag else NO_RANGE, "reported_said": p.reported and _cut(f"Reported {p.reported}", most)}
 
 
 def _page(items, start, most, make, room):
@@ -168,6 +169,22 @@ def _order(name):
 
 # ---------------------------------------------------------------- the sentences over a list
 
+def _unplaced(p):
+    """ranges.js rangeUnplaced: whether a number given as a bound may be in or out of its range ("<60" against 15 to 60)."""
+    c = "" if p.value is None or p.flag else common.comparator(p.said) or ""
+    if not c or p.low is None and p.high is None:
+        return False
+    edge = p.range_said[0]   # ("<" or ">" where the limit itself is outside)
+    if c[0] == "<":
+        return bool(p.low) or p.high is not None and (p.value > p.high or p.value == p.high and c == "<=" and edge == "<")
+    return p.high is not None or p.value < p.low or p.value == p.low and c == ">=" and edge == ">"
+
+
+def _unplaced_said(k):
+    """ranges.js unplacedWords"""
+    return f"; {k:,} given only as above or below a number may be in or out of {'its' if k == 1 else 'their'} range" if k else ""
+
+
 def _not_judged(names):
     """ranges.js wordsNotJudged"""
     more = f" and {len(names) - 3:,} more" if len(names) > 3 else ""
@@ -183,12 +200,12 @@ def _left_out(bare, plain, ahead, new=False):
 
 
 def _out_said(n, out, odd, unsure, new=False, bare=0, ahead=0, rated=True, plain=0, unranged=False, earlier=0,
-              latest="with a range", beside=False):
+              latest="with a range", beside=False, unplaced=0):
     """lab-ledger.js labsOutWords: of n labs, out outside their range and odd flagged on their report alone at their latest
     result; unsure: the names of those whose latest day has words that can't be told flagged or not. earlier: how many of out and
     odd, or of the n where there are none, are so by a result known not to be their latest (_latest_of): it's the latest that
     latest says of. beside: some
-    number that isn't outside has one of its own day that is.
+    number that isn't outside has one of its own day that is. unplaced: how many of the n are a bound their range can't place.
     Then the labs n leaves out, which nothing here judges: bare have no reference range, plain are in words their report
     didn't flag, ahead have only results dated ahead. unranged: some number of the n has no range.
     rated: False where there are numbers, but none with a range or a flag, so nothing's said of those."""
@@ -196,7 +213,7 @@ def _out_said(n, out, odd, unsure, new=False, bare=0, ahead=0, rated=True, plain
     its, when = "its" if k == 1 else "their", f"at {'their' if k > 1 else 'its'} latest{' new' if new else ''} result{'s' if k > 1 else ''}"
     if earlier:
         when += f" {latest}" if earlier == (k or n) else f" or {'their' if k else 'its'} latest {latest}"
-    more = f"; {_not_judged(unsure)}" if unsure else ""
+    more = _unplaced_said(unplaced) + (f"; {_not_judged(unsure)}" if unsure else "")
     one = "One lab" if others else "The one lab"
     if n and not k and not rated:
         said.append(f"{_not_judged(unsure)}.")
@@ -405,7 +422,8 @@ def _sentences(listed, since=False):
     rated = any(map(_ranged, judged)) or not (bare or plain or ahead or any(r.last for r in judged))
     unranged = any(not p.range_said for r in judged for p in (*r.last, *r.later) if not _in_words(p))
     said = _out_said(len(judged), out, sum(map(_flagged, judged)) - out, unsure, since, bare, ahead, rated, plain, unranged,
-                     len(earlier), earlier[0] if len(set(earlier)) == 1 else "that can be judged", any(r.outside for r in judged))
+                     len(earlier), earlier[0] if len(set(earlier)) == 1 else "that can be judged", any(r.outside for r in judged),
+                     sum(not r.words and any(map(_unplaced, r.last)) for r in judged))
     return said, " ".join([
         f"No lab's latest result {f'given in numbers is flagged; {_not_judged(unsure)}' if unsure else 'is flagged'}.",
         *(f"{m:,} {has}." for m, has in _left_out(bare, plain, ahead))])

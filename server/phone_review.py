@@ -149,7 +149,7 @@ _WHOLE = [(re.compile(p, re.S), w) for p, w in (
     (r"^Sanguity didn't recognise these files\..*", NOT_KNOWN),
     (r"^" + re.escape(jobs.INTERRUPTED), "This was stopped before it finished, and nothing was saved. Add the files again."),
     (r"^" + re.escape(jobs.NOTHING), EMPTY), (r"^" + re.escape(jobs.NOTHING_NEW), ALL_HERE), (r"^" + re.escape(jobs.ALL_HERE), ALL_HERE),
-    (r"^The .*?importer returned records Sanguity can't load: ?.*?(?= Nothing was saved\.|$)", "These files couldn't be read as health records."),
+    (r"^The .*?importer returned records Sanguity can't load: ?.*$", phone_try.CANT),
     (r"^Without the duplicates, the .* records couldn't be loaded: .*?(?= Nothing was saved\.|$)", "What's new in these files couldn't be put together on its own."),
     (r"^There's no importer called .*?(?= Nothing was saved\.|$)", "Sanguity can't read this kind of file."),
     (r"^There isn't room to read this upload: .*", "There isn't enough free space on this phone to read these files. Nothing was saved."),
@@ -396,7 +396,8 @@ class _Records:
     def __init__(self, db, pid, data, shown):
         self.zone = zone_of(db, pid)
         self.here = records.assemble(db, pid, raw=True) or {}   # by their keys as imported
-        self.mine = _medications(shown)
+        self.day = settings_today(db, pid)
+        self.mine = _medications(shown, self.day)
         self.seen = {e["id"]: e for e in shown.get("events") or []}
         self.as_, self.then = {}, {}
         self.new = data
@@ -475,7 +476,7 @@ class _Records:
         have another name by then, which is what the file's own parts may have it under."""
         def ids(data):   # {a medication's key: the records it's made of}
             return {m["key"]: [*(i for s in m["spans"] for i in s["ids"]), *(f["id"] for f in m["fills"])] for m in medications.history(data)}
-        was, self.then = {i: key for key, of in ids(shown).items() for i in of}, _medications(after)
+        was, self.then = {i: key for key, of in ids(shown).items() for i in of}, _medications(after, self.day)
         for key, of in ids(after).items():
             if key not in self.mine and (here := next((was[i] for i in of if was.get(i) in self.mine), None)):
                 self.as_[key] = here
@@ -565,7 +566,7 @@ def _put_back(db, pid, name, data, dups, own, names):
             with export.undone(db):
                 after = phone_try.tried(db, pid, uid, name, data, dups)
                 left = _reminding(db, pid, shown, out["until"][:10])
-            return _with_meds(out, _Meds(), shown, after, left)
+            return _with_meds(out, _Meds(), shown, after, left, settings_today(db, pid))
     except _REFUSALS as e:
         return {**out, "cant": line(str(e), 1000)}
     except phone_try.Unshown:
@@ -585,8 +586,8 @@ def _reminding(db, pid, shown, today, last=None):
     return out
 
 
-def _with_meds(out, meds, shown, after, left):
-    meds.compare(_medications(shown), _medications(after or shown), left)
+def _with_meds(out, meds, shown, after, left, day):
+    meds.compare(_medications(shown, day), _medications(after or shown, day), left)
     said = meds.told()
     return {**out, "cant": TOO_MANY_MEDS} if len(said) + sum(map(len, ((out["back"] or {}).get("of") or {}).values())) > MEDS else {**out, "meds": said}
 
@@ -611,7 +612,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     lines = _Lines()
     rec.meet(shown, after or {})
     kept, of = lines.meds.kept(rec, rows, out["until"])
-    _changes(lines, rec, data, rows, *([_hits(_corrected(every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
+    _changes(lines, rec, data, rows, *([_hits(_corrected(db, pid, every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
     _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
     mine = {t: sum(bool(_open_row(r["body"]).get("own")) for r in rows[t]) for t in ("med_entries", "family_entries")}
     n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had), "prepBare": bare}
@@ -619,7 +620,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown):
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["back"]["left"])}}
-    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for)
+    return _with_meds({**out, "back": back}, lines.meds, shown, after, kept_for, rec.day)
 
 
 def last_prep(db):
@@ -656,13 +657,13 @@ class _Lines:
 
 # ---------------------------------------------------------------- what changes about the medications here
 
-def _medications(data):
-    """{key: {"name", "now": whether it's taken now, "dose": how its latest listing says to take it, "hidden"}} of the
+def _medications(data, day):
+    """{key: {"name", "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "hidden"}} of the
     medications in the records as they're seen, those hidden by hand too."""
     out = {}
     for m in data.get("medications") or []:
-        span = (m.get("spans") or [{}])[-1]
-        out[m["key"]] = {"name": m.get("name"), "now": bool(span.get("open")), "dose": span.get("dose") or "", "hidden": False}
+        spans = m.get("spans") or []
+        out[m["key"]] = {"name": m.get("name"), "now": medications.current(m, day), "dose": (medications.lead(spans).get("dose") if spans else "") or "", "hidden": False}
     return {**{m["key"]: {"name": m.get("name"), "now": False, "dose": "", "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
 
 
@@ -777,12 +778,12 @@ def _brought(data, dups, source=None):
             "details": data.get("details"), "imports": {"new": source or {"origin": "upload", "format": "sanguity"}}}
 
 
-def _corrected(rows, data):
+def _corrected(db, pid, rows, data):
     """({id: its kind before} of data's events, data with the corrections rows (edits._rows') applied to them: edits.apply). Copies."""
     events = [dict(e) for e in data.get("events") or []]
     details = {i: dict(d) if isinstance(d, dict) else d for i, d in (data.get("details") or {}).items()}
     encounters.tidy(events, details)
-    return {e["id"]: e.get("k") for e in events}, edits.apply(None, None, {"events": events, "details": details, "imports": data.get("imports")}, rows)
+    return {e["id"]: e.get("k") for e in events}, edits.apply(db, pid, {"events": events, "details": details, "imports": data.get("imports")}, rows)
 
 
 def _hits(data):
@@ -800,7 +801,7 @@ def _as_chosen(db, pid, name, data, dups):
     if any(r["action"] == "merge" for r in rows):   # with a record here, it may be
         new = _beside(records.assemble(db, pid, raw=True) or {}, new)
     mine = {e["id"] for e in new["events"] if e["imp"] == "new"}
-    was, out = _corrected(rows, new)
+    was, out = _corrected(db, pid, rows, new)
     left = [e for e in out["events"] if e["id"] in mine]
     into = {x["other_id"]: x["ids"][0] for x in out["edits"] if x["action"] == "merge" and x["found"]}
     n = collections.Counter((was[i], JOINED if i in into else None) for i in mine - {e["id"] for e in left})

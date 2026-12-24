@@ -714,7 +714,7 @@ def whole(db, pid):
     if hides:
         data = records.assemble(db, pid, raw=True) or {}
         encounters.tidy(data.get("events") or [], data.get("details") or {})
-        data = edits.apply(None, None, data, [r for r in edits._rows(db, pid) if r["action"] != "hide"])
+        data = edits.apply(db, pid, data, [r for r in edits._rows(db, pid) if r["action"] != "hide"])
     meds, entry = with_entries(history(data), [{**r, "hidden": False} for r in entries])[0], {r["key"] for r in entries if r.get("hidden")}
     for m in meds:
         ids = [i for sp in m.get("spans") or [] for i in sp.get("ids") or []]

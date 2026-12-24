@@ -53,7 +53,7 @@ class _Schedule:
         self.key = self.m["key"] if self.m else self.lines[0]["med"]
 
     def said(self):
-        new = _new(self.b, self.m) if self.m and phone_meds._current(self.m) else None
+        new = _new(self.b, self.m) if self.m and phone_meds._current(self.b, self.m) else None
         return {"lines": [self._line(r) for r in self.lines], "new": new, "units": UNITS, "days": WEEK}
 
     def now(self):
@@ -63,7 +63,8 @@ class _Schedule:
     def _line(self, r):
         out = phone_meds._line(self.b, self.m or {}, r)
         ended = out["state"] == "ended"
-        can = ["edit"] if not ended or mr.ends(r, self.m)[1] == "until" else []   # the page's buttons (meds.js medReminderSection)
+        asleep = ended and self.m is not None and phone_meds.asleep(self.b, self.m, r)   # (the page's Turn on: saving it turns it on, switch() too)
+        can = ["edit"] if not ended or asleep or mr.ends(r, self.m)[1] == "until" else []   # the page's buttons (meds.js medReminderSection)
         can += [] if ended else ["pause"] if r["asneeded"] or r["paused"] else ["remind", "pause"]
         if self.m is None:
             can = []
@@ -173,7 +174,7 @@ def _on_today(sch):
     """(the times today's rows have, those of the ones still open, the doses taken today that have a row there, those taken
     today that have none on any day), each a Counter, a dose as (id, when, the time it was logged for or None)."""
     b, m = sch.b, sch.m
-    if m is None or not household.started(m, b.iso):   # none of it is on Today
+    if m is None or not phone_meds.on_today(b, m):   # none of it is on Today
         return Counter(), Counter(), Counter(), Counter()
     sched, got, other = phone_meds._matched(b, m, b.iso)
     rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
@@ -238,6 +239,7 @@ def add(db, pid, s, ip, name, sent):
     """A line added by session s's person."""
     sch = _Schedule(db, pid, s["id"], name)
     r, on = _checked(db, pid, sch, sent)
+    r = mr.turned_on(r, mr.current(db, pid).get(sch.key), None)   # (a new line runs, whatever ended before)
     with dbm.transaction(db):
         mr.add(db, pid, s, r, on)
         _log(db, s, pid, ip, "reminder.add", r)
@@ -256,6 +258,8 @@ def change(db, pid, s, ip, name, rid, sent):
     global _last
     sch = _found(db, pid, s, name, rid)
     r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None)
+    was = next(x for x in sch.lines if x["id"] == rid)
+    r = mr.turned_on({**r, **{k: was[k] for k in mr.KNOWN if was.get(k)}}, mr.current(db, pid).get(sch.key), sch.b.iso)
     try:
         with dbm.transaction(db):
             stale.check(db, "med_reminders", pid, rid, sent.was, mr.REV)
@@ -282,8 +286,11 @@ def switch(db, pid, s, ip, name, rid, on, paused):
     if on is None and paused is None or not all(x is None or isinstance(x, bool) for x in (on, paused)):
         raise _refuse("Say on or paused.")
     sch = _found(db, pid, s, name, rid)
+    meds = mr.current(db, pid) if on or paused is False else {}
     with dbm.transaction(db):
-        there = mr.change(db, pid, rid, s, active=on, paused=paused) is not None
+        was = mr.body(db, pid, rid)
+        r = mr.turned_on(was, meds.get(sch.key), sch.b.iso) if was else None   # (one that ended with a listing runs again from today)
+        there = mr.change(db, pid, rid, s, r if r is not was else None, active=on, paused=paused) is not None
         if there and on is not None:
             _log(db, s, pid, ip, "reminder.on" if on else "reminder.off")
         if there and paused is not None:
@@ -293,7 +300,7 @@ def switch(db, pid, s, ip, name, rid, on, paused):
 
     def said(now):
         done = ("Remind me on" if on else "Remind me off") if paused is None else "Paused" if paused else "Resumed"
-        if now.m is None or not phone_meds._current(now.m):
+        if now.m is None or not phone_meds._current(now.b, now.m):
             return f"{done}. {NOT_CURRENT}"
         if any(r["id"] == rid and now._line(r)["state"] == "ended" for r in now.lines):
             return f"{done}. {OVER}"

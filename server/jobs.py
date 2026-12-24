@@ -406,7 +406,7 @@ def _import(db, j, options=None):
             except UnicodeEncodeError:   # (#1892) a lone surrogate read from a file (a message cut mid-emoji): U+FFFD in
                 data, watch, labs, units, extra, warnings = crypto.mended((data, watch, labs, units, extra, warnings))   # all that's shown
                 sealed = _sealed(mod.NAME, data, watch, names, labs, units, extra).encode("utf-8")
-            report = {**_report(db, pid, mod.NAME, data, watch, labs, units, people=extra.get("people"), own=extra.get("own"), names=names), **_titled(j)}
+            report = {**_report(db, pid, mod.NAME, data, watch, labs, units, extra.get("people"), extra.get("own"), names), **_titled(j)}
             if own_file and not config.PHONE:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
             for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
@@ -699,8 +699,8 @@ def _freshen(db, pid, jid, state="preview"):
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked",
                                           "answers", "by_hand") if old.get(k)},   # (#1672, #1383; the last two the phone app's, phone_review.py)
-                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, people=held.get("people"), own=held.get("own"),
-                            names=held.get("paths") or ())}
+                  **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("people"), held.get("own"),
+                            held.get("paths") or ())}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
         if (labs, units) != (held.get("labs"), held.get("units")) and not rewrite_preview(db, jid, path, {**held, "labs": labs, "units": units}):   # what confirm (_save) reads the choices against
@@ -1545,7 +1545,7 @@ def decide(db, pid, jid, uid, body):
         labs, units = _plans(db, pid, mod.NAME, data, keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         old = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
         report = {**{k: old[k] for k in ("title", "signs", "choices", "choice") if old.get(k)},
-                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units, people=held.get("people")), "scan": scan}
+                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs, units, held.get("people")), "scan": scan}
         summary = crypto.enc(json.dumps(report))
         # the warnings made again (fix round 1): the read's own as they were, the build's and a date ahead as they are now
         warnings = crypto.enc(json.dumps(list(held.get("read_warnings") or []) + built + registry.ahead_of_today(data)))
@@ -2249,6 +2249,11 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
     sure(isinstance(out.get("cycle"), bool) and not (out["cycle"] and not (cycle and getattr(mod, "READS_CYCLE", False))))
     sure(all(isinstance(out.get(k) or [], list) and len(out.get(k) or []) <= MOST_NOTES for k in ("unread", "unchecked", "check")))
     sure(words(out.get("check") or []) and words(out.get("unchecked") or []))
+    who, gone = out.get("people") or [], out.get("withdrawn") or []
+    sure(isinstance(who, list) and len(who) <= _people.MOST + 1 and all(
+        isinstance(p, dict) and isinstance(p.get("name", ""), str) and isinstance(p.get("born", ""), str) for p in who))
+    sure(isinstance(gone, list) and all(isinstance(g, dict) and isinstance(g.get("key"), str) for g in gone))
+    out["people"] = [{"name": sandbox.told(p.get("name", "")), "born": p.get("born", "")} for p in who]
     out["warnings"], out["check"] = ([sandbox.told(w) for w in x or []] for x in (warnings, out.get("check")))
     out["unread"] = [[sandbox.told(y) if isinstance(y, str) else y for y in x] if isinstance(x, list) else x for x in out.get("unread") or []]
     try:

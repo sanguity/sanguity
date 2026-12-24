@@ -272,12 +272,25 @@ class Which(Case):
 
     def test_what_a_server_would_send(self):
         """The rule is notify's own: run through a week minute by minute, it makes a notification at these moments."""
-        pid = someone("Ben", med("Fictionamide 10 mg", "2026-01-01"), med("Gapidine 5 mg", "2026-01-01", end="2026-12-12"), med("Gapidine 5 mg", "2026-12-15"))
+        pid = someone("Ben", med("Fictionamide 10 mg", "2026-01-01"), med("Gapidine 5 mg", "2026-01-01", end="2026-12-12"), med("Gapidine 5 mg", "2026-12-15"),
+                      med("Onholdol 5 mg", "2026-01-01"), med("Pressedol 5 mg", "2026-01-01"), med("Strengthol 10 mg", "2026-01-01"),
+                      med("Strengthol 20 mg", "2026-03-01"))
         line(pid, KEY, ["08:00", "20:00"], days=["fr", "sa", "mo"])
         line(pid, KEY, ["18:00"])
         line(pid, "gapidine", ["09:30"], until="2026-12-16")
+        line(pid, "onholdol", ["13:10"])
+        line(pid, "pressedol", ["11:20", "14:20"])
+        line(pid, "strengthol", ["15:30"])
+        bring(pid, listed(med("Strengthol 20 mg", "2026-03-01", end="2026-12-14")))
         with now("2026-12-11T12:00"):
+            with database() as db, mock.patch.object(dbm, "now", lambda: int(made.at("2026-12-11T12:00"))):   # on hold, and Stopped taking pressed, today
+                s = made.phone.session(db)
+                was = made.medications.record_listed(db, pid, "onholdol")
+                made.medications.set_change(db, pid, s, "onholdol", was, fields=made.medications.check({"name": "Onholdol", "status": "On hold", "stop": "2026-12-11"}, False))
+                made.medications.mark_stopped(db, pid, s, "pressedol", "2026-12-11", "", False)
             want = doses("2026-12-17")
+        self.assertFalse([x for x in want if x[11:16] in ("18:10", "19:20", "16:20")], "on hold, or stopped earlier that day")
+        self.assertEqual([x[8:10] for x in want if x[11:16] == "20:30"], ["11", "12", "13", "14"], "until the strength it was set with stopped")
         with database() as db:
             with dbm.transaction(db):
                 db.execute("INSERT INTO notify_optins(user_id, profile_id, kind, created) VALUES(?, ?, 'doses', 0)", (mode.person_id(), pid))

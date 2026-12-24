@@ -12,12 +12,12 @@ Fictional data only.
 
   python3 tests/test_phone_file.py
 """
-import collections, copy, json, os, random, unittest
+import collections, contextlib, copy, json, os, random, unittest
 
 import test_phone_review as told   # sets phone mode's environment, before the app is imported
 from test_phone_review import added, an_export, answer, database, folder, imports, inside, new_profile, path, pressed, review, saved, settled, visit
 
-from server import crypto, db as dbm, jobs, phone_try, records   # noqa: E402
+from server import crypto, jobs, phone_labs, phone_try, records   # noqa: E402
 
 mode = told.mode
 setUpModule, tearDownModule = told.setUpModule, told.tearDownModule
@@ -89,8 +89,8 @@ class Shapes(unittest.TestCase):
         """Every version works these out again, so a file made by an older or a later one with them in it is read all the same."""
         pid, other = new_profile(), new_profile()
         self.assertEqual(saved(other, self.one())["state"], "saved")
-        odd = self.one(event={"folded": 3.7, "synthetic": True, "orig": 5, "keyDoc": 1, "_keys": 1, "more": {"a": 1}}, detail={"merged": "x", "series": 5, "same": 5, "rowsFrom": 1},
-                       lab={"same": {}, "conv": 5, "watch": [1], "more": [1]}, _unlisted=5, medications=[5], labNames=5, hiddenMeds=[5], possible=5, oop=5)
+        odd = self.one(event={"folded": [[1, "2025-03-14", ["x"]]], "synthetic": True, "orig": 5, "keyDoc": 1, "_keys": 1, "more": {"a": 1}}, detail={"merged": "x", "series": 5, "same": 5, "rowsFrom": [[1, "2025-03-14"]]},
+                       lab={"same": {}, "conv": 5, "watch": True, "more": [1]}, _unlisted=5, medications=[5], labNames=5, hiddenMeds=[5], possible=5, oop=5)
         self.assertEqual(saved(pid, odd)["state"], "saved")
         self.assertEqual(set(pages(pid).values()), {200})
         with database() as db:
@@ -121,34 +121,36 @@ class Shapes(unittest.TestCase):
 
 
 class Built(unittest.TestCase):
-    def broken(self, pid):
-        """A record whose page can't be built, as no file can put there any more."""
-        with database() as db, dbm.transaction(db):
-            e = records.assemble(db, pid)["events"][0]["id"]
-            db.execute("UPDATE events SET detail=? WHERE id=?", (crypto.enc(json.dumps({"type": "visit", "same": [5]})), e))
-            records._bump(db, pid)
+    @contextlib.contextmanager
+    def no_page_for(self, title):
+        """While the records hold one of this title, a page can't be built."""
+        asked = phone_labs.sound
+
+        def fails(db, pid, uid):
+            if any(e["title"] == title for e in records.assemble(db, pid)["events"]):
+                raise TypeError("x")
+            return asked(db, pid, uid)
+        phone_labs.sound = fails   # weakened: a field of another shape is read as none since, so no record is known whose page can't be built: the failure is put there by hand
+        try:
+            yield
+        finally:
+            phone_labs.sound = asked
 
     def test_a_fault_there_before_isnt_the_files(self):
         pid = new_profile()
         saved(pid, an_export([visit(1, "Office visit")]))
-        self.broken(pid)
-        with database() as db:
-            self.assertRaises(TypeError, phone_try.shown, db, pid, mode.person_id())
-        self.assertEqual(saved(pid, an_export([visit(2, "Eye exam")]))["state"], "saved")
+        with self.no_page_for("Office visit"):
+            with database() as db:
+                self.assertRaises(TypeError, phone_try.shown, db, pid, mode.person_id())
+            self.assertEqual(saved(pid, an_export([visit(2, "Eye exam")]))["state"], "saved")
 
     def test_whatever_no_shape_tells(self):
         """The records and the pages are built with the file's in them before anything is kept: that alone refuses it too."""
-        files, tidy = Shapes().one(), phone_try.tidy
-        data = json.loads(files["data.json"])
-        data["details"]["1"]["same"] = [5]
         pid = new_profile()
         saved(pid, an_export([visit(1, "Office visit")]))
         before = rows(pid)
-        phone_try.tidy = lambda d: d   # weakened: without the shapes, as any file they stop never gets as far as what's tested here
-        try:
-            r = review(pid, added(pid, {**files, "data.json": json.dumps(data)}))
-        finally:
-            phone_try.tidy = tidy
+        with self.no_page_for("Eye exam"):
+            r = review(pid, added(pid, an_export([visit(2, "Eye exam")])))
         self.assertEqual((r["state"], r["said"], rows(pid)), ("failed", phone_try.CANT, before))
 
     def test_asked_again_as_its_saved(self):

@@ -63,7 +63,7 @@ function shown(run) {
   const src = t => [...new Set(t.replace(/, imported .*?(?= \\(same result\\)|; |$)/g, "").split("; "))].join("; ");
   return labs.map(s => ({name: nice(s.name), rec: s.name, code: String(s.loinc || (/^loinc:([\\w-]+)/.exec(s.key || "") || [])[1] || "").trim(), panel: panel.get(s), unit: s.unit ?? "", pts: s.pts.filter(p => isFinite(p.ts)).map(p => ({
       t: p.ts, day: isoDay(p.ts), v: p[1], said: readText(s, p)[0], lo: p[2], hi: p[3], range: refWords(p) || null, dec: labDec(p), orig: ucOrig(s, p) || null, flag: FLAG_OF(p[4])?.word ?? null,
-      cx: ckPosStrip(p).kids.at(-1)?.attrs.cx ?? null, src: src(pointSources(s, p)), new: ltIsNew(p)})),
+      cx: ckPosStrip(p).kids.at(-1)?.attrs.cx ?? null, src: src(pointSources(s, p)), new: ltIsNew(p), crit: !!p.crit})),
     txt: (s.txt || []).map(x => ({t: zParse(String(x[0])), said: String(x[1] ?? "").trim(), flag: FLAG_OF(x.flag)?.word ?? null, range: x.range || null,
       unknown: !!x.unknown, other: !!x.other, src: src(sourceText(x.imp)), new: ltIsNew(x)})).filter(x => x.said && isFinite(x.t)).map(x => ({...x, day: isoDay(x.t)}))}))
     .filter(s => s.pts.length || s.txt.length);
@@ -92,7 +92,7 @@ def as_page(ss):
     word = {None: None, "low": "Low", "high": "High", "flagged": "Flagged"}
     return [{"name": s.name, "rec": s.recorded, "code": s.code, "panel": s.panel, "unit": s.unit,
              "pts": [{"t": p.t, "day": p.day, "v": p.value, "said": f"{p.said} {s.unit}", "lo": p.low, "hi": p.high, "range": p.range_said, "dec": p.decimals, "orig": p.reported,
-                      "flag": word[p.flag], "cx": p.place, "src": p.source, "new": p.new} for p in s.points],
+                      "flag": word[p.flag], "cx": p.place, "src": p.source, "new": p.new, "crit": p.critical} for p in s.points],
              "txt": [{"t": x.t, "day": x.day, "said": x.said, "flag": word[x.flag], "range": x.range_said, "unknown": x.unknown,
                       "other": x.other, "src": x.source, "new": x.new} for x in s.texts]} for s in ss]
 
@@ -704,14 +704,14 @@ class Kept(unittest.TestCase):
     def test_a_time_in_the_machines_zone(self):
         """One typed with AM or PM is read by the machine's zone though they've set another, as the page reads it: read
         again once the machine's is another."""
-        pid = profile("Typed", [lab("Zinc", "ug/dL", [["01/05/2026 8:30 PM", 81, None, None, "", "81"]])])
         seen_as(zone="America/New_York")
         had = os.environ.get("TZ")
 
         def read(zone):
             os.environ["TZ"] = zone
             time.tzset()
-            return ready(pid)[0].points[0].day
+            clock = series.zone(DB, UID)
+            return clock.day(clock.instant("01/05/2026 8:30 PM"))
         try:
             self.assertEqual([read("America/New_York"), read("Asia/Tokyo"), read("Pacific/Honolulu")], ["2026-01-05", "2026-01-05", "2026-01-06"])
         finally:

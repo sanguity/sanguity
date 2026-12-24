@@ -567,6 +567,24 @@ class Set(Case):
                 got = ask("PATCH", pid, body, stored(pid)[0]["id"]).json()
                 self.assertEqual((got["done_said"], got["today"], [got["lines"][0][k] for k in body]), (words + end, [], list(body.values())), case)
 
+    def test_one_strength_stopped_and_turned_on_again(self):
+        """Its line ended with that strength, the other current still: it stays off until it's saved again, or turned on, and then
+        runs from today, the days between giving nothing."""
+        for how in ("saved", "turned on"):
+            with self.subTest(how):
+                self.setUp()
+                pid = made.profile()
+                bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-01-01"), med("Fictionamide 20 mg tablet", "2026-03-01")))
+                line(pid, KEY, ["20:00"])
+                bring(pid, listed(med("Fictionamide 20 mg tablet", "2026-03-01", status="Stopped", end="2026-12-08")))
+                x, = of(pid)["lines"]
+                self.assertEqual((x["state"], x["can"], meds_of(pid)["today"], due("2026-12-14")), ("ended", ["edit", "remove"], [], []))
+                got = ask("PUT", pid, x, x["id"]) if how == "saved" else ask("PATCH", pid, {"paused": False}, x["id"])
+                self.assertEqual(got.status_code, 200, got.body)
+                self.assertEqual([y["state"] for y in got.json()["lines"]], ["remind"])
+                self.assertEqual(([r["at"] for r in got.json()["today"]], due("2026-12-14")), (["20:00"], ["2026-12-12T01:00:00Z", "2026-12-13T01:00:00Z"]))
+                self.assertEqual(stored(pid)[0]["resumed"], [["2026-12-08", "2026-12-11"]])
+
     def test_a_medication_not_started(self):
         pid = made.profile()
         bring(pid, listed(med("Laterol inhaler", "2027-01-03", "2 puffs")))

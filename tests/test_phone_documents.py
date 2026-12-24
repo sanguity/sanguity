@@ -153,7 +153,7 @@ function shown(run) {
   return run.asks.map(([q, kind, found]) => {
     Object.assign(docState, {q, shown: 1e9}); docState.facets.kind = new Set(kind ? [kind] : []);
     docFound = {pid: 1, q: q.trim(), gen: 0, hit: docTextHits(found)};
-    docUI = Object.fromEntries(["count", "list", "more", "empty", "facets", "tools", "btn"].map(k => [k, el("div")]));
+    docUI = Object.fromEntries(["count", "list", "more", "empty", "facets", "tools", "btn", "pickAll"].map(k => [k, el("div")]));
     docDraw();
     const rows = classed(docUI.list, "doc-row").map(b => ({id: b.attrs["data-doc"], title: words(classed(b, "doc-t")[0]), icon: b.kids[0].icon,
       kind: classed(b, "doc-m")[0].kids[2], day: isoDay(at.get(b.attrs["data-doc"])), ts: at.get(b.attrs["data-doc"])}));
@@ -917,7 +917,7 @@ class Copies(unittest.TestCase):
         pid = made_up("Removed")
         doc = id_of(pid, "Consent form")
         inside("POST", at(pid, doc, "/copy"))
-        with mock.patch.dict(rp.PHONE, {("DELETE", "/api/profiles/{pid}"): rp.ALLOW}):   # weakened: its route isn't open yet
+        with mock.patch.dict(rp.PHONE, {("DELETE", "/api/profiles/{pid}"): rp.ALLOW}), mock.patch.object(pm.main, "fresh"):   # weakened: its route isn't open yet, and a phone has no sign-in to ask for again
             self.assertEqual(inside("DELETE", f"/api/profiles/{pid}", {"confirm_name": "Removed"}).status_code, 200)
         self.assertEqual(os.listdir(PLAIN), [])
 

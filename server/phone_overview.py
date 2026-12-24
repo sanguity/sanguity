@@ -97,8 +97,9 @@ def _ranged(p):
     return p.low is not None or p.high is not None or bool(p.flag)
 
 
-def _unranged_said(n):
-    return f"; {n:,} {'has' if n == 1 else 'have'} no reference range" if n else ""
+def _unranged_said(bare, n):
+    """ranges.js noRangeWords"""
+    return f"; {bare:,} of {_n(n, 'result', 'results')} came with no reference range" if bare else ""
 
 
 def _expected_first(xs):
@@ -201,11 +202,12 @@ def _finding(b, clock, rows, draw, against):
     out, odd = (sum(_reds(r) == k for r in rows) for k in (2, 1))
     n, bare, day = len(drawn), sum(not any(map(_ranged, r.last)) for r in drawn), _no_year(_on(b, clock, draw))
     flagged = f"{'is' if odd == 1 else 'are'} flagged on {'its' if odd == 1 else 'their'} report"
-    more = (f"; {odd:,} {flagged}" if odd else "") + _unranged_said(bare)
+    unranged = _unranged_said(bare, n) + phone_labs._unplaced_said(sum(not _reds(r) and any(map(phone_labs._unplaced, r.last)) for r in drawn))
+    more = (f"; {odd:,} {flagged}" if odd else "") + unranged
     if out:
-        said = f"{out:,} of {n:,} results from the {day} draw {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range"
+        said = f"{'The one result' if n == 1 else f'{out:,} of {n:,} results'} from the {day} draw {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range"
     elif odd and (against or not drawn):
-        said, more = f"{_n(odd, 'result', 'results')} from the {day} draw {flagged}", _unranged_said(bare)
+        said, more = f"{_n(odd, 'result', 'results')} from the {day} draw {flagged}", unranged
     elif against or not drawn:
         return None
     elif bare == n:
@@ -281,6 +283,7 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
                                                    texts=tuple(sorted((p for x in of for p in x.texts), key=lambda p: p.t)))], clock, b.today)[0]
             for name, of in tests.items()}
     whence = _whence(b, clock, hidden)
+    critical = lambda p, run=False: f", {'the latest ' if run else ''}{phone_labs.CRITICAL}" if getattr(p, "critical", False) else ""   # noqa: E731
     # out: [{s, test, p, key, said, old}], with passed where only the headline has it; rated: whether any looked at had a range or a flag to go by
     out, unsure, rated = [], [], False
     for name, r in rows.items():
@@ -296,7 +299,7 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
                 while k < len(run) and run[-k - 1].flag == p.flag:
                     k += 1
                 flag = phone_labs.FLAG_SAID[p.flag]
-                said = (f"{flag} on the last {k:,} results, since {_on(b, clock, run[-k].t)}" if k > 1 else f"{flag} on {_on(b, clock, p.t)}") + whence(s, p, k > 1)
+                said = (f"{flag} on the last {k:,} results, since {_on(b, clock, run[-k].t)}" if k > 1 else f"{flag} on {_on(b, clock, p.t)}") + critical(p, k > 1) + whence(s, p, k > 1)
                 out.append({"s": s, "test": name, "p": p, "key": key, "said": said,
                             "old": p.t < (draw or 0) - 2 * DAY_MS and not any(q.t > p.t for q in r.s.texts)})
         for q in dict.fromkeys(filter(None, (x and x.flag and x, r.unsure))):
@@ -311,7 +314,7 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
                 out.append({"s": s, "test": name, "p": q, "key": key, "said": f"{phone_labs.FLAG_SAID[q.flag]} on {_on(b, clock, q.t)}{whence(s, q)}", "old": False})
     had = {(id(o["s"]), type(o["p"])) for o in out}   # (a lab has one row of each kind)
     out += [{"s": s, "test": test(s), "p": p, "key": s.recorded in picks or test(s) in picks, "old": False, "passed": True,
-             "said": f"{phone_labs.FLAG_SAID[p.flag]} on {_on(b, clock, p.t)}{whence(s, p)}"}
+             "said": f"{phone_labs.FLAG_SAID[p.flag]} on {_on(b, clock, p.t)}{critical(p)}{whence(s, p)}"}
             for s, p in counted if (id(s), type(p)) not in had]
     out.sort(key=lambda o: (not o["key"], -len(o["s"].points)))
     # (those the headline alone names are kept, as Labs doesn't say them)
@@ -363,7 +366,7 @@ def _doses(b):
     rows Medications has beside them. "none_said": why there's none, where there are medications (overview.js ovToday)."""
     day = {**phone_meds._today(b), "more": 0, "more_said": None, "none_said": None}
     if day["week_said"] is None and b.meds:
-        ahead = sorted((m for m in b.meds if phone_meds._current(m)), key=lambda m: phone_meds._since(b, m))
+        ahead = sorted((m for m in b.meds if phone_meds._current(b, m)), key=lambda m: phone_meds._since(b, m))
         first = ahead and f"{phone_labs._cut(ahead[0]['name'], NAME)} {'starts' if len(ahead) == 1 else 'on'} {b.dates.date(phone_meds._since(b, ahead[0]))}."
         day["none_said"] = "None listed as current." if not ahead else \
             f"None started yet: {first}" if len(ahead) == 1 else f"None started yet: {len(ahead):,} start after today, the first {first}"

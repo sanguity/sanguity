@@ -1717,8 +1717,8 @@ class Doors(unittest.TestCase):
 FOREIGN = re.compile(r"\b(?:servers?|upload\w*|truenas|pars(?:e|es|ed|ing|er)|import jobs?|importers?|admins?|docker|readme|pypdf|tesseract|reload|app's log|api|costs tab|browsers?|open an issue|(?<!\.)json)\b|/tmp\b", re.I)
 FROM = ["server/jobs.py", "server/uploads.py", "server/sandbox.py", "server/export.py", "server/journal_photos.py", "server/csvmap.py", "server/labmap.py",
         "server/unitreview.py", "server/unitchoices.py", *sorted(glob.glob(os.path.join(ROOT, "server", "importers", "*.py")))]
-# what's in those files and no one is told by an import: logs, the reader's own code, what a programmer meets
-NOT_SAID = re.compile(r"import jobs?\b.*(?:%s|cleaning)|^upload %s|^importers? %s|its records were imported|open an issue at $|^\s*import |must run inside|must return|^\w+ -m |Sanguity export: |osd\.traineddata|^File \"")
+# what's in those files and no one is told by an import: logs, an export's README.txt (no phone writes one), the reader's own code, what a programmer meets
+NOT_SAID = re.compile(r"^uploaded file\(s\)$|import jobs?\b.*(?:%s|cleaning)|^upload %s|^importers? %s|its records were imported|open an issue at $|^\s*import |must run inside|must return|^\w+ -m |Sanguity export: |osd\.traineddata|^File \"")
 
 
 def told_in(source):
@@ -1798,8 +1798,8 @@ class Busy(unittest.TestCase):
         busy.sqlite_errorcode = sqlite3.SQLITE_BUSY
         with mock.patch.object(config, "PHONE", False):   # weakened: as on a server, which keeps its own
             self.assertEqual(wait(), 10_000)
-            with self.assertRaises(sqlite3.OperationalError):
-                asyncio.run(mode.main.read_only_database(None, busy))
+            answer = asyncio.run(mode.main.read_only_database(None, busy))
+            self.assertEqual((answer.status_code, json.loads(answer.body)), (503, {"detail": "Something else is being saved. Try again in a moment."}))
 
 
 class Words(unittest.TestCase):

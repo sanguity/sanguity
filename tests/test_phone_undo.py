@@ -899,7 +899,7 @@ class NeverStuck(Undo):
                 iid = self.added(pid, an_export([record(2, "A letter", "2026-03-02", "letter")], {"2": {"type": "file", "url": "documents/a.pdf", "ext": "pdf"}}, files={"documents/a.pdf": PDF},
                                                 corrections={} if not note else {"edits": [edit("rename", 1, record(1, "Fictipril 5 mg", OLD, "med"), title="Otheramide 5 mg")]}))
                 with mode.database() as db, dbm.transaction(db):
-                    db.execute("UPDATE events SET body=? WHERE import_id=?", (crypto.enc("[1]"), iid))
+                    db.execute("UPDATE events SET body=? WHERE import_id=?", (crypto.enc("[1"), iid))
                     records._bump(db, pid)
                     self.assertIsNone(phone_undo.readable(lambda: medications.of_records(db, pid)), "they can't be")
                 if not note:
