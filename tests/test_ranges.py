@@ -2079,6 +2079,13 @@ class OverviewSaysTrue(unittest.TestCase):
           renamedOf = () => null, labOpener = (s, c) => el("button", {class: c, text: s.name}), renameButton = (k, n) => el("button", {text: "Rename " + n}), requestAnimationFrame = () => {}, renderCharts, drawChart;""")
         self.assertEqual(got, ["Hemoglobin"])
 
+    def test_the_range_column_is_named_one_way(self):
+        """A share link's column was "Within its range", which reads as a finding, over results outside theirs."""
+        for n in ("overview.js", "latest.js", "compare.js", "share.js"):
+            with open(os.path.join(ROOT, "www", "js", n), encoding="utf-8") as f:
+                src = f.read()
+            self.assertEqual((src.count('"Place in its range"'), src.count('"Within its range"')), (1, 0), n)
+
     def test_latests_column_names_stand_over_their_columns(self):
         """The names' row and each lab's are grids of their own: a column sized by its own words or by its row's type put a name beside its column."""
         with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
