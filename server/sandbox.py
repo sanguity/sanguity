@@ -41,7 +41,6 @@ START_SECONDS = 30           # how long a reader may take to say that it's up
 MOST_WORDS = 64 * 1024       # the longest a refusal's words, or where it crashed, may be, in bytes
 MOST_SAID = 4000             # ... and the most of a reader's words that's shown, in characters (told)
 SLICE, SLICE_MOST = 1, 2     # seconds: a wait on the reader is this long, and counted as at most that (_Answer)
-TURN_SLICE = 0.1             # ... and one for a turn, before it's seen that it was stopped
 ASIDE_RESULT = 1024          # the most bytes a page's or a count's result may be: null or a few characters
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRELOAD = []                 # (folder, module) the child imports first, calling its install() (the tests' importers)
@@ -176,9 +175,9 @@ def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESU
     (SECONDS), or the child dies, and Crashed for any other exception. args go to it pickled; what comes back is plain
     values only. In phone mode through `reader`, which has a memory limit of its own: fn's bytes come as they are,
     `most` is the most bytes its messages may take in all, and NoReader and Stopped are raised too.
-    wait: for a page to look at or a count of them, which is no import's: Busy without its turn after that many seconds, which
-    count towards `seconds`; stop() leaves it alone, and it says nothing but bytes and a short result. None, an import's: it
-    waits its turn however long that takes."""
+    wait: for a page to look at or a count of them, which is no import's: it lets each import that waits go first, and is Busy
+    without its turn after that many seconds; stop() leaves it alone, and it says nothing but bytes and a short result. None,
+    an import's: it waits its turn however long that takes. `seconds` count from its turn."""
     seconds, memory = seconds or SECONDS, memory or MEMORY
     if config.PHONE:
         return _by_reader(target, args, on_message or (lambda message: None), seconds, most, wait)
@@ -267,19 +266,49 @@ def nameless():
             os.close(read)
 
 
-_answers, _answers_lock = set(), threading.Lock()   # what's being read now or waits its turn, for stop()
-_turn = threading.Lock()     # one reader at a time: each may take much of a phone's memory. The next waits its turn
+# One reader at a time: each may take much of a phone's memory. All of these are read and changed holding _turns.
+_turns = threading.Condition()   # told as a turn ends, and of a stop
+_answers = set()             # what's being read now or waits its turn, for stop()
+_reading = None              # the one of them that has its turn
+_waiting = []                # those that wait for theirs, in the order they asked
+_names = set()               # the names there are now (named)
+_mine = threading.local()    # .name: whose what this thread has read is
 
 
-def stop():
-    """(phone mode) End the import that's being read, or with none those that wait their turn, each run raising Stopped:
-    whether there was any. Never a page being drawn, nor a count."""
-    with _answers_lock:
-        imports = [a for a in _answers if a.wait is None]
-        ending = [a for a in imports if a.reading] or imports
+class _Name:
+    def __init__(self, name):
+        self.name, self.stopped = name, False
+
+
+@contextlib.contextmanager
+def named(name):
+    """(phone mode) What this thread has read in the block is an import's of this name, for stop(). Gives an object whose
+    .stopped says whether it was stopped, also between two readings; what it would read after that raises Stopped."""
+    its, before = _Name(name), getattr(_mine, "name", None)
+    with _turns:
+        _names.add(its)
+    _mine.name = its
+    try:
+        yield its
+    finally:
+        _mine.name = before
+        with _turns:
+            _names.discard(its)
+
+
+def stop(name=None):
+    """(phone mode) End the import of this name (named), or with None every one: how many readings it ended, being read or
+    waiting their turn, each raising Stopped; None where there's no import of that name. Never a page being drawn, nor a
+    count."""
+    with _turns:
+        names = [n for n in _names if name is None or n.name == name]
+        for n in names:
+            n.stopped = True
+        ending = [a for a in _answers if a.wait is None and (name is None or a.name in names)]
         for a in ending:
             a.stop()
-        return bool(ending)
+        _turns.notify_all()
+        return len(ending) if ending or names else None
 
 
 def _files_of(value):
@@ -296,27 +325,37 @@ def _files_of(value):
 _GIVEN = ("UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO")
 
 
+def _next():
+    """Whose turn it is: with nothing being read, the import that asked first, then the page or count that did."""
+    if _reading is None:
+        return next((a for a in _waiting if a.wait is None), _waiting[0] if _waiting else None)
+
+
 @contextlib.contextmanager
 def _in_turn(answer):
     """One reader at a time, answer's from here until the block ends and its reader with it (_Answer.close)."""
-    began = time.monotonic()
-    while not _turn.acquire(timeout=TURN_SLICE):
-        if answer.stopped:
-            raise Stopped()
-        if answer.wait is not None and time.monotonic() - began >= answer.wait:
-            with _answers_lock:
+    global _reading
+    with _turns:
+        _waiting.append(answer)
+        try:
+            came = _turns.wait_for(lambda: answer.stopped or _next() is answer, answer.wait)
+            if answer.stopped:
+                raise Stopped()
+            if not came:
                 raise Busy(any(a.wait is None for a in _answers))
+            _reading = answer
+        finally:
+            _waiting.remove(answer)
+            _turns.notify_all()   # (another may be next now that this one isn't)
     try:
-        answer.reading = True
-        if answer.wait is not None:
-            answer.spent = time.monotonic() - began
-        if answer.stopped:
-            raise Stopped()
         yield
     finally:
-        answer.close()
-        answer.reading = False
-        _turn.release()
+        try:
+            answer.close()
+        finally:   # whatever ending its reader did
+            with _turns:
+                _reading = None
+                _turns.notify_all()
 
 
 def _by_reader(target, args, on_message, seconds, most, wait):
@@ -325,7 +364,7 @@ def _by_reader(target, args, on_message, seconds, most, wait):
         raise NoReader()
     job = frames.encode({"target": target, "args": args, "settings": {k: config.setting(k) for k in _GIVEN},
                          "clock": clock.OFFSET})
-    with _Answer(wait) as answer, _in_turn(answer):
+    with _Answer(wait, getattr(_mine, "name", None)) as answer, _in_turn(answer):
         with nameless() as (f, job_fd), nameless() as (_, none):
             f.write(job)
             f.close()
@@ -336,7 +375,13 @@ def _by_reader(target, args, on_message, seconds, most, wait):
                 answer.start(*reader(job_fd, *of))
             except OSError:
                 raise NoReader() from None
-        return answer.heard(on_message, seconds, most)
+        try:
+            return answer.heard(on_message, seconds, most)
+        finally:
+            with _turns:
+                _answers.discard(answer)
+                if answer.stopped:   # as its last word came, whatever that was: stop() said that this ended
+                    raise Stopped()
 
 
 def _now():
@@ -348,19 +393,21 @@ class _Answer:
     Refused. The time it may take is the app's own running time: a phone can pause an app for an hour, so the wait is in
     slices of SLICE, each counted as at most SLICE_MOST however long the clock says it was."""
 
-    def __init__(self, wait=None):
-        self.wait, self.reading = wait, False   # (run's; whether it has its turn)
+    def __init__(self, wait=None, name=None):
+        self.wait, self.name = wait, name   # (run's; named's)
         self.pipe, self.end, self.stopped = None, None, False
         self.woken, self.wake = os.pipe()   # stop(), from another thread, ends a wait at once
         self.spent, self.last = 0.0, _now()
 
     def __enter__(self):
-        with _answers_lock:
+        with _turns:
             _answers.add(self)
+            if self.wait is None and self.name and self.name.stopped:
+                self.stop()
         return self
 
     def __exit__(self, *_):
-        with _answers_lock:   # stop() writes to it no more
+        with _turns:   # stop() writes to it no more
             _answers.discard(self)
         self.close()
         os.close(self.woken)
@@ -369,9 +416,11 @@ class _Answer:
     def close(self):
         """Its reader ended, if one was started."""
         if self.pipe is not None:
-            pipe, self.pipe = self.pipe, None
-            os.close(pipe)   # first: a reader waiting to write to it goes on, to be stopped
-            self.end()
+            pipe, self.pipe = self.pipe, None   # (gone from here on, whatever ending it does)
+            try:
+                os.close(pipe)   # first: a reader waiting to write to it goes on, to be stopped
+            finally:
+                self.end()
 
     def start(self, pipe, end):
         self.pipe, self.end, self.last = pipe, end, _now()   # (its time is counted from here: not its wait for a turn)

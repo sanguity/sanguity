@@ -8,20 +8,23 @@ and for a document of that profile's list: 404 for any other.
              [{event, title, day}], pages, "show": "pages" | "text" | "no", text, said, "file": {name, size_said, said},
              words_said}
   GET  /api/profiles/{pid}/phone/documents/{doc}/pages       {"pages": n | null}: how many it has, counted now if they weren't,
-             in 10 seconds at most; null for one that can't be counted. Asked for where the answer above has pages null and
-             show "pages", which never waits for it; 409 in words while a file is being read, or for a damaged one
+             in 10 seconds at most once its turn has come, which it waits 5 for; null for one that can't be counted. Asked for
+             where the answer above has pages null and show "pages", which never waits for it; 409 in words for a damaged one
+             or one with a password, and while a file is being read (busy)
   GET  /api/profiles/{pid}/phone/documents/{doc}/pages/{n}?width=   page n, from 1, as a PNG; 409 in words for one that
-             can't be shown, or while a file is being read or another page drawn, 507 with too little room
+             can't be shown, or while a file is being read or another page drawn (busy), 507 with too little room
   POST /api/profiles/{pid}/phone/documents/{doc}/copy        {"name"}: its file, plain, in "document" of the temporary
              folder; 409 while one is made or for a damaged file, 507 with too little room
   POST /api/profiles/{pid}/phone/documents/{doc}/copy/done   the copy is deleted, whoever asks, then {}; 404 with no access
 
+busy: such a 409 is {"detail", "busy": true}: the same can be asked again. Without it, asking again gives the same.
 icon: a Lucide icon's name. words_said: that a search doesn't find it by its words. Opening one, a page of it or its copy is
 logged as the web page's opening is; the list and what's searched for are logged nowhere.
 """
 import contextlib
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 
 from . import phone_documents, records
 from .main import RANK, _opened, get_db, need, user
@@ -35,6 +38,10 @@ def _answered():
         yield
     except phone_documents.Refused as e:
         raise HTTPException(e.status, e.said) from None
+
+
+def _refused(e):
+    return JSONResponse({"detail": e.said, **({"busy": True} if isinstance(e, phone_documents.Busy) else {})}, status_code=e.status)
 
 
 def _logged(db, s, pid, doc, request):
@@ -68,8 +75,10 @@ def document(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(g
 @router.get("/api/profiles/{pid}/phone/documents/{doc}/pages")
 def pages(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
-    with _answered():
+    try:
         got = phone_documents.count(db, pid, s["id"], doc)
+    except phone_documents.Refused as e:
+        return _refused(e)
     _logged(db, s, pid, doc, request)
     return got
 
@@ -77,8 +86,10 @@ def pages(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(get_
 @router.get("/api/profiles/{pid}/phone/documents/{doc}/pages/{n}")
 def page(pid: int, doc: str, n: int, request: Request, width: int = 1000, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
-    with _answered():
+    try:
         got = phone_documents.page(db, pid, s["id"], doc, n, width)
+    except phone_documents.Refused as e:
+        return _refused(e)
     _logged(db, s, pid, doc, request)
     return Response(got, media_type="image/png")
 

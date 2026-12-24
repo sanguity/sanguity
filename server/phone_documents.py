@@ -38,7 +38,7 @@ STEP, WIDTH_LEAST, WIDTH_MOST = 200, 200, 2000   # a page's width in pixels
 SIDE_MOST, PICTURE_BYTES = 4096, 12 * 2**20      # what's taken of a page's picture
 KEPT_BYTES = 30 * 2**20       # the pages kept
 PAGES_MOST = 100_000          # no document has more
-WAIT, SECONDS = 10, 30        # seconds a page waits its turn for the reader, and all it may take, that wait too
+WAIT, SECONDS = 10, 30        # seconds a page waits its turn for the reader, and then may take
 COUNT_WAIT, COUNT_SECONDS = 5, 10   # and the count of a document's pages
 UNREAD = ("off", "waiting")   # ocr.text_state of one whose words nobody has read yet
 UNCOUNTED = -1                # kept in _counts for one whose pages couldn't be counted
@@ -269,6 +269,12 @@ def _words(d):
     return text + "…" * more, more
 
 
+class Busy(Refused):
+    """Another file was being read, or another page drawn: the same can be asked again."""
+    def __init__(self, e):
+        super().__init__(409, str(e))
+
+
 def _known(d):
     """How many pages it has, as far as that's known without asking the reader: a number, 0 for one with a password or no
     page, UNCOUNTED, or None."""
@@ -277,8 +283,9 @@ def _known(d):
 
 
 def count(db, pid, uid, doc):
-    """{"pages"}: how many pages a document has, counted by the reader where it isn't known; null for one that has none to show,
-    and one that couldn't be counted, which is kept as its number is. Refused where the file is damaged, or with no turn in time."""
+    """{"pages"}: how many pages a document has, counted by the reader where it isn't known; null for one of a type that isn't
+    drawn, and one that couldn't be counted, which is kept as its number is. Refused where the file is damaged, for one with a
+    password or no page, in page()'s words, and with no turn in time (Busy)."""
     d = _Doc(db, pid, uid, doc)
     if not d.drawn():
         return {"pages": None}
@@ -289,7 +296,9 @@ def count(db, pid, uid, doc):
         with _lock:
             if n is not None and asked is _asked:
                 _counts[pid, doc, d.path] = n
-    return {"pages": n if n and n > 0 else None}
+    if n == 0:
+        raise Refused(409, NO_SHOW_SAID)
+    return {"pages": n if n != UNCOUNTED else None}
 
 
 def _counted(d):
@@ -298,7 +307,7 @@ def _counted(d):
         with d.handed() as file:
             n = sandbox.run("server.ocr:counted", file, seconds=COUNT_SECONDS, most=0, wait=COUNT_WAIT)
     except sandbox.Busy as e:
-        raise Refused(409, str(e)) from None
+        raise Busy(e) from None
     except sandbox.NoReader:
         return None
     except (sandbox.Crashed, ValueError):
@@ -404,7 +413,7 @@ def _draw(d, n, width):
             sandbox.run("server.ocr:drawn", file, n - 1, width, on_message=png.extend, seconds=SECONDS, most=PICTURE_BYTES, wait=WAIT)
         return bytes(png)
     except sandbox.Busy as e:
-        said = str(e)
+        raise Busy(e) from None
     except (sandbox.Refused, sandbox.Crashed, sandbox.NoReader):
         pass
     except ValueError:   # its own refusal, whose words may be the file's

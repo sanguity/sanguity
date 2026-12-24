@@ -2410,10 +2410,11 @@ plain on purpose (`AtRest`).
   `sandbox.run`): on Android in the reader's process, never in the app's. What comes back is another's word: at most 12 MB
   in all, and by its first 33 bytes a PNG of at most 4096 by 4096 pixels, or it isn't shown (`phone_documents.is_picture`).
   The rest of it isn't looked at here: the phone's own decoder reads it, in the app's process. The reader is told the file's
-  type, not its name. A page waits at most 10 seconds for a file that's being read, and never stops it, and is done or
-  refused within 30. How many pages a PDF has is counted there too, in 10 seconds with its wait, only when asked, and one
-  that couldn't be counted isn't tried again until those pages are dropped. The last pages, 30 MB at most, are kept in
-  memory alone: `phone_documents.forget()` drops them, for the phone app to call as it locks, and so does its stop.
+  type, not its name. A page waits at most 10 seconds for a file that's being read, never stops it, and is then done or
+  refused within 30. How many pages a PDF has is counted there too, in 10 seconds after a wait of at most 5, only when
+  asked, and one that couldn't be counted isn't tried again until those pages are dropped. The last pages, 30 MB at most,
+  are kept in memory alone: `phone_documents.forget()` drops them, for the phone app to call as it locks, and so does its
+  stop.
 - **A document's text** is shown as plain text, its controls and direction marks taken out. A web page or any other type isn't
   shown at all.
 - **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode
@@ -2542,10 +2543,11 @@ plain on purpose (`AtRest`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and seven that every import has: its jobs, their
   `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
-  `POST /api/phone/reading/stop` ends the import being read, or one that waits its turn, never a document's page. An import
-  is saved by its review's `add` alone, which refuses while something is still asked; `confirm`, the web page's, isn't
-  open. `add` has a file read again with the answers too; `reread` stays open for what the review doesn't ask, to match again the columns remembered from an earlier
-  spreadsheet. It saves nothing.
+  `POST /api/phone/reading/stop` ends one import, being read or waiting: by its job, which asks for the editor's role on that
+  job's profile, or by the key the app gave the add that isn't answered yet. It never ends another, one being saved, or a
+  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked; `confirm`,
+  the web page's, isn't open. `add` has a file read again with the answers too; `reread` stays open for what the review
+  doesn't ask, to match again the columns remembered from an earlier spreadsheet. It saves nothing.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2562,8 +2564,9 @@ plain on purpose (`AtRest`).
   (`phone_add.clear`), then the upload it was making (`phone_add.sweep`, by a note in `meta` that's there until its import
   is queued), and marks a job that was being read as failed, with nothing saved. One that was being saved is back at its
   review.
-- **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
-  memory together.
+- **One reader at a time** (`sandbox._in_turn`): a second file waits, in the queue or to be unpacked, so two never take a
+  phone's memory together. They go in the order they asked, and a document's page or count only when no import waits. A turn is
+  given back whatever ending its reader does.
 - **Undo:** an export can bring corrections, same-result decisions and marks, also for records that were there before it.
   What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
   back what the person had there, in the undo's own transaction (`phone_undo.py`), each row only while it's still as the import

@@ -7,7 +7,7 @@
 - One document: only by its own profile and list; each way it's shown; a damaged or missing file said so.
 - Pages: drawn through the reader (a thread, and a process that has the drawing code while the app has none); whatever comes
   back that isn't a PNG of a size that's shown is refused; a file being read meanwhile is neither stopped nor waited for long,
-  and a stop ends an import, never a page. How many pages there are: counted when asked, once, never as a document is opened.
+  goes first when both wait, and a stop never ends a page. How many pages there are: counted when asked, once, never as a document is opened.
 - The copy: plain, one at a time, gone when it's done with, at a start, and after a failure or on a full phone.
 - Nothing logs a title, a file's name or a search.
 
@@ -425,9 +425,11 @@ class One(unittest.TestCase):
             for said, want in (("encrypted", ("no", None)), (0, ("no", None)), ("unreadable", ("pages", None)), (-1, ("pages", None)), ({"a": 1}, ("pages", None)), (True, ("pages", None))):
                 pd.forget()
                 doc = id_of(self.pid, "Letter from Dr. Ana Pérez")
+                counted = (409, {"detail": pd.NO_SHOW_SAID}) if want[0] == "no" else (200, {"pages": None})
                 with mock.patch.object(sandbox, "run", return_value=said) as run:   # weakened: what a reader may say of a file, whatever is in it
                     for _ in range(2):   # what was found is kept, and one that couldn't be counted isn't tried again
-                        self.assertEqual(inside("GET", at(self.pid, doc, "/pages")).json(), {"pages": None}, said)
+                        r = inside("GET", at(self.pid, doc, "/pages"))
+                        self.assertEqual((r.status_code, r.json()), counted, said)
                     self.assertEqual(run.call_count, 1)
                     got = opened(self.pid, "Letter from Dr. Ana Pérez")
                 self.assertEqual((got["show"], got["pages"]), want, said)
@@ -708,7 +710,7 @@ class Pages(unittest.TestCase):
 
     def an_import(self):
         """A file read as an import's is: waiting its turn however long, and stopped by a stop."""
-        with sandbox.nameless() as (f, fd):
+        with sandbox.named("made up"), sandbox.nameless() as (f, fd):
             f.write(b"made up")
             f.close()
             return sandbox.run("server.ocr:drawn", handed.Handed(fd, 0, 7, "document.png"), 98, 200)
@@ -724,8 +726,8 @@ class Pages(unittest.TestCase):
             reading, out = self.meanwhile(self.an_import)
             self.assertTrue(began.acquire(timeout=20))
             with mock.patch.object(pd, "WAIT", .05), mock.patch.object(pd, "COUNT_WAIT", .05):   # weakened: only how long a page waits
-                self.refused(self.scan, "A file is being read. Try again when it's done.")
-                self.assertEqual(self.count(), {"detail": "A file is being read. Try again when it's done."})
+                said = {"detail": "A file is being read. Try again when it's done.", "busy": True}   # (busy: not so of one that's damaged)
+                self.assertEqual((self.drawn(self.scan).json(), self.count()), (said, said))
             got = opened(self.pid, "Letter from Dr. Ana Pérez")   # opened all the same
             self.assertEqual((got["show"], got["pages"], got["said"]), ("pages", None, None))
             waits, answers = self.meanwhile(lambda: self.drawn(self.scan))
@@ -742,40 +744,100 @@ class Pages(unittest.TestCase):
             page, answers = self.meanwhile(lambda: self.drawn(self.letter, 98))
             self.assertTrue(began.acquire(timeout=20))
             with mock.patch.object(pd, "WAIT", .05):   # weakened: only how long a page waits
-                self.refused(self.scan, "Another page is being drawn. Try again.")
+                r = self.drawn(self.scan)
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": "Another page is being drawn. Try again.", "busy": True}))
             go.set()
             page.join(20)
             self.assertEqual(answers[0].status_code, 200)
 
-    def test_a_stop_ends_an_import_never_a_page(self):
-        def stop():
-            return inside("POST", "/api/phone/reading/stop").json()
+    def test_a_stop_never_ends_a_page(self):
         with self.busy() as (began, go):
             page, answers = self.meanwhile(lambda: self.drawn(self.letter, 98))
             self.assertTrue(began.acquire(timeout=20))
-            self.assertEqual(stop(), {"stopped": False})
+            self.assertFalse(sandbox.stop())
             waits, out = self.meanwhile(self.an_import)
             self.until(lambda: len(sandbox._answers) == 2)
-            self.assertEqual(stop(), {"stopped": True})   # one that waits its turn, behind the page
+            self.assertFalse(sandbox.stop("another"))
+            self.assertTrue(sandbox.stop("made up"))   # it waits its turn, behind the page
             waits.join(20)
             self.assertIsInstance(out[0], sandbox.Stopped)
             self.assertTrue(page.is_alive())
             go.set()
             page.join(20)
             self.assertEqual(answers[0].body, png())
-            go.clear()
-            # of one that's read and one that waits, the first is stopped and the second goes on
-            first, one = self.meanwhile(self.an_import)
+
+    def test_an_import_goes_before_the_pages_that_wait(self):
+        for threads in (2, 3):
+            with self.subTest(threads=threads):
+                drawn, over, first = [], threading.Event(), threading.Event()
+
+                def draw(file, n, width):
+                    drawn.append(n)
+                    first.set()
+                    time.sleep(.05)
+                    return png()
+
+                def turning(own):
+                    n = own
+                    while not over.is_set():
+                        n += threads
+                        self.drawn(self.letter, n)   # (never one that's kept)
+                with drawing(draw):
+                    pages = [threading.Thread(target=turning, args=(n,), daemon=True) for n in range(threads)]
+                    for t in pages:
+                        t.start()
+                    try:
+                        self.assertTrue(first.wait(20))
+                        for _ in range(5):
+                            self.until(lambda: len(sandbox._answers) == threads)   # one drawn, the others waiting
+                            had = len(drawn)
+                            self.assertIsNone(self.an_import())
+                            self.assertLessEqual(drawn.index(98) - had, 1)   # (one more may have begun as this asked)
+                            drawn[drawn.index(98)] = 0
+                    finally:
+                        over.set()
+                        for t in pages:
+                            t.join(20)
+
+    def test_first_come_first_served(self):
+        order, held = [], self.busy()
+        with held as (began, go):
+            _, _ = self.meanwhile(lambda: self.drawn(self.letter, 98))
             self.assertTrue(began.acquire(timeout=20))
-            second, other = self.meanwhile(self.an_import)
-            self.until(lambda: len(sandbox._answers) == 2)
-            self.assertEqual(stop(), {"stopped": True})
-            first.join(20)
+            with mock.patch.object(ocr, "picture_of", lambda file, n, width: (order.append(n), png())[1]):   # weakened: only to note whose turn it is
+                asked = []
+                for n, ask_ in ((1, lambda: self.drawn(self.scan, 1)), (2, lambda: self.drawn(self.letter, 3)), (3, self.an_import), (4, lambda: self.drawn(self.letter, 5))):
+                    asked.append(self.meanwhile(ask_)[0])
+                    self.until(lambda n=n: len(sandbox._waiting) == n)
+                go.set()
+                for t in asked:
+                    t.join(20)
+        self.assertEqual(order, [98, 0, 2, 4])   # the import, then the pages as they were asked for
+
+    def test_a_count_has_its_whole_time_once_its_turn_comes(self):
+        with self.busy() as (began, go), mock.patch.object(pd, "COUNT_SECONDS", 1.5):   # weakened: only how long a count may take
+            self.meanwhile(self.an_import)
             self.assertTrue(began.acquire(timeout=20))
+            t, out = self.meanwhile(self.count)
+            t.join(2)   # longer than it may count
+            self.assertTrue(t.is_alive())
             go.set()
-            second.join(20)
-            self.assertIsInstance(one[0], sandbox.Stopped)
-            self.assertEqual(other, [None])
+            t.join(20)
+            self.assertEqual(out, [{"pages": 3}])
+
+    def test_the_turn_is_given_back_whatever_ending_a_reader_does(self):
+        def start(job_fd, files_fd):
+            r, stop = reader.in_thread(job_fd, files_fd)
+
+            def fails():
+                stop()
+                raise RuntimeError("made up")
+            return r, fails
+        with drawing(lambda *_: png(), start=start):
+            self.assertRaises(RuntimeError, self.an_import)
+            self.assertIsNone(sandbox._reading)
+        with drawing(lambda *_: png()):
+            self.assertEqual(self.drawn(self.scan).status_code, 200)
 
     def test_a_full_phone(self):
         with drawing(lambda *_: png()), mock.patch.object(sandbox, "nameless", side_effect=OSError(errno.ENOSPC, "x")):   # weakened: a phone with no room, which can't be made here
