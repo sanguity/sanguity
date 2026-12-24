@@ -731,7 +731,7 @@ class Common(unittest.TestCase):
         "HH" or "LL", and one it calls critical alone ("Critical", "AA", "Panic") the same way, by its range, or as "AA", so a page can say the lab's own word and the FHIR export write it; every other flag as report_flag reads it."""
         f = lambda p, v=16: common.kept_flag(p, v, 11, 15)   # noqa: E731
         self.assertEqual([f(p) for p in ("HH", "Critical High", "Panic-high", "LL", "Critical low", ["N", "HH"])], ["HH", "HH", "HH", "LL", "LL", "HH"])
-        self.assertEqual([f(p) for p in ("H", "High", "Critical", "AA", "A", "", "N", "L")], ["H", "H", "HH", "HH", "H", "H", "H", "L"])   # (owner OK pending)
+        self.assertEqual([f(p) for p in ("H", "High", "Critical", "AA", "A", "", "N", "L")], ["H", "H", "HH", "HH", "H", "H", "H", "L"])   # (owner OK 2026-12-24)
         self.assertEqual([f(p, 13) for p in ("Critical", "AA", "Panic", "A", "Alert", ["N", "critical"], "HH")] + [f("AA", 10), f(["H", "LL"], 13)],
                          ["AA", "AA", "AA", "A", "A", "AA", "HH", "LL", "H"])
         self.assertEqual([common.report_flag(k, 16, 11, 15) for k in ("HH", "LL", "AA")], ["H", "L", "H"], "read as High or Low everywhere")

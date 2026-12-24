@@ -385,7 +385,7 @@ class FhirExport(unittest.TestCase):
         _, _, got = self.round_trip(pid, blob)
         back = {s["name"]: s["pts"][0][4] for s in got["data"]["labs"]}
         rows = {r[0]: r[4] for e in got["data"]["details"].values() if isinstance(e, dict) and e.get("type") == "result" for r in e["rows"]}
-        want = [common.kept_flag(p, v, lo, hi) for p, v, lo, hi in cases]   # (owner OK pending)
+        want = [common.kept_flag(p, v, lo, hi) for p, v, lo, hi in cases]   # (owner OK 2026-12-24)
         self.assertEqual([back.get(name(i)) for i in range(len(cases))], want, "each point's flag back")
         self.assertEqual([rows.get(name(i)) for i in range(len(cases))], want, "each row's flag back, by the one rule")
         profiles.delete_profile(self.db, pid)

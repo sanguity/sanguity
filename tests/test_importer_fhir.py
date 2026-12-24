@@ -787,10 +787,10 @@ class Flags(unittest.TestCase):
             json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
         d = fhir.parse({"flags.json": os.path.join(tmp, "flags.json")})["data"]
         self.assertEqual({s["name"]: s["pts"][0][4] for s in d["labs"] if s["pts"]},
-                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK pending)
+                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK 2026-12-24)
                           "Basophils": ""})
         self.assertEqual({r[0]: r[4] for e in d["details"].values() if e.get("type") == "result" for r in e.get("rows") or []},
-                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK pending)
+                         {"RDW": "A", "MCH": "H", "MCV": "LL", "Fibrinogen": "A", "Neutrophils": "A", "MPV": "", "Eosinophils": "H",   # (owner OK 2026-12-24)
                           "Basophils": "", "Urine culture": "A"})
 
 
