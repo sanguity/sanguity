@@ -224,9 +224,9 @@ class Edges(unittest.TestCase):
             out = carespace.parse(reg.files_in(dst))
         days = sorted((e for e in by_kind(out["data"], "lab")), key=lambda e: e["t"])
         rows = {r[0]: r[4] for i in out["data"]["details"][days[0]["id"]]["ids"] for r in out["data"]["details"][i]["rows"]}
-        self.assertEqual({n: rows[n] for _, n in codes}, {"WBC": "A", "POTASSIUM": "A", "HCT": "L", "Urine color": "A", "CREAT": ""})
+        self.assertEqual({n: rows[n] for _, n in codes}, {"WBC": "A", "POTASSIUM": "AA", "HCT": "L", "Urine color": "A", "CREAT": ""})   # (owner OK pending)
         pts = {n: series(out["data"], n)["pts"][0][4] for n in ("WBC", "Potassium, Blood", "Hematocrit", "Creatinine")}
-        self.assertEqual(pts, {"WBC": "A", "Potassium, Blood": "A", "Hematocrit": "L", "Creatinine": ""})
+        self.assertEqual(pts, {"WBC": "A", "Potassium, Blood": "AA", "Hematocrit": "L", "Creatinine": ""})   # (owner OK pending)
         self.assertEqual(days[0].get("abn"), 3 + 3, "the lab day counts them: HGB, GLUCOSE and HCT were flagged before")
 
     def test_a_test_it_doesnt_know_is_charted_by_its_own_name(self):

@@ -156,7 +156,7 @@ class Reports(Base):
         out = self.run_files(**{"quest.pdf": quest})
         self.assertEqual(out["warnings"], [])
         labs = {s["name"]: s["pts"][0][1:5] for s in out["data"]["labs"]}
-        self.assertEqual(labs, {"RDW": [13.1, 11.0, 15.0, "A"], "MCH": [35.0, 27.0, 33.0, "H"], "Fibrinogen": [300, None, None, "A"],
+        self.assertEqual(labs, {"RDW": [13.1, 11.0, 15.0, "A"], "MCH": [35.0, 27.0, 33.0, "H"], "Fibrinogen": [300, None, None, "AA"],   # (owner OK pending)
                                 "MPV": [9.9, 7.5, 12.5, ""], "BUN": [30, 7, 25, "H"]})
         self.assertEqual({r[0]: r[4] for r in rows_of(out).values()}, {"RDW": "A", "MCH": "A", "FIBRINOGEN": "AA", "MPV": "", "UREA NITROGEN (BUN)": "H"},
                          "the rows keep the flags as printed")
@@ -167,7 +167,7 @@ class Reports(Base):
         lab = self.pdf("labcorp.pdf", gen.labcorp([("Flags Panel (Fictional)", None), ("Neutrophils", "58", "Abnormal", "%", "40-74"),
                                                    ("Basophils", "3", "Abnormal", "%", "0-2"), ("Eosinophils", "2", "Critical", "%", "Not Estab.")]))
         labs = {s["name"]: s["pts"][0][1:5] for s in self.run_files(**{"labcorp.pdf": lab})["data"]["labs"]}
-        self.assertEqual(labs, {"Neutrophils": [58, 40, 74, "A"], "Basophils": [3, 0, 2, "H"], "Eosinophils": [2, None, None, "A"]})
+        self.assertEqual(labs, {"Neutrophils": [58, 40, 74, "A"], "Basophils": [3, 0, 2, "H"], "Eosinophils": [2, None, None, "AA"]})   # (owner OK pending)
 
 
 class Whose(unittest.TestCase):

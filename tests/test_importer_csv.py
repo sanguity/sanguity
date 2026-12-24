@@ -614,10 +614,10 @@ class Layouts(Written):
                                 "2025-01-01,Urine culture,Positive,,,A\n")
         d = csv_labs.parse(f)["data"]
         got = {s["name"]: s["pts"][0][4] for s in d["labs"] if s["pts"]}
-        self.assertEqual(got, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "Basophils": "A",
+        self.assertEqual(got, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "AA", "Neutrophils": "AA", "Basophils": "A",   # (owner OK pending)
                                "MPV": "", "Eosinophils": "H"})
         rows = {r[0]: r[4] for e in d["details"].values() if e.get("type") == "result" for r in e["rows"]}
-        self.assertEqual(rows, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "A", "Neutrophils": "A", "Basophils": "A",
+        self.assertEqual(rows, {"RDW": "A", "MCH": "H", "MCV": "L", "Fibrinogen": "AA", "Neutrophils": "AA", "Basophils": "A",   # (owner OK pending)
                                 "MPV": "", "Eosinophils": "H", "Urine culture": "A"})
         self.assertEqual([e.get("abn") for e in d["events"] if e["k"] == "lab"], [8])
         typed = {"test": "RDW", "date": "2025-01-01", "value": "13.1", "range": "11.0-15.0", "flag": "A"}

@@ -206,6 +206,19 @@ class Rule(unittest.TestCase):
         self.assertEqual(cm._carry_row(["Potassium", "3.2", "mmol/L"], ["K", "3.2", "mmol / L", "3.5-5.1", "L"]),
                          ["Potassium", "3.2", "mmol/L", "3.5-5.1", "L"])
 
+    def test_the_kept_copy_still_says_critical(self):
+        """A result two sources have, one's report calling it critical: the copy kept says so, whichever gave its range."""
+        t, k = "2025-03-04T09:45:00", S("Potassium", "mmol/L")
+        high, crit, bare = [t, 6.9, 3.5, 5.1, "H", "6.9"], [t, 6.9, 3.5, 5.1, "HH", "6.9"], [t, 6.9, None, None, "AA", "6.9"]
+        self.assertEqual(cm._carry(high, k, crit, k), crit)
+        self.assertIs(type(cm._carry(crit, k, high, k)), list)
+        self.assertEqual(cm._carry(crit, k, high, k), crit)
+        self.assertEqual(cm._carry(P(t, 6.9), k, crit, k)[2:5], [3.5, 5.1, "HH"])
+        self.assertEqual(cm._carry(high, k, [t, 6.9, 3.5, 5.1, "H", "6.9"], k), high, "neither says it")
+        for other, said in ((high, "A"), (crit, "AA")):   # (placed by the range they have now, as every page reads it)
+            d = cm.copies({"labs": [{**k, "pts": [bare]}, {**k, "imp": 2, "pts": [other]}]})
+            self.assertEqual([s["pts"][0][2:5] for s in d["labs"]], [[3.5, 5.1, "AA"], [3.5, 5.1, said]], "said of the one whose report does")
+
 
 class ManyCopies(unittest.TestCase):
     """Many copies of one result, each found by its value and time, never compared with every other."""

@@ -1047,10 +1047,10 @@ class Api(unittest.TestCase):
         same(back, "the FHIR export, read back")
         flags = {s["name"]: [p[4] for p in s["pts"]] for s in back["labs"]}
         for n in ("Chloride, Blood", "ALT"):   # a report's own flag with them, "A" too (#817: it came back with none)
-            self.assertEqual(flags.get(n), [f for f, *_ in M.JUDGED[n]], f"the FHIR export's {n}, read back")
+            self.assertEqual(flags.get(n), [f * 2 if c else f for (f, *_), c in zip(M.JUDGED[n], M.critical(TODAY)[n])], f"the FHIR export's {n}, read back")   # (owner OK pending)
         # #839: flags stored as printed ("N", ">", "HH", "Normal") go out as printed and come back as every view reads them
         # (a range from Settings stays out of the export, as out of a share link)
-        self.assertEqual(flags.get("Calcium"), [f for f, *_ in M.share_judged("Calcium")], "the FHIR export's Calcium, read back")
+        self.assertEqual(flags.get("Calcium"), [f * 2 if c else f for (f, *_), c in zip(M.share_judged("Calcium"), M.critical(TODAY)["Calcium"])], "the FHIR export's Calcium, read back")   # (owner OK pending)
 
     def test_2_one_sided_ranges_imported_before_780(self):   # #812
         """A result imported before #780 keeps its one-sided range's edge once upgraded: its point carries no edge (an

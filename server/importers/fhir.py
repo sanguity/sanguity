@@ -56,8 +56,8 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from . import ccda, common
-from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, last_listed, not_finite_left_out,
-                     range_edge, range_text, report_flag, series_name, unit_split)
+from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, kept_flag, last_listed, not_finite_left_out,
+                     range_edge, range_text, series_name, unit_split)
 
 NAME = "fhir"
 LABEL = "FHIR records (Apple Health, Blue Button, patient portals)"
@@ -613,13 +613,13 @@ def _category(r):
 
 def _flag(interp, v, lo, hi, edge="", cmp=""):
     """The result's flag from the lab's interpretation (each concept's codes and words) by the one rule
-    (common.report_flag, #817): H or L where it says which way; "A" or "AA" (abnormal, no way) by the range, else kept
-    "A" (inside its range, none given, a text result), as Sanguity's FHIR export writes it; none, against the range
+    (common.kept_flag, #817): H or L where it says which way ("HH" or "LL" critically); "A" or "AA" (abnormal, no way) by
+    the range, else kept so (inside its range, none given, a text result), as Sanguity's FHIR export writes it; none, against the range
     (edge: its limit leaving its edge out, #780; cmp: a value given as a bound, its comparator, "<15" against a low of
     15 low, #870)."""
     said = [w for c in (interp if isinstance(interp, list) else [interp] if interp else []) for w in (*codes(c), text_of(c))]
     x = v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-    return report_flag(said, x, lo, hi, cmp, edge)
+    return kept_flag(said, x, lo, hi, cmp, edge)
 
 
 # a referenceRange's type (its code, else its words): the one healthy people have (none said is that), or a goal of

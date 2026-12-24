@@ -378,12 +378,17 @@ def report_flag(printed, v, lo, hi, cmp="", edge=""):
 
 
 def kept_flag(printed, v, lo, hi, cmp="", edge=""):
-    """report_flag's flag as a spreadsheet's and a PDF report's importer stores it: "HH" or "LL" where the report itself says
-    critically high or low ("HH", "Critical high", "Panic low"), so the lab's own word isn't lost; else as report_flag
-    gives it. Every reading of a stored flag goes through report_flag, to which "HH" is "H" (ranges.read_flag)."""
-    flag = report_flag(printed, v, lo, hi, cmp, edge)
-    codes = [flag_code(p) for p in (printed if isinstance(printed, (list, tuple)) else [printed])]
-    return flag * 2 if flag and flag * 2 in codes and flag != "A" else flag
+    """report_flag's flag as every importer stores it: twice ("HH", "LL", "AA") where the report itself says critical
+    ("HH", "Critical high", "Panic low"; "AA" or "Critical", which way by its range where that places it), so the lab's
+    own word isn't lost; else as report_flag gives it. Every reading of a stored flag goes through report_flag, to which
+    "HH" is "H" and "AA" is "A" (ranges.read_flag), so a result saved before without the word is the same result."""
+    return still_critical(report_flag(printed, v, lo, hi, cmp, edge), *(printed if isinstance(printed, (list, tuple)) else [printed]))
+
+
+def still_critical(flag, *printed):
+    """flag ("H", "L", "A" or "") as kept beside what was printed of it: doubled where one of those says critical and
+    no other way than flag ("A" says none)."""
+    return flag * 2 if flag and ({flag * 2, "AA"} if flag != "A" else {"HH", "LL", "AA"}) & {flag_code(p) for p in printed} else flag
 
 
 _INTERPRETATION_TEXT = {"pos": "Positive", "det": "Detected"}   # HL7 ObservationInterpretation codes (#842)
