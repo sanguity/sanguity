@@ -36,11 +36,15 @@ How listings become spans, as plainly as the records allow:
   - a listing the records give as active, that a later one of another strength (apart()) took over from, may be taken
     beside it (tacrolimus 1 mg and 0.5 mg) or not (a dose changed): the records don't say, so its span is "still" true,
     until its own end date where it gives one ("until"), or it's listed again, on a later day, in its own strength. (Where
-    a later one with the same instructions word for word was stopped, the dose had changed: both ended.) What's current
+    a later one with the same instructions word for word was stopped, the dose had changed: both ended. Not where that one was a
+    course taken to its own end: Completed, with an end.) What's current
     (runs(), the page's medRuns) counts it, and what lists current medications (the summary, the emergency card, a share link) lists both
   - a medication is known by one listing, its name that one's title: the latest, or where that stops, the one current the
     longest, marked "lead" when it isn't the latest span; "twin" marks one current beside it in no strength of its own
     (_known())
+  - listings of one strength that one source starts on one day, none of them stopped, each with its own instructions (10
+    units every morning, 22 units at bedtime), are all how it's taken: their spans have the same number as "together",
+    and what's said of one says the instructions of each (doses())
 
 A rename (edits.py) groups a record as it's shown: under its new name's key it joins a medication of that name, or
 leaves one it shared a key with. What hangs on a medication's key goes with it (#954, follow(), in the rename's own
@@ -197,8 +201,9 @@ def _void(d):
     return "denied" if VOID_STATUS.search(status) else None
 
 
-def history(data, keyed=None):
-    """The profile's medications as spans, changes and fills (see above), sorted by name. data: the assembled records."""
+def history(data, keyed=None, ends=()):
+    """The profile's medications as spans, changes and fills (see above), sorted by name. data: the assembled records.
+    ends: the ids of the records that give an end data leaves out (as_on())."""
     details, groups, keys = data.get("details") or {}, {}, {}   # keys: each title's, worked out once
     for e in data.get("events") or []:
         if not isinstance(e, dict) or e.get("k") not in MED_KINDS or e.get("hidden"):
@@ -219,7 +224,9 @@ def history(data, keyed=None):
         g["listings"].append({"t": day, "id": e.get("id"), "title": title, "dose": _text(d.get("instructions")),
                               "status": _text(d.get("status")), "end": _day(d.get("end") or d.get("stop") or e.get("end")),
                               "prescriber": _text(d.get("prescriber")) or None, "source": _text(d.get("src")) or None,
-                              "rxnorm": _text(d.get("rxnorm")) or None})
+                              "rxnorm": _text(d.get("rxnorm")) or None, "import": e.get("imp")})
+    for x in (x for g in groups.values() for x in g["listings"]):
+        x["gives_end"] = bool(x["end"]) or str(x["id"]) in ends
     out = [_lay_out(key, g) for key, g in groups.items()]
     return sorted(out, key=lambda m: (m["name"].lower(), m["key"]))
 
@@ -437,6 +444,16 @@ def unsure(m, listed, day):
     return SEVERAL if listed > 1 else LATER if listed and m.get("later") and m["ended"] <= day else None
 
 
+def doses(s, spans, day):
+    """The instructions to say for span s on day: its own, and with them those of each of spans listed together with it (one
+    source's, of one strength and day: "together") that's current with it then, or ended the day it did. In the records'
+    order, each once. (www/js/meds.js medDoses is the same.)"""
+    if not s.get("together"):
+        return [s["dose"]] if s.get("dose") else []
+    mine = [x for x in spans if x is s or x.get("together") == s["together"] and (x["to"] == s["to"] or runs(x, day) and runs(s, day))]
+    return list({x["dose"].lower(): x["dose"] for x in reversed(mine) if x.get("dose")}.values())[::-1]
+
+
 def listed_on(s):
     """The day of the latest record a span is from."""
     return s.get("seen") or s["from"]
@@ -520,7 +537,8 @@ def _stops(spans):
     """Those of spans (the listings after the one a medication is known by) that stopped, or have their end planned, the
     latest first: what med_reminders.stopped_on() goes by. Each {"record": the day of its record, "strength": strength_said(),
     "day": the day a schedule ends with it: its own, or a later listing's that was taken for longer; "end": the end it was
-    given, where it's one planned (or its record says Completed, and that end), not one its record says it stopped before}.
+    given, where it's one planned (or its record says Completed, and that end), not one its record says it stopped before;
+    "dated": true where the day it ended is given, not only that it had}.
     One with a later listing of the same strength is left out: that one says how it is now."""
     out, seen, day = [], set(), ""
     for s in reversed(spans):
@@ -531,7 +549,8 @@ def _stops(spans):
             day = max(day, _over_on(x))
             if strength not in seen:
                 planned = till(s) or (x["to"] > listed_on(s) and s["status"].lower() in FINISHED)
-                out.append({"day": day, "record": listed_on(s), "strength": strength, **({"end": x["to"]} if planned else {})})
+                out.append({"day": day, "record": listed_on(s), "strength": strength, **({"end": x["to"]} if planned else {}),
+                            **({"dated": True} if x["to"] > listed_on(s) or s.get("one_day") else {})})
         seen.add(strength)
     return out
 
@@ -591,6 +610,33 @@ def _end(s, day, reason="", given=True):
         s["until"] = s["to"]
 
 
+def _from(x):
+    """[(a listing's source, its import)], what makes two listings one source's ([]: neither is known)."""
+    return [(x["source"], x["import"])] if x["source"] or x["import"] is not None else []
+
+
+def _together(listings):
+    """Marks the listings (_lay_out()'s, each day's same words one already) that are how one medicine is taken: of one import
+    of one source, on one day, of one strength, none stopped, with different instructions. Each gets the same number."""
+    groups, near = {}, {}
+    for x in listings:
+        if not x["dose"] or _stopped(x["status"]) or last_listed(x["status"]):
+            continue
+        mine = _strengths(x["title"])
+        for source in x["from"]:
+            at = (x["t"], source, bool(mine))   # (one that gives no strength isn't put with one that does)
+            known = near.setdefault(at, _Near())
+            first = next((y for y in known(mine) if not apart(mine, y)), None)
+            if first is None:
+                known.add(first := mine)
+            groups.setdefault((at, id(first)), []).append(x)
+    for n, group in enumerate(groups.values(), 1):
+        group = [x for x in group if "together" not in x]
+        if len({x["dose"].lower() for x in group}) > 1:
+            for x in group:
+                x["together"] = n
+
+
 def _lay_out(key, g):
     listings = sorted(g["listings"], key=lambda x: (x["t"], not last_listed(x["status"]), str(x["id"])))
     merged, alike = [], {}   # the same day, title and instructions from two sources: one listing
@@ -599,17 +645,19 @@ def _lay_out(key, g):
             x = {**x, "end": None}   # (its list since then hasn't got it, so an end after that isn't given any more)
         same = alike.get(what := (x["t"], x["dose"].lower(), x["title"].lower()))
         if same is None:
-            merged.append(alike.setdefault(what, {**x, "ids": [x["id"]], "sources": [x["source"]] if x["source"] else []}))
+            merged.append(alike.setdefault(what, {**x, "ids": [x["id"]], "sources": [x["source"]] if x["source"] else [], "from": _from(x)}))
             continue
+        same["from"] += _from(x)
         same["ids"].append(x["id"])
         if x["source"] and x["source"] not in same["sources"]:
             same["sources"].append(x["source"])
-        for k in ("end", "prescriber", "rxnorm"):
+        for k in ("end", "prescriber", "rxnorm", "gives_end"):
             same[k] = same[k] or x[k]
         if last_listed(same["status"]):   # (one source's list without it never ends what another's says; of two, the later day)
             same["status"] = max(same["status"], x["status"], key=lambda t: (last_listed(t) or "~")[:10])
         elif x["status"] and not last_listed(x["status"]) and (not same["status"] or _stopped(x["status"])):
             same["status"] = x["status"]
+    _together(merged)
 
     # the listings one of a later day took over from: of the same strength, or stopped, with the same instructions word for word
     over, later, wait, halted, read = set(), _Near(), [], set(), {}   # read: each title's strengths, once
@@ -621,7 +669,7 @@ def _lay_out(key, g):
             if last_listed(m["status"]):   # (no longer listed: it took over from none)
                 continue
             later.add(theirs)
-            if m["dose"] and _stopped(m["status"]):
+            if m["dose"] and _stopped(m["status"]) and not (m["gives_end"] and m["status"].lower() in FINISHED):   # (a course taken to its end replaced none)
                 halted.add(m["dose"].lower())
         if x["dose"].lower() in halted or any(not apart(mine, y) for y in later(mine)):
             over.add(i)
@@ -639,7 +687,7 @@ def _lay_out(key, g):
         to = max(to, x["t"]) if to else None
         span = {"from": x["t"], "to": to, "open": to is None, "stopped": stopped,
                 "dose": x["dose"], "title": x["title"], "status": x["status"], "prescriber": x["prescriber"],
-                "sources": x["sources"], "ids": x["ids"], "rxnorm": x["rxnorm"]}
+                "sources": x["sources"], "ids": x["ids"], "rxnorm": x["rxnorm"], **({"together": x["together"]} if "together" in x else {})}
         if not stopped and to and (not x["status"] or x["status"].lower() in ACTIVE) and not (x["end"] and x["end"] <= to) \
                 and i not in over:
             span.update(still=True, **({"until": x["end"]} if x["end"] else {}))
@@ -647,6 +695,8 @@ def _lay_out(key, g):
             span["until"] = to
         if x["end"] and x["end"] > to and "until" not in span:   # a later listing began before its end: what it says of itself (_halt, as_known)
             span["over"] = {"record": x["t"], "end": x["end"], "stopped": _stopped(x["status"])}
+        if stopped and x["end"] == x["t"]:
+            span["one_day"] = True   # (its record gives that day as its end; one with none ends where it starts too)
         prev = spans[-1] if spans else None
         if prev and gone and not last_listed(prev["status"]) and not prev["stopped"] and prev["dose"].lower() == span["dose"].lower() \
                 and prev["title"].lower() == span["title"].lower() and (prev["to"] is None or prev["to"] >= span["from"]):
@@ -655,11 +705,12 @@ def _lay_out(key, g):
             continue
         if prev and prev["dose"].lower() == span["dose"].lower() and prev["title"].lower() == span["title"].lower() \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"]:
+            prev.pop("together", None)
             prev.update({"from": min(prev["from"], span["from"]), "to": span["to"], "open": span["open"], "stopped": span["stopped"], "status": span["status"] or prev["status"],
                          "prescriber": prev["prescriber"] or span["prescriber"], "rxnorm": prev["rxnorm"] or span["rxnorm"],
                          "ids": prev["ids"] + span["ids"],
                          "sources": prev["sources"] + [s for s in span["sources"] if s not in prev["sources"]],
-                         **{k: span[k] for k in ("still", "until", "over") if k in span}, "seen": span["from"]})
+                         **{k: span[k] for k in ("still", "until", "over", "together", "one_day") if k in span}, "seen": span["from"]})
             continue
         if prev and (prev["dose"].lower() != span["dose"].lower() or prev["title"].lower() != span["title"].lower()) \
                 and prev["to"] is not None and prev["to"] >= span["from"] and not prev["stopped"] \
@@ -672,7 +723,11 @@ def _lay_out(key, g):
     m = {"name": fills[-1]["title"] if fills else key, "key": key, "rxnorm": sorted({s["rxnorm"] for s in spans if s["rxnorm"]}),
          "spans": spans, "changes": changes, "fills": fills, "start": min(starts) if starts else None, "stop": None}
     if spans:
-        _known(m, _longest(spans))
+        s = _longest(spans)
+        if till(s) and "together" not in s:   # (another source's words for one of those listed together: by theirs, which say each)
+            s = next((x for x in reversed(spans) if "together" in x and (listed_on(x), till(x)) == (listed_on(s), till(s))
+                      and not apart(_strengths(x["title"]), _strengths(s["title"]))), s)
+        _known(m, s)
     return m
 
 
@@ -973,7 +1028,9 @@ def listed(m):
     """What the records say of medication m (history()'s), as the fields an own entry has: what Edit starts from."""
     spans = m.get("spans") or []
     last = lead(spans) if spans else {}
-    return {"name": m.get("name") or "", "strength": "", "dose": last.get("dose") or "", "route": "",
+    dose = "; ".join(doses(last, spans, clock.today().isoformat())) if spans else ""
+    dose = dose if len(dose) <= FIELD_MAX["dose"] else last["dose"]   # (longer together than Edit takes: nothing else could be saved with them)
+    return {"name": m.get("name") or "", "strength": "", "dose": dose, "route": "",
             "start": spans[0]["from"] if spans else m.get("start") or "", "stop": m.get("stop") or "",
             "status": last.get("status") or "", "prescriber": last.get("prescriber") or "", "note": "", "reason": ""}
 
@@ -1080,6 +1137,8 @@ def apply(m, row):
         for k, span in (("dose", last), ("status", at), ("prescriber", last)):
             if k in ch:
                 span[k] = ch[k] or (None if k == "prescriber" else "")
+        if "dose" in ch:
+            last.pop("together", None)   # (the person's words stand for all of the records')
         if ch.get("reason"):
             at["reason"] = ch["reason"]
         if ch.get("start"):
@@ -1141,7 +1200,7 @@ def again(m, periods):
             continue
         i = next((i for i, s in enumerate(spans) if s["from"] > a["from"]), len(spans))
         before = _longest(spans[:i]) if i else spans[0]   # (the listing it was known by then)
-        spans.insert(i, {"from": a["from"], "to": to, "open": to is None, "stopped": bool(to), "dose": before.get("dose") or "",
+        spans.insert(i, {"from": a["from"], "to": to, "open": to is None, "stopped": bool(to), "dose": "; ".join(doses(before, spans, a["from"])),
                          "title": before.get("title") or m.get("name") or "", **({"said": before["said"]} if before.get("said") else {}), "status": "Stopped" if to else "",
                          "prescriber": before.get("prescriber"), "sources": [], "ids": [], "rxnorm": None, "again": True, **({"until": to} if to else {}),
                          **({"reason": a["reason"]} if to and a.get("reason") else {})})
@@ -1190,6 +1249,7 @@ def as_on(data, day, tz=None):
     has = {m["key"]: m for m in data.get("medications") or [] if isinstance(m, dict) and m.get("key")}
     events, details, given, today = [], {}, data.get("details") or {}, clock.today().isoformat()
     early, ahead = _taken_before(has, day), {}   # ahead: {a record's id: the end after day it gave its course from the start}
+    left_out = set()   # the ids of those that give an end after day
     visits = {}   # {a source: the days of its visits}, whose lists have a medicine or not
     for e in data.get("events") or []:
         if not isinstance(e, dict):
@@ -1209,6 +1269,8 @@ def as_on(data, day, tz=None):
         if since or (end or "") > day:
             if not since and not _stopped(status):
                 ahead[str(e.get("id"))] = end
+            if end:
+                left_out.add(str(e.get("id")))
             e = {**e, "end": None}
             # (a status that says it stopped already, that end still to come, holds from its record's day: _over_on)
             d = {**d, "end": None, "stop": None, **({"status": ""} if _stopped(status) and (since or end <= today) else {})}
@@ -1218,7 +1280,7 @@ def as_on(data, day, tz=None):
         if gone and max(gone, min((t for t in visits.get(_text(d.get("src")), ()) if t > gone), default="")) > day:   # (the list without it came since)
             d = {**d, "status": ""}
         details[str(e.get("id"))] = d
-    meds = [m for m in history({"events": [e for e, _ in events], "details": details}) if m["key"] in has]
+    meds = [m for m in history({"events": [e for e, _ in events], "details": details}, ends=left_out) if m["key"] in has]
     if ahead:   # (each known by the listing that led on day, when those ends were known: a course beside the strength that goes on doesn't)
         ends = [{**e, "end": ahead.get(str(e.get("id"))) or e.get("end")} for e, _ in events]
         then = {m["key"]: set(lead(m["spans"])["ids"]) for m in history({"events": ends, "details": details}) if m["spans"]}

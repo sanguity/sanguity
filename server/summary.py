@@ -587,7 +587,8 @@ def _medications(data, now):
     """The current medications: the medications the page shows (records._assemble's, medications.py: your own among
     them, your changes made, those hidden left out, #1091), each listing of theirs that's taken now (medications.runs:
     started by now, not stopped or ended before it) and whose status, if it gives one, says it's taken: two strengths the
-    records both list as active are two rows, one listed by two sources one (medications.one_each), the medication's own name
+    records both list as active are two rows, one listed by two sources one (medications.one_each), one its source lists
+    in two sets of instructions from one day one with both (medications.doses), the medication's own name
     on the one it's known by. Those are together, the newest first, each with the day its record is from ("listed"), all
     but the first with "more" (the medication counted once), and what's said with them ("note"); one alone has the day and a
     note too where a later strength was stopped (medications.unsure)."""
@@ -601,7 +602,7 @@ def _medications(data, now):
             # (#1358) the name with the strength typed in (an own entry's, or a change's to a record's listing), as the
             # drawer and share links show it, for the summary and the emergency card; a record's own is in its name already
             name = " ".join(x for x in (m.get("name") or "Medication", medications.typed_strength(m)) if x) if s is known else s.get("title") or "Medication"
-            mine.append(({"name": name, "instructions": s.get("dose") or "", "since": s.get("from") or "",
+            mine.append(({"name": name, "instructions": "; ".join(medications.doses(s, taken[::-1], now)), "since": s.get("from") or "",
                           "source": "Your own entry" if m.get("own") else ", ".join(s.get("sources") or [])}, medications.listed_on(s)))
         if note := medications.unsure(m, len(mine), now):
             mine = sorted(mine, key=lambda x: x[1], reverse=True)
