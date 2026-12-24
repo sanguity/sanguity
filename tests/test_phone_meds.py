@@ -158,6 +158,12 @@ def logged(pid):
         return [(d["t"], d["status"], d["slot"]) for d in med_log.listing(db, pid)]
 
 
+def own_clock(said):
+    """What the page says of a schedule line, but for the zone it names at the end of one saved in another, "(Asia/Tokyo time)":
+    the one difference to the phone, where a line's times are the phone's own clock's whatever zone it was saved in."""
+    return re.sub(r" \([^()]+ time\)$", "", said)
+
+
 def meds_of(pid):
     r = inside("GET", f"/api/profiles/{pid}/phone/medications")
     if r.status_code != 200:
@@ -332,7 +338,7 @@ class Same(unittest.TestCase):
             self.assertEqual(facts, [x for x in p["facts"] if x[0] != "Added by"], key)
             self.assertEqual([[x["label"], x["said"], x["listed"]] for x in m["change"] or []], p["change"], key)
             phones = lambda t: re.sub(r"^(Remind me o\w+):.*", r"\1", t).replace("not on Today, in the counts or the calendar feed until", "not on Today or in the counts until")   # noqa: E731
-            self.assertEqual([[x["said"], x["state_said"]] for x in m["schedule"]], [[a, phones(b)] for a, b in p["lines"]], key)
+            self.assertEqual([[x["said"], x["state_said"]] for x in m["schedule"]], [[own_clock(a), phones(b)] for a, b in p["lines"]], key)
             sup = m["supply"] or {"lines": None, "counts": [], "low_said": None}
             self.assertEqual((sup["lines"], sup["counts"], bool(sup["low_said"])), (p["supply"], p["counts"], p["low"]), key)
             self.assertEqual(m["log"]["week_said"], p["week"], key)
@@ -360,6 +366,7 @@ class Page(Same):
         self.assertEqual(now_["Laterol inhaler"]["under"], "2 puffs · Starts Jan 3, 2027")
         self.assertEqual(now_["Aheadine 1 mg"]["under"], "Two · Since May 1, 2026", "a change dated ahead")
         self.assertNotIn("Hidden 1 mg", now_)
+        self.assertNotIn("Tokyo", json.dumps(mine[0][2]), "a line saved in Tokyo goes by the phone's clock, and names no zone")
         self.assertEqual({m["name"]: m["under"] for m in got["ended"]},
                          {"Stopsoon 5 mg": "Jan 1, 2026 – Dec 10, 2026 · Why it stopped: Made her dizzy", "Gapidine 5 mg": "Oct 31, 2026 – Nov 30, 2026",
                           "Fillonly cream": "pharmacy fills, Feb 1, 2025 – Mar 1, 2025", "Voidol 5 mg": "no pharmacy fill in the records",

@@ -57,6 +57,7 @@ class Point(NamedTuple):
     reported: str | None      # what its report gave, where that's shown in another unit: "6.2 mmol/L, ref 3.9–5.5"
     hidden: bool = False      # by hand, with the draw it's from: on this chart all the same, but no draw's (crossmatch.unlisted)
     moved: str | None = None  # the day its draw was put on by hand, where that's another than its own
+    copies: tuple = ()        # the results it stands for, (place in the records' "labs", place in its "pts"): the engine's own, in no answer
 
 
 class Text(NamedTuple):
@@ -84,6 +85,7 @@ class Series(NamedTuple):
     keys: tuple[str, ...]     # of every lab, as its import holds it, whose results are on it, sorted (_key)
     recorded: str             # its name in the records, whatever it's shown by
     code: str                 # its first lab's code as its source gave it (a LOINC code, mostly), "" with none
+    labs: tuple = ()          # the records' "labs" on it, by their places there, the first first: the engine's own, in no answer
 
 
 def ready(db, pid, today, uid=None):
@@ -375,7 +377,7 @@ def _joined(labs):
             by[k] = {**s, "imports": 1}
             continue
         have["pts"], have["txt"], have["imports"] = have["pts"] + s["pts"], have["txt"] + s["txt"], have["imports"] + 1
-        have["own"], have["more"] = have["own"] + s["own"], have["more"] + s["more"]
+        have["own"], have["more"], have["labs"] = have["own"] + s["own"], have["more"] + s["more"], have["labs"] + s["labs"]
     for s in by.values():
         # (one import's keep the order it gave two at one time)
         s["pts"].sort(key=lambda p: (p["t"], s["imports"] > 1 and bool(p["flag"])))
@@ -386,6 +388,7 @@ def _joined(labs):
             if k in kept:
                 kept[k]["also"].append(p["imp"])
                 kept[k].update(_standing([kept[k], p]))
+                kept[k]["of"] += p["of"]
             else:
                 kept[k] = p
         s["pts"] = list(kept.values())
@@ -459,7 +462,7 @@ def _prepared(data, rcfg, zone, ids):
             if t is not None:
                 q = _judged(s, p, rcfg)
                 _apart(q)
-                pts.append({**q, "t": t, "imp": imp, "also": [], "same": same.get(str(n)) or [], "apart": apart.get(str(n)),
+                pts.append({**q, "t": t, "imp": imp, "also": [], "of": [(i, n)], "same": same.get(str(n)) or [], "apart": apart.get(str(n)),
                             "hidden": bool(hidden.get(str(n))), "moved": elsewhere(imp, s["name"], t)})
         for n, p in enumerate(s.get("txt") or []):
             t = zone.instant(p[0]) if isinstance(p, list) and len(p) > 1 else None
@@ -470,7 +473,7 @@ def _prepared(data, rcfg, zone, ids):
                             "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp, "hidden": bool(hidden.get(f"t{n}")),
                             "moved": elsewhere(imp, s["name"], t)})
         keys = [_key(*x) for x in ids[i]]
-        out.append({"test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
+        out.append({"labs": [i], "test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
                     "own": keys[:1], "more": keys[1:], "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False,
                     "pts": pts, "txt": txt})
     return out
@@ -555,8 +558,8 @@ def _make(data, cfg, new, zone, ids):
     for s, key in zip(series, _own_keys(series)):
         out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
             Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
-                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"], p["moved"])
+                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"], p["moved"], tuple(p["of"]))
             for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"]))
+                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"])))
     return tuple(out)

@@ -683,7 +683,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
 | 12.1.1 | Large files refused | Met (was: no uploads) | One file at most `UPLOAD_MAX_FILE_MB` (4 GB), an upload at most `UPLOAD_MAX_TOTAL_MB` (16 GB) and `UPLOAD_MAX_FILES` (20,000), counted as it's written and refused before any of it is read when the size is announced (`uploads.add_file`, `tests/test_uploads.py`). Health Links: `SHL_MAX_MB` and `SHL_MAX_FILES`. A connected source's attachments: `SYNC_MAX_ATTACHMENT_MB` and a budget per connection. |
-| 12.1.2 | Compressed files checked | **Fixed** | A zip uploaded is unpacked on the server with symbolic links, absolute or `..` names and encrypted entries refused, the file and byte limits counted after unpacking, and any entry that unpacks to more than `UPLOAD_MAX_ZIP_RATIO` times its size refused as a zip bomb, counting what is written rather than what its header says (`uploads._unzip`). A zip inside an upload (MyChart's `visit-records/*.zip`) is held to the same rule as it is read (`common.read_member`, #1186), with its own count and size caps (`epic_mychart._cda_files`, a visit record at most 16 MB), and its documents are parsed one at a time. Because a member's deflate can be padded to pass the rule, what is parsed is bounded too: a C-CDA tree by an estimate of its memory as it is built, its elements, attributes and each piece of text (`ccda.MAX_TREE`, 320 MB, CareSpace's CCD included; a visit record's health system from its header's first `ccda.HEADER_ELEMENTS`, within `ccda.HEADER_TREE`), and every JSON file an importer reads whole by an estimate of its objects and text before it is read (`common.load_json`, `common.JSON_MEMORY`, 512 MB, across an upload's files for FHIR and MyChart). These are estimates, within a few percent of what was measured on the shapes tried, so what one file takes is near those figures rather than strictly under them. What is read before that child runs is bounded too: a zip is opened only when its entries use the packings ordinary zips use (stored, deflated, bzip2; any other, LZMA above all, is refused in words), and only when its own list of files, which its last bytes give, is at most `uploads.MAX_ZIP_LISTING` (32 MB) and `uploads.MAX_ZIP_ENTRIES` (200,000) long, which is measured before the list is read; a picture sent for a journal, document or card is taken apart in at most `journal_photos.MAX_BLOCKS` (100,000, and one more for each KB of the picture) blocks, a JPEG's segments or a PNG's or WebP's chunks (a progressive JPEG has tens, a 200 MB PNG written in 8 KB chunks about 25,000). And whatever a file's format, it is read in a child process (`server/sandbox.py`, #1186): every upload's detect, parse and check, a connected source's pull, an uploaded Apple Health export's rewrite without what isn't kept (`uploads.rewrite`), and Export everything's copy of one without its cycle records (`uploads.handed_on`, cut where the child is refused; its time limit 10 minutes and a second for each `uploads.HANDING_RATE`, 100 KB, of the file, as it runs while the download is read; at most one rewrite child and one hand-out child per account, on locks of their own, `account_rewrites` and `account_handouts`), run in a new interpreter (`python -I -B`) with an address-space limit of 1.5 GB (`RLIMIT_AS`) and 10 minutes, sending back plain values only (a restricted unpickler), so a file that needs more is refused in plain words and the server's own process never parses what was sent. `server.manage import` has its own limits (Phase 1). What the child holds, and what it doesn't: it limits time and memory, keeps a file from being read in the server's own process, and gets only a short list of the server's environment (`sandbox.KEEP_ENV`, the `SANGUITY_` paths of `config.CONTAINER`, the language and time zone; none of the secrets, tokens or proxy settings a compose file or `.env` gives the server). It runs as the server's user, so it can still open the files that user can (the key file among them: some jobs read sealed files) and can still reach the network; it is not a boundary between the file's reader and the rest of the server's user's reach (`tests/test_importers.py` `ChildEnvironment`). |
+| 12.1.2 | Compressed files checked | **Fixed** | A zip uploaded is unpacked on the server with symbolic links, absolute or `..` names and encrypted entries refused, the file and byte limits counted after unpacking, and any entry that unpacks to more than `UPLOAD_MAX_ZIP_RATIO` times its size refused as a zip bomb, counting what is written rather than what its header says (`uploads._unzip`). An ECG recording's samples are unpacked to at most `ecg.MAX_UNPACKED` (60 MB; a real one is under 200 KB). A zip inside an upload (MyChart's `visit-records/*.zip`) is held to the same rule as it is read (`common.read_member`, #1186), with its own count and size caps (`epic_mychart._cda_files`, a visit record at most 16 MB), and its documents are parsed one at a time. Because a member's deflate can be padded to pass the rule, what is parsed is bounded too: a C-CDA tree by an estimate of its memory as it is built, its elements, attributes and each piece of text (`ccda.MAX_TREE`, 320 MB, CareSpace's CCD included; a visit record's health system from its header's first `ccda.HEADER_ELEMENTS`, within `ccda.HEADER_TREE`), and every JSON file an importer reads whole by an estimate of its objects and text before it is read (`common.load_json`, `common.JSON_MEMORY`, 512 MB, across an upload's files for FHIR and MyChart). These are estimates, within a few percent of what was measured on the shapes tried, so what one file takes is near those figures rather than strictly under them. What is read before that child runs is bounded too: a zip is opened only when its entries use the packings ordinary zips use (stored, deflated, bzip2; any other, LZMA above all, is refused in words), and only when its own list of files, which its last bytes give, is at most `uploads.MAX_ZIP_LISTING` (32 MB) and `uploads.MAX_ZIP_ENTRIES` (200,000) long, which is measured before the list is read; a picture sent for a journal, document or card is taken apart in at most `journal_photos.MAX_BLOCKS` (100,000, and one more for each KB of the picture) blocks, a JPEG's segments or a PNG's or WebP's chunks (a progressive JPEG has tens, a 200 MB PNG written in 8 KB chunks about 25,000). And whatever a file's format, it is read in a child process (`server/sandbox.py`, #1186): every upload's detect, parse and check, a connected source's pull, an uploaded Apple Health export's rewrite without what isn't kept (`uploads.rewrite`), and Export everything's copy of one without its cycle records (`uploads.handed_on`, cut where the child is refused; its time limit 10 minutes and a second for each `uploads.HANDING_RATE`, 100 KB, of the file, as it runs while the download is read; at most one rewrite child and one hand-out child per account, on locks of their own, `account_rewrites` and `account_handouts`), run in a new interpreter (`python -I -B`) with an address-space limit of 1.5 GB (`RLIMIT_AS`) and 10 minutes, sending back plain values only (a restricted unpickler), so a file that needs more is refused in plain words and the server's own process never parses what was sent. `server.manage import` has its own limits (Phase 1). What the child holds, and what it doesn't: it limits time and memory, keeps a file from being read in the server's own process, and gets only a short list of the server's environment (`sandbox.KEEP_ENV`, the `SANGUITY_` paths of `config.CONTAINER`, the language and time zone; none of the secrets, tokens or proxy settings a compose file or `.env` gives the server). It runs as the server's user, so it can still open the files that user can (the key file among them: some jobs read sealed files) and can still reach the network; it is not a boundary between the file's reader and the rest of the server's user's reach (`tests/test_importers.py` `ChildEnvironment`). |
 | 12.1.3 | Per-user quota | Accepted | Limits are per upload; an editor can make more uploads. A household's own server, whose editors are trusted with the records; abandoned uploads are removed after a day, and an upload whose import failed, was cancelled or kept nothing is removed with it (#547). |
 | 12.2.1 | File type checked | Met | Importers recognise files by their content, and an upload that no importer reads saves nothing. Documents are served from a fixed table of types; anything else downloads as `application/octet-stream`. |
 | 12.3.1 | Submitted file names not used directly | Met (was: no uploads) | Uploaded files are stored under random names; the name sent is kept encrypted and normalised by `uploads.clean_path`. Documents are reached by random id. |
@@ -2378,14 +2378,29 @@ plain on purpose (`AtRest`).
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
-- **Labs:** two more of its own (`routes_phone_labs.py`): `GET /api/profiles/{pid}/phone/labs` and `…/labs/{key}`; and
-  `PUT /api/profiles/{pid}/latest/seen`, the web page's, which marks the results as looked at. Each asks for the person's
-  role on the profile, a viewer's. A lab is named by a hash of its name, code, unit and source, so no path holds one. A
-  choice there isn't is refused without repeating it.
 - **Medications:** four more of its own (`routes_phone_meds.py`): `GET /api/profiles/{pid}/phone/medications` and
   `…/medications/{key}`, `POST …/phone/doses` and `DELETE …/phone/doses/{did}`. Each asks for the person's role on the
   profile: a viewer to read, an editor to log a dose or take one back. A medication is named by a hash of its name, so no
   path holds one. A refusal never repeats what was sent, and the activity log keeps what was done, not the medication.
+- **A medication's schedule:** five more (`phone_schedule.py`): `GET` and `POST …/phone/medications/{key}/schedule`, and `PUT`,
+  `PATCH` and `DELETE …/schedule/{rid}`: a viewer to read, an editor to change. A line is checked by the self-hosted app's own
+  rules (`med_reminders.check`, `stale.check`) and found only by its own profile and medication; one changed since is refused.
+  The activity log keeps what was done and how many times a day.
+- **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
+  person's own profiles, and a backup's, for the phone's own notifications. Each says what a server's notification says: the
+  profile's name, never a medication. Its id is a keyed hash. On a phone a schedule's times are the phone's own clock,
+  whatever zone a line was saved with, for reminders as on Today. A profile or a line that can't be read costs only its own
+  reminders: the answer names the profile, and the log holds the profile's number and the error's type.
+- **The Timeline's routes:** two of the phone app's own that only read, `GET /api/profiles/{pid}/phone/timeline` and
+  `/phone/records/{event}` (`phone_timeline.py`), and four of a server's that change what's shown, never what was imported:
+  `POST` and `DELETE` of `/edits` and of `/same`. Each asks for the role on the profile as on a server, finds a record or an
+  edit only in that profile, and has its undo. `/edits` takes a rename, a date and a hide of one record there
+  (`routes_edits.PHONE_EDITS`); any other correction is a 404. An answer holds plain words: a letter's or message's HTML
+  is read for its text (`plainwords.py`), with no address, picture or script left. A search is logged nowhere.
+- **Labs:** two more of its own (`routes_phone_labs.py`): `GET /api/profiles/{pid}/phone/labs` and `…/labs/{key}`; and
+  `PUT /api/profiles/{pid}/latest/seen`, the web page's, which marks the results as looked at. Each asks for the person's
+  role on the profile, a viewer's. A lab is named by a hash of its name, code, unit and source, so no path holds one. A
+  choice there isn't is refused without repeating it.
 - **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
   `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
   role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup.
@@ -2444,6 +2459,98 @@ plain on purpose (`AtRest`).
   made in its place. Setting it waits while a backup is being made, as a file without one would then hold it, sealed
   under keys in the same file. The copy made before an update can still hold an earlier one, sealed, until that copy is
   deleted.
+- **Reading a file:** the app doesn't unpack, parse or decode a person's file itself, except as said at the end. It looks at
+  a file's size and first 1,024 bytes to tell its type, and searches the first 256 KB of an `.xml` for the words that an Apple
+  Health export starts with (`cycle_tracking._is_health`). It hands the work to a reader the phone app gives it
+  (`sandbox.reader`, `server/reader.py`). On Android that's a process of its own that can open nothing of the app's; on an
+  iPhone, where an app can start none, a thread. With no reader, or one that doesn't say it's up within 30 s, nothing is read,
+  and the app says so (`sandbox.NoReader`): it never reads the file itself instead. A person can end a reading
+  (`sandbox.stop`). At a save, either ends the save, and nothing is saved.
+- **What the reader gets:** two open files, both without a name before anything is written to them (`sandbox.nameless`): the
+  job, and the person's files one after another. The job is JSON: which function of the engine and its arguments, the four
+  upload limits and the clock. No path of the app's, no key to the records and no profile's name is in it. The arguments of
+  an import (`jobs._read`) are:
+  - with every file: the files' names in the upload and the zips they came from, the importer if one was chosen, whether cycle
+    tracking is on, the lab names this profile keeps as reported (`labmap.as_reported`), and which files the app may offer as
+    documents;
+  - where no importer was chosen, the spreadsheet columns matched before, with their headers and when; at a second read, what
+    was chosen at the review;
+  - only with a file that may be a payments file, by its name's ending (`_payments.ENDINGS`: `.csv`, `.tsv`, `.txt`, `.ofx`,
+    `.qfx`, `.qbo`, `.qif`) or, whatever its name, by starting as an OFX or QIF file does in its first 1,024 bytes
+    (`jobs._brings_payments`), and never for a PDF, a picture, a zip or a file of Sanguity's own export: the 30 commonest
+    words of the names of the profile's own claims' providers, a code of that profile's alone, made one way from the app's
+    secret, that a payments file's accounts are told apart by, and what was chosen from payments files before.
+- **What the reader says is untrusted**, as a file could have taken it over. Each part, and where the app checks it:
+
+  | What it says | Checked in |
+  |---|---|
+  | A frame: its kind, its length, and all it may send in all | `sandbox._Answer._next`, `heard`: each kind only where it may come, its length before any of it is read, 64 MB for an answer, 64 KB for words |
+  | JSON | `reader.decode`: its size in memory estimated first, only the values `encode` writes, no `NaN`, never a span of a file |
+  | Its time | `sandbox._Answer._wait`: 10 minutes of the app's own running time (longer only for an export being downloaded). A wait counts as 2 s at most, so a phone that pauses the app doesn't use it up |
+  | A refusal's words | `sandbox.told`: 4,000 characters at most, without control characters and direction controls, a tab as a space; shown as text. The same for a review's notes, a zip's refusal and a job's message (`jobs._explain`) |
+  | Where it crashed | `sandbox._places`: only the engine's own file names and line numbers reach the log |
+  | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
+  | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
+  | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
+  | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
+  | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
+  | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
+  | Cycle records | `jobs._check_answer`: taken out unless tracking is on |
+  | Payments: what to choose from, what was chosen, the signs | `_payments.offered`, `clean_choice`, `jobs._check_answer`: only what the person asked for is remembered |
+  | An export's photos, of the journal and of insurance cards | `journal_photos.taken`: as many as asked for, each the kind of picture it was by its first bytes alone, and at most 64 bytes longer than it was. Shown only as a picture of that kind |
+  | Someone's own Only me items | `visitprep.own_groups` as they're put back, as on a server |
+
+  Nothing is saved before the person has seen the review and agreed.
+- **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
+  reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health
+  export can't be read or has no cycle records, and that file then keeps what it held, or give a photo back with its details
+  still in it, as another picture, or as something that's a picture only in its first bytes, up to 64 bytes longer.
+- **What isn't bounded on an iPhone:** memory, and one long call. A thread shares the app's memory, so a file that takes too
+  much ends the app, not the reading alone; nothing was saved by then. A thread also stops only between two steps of Python.
+  One long call into C, such as a pattern searched for in a long text, can hold up the whole engine until it returns, and the
+  time limit and `sandbox.stop` with it, as they run in the same process. And nothing there keeps the reader from what the app
+  has: the records, their key and the network are in the same process, so the checks above are on the answer to an unusual
+  file, not a wall. On Android the reader's memory is capped at 1.5 GB over what it starts with (`reader._cap_memory`), and
+  stopping it ends its process.
+- **Left on disk while reading:** nothing plain with a name. What's unpacked is sealed as it arrives, and gone if the zip is
+  refused.
+- **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
+  its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
+  are read by the reader (`journal_photos.stripping`).
+- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and eight that every import has: its jobs, their
+  `confirm`, `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
+  the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
+  `POST /api/phone/reading/stop` ends the reading there is.
+- **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
+  named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
+  files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
+  measured and again when it's opened.
+- **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
+  part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
+  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged.
+- **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of
+  it: they're taken before anything of the request is looked at, so a profile that isn't one, or a phone too full for its
+  database, leaves none either (507, in words). A refusal, a full phone, a file that can't be read or a person who stops
+  it leaves no upload: in phone mode nothing is set aside to offer as a document (`jobs._sets_aside`). A file nothing
+  could be read from, beside one that was, stays sealed in the import's upload and goes with its undo. A process ended at
+  any moment leaves at most those copies and sealed files: the next start removes the first before anything can stop it
+  (`phone_add.clear`), then the upload it was making (`phone_add.sweep`, by a note in `meta` that's there until its import
+  is queued), and marks a job that was being read as failed, with nothing saved. One that was being saved is back at its
+  review.
+- **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
+  memory together.
+- **Undo:** an export can bring corrections, same-result decisions and marks, also for records that were there before it.
+  What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
+  back what the person had there, in the undo's own transaction (`phone_undo.py`), each row only while it's still as the import
+  left it, whatever its id: what the person has changed since stays. Where a later import has replaced it, what the person had
+  goes to that import's note, so undoing them in any order ends the same. One the
+  person removed and a later import brought again goes with the later. A match or choice made at a review stays while an import
+  that made it or was read with it does, and none is put back once those are undone. The note is read as data: its tables are a fixed
+  list, its columns only those the table has, and whatever isn't as the app writes it is passed over.
+- **What undo leaves:** the rest an export can bring, its journal, reminders, logged doses, the person's own medications, bills
+  and plans, visit notes and document tags among it. Every import that brought any has its entry in the history, which says so by
+  kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on. The words say what was
+  brought, so they're true whatever the person has deleted since.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
@@ -2451,7 +2558,9 @@ plain on purpose (`AtRest`).
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
-  `tests/test_phone_restore.py`, `tests/test_phone_labs.py`, `tests/test_phone_meds.py`, `tests/test_phone_overview.py`.
+  `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
+  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
+  `tests/test_phone_overview.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

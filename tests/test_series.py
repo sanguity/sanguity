@@ -299,6 +299,22 @@ class Agrees(Same):
         seen_as("conventional")
         self.assertEqual([p.reported for s in ready(pid) if s.recorded == "Creatinine" for p in s.points], ["80 µmol/L"], "a range from settings isn't its report's")
 
+    def test_which_results_a_point_stands_for(self):
+        pid = made_up()
+        zone, labs = series.zone(DB, UID), json.loads(records.page(DB, pid)[0])["labs"]
+        there, got = {(i, n) for i, s in enumerate(labs) if not s.get("watch") for n, p in enumerate(s["pts"]) if zone.instant(p[0]) is not None}, []
+        for s in ready(pid):
+            self.assertEqual({labs[i]["name"] for i in s.labs}, {s.recorded})
+            self.assertEqual(list(s.labs), sorted(s.labs))
+            for p in s.points:
+                self.assertTrue(p.copies)
+                self.assertLessEqual({i for i, _ in p.copies}, set(s.labs))
+                self.assertEqual({zone.instant(labs[i]["pts"][n][0]) for i, n in p.copies}, {p.t})
+                got += p.copies
+        self.assertEqual((len(got), set(got)), (len(there), there), "each result of the records on one point")
+        two = next(p for s in ready(pid) if s.recorded == "Calcium" for p in s.points)
+        self.assertEqual(len({labs[i]["imp"] for i, _ in two.copies}), 2, "one that came in two imports")
+
     def test_a_unit_they_said_is_the_same(self):
         pid = profile("Said", [lab("Glucose", "mg/dL", [["2026-01-10T08:00:00", 95, 70, 99, "", "95"]], loinc="2345-7")],
                       [lab("Glucose", "mg per dL", [["2026-01-11T08:00:00", 96, 70, 99, "", "96"]], loinc="2345-7")])

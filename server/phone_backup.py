@@ -19,7 +19,13 @@ backup. One that's kept but can't be read stops a backup: a file without one is 
 
 A backup is made in FOLDER of the temporary folder, one at a time, read back whole, and only then given its name. It waits
 there until the app says whether the person saved it (done), and is deleted either way. Only then is SAVED_META written:
-a backup is never called saved on a guess. The next backup clears FOLDER first, whatever a stop left there.
+a backup is never called saved on a guess. The next backup clears FOLDER first, whatever a stop left there. None is made of
+damaged records: the database is checked first, and what was packed by what a restore asks of it (_check).
+
+Whether there's anything newer than the last one saved is told by a digest of every row (_held), kept with it, so a table
+added later counts without being named here. NOT_COUNTED are the app's own notes, which opening and reading write. A start
+may write the records another way (an update, a new folder): where nothing was newer before it, nothing is after
+(start_begins, start_ends).
 
 A restore (restore, then before_start, both with the engine stopped) never changes the data in use: it leaves the old data
 or the new, whole, whenever the phone stops it. Where the file's keys open the person's own records here, only the key was
@@ -55,7 +61,15 @@ KEYS_MOST = 1 << 13   # bytes: 64 keys come to about 3.2 KB, so a longer keys' p
 PASSWORD_META = "phone.password"   # meta, sealed (atrest.seal_everything reseals it): the password for the next backups
 PASSWORD_LEAST = 12   # characters; config.PASSWORD_MAX at most
 FOLDER = "backup"
-SAVED_META = "phone.saved"   # meta, plain: {"at": seconds, "revs": {profile id: records_rev}} as the last saved copy was taken
+SAVED_META = "phone.saved"   # meta, plain: {"at": seconds, "revs": {profile id: records_rev}, "held": _held's} as the last saved
+                             # copy was taken
+# tables whose changes are nothing new to back up: what was opened, read, signed in to, asked or run. An upload isn't a record
+# until it's added, which writes rows in others, and each start clears away those that weren't
+NOT_COUNTED = frozenset({
+    "meta", "sqlite_sequence", "sqlite_stat1", "sqlite_stat4", "activity", "backup_runs", "connect_pending", "devices", "jobs",
+    "latest_seen", "news_seen", "notify_sent", "offsite_copies", "offsite_runs", "outside_contacts", "sessions", "signin_failures",
+    "update_runs", "upload_files", "uploads"})
+NEW_PROFILES = frozenset({"profiles", "memberships"})   # where one with nothing added to it has rows already
 ASK_DAYS = 30   # how old the last saved backup is before new records ask for another
 SHORT_SAID = "Use at least 12 characters. A few unrelated words are easy to remember."
 LONG_SAID = "That password is too long."
@@ -67,6 +81,7 @@ BUSY_SAID = "A backup is already being made."
 NO_ROOM_SAID = "There isn't enough space on this phone. This needs about {need} free, and there's {free}."
 FULL_SAID = "There isn't enough space on this phone. Free some space and try again."
 NOT_WHOLE_SAID = "The backup didn't come out right, so it wasn't saved. Try again."
+DAMAGED_HERE_SAID = "Some of the records on this phone are damaged, so a backup wasn't made."
 INCOMING = "incoming.sanguity"   # in the temporary folder: the app's copy of the file to restore
 RESTORING, REPLACED, DISCARDED = (config.DATA_DIR + end for end in (".restoring", ".replaced", ".discarded"))
 READY = "ready.json"   # {"key": the id of the first key the restored data opens with, hex}
@@ -80,7 +95,8 @@ NEWER_SAID = "This backup was made by a newer version of Sanguity. Update the ap
 log = logging.getLogger("sanguity")
 
 _lock = threading.Lock()   # held to read or change the one below, and what's saved because of it
-_offered = None   # the finished file the app was told of: {"name", "at", "revs"}
+_offered = None   # the finished file the app was told of: {"name", "at", "revs", "held"}
+_nothing_newer = False   # whether this start began with nothing newer than the last saved backup
 _making = threading.Lock()   # held while a backup is made, and while the password changes
 
 
@@ -176,22 +192,104 @@ def _revs(db):
     return {str(r["id"]): r["records_rev"] for r in db.execute("SELECT id, records_rev FROM profiles")}
 
 
+def _counted(db):
+    """{table: its columns} of the tables whose rows count as something to back up."""
+    tables = [t for t, in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name") if t not in NOT_COUNTED]
+    return {t: [r[1] for r in db.execute(f'PRAGMA table_info("{t}")')] for t in tables}
+
+
+def _held(db):
+    """{profile id: a digest of its rows in every table that counts, "": of the rows that are no profile's}."""
+    digests, counted = {"": hashlib.sha256()}, _counted(db)
+    was, db.text_factory = db.text_factory, bytes   # text no one can decode is for _check to refuse
+    try:
+        for table, columns in counted.items():
+            key = "id" if table == "profiles" else "profile_id"
+            at = columns.index(key) if key in columns else None
+            for row in db.execute(f'SELECT * FROM "{table}"'):
+                pid = "" if at is None or row[at] is None else str(row[at])
+                digests.setdefault(pid, hashlib.sha256()).update(repr((table, tuple(row))).encode())
+    finally:
+        db.text_factory = was
+    return {pid: h.hexdigest() for pid, h in digests.items()}
+
+
+def _corrupt(e):
+    """Whether e, SQLite's, says the database itself is damaged."""
+    return (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+
+
+def _filled(db):
+    """The ids of the profiles with anything added to them."""
+    out = {pid for pid, rev in _revs(db).items() if rev}
+    for table, columns in _counted(db).items():
+        if "profile_id" in columns and table not in NEW_PROFILES:
+            out.update(str(pid) for pid, in db.execute(f'SELECT DISTINCT profile_id FROM "{table}" WHERE profile_id IS NOT NULL'))
+    return out
+
+
+def _newer(db, saved):
+    """Whether there's anything the backup that saved notes lacks. A profile deleted since isn't, nor a new one with nothing
+    added to it. A note from before digests were kept has none, so whatever is there counts."""
+    was, now = saved.get("held"), _held(db)
+    if was is None:
+        return bool(_filled(db))
+    new = now.keys() - was.keys()
+    return any(now[k] != was[k] for k in now.keys() & was.keys()) or bool(new and new & _filled(db))
+
+
+def start_begins():
+    """Before a start changes anything: whether there's nothing newer than the last saved backup, for start_ends."""
+    global _nothing_newer
+    _nothing_newer = False
+    if not phone._size(config.DB_PATH):
+        return
+    with phone._opened("ro") as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
+            saved = _saved(db)
+            _nothing_newer = saved is not None and "held" in saved and not _newer(db, saved)
+
+
+def start_ends(db):
+    """Once a start has made its own changes: with nothing newer before them, nothing is after, however they wrote it."""
+    global _nothing_newer
+    if _nothing_newer:
+        _nothing_newer = False
+        saved, held = _saved(db), _held(db)
+        if held != saved["held"]:
+            with dbm.transaction(db):
+                dbm.meta_set(db, SAVED_META, json.dumps({**saved, "revs": _revs(db), "held": held}))
+
+
 def _saved(db):
     """SAVED_META's value, None with no backup saved."""
     v = dbm.meta_get(db, SAVED_META)
     return json.loads(v) if v else None
 
 
-def status(db):
-    """Whether a password is kept, readable or not; the day the last saved backup was made; and whether to ask for a backup:
-    with records and none saved, or with new ones since and the last one ASK_DAYS old. One dated as far ahead was made while
-    the phone's clock was wrong, and counts as that old."""
-    saved, revs = _saved(db), _revs(db)
+def asks_from(db):
+    """The moment (epoch seconds) from which a backup is asked for, now at the latest when it is already; None with nothing to
+    ask for: with records and none saved, or with new ones since and the last one ASK_DAYS old. One dated as far ahead was
+    made while the phone's clock was wrong, and counts as that old. The backup's reminder goes by it (phone_reminders.py)."""
+    saved, now = _saved(db), clock.now().timestamp()
     if saved is None:
-        ask = any(revs.values())
-    else:
-        ask = (abs(clock.now().timestamp() - saved["at"]) >= ASK_DAYS * 86400
-               and any(rev != saved["revs"].get(pid, 0) for pid, rev in revs.items()))
+        return now if _filled(db) else None
+    if not _newer(db, saved):
+        return None
+    return now if abs(now - saved["at"]) >= ASK_DAYS * 86400 else saved["at"] + ASK_DAYS * 86400
+
+
+def status(db):
+    """Whether a password is kept, readable or not; the day the last saved backup was made; and whether to ask for a backup
+    (asks_from)."""
+    saved = _saved(db)
+    try:
+        # (one saved less than ASK_DAYS ago is asked for by nobody, without a look at every row)
+        ask = (saved is None or abs(clock.now().timestamp() - saved["at"]) >= ASK_DAYS * 86400) and asks_from(db) is not None
+    except sqlite3.DatabaseError as e:
+        if not _corrupt(e):
+            raise
+        ask = True   # it can't be told, and making one says what's wrong
     day = saved and datetime.datetime.fromtimestamp(saved["at"]).date().isoformat()
     return {"password": dbm.meta_get(db, PASSWORD_META) is not None, "saved": day, "ask": ask}
 
@@ -346,11 +444,14 @@ def _opens_to(path, text, keys, at, sha256):
 
 def _write(db, text, at, name):
     """The backup made at FOLDER/name, with the password text, None for none, whole and read back, with nothing else left
-    there; the profiles' revs, read before the copy is taken, so a change meanwhile counts as new."""
+    there: SAVED_META's "revs" and "held", read before the copy is taken, so a change meanwhile counts as new. Raises
+    _Damaged for records a restore wouldn't take."""
     folder = _folder()
     os.makedirs(folder, mode=0o700)   # one still there couldn't be cleared: an error
-    revs = _revs(db)
+    _refuse_damaged(db)
+    noted = {"revs": _revs(db), "held": _held(db)}
     archive, sealed = backup.create(dest=folder), os.path.join(folder, "sealed")
+    _comes_back(archive, folder)
     sha256 = offsite.sha256_of(archive)
     current, keys = crypto.keyring.load()
     keys, file_key = [current, *(k for k in keys.values() if k != current)], secrets.token_bytes(32)
@@ -363,7 +464,49 @@ def _write(db, text, at, name):
         if not _opens_to(sealed, text, keys, at, sha256):
             raise ValueError("the finished file doesn't hold what was to be in it")
         crypto.replace_synced(f, sealed, os.path.join(folder, name))
-    return revs
+    return noted
+
+
+class _Damaged(Exception):
+    """The records on this phone are damaged, so a backup of them couldn't be restored."""
+
+
+def _refuse_damaged(db):
+    """Raises _Damaged where SQLite's quick check finds fault with the database, but for an index that doesn't match its
+    table: _check puts that right in a copy, as a restore does."""
+    try:
+        fine = phone._wrong_indexes(db, "quick_check") is not None
+    except sqlite3.DatabaseError as e:
+        if not _corrupt(e):
+            raise
+        fine = False
+    if not fine:
+        raise _Damaged
+
+
+def _comes_back(archive, folder):
+    """Whether a restore would take this archive, just made in folder, asked as it asks (_whole, _check), of a copy of its
+    database that's deleted after. Raises _Damaged if not for what the records are, and another error for anything else."""
+    manifest, copy, error = _whole(archive), os.path.join(folder, "check.db"), None
+    with tarfile.open(archive, "r:gz") as tar:
+        backup._extract_checked(tar, tar.getmember("sanguity.db"), copy, manifest)
+    try:
+        with contextlib.closing(sqlite3.connect(copy, isolation_level=None)) as db:
+            db.row_factory = sqlite3.Row
+            _check(db)
+    except (OSError, MemoryError, CannotRestore, *_BAD) as e:
+        error = _why_not(e, None, "the check of the backup")   # raised below, so e isn't kept behind it
+    if error:
+        raise _Damaged if isinstance(error, CannotRestore) else error
+    try:
+        with contextlib.closing(sqlite3.connect(copy, isolation_level=None)) as db:
+            profiles.check_folders(db)
+    except SystemExit:   # a profile made while this was: nothing is damaged, and the next one has it
+        error = ValueError("a profile was made meanwhile")
+    if error:
+        raise error
+    for end in ("", "-wal", "-shm", "-journal"):
+        phone._remove(copy + end)
 
 
 def make(db):
@@ -382,8 +525,10 @@ def make(db):
             need, free = _needed(), _free()
             if free < need:
                 raise NoRoom(need, free)
-            revs = _write(db, text, at, name)
+            noted = _write(db, text, at, name)
             whole = True
+        except _Damaged:
+            error = Refused(409, DAMAGED_HERE_SAID)
         except (OSError, sqlite3.Error, ValueError, MemoryError, backup.BackupError, crypto.KeyError_, offsite.Refused,
                 CannotRestore) as e:
             error = _why(e, need)   # raised below, so e, whose words may hold a path, isn't kept behind it
@@ -393,7 +538,7 @@ def make(db):
         if error:
             raise error
         with _lock:
-            _offered = {"name": name, "at": at, "revs": revs}
+            _offered = {"name": name, "at": at, **noted}
         return {"name": name}
     finally:
         _making.release()
@@ -409,7 +554,7 @@ def done(db, name, saved):
             _clear()
             if saved is True:
                 with dbm.transaction(db):
-                    dbm.meta_set(db, SAVED_META, json.dumps({"at": _offered["at"], "revs": _offered["revs"]}))
+                    dbm.meta_set(db, SAVED_META, json.dumps({k: _offered[k] for k in ("at", "revs", "held")}))
             _offered = None   # last: the app can say so again if the note failed
     return status(db)
 
@@ -425,8 +570,8 @@ _PHONES = (sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONL
            sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM)
 
 
-def _why_not(e, outside):
-    """The error for the app, for e, which stopped a restore: a new one, or one of this module's own, whose words are its.
+def _why_not(e, outside, what="the restore"):
+    """The error for the app, for e, which stopped what: a new one, or one of this module's own, whose words are its.
     outside: the error the caller was handling as it asked for the restore, which Python puts behind e but isn't of it."""
     if isinstance(e, (CannotRestore, Refused)):
         e.__cause__ = e.__context__ = None
@@ -436,7 +581,7 @@ def _why_not(e, outside):
         why.append(x)                                                    # itself, so undoing it fails too
     if any(map(_is_full, why)):
         return NoRoom(None, None)
-    log.error("the restore stopped: %s", type(e).__name__)   # its words may hold a path
+    log.error("%s stopped: %s", what, type(e).__name__)   # its words may hold a path
     if isinstance(e, MemoryError):
         return OSError(errno.ENOMEM, os.strerror(errno.ENOMEM))
     if any(isinstance(x, sqlite3.Error) and (getattr(x, "sqlite_errorcode", None) or 0) & 0xff in _PHONES for x in why):
@@ -479,6 +624,18 @@ def _from_newer(archive):
                                                                    (manifest.get("schema"), len(dbm.SCHEMA))))
 
 
+def _whole(archive):
+    """The manifest of an archive that's whole and that a phone made. Raises CannotRestore or backup.BackupError."""
+    if _from_newer(archive):
+        raise CannotRestore("newer", NEWER_SAID)
+    manifest = backup.verify(archive)
+    if not backup.seal_state(manifest) or any(type(manifest.get(k)) is not int for k in ("format", "schema")):
+        raise CannotRestore("file", DAMAGED_SAID)   # a phone's always has a seal
+    if any(name in backup.CONTENTS for name in manifest["files"]):   # a file where a folder goes
+        raise CannotRestore("file", DAMAGED_SAID)
+    return manifest
+
+
 def _unpack(pieces, size):
     """The archive in pieces, of a file of size bytes that opened, checked, and the records in it, and nothing else,
     written in RESTORING. The keys in use are the file's."""
@@ -487,15 +644,9 @@ def _unpack(pieces, size):
     with os.fdopen(os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
         for piece in pieces:
             out.write(piece)
-    if _from_newer(archive):
-        raise CannotRestore("newer", NEWER_SAID)
-    manifest = backup.verify(archive)
-    if not backup.seal_state(manifest) or any(type(manifest.get(k)) is not int for k in ("format", "schema")):
-        raise CannotRestore("file", DAMAGED_SAID)   # a phone's always has a seal
+    manifest = _whole(archive)
     with tarfile.open(archive, "r:gz") as tar:
         ours = [m for m in tar.getmembers() if m.name.split("/")[0] in ("sanguity.db", *backup.CONTENTS)]
-        if any(m.name in backup.CONTENTS for m in ours):   # a file where a folder goes
-            raise CannotRestore("file", DAMAGED_SAID)
         size = os.path.getsize(archive)
         # the database twice: bringing it up to date can write as much again
         _room(size + sum(m.size * (2 if m.name == "sanguity.db" else 1) for m in ours), size)
@@ -613,32 +764,38 @@ def _screen_opens(db):
                 or settings.stored(db, "install").get("offsite.kind", "off") != "off")
 
 
+def _check(db):
+    """The database of a backup, a copy of its own, checked to be a phone's own and nothing more, to name no file outside its
+    folder and to open on the first screen; brought up to date on the way, and less the settings that can't be read. A restore
+    asks this, and so does making a backup, of what it packed. Raises CannotRestore, or one of _BAD."""
+    try:
+        dbm._refuse_newer(db)
+    except SystemExit:
+        raise CannotRestore("newer", NEWER_SAID) from None
+    version, newest = phone._version(db), len(dbm.SCHEMA)
+    backup._refuse_foreign(db, version)   # before a step runs: a trigger added to it would run too
+    if not _sound(db):   # before anything reads the tables
+        raise CannotRestore("file", DAMAGED_SAID)
+    if version < newest and not (_rows_fit(db, version) and _files_inside(db)):
+        raise CannotRestore("file", DAMAGED_SAID)
+    dbm.upgrade(db)
+    backup._refuse_foreign(db, newest)
+    if not (_rows_fit(db, newest) and _files_inside(db)):   # first, so what's asked next can count on it
+        raise CannotRestore("file", DAMAGED_SAID)
+    _drop_unreadable(db)
+    person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone.person_id(db),)).fetchone()
+    if (phone._not_own(db) or not person or not backup._pepper(db, "main")   # or one the engine wouldn't open
+            or not _screen_opens(db)):
+        raise CannotRestore("file", DAMAGED_SAID)
+
+
 def _make_ready(text, at):
-    """RESTORING's database, checked to be a phone's own and nothing more, to name no file outside its folder and to open on
-    the first screen, made the one to open: brought up to date, with no sign-in, the password that opened the file (text, None
-    for none) in place of its own, and the backup itself as the last one saved."""
+    """RESTORING's database, checked (_check), made the one to open: with no sign-in, the password that opened the file (text,
+    None for none) in place of its own, and the backup itself as the last one saved."""
     path = os.path.join(RESTORING, "sanguity.db")
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
-        try:
-            dbm._refuse_newer(db)
-        except SystemExit:
-            raise CannotRestore("newer", NEWER_SAID) from None
-        version, newest = phone._version(db), len(dbm.SCHEMA)
-        backup._refuse_foreign(db, version)   # before a step runs: a trigger added to it would run too
-        if not _sound(db):   # before anything reads the tables
-            raise CannotRestore("file", DAMAGED_SAID)
-        if version < newest and not (_rows_fit(db, version) and _files_inside(db)):
-            raise CannotRestore("file", DAMAGED_SAID)
-        dbm.upgrade(db)
-        backup._refuse_foreign(db, newest)
-        if not (_rows_fit(db, newest) and _files_inside(db)):   # first, so what's asked next can count on it
-            raise CannotRestore("file", DAMAGED_SAID)
-        _drop_unreadable(db)
-        person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone.person_id(db),)).fetchone()
-        if (phone._not_own(db) or not person or not backup._pepper(db, "main")   # or one the engine wouldn't open
-                or not _screen_opens(db)):
-            raise CannotRestore("file", DAMAGED_SAID)
+        _check(db)
         try:
             profiles.check_folders(db, RESTORING)   # as each start does, which would stop there every time
         except SystemExit:
@@ -649,7 +806,7 @@ def _make_ready(text, at):
         db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's: the password it had is zeroed, not only let go
         with dbm.transaction(db):
             dbm.meta_set(db, PASSWORD_META, None if text is None else crypto.enc(text))
-            dbm.meta_set(db, SAVED_META, json.dumps({"at": at, "revs": _revs(db)}))
+            dbm.meta_set(db, SAVED_META, json.dumps({"at": at, "revs": _revs(db), "held": _held(db)}))
 
 
 def _all_on_disk():

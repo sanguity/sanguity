@@ -146,9 +146,10 @@ def ref(key):
 
 
 class _Book:
-    """A profile's medications as the page loads them (meds.js medsLoad, medlog.js medLogLoad), at one moment."""
-    def __init__(self, db, pid, uid):
-        body = records.served(db, pid)
+    """A profile's medications as the page loads them (meds.js medsLoad, medlog.js medLogLoad), at one moment. body: the
+    records, when they aren't the ones served. The phone's reminders are made of it too (phone_reminders.py)."""
+    def __init__(self, db, pid, uid, body=None):
+        body = body or records.served(db, pid)
         self.data = json.loads(body) if body else {}
         self.instant = clock.time()
         self.now = settings.local_now(db, uid)   # one moment: the day and the time a dose is logged at
@@ -156,7 +157,7 @@ class _Book:
         self.iso, self.hm = self.today.isoformat(), f"{self.now:%H:%M}"
         cfg = settings.effective(db, None, uid)
         zone = summary.time_zone(db, uid)
-        self.zone_name = cfg["dates.timeZone"][0] or os.environ.get("TZ") or "UTC"
+        self.zone_name = cfg["dates.timeZone"][0] or os.environ.get("TZ") or ""   # "" where the app doesn't know the phone's by name
         self.fmt = cfg["dates.format"][0] or ""
         self.dates = _Dates(zone, self.fmt)
         self.lines = self.data.get("reminders") or []
@@ -221,15 +222,19 @@ def _ids(b, m, day):
     return [d["id"] for d in b.doses.get(m["key"], []) if d["id"] is not None and d["t"][:10] == day]
 
 
+def _matched(b, m, day):
+    """(the doses its schedule gives on the day and those beside it, [("YYYY-MM-DDTHH:MM", amount)], the dose logged for each or
+    None, those logged for none): a dose across midnight is the one it's nearest."""
+    around = [date.fromisoformat(day) + timedelta(days=n) for n in (-1, 0, 1)]
+    near, mine = {d.isoformat() for d in around}, b.lines_of(m)
+    sched = [(f"{d.isoformat()}T{at}", a or {}) for d in around for at, a in med_log.scheduled(mine, d, m.get("stop"), m["gaps"], m.get("start"))]
+    return sched, *med_log.match(sched, [d for d in b.doses.get(m["key"], []) if d["t"][:10] in near])
+
+
 def _scheduled(b, m, day, page=False):
     """(the rows with a time its schedule gives on the day, in words, the doses logged that day that are none of theirs);
-    page: as its own page's, for yesterday."""
-    mid = date.fromisoformat(day)
-    around = [mid + timedelta(days=n) for n in (-1, 0, 1)]   # a dose across midnight is the one it's nearest
-    near = {d.isoformat() for d in around}
-    mine = b.lines_of(m)
-    sched = [(f"{d.isoformat()}T{at}", a or {}) for d in around for at, a in med_log.scheduled(mine, d, m.get("stop"), m["gaps"], m.get("start"))]
-    got, other = med_log.match(sched, [d for d in b.doses.get(m["key"], []) if d["t"][:10] in near])
+    page: as its own page's, for yesterday. The phone's reminders ask it which doses are logged (phone_reminders.py)."""
+    sched, got, other = _matched(b, m, day)
     on = [(at[11:], a, d) for (at, a), d in zip(sched, got) if at[:10] == day]
     seen, nth, rows = _ids(b, m, day), {}, []
     for at, a, d in on:
@@ -446,7 +451,8 @@ def _line_said(r):
 
 
 def _line(b, m, r):
-    """One line, its state as meds.js mrState says it but for the calendar feed, which a phone hasn't."""
+    """One line, as meds.js mrSays and mrState say it, but for the calendar feed, which a phone hasn't, and for the zone it was
+    saved in, which the page names when it's another: here its times are the phone's own clock's."""
     d, (end, why) = b.dates.on, med_reminders.ends(r, m)
     ended = why == "stopped" or bool(end) and end < b.iso
     if ended:
@@ -457,8 +463,7 @@ def _line(b, m, r):
         state, said = "asneeded", "Logged when taken: no reminders"
     else:
         state, said = ("remind", "Remind me on") if r["on"] else ("quiet", "Remind me off")
-    zone = f" ({r['tz']} time)" if r.get("tz") and r["tz"] != b.zone_name else ""
-    return {"id": r["id"], "said": f"{_line_said(r)}, from {d(r['from'])}" + (f" until {d(r['until'])}" if r.get("until") else ", no end date") + zone,
+    return {"id": r["id"], "said": f"{_line_said(r)}, from {d(r['from'])}" + (f" until {d(r['until'])}" if r.get("until") else ", no end date"),
             "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None}
 
 

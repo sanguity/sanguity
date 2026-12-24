@@ -767,7 +767,7 @@ class Labs(Same):
             red, rest = [x for x in day if flagged(x)], [x for x in day if x != lead]
             others = [x for x in rest if words(x) != words(lead)] or rest
             return {None} if not rest else leads(others) if flagged(lead) else latest(red or others)
-        zone = mock.patch.object(series, "_machine", return_value=series._machine())   # (its own answer, asked once and not for each of the labs)
+        zone = mock.patch.object(series, "_machine", return_value=series._machine())   # weakened: its own answer, asked once and not for each of the labs
         zone.start()
         self.addCleanup(zone.stop)
         for i in range(0, len(sets), 400):   # (a list's every page, and each lab's among them all: several short lists are quicker)
