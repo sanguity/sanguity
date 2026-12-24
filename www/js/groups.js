@@ -68,7 +68,7 @@ const SG_PAGES = {
      words: "health connect android watch phone steps sleep iphone apple health auto export upload address header key make new secret qr code",
      finds: [["Cycle tracking", "cycle", "period menstrual turn off stop delete data"]]},   // (#495: an iPhone's words; #499: its danger zone's)
     {id: "upload", title: "Upload files", icon: "upload", part: "One-off", has: ["importer"], needs: "editor", words: "import zip folder files export takeout pdf lab report quest labcorp payments bank card hsa ofx qfx qif firefly budget"},
-    {id: "documents", title: "Documents", icon: "file-up", part: "One-off", has: ["srcDocs"], needs: "editor",   // Add documents and Scan pages, as the Documents tab's (doc-add.js, #1862)
+    {id: "documents", title: "Add documents", icon: "file-up", part: "One-off", has: ["srcDocs"], needs: "editor",   // Add documents and Scan pages, as the Documents tab's (doc-add.js, #1862)
      words: "add documents document pdf photo photos picture jpeg png scan pages camera paper letter report one pdf"},
     {id: "manual", title: "Type records in", icon: "keyboard", part: "One-off", has: ["typeIn"], needs: "editor",
      words: "manual enter lab result home reading blood pressure weight payment cost"},
