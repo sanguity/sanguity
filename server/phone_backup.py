@@ -635,7 +635,7 @@ def _make_ready(text, at):
         if not (_rows_fit(db, newest) and _files_inside(db)):   # first, so what's asked next can count on it
             raise CannotRestore("file", DAMAGED_SAID)
         _drop_unreadable(db)
-        person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone._person_id(db),)).fetchone()
+        person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone.person_id(db),)).fetchone()
         if (phone._not_own(db) or not person or not backup._pepper(db, "main")   # or one the engine wouldn't open
                 or not _screen_opens(db)):
             raise CannotRestore("file", DAMAGED_SAID)

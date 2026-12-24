@@ -29,12 +29,11 @@ import csv
 import difflib
 import hashlib
 import io
-import os
 import re
 import unicodedata
 from datetime import datetime
 
-from .common import text_results
+from .common import file_name, is_file, opened, text_results
 from .common import (BOUNDS, Check, NUMBER, NotRead, canonical_lab, comparator, flag_known, flag_word, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
                      range_part, range_text, report_flag, series_name)
 
@@ -142,10 +141,10 @@ def _decode(raw, final=True):
 
 
 def _read_text(path, limit=None):
-    with open(path, "rb") as f:
+    with opened(path) as f:
         raw = f.read(limit if limit else MAX_BYTES + 1)
     if limit is None and len(raw) > MAX_BYTES:
-        raise ValueError(f"{os.path.basename(path)} is larger than {MAX_BYTES // (1024 * 1024)} MB.")
+        raise ValueError(f"{file_name(path)} is larger than {MAX_BYTES // (1024 * 1024)} MB.")
     whole = limit is None or len(raw) < limit
     text = _decode(raw, final=whole)
     if not whole and "\n" in text:   # drop a line that the byte limit cut in half
@@ -271,7 +270,7 @@ def same_headers(kept, headers):
 
 
 def _candidates(files):
-    return sorted((rel, p) for rel, p in files.items() if rel.lower().endswith(EXTENSIONS) and os.path.isfile(p))
+    return sorted((rel, p) for rel, p in files.items() if rel.lower().endswith(EXTENSIONS) and is_file(p))
 
 
 # ------------------------------------------------------------------ detect
