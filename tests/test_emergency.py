@@ -871,6 +871,23 @@ class Problems(unittest.TestCase):
         self.assertEqual(line(rows=[{"criticality": "High"}, {"criticality": "Low"}]), "Peanut, criticality high (also recorded as low)")
         self.assertEqual([line(rows=[x]) for x in ({"criticality": "Low"}, {"criticality": "High", "severity": "Severe"})], ["Peanut", "Peanut, severe"])
 
+    def test_an_allergy_said_in_fuller_words_is_still_in_the_records(self):
+        """A card's line added from an allergy whose suggestion says more now (criticality, another record's severity)
+        isn't "Not in the records now" while the records have that allergy; the fuller words are still suggested."""
+        found = [{"key": "new", "section": "allergies", "text": "Penicillin (Hives), moderate, criticality high", "from": "records", "called": "Penicillin"},
+                 {"key": "ins", "section": "insurance", "text": "Example Plan", "from": "insurance"}]
+        def gone(text, section="allergies"):   # noqa: E306
+            card = emergency.ecard.check({"sections": {section: {"lines": [{"text": text, "from": "0" * 16}]}}})
+            card = {**card, "saved": "2026-11-01T00:00:00+00:00", "seen": ["0" * 16], "detailsFrom": {}}
+            out, left = emergency.offered(card, found)
+            self.assertEqual([(x["text"], x["new"], "called" in x) for x in out], [(f["text"], True, False) for f in found])
+            return left == ["0" * 16]
+        for text in ("Penicillin (Hives), moderate", "penicillin, severe", "Penicillin", "Penicillin: hives as a child"):
+            self.assertFalse(gone(text), text)
+        for text in ("Penicillin V (Hives)", "Latex", "Hives with Penicillin"):
+            self.assertTrue(gone(text), text)
+        self.assertTrue(gone("Penicillin", "medications"), "another section's line isn't the allergy")
+
     def test_conditions(self):
         got = problems.conditions({"problems": [
             {**COND, "name": "Hodgkin lymphoma", "status": "Active", "date": "2015-04-02", "src": "Clinic A"},
