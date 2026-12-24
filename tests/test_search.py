@@ -226,19 +226,22 @@ class ClaimDrawer(unittest.TestCase):
 class TypedIn(unittest.TestCase):
     def test_a_home_reading_saved_leaves_its_form_for_the_next(self):
         files = ["util.js", "dates.js", "util-app.js", "import-records.js", "import-manual.js"]
-        saved = lambda *kinds: page_js(f"""(async () => {{
+        saved = lambda *kinds, also="": page_js(f"""(async () => {{
             for (const k of {json.dumps(kinds)}) document.getElementById('manKind-' + k).click();
             for (const c of document.querySelectorAll('.man-item')) for (const i of c.querySelectorAll('input')) if (i.type === 'text') i.value = '7';
             for (let i = 0; i < 30; i++) {{ runTimers(); await null; }}
             document.getElementById('manSave').click(); for (let i = 0; i < 60; i++) {{ runTimers(); await null; }}
             return [document.getElementById('manMsg').textContent.slice(0, 5), document.querySelectorAll('.man-item').map(c => [c.dataset.kind, c.querySelectorAll('input').filter(i => i.value === '7').length]),
-                    document.getElementById('manLabs').hidden]; }})()""", files, DOM_PAGE + page_html("sources.html") + """
+                    document.getElementById('manLabs').hidden{also}]; }})()""", files, DOM_PAGE + page_html("sources.html") + """
             var SgSources = {show() {}, ready: Promise.resolve(null)}, sanguityImport = {importCounts: () => "1 reading", undoable() {}, told() {}}, SgNav = {menu: x => x};
             { const x = new N('select'); x.id = 'profile'; document.body.append(x); x.value = '1'; }
             var fetch = async (path, o) => ({ok: true, status: 200, clone() { return this; }, json: async () => /manual$/.test(path) ? (JSON.parse(o.body).save
               ? {import_id: 5, counts: {typed: {home_bp: 1}}, series: [], rows: []} : {rows: [], units: [], items: JSON.parse(o.body).items.map((x, i) => ({n: i + 1, ok: true, says: "read", notes: [], fields: {}}))}) : {}});""")
         self.assertEqual(saved("home_bp"), ["Saved", [["home_bp", 0]], True])
         self.assertEqual(saved("home_bp", "payment"), ["Saved", [], False], "more than one kind: as the page opens")
+        # the line says how many were saved, the toast what, not "Saved 1 record" again
+        self.assertEqual(saved("home_bp", also=", document.getElementById('manMsg').textContent.split('.')[0], document.getElementById('sgStatus').textContent")[3:],
+                         ["Saved 1 record", "Added: 1 reading."], "(the toast is announced where there's no list of them)")
 
 
 class Timeline(unittest.TestCase):

@@ -7487,7 +7487,7 @@ def appeals_costs_check(browser, base, cookies, check):
         want = [amt for d, amt in ((D(-25), 260), (D(-30), 200)) if y and y["start"] <= d <= y["end"]]
         sum_line = js("document.getElementById('sumAppeals')?.textContent ?? null")
         sum_rest = js("""y => [[...document.querySelectorAll('#sumCard .stats.four .tile')].map(t => [t.querySelector('.lbl').textContent, t.querySelector('.val').textContent]),
-            [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]],
+            [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]],   /* (owner OK pending) */
             [...document.querySelectorAll('#sumLines .ov-row')].map(r => r.querySelector('.n').textContent),
             [...document.querySelectorAll('#view-costs .card[id]:not(.card .card)')].map(c => c.id),
             document.getElementById('sumAppeals')?.parentElement?.id ?? null]""", y)
@@ -15123,7 +15123,7 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_timeout(100)
         s10_ok["claim"] = (meta_cl == ["About these words", "About these words", "explainPop", "false", True]
                            and exp_cl == "true" and pop_cl["open"] and pop_cl["title"] == "About these words"
-                           and "Plan paid" in pop_cl["terms"] and "Your share" in pop_cl["terms"]
+                           and "Paid by insurance" in pop_cl["terms"] and "Your share" in pop_cl["terms"]   # (owner OK pending)
                            and pop_cl["terms"] == want10["claim"] and all(pop_cl["dds"])
                            and pop_cl["foot"] == "Written for Sanguity.")
         s10_esc["claim"] = js(f"[document.getElementById('explainPop').matches(':popover-open'), document.activeElement === document.querySelector({json.dumps(sel_cl)}), document.querySelector({json.dumps(sel_cl)}).getAttribute('aria-expanded')]") == [False, True, "false"]
@@ -17151,10 +17151,10 @@ def schedule_zone_check(check, browser, base, cookies):
               and "America/New_York" not in ny["text"], [put, ny])
         put = js(zone, "")
         utc = hint(key)
-        check("…with none set (the browser's own, UTC): “Times are in UTC, as no time zone is set.”, linking to Settings → Display's "
+        check("…with none set (the browser's own, UTC): “Times are in UTC, as no time zone is set.”, linking to Settings → You → Display's "
               "Dates and times (#1684)",
               put == 200 and bool(utc) and utc["text"].startswith("Times are in UTC, as no time zone is set.")
-              and utc["links"] == [["Settings → Display", "settings.html#sec-dates"]], [put, utc])
+              and utc["links"] == [["Settings → You → Display", "settings.html#sec-dates"]], [put, utc])   # (owner OK pending)
     except Exception as e:
         check("…Add a schedule's time zone words (#1684): the check ran to its end", False, repr(e)[:400])
     finally:
@@ -27973,7 +27973,7 @@ def main():
                             "mood": "mood and energy", "med": "the medication an entry is linked to", "where": "where on the body",
                             "group": "the symptom group it was logged with", "pic": "the photos attached"},
                 "costs": {"Date": "date", "Service": "the service or medicine it was for", "Provider": "the provider", "Billed": "what was billed",
-                          "Insurance paid": "what insurance paid", "Your share": "your share"},
+                          "Paid by insurance": "what insurance paid", "Your share": "your share"},   # (owner OK pending)
                 "about": {"Birth date": "the birth date", "Sex used for reference ranges": "the sex labs base reference ranges on",
                           "Date": "with its date", "Height": "each height"},
                 "home_bp": {"Date and time": "the date and time", "Systolic/diastolic": "both pressures", "Pulse": "the pulse", "Device": "the device"},
@@ -30615,7 +30615,7 @@ def main():
                   "grey, a bar for each month with any, months over their years; the ranked bars' notes in ink; the arrow keys step the months, saying each",
                   c300["units"] == ["Your share", "Paid by insurance"] and c300["yr"] > 0 and c300["share"] and c300["paid"] and c300["n"] == c300["want"]
                   and c300["legend"][:2] == ["Your share", "Paid by insurance"] and c300["notes"]
-                  and k300[1] == "application" and bool(k300[0]) and "Your share $" in k300[0] and "Insurance paid $" in k300[0], [c300, k300])
+                  and k300[1] == "application" and bool(k300[0]) and "Your share $" in k300[0] and "Paid by insurance $" in k300[0], [c300, k300])   # (owner OK pending)
             check("…the running totals on the kit's time axis, stepped through from the keyboard to the last date, its legend's keys lines",
                   "Your share so far $" in p300[0] and "Bills paid so far $" in p300[0] and p300[1] > 0 and p300[2] == ["line", "line"], p300)
             # ---- Costs (#278): Claims | What you paid, a pick-one pair, each view with three figures to read first and the
@@ -30692,7 +30692,7 @@ def main():
                 settle(300)
                 sum1163[w] = js(SUM1163)
             y1163 = js("summaryYears()[1]")
-            want1163 = js("y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]]", y1163)
+            want1163 = js("y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]]", y1163)   # (owner OK pending)
             lines1163 = js("y => [['Premiums paid', usd(y.premiums)], ['Paid with an HSA', usd(y.hsa)], ['Paid with an FSA', usd(y.fsa)]]", y1163)
             set_big = "on => { document.documentElement.style.fontSize = on ? '200%' : ''; }"
             big1163 = {}
@@ -30766,7 +30766,7 @@ def main():
             page.select_option("#sumYear", other1163)
             settle(300)
             picked1163 = [js("summaryYears()[1].start"), js("document.activeElement.id"), js(SUM1163)[0], js("s => (y => [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], "
-                          "['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]])(DATA.oop.years.find(y => y.start === s))", other1163)]
+                          "['Not yet paid', usd(y.notPaid)], ['Paid by insurance', usd(y.insurancePaid)]])(DATA.oop.years.find(y => y.start === s))", other1163)]   # (owner OK pending)
             check("…another year picked, its own figures, focus kept on the picker", picked1163[0] == other1163 and picked1163[1] == "sumYear" and picked1163[2] == picked1163[3], picked1163)
             js("summaryState.year = null; applyPreset('all')")
             WORDS1163 = """() => { const v = document.getElementById('view-costs'), bits = [v.textContent];
@@ -44106,7 +44106,7 @@ def main():
             settle(300)
             line522 = js("(m => [m.textContent, [...m.querySelectorAll('a')].map(a => a.textContent), m.dataset.savedLine])(document.getElementById('manMsg'))")
             check("two typed saves' toasts name what each saved, and the first's Undo leaves the line saying the second's save (#522)",
-                  said522 == ["Saved 1 result: Sodium.", "Saved 1 result: Potassium."] and line522[0].startswith("Saved 1 result.")
+                  said522 == ["Added: Sodium.", "Added: Potassium."] and line522[0].startswith("Saved 1 result.")   # (owner OK pending)
                   and line522[1] == ["See them on Labs"] and line522[2] == str(ids522[1]), [said522, line522])
             page.click(f"#sgToasts .sg-toast[data-undo-import='{ids522[1]}'] button:text-is('Undo…')")
             answer_ask(page)

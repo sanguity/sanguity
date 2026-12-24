@@ -979,7 +979,7 @@ function openEvent(e) {
     const st = (d.status || "").replace(/_/g, " ").toLowerCase();
     const claimInfo = explainTermsButton("claim", "About these words");
     if (claimInfo) main.push(el("div", {class: "set-hd sect-h"}, drawerSect("Summary"), claimInfo));
-    facts([["Status", st, claimDenied(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Plan paid", usd(d.paid)], ["Your share", usd(d.owe)]]);
+    facts([["Status", st, claimDenied(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Paid by insurance", usd(d.paid)], ["Your share", usd(d.owe)]]);
     // a share payments linked by hand paid part of (oop.py): what's paid and what's left, as Costs counts it
     { const s = (DATA?.oop?.claims || []).find(x => x.id === e.id), left = s?.counted || 0, paid = left ? s.owe - left - (s.back || 0) : 0;
       if (paid >= 0.005) main.push(note(`Of your share, ${usd2(paid)} paid, ${usd2(left)} left.`)); }

@@ -457,7 +457,7 @@
   /* (#955) each record here this file updates in place, by name, with what it changes (the server's changed.items:
      [field, as it is, as it'd be]), and a box to leave it as it is ("x:" refs, sent with the duplicates kept) */
   const FIELD = {title: "name", sub: "summary", t: "date", end: "end", date: "date", status: "status", who: "who", where: "where",
-    dx: "diagnosis", instructions: "instructions", billed: "billed", paid: "plan paid", owe: "you owe", note: "note"};
+    dx: "diagnosis", instructions: "instructions", billed: "billed", paid: "paid by insurance", owe: "you owe", note: "note"};
   const fieldSaid = (f, v) => !v ? "none" : ["t", "end", "date"].includes(f) && /^\d{4}-\d{2}-\d{2}/.test(v) ? day(v.slice(0, 10)) : v;
   function changeChoices(j) {
     // the lab results it updates come first, then the records; and those left as they are, this file being the older,

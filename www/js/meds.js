@@ -541,7 +541,7 @@ function mrFields(r, start, msg, {zoneOf = false, blank = false} = {}) {
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();
   // (#1684) the zone by its place ("New York time", dates.js zonePlace); UTC only because none is set (none read, or the
   // browser's own, which the first sign-in sets: settings.js atDefault's "at its default") said so, with where to set it
-  const toSet = () => el("a", {href: "settings.html#sec-dates", text: "Settings → Display"});
+  const toSet = () => el("a", {href: "settings.html#sec-dates", text: "Settings → You → Display"});
   const zoneSaid = zoneOf && r.tz ? [`Times are in ${zonePlace(zone)}, the time zone it was set in.`]
     : zonePlace(zone) === "UTC" && (!DATES.zone || DATES.zone === browserZone())
       ? ["Times are in UTC, as no time zone is set. Set your time zone in ", toSet(), "."]
