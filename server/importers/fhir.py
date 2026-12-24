@@ -55,7 +55,7 @@ import calendar, hashlib, json, math, posixpath, re, urllib.parse
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-from . import common
+from . import ccda, common
 from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, last_listed, not_finite_left_out,
                      range_edge, range_text, report_flag, series_name, unit_split)
 
@@ -1232,7 +1232,7 @@ def parse(files):
             s["txt"].append([t, rep])
         return [name, rep, unit, rtxt, flag], bool(flag)
 
-    unread_dose = 0
+    unread_dose, undated = 0, []
 
     def heading(o):
         """Whether an Observation is only its panel's heading: it names its results and has no value or note itself."""
@@ -1595,10 +1595,14 @@ def parse(files):
         elif rt in ("MedicationRequest", "MedicationStatement", "MedicationOrder"):
             if r.get("status") in ("entered-in-error",):
                 continue
-            t = iso(r.get("authoredOn") or r.get("dateWritten") or (r.get("effectivePeriod") or {}).get("start")
+            when = (r.get("authoredOn") or r.get("dateWritten") or (r.get("effectivePeriod") or {}).get("start")
                     or r.get("effectiveDateTime") or r.get("dateAsserted")
                     or ((r.get("dispenseRequest") or {}).get("validityPeriod") or {}).get("start"))
+            t = iso(when)
             name = text_of(r.get("medicationCodeableConcept")) or idx.name(r.get("medicationReference"), r) or "Medication"
+            if not when:   # (left out, and named; one whose date isn't on the calendar is said by the parse's own warning)
+                undated.append(name)
+                continue
             dose = r.get("dosageInstruction") or r.get("dosage") or []
             instr = instructions(dose)
             status = cap(r.get("status") or "")
@@ -1750,6 +1754,9 @@ def parse(files):
     if unread_dose:
         warnings.append(f"The dose of {unread_dose} medication{'s' if unread_dose != 1 else ''} is in a form Sanguity doesn't read, "
                         "so it isn't shown, or not all of it: see the original for how to take it.")
+    here = {e["title"] for e in b.events if e["k"] == "med"} if undated else ()
+    if undated := [n for n in undated if n not in here]:   # (another record of it has its date)
+        warnings.append(ccda.undated_said("The medication records", undated))
     if odd_units:
         warnings.append(common.units_not_known(odd_units))
     if skipped:
