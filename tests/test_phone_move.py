@@ -643,12 +643,19 @@ class Hostile(unittest.TestCase):
                 with self.subTest(key=k, v=v):
                     got = phone_move.cleaned({"settings": {"_format": settings.FORMAT, **settings.nest({k: v})}})
                     self.assertLessEqual(set(got["values"]), {k})
-                    self.assertTrue(got["values"] or got["left"], got)
+                    self.assertTrue(got["values"] or got["left"] or got["unknown"], got)
                     json.dumps(got, allow_nan=False)
         for v in odd:
             phone_move.cleaned({"settings": v})
             phone_move.cleaned({"settings": {"_display": v}})
             phone_move.cleaned({"settings": {"_display": {"units": v}}})
+
+    def test_choices_of_payments_stay_behind(self):
+        """What counted as care in another's payments files would answer the questions of one added here later."""
+        pid = new_profile()
+        r, _ = brought(pid, files_of(about={**ABOUT, "costs": {"taxStart": 4, "paymentChoices": {"csv-payments": {"words": ["clinic"]}}}}))
+        self.assertIn("1 of the export's settings isn't one this app takes, so it's left out.", said(r))
+        self.assertEqual((about_of(r)["Other settings"], own(pid)["costs.taxStart"], "costs.paymentChoices" in own(pid)), ("1", 4, False))
 
     def test_a_list_far_too_long(self):
         """Left out alone, wherever in a setting it is; the others come."""

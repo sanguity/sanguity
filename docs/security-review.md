@@ -2757,8 +2757,9 @@ plain on purpose (`AtRest`).
     sets can contradict each other; the review says when the export's don't come.
   - **An export without its README.txt** brings its records alone, and the review says its settings and watch data are left out.
   - **What doesn't come:** the phone's own settings (time zone, lock, reminders on or off) and any other of an account's, which an
-    export doesn't hold and which count as unknown in a file that names them; and cycle records, which are taken out of an export
-    as it's added (`export.strip_uploads`).
+    export doesn't hold and which count as unknown in a file that names them; the
+    remembered choices of payments files (`phone_move.STAYS_BEHIND`), which would answer questions the person is asked later and
+    count so too; and cycle records, which are taken out of an export as it's added (`export.strip_uploads`).
   - **Undo** takes the settings and units back with the rest, but for those the person changed since.
   - **On a server** nothing of this runs. Its export says in `settings.json` which units its maker sees (`"_display"`), where they
     chose any: units alone, nothing else of the account's.

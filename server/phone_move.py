@@ -26,6 +26,7 @@ from .importers import _payments, common
 
 SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a settings.json at most
 SETTINGS_LIST = 1_000   # entries of a list in one setting at most: more than any setting takes
+STAYS_BEHIND = ("costs.paymentChoices",)   # settings no export brings: it answers the questions of a payments file added later
 TEXT = 300          # characters of a text in the watch data at most
 UNIT = 30           # of a logged dose's unit
 APPS = ("Apple Health", "Health Connect")   # that a dose is from, as watch/receiver.py writes them (APP)
@@ -343,13 +344,15 @@ def cleaned(data):
 
 
 def _without_long(obj):
-    """(settings without those that hold a list longer than any setting takes, the keys of those): left out before a check goes
-    through one."""
+    """(settings without STAYS_BEHIND and those that hold a list longer than any setting takes, the keys of the latter),
+    so that such a list costs only its own setting."""
     out, left = {k: dict(v) if isinstance(v, dict) else v for k, v in obj.items()}, []
     for k in [k for k, s in settings.SETTINGS.items() if s.scope == "profile"] + [*settings.LEGACY]:
         group, _, name = k.rpartition(".")
         at = out.get(group) if group else out
-        if isinstance(at, dict) and name in at and any(isinstance(x, list) and len(x) > SETTINGS_LIST for now in _levels(at[name]) for x in now):
+        if isinstance(at, dict) and k in STAYS_BEHIND:
+            at.pop(name, None)
+        elif isinstance(at, dict) and name in at and any(isinstance(x, list) and len(x) > SETTINGS_LIST for now in _levels(at[name]) for x in now):
             del at[name]
             left.append(settings.LEGACY.get(k, k))
     return out, left
@@ -373,8 +376,8 @@ def _fit(values, kept):
 
 
 def _unknown(obj):
-    """How many settings of a settings.json aren't a profile's."""
-    known = {k for k, s in settings.SETTINGS.items() if s.scope == "profile"} | settings.LEGACY.keys()
+    """How many settings of a settings.json aren't a profile's, or are none an export brings."""
+    known = {k for k, s in settings.SETTINGS.items() if s.scope == "profile" and k not in STAYS_BEHIND} | settings.LEGACY.keys()
     groups, n = {k.split(".")[0] for k in known if "." in k}, 0
     for k, v in obj.items():
         if k == "_display":
