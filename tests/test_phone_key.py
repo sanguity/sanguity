@@ -168,7 +168,7 @@ class HandedOver(unittest.TestCase):
         self.assertEqual(start(tmp), {"stopped": None})
         self.assertEqual(said(), ["ok"])
 
-        def ran():   # what's asked of the database at path, by mend_indexes alone
+        def ran():   # what's done to the database at path, by mend_indexes alone
             heard, real = [], phone._opened
             crypto.keyring.hand_over([A])
 
@@ -179,8 +179,8 @@ class HandedOver(unittest.TestCase):
                     yield db
             with mock.patch.object(config, "DB_PATH", path(tmp)), mock.patch.object(phone, "_opened", listening):   # weakened: listened to only
                 phone.mend_indexes()
-            return [x for x in heard if not x.startswith("PRAGMA")]
-        self.assertEqual(ran(), [])   # nothing's made again that needn't be
+            return [x for x in heard if not x.startswith(("PRAGMA", "SELECT"))]   # (who the person is, it only reads)
+        self.assertEqual(ran(), [])   # nothing's made again that needn't be, nor written
         with opened(path(tmp)) as db:
             unmatched(db)
         self.assertEqual([x for x in ran() if x.startswith("REINDEX")], ['REINDEX "documents_profile"'])

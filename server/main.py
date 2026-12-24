@@ -3,16 +3,17 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from .tracebacks import places, quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, phone_words, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -31,14 +32,15 @@ class QuietTracebacks(logging.Filter):
     """Logs a record's exception with quiet_traceback instead of the full one (ASVS 7.1.2): on the "sanguity" loggers
     (failed imports, pulls and backups) and on uvicorn's error log (an error in a request). Before that, an error is
     noted in the diagnostic report's recent errors (#1118, diagnostic.ERRORS, memory only): its class, route template
-    or thread and server/ frames, never its message."""
+    or thread and server/ frames, never its message. On a phone it's tracebacks.places, which holds no path of it."""
     def filter(self, record):
         try:
             diagnostic.note_error(record)
         except Exception:   # weakened: by design (#1118): a filter that raises loses the log line it was handling; the error is only not noted
             pass
         if record.exc_info and record.exc_info[1] is not None:
-            record.exc_text, record.exc_info = quiet_traceback(record.exc_info[1]), None
+            said = places if config.PHONE else quiet_traceback
+            record.exc_text, record.exc_info = said(record.exc_info[1]), None
         return True
 
 
@@ -105,8 +107,8 @@ def background_workers() -> list:
     """The worker modules the app runs (each with start() and stop()), in start order; stopped in reverse."""
     if config.DEMO:   # (#1176) in demo mode only jobs, OCR and the nightly reset: nothing there contacts anyone
         return [jobs, ocr, demo_reset]
-    if config.PHONE:   # inside the phone app only imports: nothing there contacts anyone
-        return [jobs]
+    if config.PHONE:   # inside the phone app only imports and documents' words: nothing there contacts anyone
+        return [jobs, phone_words]
     from .directory import update as directory_update
     return [jobs,
             sync,   # connected sources' scheduled pulls (#91)
@@ -121,16 +123,20 @@ def background_workers() -> list:
 @phone.quiet_start
 @asynccontextmanager
 async def lifespan(app):
-    sound = True   # on a server nothing asks
     if config.PHONE:
         phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
         from . import phone_documents   # and the plain copy of a document that was made for the save sheet
         phone_documents.clear()
+        from . import phone_damage, phone_export, phone_more
+        phone_export.clear()   # and an export that was being made or handed over, plain too
+        phone_more.begins()   # its notices are this opening's, also of what the check below finds
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
+        phone.mend_indexes()   # what the database says may be gone by to delete anything only if phone.may_clear says so
+        phone.clean_up(phone_damage.copies_left)   # a removed profile's, where they had to stay
         phone.copy_before_update()   # an older database, before its schema steps
-        sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything
         from . import phone_backup   # whether anything's newer than the last backup, asked before the start's own changes
         phone.clean_up(phone_backup.start_begins)
+    may, step = phone.may_clear, phone.step   # (on a phone a step that damage stops is passed over, and then nothing is cleared)
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
     if config.DEMO:
@@ -145,109 +151,115 @@ async def lifespan(app):
         try:
             if config.DEMO:
                 demo.check_install(db)   # (#1176) before anything else: demo mode only on an install that holds nothing but the demo
-            prof.check_folders(db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
+            step(prof.check_folders, db)   # (#1215) stops here, first, if profiles/ has folders this database never gave out
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
-            phone.follow_folder(db)   # in phone mode, before anything looks for the files the database names
+            if config.PHONE:
+                phone_damage.empty_log(db)   # what a removed profile left there while something still read it
+            step(phone.follow_folder, db)   # in phone mode, before anything looks for the files the database names
             # (#1158) once, on the first start of this version: what the environment set, into the settings file (the
             # restart ones: python -m server did it as it started, else here); then a change there is only warned about
             restart_settings.take_late()
             from . import settings_import
-            settings_import.take(db)
-            if (gone := phone.clean_up(lambda: prof.sweep(db), sound)):   # what a profile's deletion stopped part-way left (#932)
+            step(settings_import.take, db)
+            if (gone := phone.clean_up(lambda: prof.sweep(db))):   # what a profile's deletion stopped part-way left (#932)
                 print(f"Removed {gone} folder(s) of deleted profiles that a stop part-way left.", flush=True)
-            sealed = atrest.seal_everything(db)
-            records.backfill_key_hashes(db)   # source keys' hashes for rows from before schema version 13
-            if (rekeyed := records.rekey_stamped(db)):   # keyed by a meta.source stamped per write, before #1022 (version 44)
+            sealed = step(atrest.seal_everything, db) or {"files": 0, "fields": 0}
+            step(records.backfill_key_hashes, db)   # source keys' hashes for rows from before schema version 13
+            if (rekeyed := step(records.rekey_stamped, db)):   # keyed by a meta.source stamped per write, before #1022 (version 44)
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "
                       "are now, so a change at the source updates them in place.", flush=True)
-            records.merge_copies(db)   # the copies #1022's bug made, which the keying left sharing one key (#1068)
-            if (rekeyed := medications.rekey_old(db)):   # (#1191) medication marks kept by a key from before
+            if may():   # (it deletes the copies)
+                step(lambda: records.merge_copies(db))   # the copies #1022's bug made, which the keying left sharing one key (#1068)
+            if (rekeyed := step(medications.rekey_old, db)):   # (#1191) medication marks kept by a key from before
                 print(f"Keyed the medication reminders, doses and changes of {rekeyed} profile(s) as their medications are "
                       "grouped now (Vitamin B12 apart from B6, a combination apart from its first drug).", flush=True)
             from . import labmap   # lab-name matches reviews made before schema version 41: their profile's own (#927)
-            labmap.scope_old(db)
-            if (given := sync.backfill_keys(db)):   # a lab event's rows' own records, from before #885 (schema version 40)
+            step(labmap.scope_old, db)
+            if (given := step(sync.backfill_keys, db)):   # a lab event's rows' own records, from before #885 (schema version 40)
                 print(f"Gave {given} lab event(s) a connected source saved before the rows' own records were kept "
                       "theirs, from what the source has sent.", flush=True)
             if sealed["files"] or sealed["fields"]:
                 print(f"Encrypted {sealed['files']} files and {sealed['fields']} database fields that weren't yet.", flush=True)
-            if (moved := prof.migrate_files(db)):
+            if may() and (moved := step(prof.migrate_files, db)):   # (it deletes each file once its records are in)
                 print(f"Moved the records of {moved} profile(s) into the database.", flush=True)
-            if (gone := phone.clean_up(lambda: prof.sweep_imported(db), sound)):
+            if (gone := phone.clean_up(lambda: prof.sweep_imported(db), may())):
                 # exports server.manage import loaded: no import's any more (#945), or what one loaded before #918 kept (#948)
                 print(f"Removed {gone} folder(s) and file(s) of exports loaded with server.manage import that are no longer "
                       "kept: what no import is loaded from any more, and their activity logs and cycle records.", flush=True)
             # (#812) once: a one-sided range's edge for results imported before #780; after migrate_files, which loads a
             # data.json from before schema version 10 into the tables, so its results get theirs too (#1736)
-            records.backfill_edges(db)
-            if (moved := settings.migrate_files(db, prof.profile_dir)):
+            step(lambda: records.backfill_edges(db))
+            if may() and (moved := step(settings.migrate_files, db, prof.profile_dir)):
                 print(f"Moved the settings.json of {moved} profile(s) into the database; settings are changed in the app now "
                       "(Settings, and each profile's page), and each file was deleted.", flush=True)
-            if sound and (kept := watch_store.migrate(db)):   # (it deletes the files of imports the database lacks)
+            if may() and (kept := step(watch_store.migrate, db)):   # (it deletes the files of imports the database lacks)
                 print(f"Kept the imported watch data of {kept} profile(s) as an import that can't be undone.", flush=True)
-            if settings.keep_sources_on(db):   # (#1096) once: an install with a registered app or a connection
+            if step(settings.keep_sources_on, db):   # (#1096) once: an install with a registered app or a connection
                 print("Connected sources are experimental and off by default now; this install has a connected-source app "
                       "or a connection, so they stay on (Settings → Install → Connected sources).", flush=True)
-            if (kept := settings.keep_record_names(db)):   # (#1333) once: a default lab name a profile took off stays off
+            if (kept := step(settings.keep_record_names, db)):   # (#1333) once: a default lab name a profile took off stays off
                 print(settings.kept_record_names_said(kept), flush=True)
-            if (moved := doccat.move_keydocs(db)):   # (#1401) once: the Key documents' marks are the catalogue's since DOC-2
+            if (moved := step(doccat.move_keydocs, db)):   # (#1401) once: the Key documents' marks are the catalogue's since DOC-2
                 print(f"Moved the key document marks of the profiles into the documents' catalogue ({moved}).", flush=True)
-            pid = prof.bootstrap(db)
+            pid = step(prof.bootstrap, db)
             from . import cycle_tracking   # cycle tracking turned off, its deletion done: its setting goes (#935)
-            phone.clean_up(lambda: cycle_tracking.restored(db), sound)   # (#964) cycle records a restore a stop cut short brought
+            phone.clean_up(lambda: cycle_tracking.restored(db), may())   # (#964) cycle records a restore a stop cut short brought
             # back and doesn't keep, and (#1205) a deletion whose rewrite of the uploads a stop cut short or that failed
-            phone.clean_up(lambda: cycle_tracking.forget_done(db), sound)
-            watch_keys.publish(db)   # the watch receiver's secrets, from the database (#46)
+            phone.clean_up(lambda: cycle_tracking.forget_done(db), may())
+            step(watch_keys.publish, db)   # the watch receiver's secrets, from the database (#46)
             if pid:
                 print(f"Loaded the existing records into profile {pid} (\"My records\").", flush=True)
-            if (made := edits.migrate_corrections(db)):
+            if (made := step(edits.migrate_corrections, db)):
                 print(f"Moved corrections.json's event corrections into {made} edit(s) on the first profile.", flush=True)
             elif dbm.meta_get(db, edits.MIGRATED) and edits.leftover_corrections():
                 print("corrections.json still lists not_hospital_stays: those were moved into the app's edits once "
                       "and aren't read any more. Make event corrections in the app's event panel.", flush=True)
-            if (moved := milestones.migrate(db)):
+            if (moved := step(milestones.migrate, db)):
                 print(f"Moved the milestones of {moved} profile(s) into their settings; milestones are changed on the "
                       "profile's page now (Profile → Milestones), and corrections.json is no longer needed.", flush=True)
-            prof.sync_build(db)
-            if (gone := phone.clean_up(lambda: uploads.cleanup(db), sound)):
+            step(prof.sync_build, db)
+            if (gone := phone.clean_up(lambda: uploads.cleanup(db), may())):
                 print(f"Removed {gone} upload(s) left unfinished for over a day.", flush=True)
             if (gone := phone.clean_up(uploads.sweep_plain)):   # (#1537) before jobs and syncs start, below
                 print(f"Removed {gone} folder(s) of decrypted copies a hard stop left in the temporary folder.",
                       flush=True)
-            if (gone := phone.clean_up(lambda: export.strip_all(db), sound)):
+            if (gone := phone.clean_up(lambda: export.strip_all(db), may())):
                 # what an uploaded export kept that its profile doesn't import (#918)
                 print(f"Took {gone} file(s) out of uploaded exports: an activity log, or cycle records while cycle tracking "
                       "is off.", flush=True)
-            if (gone := phone.clean_up(lambda: cycle_tracking.strip_old(db), sound)):
+            if (gone := phone.clean_up(lambda: cycle_tracking.strip_old(db), may())):
                 # Apple Health exports an older version kept as they came (#555)
                 print(f"Took {gone} record(s) out of uploaded Apple Health exports: sexual activity, and cycle records, basal "
                       "body temperature and other reproductive records where cycle tracking is off.", flush=True)
-            if (stopped := phone.clean_up(lambda: jobs.recover(db), sound)):
+            if (stopped := phone.clean_up(lambda: jobs.recover(db, may()))):
                 print(f"Marked {stopped} import(s) the last stop interrupted as failed; nothing of them was saved.", flush=True)
             try:
-                if (waited := phone.clean_up(lambda: jobs.sweep_waiting(db), sound)):
+                if (waited := phone.clean_up(lambda: jobs.sweep_waiting(db), may())):
                     print(f"Discarded {waited} payments file import(s) left waiting {jobs.WAIT_DAYS} days, with their files.", flush=True)
             except Exception:   # weakened: a failed sweep is logged and start-up carries on; the next start tries again
                 log.exception("discarding payments file imports left waiting")
             from . import journal_photos   # photos sent for a journal entry never saved, a day on (#591)
-            phone.clean_up(lambda: journal_photos.sweep_all(db), sound)
+            phone.clean_up(lambda: journal_photos.sweep_all(db), may())
             from . import insurance   # a card's photo no plan names (#1137): a stop between writing it and saving its row
-            phone.clean_up(lambda: insurance.sweep_all(db), sound)
-            backup_jobs.recover(db)   # backups and checks a stop interrupted (#200)
-            updater.at_start(db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
-            offsite_jobs.recover(db)   # off-site runs a stop interrupted, and the older keys copies need (#156)
-            ocr.recover(db)   # a document whose reading a stop interrupted twice: not read again (#1129)
-            if sound:   # (what memberships it lacks would end access nobody lost)
-                with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
+            phone.clean_up(lambda: insurance.sweep_all(db), may())
+            step(lambda: backup_jobs.recover(db))   # backups and checks a stop interrupted (#200)
+            step(lambda: updater.at_start(db))   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
+            step(offsite_jobs.recover, db)   # off-site runs a stop interrupted, and the older keys copies need (#156)
+            step(ocr.recover, db)   # a document whose reading a stop interrupted twice: not read again (#1129)
+            def end_lost_access(db):   # share links and feeds an older version left to come back with their person (#590)
+                with dbm.transaction(db):
                     accounts.end_lost_access(db)
+            if may():   # (what memberships it lacks would end access nobody lost)
+                step(end_lost_access, db)
             demo.on_start(db)   # (#1176) in demo mode, the built-ins and the demo profile (no setup code is made: accounts exist)
             phone.on_start(db)   # in phone mode, the built-in person (so no setup code there either)
-            _setup_code(db)
-            if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
-                from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
-                updates.seen(db)
-            restart_settings.log_start(db)   # (#1121) a start that fell back to the settings before, in the install log
+            if not config.PHONE:   # (whose person is there by now, whatever an index says)
+                _setup_code(db)
+                if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
+                    from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
+                    updates.seen(db)
+            step(restart_settings.log_start, db)   # (#1121) a start that fell back to the settings before, in the install log
         finally:
             db.close()
         workers = background_workers()
@@ -533,7 +545,12 @@ async def guard(request: Request, call_next):
     except Exception as e:   # (#1118) the route's template rides on the exception to the log filter (uvicorn logs it later)
         if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
             e.sanguity_route = f"{request.method} {template}"
-        raise
+        resp = None
+        if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
+            from . import phone_damage
+            resp = await run_in_threadpool(phone_damage.answer, request.scope, request.method, e)
+        if resp is None:
+            raise
     finally:
         if counted:   # (#1598) every write admitted is released, a route that raised too: a leaked count would hold every freeze
             updater.release()
@@ -744,6 +761,8 @@ def fresh(request, s, action):
 
 
 def role_of(db, uid, pid):
+    if config.PHONE:   # one person, who has every profile there is, whatever has become of the table that says so
+        return "owner" if db.execute("SELECT 1 FROM profiles NOT INDEXED WHERE id=?", (pid,)).fetchone() else None
     r = db.execute("SELECT role FROM memberships WHERE user_id=? AND profile_id=?", (uid, pid)).fetchone()
     return r["role"] if r else None
 
@@ -752,6 +771,9 @@ def need(db, u, pid, at_least):
     """The caller's role on pid, or an error. A profile not shared with the caller is reported as not found,
     so its existence isn't revealed."""
     r = role_of(db, u["id"], pid)
+    if config.PHONE and not r:   # one whose row was lost is damage, and said as that
+        from . import phone_damage
+        phone_damage.refuse_gone(db, pid)
     if not r or RANK[r] < RANK[at_least]:
         _audit("access.denied", None, u, profile=pid, need=at_least, role=r)
     if not r:
@@ -1430,7 +1452,12 @@ def logout(request: Request, response: Response, db=Depends(get_db)):
 
 def _profiles_for(db, uid):
     """Each profile shared with uid, by name; the demo profile (#1101: "demo": true) last, so a person's own is the
-    one shown first."""
+    one shown first. On a phone each has its "made" too: the same for as long as it's that profile, whatever it's called and in
+    a backup too, and another for another one that has its number, so the app never takes one person for another. It's made of
+    the profile's uid, which no page is given. There they're read from their own table alone, every one that can be: what's
+    known of them beside it gives way to its default where it's damaged (phone.past)."""
+    if config.PHONE:
+        return _phones_profiles(db)[0]
     did = demo.profile_id(db)
     rows = [dict(r) for r in db.execute(
         """SELECT p.id, p.name, m.role, (SELECT COUNT(*) FROM memberships x WHERE x.profile_id = p.id) AS members,
@@ -1443,41 +1470,67 @@ def _profiles_for(db, uid):
                    for r in rows), key=lambda r: r["demo"])
 
 
+def _phones_profiles(db, met=None):
+    """_profiles_for's on a phone: (them, whether some of the table couldn't be read). met: told of what else is damaged."""
+    from . import phone_damage
+    (there, hurt), out = phone_damage.people(db), []
+    for pid, name, uid in there:
+        def labs(pid=pid):
+            return db.execute("SELECT EXISTS(SELECT 1 FROM series WHERE profile_id=?)", (pid,)).fetchone()[0]
+        has = (("health", phone.past(watch_store.has, db, pid, default=True, met=met)), ("labs", phone.past(labs, default=True, met=met)))
+        out.append({"id": pid, "name": name, "role": "owner", "made": hashlib.sha256(b"sanguity profile\x00" + (uid or "").encode()).hexdigest()[:16],
+                    "members": 1, "demo": False, "empty": [t for t, some in has if not some]})
+    return sorted(out, key=lambda p: (p["name"].encode().lower(), p["id"])), hurt
+
+
 @app.get("/api/me")
 def me(s=Depends(any_user), db=Depends(get_db)):
+    hurt = []   # on a phone what's damaged of all that's said beside the profiles gives its default, and is told of ("damaged")
+
+    def got(do, *args, default=None):
+        return phone.past(do, *args, default=default, met=hurt.append)
     required = accounts.two_factor_required(db)
-    second = accounts.has_second_factor(db, s)
+    second = got(accounts.has_second_factor, db, s, default=False)
     needs_2fa = required and not accounts.signed_in_with_two(db, s)   # (#1109: this sign-in's provider's counts)
     from . import household
-    mine = _profiles_for(db, s["id"]) if not (must_change(db, s) or needs_2fa) else []
+    if must_change(db, s) or needs_2fa:
+        mine = []
+    elif config.PHONE:
+        mine, lacks = _phones_profiles(db, hurt.append)
+        hurt += [True] * lacks
+    else:
+        mine = _profiles_for(db, s["id"])
     out = {"user": {"id": s["id"], "username": s["username"], "is_admin": bool(s["is_admin"]),
                     "must_change_pw": must_change(db, s), "two_factor": second,
                     "needs_two_factor": needs_2fa, "admin_needs_two_factor": accounts.admin_needs_second_factor(db, s)},
            "two_factor_required": required, "reauth_minutes": config.setting("REAUTH_MINUTES"),
-           "session": sign_in_lengths(), "may_create_profiles": may_create_profiles(db, s),   # (#1001: You → Sign-in and security, New profile)
+           "session": sign_in_lengths(), "may_create_profiles": got(may_create_profiles, db, s, default=True),   # (#1001: You → Sign-in and security, New profile)
            "profiles": mine,
-           "household_start": household.opens_first(db, s["id"], mine),   # (household 4, #1669) app.js opens Household at the root
-           "password_min": _password_min(db, s), "session_ends": clock.shown((ends := _session_ends(db, s))[0]),   # (#1751: on the page's clock)
+           "household_start": got(household.opens_first, db, s["id"], mine, default=False),   # (household 4, #1669) app.js opens Household at the root
+           "password_min": got(_password_min, db, s, default=config.VARS["PASSWORD_MIN_LENGTH"].default),
+           "session_ends": clock.shown((ends := got(_session_ends, db, s, default=(s["expires"], False)))[0]),   # (#1751: on the page's clock)
            "session_left": ends[0] - dbm.now(),   # (#1202) the seconds to it, by the server's clock: a device's may be off
            "session_idle_end": ends[1],   # (#1593) whether it's idle sign-out's, which use moves: the page's warning says so
-           "connected_sources": settings.connected_sources(),   # (#1096) whether any page offers them: on or off, no more
-           "sign_in_provider": oidc.brief(db),   # (#1109) the provider's button name and whether it's the only way in, or None
+           "connected_sources": got(settings.connected_sources, default=False),   # (#1096) whether any page offers them: on or off, no more
+           "sign_in_provider": got(oidc.brief, db),   # (#1109) the provider's button name and whether it's the only way in, or None
            "version": (ver := general.version())["version"],   # the records page's foot (None: a checkout or a build without one)
            "label": ver["label"],   # (#1405) how it's named to anyone signed in: "0.3.0", or "0.3.0-dev (abc1234)"
            "stage": general.STAGE or None,   # (#1196) beside it: "beta"
-           "instance_name": settings.install_value("instance.name") or None,   # (#1159) the title's and the top bar's
+           "instance_name": got(settings.install_value, "instance.name") or None,   # (#1159) the title's and the top bar's
            "update": _update_for(db, s),   # (#1159) admins: a newer release, when checking for them is on
            "updated": _updated_for(db, s),   # (#1597) admins: "Updated to X.Y.Z" once, after an update (nav.js)
            "updating": {"to": f["to"]} if (f := updater.frozen()) else None,   # (#1598) everyone: changes held while updating
            "update_ended": _update_ended_for(db, s),   # (#1598) admins: a went-back or stuck run until dismissed
-           "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
+           "calendar_feeds": got(calendar.count_for, db, s["id"], default=0),   # what changing the password or removing a passkey ends (#597)
            # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
            "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
            # backups late or failing (#200), or off-site copies late, failing or missing (#156): the Admin menu item
            # says so, for admins who may use it
            "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa)
                            and (backup_jobs.late(db) or offsite_jobs.late(db)),
-           "offsite_kept": _offsite_kept(db, s) if mine else None}   # (#156) deleting a profile says how long copies keep it
+           "offsite_kept": got(_offsite_kept, db, s) if mine else None}   # (#156) deleting a profile says how long copies keep it
+    if config.PHONE:
+        out["damaged"] = phone.told(db, s["id"], bool(hurt))   # for the app to say once each time it's opened
     if config.DEMO:
         out["demo"] = True   # (#1176) the pages' banner and the You page read it (slice 6)
     return out
@@ -2044,15 +2097,38 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
     if body.confirm_name.strip() != name:
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
+    if config.PHONE:
+        return _delete_on_a_phone(db, s, pid, name, request)
     gone = prof.delete_profile(db, pid)
-    if config.PHONE:   # a document's pages kept in memory, and its plain copy
-        from . import phone_documents
-        phone_documents.forget(pid)
     watch_keys.publish(db)   # its watch secret stops working
     activity.log(db, "profile.delete", s, detail={"name": gone["name"], "members": gone["members"],
                                                   **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
                  ip=_client_ip(request))
     return {"ok": True, "unlinked_build": gone["linked_build"], "lab_matches": gone["lab_matches"]}
+
+
+def _delete_on_a_phone(db, s, pid, name, request):
+    """delete_profile's work in phone mode. Whatever stops the deletion itself, nothing is removed. What follows takes the rest of
+    it away, and no damage met there says that it didn't work: "said" is a sentence where a copy of the database still has
+    their records (phone_damage.clear_copies), else null."""
+    from . import phone_damage, phone_documents, phone_export
+    from .plainwords import cut, line
+    gone = prof.delete_profile(db, pid, phone_damage.removed)
+    phone_export.done(pid)   # its export waiting for the save sheet, or being made
+    phone_documents.forget(pid)   # a document's pages kept in memory, and its plain copy
+    phone_words.forget(pid=pid)   # nor is the page being read now read on
+    phone.past(watch_keys.publish, db)
+    # (its name goes with it: there's nobody else to tell which one it was)
+    phone.past(lambda: activity.log(db, "profile.delete", s, detail={"members": gone["members"], **({"lab_matches": gone["lab_matches"]} if gone["lab_matches"] else {})},
+                                    ip=_client_ip(request)))
+    try:
+        cleared = phone.past(phone_damage.clear_copies, db, default=False)
+    except (OSError, sqlite3.Error) as e:   # they stay noted, for the next start
+        log.error("the copies of the database couldn't be deleted: %s", type(e).__name__)
+        cleared = False
+    phone_damage.empty_log(db)   # nor does the database's log keep it
+    return {"ok": True, "unlinked_build": gone["linked_build"], "lab_matches": gone["lab_matches"],
+            "said": None if cleared else phone_damage.COPY_SAID.format(cut(line(name), phone_damage.NAME_MOST))}
 
 
 def _add_demo(db, s, request):
@@ -2705,6 +2781,7 @@ if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
     app.include_router(__import__("server.routes_phone_overview", fromlist=["router"]).router)   # its Overview
     app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
+    app.include_router(__import__("server.routes_phone_more", fromlist=["router"]).router)   # its More: changes, the profile, the export
     app.include_router(__import__("server.routes_phone_documents", fromlist=["router"]).router)   # its Documents, one, its pages
     app.include_router(__import__("server.routes_phone_type", fromlist=["router"]).router)   # results and visits typed in
 

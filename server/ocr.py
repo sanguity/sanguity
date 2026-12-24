@@ -41,7 +41,7 @@ English. Each run gets a folder of its own in the temporary folder with links to
 
   python -m server.ocr check      recognises SAMPLE with the built-in English (CI's Docker jobs run it)
 """
-import base64, contextlib, io, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, unicodedata, urllib.parse
+import base64, collections, contextlib, io, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, unicodedata, urllib.parse
 from typing import Callable
 
 from . import config, crypto, db as dbm, doc_sha, docrules, documents, handed, net, ocr_lines, records, settings, updater
@@ -71,7 +71,7 @@ LAYER_CHARS = 32             # a PDF page with this many letters and digits of i
 MEMORY = 1024 * config.MB    # address-space limit of the PDF reader's process, where the system has one
 TESSERACT_MEMORY = 1536 * config.MB   # ... and of each Tesseract run's
 MAX_LANG_BYTES = 64 * config.MB   # a language file (tessdata_fast's are 1 to 13 MB; tessdata's largest about 50)
-TRIES = 2
+TRIES = 3 if config.PHONE else 2   # (a phone ends an app whenever it likes, so what stopped a reading is less often the file)
 TICK = 600                   # seconds between looks for documents no one woke the thread for
 MIN_QUERY = 3                # letters typed before documents are searched
 LANG_FILE = re.compile(r"^([a-z_]{3,16})\.traineddata$")
@@ -530,6 +530,12 @@ def _counted_apart(data, seconds):
 
 def counting(send, file):
     """In the phone app's reader: a PDF's page count, or why there's none, as _PDF_READER's first line has it."""
+    r = _opened_pdf(file)
+    return r if isinstance(r, str) else len(r.pages)
+
+
+def _opened_pdf(file):
+    """pypdf's reader of a PDF, or why there's none."""
     try:
         import pypdf
     except ImportError:
@@ -539,7 +545,10 @@ def counting(send, file):
         raw = f.read()
     try:
         r = pypdf.PdfReader(io.BytesIO(raw))
-        return "encrypted" if r.is_encrypted and not r.decrypt("") else len(r.pages)
+        if r.is_encrypted and not r.decrypt(""):
+            return "encrypted"
+        len(r.pages)   # (where a damaged one shows)
+        return r
     except MemoryError:
         raise
     except Exception:   # weakened: as in _PDF_READER, whatever pypdf raises on a damaged or crafted PDF, it's said to be that
@@ -550,6 +559,14 @@ def counting(send, file):
 # own code. Given the file, whose name says its type, the page from 0 and the width in pixels, it returns a PNG; ValueError
 # for a file or a page it can't draw.
 picture_of: Callable[[handed.Handed, int, int], bytes] | None = None
+
+
+# Set by the phone app in the same place: the words in a picture, "" for none, in whatever languages the phone reads. ValueError
+# for one it can't read. kind: "jpg", "png" or "gray" (data: a byte for each pixel, 0 black); turn: how far clockwise it has to
+# be turned to stand upright, 0, 90, 180 or 270 (what a JPEG itself says of that isn't looked at).
+words: Callable[["Picture"], str] | None = None
+Picture = collections.namedtuple("Picture", "kind data width height turn")
+DRAWN_DPI, DRAWN_MOST = 300, 4096   # a page drawn to be read: so fine, and at most so many pixels wide
 
 
 def counted(send, file):
@@ -575,6 +592,147 @@ def drawn(send, file, page, width):
     if not isinstance(png, (bytes, bytearray, memoryview)):
         raise TypeError("a page's picture is bytes")
     send(png)
+
+
+class _NoWords(Exception):
+    pass
+
+
+def read_handed(send, file, ext, codes=("eng",), first=0, seconds=MAX_SECONDS, chars=MAX_CHARS):
+    """In the phone app's reader: what a document says, by `words` and `picture_of`, each page sent as soon as it's read, from page
+    `first` (from 0): {"page", "of": "pages" as below, "text", "seen": whether it was read off a picture}. Then {"state": "read", "pages": as read() has it,
+    "capped"}, or why not as read() says it. phone_words.py puts read()'s answer together, over as many goes as it takes.
+    seconds, chars: what's left of the time and the text one document may have. The rules are read()'s: a PDF page with words of
+    its own is read from those. A page whose picture isn't a JPEG on its own is drawn. {"state": "off"} from the first page that
+    there's nothing here to read with. codes is what's noted of the languages; the phone's own code picks them."""
+    deadline = time.monotonic() + seconds
+    got = _handed_pdf(file, deadline) if ext == "pdf" else _handed_picture(file, deadline)
+    if isinstance(got, dict):
+        return got
+    count, said, page = got
+    capped = None
+    for i in range(first, min(count, MAX_PAGES)):
+        try:
+            if time.monotonic() >= deadline:
+                raise _OutOfTime()
+            text, seen = page(i)
+        except _NoWords:
+            return {"state": "off"}
+        except _OutOfTime:
+            capped = "time"
+            break
+        except _Unreadable:
+            if said is None and count == 1:
+                return {"state": "failed", "why": "unreadable"}
+            text, seen = "", False
+        text = text.strip()[:chars]
+        chars -= len(text)
+        send({"page": i, "of": said, "text": text, "seen": seen})
+    if capped and said is None and count == 1:
+        return {"state": "failed", "why": "time"}
+    return {"state": "read", "pages": said, "capped": capped or ("pages" if count > MAX_PAGES else None)}
+
+
+def _plain(text):
+    """Without control characters, but for line breaks, and with nothing UTF-8 can't write."""
+    return re.sub(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]", " ", re.sub(r"\r\n?|\f", "\n", crypto.mended(text)))
+
+
+def _words_on(pictures, deadline):
+    """The words of a page: of the first of pictures (functions, each making a Picture of it) that can be read."""
+    if words is None:
+        raise _NoWords()
+    for picture in pictures:
+        if time.monotonic() >= deadline:
+            raise _OutOfTime()
+        try:
+            said = words(picture())
+        except ValueError:   # not a kind the phone reads: the next way
+            continue
+        if not isinstance(said, str):
+            raise TypeError("a picture's words are text")
+        return _plain(said)
+    raise _Unreadable()
+
+
+def _drawn_to_read(file, page, width):
+    if picture_of is None:
+        raise ValueError("there's nothing here to draw a page with")
+    png = bytes(picture_of(file, page, int(max(1, min(width, DRAWN_MOST)))))
+    size = dimensions(png)
+    if not size or png[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a picture")
+    return Picture("png", png, *size[0], 0)
+
+
+def _handed_picture(file, deadline):
+    """(how many pages it has, how many it's said to have, page(i): its text and whether that was read off a picture), or why
+    it isn't read."""
+    with file.open() as f:
+        data = f.read()
+    sizes = dimensions(data)
+    if not sizes:
+        return {"state": "failed", "why": "unreadable"}
+    if any(w * h > MAX_PIXELS for w, h in sizes[:MAX_PAGES]):
+        return {"state": "failed", "why": "too_big"}
+    kind = "jpg" if data[:2] == b"\xff\xd8" else "png" if data[:8] == b"\x89PNG\r\n\x1a\n" else None
+    ways = []
+    if kind:
+        from . import journal_photos
+        turn = journal_photos.ROTATE.get(journal_photos.orientation(data), 0)
+        ways.append(lambda: Picture(kind, data, *sizes[0], turn))
+    if len(sizes) == 1:
+        return 1, None, lambda i: (_words_on([*ways, lambda: _drawn_to_read(file, 0, sizes[0][0])], deadline), True)
+    return (len(sizes), None if len(sizes) > MAX_PAGES else len(sizes),
+            lambda i: (_words_on([lambda: _drawn_to_read(file, i, sizes[i][0])], deadline), True))
+
+
+def _handed_pdf(file, deadline):
+    """As _handed_picture."""
+    r = _opened_pdf(file)
+    if isinstance(r, str):
+        return {"state": "failed", "why": r}
+
+    def page(i):
+        try:
+            its = r.pages[i]
+            try:
+                text = its.extract_text() or ""
+            except MemoryError:
+                raise
+            except Exception:   # weakened: as in _PDF_READER, a page whose text can't be taken out may still have a picture
+                text = ""
+            if len(re.findall(r"\w", text)) >= LAYER_CHARS:
+                return _plain(text[:MAX_CHARS]), False
+            ways = _pictures_of(its, file, i)
+        except MemoryError:
+            raise
+        except Exception:   # weakened: as in _PDF_READER, whatever pypdf raises on a damaged page, the others are still read
+            raise _Unreadable() from None
+        return (_words_on(ways, deadline), True) if ways else ("", False)
+    return len(r.pages), len(r.pages), page
+
+
+def _pictures_of(page, file, i):
+    """The ways to see page i of a PDF (_words_on): its JPEG as it is, where that's all there is on it, then the page drawn; none
+    where it holds no picture."""
+    def got(x):
+        return x.get_object() if hasattr(x, "get_object") else x
+    held = got((got(page.get("/Resources")) or {}).get("/XObject")) or {}
+    seen = [x for x in map(got, held.values()) if str(x.get("/Subtype")) in ("/Image", "/Form")]
+    if not seen:
+        return []
+    turn = int(got(page.get("/Rotate", 0)) or 0) % 360
+    across = float(page.mediabox.height if turn % 180 else page.mediabox.width) or 612.0
+    ways = [lambda: _drawn_to_read(file, i, across / 72 * DRAWN_DPI)]
+    how = got(seen[0].get("/Filter"))
+    how = [str(got(f)) for f in how] if isinstance(how, list) else [str(how)]
+    if len(seen) == 1 and how[-1] in ("/DCTDecode", "/DCT") and turn % 90 == 0:
+        jpg = seen[0].get_data()
+        size = dimensions(jpg)   # the picture's own, not what the PDF says of it
+        if jpg[:2] == b"\xff\xd8" and size and 0 < size[0][0] * size[0][1] <= MAX_PIXELS:
+            ways.insert(0, lambda: Picture("jpg", jpg, *size[0], turn))
+    return ways
 
 
 def _feed(pipe, data):
@@ -620,6 +778,11 @@ def read(path, ext, codes=("eng",)):
                 return {"state": "failed", "why": "time"}
             except _Unreadable:
                 return {"state": "failed", "why": "unreadable"}
+    return _told(got)
+
+
+def _told(got):
+    """read()'s answer, of its pages' texts: {"texts", "ocr", "pages", "read", "capped"}, or an answer already."""
     if "state" in got:
         return got
     text = "\n\n".join(t.strip() for t in got["texts"] if t.strip())[:MAX_CHARS]
@@ -923,12 +1086,26 @@ def in_use():
     return ["eng"] + [c for c in settings.install_value("ocr.languages") or [] if _config_ok(_file_of(c))]
 
 
-def read_one(db, doc, path, ext):
+def begin(db, doc):
+    """A document's reading begins, and is counted: False when its document went meanwhile."""
     try:
         with dbm.transaction(db):
             db.execute("""INSERT INTO document_text(doc_id, state, tries, at) VALUES(?, 'reading', 1, ?)
                           ON CONFLICT(doc_id) DO UPDATE SET state='reading', tries=tries+1, at=excluded.at""", (doc, dbm.now()))
-    except dbm.sqlite3.IntegrityError:   # its document went meanwhile
+    except dbm.sqlite3.IntegrityError:
+        return False
+    return True
+
+
+def keep(db, doc, got, codes):
+    """What was read of a document (read's answer), kept with it."""
+    db.execute("""UPDATE document_text SET state=?, source=?, why=?, pages=?, read=?, capped=?, langs=?, at=?, body=?
+                  WHERE doc_id=?""", (got["state"], got.get("source"), got.get("why"), got.get("pages"), got.get("read"),
+                                      got.get("capped"), "+".join(codes), dbm.now(), crypto.enc(got.get("text")), doc))
+
+
+def read_one(db, doc, path, ext):
+    if not begin(db, doc):
         return
     codes = in_use()
     with _lock:
@@ -941,9 +1118,7 @@ def read_one(db, doc, path, ext):
     finally:
         with _lock:
             _now.clear()
-    db.execute("""UPDATE document_text SET state=?, source=?, why=?, pages=?, read=?, capped=?, langs=?, at=?, body=?
-                  WHERE doc_id=?""", (got["state"], got.get("source"), got.get("why"), got.get("pages"), got.get("read"),
-                                      got.get("capped"), "+".join(codes), dbm.now(), crypto.enc(got.get("text")), doc))
+    keep(db, doc, got, codes)
 
 
 def status(db):
@@ -971,6 +1146,16 @@ def _flat(text):
     return " ".join(documents.unaccented(text.lower()).split())
 
 
+def _body(kept):
+    """A found text's words, for a search. On a phone one that can't be opened has none, so the others are still found: its
+    document's page says so (phone_documents.document)."""
+    if config.PHONE:
+        from . import phone_damage   # (a phone's alone, as in main.guard)
+        if not phone_damage.opens(kept):
+            return ""
+    return crypto.dec(kept) or ""
+
+
 def found_texts(db, pid, q):
     """[(document id, its text)] of profile pid's documents whose text has q (all of q, as the Timeline's search finds
     an event's words; spaces and line breaks count as one space)."""
@@ -980,7 +1165,7 @@ def found_texts(db, pid, q):
     out = []
     for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
                            WHERE d.profile_id=? AND t.state='found'""", (pid,)):
-        text = crypto.dec(r["body"]) or ""
+        text = _body(r["body"])
         if q in _flat(text):
             out.append((r["doc_id"], text))
     return out
@@ -1030,7 +1215,7 @@ def words_found(db, pid, q):
     whole, words = [], list(dict.fromkeys(flat.split()))
     for r in db.execute("""SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
                            WHERE d.profile_id=? AND t.state='found'""", (pid,)):
-        text = crypto.dec(r["body"]) or ""
+        text = _body(r["body"])
         low, doc = _flat(text), r["doc_id"]
         has = [w for w in words if w in low]
         if not has or not linked.get(doc, {}).get("events"):

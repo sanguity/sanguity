@@ -21,7 +21,7 @@ and for a document of that profile's list: 404 for any other.
 busy: such a 409 is {"detail", "busy": true}: the same may work another time, so the app can offer to try again. One without it
 most likely gives the same again.
 icon: a Lucide icon's name. saves: whether a copy of its file can be made: false for one that's damaged or missing.
-words_said: that a search doesn't find it by its words. Opening one, a page of it or its copy is logged as the web page's
+words_said: that a search doesn't find it by its words, or only by those of its first pages. Opening one, a page of it or its copy is logged as the web page's
 opening is; the list and what's searched for are logged nowhere.
 """
 import contextlib

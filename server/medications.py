@@ -47,9 +47,9 @@ Nothing here judges a dose, a gap or an overlap; the page shows the spans and th
 fills are matched to a medication by the same key and never stretch or start a span. Hidden events (edits.py) are
 left out. records._assemble adds the result as "medications", only when the profile has medication records.
 """
-import json, math, re
+import copy, json, math, re
 
-from . import bidi
+from . import bidi, config
 
 MED_KINDS = ("med", "rx")
 STOPPED = {"stopped", "completed", "discontinued", "inactive", "ended", "cancelled", "canceled", "aborted",
@@ -255,10 +255,10 @@ def of_records(db, pid, hidden=True):
     hand among them (#1191: what hangs on one follows it through a rename too), unless hidden is False (DATA's). Inside
     a transaction they're put together afresh (records.assemble), never kept: served() keeps what it puts together by
     the records' revision, and a transaction rolled back gives that revision to the next change, which would be
-    served what was rolled back."""
+    served what was rolled back. On a phone without what only hangs on them, a damaged one of which stops no rename (_kept)."""
     from . import records
     if db.in_transaction:
-        data = records.assemble(db, pid) or {}
+        data = records.assemble(db, pid, marks=not config.PHONE) or {}
     else:
         body = records.served(db, pid)
         data = json.loads(body) if body else {}
@@ -274,37 +274,68 @@ def renames(pairs):
                and med_key(a.get("title")) != med_key(b.get("title")) for a, b in pairs)
 
 
-def whole(db, pid):
+def raw(db, pid):
+    """What whole() reads of the records: the medications', as they came in."""
+    from . import encounters, records
+    data = records.assemble(db, pid, raw=True, marks=not config.PHONE) or {}
+    encounters.tidy(data.get("events") or [], data.get("details") or {})
+    events = [e for e in data.get("events") or [] if e.get("k") in MED_KINDS]
+    return {"events": events, "details": {k: d for e in events if (d := (data.get("details") or {}).get(k := str(e["id"]))) is not None}}
+
+
+def whole(db, pid, but=(), given=None):
     """(of_records' medications and those whose every record a correction hides, as what hangs on one is there again as it's
     shown again; the corrections, but for those, as edits.apply lists them; {record's id: the correction that hides it}). A
-    medication with a hidden record says which is its newest that's shown ("newest"); one that isn't shown says what hides it
-    ("hidden": "records", its records' corrections, or "entry", the person's change of it)."""
-    from . import edits, encounters, records
-    data = records.assemble(db, pid) or {}
-    entries = listing(db, pid)
+    medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"); one that isn't shown says what hides it
+    ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
+    out; given: kept()'s, where it's at hand. On a phone without what only hangs on them, as of_records, and of the records that can
+    be read where not all can be: a damaged one is no reason to leave what the person has set on a medication behind."""
+    try:
+        return _whole(db, pid, but, given)
+    except Exception as e:   # weakened: only what a damaged value raises on a phone is asked again, and all else is raised
+        from . import phone_damage
+        if not config.PHONE or not isinstance(e, phone_damage.VALUES):
+            raise
+    with phone_damage.readable(db, pid) as (rest, _):
+        return _whole(rest, pid, but)
+
+
+def kept(db, pid):
+    """What whole() reads: (raw()'s, the corrections' rows, the listing)."""
+    from . import edits
+    return raw(db, pid), edits._rows(db, pid), listing(db, pid)
+
+
+def _whole(db, pid, but=(), given=None):
+    from . import edits, records
+    came, rows, entries = given or (raw(db, pid) if but else None, edits._rows(db, pid), listing(db, pid))
+    rows = [r for r in rows if r["id"] not in but]
+    data = edits.apply(None, None, copy.deepcopy(came), rows) if came else records.assemble(db, pid, marks=not config.PHONE) or {}
     hides = {i: x["id"] for x in data.get("edits") or [] if x["action"] == "hide" for i in x["ids"]}
     if hides:
-        data = records.assemble(db, pid, raw=True) or {}
-        encounters.tidy(data.get("events") or [], data.get("details") or {})
-        data = edits.apply(None, None, data, [r for r in edits._rows(db, pid) if r["action"] != "hide"])
+        data = edits.apply(None, None, copy.deepcopy(came) if came else raw(db, pid), [r for r in rows if r["action"] != "hide"])
     meds, entry = with_entries(history(data), [{**r, "hidden": False} for r in entries])[0], {r["key"] for r in entries if r.get("hidden")}
     for m in meds:
-        ids = [i for sp in m.get("spans") or [] for i in sp.get("ids") or []]
-        ids = [f["id"] for f in m.get("fills") or []] + ids   # (oldest first, a listing after every fill: _newest's order)
+        ids = ids_of(m)
         shown = [i for i in ids if i not in hides]
         if ids and not shown:
             m["hidden"] = "records"
         elif m["key"] in entry:
             m["hidden"] = "entry"
-        if shown and len(shown) < len(ids):
-            m["newest"] = shown[-1]
+        if len(shown) < len(ids):
+            m["shown"], m["away"] = shown, [i for i in ids if i in hides]
     return meds, data.get("edits") or [], hides
+
+
+def ids_of(m):
+    """A medication's records, oldest first, its listings after every fill: _newest's order."""
+    return [f["id"] for f in m.get("fills") or []] + [i for sp in m.get("spans") or [] for i in sp.get("ids") or []]
 
 
 def _newest(m):
     """The record that names medication m: its newest listing, else its newest fill; of those shown, where whole() says."""
-    if m.get("newest") is not None:
-        return m["newest"]
+    if m.get("shown"):
+        return m["shown"][-1]
     if m.get("spans") and m["spans"][-1].get("ids"):
         return m["spans"][-1]["ids"][-1]
     return m["fills"][-1]["id"] if m.get("fills") else None
@@ -333,6 +364,24 @@ def follow(db, pid, before, gone_only=False, after=None):
     return _move(db, pid, to) if to else {}
 
 
+def _kept(rows, field="med"):
+    """[(row, its body)] of rows that hang on a medication by field. On a phone one that can't be read, or that isn't one, is
+    passed over and stays as it is: it's no reason to refuse a rename (med_reminders.listing)."""
+    from . import crypto, med_reminders
+    out = []
+    for r in rows:
+        try:
+            b = json.loads(crypto.dec(r["body"]))
+            if config.PHONE and not isinstance(b.get(field), (str, type(None))):
+                raise ValueError("no medication's key")
+        except med_reminders.UNREAD:
+            if not config.PHONE:
+                raise
+            continue
+        out.append((r, b))
+    return out
+
+
 def _plan(rows, field, targets):
     """(#1942) Plan simultaneous key moves keeping at most one row per key: rows [(r, b)], field "key" or "med",
     targets {row id: new key} for rows eligible to move. A row whose destination is taken (by a non-moving row, an
@@ -356,23 +405,21 @@ def _plan(rows, field, targets):
 
 def _move(db, pid, to, names=True):
     """What hangs on each key of to goes to to[key]["key"]; names: the side effects linked by name too."""
-    from . import crypto, journal, med_log, med_reminders, med_supply, records
+    from . import journal, med_log, med_reminders, med_supply, records
     out = {"reminders": [], "doses": [], "journal": []}
     for table, field, enc in (("med_reminders", "reminders", med_reminders._enc), ("med_doses", "doses", med_log._enc)):
-        for r in db.execute(f"SELECT id, body FROM {table} WHERE profile_id=?", (pid,)).fetchall():
-            b = json.loads(crypto.dec(r["body"]))
+        for r, b in _kept(db.execute(f"SELECT id, body FROM {table} WHERE profile_id=?", (pid,)).fetchall()):
             if b.get("med") in to:
                 out[field].append([r["id"], b["med"], to[b["med"]]["key"]])
                 db.execute(f"UPDATE {table} SET body=? WHERE id=?", (enc({**b, "med": to[b["med"]]["key"]}), r["id"]))
-    for r in db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall() if names else ():
-        b = json.loads(crypto.dec(r["body"]))
+    for r, b in _kept(db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall()) if names else ():
         k = med_key(b["med"]) if b.get("med") else None
         if k in to and b["med"] != to[k]["name"]:
             out["journal"].append([r["id"], b["med"], to[k]["name"]])
             db.execute("UPDATE journal SET body=? WHERE id=?", (journal._enc({**b, "med": to[k]["name"]}), r["id"]))
     # (#1191, #1942) the person's changes to it (Stopped taking, Started again, Edit's, Hide): with it, unless the one
     # it goes to has changes of its own (or its mover is blocked), which are kept
-    rows = [(r, b) for r, b in _rows(db, pid) if not b.get("own")]
+    rows = [(r, b) for r, b in _rows(db, pid, _kept) if not b.get("own")]
     out["entries"] = []
     want = {r["id"]: to[b["key"]]["key"] for r, b in rows if b.get("key") in to and to[b["key"]]["key"] != b["key"]}
     for r, b, k, dst in _plan(rows, "key", want):
@@ -380,7 +427,7 @@ def _move(db, pid, to, names=True):
         db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": dst}), r["id"]))
     # (refill 3, #1667, #1942) its supply settings (med_supply.py), as the person's changes: with it, unless the one it
     # goes to has its own (or its mover is blocked), which are kept
-    sup = med_supply._rows(db, pid)
+    sup = med_supply._rows(db, pid, _kept)
     out["supply"] = []
     want = {r["id"]: to[b["med"]]["key"] for r, b in sup if b.get("med") in to and to[b["med"]]["key"] != b["med"]}
     for r, b, k, dst in _plan(sup, "med", want):
@@ -449,17 +496,16 @@ def merged(a, b):
 
 def back(db, pid, moved):
     """(#954) Undoing a rename: what follow() moved goes back, each where it was, if it's still where it went."""
-    from . import crypto, journal, med_log, med_reminders, med_supply, records
+    from . import journal, med_log, med_reminders, med_supply, records
     n = 0
     for table, field, enc in (("med_reminders", "reminders", med_reminders._enc), ("med_doses", "doses", med_log._enc),
                               ("journal", "journal", journal._enc)):
         for i, frm, t in (moved or {}).get(field) or []:
-            r = db.execute(f"SELECT body FROM {table} WHERE id=? AND profile_id=?", (i, pid)).fetchone()
-            b = json.loads(crypto.dec(r["body"])) if r else None
+            _, b = next(iter(_kept(db.execute(f"SELECT body FROM {table} WHERE id=? AND profile_id=?", (i, pid)).fetchall())), (None, None))
             if b and b.get("med") == t:
                 db.execute(f"UPDATE {table} SET body=? WHERE id=?", (enc({**b, "med": frm}), i))
                 n += 1
-    rows = _rows(db, pid)
+    rows = _rows(db, pid, _kept)
     by_id, want = {r["id"]: b for r, b in rows}, {}
     for i, frm, t in (moved or {}).get("entries") or []:   # (#1191, #1942) unless another change has its key now
         b = by_id.get(i)
@@ -468,7 +514,7 @@ def back(db, pid, moved):
     for r, b, _, frm in _plan(rows, "key", want):
         db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": frm}), r["id"]))
         n += 1
-    sup = med_supply._rows(db, pid)
+    sup = med_supply._rows(db, pid, _kept)
     by_id, want = {r["id"]: b for r, b in sup}, {}
     for i, frm, t in (moved or {}).get("supply") or []:   # (refill 3, #1942) unless another row has its key now
         b = by_id.get(i)
@@ -583,11 +629,12 @@ def differs(was, fields):
     return {k: v for k, v in fields.items() if v != was.get(k, "") and (v or k not in ("name", "start"))}
 
 
-def _rows(db, pid):
+def _rows(db, pid, read=None):
+    """[(row, its body)]; read: _kept, which can pass one over."""
     from . import crypto
-    return [(r, json.loads(crypto.dec(r["body"])))
-            for r in db.execute("""SELECT id, body, created_name, created, changed_name, changed FROM med_entries
-                                   WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()]
+    rows = db.execute("""SELECT id, body, created_name, created, changed_name, changed FROM med_entries
+                         WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()
+    return read(rows, "key") if read else [(r, json.loads(crypto.dec(r["body"]))) for r in rows]
 
 
 def listing(db, pid):
@@ -776,9 +823,9 @@ def add_own(db, pid, who, fields, key=None, again=()):
                                 **({"again": list(again)} if key is not None and again else {})})
 
 
-def change_own(db, pid, who, eid, fields):
-    """An own entry's fields replaced; the side effects linked to it by name (journal.py) follow a new name. -> what
-    it was, or None"""
+def change_own(db, pid, who, eid, fields, follow=True):
+    """An own entry's fields replaced; the side effects linked to it by name (journal.py) follow a new name, unless follow
+    is False (the phone's, phone_own.py). -> what it was, or None"""
     from . import crypto, journal
     was = get(db, pid, eid)
     if was is None or not was.get("own"):
@@ -786,9 +833,8 @@ def change_own(db, pid, who, eid, fields):
     if was.get("again") and fields.get("stop", "") != was.get("stop", ""):
         check_stop(fields.get("stop", ""), was["again"])
     _save(db, pid, who, {"key": was["key"], "own": True, **fields, **({"again": was["again"]} if was.get("again") else {})}, eid)
-    if was.get("name") and was["name"] != fields.get("name"):
-        for r in db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall():
-            b = json.loads(crypto.dec(r["body"]))
+    if follow and was.get("name") and was["name"] != fields.get("name"):
+        for r, b in _kept(db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall()):
             if b.get("med") == was["name"]:
                 db.execute("UPDATE journal SET body=? WHERE id=?", (journal._enc({**b, "med": fields["name"]}), r["id"]))
     return was

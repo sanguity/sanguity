@@ -75,6 +75,8 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
         body.t = phone_timeline.day_moved(db, pid, s["id"], body.event, body.t)
     try:
         with dbm.transaction(db):
+            if config.PHONE and body.action in ("rename", "hide") and _is_med(db, pid, [body.event]):
+                phone_undo.note_set(db, pid)
             # (#954) a medication renamed: what hangs on it by its key follows it (medications.follow)
             meds = medications.of_records(db, pid) if body.action == "rename" and _is_med(db, pid, [body.event, *(body.also or ())]) else None
             if body.action in ("rename", "kind") and (body.also or body.rule):
@@ -181,9 +183,13 @@ def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=De
     with dbm.transaction(db):
         r = db.execute("SELECT action FROM edits WHERE id=? AND profile_id=?", (edit_id, pid)).fetchone()
         meds = medications.of_records(db, pid) if r and r["action"] == "rename" else None
+        if config.PHONE and r and r["action"] in ("rename", "hide"):
+            phone_undo.note_set(db, pid)
         gone = edits.remove(db, pid, edit_id)
         if gone is None:
             raise HTTPException(404, "No such edit.")
+        if config.PHONE and r["action"] == "hide":
+            phone_undo.shown(db, pid)
         if meds is not None:   # (#954) what the rename moved goes back; what hangs on a medication gone with it follows
             medications.back(db, pid, phone_undo.still(db, pid, gone["moved"]) if config.PHONE else gone["moved"])
             medications.follow(db, pid, meds, gone_only=True)

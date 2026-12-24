@@ -2,7 +2,7 @@
 """Results and a visit typed in on the phone (server/phone_type.py, server/routes_phone_type.py), asked as the app asks:
 
 - the same records and flags as /manual gives the same rows, and what's said is what's kept, read back from Labs
-- a slip is refused or said before the button: a comma, a value ten times the last one, a day to come, a range turned round
+- a slip is refused or said before the button: a comma that can be two things, a value ten times the last one, a day to come, a range turned round
 - the labs offered are those Labs lists, by its names, and what's typed by a name goes in that lab
 - a unit that can't be converted, two labs of one name and a result here already are asked; nothing's saved meanwhile
 - an answer is to what it was given for, and what's remembered of one is said the next time
@@ -23,13 +23,14 @@ import test_series as made   # noqa: E402  (its records and ten years; the app i
 os.environ.clear()
 os.environ.update(ENV)
 
-from server import clock, db as dbm, labmap, medications, phone, phone_labs, phone_type, records, routes_manual, series, units   # noqa: E402
+from server import clock, crypto, db as dbm, labmap, med_reminders, med_supply, medications, phone, phone_labs, phone_own, phone_type, records, routes_manual, series, units   # noqa: E402
 from server.importers import common, csv_labs   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
 NOW, TODAY = "2026-11-20T17:00:00+00:00", "2026-11-20"   # noon in New York, a Friday
 DAY = "2026-11-18"
+SCRAP = crypto.FIELD + "A" * 56   # looks sealed, and opens with no key
 HB = {"test": "Hemoglobin", "value": "11.4", "unit": "g/dL", "low": "11.7", "high": "15.5"}
 
 
@@ -204,12 +205,81 @@ class Slips(unittest.TestCase):
         self.assertEqual({p[0] for p in said}, {1})
         return [p[1:] for p in said]
 
-    def test_a_comma_is_asked_to_be_a_point(self):
-        for v, said in (("11,4", "Write it with a point, not a comma: 11.4."), ("<0,5", "Write it with a point, not a comma: 0.5."), (",5", "Write it with a point, not a comma: 0.5."),
-                        ("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "Write it without the comma: 1250, or 1.250 with a point."),
-                        ("1,234.5", "Write it without the comma: 1234.5."), ("0,500", "Write it with a point, not a comma: 0.500.")):
+    def test_a_comma_that_can_be_two_things_is_asked_about(self):
+        for v, said in (("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "Write it without the comma: 1250, or 1.250 with a point."),
+                        ("1,234.5", "Write it without the comma: 1234.5."), ("0,500", "Write it with a point, not a comma: 0.500."), ("1,234,567", "Write it without the comma: 1234567."),
+                        ("1,25,5", phone_type.NOT_A_NUMBER), ("1.2,5", phone_type.NOT_A_NUMBER), ("2,5-3.5", "Write it with a point, not a comma: 2.5."),
+                        ("2,5-1,250", "Write it with a point, not a comma: 2.5."), ("11\u066c4", "Write it with a point, not a comma: 11.4.")):
             self.assertEqual(self.value(value=v), [("value", said)], v)
-        self.assertEqual(self.value(low="11,7"), [("low", "Write it with a point, not a comma: 11.7.")])
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [said], v)   # (whatever the row)
+        for end in ("low", "high"):
+            self.assertEqual(self.value(**{end: "11, 7"}), [(end, "Write it with a point, not a comma: 11.7.")])
+            self.assertEqual(self.value(**{end: "1,250"}), [(end, "Write it without the comma: 1250, or 1.250 with a point.")])
+
+    def test_the_hint_names_the_whole_number(self):
+        """A space or an apostrophe between its thousands, as papers with a decimal comma have them: never a part of it alone, for the value or a limit."""
+        for v, said in (("1 250,5", "1250.5"), ("1\u00a0250,5", "1250.5"), ("1\u202f250,5", "1250.5"), ("1'250,5", "1250.5"), ("1’250,5", "1250.5"), ("12 500,25", "12500.25"), ("250 000,5", "250000.5"),
+                        ("1 250 000,5", "1250000.5"), ("-1 250,5", "-1250.5"), ("2-1 250,5", "1250.5"), ("<1 250,5", "1250.5"), ("1 250,5 g/dL", "1250.5"), ("1 25,5", None), ("5 1 250,5", None), ("1.2 250,5", None),
+                        ("1 250,500", None), ("0 250,5", None), ("1,250 300", None), ("1,250'300", None), ("6,11 16", None)):
+            said = f"Write it as {said}." if said else phone_type.NOT_A_NUMBER
+            for f in ("value", "low", "high"):
+                self.assertEqual(self.value(**{f: v}), [(f, said)], (f, v))
+        self.assertEqual(self.value(value="0,500 10^9/L"), [("value", "Write it with a point, not a comma: 0.500.")])
+
+    def test_a_dash_after_something_isnt_a_minus(self):
+        for v, said in (("2-3,500", "Write it without the comma: 3500, or 3.500 with a point."), ("2 -3,500", "Write it without the comma: 3500, or 3.500 with a point."),
+                        ("neg-6,11", "Is this a list, or one number? Write 6.11 for a number."), ("-3,500", "Write it without the comma: -3500, or -3.500 with a point.")):
+            self.assertEqual(self.value(value=v), [("value", said)], v)
+
+    def test_another_mark_between_figures_is_no_word(self):
+        for v in ("11\u060c4", "11;4", "11\u061b4", "11；4", "<11;4 g/dL"):
+            self.assertEqual(self.value(value=v), [("value", phone_type.NOT_A_NUMBER)], v)
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [phone_type.NOT_A_NUMBER], v)
+
+    def test_a_flag_or_a_span_after_what_may_be_a_list(self):
+        """Asked about where nothing in the row or its lab says it's a number; else it's one."""
+        for v, one, two in (("16,18 abnormal", "16.18", "16 and 18"), ("16,18 critical", "16.18", "16 and 18"), ("16,18 A", "16.18", "16 and 18"), ("6,11-16", "6.11", "6 and 11"), ("6,11 to 16", "6.11", "6 and 11")):
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]], [f"Is this a list, or one number? Write {one} for a number, or {two} for a list."], v)
+            for wrote in (one, two):   # (what it says to write is taken)
+                self.assertEqual(ask(self.pid, [{"test": "HPV types", "value": v.replace(one.replace(".", ","), wrote)}])["problems"], [], (v, wrote))
+            for more in ({"unit": "g/dL"}, {"high": "20"}, {"test": "Hemoglobin"}):   # (its unit, its range, its lab's numbers)
+                self.assertEqual(ask(self.pid, [{"test": "HPV types", "value": v, **more}])["problems"], [], (v, more))
+        for v in ("0,5 abnormal", "<6,11 abnormal", "0,5-1,5", "11,4 g/dL H", "2,5-3,5 %", "6,11"):
+            self.assertEqual(ask(self.pid, [{"test": "HPV types", "value": v}])["problems"], [], v)
+
+    def test_a_list_is_never_made_a_number(self):
+        """"6,11 detected" is types 6 and 11 on a paper: asked about, with the list's form only where a list is taken."""
+        for v, one, two in (("6,11 detected", "6.11", "6 and 11"), ("6,11 seen", "6.11", "6 and 11"), ("16,18 positive", "16.18", "16 and 18"), ("16,18 negative", "16.18", "16 and 18"),
+                            ("6,11 reactive", "6.11", "6 and 11"), ("6, 11 detected", "6.11", "6 and 11"), ("6,11 and 16", "6.11", "6 and 11"), ("HPV 6,11", "6.11", "6 and 11")):
+            why = f"Is this a list, or one number? Write {one} for a number"
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]], [f"{why}, or {two} for a list."], v)
+            self.assertEqual(self.value(value=v), [("value", f"{why}.")], v)
+            as_list = v.replace(one.replace(".", ", "), two).replace(one.replace(".", ","), two)
+            self.assertEqual(ask(self.pid, [{"test": "HPV types", "value": as_list}])["said"][1].split("”")[0], f"HPV types “{as_list}")   # (what it says to write is taken)
+        for v in ("<0,5 detected", "0,5 detected", "-1,5 seen"):   # (never a list)
+            self.assertIn("Write it with a point, not a comma: ", self.value(value=v)[0][1])
+
+    def test_a_comma_for_the_decimals_is_a_point(self):
+        """Said, marked and kept as if it had been typed with a point; no comma reaches the records."""
+        for v, point in (("11,4", "11.4"), ("<0,5", "<0.5"), (",5", "0.5"), ("-,5", "-0.5"), ("11,75", "11.75"), ("1,2345", "1.2345"), ("1234,5", "1234.5"), ("１１，４", "11.4"), ("11,4 H", "11.4 H"),
+                         ("11,4 g/dL", "11.4 g/dL"), ("2,5-3", "2.5-3"), ("2-3,5", "2-3.5"), ("6,11", "6.11"), ("11,4 g/dL H", "11.4 g/dL H"), ("none to 2,5", "none to 2.5")):
+            pid = profile("Comma")
+            got, want = (ask(pid, [HB | r]) for r in ({"value": v, "low": "11,7", "high": "15，5"}, {"value": point}))
+            self.assertEqual([got["problems"], got], [[], want], v)
+            save(pid, [HB | {"value": v, "low": "11,7", "high": "15,5"}], mark=want["mark"])
+            d = records.assemble(made.DB, pid)
+            kept = [x for s in d["labs"] for p in [*s["pts"], *s["txt"]] for x in p] + [r for x in d["details"].values() for r in x.get("rows") or []]
+            self.assertNotRegex(json.dumps(kept, ensure_ascii=False, separators=(", ", ": ")), r"\d,\d")
+            self.assertIn(point if "-" in point[1:] else point.replace(" g/dL", ""), [str(x) for x in kept if isinstance(x, (str, float))])
+            for again in (v, point):   # (here already, typed either way)
+                self.assertIsNotNone(ask(pid, [HB | {"value": again}])["already"], v)
+        self.assertEqual(self.value(value="12,3"), [("test", "This is the same as result 1.")])
+        self.assertEqual(self.value(low="15,5", high="11,7"), [("low", phone_type.TURNED)])
+        for r in ({"value": "55,5", "unit": "mL/min/1.73 m2"}, {"value": "55,5 mL/min/1.73 m2"}):
+            self.assertTrue(ask(self.pid, [{"test": "eGFR", **r}])["said"][1].startswith("eGFR 55.5 mL/min/1.73 m"), r)
+        self.assertEqual(ask(self.pid, [{"test": "Reticulocytes", "value": "2,5-3,5 %"}])["said"][1].split(",")[0], "Reticulocytes “2.5-3.5 %”")
+        self.assertEqual(self.value(value="2,5-3,5 %"), [("value", phone_type.OWN_FIELD)])   # (as with points, beside a unit's field that's filled in)
+        self.assertIn("“Positive, weak”", ask(self.pid, [{"test": "Culture", "value": "Positive, weak"}])["said"][1])
 
     def test_a_number_written_wrong_is_never_kept_as_words(self):
         for v in ("11..4", "11.4.2", "11 4", "1O.2", "11·4", "1e999", "11."):
@@ -254,7 +324,7 @@ class Slips(unittest.TestCase):
         for v, why in (("114 g/L approx", phone_type.OWN_FIELD), ("2-5 mg/dL", phone_type.OWN_FIELD), ("2-5%", phone_type.OWN_FIELD), ("11.4e", phone_type.NOT_A_NUMBER), ("5seen", phone_type.NOT_A_NUMBER),
                        ("2-S", phone_type.NOT_A_NUMBER), ("1:8O", phone_type.NOT_A_NUMBER), ("11:4", phone_type.NOT_A_NUMBER), ("--5 seen", phone_type.NOT_A_NUMBER), ("2--5", phone_type.NOT_A_NUMBER),
                        ("5+", phone_type.NOT_A_NUMBER), ("about 11.4", phone_type.ALONE), ("5 seen 3", phone_type.NOT_A_NUMBER), ("5.1.2 seen", phone_type.NOT_A_NUMBER),
-                       ("2,5-3", "Write it with a point, not a comma: 2.5."), ("5-2", phone_type.SPAN_TURNED), ("5 to 2 seen", phone_type.SPAN_TURNED),
+                       ("5-2", phone_type.SPAN_TURNED), ("5 to 2 seen", phone_type.SPAN_TURNED),
                        ("2-5-7", phone_type.SPAN_LONG), ("2 to 5 to 7", phone_type.SPAN_LONG), ("1:80:2", phone_type.SPAN_LONG)):
             self.assertEqual(self.value(value=v), [("value", why)], v)
             if why in (phone_type.SPAN_TURNED, phone_type.SPAN_LONG):   # (whatever the row)
@@ -295,7 +365,6 @@ class Slips(unittest.TestCase):
             self.assertEqual(line(value=v), "Hemoglobin 11.4 g/dL, below 11.7–15.5", v)
         self.assertEqual(line(low="１１.７", high="١٥٫٥"), "Hemoglobin 11.4 g/dL, below 11.7–15.5")
         self.assertTrue(line(value="−11.4").startswith("Hemoglobin -11.4 g/dL, below"))
-        self.assertEqual(self.value(value="１１，４"), [("value", "Write it with a point, not a comma: 11.4.")])
 
     def test_the_unit_is_said_once(self):
         pid = profile("Once said")
@@ -783,16 +852,16 @@ class OwnMedication(unittest.TestCase):
         r = inside("POST", at, {"name": "Vitamin D", "strength": "1000 IU", "start": "2026-11-01"})
         self.assertEqual(r.status_code, 201, r.body)
         eid = r.json()["id"]
-        self.assertEqual(r.json(), {"id": eid}, "none of the records")
+        page = r.json()["page"]
+        self.assertEqual(r.json(), {"id": eid, "page": page}, "none of the records")
         now = lambda: [x["name"] for x in inside("GET", f"/api/profiles/{pid}/phone/medications").json()["now"]]   # noqa: E731
         self.assertEqual(now(), ["Vitamin D"])
         entry = next(x for x in json.loads(records.page(made.DB, pid)[0])["medications"] if x["name"] == "Vitamin D")["own"]
         r = inside("PUT", f"{at}/{eid}", {"name": "Vitamin D3", "strength": "1000 IU", "start": "2026-11-01", "was": entry.get("rev")})
         self.assertEqual((r.status_code, now()), (200, ["Vitamin D3"]), r.body)
-        self.assertEqual(r.json(), {"id": eid})
+        self.assertEqual(r.json(), {"id": eid, "page": page})
         r = inside("DELETE", f"{at}/{eid}")
-        self.assertEqual((r.status_code, now(), set(r.json())), (200, [], {"removed", "key", "links"}))
-
+        self.assertEqual((r.status_code, now(), r.json()), (200, [], {}))
 
     def test_what_the_phone_lets_in(self):
         """Cleaned as what's typed elsewhere is, a start that can't be one refused, and nothing sent said back."""
@@ -813,17 +882,245 @@ class OwnMedication(unittest.TestCase):
                     self.assertEqual(r.json()["detail"], why)
         for body in ("Secret", ["Secret"], None):
             r = inside("POST", at, body)
-            self.assertEqual((r.status_code, r.json()), (400, {"detail": phone_type.UNREAD}))
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": phone_type.UNREAD, "field": None}))
         self.assertEqual(len(kept()), 1)
-        # taken away and put back as it was, by what its Remove said
-        gone = inside("DELETE", f"{at}/{eid}").json()
-        r = inside("POST", at, {**{k: v for k, v in gone["removed"].items() if isinstance(v, str)}, "key": gone["key"], "links": gone["links"]})
+        # taken away and put back as it was
+        was = medications.get(made.DB, pid, eid)
+        self.assertEqual(inside("DELETE", f"{at}/{eid}").status_code, 200)
+        r = inside("POST", at, {**{k: v for k, v in was.items() if isinstance(v, str)}, "links": []})
         self.assertEqual((r.status_code, kept()), (201, [{"name": "Vitamin D", "note": "One\nTwo", "start": "2026-11-01"}]), r.body)
         r = inside("POST", at, {**good, "key": "own:0123456789abcdef", "stop": "2026-11-02", "again": [{"from": "2026-11-03", "to": "2026-11-04", "reason": "Ra\x00sh"}]})
         self.assertEqual((r.status_code, [x["again"] for x in medications.listing(made.DB, pid) if x.get("again")]), (201, [[{"from": "2026-11-03", "to": "2026-11-04", "reason": "Rash"}]]), r.body)
         self.assertEqual(inside("POST", "/api/profiles/999/medications/own", good).status_code, 404)
         self.assertEqual(inside("PUT", "/api/profiles/999/medications/own/1", good).status_code, 404)
         self.assertEqual(inside("POST", at, {**good, "name": "Next month", "start": "2026-12-20"}).status_code, 201)
+
+    # what its page says, and what goes with it
+
+    NONE = {k: "" for k in ("name", "strength", "dose", "route", "prescriber", "note", "reason", "start", "stop")}
+
+    def one(self, pid, **more):
+        """(its path, its page's) of a medication added."""
+        r = inside("POST", f"/api/profiles/{pid}/medications/own", {"name": "Fictinol", "start": "2026-11-01", **more})
+        self.assertEqual(r.status_code, 201, r.body)
+        return f"/api/profiles/{pid}/medications/own/{r.json()['id']}", f"/api/profiles/{pid}/phone/medications/{r.json()['page']}"
+
+    def own(self, page):
+        r = inside("GET", page)
+        self.assertEqual(r.status_code, 200, r.body)
+        return r.json()["own"]
+
+    def line(self, page, **more):
+        r = inside("POST", f"{page}/schedule", {"times": [{"at": "20:00", "amount": 1, "unit": "tablets"}], "days": list(med_reminders.DAYS), "from": TODAY, "on": True, **more})
+        self.assertEqual(r.status_code, 201, r.body)
+        return r.json()["lines"][-1]["id"]
+
+    def left(self, pid):
+        return {t: made.DB.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for t in ("med_entries", "med_reminders", "med_supply", "med_doses", "journal")}
+
+    def rings(self, pid):
+        return sum(x["profile"] == pid for x in inside("GET", "/api/phone/reminders").json()["reminders"])
+
+    def refused(self, at, page, why):
+        """It can't be removed, in the same words by its page and by its Remove, which writes nothing."""
+        pid, own = int(at.split("/")[3]), self.own(page)
+        self.assertEqual(own["remove"], {"asks": None, "refused": why})
+        was = self.left(pid)
+        r = inside("DELETE", at)
+        self.assertEqual((r.status_code, r.json(), self.left(pid)), (409, {"detail": why, "field": None}, was))
+
+    def test_what_its_page_says(self):
+        pid = profile("Its page")
+        at, page = self.one(pid, strength="5 mg", note="One\nTwo")
+        own = self.own(page)
+        self.assertEqual({k: own[k] for k in ("id", "fields", "remove")}, {"id": int(at.rsplit("/", 1)[1]), "fields": {**self.NONE, "name": "Fictinol", "strength": "5 mg", "note": "One\nTwo", "start": "2026-11-01"},
+                                                                          "remove": {"asks": "It goes from your medications.", "refused": None}})
+        self.assertEqual(set(own), {"id", "fields", "was", "remove"})
+
+    def test_a_refusal_names_its_field(self):
+        pid = profile("Its fields")
+        at, page = self.one(pid)
+        good = {"name": "Fictinol", "start": "2026-11-01", "was": self.own(page)["was"]}
+        for sent, field in (({"name": " "}, "name"), ({"name": "x" * 201}, "name"), ({"strength": "x" * 101}, "strength"), ({"dose": "x" * 501}, "dose"), ({"route": "x" * 101}, "route"),
+                            ({"prescriber": "x" * 201}, "prescriber"), ({"note": "x" * 2001}, "note"), ({"reason": "x" * 501}, "reason"), ({"start": ""}, "start"), ({"start": "2026-02-30"}, "start"),
+                            ({"start": "2062-11-01"}, "start"), ({"start": "1826-11-01"}, "start"), ({"stop": "soon"}, "stop"), ({"stop": "2026-10-01"}, "stop"), ({"name": 5}, None)):
+            for method, path in (("POST", at.rsplit("/", 1)[0]), ("PUT", at)):
+                r = inside(method, path, {**good, **sent})
+                self.assertEqual((r.status_code, r.json()["field"], set(r.json())), (400, field, {"detail", "field"}), (method, sent, r.body))
+        self.assertEqual(self.left(pid)["med_entries"], 1)
+
+    def test_changed_since_or_sent_again(self):
+        pid = profile("Twice")
+        at, page = self.one(pid)
+        self.line(page)
+        was = self.own(page)["was"]
+        sent = {**self.NONE, "name": "Fictinol XR", "start": "2026-11-02", "was": was}
+        for _ in range(2):   # (the answer was lost: the same is sent again, with the same key)
+            r = inside("PUT", at, sent, {"X-Sanguity-Once": "a"})
+            self.assertEqual((r.status_code, r.json()["page"]), (200, page.rsplit("/", 1)[1]), r.body)
+        r = inside("PUT", at, {**sent, "name": "Other"})
+        self.assertEqual((r.status_code, "detail" in r.json(), self.own(page)["fields"]["name"]), (409, True, "Fictinol XR"))
+        self.assertEqual(inside("PUT", at, {k: v for k, v in sent.items() if k != "was"} | {"name": "Other"}).status_code, 409)
+        self.assertEqual(len(inside("GET", f"{page}/schedule").json()["lines"]), 1, "its schedule stays")
+
+    def test_a_status_and_an_old_start_it_has_stay(self):
+        """What a file or a server gave it and the form can't: kept by a change of something else."""
+        pid = profile("Status")
+        at, page = self.one(pid)
+        eid = int(at.rsplit("/", 1)[1])
+        with dbm.transaction(made.DB):
+            medications.change_own(made.DB, pid, {"id": made.UID, "username": "me"}, eid, {"name": "Fictinol", "start": "1890-01-01", "stop": "2026-11-05", "status": "completed"})
+        own = self.own(page)
+        self.assertEqual(inside("PUT", at, {**own["fields"], "note": "Hello", "was": own["was"]}).status_code, 200)
+        self.assertEqual([medications.get(made.DB, pid, eid).get(k) for k in ("status", "note", "start")], ["completed", "Hello", "1890-01-01"])
+        own = self.own(page)
+        self.assertEqual(inside("PUT", at, {**own["fields"], "stop": "", "was": own["was"]}).status_code, 200)
+        self.assertFalse(medications.get(made.DB, pid, eid).get("status"), "said of a stop it hasn't now")
+        self.assertTrue(inside("GET", page).json()["current"])
+
+    def test_its_schedule_goes_with_it(self):
+        pid = profile("Schedule")
+        (at, page), (_, other) = self.one(pid), self.one(pid, name="Otheramide")
+        self.line(other)
+        n = self.rings(pid)
+        paused = self.line(page)
+        self.assertEqual(inside("PATCH", f"{page}/schedule/{paused}", {"paused": True}).status_code, 200)
+        self.assertEqual(self.own(page)["remove"]["asks"], "It goes from your medications. Its schedule goes too.", "a paused one doesn't remind")
+        self.line(page, times=[{"at": "21:00", "amount": 1, "unit": "tablets"}])
+        with dbm.transaction(made.DB):
+            med_supply.put(made.DB, pid, {"id": made.UID, "username": "me"}, {"med": medications.get(made.DB, pid, int(at.rsplit("/", 1)[1]))["key"], "usual_days": 30})
+        self.assertEqual(self.own(page)["remove"], {"asks": "It goes from your medications. Its schedule and supply settings go too, and its reminders stop.", "refused": None})
+        self.assertGreater(self.rings(pid), n)
+        r = inside("DELETE", at, headers={"X-Sanguity-Once": "b"})
+        self.assertEqual((r.status_code, r.json()), (200, {}))
+        self.assertEqual((self.left(pid), self.rings(pid)), ({"med_entries": 1, "med_reminders": 1, "med_supply": 0, "med_doses": 0, "journal": 0}, n))
+        r = inside("DELETE", at, headers={"X-Sanguity-Once": "b"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, phone_own.GONE))
+        self.assertEqual(inside("GET", page).status_code, 404)
+
+    def test_what_hangs_on_it_keeps_it(self):
+        pid = profile("Hangs")
+        at, page = self.one(pid)
+        end = " To end it, choose Change and give the day it stopped."
+        dose = inside("GET", page).json()["log"]["dose"]
+        r = inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": dose["id"], "state": "taken", "seen": dose["seen"]})
+        self.assertEqual(r.status_code, 201, r.body)
+        self.refused(at, page, phone_own.DOSED + end)
+        own = self.own(page)
+        self.assertEqual(inside("PUT", at, {**own["fields"], "stop": TODAY, "was": own["was"]}).status_code, 200)
+        self.refused(at, page, phone_own.DOSED)
+        # a side effect, linked by its name: not where another has that name too
+        at, page = self.one(pid, name="Otheramide")
+        with dbm.transaction(made.DB):
+            made.DB.execute("INSERT INTO journal(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'me', 1)", (pid, records._enc({"kind": "side_effect", "t": "2026-11-05T10:00", "title": "Rash", "med": "Otheramide"}), made.UID))
+            records._bump(made.DB, pid)
+        self.refused(at, page, phone_own.IN_JOURNAL + end)
+        self.one(pid, name="Otheramide")
+        self.assertEqual(inside("DELETE", at).status_code, 200)
+
+    def test_a_new_name_leaves_anothers_side_effect(self):
+        """The journal's entries are linked by name: they go along to a new one, but not where another medication has the old one."""
+        pid = profile("Names")
+        meds = [self.one(pid), self.one(pid)]
+        with dbm.transaction(made.DB):
+            made.DB.execute("INSERT INTO journal(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'me', 1)", (pid, records._enc({"kind": "side_effect", "t": "2026-11-05T10:00", "title": "Rash", "med": "Fictinol"}), made.UID))
+            records._bump(made.DB, pid)
+        linked = lambda: [records._dec(b)["med"] for b, in made.DB.execute("SELECT body FROM journal WHERE profile_id=?", (pid,))]   # noqa: E731
+        for (at, page), name, want in zip(meds, ("Otheramide", "Fictizole"), ("Fictinol", "Fictizole")):
+            own = self.own(page)
+            r = inside("PUT", at, {**own["fields"], "name": name, "was": own["was"]})
+            self.assertEqual((r.status_code, self.own(page)["fields"]["name"], linked()), (200, name, [want]), r.body)
+
+    def test_one_that_has_ended_isnt_said_to_be_ended_by_change(self):
+        """Ended by its status alone, or started again since, when its stop can't end it: the refusal of that says what can be done."""
+        pid, me = profile("Ended"), {"id": made.UID, "username": "me"}
+        again = [{"from": "2026-11-10", "to": None, "reason": ""}]
+        for n, (more, said) in enumerate((({}, True), ({"status": "Stopped"}, False), ({"stop": "2026-11-05"}, False), ({"stop": "2026-11-05", "again": again}, False))):
+            at, page = self.one(pid, name=f"Fictinol {n}")
+            eid = int(at.rsplit("/", 1)[1])
+            key = medications.get(made.DB, pid, eid)["key"]
+            with dbm.transaction(made.DB):
+                medications._save(made.DB, pid, me, {"key": key, "own": True, "name": f"Fictinol {n}", "start": "2026-11-01", **more}, eid)
+                made.DB.execute("INSERT INTO med_doses(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'me', 1)", (pid, records._enc({"med": key, "name": "Fictinol", "t": "2026-11-02T08:00", "status": "taken"}), made.UID))
+                records._bump(made.DB, pid)
+            self.refused(at, page, phone_own.DOSED + (" To end it, choose Change and give the day it stopped." if said else ""))
+        own = self.own(page)
+        r = inside("PUT", at, {**own["fields"], "stop": TODAY, "was": own["was"]})
+        self.assertEqual((r.status_code, r.json()["field"]), (400, "stop"))
+        self.assertTrue(r.json()["detail"].endswith(phone_own.PAUSE), r.body)
+
+    def test_what_cant_be_read(self):
+        """A damaged entry is refused in words; a damaged dose, line or journal entry of who knows what keeps nothing from being removed."""
+        pid = profile("Damaged")
+        at, _ = self.one(pid)
+        with dbm.transaction(made.DB):
+            for t in ("med_doses", "med_reminders", "journal"):
+                made.DB.execute(f"INSERT INTO {t}(profile_id, body, created_name, created) VALUES(?, 'damaged', 'me', 1)", (pid,))
+        self.assertEqual(inside("DELETE", at).status_code, 200)
+        at, _ = self.one(pid)
+        with dbm.transaction(made.DB):
+            made.DB.execute("UPDATE med_entries SET body='damaged' WHERE id=?", (int(at.rsplit("/", 1)[1]),))
+        for method in ("PUT", "DELETE"):
+            r = inside(method, at, {"name": "Fictinol", "start": "2026-11-01", "was": ""} if method == "PUT" else None)
+            self.assertEqual((r.status_code, r.json()), (409, {"detail": phone_own.DAMAGED, "field": None}))
+        self.assertEqual(self.left(pid)["med_entries"], 1)
+
+    def test_a_dose_the_index_lacks(self):
+        """A wrong index never hides a logged dose: the medication stays, by its page and by its Remove."""
+        pid = profile("Index")
+        at, page = self.one(pid)
+        dose = inside("GET", page).json()["log"]["dose"]
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": dose["id"], "state": "taken", "seen": dose["seen"]}).status_code, 201)
+        whole = made.DB.execute("SELECT sql FROM sqlite_master WHERE name='med_doses_profile'").fetchone()[0]
+
+        def says(sql):
+            made.DB.execute("PRAGMA writable_schema=ON")
+            made.DB.execute("UPDATE sqlite_master SET sql=? WHERE name='med_doses_profile'", (sql,))
+            made.DB.execute("PRAGMA writable_schema=RESET")
+        says(whole + " WHERE profile_id < 0")   # made again as one of no row, then said to be of them all
+        made.DB.execute("REINDEX med_doses_profile")
+        says(whole)
+        try:
+            self.assertIsNone(made.DB.execute("SELECT 1 FROM med_doses INDEXED BY med_doses_profile WHERE profile_id=?", (pid,)).fetchone())
+            own = self.own(page)
+            self.assertEqual(own["remove"], {"asks": None, "refused": phone_own.DOSED + phone_own.END_IT})
+            r = inside("DELETE", at)
+            self.assertEqual((r.status_code, r.json()["detail"], self.left(pid)["med_entries"]), (409, phone_own.DOSED + phone_own.END_IT, 1))
+        finally:
+            made.DB.execute("REINDEX med_doses_profile")
+
+    def test_beside_a_damaged_record(self):
+        """What can't be told of its journal entries for another's damage: nothing is changed, and that's what is said."""
+        pid = profile("Beside")
+        (at, page), (other, _) = self.one(pid), self.one(pid, name="Otheramide")
+        with dbm.transaction(made.DB):
+            made.DB.execute("INSERT INTO journal(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'me', 1)", (pid, records._enc({"kind": "side_effect", "t": "2026-11-05T10:00", "title": "Rash", "med": "Fictinol"}), made.UID))
+            records._bump(made.DB, pid)
+        own = self.own(page)
+        with dbm.transaction(made.DB):
+            made.DB.execute("UPDATE med_entries SET body=? WHERE id=?", (SCRAP, int(other.rsplit("/", 1)[1]),))
+            records._bump(made.DB, pid)
+        was = made.DB.execute("SELECT * FROM med_entries WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
+        for name, said in (("Beside", "Some of Beside's records can't be read, so nothing was changed. Save what can be read, or bring back a backup."),
+                           (None, "Some of the records on this phone can't be read, so nothing was changed. Save what can be read, or bring back a backup.")):
+            if name is None:
+                made.DB.execute("UPDATE profiles SET name='' WHERE id=?", (pid,))
+            for method, sent in (("PUT", {**own["fields"], "name": "Fictizole", "was": own["was"]}), ("DELETE", None)):
+                r = inside(method, at, sent)
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": said, "damaged": True}), method)
+        self.assertEqual([tuple(r) for r in made.DB.execute("SELECT * FROM med_entries WHERE profile_id=? ORDER BY id", (pid,))], [tuple(r) for r in was])
+
+    def test_only_ones_own(self):
+        """Not a change to the records' own, one that's gone, or another profile's."""
+        pid, other = profile("Mine"), profile("Another")
+        at, _ = self.one(other)
+        eid = at.rsplit("/", 1)[1]
+        with dbm.transaction(made.DB):
+            change = medications._save(made.DB, pid, {"id": made.UID, "username": "me"}, {"key": "fictipril", "hidden": True})
+        for path in (f"/api/profiles/{pid}/medications/own/{eid}", f"/api/profiles/{pid}/medications/own/{change}", f"/api/profiles/999/medications/own/{eid}"):
+            for method in ("PUT", "DELETE"):
+                self.assertEqual(inside(method, path, {"name": "Fictinol", "start": "2026-11-01"} if method == "PUT" else None).status_code, 404, (method, path))
+        self.assertEqual((self.left(pid)["med_entries"], self.left(other)["med_entries"]), (1, 1))
 
 
 if __name__ == "__main__":

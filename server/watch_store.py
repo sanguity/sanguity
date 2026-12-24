@@ -248,9 +248,11 @@ def _save_waves(pid, waves):
 
 
 def _prune_waves(pid, merged):
-    """Remove the samples of recordings no import lists any more (an import undone)."""
+    """Remove the samples of recordings no import lists any more (an import undone). Not on a phone whose database may lack an
+    import (phone.may_clear)."""
+    from . import phone
     d = waves_dir(pid)
-    if not os.path.isdir(d):
+    if not os.path.isdir(d) or not phone.may_clear():
         return
     keep = {ecg.file_name(e.get("key")) for e in (merged or {}).get("ecg") or [] if isinstance(e, dict)}
     for n in os.listdir(d):

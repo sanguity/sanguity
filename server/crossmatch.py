@@ -799,7 +799,8 @@ def remove(db, pid, rid):
         return None
     db.execute("DELETE FROM same_results WHERE id=?", (rid,))
     _bump(db, pid)
-    return {"same": bool(r["same"]), "sides": (_dec(r["value"]) or {}).get("sides") or []}
+    sides = (_dec(r["value"]) or {}).get("sides")
+    return {"same": bool(r["same"]), "sides": [x for x in sides if isinstance(x, dict)] if isinstance(sides, list) else []}
 
 
 def _bump(db, pid):

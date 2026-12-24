@@ -28,7 +28,7 @@ still stand can't be told then, so the answer has its number in "unsure", and th
 import hashlib, hmac, logging, sqlite3
 from datetime import date, datetime, timedelta, timezone
 
-from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_meds, records
+from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_damage, phone_meds, records
 
 MOST = 64
 DAYS_MOST = 400   # so a weekly line has its year
@@ -56,15 +56,11 @@ def _moment(day, hm, zone=None):
 
 
 def _check(r):
-    """Raises ValueError for a line no form here would have saved, as damaged data may hold: unsaid, it would give no times, or
-    stop the medication's other lines."""
-    days = [r["from"], *([r["until"]] if r["until"] else [])]
-    if not (isinstance(r["med"], str) and isinstance(r["times"], list) and (r["times"] or r["asneeded"])
-            and all(isinstance(t, str) and med_reminders._TIME.fullmatch(t) for t in r["times"])
-            and isinstance(r["days"], list) and all(d in med_reminders.DAYS for d in r["days"])
-            and all(isinstance(d, str) and med_reminders._DAY.fullmatch(d) and date.fromisoformat(d) for d in days)
-            and all(a is None or isinstance(a, dict) and isinstance(a.get("amount"), (int, float, type(None))) for a in r["amounts"])):
-        raise ValueError("not a schedule line")
+    """Raises ValueError for a line no form here would have saved (med_reminders.fit), or whose days there aren't: unsaid, it
+    would give no times, or stop the medication's other lines."""
+    med_reminders.fit(r)
+    for d in (r["from"], *([r["until"]] if r["until"] else [])):
+        date.fromisoformat(d)
 
 
 class _Failed:
@@ -111,16 +107,33 @@ class _Line:
                    for n in range(s.toordinal(), min(s.toordinal() + 7, date.max.toordinal())))
 
 
-def _lines(db, pid, uid, failed):
-    """The profile's lines that remind, each read on its own."""
+def lines_unread(db, pid):
+    """The ids of the profile's schedule lines that can't be read, or that no reminders can be worked out of (phone_try.py)."""
+    out = set()
+    for rid, in db.execute("SELECT id FROM med_reminders WHERE profile_id=?", (pid,)).fetchall():
+        try:
+            r, = med_reminders.listing(db, pid, [rid], strict=True)
+            _check(r)
+        except (sqlite3.DatabaseError, OSError, MemoryError):
+            raise
+        except Exception:   # weakened: whatever is wrong with the line, it's one of these; _lines says and logs it
+            out.add(rid)
+    return out
+
+
+def _lines(db, pid, uid, failed, but=()):
+    """The profile's lines that remind, each read on its own. but: the ids of those to leave out."""
     sound, unread = [], False
     kept = db.execute("SELECT id, remind AND NOT paused AS reminds FROM med_reminders WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not any(k["reminds"] for k in kept):
         return []
     for k in kept:
+        if k["id"] in but:
+            unread = True
+            continue
         r = None
         try:
-            r, = med_reminders.listing(db, pid, [k["id"]])
+            r, = med_reminders.listing(db, pid, [k["id"]], strict=True)
             _check(r)
             sound.append(r)
         except Exception as e:   # weakened: whatever is wrong with one line costs that line, and is said; _Failed raises the database's own trouble
@@ -130,7 +143,7 @@ def _lines(db, pid, uid, failed):
     lines = [r for r in sound if notify.reminds(r)]
     if not lines:   # its records aren't put together for none
         return []
-    b = phone_meds._Book(db, pid, uid, records.served_with(db, pid, sound) if unread else None)   # (no records are served with a line that can't be decrypted)
+    b = phone_meds._Book(db, pid, uid, records.served_with(db, pid, sound) if unread else None)
     b.lines = sound
     meds, listed = {m["key"]: m for m in b.meds}, {m.get("key"): m for m in b.data.get("medications") or []}
     return [_Line(pid, b, r, meds[r["med"]], listed[r["med"]]) for r in lines if r["med"] in meds]
@@ -167,12 +180,13 @@ def _doses(db, uid, pids, now, failed):
     return out, any([more for _, more in each(lambda x: x.goes_on(day))]), come
 
 
-def sound(db, pid, uid):
-    """Works out the profile's reminders for today: raises what they can't be worked out for (phone_try.py)."""
+def sound(db, pid, uid, but=()):
+    """Works out the profile's reminders for today, those of the lines but left out: raises what they can't be worked out for
+    (phone_try.py)."""
     def failed(what, pid, e):
         raise e
     day = clock.today()
-    for x in _lines(db, pid, uid, failed):
+    for x in _lines(db, pid, uid, failed, but):
         x.due(day)
         x.goes_on(day)
 
@@ -203,8 +217,7 @@ def coming(db, uid):
     what it's for and its moment, the same each time and nothing to read. profile: the number of the
     profile whose dose it is, so that a tap opens that one's Today; None for a backup's."""
     now, secret, failed = clock.time(), calendar._uid_secret(db), _Failed()
-    names = {p["id"]: p["name"] for p in db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
-                                                       WHERE m.user_id=? ORDER BY p.id""", (uid,))}
+    names = {pid: name for pid, name, _ in phone_damage.people(db)[0]}
 
     def tag(what, at):
         return hmac.new(secret, f"phone reminder:{what}:{at}".encode(), hashlib.sha256).hexdigest()[:16]

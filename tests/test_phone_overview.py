@@ -26,7 +26,7 @@ os.environ.update(ENV)
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_overview, records, series, settings, units   # noqa: E402
+from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_meds, phone_more, phone_overview, records, series, settings, units   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
@@ -1116,6 +1116,43 @@ class Beside(Same):
             # (the page's "the records give each an end" isn't true of one known from a pharmacy fill)
             self.assertEqual(ask(pid)["doses"]["none_said"], page.replace("current: the records give each an end.", "current."))
 
+    def schedule(self, pid, body, name="Lisinopril"):
+        """A line at 08:00 of the medication, kept as it is or, with body, as that: one that can't be read."""
+        with dbm.transaction(made.DB):
+            rid = med_reminders.add(made.DB, pid, phone.session(made.DB), {"med": medications.med_key(name), "text": name, "from": "2026-01-01", "times": ["08:00"]})
+            if body:
+                made.DB.execute("UPDATE med_reminders SET body=? WHERE id=?", (body, rid))
+            records._bump(made.DB, pid)
+        return rid
+
+    def test_a_schedule_line_that_cant_be_read_is_said(self):
+        """In Medications' words and shape, beside the doses there are; and never that there are none."""
+        seen_as()
+        key = phone_meds.ref(medications.med_key("Lisinopril"))
+        spoiled = crypto.enc(json.dumps({"med": medications.med_key("Lisinopril"), "times": 5}))
+        pid = profile("One of two")
+        self.own(pid, "Lisinopril", "2026-01-10", None)
+        self.schedule(pid, None)
+        self.assertIsNone(ask(pid)["doses"]["damaged"], "the control")
+        bad = [self.schedule(pid, b) for b in (spoiled, "enc:made up")]
+        got = ask(pid)
+        self.assertEqual(got["doses"]["damaged"], {"said": phone_meds.DAMAGED[1].format(n=2), "lines": [{"id": bad[0], "key": key}, {"id": bad[1], "key": None}]})
+        self.assertEqual(got["doses"]["damaged"], inside("GET", f"/api/profiles/{pid}/phone/medications").json()["damaged"])
+        self.assertEqual([(r["at"], r["state"]) for r in got["doses"]["today"]], [("08:00", None)])
+        with mock.patch.multiple(phone_overview, ROOM=100, LINES=1):   # weakened: the room there is, made small so that a row and a line are too many
+            got = ask(pid)["doses"]
+        self.assertEqual((got["today"], got["more"], got["damaged"]), ([], 1, {"said": phone_meds.DAMAGED[1].format(n=2), "lines": [{"id": bad[0], "key": key}]}))
+        for what, stop in (("Now", None), ("Over", "2026-03-10"), ("Nothing", None)):
+            with self.subTest(what):   # it's the only line there is: of a medication taken now, of one that's over, of none that's known
+                pid = profile(what)
+                if what != "Nothing":
+                    self.own(pid, "Lisinopril", "2026-01-10", stop)
+                bad = self.schedule(pid, spoiled)
+                got = ask(pid)
+                self.assertEqual(got["doses"]["damaged"], {"said": phone_meds.DAMAGED[0], "lines": [{"id": bad, "key": key if what != "Nothing" else None}]})
+                self.assertEqual((got["doses"]["today"], got["doses"]["none_said"]), ([], None))
+                self.assertEqual((got["headline"], got["empty"]), ("There are no lab results yet", False))
+
     def own(self, pid, name, start, stop):
         """A medication listed by an import."""
         d = {"type": "med", "instructions": "", "status": "Stopped" if stop else "Active", **({"end": stop} if stop else {})}
@@ -1164,14 +1201,52 @@ class Beside(Same):
             with dbm.transaction(made.DB):
                 dbm.meta_set(made.DB, phone_backup.SAVED_META, None)
 
+    def test_what_the_app_has_to_tell(self):
+        seen_as()
+        pid = profile("Told", drawn("2026-11-19T08:00:00", one("Zinc", "2026-11-19T08:00:00")))
+        self.assertEqual(ask(pid)["notices"], [], "the control")
+        with mock.patch.multiple(phone, _sound=False, _asked=time.monotonic()):   # weakened: what the start's check found
+            self.assertEqual(ask(pid)["notices"], [{"id": "damaged", "said": phone.TOLD_SAID}])
+            self.assertEqual(inside("GET", "/api/me").json()["damaged"], phone.TOLD_SAID, "the same words")
+        self.assertEqual(ask(pid)["notices"], [])
+
+    def test_another_time_zone_is_told_and_noted(self):
+        """Noted as it's told, so it's asked outside what holds the records still."""
+        def opened(zone):
+            os.environ["TZ"] = zone
+            time.tzset()
+            phone_more.begins()
+
+        def forgotten():   # for the tests after it: no zone noted, as at the first opening
+            os.environ.pop("TZ", None) if was is None else os.environ.__setitem__("TZ", was)
+            time.tzset()
+            made.DB.execute("DELETE FROM meta WHERE k=?", (phone_more.ZONE_META,))
+            phone_more.begins()
+        was = os.environ.get("TZ")
+        self.addCleanup(forgotten)
+        seen_as()
+        pid = profile("Moved", {"events": [{"id": 1, "t": "2026-01-10", "k": "med", "title": "Vitamin D"}],
+                                "details": {"1": {"type": "med", "instructions": "", "status": "Active"}}, "labs": []})
+        with dbm.transaction(made.DB):
+            med_reminders.add(made.DB, pid, phone.session(made.DB), {"text": "Iron", "med": medications.med_key("Vitamin D"), "from": "2026-01-01", "times": ["08:00"]})
+        opened("America/New_York")
+        ask(pid)
+        opened("Asia/Tokyo")
+        for _ in range(2):   # asked twice in one opening
+            self.assertEqual(ask(pid)["notices"], [{"id": "zone", "said": phone_more.ZONE_SAID}])
+        opened("Asia/Tokyo")
+        self.assertEqual(ask(pid)["notices"], [], "once")
+
     def test_who_may_ask(self):
         pid = profile("Asked")
         for path in (f"/api/profiles/{pid}/phone/overview", "/api/profiles/999999/phone/overview"):
             self.assertEqual(mode.client.get(path).status_code, 404, "only the app itself is answered")
         self.assertEqual(inside("GET", "/api/profiles/999999/phone/overview").status_code, 404)
-        other = made.prof.create_profile(made.DB, "Someone else's (fictional)")
-        self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/overview").status_code, 404)
-        self.assertEqual(inside("PUT", f"/api/profiles/{other}/news/seen", {"import": 1}).status_code, 404)
+        other = made.prof.create_profile(made.DB, "With nobody named (fictional)")
+        with mock.patch.object(mode.main, "role_of", return_value=None):   # weakened: no role, which no phone gives, so that what each route asks for is seen
+            self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/overview").status_code, 404)
+            self.assertEqual(inside("PUT", f"/api/profiles/{other}/news/seen", {"import": 1}).status_code, 404)
+        self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/overview").status_code, 200, "each profile on a phone is its one person's")
 
 
 class Size(Same):

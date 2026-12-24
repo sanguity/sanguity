@@ -13,7 +13,8 @@ A dose logged goes with the time it was logged for, so with that time changed To
 A phone reminds of it too, so the answer then says which dose is logged, and what to do if it's the same one (_asks_again).
 
 A line whose medication isn't listed any more (its import undone, or hidden) is found by the same name as before, and can only be
-removed: it gives no doses until the medication is there again.
+removed: it gives no doses until the medication is there again. So can a line that can't be read (med_reminders.listing). Where
+it isn't known whose it is, it's on the schedule of every medication, and of a name there's none of.
 """
 import math, re
 from collections import Counter
@@ -41,6 +42,10 @@ def _refuse(said, field=None):
 
 # ---------------------------------------------------------------- the lines, and what the form shows
 
+DAMAGED = "It's damaged and can't be read. It gives no doses and no reminders. Remove it, then set it again."
+DAMAGED_WHOSE = "It's damaged and can't be read, so it may be another medication's. It gives no doses and no reminders. Remove it, then set again what's missing."
+
+
 class _Schedule:
     """The schedule of the medication the phone names (phone_meds.ref), as saved now. m: the medication, or None when only its
     lines are left."""
@@ -48,17 +53,23 @@ class _Schedule:
         self.b = phone_meds._Book(db, pid, uid)
         self.m = self.b.med(name)
         self.lines = [r for r in mr.listing(db, pid) if isinstance(r["med"], str) and phone_meds.ref(r["med"]) == name]
-        if self.m is None and not self.lines:
+        self.damaged = [x for x in phone_meds.damaged(db, pid, self.b) if x["key"] in (name, None)]
+        if self.m is None and not self.lines and not self.damaged:
             raise phone_meds.Refused(404, phone_meds.NO_MED, field=None, **phone_meds._today(self.b))
-        self.key = self.m["key"] if self.m else self.lines[0]["med"]
+        self.key = self.m["key"] if self.m else self.lines[0]["med"] if self.lines else None
 
     def said(self):
         new = _new(self.b, self.m) if self.m and phone_meds._current(self.m) else None
-        return {"lines": [self._line(r) for r in self.lines], "new": new, "units": UNITS, "days": WEEK}
+        return {"lines": [self._line(r) for r in self.lines] + [self._damaged(x) for x in self.damaged], "new": new, "units": UNITS, "days": WEEK}
 
     def now(self):
         """What a change answers with, or a refusal of one for what's no longer there."""
         return {**self.said(), **phone_meds._today(self.b)}
+
+    @staticmethod
+    def _damaged(x):
+        return {"id": x["id"], "said": "Damaged line", "state": "damaged", "state_said": DAMAGED if x["key"] else DAMAGED_WHOSE, "can": ["remove"],
+                "times": [], "days": [], "from": None, "until": None, "asneeded": False, "usual": None, "on": False, "paused": False, "was": None}
 
     def _line(self, r):
         out = phone_meds._line(self.b, self.m or {}, r)
@@ -218,7 +229,7 @@ def _done(db, pid, s, name, said, was):
         sch = _Schedule(db, pid, s["id"], name)
         return {**sch.now(), "done_said": said(sch) if callable(said) else said}
     except phone_meds.Refused:
-        was.lines = []
+        was.lines, was.damaged = [], []
         return {**was.now(), "done_said": said}
 
 
@@ -227,9 +238,10 @@ def _none(db, pid, s, name):
     return phone_meds.Refused(404, NO_LINE, field=None, **_Schedule(db, pid, s["id"], name).now())
 
 
-def _found(db, pid, s, name, rid):
+def _found(db, pid, s, name, rid, damaged=False):
+    """The schedule line rid is on, damaged: or one of those that can't be read."""
     sch = _Schedule(db, pid, s["id"], name)
-    if not any(r["id"] == rid for r in sch.lines):
+    if not any(r["id"] == rid for r in [*sch.lines, *(sch.damaged if damaged else ())]):
         raise _none(db, pid, s, name)
     return sch
 
@@ -303,7 +315,7 @@ def switch(db, pid, s, ip, name, rid, on, paused):
 
 def remove(db, pid, s, ip, name, rid):
     """Line rid removed; the doses logged stay."""
-    sch = _found(db, pid, s, name, rid)
+    sch = _found(db, pid, s, name, rid, damaged=True)
     with dbm.transaction(db):
         there = mr.remove(db, pid, rid) is not None
         if there:

@@ -30,6 +30,7 @@ from server import accounts, crypto, db as dbm, doccat, documents, handed, impor
 PLAIN = os.path.join(TMP, "temporary")   # the app's temporary folder: only what a request leaves is ever in it
 WAYS = ("America/New_York", "Europe/London", "Asia/Tokyo")
 WORD = "zinnwaldite"
+SCRAP = crypto.FIELD + "A" * 56   # looks sealed, and opens with no key
 
 
 def setUpModule():
@@ -408,6 +409,25 @@ class One(unittest.TestCase):
         self.assertEqual(opened(pid, "A photo")["words_said"], pd.NO_WORDS_SAID)
         self.assertEqual(opened(pid, "Another")["words_said"], pd.UNREAD_SAID)
 
+    def test_words_that_cant_be_opened(self):
+        """One document's damaged words: both searches answer with the others, and its own page says it."""
+        pid = tl.profile("Damaged words")
+        bring(pid, {"a.png": png(), "b.png": png(), "c.png": png()}, file_of(1, "2026-01-01", "Broken", "a.png"), file_of(2, "2026-01-02", "Whole", "b.png"),
+              file_of(3, "2026-01-03", "In plain", "c.png"))
+        for title in ("Broken", "Whole", "In plain"):
+            read_as(pid, id_of(pid, title), f"The word {WORD}", pages=3)
+        for title, body in (("Broken", SCRAP), ("In plain", WORD)):   # (a field that isn't sealed is damage too)
+            tl.DB.execute("UPDATE document_text SET body=?, read=1 WHERE doc_id=?", (body, id_of(pid, title)))
+        self.assertEqual(titles(pid, q=WORD), ["Whole"])
+        self.assertEqual([x["title"] for x in tl.every(pid, q=WORD)], ["Whole"])
+        said = "The words read in this document are damaged, so search finds it by its title and details only."
+        self.assertEqual([opened(pid, t)["words_said"] for t in ("Broken", "In plain", "Whole")], [said, said, None])
+        self.assertEqual(titles(pid, q="broken"), ["Broken"])
+        with mock.patch.object(ocr.config, "PHONE", False):   # weakened: a server, where such a text is an error as it was
+            for search in (ocr.found_texts, ocr.words_found):
+                with self.assertRaises((crypto.KeyError_, ValueError)):
+                    search(tl.DB, pid, WORD)
+
     def test_texts(self):
         pid = tl.profile("Texts")
         long = ("Ten years of notes, “quoted”.\n" * 200_000).encode()
@@ -493,12 +513,14 @@ class Whose(unittest.TestCase):
             for method, end in (*self.ENDS, ("POST", "/copy/done")):
                 self.assertEqual(inside(method, at(pid, doc, end)).status_code, 200, end)
             inside("POST", at(pid, doc, "/copy"))
-            tl.DB.execute("DELETE FROM memberships WHERE profile_id=? AND user_id=?", (pid, tl.UID))
+            tl.DB.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
+            self.assertEqual(inside("GET", at(pid, doc)).status_code, 200, "each profile on a phone is its one person's")
             self.assertEqual(os.listdir(PLAIN), [pd.FOLDER])
-            for method, end in (("POST", "/copy/done"), *self.ENDS, ("GET", "/pages")):   # a page that was kept too
-                self.assertEqual(inside(method, at(pid, doc, end)).status_code, 404, end)
-                self.assertEqual(os.listdir(PLAIN), [])   # and the copy goes, whoever says it's done with
-            self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents").status_code, 404)
+            with mock.patch.object(pm.main, "role_of", return_value=None):   # weakened: no role, which no phone gives, so that what each route asks for is seen
+                for method, end in (("POST", "/copy/done"), *self.ENDS, ("GET", "/pages")):   # a page that was kept too
+                    self.assertEqual(inside(method, at(pid, doc, end)).status_code, 404, end)
+                    self.assertEqual(os.listdir(PLAIN), [])   # and the copy goes, whoever says it's done with
+                self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents").status_code, 404)
 
     def test_no_document_is_deleted_or_served_whole(self):
         pid = made_up()

@@ -2369,6 +2369,7 @@ plain on purpose (`AtRest`).
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
   it until then. While its update hasn't finished, it's neither replaced nor deleted.
+  While nothing may be cleared (below) a database is copied beside one that's there, to `before-update-2.db`, by the same rules.
 - **A folder that moves:** on a new phone, and at each app update on an iPhone, the data folder has another path. The
   database keeps where it was (`phone_folder`), and a start rewrites the full paths into the folder (`documents.path`,
   `profiles.watch_file`) before anything reads or clears those files (`phone.follow_folder`). A path outside it stays.
@@ -2376,6 +2377,45 @@ plain on purpose (`AtRest`).
   fails is passed over and the next start tries it again (`phone.clean_up`), so nothing it finds keeps the app from opening;
   only its error's kind is logged. While a document's path can't be read, no upload or imported file is cleared as unused, as
   whose they are can't be told. On a server one that fails stops the start.
+- **What may be cleared:** one function answers whether anything may be deleted, a file or a row, because of what the database says
+  or doesn't, at a start and later (`phone.may_clear`): only where the database is sound, no loss was ever noted in it
+  (`phone.lost`, in `meta`), and that could be read. A table that lost a row may have been all that said whose a file is, and once
+  its indexes are made again the database looks as sound as any. So the loss is noted before that, and where it can't be the
+  indexes stay as they are. The note stays with the database, so nothing is cleared at a later start either: only another
+  database in its place, a backup brought back, ends it, and one brought back with such a loss of its own has it noted too. Until
+  then the clean-ups at a start, the sweep of unsaved photos and what an undo leaves over delete nothing, and the copy before
+  an update is neither replaced nor deleted. What the person asks to have removed still is. A profile that's lost from its table
+  is told by what its index or someone's access still has; as it can't be named, `GET /api/me` says once that a person may be
+  missing, that their files are still here and that a backup brings them back. A table and all its indexes, each as it was
+  before the same write, show nothing: only for a profile does the access to it tell.
+- **A damaged database:** a start checks the whole of it and makes a wrong index again. With any other fault it writes nothing
+  to mend it, and until the next start (`phone.sound`) nothing is cleared and no import is undone. A step of the start that
+  damage stops, SQLite saying so or a value that can't be read, is passed over (`phone.step`), logged by its name and the
+  error's kind, and not marked as done; the database counts as not sound until the next start. Any other error stops the start,
+  and so does damage in what says whose the phone is, or in a step of the schema. Whose the data is, the person, the profiles and
+  the notes in `meta` are read from their tables, so a wrong index never
+  makes a second person. If the person's own row was lost, they're made again with the id `meta` has (`phone_person`), which their
+  settings and private questions go by, and that's noted first as a loss (`phone.on_start`). Where nothing says who they were and
+  a row names someone, or an index that couldn't be made again still has their name, the start stops, as it does when a restored database is damaged and what
+  it replaced is still there. Each profile there is belongs to that one person, so their access goes by the table of profiles
+  alone (`main.role_of`), not by the table of memberships, which damage could close. So do their dose reminders, the time zone's
+  notice and which settings are said to be damaged (`phone_damage.people`), whose an export's Only me items are, at its review
+  and its save (`phone.person`), and which saved views of Documents stay (`docviews.py`). `GET /api/me` gives every profile that
+  can be read, a default for what else of it can't, and says that something is damaged (`damaged`), in words that name nothing.
+- **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
+  (`phone.faulty`), but no clean-up deletes anything by it either. Such an undo deletes the import's records and its watch
+  data, as asked; its uploaded files stay until a sound start. It's checked again when next asked, on a thread of its own,
+  one check at a time and once a minute at most, and a fault found stays found. It's also checked again at the start before a
+  restored one may delete what it replaced; that start stops where the second check couldn't be made either.
+- **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
+  after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
+- **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
+  (`med_reminders.listing`), said on Medications and the Overview by its number alone, and can only be removed, by an editor of
+  its own profile. The Overview never says beside one that there's no dose today.
+  SQLite's own errors aren't passed over so. A renamed medication takes along what can be read (`medications._kept`). A setting
+  that can't be read is at its default, and one that changes how results read (`settings.LOST`) is said in `/api/me`'s
+  `damaged`: which, and the name of its profile. A phone doesn't start with another key than its records', so neither hides
+  that all of them are sealed with one that's missing.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
@@ -2404,7 +2444,8 @@ plain on purpose (`AtRest`).
   choice there isn't is refused without repeating it.
 - **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
   `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
-  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup.
+  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup and what the
+  app has to tell (`phone_more.notices`): that something is damaged, in `/api/me`'s words, or that the time zone is another.
 - **Documents:** six more of its own (`routes_phone_documents.py`): the list, one in words, how many pages it has, a page of
   it as a picture, a plain copy and that the copy is done with. Each asks for a viewer's role, and answers only for a
   document of that profile's own list: any other, one whose records are hidden among them, is a 404. The server's routes
@@ -2444,6 +2485,8 @@ plain on purpose (`AtRest`).
   kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
   a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they
   ever get at the phone's data or an update's copy of it.
+- **What's saved on an iPhone** is on the drive and not only in its cache (`fullfsync` and `checkpoint_fullfsync` on each
+  connection that writes, `db.whole_drive`), so a power cut doesn't lose a write that was said to be saved.
 - **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere, and the password as typed where the
   file has one, with the engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before anything is
   decrypted, the archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/`
@@ -2466,7 +2509,13 @@ plain on purpose (`AtRest`).
   have opened. Damage further in, or in what the archive holds, is found after that: the waiting restore is gone then, and
   the data in use still isn't touched. The restored data keeps the password that opened the file, or none, whatever its
   database says. If the file's keys open the records already here (only the key was lost), nothing is unpacked and those
-  stay, as they may be newer.
+  stay, as they may be newer. The file stays then until the next start, for the app to ask about.
+- **A backup in place of records that open:** only where the host passes on that the person chose it (`replace`). The engine
+  never decides it, not from damage either. The file is checked in full first, as any is, so one that's refused changes nothing,
+  and the records here are moved aside and deleted only once the backup has opened. As the phone has its key already, no new key
+  says that the app got as far as keeping it: the restore is settled once it's said to be whole. It's put in place only with
+  every key it needs, not its first alone, since what it replaces goes once it has opened. If it never opens, bringing a backup
+  back without that choice makes the old records the data again, where the file's keys open them.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
   has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until
@@ -2501,6 +2550,7 @@ plain on purpose (`AtRest`).
     (`jobs._brings_payments`), and never for a PDF, a picture, a zip or a file of Sanguity's own export: the 30 commonest
     words of the names of the profile's own claims' providers, a code of that profile's alone, made one way from the app's
     secret, that a payments file's accounts are told apart by, and what was chosen from payments files before.
+    All the files of an upload are one job, so whichever is sent with a payments file is read by a reader that has this too.
 - **What the reader says is untrusted**, as a file could have taken it over. Each part, and where the app checks it:
 
   | What it says | Checked in |
@@ -2513,6 +2563,7 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
+  | A document's words | `phone_words._Partly.page`, `_ended`: each page the next one, 20 at most, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
@@ -2567,7 +2618,8 @@ plain on purpose (`AtRest`).
 - **Left on disk while reading:** nothing plain with a name. What's unpacked is sealed as it arrives, and gone if the zip is
   refused.
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
-  its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
+  its place and camera out. The server's route isn't open on a phone: there it's only the pages the app has just scanned, JPEGs
+  it wrote itself, of which nothing is decoded. An export's photos
   are read by the reader (`journal_photos.stripping`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
   `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
@@ -2583,9 +2635,34 @@ plain on purpose (`AtRest`).
   as text alone, a hundred results at most, each field with a limit and without control characters and direction controls, and
   saved only with the mark of the answer that said them, so what's said back is what's kept. An answer to a question counts
   only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
-  own (`routes_phone_own.py`), which cleans its texts the same way, hands it to the server's and answers
-  its id alone. The text of a body that can't
-  be read isn't repeated in the refusal, on either.
+  own (`routes_phone_own.py`, `phone_own.py`), which cleans its texts the same way, hands it to the server's and answers its id
+  and its page's key alone. A change needs the version its page gave; a refusal names the field, never what was typed. Removing
+  one takes its schedule, supply settings and links to documents in the same transaction, and is refused, with nothing written,
+  while a dose or a journal entry hangs on it, read from their tables,
+  so a wrong index hides none. The text of a body that can't be read isn't repeated in the refusal, on either.
+- **Scanned pages:** `POST /api/profiles/{pid}/phone/scan`, an editor's (`phone_add.scan`): the JPEGs the app left in `scan/` of
+  its temporary folder, `0`, `1`, …, become one document of that profile, an import of its own with its undo. The request holds
+  how many pages there are, a title (200 characters, controls and direction marks taken out) and the paper's day, tomorrow at the
+  latest; no path. Any other number of pages there refuses the whole (409), so pages left of one person's scan never go along
+  with another's. The folder and each page are opened without following a link; anything in it that isn't a page refuses the
+  whole too. A hundred pages at most.
+  What it can be made to do is add a document whose words and picture are the sender's; none of it becomes a record.
+- **A scan's plain pages** stay when it can't be saved, on purpose: the paper may be gone by then. They go once it's saved, when
+  the person gives them up (`POST /api/phone/scan/done`, which only removes that folder), and at the next start
+  (`phone_add.clear`). Of a refused scan no upload, document or sealed page is left (`phone_add._drop`), and what a stop in the middle leaves goes at the next start
+  (`phone_add.sweep`). Its upload is made by the request itself, so whether anything else uses it isn't asked: another document's
+  damaged path refuses no scan.
+- **Words in documents:** read in the background (`phone_words.py`) by the phone's own code where every file is read
+  (`ocr.words`, `ocr.read_handed`), one document at a time and only while nothing else is read or added: an import, a page to
+  look at and the app leaving the screen each end it at once (`sandbox.run`'s `gives_way`), so a file made to be slow to read
+  holds nothing up. On an iPhone one long call goes on to its end, unheard, and the next reading starts after 2 s at most. A
+  document that ends its reader goes behind the others, is tried again after ten minutes of the app being open, and three times
+  at most, after which the words of the pages before the deadly one are kept and its page says that they aren't all; two different ones in a row are taken for the phone's fault, and count for neither. The pages read of one that was
+  cut off are kept in memory alone, of 25 documents at most, until it's read, or it or its profile is removed, and at a restore
+  and a stop (`phone_words.forget`). The words are kept sealed as on a server, used to find the
+  document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
+  which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
+  of that profile's documents wait. The log holds the kind of an error alone.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2620,31 +2697,86 @@ plain on purpose (`AtRest`).
   that's committed, unless another row names it.
 - **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
   they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
-  answer say so alike, by kind and number (`phone_undo.left`).
+  answer say so alike, by kind and number (`phone_undo.left`). Where a medication of their own stays, they say too that the
+  schedule and the doses the file brought for it go (`phone_undo._Plan._bared`).
+- **What an import brought and can't be read any more** (`phone_undo._damaged`) closes neither the list of imports nor its undo,
+  and another import's entry is worked out from what can be read. The row goes with its import, or gives way to what it replaced,
+  as the person can't use it. One stays where a plain column says the person changed it, or where none could: a tag, and a
+  photo's place. The list, the review and undo say by kind and number what stays; before an undo what goes is said too.
+  Nor does an import's name, its job's summary, its upload's list of files or an undone one's entry (`history._kept`): there's
+  less to say of it then. A document whose place can't be read may be in any upload, so an undo leaves the uploads' files.
+- **An undo beside another import's damage** puts what the person has set on a medication back by what can be read
+  (`phone_undo.medicines`). Where the import's own note can't be read either, it's refused, in the note's words, and changes
+  nothing.
 - **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
   so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
-  reminders stop. The import's note says where each came from: undo takes it back there (`phone_undo.settle`), after a rename of the
+  reminders stop. The notes of the imports here say what each was set on, by that medication's
+  records (`phone_undo._set_on`): undo takes it back there (`phone_undo.settle`), after a rename of the
   person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
-  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What hangs on a hidden medication goes
-  along too, but not to one that's shown. What was set while the
-  import had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
+  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What
+  hangs on a hidden medication stays with it, which the review says, and goes along as it's shown again (`phone_undo.shown`). Where a
+  file's own records or renames show a hidden name again, the review says that its schedule reminds again (`phone_review._again`). Where
+  an export parts two that an earlier import made one, each goes with its own, and what was set on both as below
+  (`phone_undo.parted`). A note from before the notes said it is completed from where that import moved things from
+  (`phone_undo._known`). What was set while imports had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
   the person resumes it (`phone_undo._mixed`). Where the medication goes with the import, it stays and is said
   by the medication's name.
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
-  is read as data: its tables are those noted, its columns only those the table has. Where the profile's records can't be put
-  together, undo goes on without what it would have asked them, that note too: it's the way out.
-- **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
+  is read as data: its tables are those noted, its columns only those the table has. Where not even what can be read of the
+  profile's records can be put together, undo goes on without what it would have asked them, that note too: it's the way out.
+- **More** (`routes_phone_more.py`): seven routes, each asking for the person's role on the profile. `GET …/phone/changes` lists the
+  corrections and same-result decisions from their own tables, so one whose record is hidden or gone can still be undone; its
+  sentences hold what an export says, as plain text. `GET …/phone/also` counts what has no screen.
+- **The profile's fields:** `PUT …/phone/profile` takes the name, birth date, sex, the four units and the person's own ranges, by
+  those keys alone, and changes each through the function its own route has, with its checks and its entry in the activity log. No
+  other setting can be named, an install's least of all.
+- **Removing a profile** is `DELETE /api/profiles/{pid}`, as on a server: the owner's, its name typed again, everything of it in
+  one transaction. What it takes is counted before, hidden records too, and whether the last backup has all of it is told by the
+  backup's own digest. The activity log's entry for it has no name, and the database's write-ahead log is emptied after it, or at
+  the next start if something was reading it. The copies made before an update go too, once the removal has worked and only
+  where anything may be cleared; else they stay, noted in the removal's own transaction (`phone.copies`, in `meta`), the first
+  start that may delete them does, and the answer says so (`said`). The rows of each of its tables are found without an index,
+  as one that lacks a row would leave it behind; where SQLite then finds the index wrong, that's damage. A removal that damage stops has removed nothing, and says that.
+- **The export** (`phone_export.py`) is plain on purpose, and the app says so first. It's in `export/` of the temporary folder, for
+  this user alone, from the asking until the app is done with it, its profile is removed, the next is made or the engine starts,
+  whichever is first. One that's stopped or fails leaves nothing. The answer's path ends in the name it's saved under, which has the
+  profile's name in it.
+- **An export of damaged records** is made as far as they can be read. The rows are copied as they're kept, their fields sealed, to
+  a database in the same folder, only the one profile's and the accounts' and `meta`'s, and that's deleted before the file is handed
+  over. A row counts as this profile's only where its own number says so. Every sealed field and file of the profile has to open
+  first; one that isn't sealed counts as damaged, and a start leaves it so (`atrest.seal_everything`), but for the first after an
+  update, which seals the fields its schema steps left in plain. What's missing is said by its kind, in the answer and in the zip,
+  and that something may be where the damage doesn't show what or whose. Before a start makes a wrong index again it notes which
+  tables lost rows the index still had (`phone.lost`, in `meta`), so that's said too. Reading stops at a limit, so a damaged page
+  can't make it go on for ever or fill the memory.
+- **A record that can't be read** (`phone_damage.py`): a route that names a profile answers an unexpected error with 409 and
+  `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
+  damaged; an undo of an import, a removal, a scan and a change to a medication of their own say that nothing was undone, removed,
+  saved or changed. An added file that fails for it says that
+  the records are damaged, not the file (`phone_damage.not_added`). It's without a name where that's in the rows that say whose
+  the profile is. Once a loss was noted, a value that can't be used counts too, as a table may have another's rows by then. It's
+  looked for only then, in one place
+  (`main.guard`); the answer has the profile's name and nothing of the record, and the log the route's pattern and the error's
+  kind. A profile whose own row is lost, though the access to it is there, answers the same without a name; a number no profile
+  has is 404. A full disk, a lock, too little memory and any other error stay a 500. The profile's own page, its export and its
+  removal answer all the same.
+- **Outside contact:** none; `net` refuses every connection, and only the import worker and the reading of documents' words start.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
   (`phone.quiet_start`). A backup that fails logs its error's kind alone.
+  An error is its kind and the engine's own files and lines it went through, `server/jobs.py:233`, with no path of the phone
+  and no message (`tracebacks.places`).
+- **Who a profile is:** `GET /api/me` gives each a mark of its own (`made`), one way from its random `profiles.uid`, so the app
+  tells one renamed from another that has its number. It opens nothing.
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
-  `tests/test_phone_documents.py`, `tests/test_phone_type.py`.
+  `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`,
+  `tests/test_phone_steady.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a
