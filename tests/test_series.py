@@ -599,7 +599,8 @@ class Crafted(unittest.TestCase):
             for k in rnd.sample(["unit", "panel", "same", "apart", "txtFlags"], 2):
                 bad[k] = rnd.choice(odd)
             bad["conv"] = {"si": ["mmol/L", .0555, 0.0]}
-            got = series._make({"labs": [bad, good, rnd.choice(odd)]}, cfg, frozenset(), series._Zone(None))
+            got = series._make({"labs": [bad, good, rnd.choice(odd)]}, cfg, frozenset(), series._Zone(None),
+                               [[["Glucose", "", "mg/dL", "sanguity"]], [["Zinc", "", "ug/dL", "sanguity"]], None])
             self.assertEqual([p.said for s in got if s.name == "Zinc" for p in s.points], ["81"])
 
 

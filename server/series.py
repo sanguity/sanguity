@@ -100,12 +100,13 @@ def find(ready, key):
     """The series of ready's list that key opens, or None: the one whose own key it is, else the first that holds it, else
     the first with that test, code and unit from another importer (once the import key was made from is removed). So a
     key handed out once opens the chart its results are on for as long as they're there, however they're joined,
-    converted or named meanwhile.
+    converted or named meanwhile, but for a tie.
 
-    Two series hold one key, and it opens the first where neither has it as its own or both do, when nothing in the
-    records that lasts tells them apart: one importer's same test, code and unit, put in another test as one import was
-    added and not as the next was; and a lab on no chart of its own, as each of its results was said to be the same as
-    one of two others' (crossmatch.apply)."""
+    A tie: two series hold one key, when nothing in the records that lasts tells them apart: one importer's same test,
+    code and unit, put in another test as one import was added and not as the next was; and a lab on no chart of its
+    own, as each of its results was said to be the same as one of two others' (crossmatch.apply). The key then opens the
+    one that has it as its own, and the first where neither or both do. So an import added later can move a key handed
+    out before to the other of the two, though its results are still where they were."""
     return next((s for s in ready if s.key == key), None) or next((s for s in ready if key in s.keys), None) or \
         next((s for s in ready if any(k[:TEST] == key[:TEST] for k in s.keys)), None)
 
@@ -359,8 +360,9 @@ def _words(labs):
                 p["unknown"] = p["other"] = other
 
 
-def _prepared(data, rcfg, zone, ids=()):
-    """The records' lab series as steps 1 and 2 leave them, each result with its instant and import."""
+def _prepared(data, rcfg, zone, ids):
+    """The records' lab series as steps 1 and 2 leave them, each result with its instant and import. ids: records.LAB_IDS'
+    list, what each series' labs were saved as."""
     marks = lambda s, k: s[k] if isinstance(s.get(k), dict) else {}   # noqa: E731
     text = lambda s, k: s[k] if isinstance(s.get(k), str) else None   # noqa: E731
     out = []
@@ -382,7 +384,7 @@ def _prepared(data, rcfg, zone, ids=()):
                 f = marks(flags, str(n))
                 txt.append({"at": p[0], "t": t, "said": said, "flag": str(f.get("flag") or ""), "range": str(f.get("range") or ""),
                             "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp})
-        keys = [_key(*x) for x in (ids[i] if i < len(ids) else None) or [[s["name"], units._loinc(s) or "", text(s, "unit") or "", ""]]]
+        keys = [_key(*x) for x in ids[i]]
         out.append({"test": s["name"], "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"), "own": keys[:1], "more": keys[1:],
                     "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False, "pts": pts, "txt": txt})
     return out
@@ -418,9 +420,10 @@ def _panels(series):
 
 
 def _key(test, code, unit, importer):
-    """The key of a lab as an import holds it: made from its test as its report names it, its code, its unit and its
-    importer alone, so never from what the person chooses (a name, a unit, the test it's filed under) nor from what else
-    is there or came first. Hashed only to be short and safe in a path: a lab's name can be found from it by trying names."""
+    """The key of a lab as an import holds it: made from its test by the name its importer saved it under (a CSV's "HGB"
+    and "Hemoglobin" are both saved as "Hemoglobin"), its code, its unit and its importer alone, so never from what the
+    person chooses (a name, a unit, the test it's filed under) nor from what else is there or came first. Hashed only to
+    be short and safe in a path: a lab's name can be found from it by trying names."""
     def said(*of):
         return hashlib.sha256(json.dumps(of).encode()).hexdigest()
     return said(test, code, common.unit_key(unit))[:TEST] + said(importer)[:8]
@@ -432,7 +435,7 @@ def _own_keys(series):
     return [next((k for k in sorted(s["own"]) if held[k] == 1), min(s["own"])) for s in series]
 
 
-def _make(data, cfg, new, zone, ids=()):
+def _make(data, cfg, new, zone, ids):
     labs = _prepared(data, ranges.config(cfg), zone, ids)
     _in_units(labs, cfg.get("units") or {})
     for s in labs:
