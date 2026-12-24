@@ -199,7 +199,7 @@ function shResults(list) {
   return box;
 }
 function shLatest(list) {
-  const groups = labGroups(list, list), heads = ["Test", "Latest", "Within its range", "Trend", "Results"], hists = [];
+  const groups = labGroups(list, list), heads = ["Test", "Latest", "Place in its range", "Trend", "Results"], hists = [];
   const n = list.reduce((a, s) => a + s.results.length, 0);
   const row = s => {
     // its latest is its newest up to today: one dated ahead (a year typed wrong) is counted beside it, and marked in the

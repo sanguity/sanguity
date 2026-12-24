@@ -27648,7 +27648,7 @@ def main():
             labs_shown = hp.evaluate("""[...document.querySelectorAll('#share-results .share-latest>tbody>tr')].filter(r => !r.classList.contains('share-panel'))
           .map(r => r.textContent)""")   # #289: its row, and its history (under the profile's name for it, the report's in the history)
             check("share links: only the chosen lab", len(labs_shown) == 2 and lab in "".join(labs_shown), labs_shown)
-            # (#1532) the table's "Within its range" and "Trend" cells hold words in the accessibility tree (their strip and
+            # (#1532) the table's "Place in its range" and "Trend" cells hold words in the accessibility tree (their strip and
             # sparkline are drawn, aria-hidden), for every row
             cells1532 = [hp.locator(sel).nth(i).aria_snapshot() for sel in ("#share-results .share-latest td.share-pos", "#share-results .share-latest td.share-tr")
                          for i in range(hp.locator(sel).count())]
@@ -27820,7 +27820,7 @@ def main():
             flags: tests.map(r => r.querySelector('.share-flag')?.textContent || '').filter(Boolean), sparks: t[0].querySelectorAll('svg.share-spark').length}; }""")
             check("share links (#289): Lab results is one Latest results table (test with its range, latest with its flag, its place in its range, trend, results: #1314), a row per test by the "
                   "profile's name for it, not the report's, under its panel, flagged in words, its history closed",
-                  l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Within its range", "Trend", "Results"]
+                  l289["tables"] == 1 and l289["h3"] == 0 and l289["cols"] == ["Test", "Latest", "Place in its range", "Trend", "Results"]   # (owner OK pending)
                   and "Neutrophils (absolute)" in l289["tests"] and "Automated Abs Neutrophil Cnt" not in l289["tests"] and len(l289["panels"]) >= 2
                   and l289["hists"] == len(l289["tests"]) and l289["open"] == 0 and l289["sparks"] > 0
                   and all(f[0] in "▲▼◆" and f[2:] for f in l289["flags"]), l289)
@@ -27967,7 +27967,7 @@ def main():
                            "until": "first and last days", "nights": "how many nights", "admit": "reason for admission"},
                 "procedures": {"Date": "the date", "Kind": "the kind", "Title": "the title"},
                 "medications": {"Medication": "the name", "Instructions": "the instructions", "From": "started", "Until": "stopped", "status": "status"},
-                "results": {"Test": "each test", "Latest": "value", "Within its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",
+                "results": {"Test": "each test", "Latest": "value", "Place in its range": "reference range", "Range": "reference range", "Flag": "flag", "Trend": "a trend line",   # (owner OK pending)
                             "Results": "how many there are", "Date": "date", "Result": "value", "Reference range": "reference range",
                             "panel": "under its panel", "named": "its reports' name", "unit": "unit"},
                 "appointments": {"When": "the date and time", "What": "the title", "With": "with whom", "Where": "where"},
@@ -28471,7 +28471,7 @@ def main():
             six514 = [[ln.strip() for ln in p_.extract_text().splitlines()] for p_ in PdfReader(io.BytesIO(hp.pdf(format="Letter"))).pages]
             hp.emulate_media(media="screen")
             apart514s["six months"] = apart514(six514, renamed514["six months"])
-            heads514 = [pg.count("Test Latest Within its range Trend Results") for pg in six514]
+            heads514 = [pg.count("Test Latest Place in its range Trend Results") for pg in six514]   # (owner OK pending)
             strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made514["link"]["id"])
             check("…a six-month link to lab results, printed with every history open: Latest results' column names at most once a page, on "
                   "page 1 (#514: above each test's row after a history, 3 or 4 a page)",
@@ -28510,7 +28510,7 @@ def main():
             check("…a ten-year link to lab results, printed with every history open: Latest results' column names above its first row on each page "
                   "with its rows, on none holding only a history, no page before the last more than a quarter empty, its histories back after "
                   "(#505: on page 1 only; #509: over a history alone)",
-                  head505 == "Test Latest Within its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]
+                  head505 == "Test Latest Place in its range Trend Results" and len(pages505) > 3 and back509 == [True, 1]   # (owner OK pending)
                   and all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for h, _, rs in pages505)
                   and max(p[1] for p in pages505[:-1]) <= 792 / 4, [head505, back509, pages505])
             strict.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made289["link"]["id"])
