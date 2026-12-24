@@ -53608,7 +53608,7 @@ def main():
             settle(400)
             panel752 = js("Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].map(d => [d.dataset.k, d.textContent]))")
             js("closeDrawer()")
-            if [panel752.get(k) for k in ("in", "out", "median")] != ["2 of 6 (33%)", "▲ 2 above · ▼ 2 below", "None: all 6 given as a bound"]:
+            if [panel752.get(k) for k in ("in", "out", "median")] != ["0 of 4 (0%); 2 may be in or out of their range", "▲ 2 above · ▼ 2 below", "None: all 6 given as a bound"]:   # (owner OK pending)
                 bad752.append(f"the lab panel: {panel752}")
             js("state.tables.delete('#cmp'); cmpSel = null; switchTab('overview')")
             settle(400)
@@ -53894,7 +53894,7 @@ def main():
             # range as one with a range. Through ranges.js now: the matrix's "A" (ALT, Chloride, Blood), Settings
             # (Folate, Magnesium, Lipase, Creatinine, Calcium) and stored flags (Calcium) here, its copies in views781
             # and views825 below. Settings' preview is the Overview's tiles, each lab's latest's status
-            def views845(pid, judged, given, tiles):
+            def views845(pid, judged, given, tiles, loose={}):   # loose: {lab: how many of its results may be in or out of their range} (owner OK pending)
                 """what's wrong in Labs' list, the lab panel's counts and Settings' preview of the key-lab tiles, for results
                 judged so ({(lab, unit): [[flag, low, high, ...]]}), each latest's value as given ({(lab, unit): value})
                 and each key lab's tile ({lab: (lab, unit)}); each unit as the page says it (#1103)"""
@@ -53912,7 +53912,7 @@ def main():
                 got = js("""async () => { const out = {}; for (const s of SERIES.filter(s => !s.watch)) { openLab(s);
                   out[s.name + '|' + s.unit] = Object.fromEntries([...document.querySelectorAll('#drawer dd[data-k]')].filter(d => ['in', 'out', 'norange'].includes(d.dataset.k)).map(d => [d.dataset.k, d.textContent])); }
                   closeDrawer(); return out; }""")
-                bad += [f"the lab panel's {n} ({u}): {got.get(n + '|' + u)} not {M752.panel(j)}" for (n, u), j in judged.items() if got.get(n + "|" + u) != M752.panel(j)]
+                bad += [f"the lab panel's {n} ({u}): {got.get(n + '|' + u)} not {M752.panel(j, loose.get(n, 0))}" for (n, u), j in judged.items() if got.get(n + "|" + u) != M752.panel(j, loose.get(n, 0))]   # (owner OK pending)
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(400)
                 TILES845 = """sel => Object.fromEntries([...document.querySelectorAll(sel)].map(t => [t.querySelector('.lbl > span').textContent,
@@ -53929,7 +53929,8 @@ def main():
                     bad.append(f"Settings' preview of the key-lab tiles: {pv} not {want}, the Overview's {ov}")
                 return bad
             bad845 = views845(mpid, {(n, M752.UNITS[n]): j for n, j in M752.JUDGED.items()}, {(n, M752.UNITS[n]): c[-1][5] for n, c in M752.CASES.items()},
-                              {n: (n, M752.UNITS[n]) for n in M752.CASES})
+                              {n: (n, M752.UNITS[n]) for n in M752.CASES},
+                              {n: sum(M752.in_or_out(c[5], *j[:3], e) for c, j, e in zip(M752.CASES[n], M752.JUDGED[n], M752.edges(n))) for n in M752.CASES})   # (owner OK pending)
             # ---- #866: Labs' list names each lab's checkbox with its latest result, and that result's mark was in the name as
             # a symbol, so a screen reader said "black diamond 20 U/L" (▲ and ▼ alike). Now its flag's word, the mark hidden
             # from it: what Chromium's accessibility tree gives a screen reader, for every lab of the matrix with a row

@@ -299,14 +299,16 @@ def listed(flag, given, unit):
     return (MARK[flag] + " " if flag else "") + f"{given} {unit}"
 
 
-def panel(judged):
+def panel(judged, unplaced=0):   # (owner OK pending)
     """The lab panel's "Inside own range", its row of those flagged by mark and "No range on the report" (by their keys,
     in, out and norange) for results judged so ([flag, low, high, ...] each): inside its range, one with a range and no ▲
-    or ▼ (a ◆ is placed by its range where it can be: inside it); a flagged result with no range has none."""
+    or ▼ (a ◆ is placed by its range where it can be: inside it); a flagged result with no range has none. unplaced of them, bounds
+    that may be in or out of their range (in_or_out), are counted apart (owner OK pending)."""
     ranged = [lo is not None or hi is not None for _, lo, hi, *_ in judged]
-    inside = sum(1 for (f, *_), r in zip(judged, ranged) if r and f not in ("H", "L"))
+    inside = sum(1 for (f, *_), r in zip(judged, ranged) if r and f not in ("H", "L")) - unplaced   # (owner OK pending)
+    placed = sum(ranged) - unplaced   # (owner OK pending)
     out = [f"{MARK[k]} {n} {w}" for k, w in (("H", "above"), ("L", "below"), ("A", "flagged")) for n in [sum(1 for f, *_ in judged if f == k)] if n]
-    want = {"in": f"{inside} of {sum(ranged)} ({int(inside / sum(ranged) * 100 + .5)}%)" if any(ranged) else "None has a range"}
+    want = {"in": f"{inside} of {placed} ({int(inside / placed * 100 + .5)}%)" + (f"; {unplaced} may be in or out of {'its' if unplaced == 1 else 'their'} range" if unplaced else "") if any(ranged) else "None has a range"}   # (owner OK pending)
     if any(ranged) or out:
         want["out"] = " · ".join(out) or "None"
     if not all(ranged):
