@@ -283,32 +283,39 @@ def raw(db, pid):
     return {"events": events, "details": {k: d for e in events if (d := (data.get("details") or {}).get(k := str(e["id"]))) is not None}}
 
 
-def whole(db, pid, but=(), given=None):
+def whole(db, pid, but=(), given=None, lost=None):
     """(of_records' medications and those whose every record a correction hides, as what hangs on one is there again as it's
     shown again; the corrections, but for those, as edits.apply lists them; {record's id: the correction that hides it}). A
     medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"); one that isn't shown says what hides it
     ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
-    out; given: kept()'s, where it's at hand. On a phone without what only hangs on them, as of_records, and of the records that can
+    out; given: kept()'s, where it's at hand; lost: a set that the records in doubt go in (phone_undo.in_doubt), where not all can be
+    read. On a phone without what only hangs on them, as of_records, and of the records that can
     be read where not all can be: a damaged one is no reason to leave what the person has set on a medication behind."""
+    if lost is not None:
+        from . import phone_undo
     try:
+        if lost is not None and given:
+            lost |= phone_undo.in_doubt(given[3], but)
         return _whole(db, pid, but, given)
     except Exception as e:   # weakened: only what a damaged value raises on a phone is asked again, and all else is raised
         from . import phone_damage
         if not config.PHONE or not isinstance(e, phone_damage.VALUES):
             raise
     with phone_damage.readable(db, pid) as (rest, _):
+        if lost is not None:
+            lost |= phone_undo.in_doubt(phone_undo.unsure(db, rest, pid), but)
         return _whole(rest, pid, but)
 
 
 def kept(db, pid):
-    """What whole() reads: (raw()'s, the corrections' rows, the listing)."""
+    """What whole() reads: (raw()'s, the corrections' rows, the listing, phone_undo.unsure()'s: none, where all can be read)."""
     from . import edits
-    return raw(db, pid), edits._rows(db, pid), listing(db, pid)
+    return raw(db, pid), edits._rows(db, pid), listing(db, pid), {}
 
 
 def _whole(db, pid, but=(), given=None):
     from . import edits, records
-    came, rows, entries = given or (raw(db, pid) if but else None, edits._rows(db, pid), listing(db, pid))
+    came, rows, entries = given[:3] if given else (raw(db, pid) if but else None, edits._rows(db, pid), listing(db, pid))
     rows = [r for r in rows if r["id"] not in but]
     data = edits.apply(None, None, copy.deepcopy(came), rows) if came else records.assemble(db, pid, marks=not config.PHONE) or {}
     hides = {i: x["id"] for x in data.get("edits") or [] if x["action"] == "hide" for i in x["ids"]}

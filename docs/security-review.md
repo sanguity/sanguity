@@ -2721,7 +2721,9 @@ plain on purpose (`AtRest`).
   answer says it (`phone_undo.renamed`), and a line it paused runs again as the two are one again. A note from before the notes said it is completed from where that import moved things from
   (`phone_undo._known`). What was set while imports had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
   the person resumes it (`phone_undo._mixed`). Where the medication goes with the import, it stays and is said
-  by the medication's name.
+  by the medication's name. Beside a record or a correction that can't be read (`phone_undo.unsure`), what was set on it stays by the name
+  it was set on; where that's another's by then, or only some of what it was set on can be read, it's said to be "possibly another"'s too,
+  and its schedule is paused the same way.
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
   is read as data: its tables are those noted, its columns only those the table has. Where not even what can be read of the
