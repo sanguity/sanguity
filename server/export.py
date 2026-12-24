@@ -780,7 +780,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
 
     Nothing of the profile's own is changed: a correction of the same record (the same kind of edit), a decision on
     the same pair, a mark on the same payment, or the same entry (written by the same person at the same moment) is
-    left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
+    left as the profile has it, and counted as "here". What hangs on a medication that a correction renames goes with it
+    (_follow). Returns {"corrections", "journal", "photos", "doses",
     "reminders", "supply", "here", "photos_missing"}: what was put back.
 
     (#1673) Appeals of claims and disputes of bills, after the records requests, their prev and bills through idmap.
@@ -827,7 +828,12 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
         n["corrections"] += 1
         return True
 
+    # (#954) as a person's rename of a medication does: what hangs on it by its key follows it
+    meds = medications.of_records(db, pid) if any(e[0] == "rename" for _, e in got["edits"]) else None
+    last = db.execute("SELECT IFNULL(MAX(id), 0) FROM edits").fetchone()[0]
     for x, (action, key, other, value, moved) in got["edits"]:
+        if action == "rename":   # (what it took along there: rows of the other install)
+            value = {k: v for k, v in value.items() if k != "moved"}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
             value.setdefault("batch", secrets.token_hex(8))   # undoing the rule undoes the entries it moved with it
@@ -840,6 +846,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
                 if add_edit("kind", k, None, {"was": edits._was(e), "k": value["k"], "batch": value["batch"],
                                               **({"by": value["by"]} if value.get("by") else {})}, _stamp(x.get("at"))):
                     n["corrections"] -= 1   # counted with its rule
+    if meds:
+        _follow(db, pid, meds, last)
     pairs = {r[0] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=?", (pid,))}
     for x, (a, b, same, value) in got["same"]:
         pair = crossmatch.pair_hash(a, b)
@@ -1083,6 +1091,20 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
                           "requests", "appeals", "docLinks")):
         records._bump(db, pid)
     return n
+
+
+def _follow(db, pid, meds, last):
+    """What hung on the medications that corrections put back since (ids after last) rename (meds: medications.of_records before
+    them) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
+    takes back what it took along."""
+    moved = medications.follow(db, pid, meds)
+    if not moved:
+        return
+    by = {i: x["id"] for x in (records.assemble(db, pid) or {}).get("edits") or [] if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
+    for m in meds:
+        if (eid := by.get(medications._newest(m))) is not None:
+            edits.moved(db, pid, eid, {k: own for k, xs in moved.items()
+                                       if (own := [x for x in xs if (medications.med_key(x[1]) if k == "journal" else x[1]) == m["key"]])})
 
 
 class _Undone(Exception):
