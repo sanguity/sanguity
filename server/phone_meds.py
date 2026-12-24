@@ -44,6 +44,9 @@ UNSURE = (medications.SEVERAL, medications.DIRECTIONS, medications.BOTH, medicat
 
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WALL = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+# a number and a unit of strength in a medication's name: "500 mg", "1,000 IU", "0.05%", not the "B12" or "Q10" of the name itself
+_STRENGTH = re.compile(rf"(?:(?<![\w.,]){medications._DIGIT}+(?:[.,]{medications._DIGIT}+)*\s*-?\s*|{medications._DIGIT})"
+                       rf"(?:%|\[iu\]|international\s+units?|(?:{'|'.join(w for w, (kind, _) in medications._UNITS.items() if kind in medications._STRENGTHS and w[0].isalpha())})(?![^\W\d_]|-\d))", re.I)
 _HM = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 _ID = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(T[0-9]{2}:[0-9]{2}\.[0-9]{1,4})?\.([0-9a-f]{8}\.([0-9a-f]{16}))(\.[py])?")
 _EPOCH = datetime(1970, 1, 1)
@@ -198,10 +201,10 @@ class _Book:
 
 
 def _called(m):
-    """Its name on the screens: the person's own entry's with the strength they typed in, unless the name has that already."""
+    """Its name on the screens: the person's own entry's with the strength they typed in, unless the name has that or a strength of its own."""
     name, typed = m.get("name") or "", medications.typed_strength(m) if m.get("own") else ""
     close = lambda t: "".join(t.split()).casefold()   # noqa: E731
-    return f"{name} {typed}" if typed and not re.search(rf"(?<![\d.,]){re.escape(close(typed))}(?!\w)", close(name)) else name
+    return f"{name} {typed}" if typed and not _STRENGTH.search(name) and not re.search(rf"(?<![\d.,]){re.escape(close(typed))}(?!\w)", close(name)) else name
 
 
 def _title(m, s):

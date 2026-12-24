@@ -549,10 +549,14 @@ class Page(Same):
         with now(NOON):
             with database() as db:
                 s = phone.session(db)
-                for name, strength, more in (("Fictionamide", "10 mg", {}), ("Fictionamide", "20 mg", {}), ("Hasalready 10mg", "10 mg", {}), ("Higherol 110 mg", "10 mg", {}), ("Plainol", "", {}), ("Endol", "5 mg", {"stop": "2026-12-20"})):
+                for name, strength, more in (("Fictionamide", "10 mg", {}), ("Fictionamide", "20 mg", {}), ("Hasalready 10mg", "10 mg", {}), ("Higherol 110 mg", "10 mg", {}), ("Midol 500 mg tablet", "500 mg", {}), ("Zoo 500 mg ER", "500 mg", {}),
+                                             ("Vitamin B12 500 mcg", "500 mcg", {}), ("CoQ10 100 mg", "100 mg", {}), ("Vitamin D 1,000 IU", "1000 IU", {}), ("Vitamin B12", "500 mcg", {}),
+                                             ("Slowol 12 hr", "600 mg", {}), ("Mixol 70/30 U-100", "100 units/mL", {}), ("Plainol", "", {}), ("Endol", "5 mg", {"stop": "2026-12-20"})):
                     medications.add_own(db, pid, s, medications.check({"name": name, "strength": strength, "dose": "One", "start": "2026-11-02", **more}, True))
             got = meds_of(pid)
-            names = ["Endol 5 mg", "Fictionamide 10 mg", "Fictionamide 20 mg", "Hasalready 10mg", "Higherol 110 mg 10 mg", "Plainol"]
+            names = ["Endol 5 mg", "Fictionamide 10 mg", "Fictionamide 20 mg", "Hasalready 10mg", "Higherol 110 mg", "Midol 500 mg tablet", "Zoo 500 mg ER", "Vitamin B12 500 mcg",
+                     "CoQ10 100 mg", "Vitamin D 1,000 IU", "Vitamin B12 500 mcg", "Slowol 12 hr 600 mg", "Mixol 70/30 U-100 100 units/mL", "Plainol"]
+            names.sort()
             self.assertEqual((sorted(m["name"] for m in got["now"]), sorted(r["name"] for r in got["any_time"])), (names, names))
             self.assertEqual({m["under"] for m in got["now"]}, {"One · Since Nov 2, 2026"}, "the strength isn't said again")
             pages = {m["name"]: page_of(pid, m["key"]) for m in got["now"]}
