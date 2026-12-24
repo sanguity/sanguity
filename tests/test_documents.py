@@ -250,6 +250,16 @@ class DetailsForm(unittest.TestCase):
         self.assertEqual(got, ["Someone else changed this since you opened it. Note now says “Ask Dr Lee”. What you typed is still here: press Save again to save yours instead.",
                                "Copy sent", [["details", {"note": "Copy sent", "was": {"note": "Old"}}], ["details", {"note": "Copy sent", "was": {"note": "Ask Dr Lee"}}]], 1])
 
+    def test_a_legal_kind_that_goes_with_its_kind_is_asked_about_when_changed_since(self):
+        got = self.page("""DOC_KINDS.key = "Key document"; KEYDOC.polst = "POLST";
+          const key = docDetailsPart({...e, doc: {kind: "key", keyKind: "polst", tags: []}}, {type: "file", url: "documents/AAA"}).part[0];
+          for (const x of [key, ...key.all(() => true)]) x.isConnected = true;
+          const go = async t => { key.all(c => c.tag === "button" && c.textContent === t).at(-1).fire("click"); await settle(); };
+          await go("Edit"); key.querySelector("#docKind").value = "letter"; ANSWERS = [[409, {detail: "Changed.", now: {keyKind: "poa"}}]];
+          await go("Save"); const said = SAID; await go("Save"); return [said.split(". What")[0], SENT];""")
+        self.assertEqual(got, ["Someone else changed this since you opened it. Legal kind now says “Power of attorney”",
+                               [["details", {"kind": "letter", "keyKind": "", "was": {"kind": "key", "keyKind": k}}] for k in ("polst", "poa")]])
+
     def test_a_tag_typed_but_not_added_is_added_by_save(self):
         got = self.page("""ANSWERS = [[201, {tag: {id: 7, name: "School", colour: 1}}]]; await press("+ Tag"); f("#docNewTag").value = "School"; await press("Save"); return SENT;""")
         self.assertEqual(got, [["doc-tags", {"name": "School", "colour": 1}], ["details", {"add_tags": [7]}]])

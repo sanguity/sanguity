@@ -121,9 +121,9 @@ class Static(unittest.TestCase):
         from server import server_settings
         said = ("Health Links are the exception: the server looks up a link's host itself, to check it's a public "
                 "address, then connects to that address through the proxy")
-        with open(os.path.join(ROOT, "docs", "server-settings.md"), encoding="utf-8") as fh:   # (owner OK pending)
+        with open(os.path.join(ROOT, "docs", "server-settings.md"), encoding="utf-8") as fh:   # (owner OK 2026-12-24)
             page = fh.read()
-        for where, text in (("OUTBOUND_PROXY's help", server_settings.DEFS["OUTBOUND_PROXY"].help), ("docs/server-settings.md", page)):   # (owner OK pending)
+        for where, text in (("OUTBOUND_PROXY's help", server_settings.DEFS["OUTBOUND_PROXY"].help), ("docs/server-settings.md", page)):   # (owner OK 2026-12-24)
             self.assertIn(said, " ".join(text.split()), where)
 
     def test_the_gateway_is_where_the_network_is(self):

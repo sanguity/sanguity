@@ -1402,7 +1402,7 @@ class UnitChoices(Profiles):
         look_up = unitchoices.lookup("Vitamin D, 25-OH", "1989-3", "nmol/L")
         self.assertEqual(unitchoices.chosen(db, self.pid), {look_up: {"id": cid, "choice": "apart", "to_unit": "ng/mL"}})
         row = db.execute("SELECT * FROM unit_choices WHERE id=?", (cid,)).fetchone()
-        for words in ("Vitamin", "nmol", "robin", "1989-3"):   # (owner OK pending)
+        for words in ("Vitamin", "nmol", "robin", "1989-3"):   # (owner OK 2026-12-24)
             self.assertNotIn(words, row["value"])
             self.assertNotIn(words, row["lookup"])
         self.assertEqual((row["created_by"], row["changed"], row["changed_by"], row["used"], row["import_id"]), (self.uid, None, None, 0, None))
