@@ -1152,6 +1152,8 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   "Any time" with Mark taken, as one with no schedule does.
 - Medications' list says from when a schedule line counts when it hasn't begun, and until when one with an end does: on
   the day a schedule was changed, the old times and the new ones read as if both were to be taken every day.
+- Emergency card: a line added from an allergy no longer says "Not in the records now" once the allergy is suggested in
+  fuller words, with its criticality or what another record says, as after an update from 0.3.7.
 
 ### Security
 - Health Links: a link's size limit also counts what its files unpack to and what reading them takes in memory, and an answer that
