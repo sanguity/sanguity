@@ -284,6 +284,7 @@ def remove(db, pid, rid):
 
 
 RESUMED_MAX = 50   # the times a line was turned on again that are kept
+KNOWN = ("resumed", "answered")   # what a line keeps of being turned on (turned_on)
 REV = ("remind", "paused")   # (#1563) what a line's version takes besides its body: Remind me and paused, set alone
 
 
@@ -303,7 +304,7 @@ def listing(db, pid, ids=None):
                     "amounts": amounts or [{"amount": None, "unit": ""} for _ in times],
                     "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
                     "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
-                    **({"resumed": b["resumed"]} if b.get("resumed") else {}),
+                    **{k: b[k] for k in KNOWN if b.get(k)},
                     "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
                     "changed_by": r["changed_name"], "rev": stale.rev(r, REV)})
     return out
@@ -354,22 +355,34 @@ def ends(r, med):
 
 
 def runs_on(r, med):
-    """Whether a line was turned on, or set, since the listing of its medication that ended it stopped (med's "ended"):
-    by a "resumed" of that day or later; or of the day of the record that says so, kept with the end it gave, which was
-    still to come (med's "ended_by"): "ended" is that end once it has passed, and the line stays on."""
-    ended, by = med.get("ended"), med.get("ended_by")
-    return any(x[0] >= ended or (len(x) > 2 and by and x[0] == by[0]) for x in r.get("resumed") or ())
+    """Whether a line goes on though its medication's latest listing stopped, or has its end planned (med's "ended"):
+    someone set the line, changed it or turned it on knowing of that. What they answered is kept as "answered": that
+    listing's record (by its day), its end, and whether it had stopped, as they were then (turned_on). The line goes on
+    - past a record that had stopped then, whatever end its source gives it since;
+    - past an end planned then, when it comes (another record that plans the same day says nothing new), or when its source
+      has moved it to a later day.
+    It ends again with a stop that came later: another record's, or that same record's whose status says Stopped since,
+    or whose planned end is now an earlier day. (www/js/meds.js mrRunsOn is the same.)"""
+    a = r.get("answered")
+    if not a:
+        return False
+    by = medications.ended_by(med)
+    same = a["record"] == by["record"]
+    return same and a["stopped"] if by["stopped"] else a["end"] == by["end"] or (same and a["end"] < by["end"])
 
 
 def turned_on(r, med, day):
-    """Line r (its body) as someone sets it or turns it on: one that ended with a listing of its medication (med's
-    "ended") runs again, from day ("resumed": [[the day it ended, the day it was turned on]], or None for a new line,
-    day None; with a third day, the end that listing's record gives, where that's still to come: runs_on). r itself when
-    there's nothing to turn on."""
-    ended, by = (med or {}).get("ended"), (med or {}).get("ended_by")
-    if not ended or runs_on(r, med):
+    """Line r (its body) as someone sets it, changes it or turns it on, on day (None: a new line): "answered" is what they
+    knew then of the listing of its medication that ended it, or will (runs_on), and one that had ended runs again from
+    that day: "resumed" gets [the day it ended, day], between which it gave nothing. r itself when there's nothing to keep."""
+    ended = (med or {}).get("ended")
+    if not ended:
         return r
-    return {**r, "resumed": [*(r.get("resumed") or []), [ended, day, *([by[1]] if by and ended < by[1] else [])]][-RESUMED_MAX:]}
+    by, now = medications.ended_by(med), day or clock.today().isoformat()
+    again = [[ended, day]] if day and ended < day and not runs_on(r, med) else []
+    out = {**r, "answered": {**by, "stopped": by["stopped"] or by["end"] <= now},
+           **({"resumed": [*(r.get("resumed") or []), *again][-RESUMED_MAX:]} if again else {})}
+    return r if out == r else out
 
 
 def on_today(m, lines, started, iso):
@@ -387,7 +400,7 @@ def on_today(m, lines, started, iso):
 
 def off(r, iso):
     """Whether a day is between the one a line ended and the one it was turned on again: it gives nothing."""
-    return any(x[1] and x[0] < iso < x[1] for x in r.get("resumed") or ())
+    return any(b and a < iso < b for a, b in r.get("resumed") or ())
 
 
 def stopped_at(med):
@@ -560,7 +573,7 @@ def feed_events(db, pid, full, today):
         begin = _real(begins(r, m))   # (#1412) not before its medication starts
         if begin is None or begin > calendar.LAST_DAY:   # restored from late 9999: never in the calendar
             continue
-        again = max((x[1] for x in r.get("resumed") or () if x[1]), default=None)   # turned on again: from that day
+        again = max((b for _, b in r.get("resumed") or () if b), default=None)   # turned on again: from that day
         begin = max(begin, date.fromisoformat(again)) if again else begin
         last, _ = ends(r, m)
         last_day = date.fromisoformat(last) if last else None
