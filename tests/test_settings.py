@@ -2753,8 +2753,6 @@ class PageWords(unittest.TestCase):
 
     def test_a_place_is_written_one_way(self):
         """Settings → You → Display: arrows, and the part (You or Install) named, on every page and in the server's words."""
-        # health.js's "(Settings → Display → Units)", which browser_check compares, is as it was
-        known = {"health.js": 1}
         bad = {}
         for folder, ext in (("www", ".html"), (os.path.join("www", "js"), ".js"), ("server", ".py")):
             for name in sorted(os.listdir(os.path.join(ROOT, folder))):
@@ -2770,7 +2768,7 @@ class PageWords(unittest.TestCase):
                 else:
                     text = re.sub(r"/\*.*?\*/|<!--.*?-->|(?<![:\"'])//[^\n]*", "", text, flags=re.S)
                 found = re.findall(r"Settings → (?!You\b|Install\b|Apps\b)[A-Z]\w+|(?:under|in|on) (?:Settings|Sources), [A-Z]\w+|: Profile, [A-Z]\w+", " ".join(text.split()))
-                if len(found) > known.get(name, 0):
+                if found:
                     bad[name] = found
         self.assertEqual(bad, {})
 
