@@ -1458,6 +1458,7 @@ class InTheRecords(unittest.TestCase):
                  ("over since the line began", [five], "on", rec(-40, 40, "Completed", end=iso(-30)), False),
                  ("over on the day it began", [five], "on", rec(-70, 40, "Completed", end=iso(-60)), False),
                  ("stopped, and not when", [five], "new", rec(-200, 40, "Stopped"), False),
+                 ("stopped, its end still ahead", [five], "new", rec(-200, 40, "Stopped", end=iso(5)), False),
                  ("a strength taken then", [five, ten], "new", rec(-200, 10, "Stopped", end=iso(-195)), False)]
         for name, before, how, comes, goes_on in cases:
             with self.subTest(name):
@@ -1479,7 +1480,7 @@ class InTheRecords(unittest.TestCase):
     def said_everywhere(self, db, pid):
         """What each place lists of a profile's medications: {"summary": [(name, instructions)], "pdf": its text,
         "card", "share", "then" (a link with a last day, today): the same, "notes": every note said,
-        "page": [Current's words, the drawer's records, whether it says more than one strength]}"""
+        "page": for each medication [whether it's current, Current's words, Edit's directions, the sentence said with it]}"""
         import io
         from pypdf import PdfReader
         from server import clock, crypto, emergency, share_links
@@ -1499,7 +1500,7 @@ class InTheRecords(unittest.TestCase):
                "notes": {s.get("medications_note"), *(x.get("note") for x in card + share + then)}, "page": None}
         if shutil.which("node") or os.environ.get("CI"):
             from pagejs import page_js
-            out["page"] = page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), MEDS.map(m => [mrCurrent(m), medListed(m), mmListed(m).dose, medBeside(m).length])",
+            out["page"] = page_js(f"DATA.medications = {json.dumps(self.c.get(p + '/data').json()['medications'])}, medsLoad(), MEDS.map(m => [mrCurrent(m), medListed(m), mmListed(m).dose, medNote(m)])",
                                   ["dates.js", "meds.js", "medications.js", "medmine.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => ({addEventListener() {}, closest() {}, before() {}, after() {}});")
         return out
 
@@ -1535,98 +1536,194 @@ class InTheRecords(unittest.TestCase):
                 if got["page"]:
                     self.assertEqual(got["page"][0][0], stays)
 
-    def test_two_schedules_of_one_medicine_are_both_said(self):
-        """One source lists one strength twice from one day, in the morning and at bedtime: both sets of instructions are said in
-        every place, in one row, with no word of more than one strength. One of them ended or stopped, or its two entries in the
-        same words: one. Two sources' words for one prescription, or a newer file's of the same day: one, as it was."""
-        from server import clock, med_reminders
+    def test_two_sets_of_directions_are_each_listed(self):
+        """One source lists one strength twice from one day, in the morning and at bedtime, or its dose changed: the records don't
+        say which, so every place lists each by itself, with the day and a sentence, never one instruction made of two, and
+        counts one medication. One of them ended or stopped, the same words twice, two sources' words for one prescription, or a
+        newer file's of the same day: one row and no sentence, as it was."""
+        from server import clock
         iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
         db = dbm.connect()
         self.addCleanup(db.close)
         name = "Insulin fictargine 100 unit/mL"
-        am, pm, both = "10 units every morning", "22 units at bedtime", "10 units every morning; 22 units at bedtime"
+        am, noon, pm = "10 units every morning", "5 units at noon", "22 units at bedtime"
 
         def one(i, dose, t=-30, src="Maple Grove Clinic", title=name, **k):
             return med(i, iso(t), title, instructions=dose, src=src, **{"status": "Active", **k})
         ahead = {"status": "Active", "end": iso(9)}
         for case, imports, want in (
-                ("one document", [[one("a", am), one("b", pm)]], both),
-                ("the records' order", [[one("a", pm), one("b", am)]], f"{pm}; {am}"),
-                ("no source named", [[one("a", am, src=None), one("b", pm, src=None)]], both),
-                ("three", [[one("a", am), one("b", "5 units at noon"), one("c", pm)]], "10 units every morning; 5 units at noon; 22 units at bedtime"),
-                ("one with an end to come", [[one("a", am, **ahead), one("b", pm)]], both),
-                ("both with one", [[one("a", am, **ahead), one("b", pm, end=iso(12))]], both),
-                ("another source has one of them in its own words", [[one("a", am), one("b", pm)], [one("c", "22 u qhs", src="Hospital B")]], both),
-                ("one ended", [[one("a", am, end=iso(-3)), one("b", pm)]], pm),
-                ("one stopped", [[one("a", am), one("b", pm, status="Stopped")]], am),
-                ("one on hold", [[one("a", am, status="On hold"), one("b", pm)]], pm),
-                ("the same words", [[one("a", pm), one("b", pm.upper(), title=name + " pen")]], pm.upper()),
-                ("one with none", [[one("a", ""), one("b", pm)]], pm),
-                ("two sources", [[one("a", am)], [one("b", "10 u qam", src="Hospital B")]], "10 u qam"),
-                ("two sources in one file", [[one("a", am), one("b", "10 u qam", src="Hospital B")]], "10 u qam"),
-                ("a newer file", [[one("a", am)], [one("b", "12 units every morning")]], "12 units every morning"),
-                ("another day", [[one("a", am, -50), one("b", pm)]], pm)):
+                ("one document", [[one("a", am), one("b", pm)]], [am, pm]),
+                ("the records' order", [[one("a", pm), one("b", am)]], [pm, am]),
+                ("no source named", [[one("a", am, src=None), one("b", pm, src=None)]], [am, pm]),
+                ("three", [[one("a", am), one("b", noon), one("c", pm)]], [am, noon, pm]),
+                ("one of them twice", [[one("a", pm), one("b", am), one("c", pm.upper(), title=name + " pen")]], [am, pm.upper()]),
+                ("one with an end to come", [[one("a", am, **ahead), one("b", pm)]], [am, pm]),
+                ("both with one", [[one("a", am, **ahead), one("b", pm, end=iso(12))]], [am, pm]),
+                ("another source has one of them in its own words", [[one("a", am), one("b", pm)], [one("c", "22 u qhs", src="Hospital B")]], [am, pm]),
+                ("one ended", [[one("a", am, end=iso(-3)), one("b", pm)]], [pm]),
+                ("one stopped", [[one("a", am), one("b", pm, status="Stopped")]], [am]),
+                ("one on hold", [[one("a", am, status="On hold"), one("b", pm)]], [pm]),
+                ("the same words", [[one("a", pm), one("b", pm.upper(), title=name + " pen")]], [pm.upper()]),
+                ("one with none", [[one("a", ""), one("b", pm)]], [pm]),
+                ("two sources", [[one("a", am)], [one("b", "10 u qam", src="Hospital B")]], ["10 u qam"]),
+                ("two sources in one file", [[one("a", am), one("b", "10 u qam", src="Hospital B")]], ["10 u qam"]),
+                ("a newer file", [[one("a", am)], [one("b", "12 units every morning")]], ["12 units every morning"]),
+                ("another day", [[one("a", am, -50), one("b", pm)]], [pm])):
             with self.subTest(case):
                 got = self.said_everywhere(db, self.stored(db, *imports))
                 for place in ("summary", "share", "then"):
-                    self.assertEqual([x[1] for x in got[place]], [want], place)
-                self.assertEqual((len(got["card"]), got["card"][0].split(": ", 1)[1]), (1, want))
-                self.assertIn(want, got["pdf"])
+                    self.assertEqual([x[1] for x in got[place]], want, place)
+                self.assertEqual([x.split(" (listed")[0].split(": ", 1)[1] for x in got["card"]], want)
+                self.assertEqual([" (listed" in x for x in got["card"]], [len(want) > 1] * len(want))
                 self.assertIn("Current medications (1)", got["pdf"])
+                for x in want:
+                    self.assertIn(x, got["pdf"])
+                say = medications.DIRECTIONS if len(want) > 1 else None
                 if case != "one stopped":
-                    self.assertEqual(got["notes"], {None})
+                    self.assertEqual(got["notes"], {say})
+                    self.assertEqual(medications.DIRECTIONS in got["pdf"], len(want) > 1)
                 if got["page"]:
-                    self.assertEqual(got["page"], [[True, want, want, 0]])
-        # beside another strength: each strength a row, with both of its own; the note is of the strengths
-        got = self.said_everywhere(db, self.stored(db, [one("a", am), one("b", pm), one("c", "4 units at noon", -5, title="Insulin fictargine 300 unit/mL")]))
-        for place in ("summary", "share", "then"):
-            self.assertEqual(got[place], [("Insulin fictargine 300 unit/mL", "4 units at noon"), (name, both)], place)
-        self.assertEqual(got["notes"], {medications.SEVERAL})
-        if got["page"]:
-            self.assertIn(f"{name} · {both} (listed", got["page"][0][1])
+                    ((current, words, edit, note),) = got["page"]
+                    self.assertEqual((current, edit in want, note), (True, True, say))
+                    self.assertEqual([x.split(" (listed")[0].split(" · ")[-1] for x in words.replace("; also listed: ", "; ").split("; ")], want)
+                    self.assertEqual("; also listed: " in words, len(want) > 1)
+        # beside another strength, taken still or not: each a row, the newest first, and one sentence true of both
+        for case, last, rows in (("taken", {}, [("Insulin fictargine 300 unit/mL", noon), (name, am), (name, pm)]), ("over", {"status": "Completed", "end": iso(-2)}, [(name, am), (name, pm)])):
+            with self.subTest("another strength " + case):
+                got = self.said_everywhere(db, self.stored(db, [one("a", am), one("b", pm), one("c", noon, -5, title="Insulin fictargine 300 unit/mL", **last)]))
+                for place in ("summary", "share", "then"):
+                    self.assertEqual(got[place], rows, place)
+                self.assertEqual(got["notes"], {medications.BOTH})
+                if got["page"]:
+                    self.assertEqual(got["page"][0][3], medications.BOTH)
+        # another medication's rows and sentence aren't touched
+        got = self.said_everywhere(db, self.stored(db, [one("a", am), one("b", pm), one("c", noon, title="Placebex 5 mg tablet")]))
+        self.assertEqual((got["summary"], got["card"][2]), ([(name, am), (name, pm), ("Placebex 5 mg tablet", noon)], "Placebex 5 mg tablet: " + noon))
+        self.assertIn("Current medications (2)", got["pdf"])
 
-    def test_two_schedules_changed_stopped_and_reminded(self):
-        """Both schedules of one medicine through the app: its words typed in stand for both, a change of something else leaves
-        both, Stopped taking stops both, Started again has both; its calendar entry says both, a reminder and Supply's count
-        go by the schedule set, once."""
-        from server import clock, med_reminders, supply
+    def test_directions_from_real_files_are_never_joined(self):
+        """Through the importers: one C-CDA document with a morning and a bedtime entry; two documents of one clinic in one upload,
+        the dose changed between them; an order and its statement in one FHIR file; and two uploads' directions after Export
+        everything is loaded elsewhere. No place says one instruction made of two; where both are listed the sentence is with them."""
+        from server import clock, export, importers, profiles
+        from server.importers import ccda
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        folder = tempfile.mkdtemp(dir=TMP)
+
+        def entry(n, name, dose):
+            return (f'<entry><substanceAdministration classCode="SBADM" moodCode="EVN"><id root="2.16.840.1.113883.19.5.9" extension="{n}"/><text>{dose}</text><statusCode code="active"/>'
+                    f'<effectiveTime xsi:type="IVL_TS"><low value="{iso(-400).replace("-", "")}"/></effectiveTime><consumable><manufacturedProduct><manufacturedMaterial>'
+                    f'<code code="1" codeSystem="2.16.840.1.113883.6.88" displayName="{name}"/></manufacturedMaterial></manufacturedProduct></consumable></substanceAdministration></entry>')
+
+        def documents(*docs):   # each (the day it was made, its entries)
+            files = {}
+            for i, (made, entries) in enumerate(docs):
+                files[f"DOC{i}.XML"] = path = os.path.join(folder, f"DOC{i}.XML")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write('<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><templateId root="2.16.840.1.113883.10.20.22.1.2"/>'
+                            f'<effectiveTime value="{iso(made).replace("-", "")}"/><custodian><assignedCustodian><representedCustodianOrganization><name>Maple Grove Clinic</name>'
+                            '</representedCustodianOrganization></assignedCustodian></custodian><component><structuredBody><component><section>'
+                            f'<code code="10160-0" codeSystem="2.16.840.1.113883.6.1"/><title>Medications</title>{"".join(entries)}</section></component></structuredBody></component></ClinicalDocument>')
+            return files
+
+        def profile(*parsed):
+            pid = self.stored(db)
+            for n, data in enumerate(parsed):
+                with dbm.transaction(db):
+                    records.store(db, pid, data, f"connection:{n + 30}", fmt="ccda")
+            return pid
+
+        def check(pid, want, order=True):
+            got = self.said_everywhere(db, pid)
+            places = [[x[1] for x in got[k]] for k in ("summary", "share", "then")] + [[x.split(" (listed")[0].split(": ", 1)[1] for x in got["card"]]]
+            for x in places:
+                self.assertEqual(x if order else sorted(x), want if order else sorted(want))
+            say = medications.DIRECTIONS if len(want) > 1 else None
+            self.assertEqual(got["notes"], {say})
+            if got["page"]:
+                self.assertEqual(got["page"][0][3], say)
+        insulin, tablet = "insulin fictargine 100 unit/mL", "fictorin 500 mg tablet"
+        with self.subTest("one document"):
+            check(profile(ccda.parse(documents((-20, [entry("m1", insulin, "10 units every morning"), entry("m2", insulin, "22 units at bedtime")])))["data"]),
+                  ["10 units every morning", "22 units at bedtime"])
+        for ids in (("m1", "m1"), ("m1", "m2")):
+            with self.subTest("two documents in one upload", ids=ids):
+                out = importers.run(documents((-200, [entry(ids[0], tablet, "Take 1 tablet twice daily")]), (-20, [entry(ids[1], tablet, "Take 2 tablets twice daily")])))
+                check(profile(out["data"]), ["Take 1 tablet twice daily", "Take 2 tablets twice daily"], order=False)
+        with self.subTest("an order and its statement"):
+            path, drug = os.path.join(folder, "b.json"), {"text": tablet}
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in (
+                    {"resourceType": "Patient", "id": "1", "name": [{"text": "Mira"}]},
+                    {"resourceType": "MedicationRequest", "id": "q", "status": "active", "intent": "order", "medicationCodeableConcept": drug, "authoredOn": iso(-100),
+                     "dosageInstruction": [{"text": "Take 1 tablet by mouth twice daily with meals"}]},
+                    {"resourceType": "MedicationStatement", "id": "s", "status": "active", "medicationCodeableConcept": drug, "effectivePeriod": {"start": iso(-100)},
+                     "basedOn": [{"reference": "MedicationRequest/q"}], "dosage": [{"text": "1 tablet, oral, 2 times daily"}]})]}, f)
+            check(profile(fhir.parse({"b.json": path})["data"]), ["Take 1 tablet by mouth twice daily with meals", "1 tablet, oral, 2 times daily"], order=False)
+        with self.subTest("two uploads, moved"):
+            pid = profile(*(ccda.parse(documents((made, [entry(n, insulin, dose)])))["data"] for made, n, dose in ((-200, "m1", "10 units every morning"), (-20, "m2", "14 units every morning"))))
+            check(pid, ["14 units every morning"])
+            r, archive = self.c.get(f"/api/profiles/{pid}/export"), os.path.join(folder, "moved.zip")
+            self.assertEqual(r.status_code, 200)
+            with open(archive, "wb") as f:
+                f.write(r.content)
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            there = profiles.create_profile(db, "Moved (fictional)", owner_id=uid)
+            self.addCleanup(profiles.delete_profile, db, there)
+            export.import_archive(db, there, archive)
+            check(there, ["10 units every morning", "14 units every morning"], order=False)
+
+    def test_two_sets_of_directions_changed_stopped_and_reminded(self):
+        """Two sets of directions through the app: Edit starts from the leading one's, the person's own stand for both, a name, a
+        strength or a prescriber typed in leaves both listed, Stopped taking stops both, Started again has the leading one's; the
+        calendar's entry lists both, its reminder and Supply's count go by the schedule set, once; a card saved with one of
+        them has it from the records still."""
+        from server import clock, emergency, med_reminders, supply
         iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
         db = dbm.connect()
         self.addCleanup(db.close)
-        both = "2 tablets every morning; 1 tablet at bedtime"
-        rows = [med("a", iso(-90), "Fictorin 5 mg tablet", instructions="2 tablets every morning", status="Active", src="Fictional clinic"),
-                med("b", iso(-90), "Fictorin 5 mg tablet", instructions="1 tablet at bedtime", status="Active", src="Fictional clinic")]
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        am, pm = "2 tablets every morning", "1 tablet at bedtime"
+        rows = [med("a", iso(-90), "Fictorin 5 mg tablet", instructions=am, status="Active", src="Fictional clinic"),
+                med("b", iso(-90), "Fictorin 5 mg tablet", instructions=pm, status="Active", src="Fictional clinic")]
         pid = self.scheduled_med(db, *rows)
         p = f"/api/profiles/{pid}/medications"
-        said = lambda: [x[1] for x in self.said_everywhere(db, pid)["summary"]]   # noqa: E731
         now = lambda: self.c.get(f"/api/profiles/{pid}/data").json()["medications"][0]   # noqa: E731
-        self.assertEqual(self.doses_today(db, pid), (1, 1, True))
-        self.assertEqual({e["dose"] for e in med_reminders.feed_events(db, pid, True, clock.today())[0]}, {both})
+        self.assertEqual((self.doses_today(db, pid), len(med_reminders.feed_events(db, pid, True, clock.today())[0])), ((1, 1, True), 1))
+        self.assertEqual({e["dose"] for e in med_reminders.feed_events(db, pid, True, clock.today())[0]}, {f"{am}; also listed: {pm}"})
         self.assertEqual({e["dose"] for e in med_reminders.feed_events(db, pid, False, clock.today())[0]}, {""})
         self.assertEqual(supply.use_on(med_reminders.listing(db, pid), clock.today(), now(), "tablet"), 1)
-        edit = lambda **k: self.assertEqual(self.c.put(p + "/listed", headers=H, json={"key": "fictorin", "start": iso(-90), "dose": both, "status": "Active", "was": "", **k}).status_code, 200)   # noqa: E731
-        edit(prescriber="Dr. Fiction")
-        self.assertEqual((said(), "dose" in now()["change"]), ([both], False))
-        rev = now()["change"]["rev"]
-        edit(dose="As I take it", was=rev)
-        self.assertEqual(said(), ["As I take it"])
-        # longer together than Edit takes: something else is changed all the same, and both are said still
-        long = [med(i, iso(-90), "Fictorin 5 mg tablet", instructions=w * 300, status="Active", src="Fictional clinic") for i, w in (("a", "x"), ("b", "y"))]
-        pid = self.stored(db, long)
-        p = f"/api/profiles/{pid}/medications"
+        found = [x for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"]
+        line = f"Fictorin 5 mg tablet: {pm}"
+        for frm in (found[1]["key"], ""):   # (added from the records, or typed in the same words)
+            card = {"detailsFrom": {}, "details": {}, "saved": iso(-1), "seen": [], "sections": {"medications": {"lines": [{"text": line, "from": frm}]}}}
+            offered, gone = emergency.offered(card, found)
+            self.assertEqual(([x["text"].split(" (listed")[0] for x in offered], gone), ([f"Fictorin 5 mg tablet: {am}"], []))
+
+        def edit(**k):
+            was = (now().get("change") or {}).get("rev", "")
+            r = self.c.put(p + "/listed", headers=H, json={"key": "fictorin", "start": iso(-90), "dose": pm, "status": "Active", "was": was, **k})
+            self.assertEqual(r.status_code, 200, r.text)
+        for typed, title in (({"prescriber": "Dr. Fiction"}, "Fictorin 5 mg tablet"), ({"name": "My pill"}, "My pill"), ({"name": "My pill", "strength": "7 mg"}, "My pill 7 mg")):
+            edit(**typed)
+            got = self.said_everywhere(db, pid)
+            self.assertEqual((got["summary"], got["notes"], "dose" in now()["change"]), ([(title, am), (title, pm)], {medications.DIRECTIONS}, False))
+        edit(dose="As I take it")
         got = self.said_everywhere(db, pid)
+        self.assertEqual((got["summary"], [x[1] for x in got["share"]], got["notes"]), ([("Fictorin 5 mg tablet", "As I take it")], ["As I take it"], {None}))
+        self.assertEqual({e["dose"] for e in med_reminders.feed_events(db, pid, True, clock.today())[0]}, {"As I take it"})
         if got["page"]:
-            self.assertEqual(got["page"][0][2], "y" * 300)
-        edit(prescriber="Dr. Fiction", dose="y" * 300)
-        both_long = "x" * 300 + "; " + "y" * 300
-        self.assertEqual((said(), [x[1] for x in self.said_everywhere(db, pid)["share"]]), ([both_long], [both_long]))
-        # as listed again, then stopped and started again
+            self.assertEqual(got["page"], [[True, "As I take it", pm, None]])
         pid = self.stored(db, rows)
         p = f"/api/profiles/{pid}/medications"
         self.assertEqual(self.c.post(p + "/stopped", headers=H, json={"key": "fictorin", "day": iso(-10)}).status_code, 200)
-        self.assertEqual((said(), [x[1] for x in self.said_everywhere(db, pid)["share"]]), ([], [both]))
+        got = self.said_everywhere(db, pid)
+        self.assertEqual((got["summary"], [x[1] for x in got["share"]]), ([], [pm]))
         self.assertEqual(self.c.post(p + "/again", headers=H, json={"key": "fictorin", "day": iso(-3)}).status_code, 200)
-        self.assertEqual(said(), [both])
+        got = self.said_everywhere(db, pid)
+        self.assertEqual(([x[1] for x in got["summary"]], got["notes"]), ([pm], {None}))
 
     def test_a_schedule_turned_on_stays_on_past_an_end_ahead(self):
         """5 mg active, 10 mg listed as stopped already, its end still to come: a schedule turned on (or set, or changed) today

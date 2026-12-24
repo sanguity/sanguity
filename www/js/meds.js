@@ -225,7 +225,7 @@ function openMedication(m) {
   drawer.dataset.med = m.key;   // (medShown)
   const find = medFind(m);
   body.append(el("p", {class: "ov-feat-find med-find", text: find}), medChart(m, find),
-    ...present(medBeside(m).length || medLater(m) ? el("p", {class: "hint", text: medLater(m) ? MED_LATER : MED_SEVERAL}) : null));
+    ...present(medNote(m) ? el("p", {class: "hint", text: medNote(m)}) : null));
   // its key facts, as every record's (#406): those the finding doesn't say
   body.append(...present(drawerFacts([["Why it stopped", m.stop && medLead(m)?.reason || ""], ["RxNorm", (m.rxnorm || []).join(", ")]], "facts")));
   body.append(...medMineSection(m));   // your own entry, or your change beside the records', and Edit (medmine.js, #1092)
@@ -336,13 +336,10 @@ const mrOf = m => mrAll(m).filter(r => !r.paused);
    strength ("still"), or an end after that day ("until") */
 const medRuns = (s, day = zToday()) => !!s.open || (s.until ? s.until > day : !!s.still);
 const mrCurrent = m => m.spans.some(s => medRuns(s));
-/* the listing a medication is known by, its name that one's title (server/medications.lead), and those of another strength
-   current beside it (beside) */
+/* the listing a medication is known by, its name that one's title (server/medications.lead), and those of another strength,
+   or listed together with one, current beside it (beside) */
 const medLead = m => m.spans.find(s => s.lead) || m.spans.at(-1);
 const medBeside = m => m.spans.filter(s => s !== medLead(m) && !s.twin && medRuns(s));
-/* the instructions to say for a listing: its own, and those listed together with it (server/medications.doses) */
-const medDoses = (m, s) => !s.together ? s.dose || "" : [...new Map(m.spans.filter(x => x === s || x.together === s.together && (x.to === s.to || medRuns(x) && medRuns(s)))
-  .filter(x => x.dose).reverse().map(x => [x.dose.toLowerCase(), x.dose])).values()].reverse().join("; ");
 /* the first day Stopped taking can be given: each strength taken now had begun (server/medications.mark_stopped) */
 const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zToday() && medRuns(s)).map(s => s.from)].sort().at(-1);
 /* said where more than one strength of a medication is listed as current (server/medications.SEVERAL), and the day of the
@@ -350,6 +347,13 @@ const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zTod
 const MED_SEVERAL = "The records list more than one strength and don't say whether one replaced another.";
 const MED_LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other.";   // (LATER there; unsure: only once the other's end has come)
 const medLater = m => !!m.later && m.ended <= zToday() && mrCurrent(m) && !medBeside(m).length;
+const MED_DIRECTIONS = "The records list more than one set of directions and don't say whether one replaced another.";
+const MED_BOTH = "The records list more than one strength and more than one set of directions, and don't say whether one replaced another.";
+/* which of the four is said of a medication, or null (server/medications.unsure) */
+function medNote(m) {
+  const on = [medLead(m), ...medBeside(m)], n = new Set(on.map(s => s?.together || s)).size;   // (n: the strengths)
+  return on.length < 2 ? medLater(m) ? MED_LATER : null : n === on.length ? MED_SEVERAL : n > 1 || m.later && m.ended <= zToday() ? MED_BOTH : MED_DIRECTIONS;
+}
 const medSeen = s => s.seen || s.from;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */

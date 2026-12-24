@@ -508,7 +508,6 @@ def _build(db, link, today, section):
         for m in then if scope["to"] else data.get("medications") or []:
             spans = [x for x in m.get("spans") or [] if isinstance(x, dict)]
             known = medications.lead(spans) if spans else None
-            words_of = lambda s: "; ".join(map(_text, medications.doses(s, spans, on)))   # noqa: E731, B023 (each set of instructions listed together; called in this turn)
             # (one only no longer listed goes to the day it last was, which its status says)
             start, stop = (spans[0].get("from") if spans else None), m.get("stop") or (known.get("to") if known and medications.unlisted(known) else None)
             if not start or (scope["to"] and start > scope["to"]) or (scope["from"] and stop and stop < scope["from"]):
@@ -517,18 +516,18 @@ def _build(db, link, today, section):
             # it: that field alone of the entry. A record's own strength is in its name, the listing's title, already
             typed = _text(medications.typed_strength(m), 100)
             off = medications.restarts(m)   # (#1161: its first day alone would hide the time it wasn't taken)
-            # another strength current beside it: a row of its own, each from its own first day
+            # another strength current beside it, or other instructions listed together: a row of its own, each from its own first day
             more = [s for s in medications.beside(spans) if medications.runs(s, on)]
             mine = [(known, {"name": _text(m.get("name") or "Medication", 200), **({"strength": typed} if typed else {}),
-                             "instructions": words_of(known),
+                             "instructions": _text(known.get("dose")),
                              "since": known["from"] if more else start, "until": stop, "status": _text(known.get("status"), 40),
                              **({"gaps": off} if off and not more else {})})]
-            mine += [(s, {"name": _text(s.get("title") or "Medication", 200), "instructions": words_of(s),
+            mine += [(s, {"name": _text(s.get("title") or "Medication", 200), "instructions": _text(s.get("dose")),
                           "since": s["from"], "until": s.get("until"), "status": _text(s.get("status"), 40)}) for s in more]
-            if unsure := medications.unsure(m, sum(medications.runs(s, on) for s, _ in mine), min(on, today)):
+            if unsure := medications.unsure(m, [s for s, _ in mine if medications.runs(s, on)], min(on, today)):
                 mine = [(s, {**r, "listed": medications.listed_on(s), "note": unsure} if medications.runs(s, on) else r) for s, r in mine]
-            mine.sort(key=lambda x: medications.listed_on(x[0]), reverse=True)
-            meds.append([r for _, r in mine])
+            row = {id(s): r for s, r in mine}
+            meds.append([row[id(s)] for s in medications.newest_first([s for s, _ in mine], spans)])
         out["medications"] = [r for g in sorted(meds, key=lambda g: (g[0]["name"].lower(), g[0]["since"])) for r in g]
     cfg = None
 

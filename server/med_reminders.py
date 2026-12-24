@@ -607,7 +607,7 @@ def feed_events(db, pid, full, today):
             a, b = zones.get(r["tz"], (y0, y1))
             zones[r["tz"]] = (min(a, y0), max(b, y1))
         spans = m.get("spans") or []
-        dose = bidi.strip(calendar._CONTROL.sub("", "; ".join(medications.doses(medications.lead(spans), spans, today.isoformat())) if spans else ""))
+        dose = bidi.strip(calendar._CONTROL.sub("", medications.directions(spans, today.isoformat()) if spans else ""))
         at_times = {}
         for at, x in zip(r["times"], r["amounts"]):
             at_times.setdefault(at, []).append(said(x))
