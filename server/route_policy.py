@@ -389,6 +389,14 @@ PHONE: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW, ("POST", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW,
     ("PUT", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW, ("PATCH", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
     ("DELETE", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
+    # the Timeline and one record (phone_timeline.py), and the corrections made there (routes_edits.PHONE_EDITS alone) with
+    # their undo; the same result from two sources, or not, and its undo
+    ("GET", "/api/profiles/{pid}/phone/timeline"): ALLOW, ("GET", "/api/profiles/{pid}/phone/records/{event}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/edits"): ALLOW, ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/same"): ALLOW, ("DELETE", "/api/profiles/{pid}/same/{rid}"): ALLOW,
+    # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
+    ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
 }
 
 
