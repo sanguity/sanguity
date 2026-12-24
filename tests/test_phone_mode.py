@@ -190,6 +190,7 @@ class Routes(unittest.TestCase):
                           ("POST", "/api/phone/backup/password"), ("DELETE", "/api/phone/backup/password"),
                           ("GET", "/api/profiles/{pid}/phone/labs"), ("GET", "/api/profiles/{pid}/phone/labs/{key}"),
                           ("PUT", "/api/profiles/{pid}/latest/seen"),
+                          ("GET", "/api/profiles/{pid}/phone/overview"), ("PUT", "/api/profiles/{pid}/news/seen"),
                           ("GET", "/api/profiles/{pid}/phone/medications"), ("GET", "/api/profiles/{pid}/phone/medications/{key}"),
                           ("POST", "/api/profiles/{pid}/phone/doses"), ("DELETE", "/api/profiles/{pid}/phone/doses/{did}")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):

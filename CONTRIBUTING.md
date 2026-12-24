@@ -137,6 +137,7 @@ python tests/test_phone_restore.py     # the phone app's backup restored: everyt
 python tests/test_series.py            # one person's lab series, ready to show: the same as the page's own code gives, on every sample and ten years
 python tests/test_phone_labs.py        # the phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives
 python tests/test_phone_meds.py        # the phone app's Medications: the same rows, words and today's doses as the page's own code gives; a dose logged once, taken back
+python tests/test_phone_overview.py    # the phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures

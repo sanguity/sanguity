@@ -2386,6 +2386,9 @@ plain on purpose (`AtRest`).
   `…/medications/{key}`, `POST …/phone/doses` and `DELETE …/phone/doses/{did}`. Each asks for the person's role on the
   profile: a viewer to read, an editor to log a dose or take one back. A medication is named by a hash of its name, so no
   path holds one. A refusal never repeats what was sent, and the activity log keeps what was done, not the medication.
+- **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
+  `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
+  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
@@ -2448,7 +2451,7 @@ plain on purpose (`AtRest`).
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
-  `tests/test_phone_restore.py`, `tests/test_phone_labs.py`, `tests/test_phone_meds.py`.
+  `tests/test_phone_restore.py`, `tests/test_phone_labs.py`, `tests/test_phone_meds.py`, `tests/test_phone_overview.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

@@ -1,0 +1,490 @@
+#!/usr/bin/env python3
+"""The phone app's Overview (server/phone_overview.py, server/routes_phone_overview.py), against the web page's own code:
+www/js/overview.js run whole in node on the same records at the same moment. Its headline (ovHeadline, drawFinding), the
+draw that's about (ovLastDraw), the labs outside their range with their values and words (ovKeyLabs, ovLeftOut), the next
+appointment, and an import's records counted (news.js newsCountsLine). For every made-up sample, ten years of records and
+made-up records with a case for each rule, in three choices of units, zones and date formats.
+
+Then: what can't be judged is said so; a draw today late in the evening, dated ahead, of one result, of words alone, partly
+hidden; today's doses are Medications' own and logged from here; what's new till it's seen; the backup; two profiles; no
+records; who may ask; how big an answer is and how long it takes. Fictional data only.
+
+  python3 tests/test_phone_overview.py
+"""
+import datetime, json, logging, os, re, shutil, time, unittest
+from unittest import mock
+
+import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+
+ENV = dict(os.environ)
+import test_series as made   # noqa: E402  (its records and its way into the page's code; the app is phone mode's)
+os.environ.clear()
+os.environ.update(ENV)
+
+import make_samples   # noqa: E402
+from pagejs import page_js   # noqa: E402
+from server import clock, db as dbm, edits, importers, med_reminders, phone, phone_backup, phone_overview, records, settings   # noqa: E402
+
+logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
+NOW = "2026-11-20T17:00:00+00:00"   # noon in New York, a few days after the ten years end
+WAYS = [("reported", "America/New_York", "mdy"), ("conventional", "", "dmy"), ("si", "Asia/Tokyo", "ymd")]
+DEFAULT_KEYS = settings.get_def("overview.keyLabs").default
+MARK = {"high": "▲ High", "low": "▼ Low", "flagged": "◆ Flagged"}
+
+
+def setUpModule():
+    mode.setUpModule()
+    made.DB = dbm.connect()
+    made.UID = phone.person_id(made.DB)
+    clock.start(NOW)
+
+
+def tearDownModule():
+    clock.start(None)
+    made.DB.close()
+    shutil.rmtree(made.TMP, True)
+    mode.tearDownModule()
+
+
+def at(iso):
+    """The app's clock stopped then."""
+    t = datetime.datetime.fromisoformat(iso).timestamp()
+    return mock.patch.object(clock, "time", lambda: t)
+
+
+def seen_as(units="reported", zone="America/New_York", fmt="mdy"):
+    made.seen_as(units, zone)
+    put(dates__format=fmt)
+
+
+# ---------------------------------------------------------------- the page
+
+PRE = made.AROUND + f"""
+el = (tag, attrs, ...kids) => {{ const x = {{tag, attrs: attrs || {{}}, kids: kids.flat(Infinity).filter(k => k != null && k !== false), dataset: {{}}}};
+  x.append = (...k) => x.kids.push(...k.flat(Infinity).filter(y => y != null && y !== false)); return x; }};
+var MILESTONES = [], EXPLAIN = {{}}, DEFAULT_SETTINGS = {{overview: {{keyLabs: {json.dumps(DEFAULT_KEYS)}}}}}, MEDS = [], HEAD = null, icon = () => null, primaryMs = () => null,
+  explainTermsButton = () => null, explainButton = () => null, aboutWords = () => null, shownTabs = () => ["labs", "medications"], tabHead = (head, ...lead) => {{ HEAD = [head, lead]; }},
+  matchMedia = () => ({{matches: false, addEventListener() {{}}}}), todayDoses = () => null, supplyLoad = () => {{}};
+"""
+READ = r"""applyUnitsToRows = () => {}; labTile = () => null;
+const said = x => x == null ? "" : typeof x !== "object" ? String(x) : (x.attrs.text ?? "") + x.kids.map(said).join(""), under = x => typeof x === "object" && x ? [x, ...x.kids.flatMap(under)] : [];
+const has = (x, c) => (x.attrs.class || "").split(" ").includes(c);
+function shown(run) {
+  Date.now = () => run.now; useDates(run.zone, run.fmt); CFG = run.cfg; MILESTONES = [];
+  const data = JSON.parse(PAGES[run.page]);
+  for (const s of data.labs) s.n ??= s.pts.length;   // (every importer counts them; made-up labs may not)
+  storeRecords(data);
+  for (const s of SERIES) s.pts = s.pts.filter(p => isFinite(p.ts)).sort((a, b) => a.ts - b.ts);   // (oldest first, as there; a time it can't read is in no view)
+  for (const s of SERIES) s.txt = (s.txt || []).filter(x => String(x[1] ?? "").trim());   // (a result of no words is no lab's latest, as on Labs: latest.js)
+  const draw = ovLastDraw(), end = ovTodayEnd(); HEAD = null; ovHeadline(draw);
+  const drawn = draw ? SERIES.filter(s => !s.watch).map(s => s.pts.findLast(p => p.ts <= end)).filter(p => p?.ts >= draw - 2 * DAY) : [];
+  const box = under(ovKeyLabs(draw)[0]).find(x => x.attrs.id === "ovOut");
+  return {head: HEAD[0], next: said({attrs: {}, kids: HEAD[1]}), draw: draw && fmtD(draw), n: drawn.length, bare: drawn.filter(p => !labHasRange(p)).length, flagged: drawn.some(p => p[4]),
+    none: drawn.length ? drawFinding(draw, {flags: drawn.map(p => p[4]), ranged: drawn.map(labHasRange)}) : null,
+    rows: under(box).filter(x => has(x, "ov-row")).map(x => ["n", "v", "r", "s"].map(c => { const y = x.kids.find(k => has(k, c)); return y ? said(y).trim() : ""; })),
+    said: box.kids.filter(x => !has(x, "ov-row")).map(said)};
+}
+"""
+
+
+def page_code():
+    taken, path = made.taken, os.path.join(made.TMP, "overview-page.js")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(taken("store.js", r"^function storeRecords\(data\) \{.*?^\}") + taken("core.js", r"^const nice = [^\n]*")
+                + "".join(taken("chartkit.js", rf"^const {n} = [^\n]*") for n in ("ckFirst", "ckAt", "ckEach", "ckOne", "ckLast"))
+                + "".join(taken("meds.js", rf"^const {n} = [^\n]*") for n in ("mrCurrent", "mrStarted")) + taken("medications.js", r"^function medSince\(.*?^\}") + READ)
+    return [*made.FILES, "lab-ledger.js", "overview.js", "news.js", path]
+
+
+def on_the_page(pages, runs):
+    path = os.path.join(made.TMP, "overview-given.js")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"var PAGES = {json.dumps(pages)}, RUNS = {json.dumps(runs)};")
+    return page_js("RUNS.map(shown)", [*page_code(), path], PRE)
+
+
+def overview(pid):
+    return phone_overview.overview(made.DB, pid, made.UID)
+
+
+def ask(pid):
+    r = inside("GET", f"/api/profiles/{pid}/phone/overview")
+    if r.status_code != 200:
+        raise AssertionError(r.body)
+    return r.json()
+
+
+def plain(text):
+    return text and text.replace("\u00a0", " ")
+
+
+class Same(unittest.TestCase):
+    maxDiff = 3000
+
+    def agrees(self, pids, ways=WAYS):
+        """Each profile's Overview as the page has it, in each way; how many labs that listed."""
+        pages, runs, mine = [], [], []
+        for name, pid in pids.items():
+            pages.append(records.page(made.DB, pid)[0].decode())
+            for way in ways:
+                seen_as(*way)
+                runs.append({"page": len(pages) - 1, "zone": way[1], "fmt": way[2], "cfg": settings.merged(made.DB, pid, made.UID), "now": int(clock.time() * 1000)})
+                mine.append(((name, way), overview(pid)))
+        for (where, got), page in zip(mine, on_the_page(pages, runs), strict=True):
+            self.same(got, page, where)
+        return sum(len(got["outside"]) for _, got in mine)
+
+    def same(self, got, page, where):
+        self.assertEqual(got["under"] if page["draw"] else None, page["draw"] and f"Latest draw {page['draw']}", where)
+        head, bare = plain(got["headline"]), page["bare"]
+        if page["head"] and bare == page["n"] and not page["flagged"] and "flagged on" not in page["head"]:
+            # (one said otherwise than the page's headline: in its words for a draw opened, drawFinding's with ranged)
+            self.assertEqual(head.split("; ")[0], page["none"], where)
+            self.assertEqual(head.split("; ")[1:], page["head"].split("; ")[1:], where)
+        elif page["head"]:
+            tail = f"; {bare} {'has' if bare == 1 else 'have'} no reference range"
+            self.assertEqual(tail in head, bare > 0, where)
+            self.assertEqual(head.replace(tail, "", 1), plain(page["head"]), where)
+        rows = []
+        for r in got["outside"]:
+            v = r["value"]
+            word = " ".join(x for x in (v["said"], v["unit"], MARK[v["flag"]], (v["reported_said"] or "").replace("Reported", "reported")) if x)
+            rng = v["range_said"] or ""
+            rows.append([r["name"], word, rng if rng.startswith("ref ") else rng.removeprefix("Range ") and "ref " + rng.removeprefix("Range "), r["said"]])
+        self.assertEqual([[re.sub(" +", " ", x) for x in r] for r in rows], [[re.sub(" +", " ", x) for x in r] for r in page["rows"]], where)
+        said = [f"{got['outside_said']}:"] if got["outside_said"] else [] if any(n.startswith("No result given") for n in got["outside_notes"]) \
+            else ["Nothing outside its reference range at its latest result."]
+        self.assertEqual(said + got["outside_notes"], page["said"], where)
+        self.assertEqual(got["next"]["said"] if got["next"] else "", page["next"], where)
+
+
+class Agrees(Same):
+    def test_agrees_with_the_page_on_every_sample(self):
+        pids = {}
+        for imp, case, _ in make_samples.CASES:
+            data = importers.run(importers.files_in(os.path.join(make_samples.FIXTURES, imp, case)), name=imp)["data"]
+            pid = pids[f"{imp}/{case}"] = profile(case)
+            bring(pid, data, fmt=imp)
+            if data.get("labs"):
+                bare = pids[f"{imp}/{case}, its reports' ranges alone"] = profile(case)
+                bring(bare, data, fmt=imp)
+                made.own_ranges(pid)
+        self.assertGreater(len(pids), 30)
+        self.assertGreater(self.agrees(pids), 60)
+        # and as if each was opened on the day of its latest draw, so "today" has results
+        for name, pid in pids.items():
+            days = [e["t"][:10] for e in json.loads(records.page(made.DB, pid)[0])["events"] if e["k"] == "lab" and re.match(r"\d{4}-\d\d-\d\d", e["t"])]
+            if days and "alone" not in name:
+                with at(f"{max(days)}T17:00:00+00:00"):
+                    self.agrees({name: pid}, WAYS[:1])
+
+    def test_agrees_with_the_page_on_ten_years(self):
+        pid = made.ten_years()
+        self.assertGreater(self.agrees({"ten years": pid}), 5)
+        put(pid, overview__keyLabs=["Ferritin", "Hemoglobin", "Not here"])
+        self.assertGreater(self.agrees({"ten years": pid}), 5)
+
+    def test_agrees_with_the_page_on_every_rule(self):
+        pid = made.made_up()
+        draws = [{"id": n, "t": t, "k": "lab", "title": "Labs"} for n, t in enumerate(("2026-04-10T08:00:00", "2026-07-10T08:00:00"), 1)]
+        many = [lab(f"Marker {i:02d} (fictional)", "mg/L", [[f"2026-{day}T08:00:00", i, 20, 30, "", str(i)] for day in ("05-01", "06-30", "07-09")[i % 3:]]) for i in range(17)]
+        bring(pid, {"events": draws, "details": {}, "labs": [
+            *many, lab("No range (fictional)", "mg/L", [["2026-07-10T08:00:00", 5, None, None, "", "5"]]),
+            lab("Old and low (fictional)", "mg/L", [["2020-01-10T08:00:00", 5, 6, 9, "", "5"], ["2021-01-10T08:00:00", 5, 6, 9, "", "5"]]),
+            lab("Toxin (fictional)", "", [], txt=[["2026-07-10T08:00:00", "Detected"]])]})
+        got = {}
+        for keys in (DEFAULT_KEYS, ["Old and low (fictional)", "HIV 1/2 Antibody", "Hemoglobin", "Hemoglobin (mmol/L)"], ["Hemoglobin", "Glucose"], []):
+            put(pid, overview__keyLabs=keys)
+            self.agrees({"made up": pid})
+            seen_as()
+            got[len(keys)] = overview(pid)
+        old = next(r for r in got[4]["outside"] if r["name"] == "Old and low (fictional)")
+        self.assertEqual(old["said"], "Low on the last 2 results, since Jan 10, 2020, not repeated since")
+        self.assertNotIn(old["name"], [r["name"] for r in got[2]["outside"]])
+        self.assertTrue(any("more in Labs." in n for n in got[4]["outside_notes"]))
+        self.assertTrue(any("other lab" in n for n in got[0]["outside_notes"]))
+        self.assertEqual(len(got[4]["outside"]), 14)
+        self.assertIn("; 1 has no reference range;", got[4]["headline"])
+        self.assertTrue([r for r in got[4]["outside"] if r["id"].endswith("-words")], "one flagged in words")
+
+
+def drawn(day, *labs, **more):
+    """An import of a lab draw's event at each of day's times and its labs."""
+    days = [day] if isinstance(day, str) else day
+    return {"events": [{"id": n, "t": t, "k": "lab", "title": "Labs"} for n, t in enumerate(days, 1)], "details": {}, "labs": list(labs), **more}
+
+
+def one(name, t, v=5, lo=1, hi=9, flag="", **kw):
+    return lab(name, "mg/L", [[t, v, lo, hi, flag, str(v)]], **kw)
+
+
+class Headline(Same):
+    def says(self, *imports, ways=WAYS):
+        pid = profile("Says", *imports)
+        self.agrees({"says": pid}, ways)
+        seen_as()
+        got = ask(pid)
+        self.assertNotIn("in range", got["headline"])
+        return plain(got["headline"]), got
+
+    def test_a_draw_tonight(self):
+        """At 23:40 in New York, one drawn at 23:30: today's, though it's tomorrow in UTC."""
+        t = "2026-11-19T23:30:00-05:00"
+        with at("2026-11-19T23:40:00-05:00"):
+            head, got = self.says(drawn(["2026-11-01T08:00:00", t], one("Zinc", "2026-11-01T08:00:00"), one("Zinc", t, 12), one("Iron", t)))
+            self.assertEqual((got["day"], head, got["under"]), ("2026-11-19", "1 of 2 results from the Nov 19 draw is outside its reference range", "Latest draw Nov 19, 2026"))
+            self.assertEqual([(r["name"], r["value"]["said"], r["value"]["day"], r["said"]) for r in got["outside"]], [("Zinc", "12", "2026-11-19", "High on Nov 19, 2026")])
+
+    def test_one_result(self):
+        t = "2026-11-19T08:00:00"
+        self.assertEqual(self.says(drawn(t, one("Zinc", t)))[0], "Nothing from the Nov 19 draw is outside its reference range")
+        self.assertEqual(self.says(drawn(t, one("Zinc", t, 12)))[0], "1 of 1 results from the Nov 19 draw is outside its reference range")
+
+    def test_what_has_no_range_is_named(self):
+        t = "2026-11-19T08:00:00"
+        a, b, c = one("Zinc", t), one("Iron", t, lo=None, hi=None), one("Lead", t, lo=None, hi=None)
+        self.assertEqual(self.says(drawn(t, b))[0], "1 result from the Nov 19 draw, none with a reference range")
+        self.assertEqual(self.says(drawn(t, a, b))[0], "Nothing from the Nov 19 draw is outside its reference range; 1 has no reference range")
+        self.assertEqual(self.says(drawn(t, one("Zinc", t, 12), b, c))[0], "1 of 3 results from the Nov 19 draw is outside its reference range; 2 have no reference range")
+        self.assertEqual(self.says(drawn(t, one("Zinc", t, lo=None, hi=None, flag="A"), b))[0],
+                         "Nothing from the Nov 19 draw is outside its reference range; 1 is flagged on its report; 1 has no reference range")
+
+    def test_words_alone(self):
+        """A draw of results in words has no number to speak of: the labs are said as Labs says them, and what can't be judged is."""
+        t, words = "2026-11-19T08:00:00", lab("Culture (fictional)", "", [], txt=[["2026-11-19T08:00:00", "Growth seen"]])
+        head, got = self.says(drawn(t, words))
+        self.assertEqual(head, "No result given in numbers is outside its reference range at its latest result; Culture (fictional): given in words, not judged here")
+        self.assertEqual((got["under"], got["outside"]), ("Latest draw Nov 19, 2026", []))
+        head, got = self.says(drawn(t, words, one("Zinc", "2024-01-01T08:00:00", 12), one("Iron", "2024-01-01T08:00:00", lo=None, hi=None)))
+        self.assertEqual(head, "1 of 3 labs is outside its reference range at its latest result; Culture (fictional): given in words, not judged here; 1 has no reference range")
+        self.assertEqual(self.says(drawn(t, words, one("Zinc", t)))[0],
+                         "No result given in numbers from the Nov 19 draw is outside its reference range; Culture (fictional): given in words, not judged here")
+        self.assertEqual(self.says(drawn(t, words, one("Zinc", t, lo=None, hi=None)))[0],
+                         "1 result from the Nov 19 draw, none with a reference range; Culture (fictional): given in words, not judged here")
+        self.assertEqual(self.says(drawn([], one("Zinc", t, lo=None, hi=None)))[0], "1 lab, none with a reference range at its latest result")
+
+    def test_dated_ahead(self):
+        """Never the latest, however far ahead its day was typed."""
+        t, ahead = "2026-11-19T08:00:00", "2028-02-29T08:00:00"
+        head, got = self.says(drawn([t, ahead], one("Zinc", t), one("Zinc", ahead, 12), one("Iron", ahead, 12)))
+        self.assertEqual((head, got["under"], got["outside"]), ("Nothing from the Nov 19 draw is outside its reference range", "Latest draw Nov 19, 2026", []))
+        head, got = self.says(drawn(ahead, one("Zinc", ahead, 12), one("Iron", ahead, 12)))
+        self.assertEqual((head, got["under"], got["outside"], got["outside_notes"]), ("2 results dated ahead of today", None, [], []))
+        # tonight's in New York is today's there; with the phone in Tokyo's tomorrow it's still not ahead
+        head, _ = self.says(drawn("2026-11-20T23:30:00", one("Zinc", "2026-11-20T23:30:00", 12)))
+        self.assertIn("from the Nov 20 draw", head)
+        head, _ = self.says(drawn("2026-11-21T00:30:00", one("Zinc", "2026-11-21T00:30:00", 12)))
+        self.assertEqual(head, "1 result dated ahead of today")
+
+    def test_two_draws_a_day(self):
+        a, b = "2026-11-19T08:00:00", "2026-11-19T17:00:00"
+        head, got = self.says(drawn([a, b], one("Zinc", a, 12), one("Zinc", b), one("Iron", a, 12), one("Lead", b, lo=6)))
+        self.assertEqual(head, "2 of 3 results from the Nov 19 draw are outside their reference range")
+        self.assertEqual([r["name"] for r in got["outside"]], ["Iron", "Lead"], "zinc was back in its range that evening")
+        # two at one time: the flagged one is the lab's latest
+        self.assertIn("1 of 1", self.says(drawn(a, one("Zinc", a, 12)), drawn(a, one("Zinc", a, 5)))[0])
+
+    def test_a_draw_partly_hidden(self):
+        """One of a draw's records hidden by hand, then all of them: as the page has it."""
+        t = "2026-11-19T08:00:00"
+        events = [{"id": 1, "t": t, "k": "lab", "title": "Labs"}, *({"id": n, "t": t, "k": "labitem", "title": x} for n, x in ((2, "Zinc"), (3, "Iron"))),
+                  {"id": 4, "t": "2026-01-10T08:00:00", "k": "lab", "title": "Labs"}]
+        rows = {str(n): {"type": "result", "rows": [[x, v, "mg/L", "1-9", ""]]} for n, x, v in ((2, "Zinc", "12"), (3, "Iron", "5"))}
+        pid = profile("Hidden", {"events": events, "details": {"1": {"type": "labday", "ids": [2, 3]}, **rows}, "labs": [one("Zinc", t, 12), one("Iron", t)]})
+        seen_as()
+        was = ask(pid)
+        for title, k in (("Zinc", "labitem"), ("Labs", "lab")):
+            ev = next(e for e in json.loads(records.page(made.DB, pid)[0])["events"] if e["title"] == title and e["t"] == t)
+            self.assertEqual(ev["k"], k)
+            with dbm.transaction(made.DB):
+                edits.add(made.DB, pid, made.UID, "hide", ev["id"])
+            self.agrees({title: pid})
+            seen_as()
+            got = ask(pid)
+            self.assertEqual(got["outside"], was["outside"], "its result stays in Labs, on no lab day")
+            self.assertEqual(got["under"], "Latest draw Nov 19, 2026" if k == "labitem" else "Latest draw Jan 10, 2026")
+
+    def test_records_the_overview_has_nothing_of(self):
+        pid = profile("Nothing")
+        got = ask(pid)
+        self.assertEqual((got["headline"], got["under"]), ("There are no records here yet", phone_overview.EMPTY_UNDER))
+        self.assertEqual([got[k] for k in ("notices", "outside", "outside_said", "outside_notes", "new", "next")], [[], [], None, [], None, None])
+        self.assertEqual({k: got["doses"][k] for k in ("today", "any_time", "week_said", "more", "none_said")}, {"today": [], "any_time": [], "week_said": None, "more": 0, "none_said": None})
+        kinds = ["visit"] * 2 + ["claim", "journal", "exercise", "contact", "labitem", "lab"]
+        bring(pid, {"events": [{"id": n, "t": "2026-01-10", "k": k, "title": k} for n, k in enumerate(kinds, 1)], "details": {}, "labs": []})
+        got = ask(pid)
+        self.assertEqual(got["headline"], "The records here hold 2 visits, 1 claim, 1 other record, 1 workout, 1 lab draw and 1 journal entry")
+        self.assertEqual(got["new"]["under"], "2 visits, 1 other record", "of the kinds with a screen")
+        bring(pid, {"events": [], "details": {}, "labs": [], "upcoming": [{"t": "2026-12-01T09:00:00", "title": "Checkup"}]})
+        self.assertEqual(ask(pid)["headline"], "There are no lab results yet")
+
+    def test_two_profiles(self):
+        t = "2026-11-19T08:00:00"
+        a, b = profile("Ben", drawn(t, one("Zinc", t, 12))), profile("Ada", drawn(t, one("Zinc", t)))
+        for _ in range(2):
+            self.assertEqual([r["name"] for r in ask(a)["outside"]], ["Zinc"])
+            self.assertEqual(ask(b)["outside"], [])
+            self.assertIn("Nothing from", ask(b)["headline"])
+
+
+class Beside(Same):
+    def test_the_values_are_labs_own(self):
+        seen_as("si")
+        pid = made.made_up()
+        got = ask(pid)
+        rows = [r for g in inside("GET", f"/api/profiles/{pid}/phone/labs").json()["groups"] for r in g["labs"]]
+        labs = {r["id"]: r for r in rows}
+        self.assertGreater(len(got["outside"]), 3)
+        for r in got["outside"]:
+            self.assertEqual([r[k] for k in ("key", "name", "value")], [labs[r["id"]][k] for k in ("key", "name", "value")])
+        seen_as()
+
+    def test_the_next_appointment(self):
+        seen_as()
+        up = [{"t": "2026-11-19T09:00:00", "title": "Yesterday's"}, {"t": "2026-12-20T09:00:00", "title": "Scan", "who": "Dr. Example"},
+              {"t": "2026-12-20", "title": "Clinic"}, {"t": "2026-12-20T15:00:00"}, {"t": "soon", "title": "x"}, {"t": "2026-13-45", "title": "x"}, {"t": 5}, {"title": "x"}]
+        pid = profile("Next", drawn("2026-11-01T08:00:00", one("Zinc", "2026-11-01T08:00:00"), upcoming=up))
+        self.agrees({"next": pid})
+        seen_as()
+        self.assertEqual(ask(pid)["next"], {"said": "Next up: Scan, Clinic and Appointment with Dr. Example, Dec 20 (in 4 weeks).", "day": "2026-12-20"})
+        days = [0, 1, 2, 13, 14, 60, 61, 300, 730, 760, 1000, 20000]
+        pids = {n: profile("Day", drawn([], upcoming=[{"t": (datetime.date(2026, 11, 20) + datetime.timedelta(n)).isoformat() + "T23:30:00", "title": "Visit"}])) for n in days}
+        self.agrees(pids)
+
+    def test_todays_doses_are_medications_own(self):
+        seen_as()
+        when = {"type": "med", "instructions": "", "status": "Active"}
+        pid = profile("Doses", {"events": [{"id": 1, "t": "2026-01-10", "k": "med", "title": "Lisinopril 10 mg"}, {"id": 2, "t": "2026-01-10", "k": "med", "title": "Vitamin D"}],
+                                "details": {"1": when, "2": when}, "labs": []})
+        key = next(m["key"] for m in json.loads(records.page(made.DB, pid)[0])["medications"] if m["name"].startswith("Lisinopril"))
+        with dbm.transaction(made.DB):
+            r = med_reminders.check(made.DB, pid, key, ["08:00", "20:00"], list(med_reminders.DAYS), "2026-11-01", None, "America/New_York", None, None, False, None)
+            med_reminders.add(made.DB, pid, phone.session(made.DB), r, True)
+        got, meds = ask(pid), inside("GET", f"/api/profiles/{pid}/phone/medications").json()
+        self.assertEqual(got["headline"], "There are no lab results yet")
+        own = ("day", "today", "any_time", "week_said")
+        self.assertEqual({k: got["doses"][k] for k in own}, {k: meds[k] for k in own})
+        row = got["doses"]["today"][0]
+        self.assertEqual((row["at"], row["state"], len(got["doses"]["any_time"])), ("08:00", None, 1))
+        r = inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": row["id"], "state": "taken", "seen": row["seen"]})
+        self.assertEqual(r.status_code, 201, r.body)
+        got = ask(pid)["doses"]
+        self.assertEqual((got["today"], got["today"][0]["state"]), (r.json()["today"], "taken"))
+        # too many for one answer: the open ones, and how many more there are
+        with mock.patch.object(phone_overview, "ROOM", 100):   # weakened: the room there is, made small so that a few rows are too many
+            self.assertEqual([ask(pid)["doses"][k] for k in ("today", "any_time", "more", "more_said")], [[], [], 3, "3 more on Medications"])
+        with mock.patch.object(phone_overview, "ROOM", len(records._dumps(got)) - 1):   # weakened: the room there is, made small so that a few rows are too many
+            cut = ask(pid)["doses"]
+        self.assertEqual(([r["at"] for r in cut["today"]], [r["name"] for r in cut["any_time"]], cut["more"], cut["more_said"]), (["20:00"], ["Vitamin D"], 1, "1 more on Medications"))
+
+    def test_no_doses_said_as_the_page_says_it(self):
+        seen_as()
+        span = lambda name, a, b=None: (name, a, b)   # noqa: E731
+        for meds in ([span("Oldol", "2020-01-10", "2020-03-10")], [span("Newol", "2026-12-05")], [span("Newol", "2026-12-05"), span("Laterol", "2027-01-05")]):
+            pid = profile("None")
+            for name, start, stop in meds:
+                self.own(pid, name, start, stop)
+            listed = json.loads(records.page(made.DB, pid)[0])["medications"]
+            page = page_js(f"(useDates('America/New_York', 'mdy'), Date.now = () => {int(clock.time() * 1000)}, MEDS = {json.dumps(listed)}, MEDS.forEach(m => m.spans.forEach(s => {{ s.ts = zParse(s.from); s.te = s.to ? zParse(s.to) : null; }})),"
+                           " under(ovToday()).find(x => has(x, 'hint')).attrs.text)", page_code(), PRE)
+            self.assertEqual(ask(pid)["doses"]["none_said"], page)
+
+    def own(self, pid, name, start, stop):
+        """A medication listed by an import."""
+        d = {"type": "med", "instructions": "", "status": "Stopped" if stop else "Active", **({"end": stop} if stop else {})}
+        bring(pid, {"events": [{"id": 1, "t": start, "k": "med", "title": name, **({"end": stop} if stop else {})}], "details": {"1": d}, "labs": []})
+
+    def test_whats_new_till_its_seen(self):
+        seen_as()
+        t = "2026-11-19T08:00:00"
+        pid = profile("New")
+        self.assertIsNone(ask(pid)["new"])
+        data = drawn(t, one("Zinc", t), lab("Iron", "", [], txt=[[t, "Seen"]]))
+        data["events"] += [{"id": 5, "t": t, "k": k, "title": k} for k in ("visit", "claim")]
+        first = bring(pid, data, "ccda")
+        bring(pid, [one("Typed", t)], by=made.UID)   # what they typed in isn't news
+        got = ask(pid)["new"]
+        self.assertEqual(got, {"said": "New: C-CDA health summary (XML)", "under": "2 lab results, 1 visit", "import": first})
+        self.assertEqual(ask(pid)["new"], got, "looking marks nothing")
+        more = [bring(pid, [one(f"Lab {i}", t)], "ccda") for i in range(4)]
+        self.assertEqual((ask(pid)["new"]["said"], ask(pid)["new"]["import"]), ("New: C-CDA health summary (XML), C-CDA health summary (XML), C-CDA health summary (XML), and 2 more", more[-1]))
+        r = inside("PUT", f"/api/profiles/{pid}/news/seen", {"import": more[-1]})
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(ask(pid)["new"])
+        bring(pid, {"events": [{"id": 1, "t": t, "k": "claim", "title": "Claim"}], "details": {}, "labs": []})
+        self.assertIsNone(ask(pid)["new"], "of a kind with no screen alone")
+
+    def test_records_counted_in_the_pages_words(self):
+        cases = [{"results": 1, "kinds": {"visit": 1, "zzz": 2, "exercise": 3}, "documents": 1, "watch_days": 2, "workouts": 1, "readings": 1},
+                 {"results": 27, "kinds": {k: 2 for k in phone_overview.KINDS}}, *({"results": 0, "kinds": {k: 1}} for k in (*phone_overview.KINDS, "contact"))]
+        page = page_js(f"[{json.dumps(cases)}.map(c => newsCountsLine({{counts: c}}, d => d)), NEWS_KIND]", page_code(), PRE)
+        self.assertEqual([", ".join(phone_overview._counted(**c)) for c in cases], page[0])
+        self.assertEqual({k: list(v) for k, v in phone_overview.KINDS.items()}, page[1])
+
+    def test_the_backup(self):
+        seen_as(zone="")   # (the day one was saved is the machine's, which on a phone is the person's)
+        pid = profile("Backup", [one("Zinc", "2026-11-19T08:00:00")])
+        self.assertEqual(ask(pid)["backup"], {"said": "Backup: none yet", "asks": True})
+        try:
+            for days, said, asks in ((0, "Last backup today", False), (1, "Last backup yesterday", False), (35, "Last backup 5 weeks ago", True), (800, "Last backup 2 years ago", True)):
+                with dbm.transaction(made.DB):
+                    dbm.meta_set(made.DB, phone_backup.SAVED_META, json.dumps({"at": clock.time() - days * 86400, "revs": {}}))
+                self.assertEqual(ask(pid)["backup"], {"said": said, "asks": asks})
+        finally:
+            with dbm.transaction(made.DB):
+                dbm.meta_set(made.DB, phone_backup.SAVED_META, None)
+
+    def test_who_may_ask(self):
+        pid = profile("Asked")
+        for path in (f"/api/profiles/{pid}/phone/overview", "/api/profiles/999999/phone/overview"):
+            self.assertEqual(mode.client.get(path).status_code, 404, "only the app itself is answered")
+        self.assertEqual(inside("GET", "/api/profiles/999999/phone/overview").status_code, 404)
+        other = made.prof.create_profile(made.DB, "Someone else's (fictional)")
+        self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/overview").status_code, 404)
+        self.assertEqual(inside("PUT", f"/api/profiles/{other}/news/seen", {"import": 1}).status_code, 404)
+
+
+class Size(unittest.TestCase):
+    def test_ten_years_in_a_second(self):
+        seen_as()
+        pid = made.ten_years()
+        records.forget()   # as at the app's start
+        start = time.perf_counter()
+        r = inside("GET", f"/api/profiles/{pid}/phone/overview")
+        took = time.perf_counter() - start
+        self.assertEqual(r.status_code, 200)
+        self.assertLess(len(r.body), 200_000)
+        start = time.perf_counter()
+        inside("GET", f"/api/profiles/{pid}/phone/overview")
+        again = time.perf_counter() - start
+        print(f"\nten years: {took:.2f} s with nothing kept, {again:.2f} s after, {len(r.body):,} bytes")
+        self.assertLess(again, 1)
+        self.assertLess(took, 5)   # (the records put together from the database; docs/performance.md has that)
+
+    def test_a_crafted_file(self):
+        """Names, units and words as long as a file may have, and fields of another kind than they should be."""
+        seen_as()
+        long, t = "検査" * 3000, "2026-11-19T08:00:00"
+        labs = [lab(f"{i} {long}", long, [[t, 50, 1, 9, "", "50"]], long, txt=[[t, long]]) for i in range(60)]
+        events = [{"id": 1, "t": t, "k": "lab", "title": long}, {"id": 2, "t": None, "k": "lab", "title": 5}, {"id": 3, "t": "x", "k": long, "title": ""},
+                  *({"id": 10 + i, "t": "2026-01-10", "k": "med", "title": f"{i} {long}"} for i in range(100))]
+        details = {str(10 + i): {"type": "med", "instructions": long, "status": "Active"} for i in range(100)}
+        up = [{"t": "2026-12-20", "title": f"{i} {long}", "who": [long]} for i in range(500)] + [{"t": "2026-12-20", "title": {"a": 1}, "who": long}, 7, None]
+        pid = profile("Long", {"events": events, "details": details, "labs": labs, "upcoming": up})
+        r = inside("GET", f"/api/profiles/{pid}/phone/overview")
+        self.assertEqual(r.status_code, 200)
+        self.assertLess(len(r.body), 200_000)
+        got = r.json()
+        self.assertEqual((len(got["outside"]), got["doses"]["more"] + len(got["doses"]["any_time"])), (14, 100))
+        self.assertGreater(got["doses"]["more"], 0)
+        # a draw before there are dates, and lists that aren't
+        early = "0001-01-01T00:00:00+14:00"
+        for zone in ("America/New_York", "Asia/Tokyo"):
+            seen_as(zone=zone)
+            pid = profile("Early", drawn(early, one("Zinc", early, 12), upcoming=5, problems={"a": 1}))
+            self.assertEqual(plain(ask(pid)["headline"]), "1 of 1 results from the Jan 1, 1 draw is outside its reference range")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
