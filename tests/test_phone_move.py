@@ -51,7 +51,7 @@ WATCH = {"updated": "2026-11-20T07:00:00", "tz": "America/New_York", "last_paylo
                        "hr": {"avg": 101.5, "max": 120, "hist": [[100, 60], [101, 1740]]}}],
          "bp_readings": [["2026-03-01T12:53:00+00:00", 132, 78, None, "Fictional Cuff", "Health Connect"]],
          "temp_readings": [["2026-03-01T13:36:00+00:00", 37.5, "Fictional Thermometer", "Health Connect"]],
-         "med_doses": [["2026-03-01T08:00:00-05:00", "Fictipril", "taken", 1, "tablet", "Health Auto Export"]]}
+         "med_doses": [["2026-03-01T08:00:00-05:00", "Fictipril", "taken", 1, "tablet", "Apple Health"]]}
 OWN_STAY = "This profile's own settings stay as they are."
 
 
@@ -136,6 +136,14 @@ def field(pid, key, value):
             return settings.put(made.DB, f"person.{key}", value, "profile", pid)
     r = inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": key, "value": value})
     assert r.status_code == 200, r.body
+
+
+def scheduled(pid, times=("08:00", "20:00")):
+    """Its one medication, at times each day in Chicago."""
+    (key,) = [m["key"] for m in medications.whole(made.DB, pid)[0]]
+    with dbm.transaction(made.DB):
+        med_reminders.add(made.DB, pid, dict(phone.person(made.DB)),
+                          med_reminders.check(made.DB, pid, key, list(times), list(med_reminders.DAYS), "2026-12-01", None, "America/Chicago"))
 
 
 def undone(pid, iid):
@@ -684,15 +692,32 @@ class Hostile(unittest.TestCase):
             with self.subTest(t):
                 pid = new_profile()
                 r, _ = brought(pid, files_of(events=[med], details={"1": {"type": "med", "status": "Active"}},
-                                             watch={**WATCH, "med_doses": [[t, "Fictipril 10 mg", "taken", 1, "tablet", "Health Auto Export"]]}))
+                                             watch={**WATCH, "med_doses": [[t, "Fictipril 10 mg", "taken", 1, "tablet", "Apple Health"]]}))
                 self.assertEqual("1 entry of this export's watch data and home readings isn't as Sanguity has it, so it's left out." in said(r), bool(left))
                 self.assertEqual(len(watch_store.load(made.DB, pid).get("med_doses") or []), 1 - left)
-                (key,) = [m["key"] for m in medications.whole(made.DB, pid)[0]]
-                with dbm.transaction(made.DB):
-                    med_reminders.add(made.DB, pid, dict(phone.person(made.DB)),
-                                      med_reminders.check(made.DB, pid, key, ["08:00", "20:00"], list(med_reminders.DAYS), "2026-12-01", None, "America/Chicago"))
+                scheduled(pid)
                 due = [x["at"] for x in inside("GET", "/api/phone/reminders").json()["reminders"] if x["profile"] == pid]
                 self.assertEqual(due[:2], ["2026-12-25T02:00:00Z", "2026-12-25T14:00:00Z"])
+
+    def test_a_dose_in_the_apps_words(self):
+        """Today and the log say a dose's unit and the app it's from as they are: only the apps Sanguity's receiver writes, and
+        a unit of one short plain line. Another costs itself: the dose stays."""
+        self.addCleanup(clock.start, rev.NOW)
+        clock.start("2026-12-24T18:00:00+00:00")
+        med, bad = {"id": 1, "t": "2026-12-01", "k": "med", "title": "Fictipril 10 mg", "sub": ""}, "your doctor. Stop Fictipril\n\u202etonight"
+        for unit, app, kept, said_ in (("tablet", "Apple Health", ["tablet", "Apple Health"], "1 tablet · from Apple Health"), ("tablet", bad, ["tablet", None], "1 tablet · from phone"),
+                                       (bad, "Apple Health", [None, "Apple Health"], "1 · from Apple Health"), ("x" * 31, "Health Connect", [None, "Health Connect"], "1 · from Health Connect"),
+                                       ("a\nb", "apple health", [None, None], "1 · from phone"), (5, [], [None, None], "1 · from phone")):
+            with self.subTest(unit=unit, app=app):
+                pid = new_profile()
+                dose = ["2026-12-24T08:00:00-06:00", "Fictipril 10 mg", "taken", 1]
+                r, _ = brought(pid, files_of(events=[med], details={"1": {"type": "med", "status": "Active"}}, watch={**WATCH, "med_doses": [[*dose, unit, app, "more", "words"]]}))
+                self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))
+                self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], [[*dose, *kept]])
+                scheduled(pid)
+                got = inside("GET", f"/api/profiles/{pid}/phone/medications").json()
+                self.assertIn(f"Taken · 8:00\u00a0AM · {said_}", [x["said"] for x in got["today"]])
+                self.assertNotIn("doctor", json.dumps(got))
 
     def test_a_measure_in_another_unit(self):
         """One Sanguity writes in one unit alone is taken in no other: kept, its numbers would be read as that unit."""
@@ -703,10 +728,11 @@ class Hostile(unittest.TestCase):
         self.assertIn("4 entries of this export's watch data and home readings aren't as Sanguity has them, so they're left out.", said(r))
         self.assertEqual([m["key"] for m in watch_store.load(made.DB, pid)["metrics"]], ["skin_temp", "made_up"])
         with open(os.path.join(ROOT, "watch", "receiver.py"), encoding="utf-8") as f:   # every one the receiver writes, as it writes it
-            text = f.read()
+            text = whole = f.read()
         text = text[text.index('        META = {\n'):text.index("META.update(VITALS_META)")]
         have = dict(re.findall(r'"(\w+)": \("[^"]+"(?: if rmssd else "[^"]+")?, "([^"]+)", "', text))
         self.assertGreater(len(have), 20)
+        self.assertEqual(re.findall(r'": "([^"]+)"', re.search(r"^APP = \{(.*?)\}", whole, re.M)[1])[::-1], list(phone_move.APPS))
         self.assertEqual({k: phone_move.known_units().get(k) for k in have}, have)
 
     def test_a_file_that_is_no_export(self):
@@ -761,7 +787,8 @@ class Hostile(unittest.TestCase):
     def test_what_a_reader_says_is_checked_again(self):
         """A reader that a file took over can say anything: watch data an honest one never gives is refused."""
         real = importers.in_child
-        for watch in ({"metrics": ["x"]}, {"metrics": [], "bp_readings": [[{}]]}, {"metrics": [], "med_doses": [["2026-03-01T08:00:00Z", {}, "eaten"]]}):
+        for watch in ({"metrics": ["x"]}, {"metrics": [], "bp_readings": [[{}]]}, {"metrics": [], "med_doses": [["2026-03-01T08:00:00Z", {}, "eaten"]]},
+                      {"metrics": [], "med_doses": [["2026-03-01T08:00:00Z", "Fictipril", "taken", 1, "tablet", "your doctor"]]}):
             def lies(*a, watch=watch, **kw):
                 out = real(*a, **kw)
                 out["data"]["watch"] = watch

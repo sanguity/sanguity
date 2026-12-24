@@ -22,10 +22,12 @@ import functools, hashlib, itertools, json, posixpath, re
 from datetime import datetime, timedelta, timezone
 
 from . import clock, ecg, glucose, med_log, milestones, person, phone, phone_undo, settings, watch_store
-from .importers import common
+from .importers import _payments, common
 
 SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a settings.json at most
 TEXT = 300          # characters of a text in the watch data at most
+UNIT = 30           # of a logged dose's unit
+APPS = ("Apple Health", "Health Connect")   # that a dose is from, as watch/receiver.py writes them (APP)
 VALUES = 1_000      # numbers in one day's value at most (a glucose sensor's day)
 NO_SETTINGS = "This export's settings couldn't be read, so they're left out."
 NO_WATCH = "This export's watch data and home readings couldn't be read, so they're left out."
@@ -207,8 +209,15 @@ _LISTS = {"exercise": _fields({"start": _time, "name": _maybe(_text)}, {"end": _
           "bp_readings": _row(_time, _number, _number, _maybe(_number)), "temp_readings": _row(_time, _number), "spo2_readings": _row(_time, _number),
           "glucose_readings": _row(_time, _number), "heights": _row(_time, _number),
           "ecg": lambda x: _event(x) and x["key"].startswith("ecg:") == (x["type"] == "ecg"),
-          "med_doses": _row(_moment, _text, lambda v: _text(v) and v in med_log.PHONE, _maybe(_number))}
+          "med_doses": _row(_moment, _text, lambda v: _text(v) and v in med_log.PHONE, _maybe(_number), rest=lambda v: True)}   # (_dose, for the rest)
 _SAID = {"updated": _maybe(_text), "tz": _maybe(_text), "last_payload": _maybe(_text), "source": _maybe(_text)}
+
+
+def _dose(d):
+    """A logged dose with only a unit and an app the pages can say as they are, in the app's own words; without either that isn't."""
+    unit, app = (*d[4:6], None, None)[:2]
+    return [*d[:4], *[unit if isinstance(unit, str) and _payments.clean(unit, UNIT + 1) == unit and len(unit) <= UNIT else None,
+                      app if isinstance(app, str) and app in APPS else None][:len(d) - 4]]
 
 
 @functools.cache
@@ -237,6 +246,8 @@ def clean(watch):
         elif k in _LISTS:
             out[k] = [x for x in v if _LISTS[k](x)]
             left += len(v) - len(out[k])
+            if k == "med_doses":
+                out[k] = list(map(_dose, out[k]))
         elif k == "metrics":
             out[k], seen = [], set()
             for m in v:
