@@ -520,10 +520,23 @@ def _at(day, hm, zone):
     return (local.replace(tzinfo=zone) if zone is not None else local).timestamp()
 
 
+def reminds(r):
+    """Whether a schedule line (med_reminders.listing's) has doses to remind of: Remind me on, not paused, not As needed."""
+    return bool(r["on"] and not r["paused"] and not r["asneeded"] and r["times"] and r["from"])
+
+
+def times_on(r, day, m=None):
+    """The times "HH:MM" a line gives on day; m, its medication from the records: none once they say it stopped, nor on a day
+    between the times it was taken (#1161), nor before it starts (#1412)."""
+    from . import med_log, medications
+    of = (m.get("stop"), medications.gaps(m), m.get("start")) if m else ()
+    return {at for at, _ in med_log.scheduled([r], day, *of)}
+
+
 def due_doses(db, now=None):
     """Make the notifications of the doses due now: for each person who wants them, a time that passed less than
     WINDOW ago and after they turned them on. Returns how many were made."""
-    from . import med_log, med_reminders, medications
+    from . import med_reminders
     if not configured():
         return 0
     now, made = now or time.time(), 0
@@ -534,12 +547,12 @@ def due_doses(db, now=None):
         since = min(people.values())
         due = []   # (line, day, "HH:MM") whose time has come: the records read only when there's one
         for r in med_reminders.listing(db, pid):
-            if not r["on"] or r["paused"] or r["asneeded"] or not r["times"] or not r["from"]:
+            if not reminds(r):
                 continue
             zone = _zone(db, r, pid)
             today = (datetime.fromtimestamp(now, zone) if zone is not None else datetime.fromtimestamp(now)).date()
             for day in (today - timedelta(days=1), today):
-                for hm in sorted({at for at, _ in med_log.scheduled([r], day)}):
+                for hm in sorted(times_on(r, day)):
                     at = _at(day, hm, zone)
                     if max(since, now - WINDOW) <= at <= now:
                         due.append((r, day, hm, at))
@@ -547,8 +560,8 @@ def due_doses(db, now=None):
             continue
         meds = med_reminders.current(db, pid)
         for r, day, hm, at in due:   # of a medication still in the records, and not ended by the day they say it stopped
-            m = meds.get(r["med"])   # (#1161: nor on a day between the times it was taken; #1412: nor before it starts)
-            if not m or hm not in {t for t, _ in med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"))}:
+            m = meds.get(r["med"])
+            if not m or hm not in times_on(r, day, m):
                 continue
             for uid, created in people.items():
                 if at >= created and not _made_before(db, pid, day, hm, uid, at) \

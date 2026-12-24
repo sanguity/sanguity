@@ -182,16 +182,23 @@ def _saved(db):
     return json.loads(v) if v else None
 
 
-def status(db):
-    """Whether a password is kept, readable or not; the day the last saved backup was made; and whether to ask for a backup:
-    with records and none saved, or with new ones since and the last one ASK_DAYS old. One dated as far ahead was made while
-    the phone's clock was wrong, and counts as that old."""
-    saved, revs = _saved(db), _revs(db)
+def asks_from(db):
+    """The moment (epoch seconds) from which a backup is asked for, now at the latest when it is already; None with nothing to
+    ask for: with records and none saved, or with new ones since and the last one ASK_DAYS old. One dated as far ahead was
+    made while the phone's clock was wrong, and counts as that old."""
+    saved, revs, now = _saved(db), _revs(db), clock.now().timestamp()
     if saved is None:
-        ask = any(revs.values())
-    else:
-        ask = (abs(clock.now().timestamp() - saved["at"]) >= ASK_DAYS * 86400
-               and any(rev != saved["revs"].get(pid, 0) for pid, rev in revs.items()))
+        return now if any(revs.values()) else None
+    if all(rev == saved["revs"].get(pid, 0) for pid, rev in revs.items()):
+        return None
+    return now if abs(now - saved["at"]) >= ASK_DAYS * 86400 else saved["at"] + ASK_DAYS * 86400
+
+
+def status(db):
+    """Whether a password is kept, readable or not; the day the last saved backup was made; and whether to ask for a backup
+    (asks_from)."""
+    saved, asks = _saved(db), asks_from(db)
+    ask = asks is not None and asks <= clock.now().timestamp()
     day = saved and datetime.datetime.fromtimestamp(saved["at"]).date().isoformat()
     return {"password": dbm.meta_get(db, PASSWORD_META) is not None, "saved": day, "ask": ask}
 

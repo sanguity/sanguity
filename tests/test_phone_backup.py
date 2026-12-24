@@ -713,7 +713,7 @@ class Routes(unittest.TestCase):
         self.assertEqual(r.stdout, "[] True False\n", r.stderr[-2000:])
 
     def test_only_the_app_itself_is_answered(self):
-        routes = [p for p in rp.PHONE if p[1].startswith("/api/phone/")]
+        routes = [p for p in rp.PHONE if p[1].startswith("/api/phone/backup")]
         self.assertEqual(len(routes), 6)
         for method, route in routes:
             self.assertEqual(mode.client.request(method, route, headers=mode.H).status_code, 404, route)

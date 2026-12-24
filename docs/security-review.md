@@ -2382,6 +2382,9 @@ plain on purpose (`AtRest`).
   `…/medications/{key}`, `POST …/phone/doses` and `DELETE …/phone/doses/{did}`. Each asks for the person's role on the
   profile: a viewer to read, an editor to log a dose or take one back. A medication is named by a hash of its name, so no
   path holds one. A refusal never repeats what was sent, and the activity log keeps what was done, not the medication.
+- **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
+  person's own profiles, and a backup's, for the phone's own notifications. Each says what a server's notification says: the
+  profile's name, never a medication. Its id is a keyed hash, and a date that can't be read isn't repeated.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
