@@ -23,13 +23,14 @@ os.environ.update(ENV)
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import clock, db as dbm, edits, importers, med_reminders, phone, phone_backup, phone_overview, records, settings   # noqa: E402
+from server import clock, db as dbm, edits, importers, med_reminders, phone, phone_backup, phone_labs, phone_overview, records, series, settings   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
 NOW = "2026-11-20T17:00:00+00:00"   # noon in New York, a few days after the ten years end
 WAYS = [("reported", "America/New_York", "mdy"), ("conventional", "", "dmy"), ("si", "Asia/Tokyo", "ymd")]
 DEFAULT_KEYS = settings.get_def("overview.keyLabs").default
+WILLOW = "epic-mychart/willowbrook-export"   # two potassium results at one time in it, the flagged one first
 MARK = {"high": "▲ High", "low": "▼ Low", "flagged": "◆ Flagged"}
 
 
@@ -51,6 +52,10 @@ def at(iso):
     """The app's clock stopped then."""
     t = datetime.datetime.fromisoformat(iso).timestamp()
     return mock.patch.object(clock, "time", lambda: t)
+
+
+def TODAY():
+    return settings.local_now(made.DB, made.UID).date()
 
 
 def seen_as(units="reported", zone="America/New_York", fmt="mdy"):
@@ -77,6 +82,7 @@ function shown(run) {
   storeRecords(data);
   for (const s of SERIES) s.pts = s.pts.filter(p => isFinite(p.ts)).sort((a, b) => a.ts - b.ts);   // (oldest first, as there; a time it can't read is in no view)
   for (const s of SERIES) s.txt = (s.txt || []).filter(x => String(x[1] ?? "").trim());   // (a result of no words is no lab's latest, as on Labs: latest.js)
+  if (run.tied) for (const s of SERIES) s.pts.sort((a, b) => a.ts - b.ts || !!a[4] - !!b[4]);
   const draw = ovLastDraw(), end = ovTodayEnd(); HEAD = null; ovHeadline(draw);
   const drawn = draw ? SERIES.filter(s => !s.watch).map(s => s.pts.findLast(p => p.ts <= end)).filter(p => p?.ts >= draw - 2 * DAY) : [];
   const box = under(ovKeyLabs(draw)[0]).find(x => x.attrs.id === "ovOut");
@@ -122,14 +128,16 @@ def plain(text):
 class Same(unittest.TestCase):
     maxDiff = 3000
 
-    def agrees(self, pids, ways=WAYS):
-        """Each profile's Overview as the page has it, in each way; how many labs that listed."""
+    def agrees(self, pids, ways=WAYS, tied=()):
+        """Each profile's Overview as the page has it, in each way; how many labs that listed. tied: the profiles where the page
+        loses a flagged result to one at its time in the same import; it's given the flagged one last there, as its own
+        joinSeries puts it where two imports are joined."""
         pages, runs, mine = [], [], []
         for name, pid in pids.items():
             pages.append(records.page(made.DB, pid)[0].decode())
             for way in ways:
                 seen_as(*way)
-                runs.append({"page": len(pages) - 1, "zone": way[1], "fmt": way[2], "cfg": settings.merged(made.DB, pid, made.UID), "now": int(clock.time() * 1000)})
+                runs.append({"page": len(pages) - 1, "zone": way[1], "fmt": way[2], "cfg": settings.merged(made.DB, pid, made.UID), "now": int(clock.time() * 1000), "tied": name in tied})
                 mine.append(((name, way), overview(pid)))
         for (where, got), page in zip(mine, on_the_page(pages, runs), strict=True):
             self.same(got, page, where)
@@ -138,7 +146,7 @@ class Same(unittest.TestCase):
     def same(self, got, page, where):
         self.assertEqual(got["under"] if page["draw"] else None, page["draw"] and f"Latest draw {page['draw']}", where)
         head, bare = plain(got["headline"]), page["bare"]
-        if page["head"] and bare == page["n"] and not page["flagged"] and "flagged on" not in page["head"]:
+        if page["head"] and bare == page["n"]:
             # (one said otherwise than the page's headline: in its words for a draw opened, drawFinding's with ranged)
             self.assertEqual(head.split("; ")[0], page["none"], where)
             self.assertEqual(head.split("; ")[1:], page["head"].split("; ")[1:], where)
@@ -153,10 +161,44 @@ class Same(unittest.TestCase):
             rng = v["range_said"] or ""
             rows.append([r["name"], word, rng if rng.startswith("ref ") else rng.removeprefix("Range ") and "ref " + rng.removeprefix("Range "), r["said"]])
         self.assertEqual([[re.sub(" +", " ", x) for x in r] for r in rows], [[re.sub(" +", " ", x) for x in r] for r in page["rows"]], where)
-        said = [f"{got['outside_said']}:"] if got["outside_said"] else [] if any(n.startswith("No result given") for n in got["outside_notes"]) \
+        said = [f"{got['outside_said']}:"] if got["outside_said"] else [] if any(n.endswith("not judged here.") for n in got["outside_notes"]) \
             else ["Nothing outside its reference range at its latest result."]
-        self.assertEqual(said + got["outside_notes"], page["said"], where)
+        told = [*page["said"]]
+        if told[0].startswith("No result given") and not got["outside_notes"][0].startswith("No result given"):   # (none of those numbers could be judged)
+            said, told[0] = [], told[0].partition("; ")[2]
+        self.assertEqual(said + got["outside_notes"], told, where)
         self.assertEqual(got["next"]["said"] if got["next"] else "", page["next"], where)
+
+
+    def as_labs(self, pid):
+        """What must stay true above all: where Labs shows a flagged latest result from the latest draw, the headline never
+        says nothing is outside, and the lab is listed. Read from Labs' own rows. Returns how many such labs."""
+        seen_as()
+        got, (draw, ss) = ask(pid), self.draw_of(pid)
+        head = plain(got["headline"])
+        if draw is None:
+            return 0
+        rows = [r for r in phone_labs._rows(ss, TODAY()) if phone_labs._flagged(r)]
+        day = series.zone(made.DB, made.UID).day(draw)
+        near = lambda p: p.day == day or abs(p.t - draw) <= 2 * series.DAY_MS and not p.hidden   # noqa: E731
+        out = [r for r in rows if any(near(p) and p.flag in ("low", "high") for p in r.last)]
+        odd = [r for r in rows if r not in out and any(near(p) and p.flag for p in [*r.last, *filter(None, [r.words])])]
+        if out:
+            said = re.match(r"(\d+) of (\d+) results from the ", head)
+            self.assertTrue(said, head)
+            self.assertGreaterEqual(int(said[1]), len(out), head)
+        if odd:
+            self.assertRegex(head, "flagged (on|by) (its|their) report")
+        if len(got["outside"]) < 14:
+            self.assertLessEqual({r.s.key for r in out + odd}, {r["key"] for r in got["outside"]}, head)
+        return len(out + odd)
+
+    def draw_of(self, pid):
+        """(when the latest draw up to today was, its labs)"""
+        zone, today = series.zone(made.DB, made.UID), TODAY().isoformat()
+        got = records.page(made.DB, pid)
+        times = [zone.instant(e["t"]) for e in json.loads(got[0])["events"] if e["k"] == "lab"] if got else []
+        return max((t for t in times if t is not None and zone.day(t) <= today), default=None), series.ready(made.DB, pid, TODAY(), made.UID)
 
 
 class Agrees(Same):
@@ -171,17 +213,24 @@ class Agrees(Same):
                 bring(bare, data, fmt=imp)
                 made.own_ranges(pid)
         self.assertGreater(len(pids), 30)
-        self.assertGreater(self.agrees(pids), 60)
+        tied = {WILLOW, f"{WILLOW}, its reports' ranges alone"}
+        self.assertGreater(self.agrees(pids, tied=tied), 60)
+        for pid in pids.values():
+            self.as_labs(pid)
         # and as if each was opened on the day of its latest draw, so "today" has results
         for name, pid in pids.items():
             days = [e["t"][:10] for e in json.loads(records.page(made.DB, pid)[0])["events"] if e["k"] == "lab" and re.match(r"\d{4}-\d\d-\d\d", e["t"])]
             if days and "alone" not in name:
                 with at(f"{max(days)}T17:00:00+00:00"):
-                    self.agrees({name: pid}, WAYS[:1])
+                    self.agrees({name: pid}, WAYS[:1], tied)
+                    self.as_labs(pid)
 
     def test_agrees_with_the_page_on_ten_years(self):
         pid = made.ten_years()
         self.assertGreater(self.agrees({"ten years": pid}), 5)
+        self.as_labs(pid)
+        with at("2024-03-01T17:00:00+00:00"):   # (most of its records dated ahead)
+            self.as_labs(pid)
         put(pid, overview__keyLabs=["Ferritin", "Hemoglobin", "Not here"])
         self.assertGreater(self.agrees({"ten years": pid}), 5)
 
@@ -220,10 +269,12 @@ def one(name, t, v=5, lo=1, hi=9, flag="", **kw):
 
 
 class Headline(Same):
-    def says(self, *imports, ways=WAYS):
+    def says(self, *imports, ways=WAYS, page=True):
+        """(the headline, the answer) of a profile of these imports; page: whether the page says the same."""
         pid = profile("Says", *imports)
-        self.agrees({"says": pid}, ways)
-        seen_as()
+        if page:
+            self.agrees({"says": pid}, ways)
+        self.as_labs(pid)
         got = ask(pid)
         self.assertNotIn("in range", got["headline"])
         return plain(got["headline"]), got
@@ -257,12 +308,12 @@ class Headline(Same):
         self.assertEqual(head, "No result given in numbers is outside its reference range at its latest result; Culture (fictional): given in words, not judged here")
         self.assertEqual((got["under"], got["outside"]), ("Latest draw Nov 19, 2026", []))
         head, got = self.says(drawn(t, words, one("Zinc", "2024-01-01T08:00:00", 12), one("Iron", "2024-01-01T08:00:00", lo=None, hi=None)))
-        self.assertEqual(head, "1 of 3 labs is outside its reference range at its latest result; Culture (fictional): given in words, not judged here; 1 has no reference range")
+        self.assertEqual(head, "1 of 2 labs is outside its reference range at its latest result; Culture (fictional): given in words, not judged here. 1 more has no reference range.")
         self.assertEqual(self.says(drawn(t, words, one("Zinc", t)))[0],
                          "No result given in numbers from the Nov 19 draw is outside its reference range; Culture (fictional): given in words, not judged here")
         self.assertEqual(self.says(drawn(t, words, one("Zinc", t, lo=None, hi=None)))[0],
                          "1 result from the Nov 19 draw, none with a reference range; Culture (fictional): given in words, not judged here")
-        self.assertEqual(self.says(drawn([], one("Zinc", t, lo=None, hi=None)))[0], "1 lab, none with a reference range at its latest result")
+        self.assertEqual(self.says(drawn([], one("Zinc", t, lo=None, hi=None)))[0], "The one lab has no reference range")
 
     def test_dated_ahead(self):
         """Never the latest, however far ahead its day was typed."""
@@ -270,12 +321,12 @@ class Headline(Same):
         head, got = self.says(drawn([t, ahead], one("Zinc", t), one("Zinc", ahead, 12), one("Iron", ahead, 12)))
         self.assertEqual((head, got["under"], got["outside"]), ("Nothing from the Nov 19 draw is outside its reference range", "Latest draw Nov 19, 2026", []))
         head, got = self.says(drawn(ahead, one("Zinc", ahead, 12), one("Iron", ahead, 12)))
-        self.assertEqual((head, got["under"], got["outside"], got["outside_notes"]), ("2 results dated ahead of today", None, [], []))
+        self.assertEqual((head, got["under"], got["outside"], got["outside_notes"]), ("2 labs have only results dated ahead", None, [], []))
         # tonight's in New York is today's there; with the phone in Tokyo's tomorrow it's still not ahead
         head, _ = self.says(drawn("2026-11-20T23:30:00", one("Zinc", "2026-11-20T23:30:00", 12)))
         self.assertIn("from the Nov 20 draw", head)
         head, _ = self.says(drawn("2026-11-21T00:30:00", one("Zinc", "2026-11-21T00:30:00", 12)))
-        self.assertEqual(head, "1 result dated ahead of today")
+        self.assertEqual(head, "The one lab has only results dated ahead")
 
     def test_two_draws_a_day(self):
         a, b = "2026-11-19T08:00:00", "2026-11-19T17:00:00"
@@ -286,7 +337,7 @@ class Headline(Same):
         self.assertIn("1 of 1", self.says(drawn(a, one("Zinc", a, 12)), drawn(a, one("Zinc", a, 5)))[0])
 
     def test_a_draw_partly_hidden(self):
-        """One of a draw's records hidden by hand, then all of them: as the page has it."""
+        """One of a draw's results hidden by hand, then the whole draw."""
         t = "2026-11-19T08:00:00"
         events = [{"id": 1, "t": t, "k": "lab", "title": "Labs"}, *({"id": n, "t": t, "k": "labitem", "title": x} for n, x in ((2, "Zinc"), (3, "Iron"))),
                   {"id": 4, "t": "2026-01-10T08:00:00", "k": "lab", "title": "Labs"}]
@@ -299,11 +350,124 @@ class Headline(Same):
             self.assertEqual(ev["k"], k)
             with dbm.transaction(made.DB):
                 edits.add(made.DB, pid, made.UID, "hide", ev["id"])
-            self.agrees({title: pid})
+            if k == "labitem":   # still counted: Labs shows zinc high on that day
+                self.agrees({title: pid})
+            self.as_labs(pid)
             seen_as()
             got = ask(pid)
             self.assertEqual(got["outside"], was["outside"], "its result stays in Labs, on no lab day")
-            self.assertEqual(got["under"], "Latest draw Nov 19, 2026" if k == "labitem" else "Latest draw Jan 10, 2026")
+            self.assertEqual(got["under"], "Latest draw Nov 19, 2026" if k == "labitem" else "Latest draw Jan 10, 2026, with no results here")
+        # unlike the page, which says results stay in the latest draw there is, whatever their day: the hidden draw's "from the
+        # Jan 10 draw". Here a draw hidden is no draw, and its results are from none
+        self.assertEqual(plain(got["headline"]), "1 of 2 labs is outside its reference range at its latest result")
+        self.assertNotIn("hidden", json.dumps(got) + json.dumps(phone_labs.labs(made.DB, pid, made.UID)))
+
+    def draw_events(self, t, rows, first=1):
+        """(the events of a draw at t, its details), rows: {a lab: its value}"""
+        n = {x: first + i for i, x in enumerate(rows, 1)}
+        return [{"id": first, "t": t, "k": "lab", "title": "Labs"}, *({"id": i, "t": t, "k": "labitem", "title": x} for x, i in n.items())], \
+            {str(first): {"type": "labday", "ids": [*n.values()]}, **{str(i): {"type": "result", "rows": [[x, rows[x], "mg/L", "1-9", ""]]} for x, i in n.items()}}
+
+    def edited(self, pid, day, action, **kw):
+        ev = next(e for e in json.loads(records.page(made.DB, pid)[0])["events"] if e["k"] == "lab" and e["t"] == day)
+        with dbm.transaction(made.DB):
+            edits.add(made.DB, pid, made.UID, action, ev["id"], **kw)
+
+    def test_a_hidden_draws_results_are_from_no_other(self):
+        """The draw before it had zinc high: said so, not that nothing was, by the hidden one's zinc and iron."""
+        a, b = "2026-01-10T08:00:00", "2026-11-19T08:00:00"
+        (e1, d1), (e2, d2) = self.draw_events(a, {"Zinc": "12"}), self.draw_events(b, {"Zinc": "5", "Iron": "5"}, 10)
+        data = {"events": e1 + e2, "details": {**d1, **d2}, "labs": [lab("Zinc", "mg/L", [[a, 12, 1, 9, "", "12"], [b, 5, 1, 9, "", "5"]]), one("Iron", b)]}
+        pid = profile("Hidden", data)
+        self.edited(pid, b, "hide")
+        seen_as()
+        got = ask(pid)
+        self.assertEqual((plain(got["headline"]), got["under"]), ("1 of 1 results from the Jan 10 draw is outside its reference range", "Latest draw Jan 10, 2026"))
+
+    def test_a_draw_hidden_the_day_before(self):
+        """No draw, so its high zinc isn't said to be the next day's; it's in the list, on its own day, as on Labs."""
+        a, b = "2026-11-18T08:00:00", "2026-11-19T08:00:00"
+        (e1, d1), (e2, d2) = self.draw_events(a, {"Zinc": "12"}), self.draw_events(b, {"Iron": "5"}, 10)
+        pid = profile("Before", {"events": e1 + e2, "details": {**d1, **d2}, "labs": [one("Zinc", a, 12), one("Iron", b)]})
+        seen_as()
+        self.assertEqual(plain(ask(pid)["headline"]), "1 of 2 results from the Nov 19 draw is outside its reference range")
+        self.edited(pid, a, "hide")
+        got = ask(pid)
+        self.assertEqual((plain(got["headline"]), [(r["name"], r["value"]["day"]) for r in got["outside"]]),
+                         ("Nothing from the Nov 19 draw is outside its reference range", [("Zinc", a[:10])]))
+        self.as_labs(pid)
+
+    def test_hidden_only_where_every_copy_is(self):
+        t = "2026-11-19T08:00:00"
+        words = lab("Culture (fictional)", "", [], txt=[[t, "Seen"]])
+        for mine, theirs, hidden in ((True, True, True), (True, False, False), (False, True, False)):
+            labs = [{**s, "imp": i, "unlisted": {"0": 1, "t0": 1} if mark else {}} for i, mark in ((1, mine), (2, theirs)) for s in (one("Zinc", t), words)]
+            ss = series._make({"labs": labs}, settings.merged(made.DB, profile("Copies"), made.UID), frozenset(), series.zone(made.DB, made.UID),
+                              [[[s["name"], "", s["unit"], "x"]] for s in labs])
+            self.assertEqual([len(s.points) + len(s.texts) for s in ss], [1, 2])
+            self.assertEqual({p.hidden for s in ss for p in [*s.points, *s.texts]}, {hidden}, (mine, theirs))
+
+    def test_a_draw_whose_day_was_corrected(self):
+        """Its results keep the day they were given, so they're not said to be from the day it was put on."""
+        a, b = "2026-11-19T08:00:00", "2026-05-05T08:00:00"
+        pid = profile("Corrected", drawn(a, one("Zinc", a)))
+        self.edited(pid, a, "date", t=b)
+        seen_as()
+        got = ask(pid)
+        self.assertEqual((got["headline"], got["under"]), ("The one lab isn't outside its reference range at its latest result", "Latest draw May 5, 2026, with no results here"))
+
+    def test_a_draw_with_no_results_here(self):
+        old = "2026-01-10T08:00:00"
+        _, got = self.says(drawn(["2026-11-19T08:00:00"], one("Zinc", old), one("Iron", old)), page=False)
+        self.assertEqual((got["headline"], got["under"]), ("None of the 2 labs is outside its reference range at its latest result", "Latest draw Nov 19, 2026, with no results here"))
+        # words beside a lab's later or earlier numbers, that no sentence speaks of
+        _, got = self.says(drawn(["2026-11-19T08:00:00"], one("Zinc", old, txt=[["2026-11-19T08:00:00", "See note"]]), one("Iron", old)), page=False)
+        self.assertIn(got["under"], ("Latest draw Nov 19, 2026", "Latest draw Nov 19, 2026, with results in words alone"))
+
+    def test_two_at_one_time_in_one_import(self):
+        """The flagged one is the lab's latest, first or last, as Labs has it. The page loses the flagged one where it came first."""
+        t = "2026-11-19T08:00:00"
+        for values in ((12, 5), (5, 12)):
+            head, got = self.says(drawn(t, lab("Zinc", "mg/L", [[t, v, 1, 9, "", str(v)] for v in values])), page=values[1] == 12)
+            self.assertEqual((head, [r["value"]["said"] for r in got["outside"]]), ("1 of 1 results from the Nov 19 draw is outside its reference range", ["12"]))
+        pid = profile("Tied", drawn(t, lab("Zinc", "mg/L", [[t, v, 1, 9, "", str(v)] for v in (12, 5)])))
+        with self.assertRaises(AssertionError, msg="the page loses the flagged one; if it says it now, drop tied"):
+            self.agrees({"zinc": pid})
+        self.agrees({"zinc": pid}, tied={"zinc"})
+        # outside its range, beside one its report flags without saying which way: counted as outside, as on Labs
+        head, _ = self.says(drawn(t, lab("Zinc", "mg/L", [[t, 5, 1, 9, "A", "5"], [t, 12, 1, 9, "", "12"]])), page=False)
+        self.assertEqual(head, "1 of 1 results from the Nov 19 draw is outside its reference range")
+
+    def test_willowbrooks_two_potassiums(self):
+        """A bundled sample with such a tie: sodium and potassium both low on Mar 9, as Labs has them."""
+        imp, case = WILLOW.split("/")
+        data = importers.run(importers.files_in(os.path.join(make_samples.FIXTURES, imp, case)), name=imp)["data"]
+        pid = profile(case)
+        bring(pid, data, fmt=imp)
+        self.assertEqual(self.as_labs(pid), 2)
+        got = ask(pid)
+        self.assertIn("2 of 2 results from the Mar 9 draw are outside", plain(got["headline"]))
+        self.assertLessEqual({("Sodium", "132"), ("Potassium", "3.4")}, {(r["name"], r["value"]["said"]) for r in got["outside"]})
+        with self.assertRaises(AssertionError, msg="the page loses the flagged one; if it says it now, drop tied"):
+            self.agrees({WILLOW: pid})
+
+    def test_midnight_is_tomorrows(self):
+        """One dated tomorrow at 00:00 is dated ahead. (The page takes it as today's: drawFinding's upTo, itself let in.)"""
+        a, b = "2026-11-20T08:00:00", "2026-11-21T00:00:00"
+        for today, tomorrow, head, listed in ((12, 5, "1 of 1 results from the Nov 20 draw is outside its reference range", ["12"]),
+                                              (5, 12, "Nothing from the Nov 20 draw is outside its reference range", [])):
+            zinc = lab("Zinc", "mg/L", [[a, today, 1, 9, "", str(today)], [b, tomorrow, 1, 9, "", str(tomorrow)]], txt=[[b, "Unclear"]])
+            said, got = self.says(drawn(a, zinc), page=False)
+            self.assertEqual((said, [r["value"]["said"] for r in got["outside"]]), (head, listed))
+
+    def test_numbers_nobody_could_judge(self):
+        """None with a range: the note doesn't say that none is outside it."""
+        t = "2026-11-19T08:00:00"
+        words = lab("Culture (fictional)", "", [], txt=[[t, "Growth seen"]])
+        _, got = self.says(drawn(t, words, one("Zinc", t, lo=None, hi=None)))
+        self.assertEqual(got["outside_notes"], ["Culture (fictional): given in words, not judged here."])
+        _, got = self.says(drawn(t, words, one("Zinc", t)))
+        self.assertEqual(got["outside_notes"], ["No result given in numbers is outside its reference range at its latest result; Culture (fictional): given in words, not judged here."])
 
     def test_records_the_overview_has_nothing_of(self):
         pid = profile("Nothing")
@@ -388,7 +552,8 @@ class Beside(Same):
             listed = json.loads(records.page(made.DB, pid)[0])["medications"]
             page = page_js(f"(useDates('America/New_York', 'mdy'), Date.now = () => {int(clock.time() * 1000)}, MEDS = {json.dumps(listed)}, MEDS.forEach(m => m.spans.forEach(s => {{ s.ts = zParse(s.from); s.te = s.to ? zParse(s.to) : null; }})),"
                            " under(ovToday()).find(x => has(x, 'hint')).attrs.text)", page_code(), PRE)
-            self.assertEqual(ask(pid)["doses"]["none_said"], page)
+            # (the page's "the records give each an end" isn't true of one known from a pharmacy fill)
+            self.assertEqual(ask(pid)["doses"]["none_said"], page.replace("current: the records give each an end.", "current."))
 
     def own(self, pid, name, start, stop):
         """A medication listed by an import."""
@@ -414,6 +579,9 @@ class Beside(Same):
         self.assertIsNone(ask(pid)["new"])
         bring(pid, {"events": [{"id": 1, "t": t, "k": "claim", "title": "Claim"}], "details": {}, "labs": []})
         self.assertIsNone(ask(pid)["new"], "of a kind with no screen alone")
+        said = bring(pid, [one("Lead", t)], "ccda")
+        bring(pid, {"events": [{"id": 1, "t": t, "k": "claim", "title": "Claim"}], "details": {}, "labs": []})
+        self.assertEqual(ask(pid)["new"]["import"], said, "the newest that was said")
 
     def test_records_counted_in_the_pages_words(self):
         cases = [{"results": 1, "kinds": {"visit": 1, "zzz": 2, "exercise": 3}, "documents": 1, "watch_days": 2, "workouts": 1, "readings": 1},

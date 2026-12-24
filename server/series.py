@@ -55,6 +55,7 @@ class Point(NamedTuple):
     new: bool                 # it came since the person last left Latest
     decimals: int             # the places it's printed to, for a change from it or to it
     reported: str | None      # what its report gave, where that's shown in another unit: "6.2 mmol/L, ref 3.9–5.5"
+    hidden: bool = False      # by hand, with the draw it's from: on this chart all the same, but no draw's (crossmatch.unlisted)
 
 
 class Text(NamedTuple):
@@ -68,6 +69,7 @@ class Text(NamedTuple):
     other: bool               # its report expects other words
     source: str
     new: bool
+    hidden: bool = False      # as Point's
 
 
 class Series(NamedTuple):
@@ -375,6 +377,7 @@ def _joined(labs):
             k = (p["at"], p["v"], p["text"].strip(), p["lo"], p["hi"], p["flag"], p["edge"], p["rs"], p["apart"])
             if k in kept:
                 kept[k]["also"].append(p["imp"])
+                kept[k]["hidden"] = kept[k]["hidden"] and p["hidden"]   # (hidden only where every copy is)
             else:
                 kept[k] = p
         s["pts"] = list(kept.values())
@@ -383,12 +386,15 @@ def _joined(labs):
 
 def _words(labs):
     """A result in words that came twice: where one copy's report flags it, none is unknown; else where one's expects
-    other words, each does (joinSeries; summary.words reads copies the same)."""
+    other words, each does (joinSeries; summary.words reads copies the same). One is hidden only where every copy is."""
     copies = {}
     for s in labs:
         for p in s["txt"]:
             copies.setdefault((s["test"], p["at"], " ".join(p["said"].split())), []).append(p)
     for ps in copies.values():
+        hidden = all(p["hidden"] for p in ps)
+        for p in ps:
+            p["hidden"] = hidden
         other = not any(p["flag"] for p in ps) and any(p["other"] for p in ps)
         if other or any(p["flag"] for p in ps):
             for p in ps:
@@ -409,20 +415,22 @@ def _prepared(data, rcfg, zone, ids):
         if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str):
             continue
         same, apart, flags, imp = marks(s, "same"), marks(s, "apart"), marks(s, "txtFlags"), s.get("imp")
+        hidden = marks(s, "unlisted")
         pts, txt = [], []
         for n, p in enumerate(s.get("pts") or []):
             t = zone.instant(p[0]) if isinstance(p, list) and p else None
             if t is not None:
                 q = _judged(s, p, rcfg)
                 _apart(q)
-                pts.append({**q, "t": t, "imp": imp, "also": [], "same": same.get(str(n)) or [], "apart": apart.get(str(n))})
+                pts.append({**q, "t": t, "imp": imp, "also": [], "same": same.get(str(n)) or [], "apart": apart.get(str(n)),
+                            "hidden": bool(hidden.get(str(n)))})
         for n, p in enumerate(s.get("txt") or []):
             t = zone.instant(p[0]) if isinstance(p, list) and len(p) > 1 else None
             said = str(p[1]).strip() if t is not None and p[1] is not None else ""
             if said:
                 f = marks(flags, str(n))
                 txt.append({"at": p[0], "t": t, "said": said, "flag": str(f.get("flag") or ""), "range": str(f.get("range") or ""),
-                            "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp})
+                            "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp, "hidden": bool(hidden.get(f"t{n}"))})
         keys = [_key(*x) for x in ids[i]]
         out.append({"test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
                     "own": keys[:1], "more": keys[1:], "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False,
@@ -509,8 +517,8 @@ def _make(data, cfg, new, zone, ids):
     for s, key in zip(series, _own_keys(series)):
         out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
             Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
-                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"])
+                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"])
             for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"]))
+                 named(p["imp"]), p["imp"] in new, p["hidden"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"]))
     return tuple(out)

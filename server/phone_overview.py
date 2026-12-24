@@ -7,9 +7,11 @@ script: the latest draw (overview.js ovLastDraw), its sentence (lab-ledger.js dr
 listed as outside their range (ovKeyLabs, ovLeftOut), the next appointment (ovHeadline, inDays), and an import's records
 counted (news.js newsCountsLine). tests/test_phone_overview.py runs the page's own code beside it.
 
-Said further than the page says it: results with no reference range are named as such, as nothing says whether they're in or
-out. A result dated after today, in the person's zone, is never the latest (ovTodayEnd). Nothing here says what a result
-means.
+Said otherwise than the page says it, so that it never says less than Labs does beside it: results with no reference range
+are named as such, as nothing says whether they're in or out; of two results of a lab at one time the flagged one is its
+latest, also within one import; and a draw's results are those dated within two days of it, not every later one, and none
+hidden by hand but of its own day. One dated after today, in the person's zone, is never the latest, from midnight on.
+Nothing here says what a result means.
 
 Kinds of record this version has no screen for (NO_SCREEN) aren't here, but where there's nothing else: what the records
 hold is said then, counted.
@@ -34,7 +36,7 @@ KINDS = {"visit": ("visit", "visits"), "imaging": ("imaging study", "imaging stu
          "auto_msg": ("automated message", "automated messages"), "letter": ("letter", "letters"), "document": ("document", "documents"),
          "stay": ("hospital stay", "hospital stays"), "med": ("medication", "medications"), "rx": ("pharmacy fill", "pharmacy fills"),
          "claim": ("claim", "claims"), "immunization": ("immunization", "immunizations")}
-EMPTY, EMPTY_UNDER = "There are no records here yet.", "Lab results, visits, medications and the rest appear here once they're brought in."
+EMPTY, EMPTY_UNDER = "There are no records here yet", "Lab results, visits, medications and the rest appear here once they're brought in."
 NONE_IN_NUMBERS = "No result given in numbers is outside its reference range at its latest result"
 NO_BACKUP = "Backup: none yet"
 
@@ -93,44 +95,49 @@ def _expected_first(xs):
     return [name for name, other in sorted(xs, key=lambda x: not x[1])]
 
 
-def _finding(b, clock, ss, draw, end):
-    """drawFinding: how many of the latest draw's results are outside their range, or that none is; a lab's result is the
-    draw's when its latest is within two days of it. None with no result in numbers from it."""
-    if draw is None:
-        return None
-    since = draw - 2 * DAY_MS
-    drawn = [p for s in ss if (p := next((p for p in reversed(s.points) if p.t <= end), None)) and p.t >= since]
+def _from(s, clock, draw, end):
+    """(a lab's latest results in numbers from the draw, all at one time, those it has in words): dated within two days of it
+    and up to today. One hidden by hand is no draw's, but for one of the draw's own day: Labs shows it on that day, so the
+    draw isn't said to have nothing outside."""
+    day = clock.day(draw)
+    near = lambda ps: [p for p in ps if abs(p.t - draw) <= 2 * DAY_MS and p.t < end and (not p.hidden or p.day == day)]   # noqa: E731
+    return phone_labs._latest(near(s.points)), near(s.texts)
+
+
+def _finding(b, clock, results, draw):
+    """drawFinding: how many of the latest draw's results are outside their range, or that none is; results: each lab with
+    _from's. Of two at one time it's the lab's one result, by the flagged one, as on Labs. None with no result in numbers."""
+    drawn, texts = [last for _, last, _ in results if last], [(s, xs) for s, _, xs in results if xs]
     if not drawn:
         return None
-    texts = [(s, x) for s in ss if (x := [x for x in s.texts if since <= x.t <= end])]
     unsure = _expected_first([(s.name, any(x.other for x in xs)) for s, xs in texts if any(x.unknown for x in xs)])
-    out = sum(p.flag in ("low", "high") for p in drawn)
-    odd = sum(p.flag == "flagged" for p in drawn) + sum(any(x.flag for x in xs) for _, xs in texts)
-    n, bare, day = len(drawn), sum(not _ranged(p) for p in drawn), _no_year(_on(b, clock, draw))
-    if bare == n and not odd:
+    flags = [{p.flag for p in last} - {None} for last in drawn]
+    out = sum(bool(f & {"low", "high"}) for f in flags)
+    odd = sum(f == {"flagged"} for f in flags) + sum(any(x.flag for x in xs) for _, xs in texts)
+    n, bare, day = len(drawn), sum(not any(map(_ranged, last)) for last in drawn), _no_year(_on(b, clock, draw))
+    if bare == n:
         said = f"{_n(n, 'result', 'results')} from the {day} draw, none with a reference range"
+    elif out:
+        said = f"{out:,} of {n:,} results from the {day} draw {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range"
     else:
-        said = f"{out:,} of {n:,} results from the {day} draw {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range" \
-            if out else f"{'No result given in numbers' if unsure else 'Nothing'} from the {day} draw is outside its reference range"
-        said += (f"; {odd:,} {'is' if odd == 1 else 'are'} flagged on {'its' if odd == 1 else 'their'} report" if odd else "") + _unranged_said(bare)
-    said += f"; {phone_labs._not_judged(unsure)}" if unsure else ""
+        said = f"{'No result given in numbers' if unsure else 'Nothing'} from the {day} draw is outside its reference range"
+    said += f"; {odd:,} {'is' if odd == 1 else 'are'} flagged on {'its' if odd == 1 else 'their'} report" if odd else ""
+    said += (_unranged_said(bare) if bare < n else "") + (f"; {phone_labs._not_judged(unsure)}" if unsure else "")
     return re.sub(r"([^\W\d_]{3,}\.?) (\d{1,2})( draw)", "\\1\u00a0\\2\\3", said, count=1)   # (ovHeadline: a draw's month and day on one line)
 
 
-def _labs_said(ss, end):
-    """The labs in one sentence where no draw has a result in numbers to speak of: Labs' own, over the results up to today."""
-    upto = [s._replace(points=tuple(p for p in s.points if p.t < end), texts=tuple(x for x in s.texts if x.t < end)) for s in ss]
-    rows = phone_labs._rows(upto)
-    if not rows:
-        n = sum(len(s.points) + len(s.texts) for s in ss)
-        return f"{_n(n, 'result', 'results')} dated ahead of today"
-    counted = [r for r in rows if r.last]
-    bare = sum(not any(map(_ranged, r.last)) for r in counted)
-    out, flagged = sum(any(p.flag in ("low", "high") for p in r.last) for r in rows), sum(map(phone_labs._flagged, rows))
-    unsure = _expected_first([(r.s.name, r.words.other) for r in rows if r.words and r.words.unknown])
-    if bare == len(rows) and not flagged:
-        return f"{_n(bare, 'lab', 'labs')}, none with a reference range at its latest result" + (f"; {phone_labs._not_judged(unsure)}" if unsure else "")
-    return phone_labs._out_said(len(rows), out, flagged - out, unsure).removesuffix(".") + _unranged_said(bare)
+def _headline(db, pid, uid, b, clock, ss, draw, end):
+    """(the headline, the line under it): the latest draw's finding; where it has no result in numbers, Labs' own sentence
+    over every lab, and whether any of that is the draw's."""
+    results = [] if draw is None else [(s, *_from(s, clock, draw, end)) for s in ss]
+    under = draw and f"Latest draw {_on(b, clock, draw)}"
+    if said := _finding(b, clock, results, draw):
+        return said, under
+    worded = {id(x) for _, _, xs in results for x in xs}
+    if under and not any(r.words and id(r.words) in worded for r in phone_labs._rows(ss, b.today)):
+        under += ", with results in words alone" if worded else ", with no results here"
+    said = phone_labs.labs(db, pid, uid)["said"]
+    return (said if ". " in said else said.removesuffix(".")), under   # (a title, but for one of several sentences)
 
 
 # ---------------------------------------------------------------- the labs outside their range
@@ -161,20 +168,21 @@ def _outside(b, clock, ss, cfg, draw, end):
     newest, words = {}, {}   # ovNewest, ovWords: {test: (its series, its latest result)}
     for s in ss:
         if upto[id(s)]:
-            p, was = upto[id(s)][-1], newest.get(test(s))
+            p, was = phone_labs._latest(upto[id(s)])[0], newest.get(test(s))
             if was is None or p.t > was[1].t or p.t == was[1].t and p.flag and not was[1].flag:
                 newest[test(s)] = (s, p)
         for x in s.texts:
             was = words.get(test(s))
             if x.t < end and (was is None or x.t > was[1].t or x.t == was[1].t and x.flag and not was[1].flag):
                 words[test(s)] = (s, x)
-    out, unsure = [], []   # out: [{s, p, key, said, old}]
+    out, unsure, rated = [], [], False   # out: [{s, p, key, said, old}]; rated: whether any looked at had a range or a flag to go by
     for name, (s, p) in newest.items():
         key = s.recorded in keys or name in keys
+        rated = rated or _ranged(p) and (key or near(p.t))
         if not p.flag or not (key or near(p.t)):
             continue
         # its run of one flag, over the test's results in every unit
-        run, k = sorted((q for x in ss if test(x) == name for q in x.points if q.t <= p.t), key=lambda q: (q.t, bool(q.flag))), 1
+        run, k = sorted((q for x in ss if test(x) == name for q in x.points if q.t <= p.t), key=lambda q: (q.t, bool(q.flag), q is p)), 1
         while k < len(run) and run[-k - 1].flag == p.flag:
             k += 1
         flag = phone_labs.FLAG_SAID[p.flag]
@@ -194,7 +202,7 @@ def _outside(b, clock, ss, cfg, draw, end):
                 out.remove(was)
             out.append({"s": s, "test": name, "p": x, "key": key, "said": f"{phone_labs.FLAG_SAID[x.flag]} on {_on(b, clock, x.t)}", "old": False})
     out.sort(key=lambda o: (not o["key"], -len(o["s"].points)))
-    notes = [f"{'' if out else NONE_IN_NUMBERS + '; '}{phone_labs._not_judged(_expected_first(unsure))}."] if unsure else []
+    notes = [f"{NONE_IN_NUMBERS + '; ' if rated and not out else ''}{phone_labs._not_judged(_expected_first(unsure))}."] if unsure else []
     if len(out) > LISTED:
         notes.append(f"{len(out) - LISTED:,} more in Labs.")
     if left := _left_out(ss, test, upto, newest, words, out):
@@ -204,7 +212,7 @@ def _outside(b, clock, ss, cfg, draw, end):
     def row(o):
         s, p = o["s"], o["p"]
         return {"id": ids[id(s)] + ("-words" if isinstance(p, series.Text) else ""), "key": s.key, "name": phone_labs._cut(s.name, phone_labs.NAME),
-                "value": phone_labs._value(s, p), "said": o["said"] + (", not repeated since" if o["old"] else "")}
+                "value": phone_labs._value(s, p, b.today), "said": o["said"] + (", not repeated since" if o["old"] else "")}
     return {"outside": [row(o) for o in out[:LISTED]], "outside_notes": notes,
             "outside_said": f"Outside its reference range{odd} at its latest result ({len(out):,})" if out else None}
 
@@ -238,7 +246,7 @@ def _doses(b):
     if day["week_said"] is None and b.meds:
         ahead = sorted((m for m in b.meds if phone_meds._current(m)), key=lambda m: phone_meds._since(b, m))
         first = ahead and f"{phone_labs._cut(ahead[0]['name'], NAME)} {'starts' if len(ahead) == 1 else 'on'} {b.dates.date(phone_meds._since(b, ahead[0]))}."
-        day["none_said"] = "None listed as current: the records give each an end." if not ahead else \
+        day["none_said"] = "None listed as current." if not ahead else \
             f"None started yet: {first}" if len(ahead) == 1 else f"None started yet: {len(ahead):,} start after today, the first {first}"
     if len(records._dumps(day)) <= ROOM:
         return day
@@ -278,11 +286,11 @@ def _new(db, pid, uid, b):
     if not ids:
         return None
     rows, got = whats_new._rows(db, pid, ids), whats_new._brought(b.data, set(ids), b.today)
-    known, names, kinds, results, documents = b.data.get("imports") or {}, [], collections.Counter(), 0, 0
+    newest, known, names, kinds, results, documents = None, b.data.get("imports") or {}, [], collections.Counter(), 0, 0
     for i in sorted(ids, reverse=True):
         mine = {k: n for k, n in got[i]["kinds"].items() if k not in NO_SCREEN}
         if mine or got[i]["results"] or rows[i]["documents"]:
-            x = known.get(str(i)) or {}
+            newest, x = newest or i, known.get(str(i)) or {}
             names.append(_text(x.get("name")) or _text(rows[i]["label"]) or _text(x.get("label")) or records.source_label(rows[i]["origin"], rows[i]["format"]))
             kinds.update(mine)
             results, documents = results + got[i]["results"], documents + rows[i]["documents"]
@@ -290,7 +298,7 @@ def _new(db, pid, uid, b):
         return None
     more = len(names) - NAMED
     return {"said": "New: " + ", ".join(phone_labs._cut(n, NAME) for n in names[:NAMED]) + (f", and {more:,} more" if more > 0 else ""),
-            "under": ", ".join(_counted(kinds, results, documents)), "import": max(ids)}
+            "under": ", ".join(_counted(kinds, results, documents)), "import": newest}
 
 
 def _in_days(n):
@@ -352,15 +360,14 @@ def overview(db, pid, uid):
         draw, coming = _last_draw(b, clock, end), _next(b, clock)
         under = None
         if ss:
-            head = _finding(b, clock, ss, draw, end) or _labs_said(ss, end)
-            under = draw and f"Latest draw {_on(b, clock, draw)}"
+            head, under = _headline(db, pid, uid, b, clock, ss, draw, end)
         elif b.meds or coming:
-            head = phone_labs.NO_LABS
+            head = phone_labs.NO_LABS.removesuffix(".")
         elif held := _held(db, pid, b):
-            head = f"The records here hold {held}."
+            head = f"The records here hold {held}"
         elif b.data.get("imports"):
-            head = phone_labs.NO_LABS
+            head = phone_labs.NO_LABS.removesuffix(".")
         else:
             head, under = EMPTY, EMPTY_UNDER
-        return {"day": b.iso, "notices": [], "headline": head.removesuffix("."), "under": under, **_outside(b, clock, ss, cfg, draw, end), "doses": _doses(b),
+        return {"day": b.iso, "notices": [], "headline": head, "under": under, **_outside(b, clock, ss, cfg, draw, end), "doses": _doses(b),
                 "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
