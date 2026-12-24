@@ -18,7 +18,7 @@ import test_phone_mode as mode   # sets phone mode's environment, before the app
 
 sys.path.insert(0, os.path.join(mode.ROOT, "tools"))
 import make_samples   # noqa: E402
-from pagejs import page_js, ROW_PAGE   # noqa: E402
+from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
 
 from server import clock, importers, med_log, med_reminders, med_supply, medications, once, phone, phone_meds, profiles as prof   # noqa: E402
 from server import db as dbm, records, routes_meds, settings, supply, watch_store   # noqa: E402
@@ -165,9 +165,28 @@ def meds_of(pid):
     return r.json()
 
 
-def page_of(pid, key, after=""):
-    with database() as db:   # what the app itself calls, for the query string Inside doesn't send
-        return phone_meds.one(db, pid, mode.person_id(), key, after)
+def page_of(pid, key, **after):
+    r = inside("GET", f"/api/profiles/{pid}/phone/medications/{key}" + ("?" + "&".join(f"{k}={v}" for k, v in after.items()) if after else ""))
+    if r.status_code != 200:
+        raise AssertionError(r.body)
+    return r.json()
+
+
+def whole(pid):
+    """The medications, and each one's page, every list to its end."""
+    got = meds_of(pid)
+    for k in ("now", "ended"):
+        while got[k + "_next"] is not None:
+            more = inside("GET", f"/api/profiles/{pid}/phone/medications?{k}={got[k + '_next']}").json()
+            got[k], got[k + "_next"] = got[k] + more[k], more[k + "_next"]
+    pages = {}
+    for m in got["now"] + got["ended"]:
+        page = pages[m["key"]] = page_of(pid, m["key"])
+        for k in ("listings", "changes", "fills"):
+            while page[k]["next"] is not None:
+                more = page_of(pid, m["key"], **{k: page[k]["next"]})[k]
+                page[k] = {"rows": page[k]["rows"] + more["rows"], "next": more["next"]}
+    return got, pages
 
 
 def tap(pid, dose_id, state="taken", once_key=None, **more):
@@ -282,8 +301,7 @@ class Same(unittest.TestCase):
                                 body = records.served(db, pid)
                                 est = supply.estimate(db, pid, settings.local_now(db, mode.person_id()).date())
                             runs.append({"zone": zone, "fmt": fmt, "now": int(clock.time() * 1000), "data": body.decode() if isinstance(body, bytes) else body or "{}", "sent": list(sent), "words": supply.WORDS, "est": est})
-                            got = meds_of(pid)
-                            mine.append(((name, zone, wall), got, {m["key"]: page_of(pid, m["key"]) for m in got["now"] + got["ended"]}))
+                            mine.append(((name, zone, wall), *whole(pid)))
         for (case, got, pages), page in zip(mine, on_the_page(runs), strict=True):
             with self.subTest(case):
                 self.same(got, pages, page)
@@ -308,7 +326,7 @@ class Same(unittest.TestCase):
             m = pages[phone_meds.ref(key)]
             rows = lambda xs: [[x["said"], x["when"], x.get("under")] for x in xs]   # noqa: E731
             self.assertEqual((m["kind_said"], m["found"]), (p["kind"], p["found"]), key)
-            self.assertEqual((rows(m["listings"]), rows(m["changes"]), rows(m["fills"])), (p["listings"], p["changes"], p["fills"]), key)
+            self.assertEqual(tuple(rows(m[k]["rows"]) for k in ("listings", "changes", "fills")), (p["listings"], p["changes"], p["fills"]), key)
             self.assertEqual([x["said"] for x in m["again"]], p["again"], key)
             facts = [[x["label"], x["said"]] for x in m["facts"]]
             self.assertEqual(facts, [x for x in p["facts"] if x[0] != "Added by"], key)
@@ -348,7 +366,7 @@ class Page(Same):
                           "Shortacin 250 mg": "May 5, 2021 – listed as completed", "Oldazole 20 mg capsule": "Jan 1, 2020 – Mar 1, 2020"})
         self.assertTrue(any(m["low_said"] for m in got["now"]))
         pages = {m["name"]: m for m in mine[0][2].values()}
-        self.assertIn("Claim denied", [f["said"] for f in pages["Fictionamide 10 mg tablet"]["fills"]])
+        self.assertIn("Claim denied", [f["said"] for f in pages["Fictionamide 10 mg tablet"]["fills"]["rows"]])
         self.assertEqual([x["said"] for x in pages["Twicetab 5 mg"]["again"]], ["Dec 4, 2026 – no end date"])
 
     def test_every_sample(self):
@@ -370,7 +388,7 @@ class Page(Same):
 
     def test_no_records(self):
         pid = profile()
-        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "ended": []})
+        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None})
 
     def test_with_no_zone_or_format_set(self):
         """Then it's this machine's zone, as the page takes the browser's, and the month first."""
@@ -530,16 +548,135 @@ class Doses(unittest.TestCase):
         self.assertEqual((r.json()["any_time"][0]["logged"][0]["said"], r.json()["logged_said"]), ("Taken · 12:00\u00a0PM · 2 puffs", "Logged. Taken: Fictionamide 10 mg tablet."))
         with database() as db:
             self.assertTrue(med_log.listing(db, pid)[0]["asneeded"])
-        page = page_of(pid, row["key"])
-        self.assertEqual(page["log"]["dose"], {"id": row["id"], "seen": [r.json()["logged_id"]]})
-        self.assertEqual(tap(pid, page["log"]["dose"]["id"], at="09:30", seen=page["log"]["dose"]["seen"]).status_code, 201)
+        own = page_of(pid, row["key"])["log"]["dose"]
+        self.assertNotEqual(own["id"], row["id"])
+        self.assertEqual((own["day"], own["seen"]), ("2026-12-11", [r.json()["logged_id"]]))
+        self.assertEqual(tap(pid, own["id"], at="09:30").status_code, 409, "with nothing said of what was shown, all of the day's are asked about")
+        self.assertEqual(tap(pid, own["id"], at="09:30", seen=own["seen"]).status_code, 201)
         self.assertEqual([t for t, _, _ in logged(pid)], ["2026-12-11T09:30", "2026-12-11T12:00"])
+
+    def test_from_its_own_page_as_the_pages_own_button(self):
+        """Log a dose on a medication's page, pressed in the page's own code and on the phone: the same dose, so the same rows
+        and the same week, though it has an As needed line too: 00:10's is yesterday's 23:30."""
+        pids = [simple(("23:30",)) for _ in range(2)]
+        for pid in pids:
+            line(pid, "fictionamide", dose=ONE, on=False)
+        with now("2026-12-11T00:10"), database() as db:
+            sent = page_js("""(() => { useDates("America/New_York", "mdy"); Date.now = () => RUN.now; DATA = JSON.parse(RUN.data); WATCH = {}; medsLoad(); medLogLoad();
+              const sheet = doseSheet; let form; doseSheet = o => { const s = sheet(o); form = s.form; s.first ||= {focus() {}}; return s; };
+              const kids = x => [x, ...(x?.kids || []).flatMap(kids)], m = MEDS[0];
+              medLogSection(m).flatMap(kids).find(x => x?.attrs?.text === "Log a dose").attrs.onclick(); form.onsubmit({preventDefault() {}});
+              return CALLS[0]; })()""", FILES, PRE.replace(ROW_PAGE, SHEET_PAGE, 1) + "var drawerStill = null, drawerNow = () => null, doseCal = () => []; drawerBusy = () => () => {}; drawerHead = () => el('body'); var RUN = "
+                           + json.dumps({"now": int(clock.time() * 1000), "data": records.served(db, pids[0]).decode()}) + ";")
+            self.assertEqual(sent[:2], ["profiles/1/medications/doses", "POST"])
+            d = routes_meds.Dose(**sent[2])
+            with dbm.transaction(db):
+                med_log.add(db, pids[0], phone.session(db), routes_meds._dose(db, pids[0], phone.session(db), d))
+        with now("2026-12-11T00:10"):
+            key = meds_of(pids[1])["now"][0]["key"]
+            own = page_of(pids[1], key)["log"]["dose"]
+            self.assertEqual(tap(pids[1], own["id"], seen=own["seen"]).status_code, 201)
+            with database() as db:
+                a, b = ([{k: v for k, v in x.items() if k != "id"} for x in med_log.listing(db, pid)] for pid in pids)
+            self.assertEqual(a, b)
+            self.assertFalse(a[0].get("asneeded") or a[0].get("amount"))
+            words = [(got["week_said"], [[x["said"] for x in r["logged"]] for r in got["any_time"]]) for got in map(meds_of, pids)]
+            self.assertEqual(words, [words[0]] * 2)
+            self.assertEqual(words[0][1], [["Taken · 12:10\u00a0AM · for yesterday's 11:30\u00a0PM"]])
+
+    def test_after_midnight(self):
+        """At 00:30, with 08:00 and 21:00: a dose is on the day its id says, never at a time still to come."""
+        for zone, night in ((NY, "2026-12-12"), (NY, "2026-03-08"), (NY, "2026-11-01"), ("Europe/Berlin", "2026-03-29"), ("Europe/Berlin", "2026-10-25")):
+            settle(zone)
+            before = (datetime.date.fromisoformat(night) - datetime.timedelta(days=1)).isoformat()
+            pid = simple(("08:00", "21:00"), "2026-01-01", start="2026-01-01", tz=zone)
+            dose(pid, "fictionamide", before + "T08:00", slot="08:00")
+            with self.subTest(night=night), now(night + "T00:30", zone):
+                got = meds_of(pid)
+                page = page_of(pid, got["now"][0]["key"])["log"]
+                for did in (got["today"][1]["id"], page["dose"]["id"]):   # tonight's, and one with no time
+                    r = tap(pid, did, at="21:00", seen=[])
+                    self.assertEqual((r.status_code, r.json()["detail"]), (400, "That time hasn't come yet."))
+                self.assertEqual((page["dose"]["day"], page["yesterday"]["day"]), (night, before))
+                self.assertEqual([(r["at"], r["what"]) for r in page["yesterday"]["open"]], [("21:00", "Fictionamide 10 mg tablet, 1 tablet at 9:00\u00a0PM, yesterday")])
+                evening = page["yesterday"]["open"][0]
+                r = tap(pid, evening["id"], "late", seen=evening["seen"])
+                self.assertEqual((r.status_code, r.json()["detail"]), (400, "Give the time it was, as HH:MM."))
+                for state, at_, t in (("late", "23:10", "23:10"), ("skipped", None, "21:00"), ("taken", None, "21:00")):
+                    r = tap(pid, evening["id"], state, at=at_, seen=evening["seen"])
+                    self.assertEqual((r.status_code, r.json()["logged_said"][-12:]), (201, ", yesterday."), r.body)
+                    self.assertIn((f"{before}T{t}", state, "21:00"), logged(pid))
+                    self.assertEqual([x["state"] for x in r.json()["today"]], [None, None], "tonight's stays open")
+                    self.assertEqual(page_of(pid, got["now"][0]["key"])["log"]["yesterday"]["open"], [])
+                    self.assertEqual(tap(pid, evening["id"], seen=evening["seen"]).status_code, 409, "logged already")
+                    self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/phone/doses/{r.json()['logged_id']}").status_code, 200)
+                other = page["yesterday"]
+                self.assertEqual((tap(pid, other["id"], seen=other["seen"]).status_code, tap(pid, other["id"], at="15:00", seen=[]).status_code), (400, 409), "a time is asked for; the 08:00's wasn't shown")
+                self.assertEqual(tap(pid, other["id"], at="15:00", seen=other["seen"]).status_code, 201)
+                self.assertEqual(sorted(logged(pid)), [(before + "T08:00", "taken", "08:00"), (before + "T15:00", "taken", None)])
+            with now((datetime.date.fromisoformat(night) + datetime.timedelta(days=1)).isoformat() + "T00:10", zone):
+                r = tap(pid, evening["id"], seen=[])
+                self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_meds.NEW_DAY), "the day before yesterday")
+        settle()
+
+    def test_a_time_to_come_the_nights_the_clocks_change(self):
+        for wall, fold, at_, status in (("2026-11-01T01:30", 0, "01:45", 400), ("2026-11-01T01:30", 1, "01:45", 201), ("2026-11-01T01:30", 1, "02:00", 400),
+                                        ("2026-03-08T01:45", 0, "02:30", 400), ("2026-03-08T03:10", 0, "02:30", 201), ("2026-03-08T03:10", 0, "03:15", 400)):
+            pid = simple(None, "2026-01-01")
+            with self.subTest(wall=wall, fold=fold, at=at_), now(wall, fold=fold):
+                r = tap(pid, meds_of(pid)["any_time"][0]["id"], at=at_, seen=[])
+                self.assertEqual(r.status_code, status, r.body)
+
+    def test_a_schedule_changed_since_it_was_shown(self):
+        """What the row said is what's logged: another amount, or another of two at one time, is refused, with today as it is."""
+        def changed(pid, rid, **k):
+            with database() as db, dbm.transaction(db):
+                med_reminders.change(db, pid, rid, phone.session(db), **k)
+        ml = {"amount": 5, "unit": "ml"}
+        for case in ("one of two paused", "another amount", "as needed", "as needed no more"):
+            pid = simple(None)
+            need = case.startswith("as")
+            rid = line(pid, "fictionamide", *([] if need else [["08:00"], [ONE]]), dose=ONE if need else None, on=not need)
+            if case == "one of two paused":
+                line(pid, "fictionamide", ["08:00"], [ml])
+            row = (meds_of(pid)["any_time"] if need else meds_of(pid)["today"])[0]
+            self.assertIn("1 tablet", row["amount_said"])
+            if case.endswith(("paused", "more")):
+                changed(pid, rid, paused=True)
+            else:
+                with database() as db, dbm.transaction(db):
+                    med_reminders.remove(db, pid, rid)
+                line(pid, "fictionamide", *([] if need else [["08:00"], [ml]]), dose=ml if need else None, on=not need)
+            r = tap(pid, row["id"], seen=[])
+            self.assertEqual((r.status_code, r.json().get("detail")), (409, phone_meds.CHANGED), case)
+            self.assertEqual({k: v for k, v in r.json().items() if k != "detail"}, {k: v for k, v in meds_of(pid).items() if k in ("day", "today", "any_time", "week_said")})
+            self.assertEqual(logged(pid), [], case)
+            fresh = (r.json()["any_time"] if need else r.json()["today"])[0]
+            self.assertEqual(tap(pid, fresh["id"], seen=[]).status_code, 201, "as it's shown now")
+
+    def test_two_at_one_minute_the_second_tapped_marks_the_first(self):
+        """The records page's own rule (medlog.js doseMatch, med_log.match): a dose logged for a time is the first still open
+        of that time, whichever row was tapped. Held here so a change of it is seen on the phone too."""
+        pid = simple(None)
+        line(pid, "fictionamide", ["08:00", "08:00"], [ONE, {"amount": 5, "unit": "ml"}])
+        second = meds_of(pid)["today"][1]
+        self.assertEqual(second["amount_said"], "5 ml")
+        got = tap(pid, second["id"], seen=[]).json()["today"]
+        self.assertEqual([(r["amount_said"], r["said"]) for r in got], [("1 tablet", "Taken · 8:00\u00a0AM · 5 ml"), ("5 ml", None)])
+
+    def test_a_key_is_for_one_request(self):
+        """A key sent again with another dose gets the first answer, and logs nothing: the app makes a new one each time."""
+        pid = simple(("08:00", "11:00"))
+        a, b = meds_of(pid)["today"]
+        self.assertEqual(tap(pid, a["id"], once_key="one-key", seen=[]).status_code, 201)
+        r = tap(pid, b["id"], "skipped", once_key="one-key", seen=[])
+        self.assertEqual((r.status_code, r.headers.get("x-sanguity-repeat"), len(logged(pid))), (201, "1", 1))
 
     def test_what_is_refused(self):
         pid = simple()
         row = meds_of(pid)["today"][0]
         name = row["id"][:-16]
-        for body, status in (({"dose": None}, 404), ({"dose": 7}, 404), ({"dose": "2026-12-11"}, 404), ({"dose": name + "f" * 16}, 404), ({"dose": row["id"] + "\n"}, 404),
+        for body, status in (({"dose": None}, 404), ({"dose": 7}, 404), ({"dose": "2026-12-11"}, 404), ({"dose": name + "f" * 16}, 404), ({"at": "12:01"}, 400), ({"dose": row["id"] + "\n"}, 404),
                              ({"state": "eaten"}, 400), ({"state": ["taken"]}, 400), ({"state": None}, 400), ({"at": "25:00"}, 400), ({"at": "9:00"}, 400), ({"at": 900}, 400),
                              ({"seen": "all"}, 400), ({"seen": [True]}, 400), ({"seen": [1] * 1001}, 400), ({"dose": row["id"].replace("T08:00", "T09:00")}, 409),
                              ({"dose": row["id"].replace(".1.", ".2.")}, 409), ({"dose": row["id"].replace(".1.", ".0.")}, 409)):
@@ -551,7 +688,8 @@ class Doses(unittest.TestCase):
         self.assertEqual(logged(pid), [])
         with database() as db:   # it stopped since the list was shown
             medications.mark_stopped(db, pid, phone.session(db), "fictionamide", "2026-12-10")
-        self.assertEqual(tap(pid, row["id"]).status_code, 404)
+        r = tap(pid, row["id"])
+        self.assertEqual((r.status_code, r.json()["detail"], r.json()["today"], r.json()["any_time"]), (404, "No such medication.", [], []), "the list as it is now")
 
     def test_who_may(self):
         pid = simple()
@@ -588,9 +726,9 @@ class Long(unittest.TestCase):
                 t = datetime.datetime(2026, 12, 10, 8) - datetime.timedelta(hours=12 * (i // 3 * 3))   # three at a time
                 med_log.add(db, pid, s, {"med": "fictionamide", "name": "Fictionamide", "t": f"{t:%Y-%m-%dT%H:%M}", "status": "taken", "note": str(i), "slot": None, "amount": None, "unit": ""})
         with now(NOON):
-            key, after, notes, pages = meds_of(pid)["now"][0]["key"], "", [], 0
-            while after is not None:
-                log = page_of(pid, key, after)["log"]
+            key, after, notes, pages = meds_of(pid)["now"][0]["key"], None, [], 0
+            while after is not None or not pages:
+                log = page_of(pid, key, **({"after": after} if after else {}))["log"]
                 notes += [r["note"] for r in log["rows"]]
                 after, pages = log["next"], pages + 1
         self.assertEqual((pages, len(notes), len(set(notes))), (3, 130, 130), "none lost or twice")
@@ -601,6 +739,46 @@ class Long(unittest.TestCase):
             r = inside("GET", f"/api/profiles/{pid}/phone/medications")
             sizes = [len(r.body)] + [len(inside("GET", f"/api/profiles/{pid}/phone/medications/{m['key']}").body) for m in r.json()["now"] + r.json()["ended"]]
         self.assertLess(max(sizes), 200_000)
+
+    def test_long_lists_in_pages(self):
+        """Fills, listings and dose changes 50 at a time, medications 100: each whole and in the page's order."""
+        settle()
+        pid = profile()
+        day = lambda i: (datetime.date(2016, 1, 1) + datetime.timedelta(days=7 * i)).isoformat()   # noqa: E731
+        bring(pid, listed(*[rx("Refillol 5 mg", day(i), daysSupply=str(i + 1), pharmacy="Corner Pharmacy") for i in range(500)],
+                          *[med("Refillol 5 mg", day(i), f"Dose {i}") for i in range(101)]))
+        with now(NOON):
+            key = meds_of(pid)["now"][0]["key"]
+            first = page_of(pid, key)
+            self.assertEqual({k: (len(first[k]["rows"]), first[k]["next"]) for k in ("listings", "changes", "fills")}, dict.fromkeys(("listings", "changes", "fills"), (50, 50)))
+            page = whole(pid)[1][key]
+            self.assertEqual([f["said"] for f in page["fills"]["rows"]], [f"{i + 1} days’ supply" for i in range(500)])
+            self.assertEqual((len(page["listings"]["rows"]), len(page["changes"]["rows"])), (101, 100))
+            self.assertEqual(page_of(pid, key, fills=500)["fills"], {"rows": [], "next": None})
+            for bad in ("fills=-1", "fills=x", "listings=-50"):
+                self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/medications/{key}?{bad}").status_code, 422)
+
+    def test_500_medications(self):
+        """Current ones and ended ones, 20 of them taken at two times a day: every answer under 200 KB, and all of them there."""
+        settle()
+        names = [f"Made{chr(97 + i // 26)}{chr(97 + i % 26)}ol hydrochloride 10 mg tablet" for i in range(500)]
+        for over in (0, 250, 500):
+            pid = profile()
+            bring(pid, listed(*[med(n, "2026-01-01", "Take 1 tablet by mouth twice daily with food", **({"end": "2026-05-01"} if i < over else {})) for i, n in enumerate(names)]))
+            with now(NOON):
+                with database() as db:
+                    keys = [m["key"] for m in phone_meds._Book(db, pid, mode.person_id()).meds if phone_meds._current(m)][:20]
+                for k in keys:
+                    line(pid, k, ["08:00", "20:00"], [ONE, ONE])
+                got = {"now": [], "ended": []}
+                for part in got:
+                    start = 0
+                    while start is not None:
+                        r = inside("GET", f"/api/profiles/{pid}/phone/medications?{part}={start}")
+                        self.assertLess(len(r.body), 200_000, (over, part, start))
+                        got[part] += [m["name"] for m in r.json()[part]]
+                        start = r.json()[part + "_next"]
+            self.assertEqual((len(got["now"]), len(got["ended"]), sorted(got["now"] + got["ended"])), (500 - over, over, sorted(names)))
 
     def test_a_medication_of_any_name(self):
         """A name with no letter or with a slash in it still has a page of its own."""

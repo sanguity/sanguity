@@ -29,6 +29,12 @@ _done = {}        # key -> (until, status, body, raw headers), oldest first
 _running = set()  # keys being answered now
 
 
+def forget():
+    """The replies kept so far: with other records under the same ids (phone_backup._forget) they say what isn't in them."""
+    with _lock:
+        _done.clear()
+
+
 def _key(request, token):
     once = request.headers.get(HEADER, "")
     if not token or not once or len(once) > 100 or request.method != "POST":
