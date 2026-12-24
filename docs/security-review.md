@@ -660,7 +660,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.3.5 | Access to sensitive data audited | Met | Views and document opens are logged once per session per profile (a session's id is never another's, and the account must match too, #588), share-link views every time, PDFs and exports each time, readable by owners (`activity.once`, `activity.log`). |
 | 8.3.6 | Sensitive data cleared from memory | N/A | Python offers no reliable way. |
 | 8.3.7 | Sensitive data encrypted | Met | As V6. |
-| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:746`, `server/offsite_jobs.py:1035-1100`). |
+| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held (one that failed, in the phone app, its files' name too), never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:746`, `server/offsite_jobs.py:1035-1100`). |
 
 ## V9 Communications
 
@@ -2533,9 +2533,11 @@ plain on purpose (`AtRest`).
   measured and again when it's opened.
 - **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
   part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
-  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged.
+  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged. A job that's
+  turned down keeps no name.
 - **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of
-  it: they're taken before anything of the request is looked at, so a profile that isn't one, or a phone too full for its
+  it (one that can't be renamed is removed where it stands, and the phone is said to be full): they're taken before anything
+  of the request is looked at, so a profile that isn't one, or a phone too full for its
   database, leaves none either (507, in words). A refusal, a full phone, a file that can't be read or a person who stops
   it leaves no upload: in phone mode nothing is set aside to offer as a document (`jobs._sets_aside`). A file nothing
   could be read from, beside one that was, stays sealed in the import's upload and goes with its undo. A process ended at
@@ -2545,18 +2547,25 @@ plain on purpose (`AtRest`).
   review.
 - **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
   memory together.
-- **Undo:** an export can bring corrections, same-result decisions and marks, also for records that were there before it.
-  What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
-  back what the person had there, in the undo's own transaction (`phone_undo.py`), each row only while it's still as the import
-  left it, whatever its id: what the person has changed since stays. Where a later import has replaced it, what the person had
-  goes to that import's note, so undoing them in any order ends the same. One the
-  person removed and a later import brought again goes with the later. A match or choice made at a review stays while an import
-  that made it or was read with it does, and none is put back once those are undone. The note is read as data: its tables are a fixed
-  list, its columns only those the table has, and whatever isn't as the app writes it is passed over.
-- **What undo leaves:** the rest an export can bring, its journal, reminders, logged doses, the person's own medications, bills
-  and plans, visit notes and document tags among it. Every import that brought any has its entry in the history, which says so by
-  kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on. The words say what was
-  brought, so they're true whatever the person has deleted since.
+- **Undo:** it takes back everything an import wrote for the profile, in every table, while it's still as the import left it
+  (`phone_undo.py`): an export's corrections, journal, doses, schedule lines, medications and changes to them, supply settings,
+  bills and plans, family history, insurance cards, questions for visits (the person's own too) and document details, tags,
+  links and rules, and what was chosen at its review. The tables are read from the schema: those left out are a short list, each
+  with its reason (`NOT_NOTED`), and a test holds the schema to it. What an import wrote is noted with it, sealed
+  (`imports.note`); its undo deletes what it brought, and puts back what the person had where it changed or removed that, in
+  the undo's own transaction. What it only found here already goes with the import that brought it. Where a later import has
+  replaced a row, what was there before goes to that import's note, so undoing them in any order ends the same. One the person
+  removed and a later import brought again goes with the later. A match or choice made at a review stays while an import that
+  made it or was read with it does, and none is put back once those are undone. A photo's or a card's file is removed once
+  that's committed, unless another row names it.
+- **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
+  they added, a tag on a document of theirs). The import's entry in the history says so by kind and number, as undo's answer does
+  (`phone_undo.left`). A schedule or a dose set since goes with its medication when that gets its name back; one left on
+  a medication that's gone is said by name.
+- **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
+  refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
+  is read as data: its tables are those noted, its columns only those the table has. Where the profile's records can't be put
+  together, undo goes on without what it would have asked them, that note too: it's the way out.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
@@ -2566,7 +2575,7 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_review.py`.
+  `tests/test_phone_undo.py`, `tests/test_phone_review.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

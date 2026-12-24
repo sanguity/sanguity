@@ -110,8 +110,8 @@ def recover(db):
     n = db.execute("UPDATE jobs SET state='failed', stage=NULL, message=?, finished=? WHERE state IN ('queued', 'running')",
                    (crypto.enc(INTERRUPTED), dbm.now())).rowcount
     # a job over without an import keeps only its counts (#591): those failed now, and any from before that kept more
-    for r in db.execute("SELECT id, summary FROM jobs WHERE state IN ('failed', 'discarded') AND summary IS NOT NULL").fetchall():
-        kept = counts_only(r["summary"])
+    for r in db.execute("SELECT id, state, summary FROM jobs WHERE state IN ('failed', 'discarded') AND summary IS NOT NULL").fetchall():
+        kept = counts_only(r["summary"], named=r["state"] == "failed")
         if kept != r["summary"]:
             db.execute("UPDATE jobs SET summary=? WHERE id=?", (kept, r["id"]))
     for r in stopped:
@@ -1806,7 +1806,7 @@ def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=No
         return None
     db.execute("UPDATE jobs SET state='discarded', stage=NULL, finished=?, confirmed_by=?, message=?, summary=? WHERE id=?",
                (dbm.now(), who["id"] if who else None, crypto.enc(message) if message else None,
-                counts_only(r["summary"], links_dropped), jid))
+                counts_only(r["summary"], links_dropped, named=False), jid))
     activity.log(db, "discard", who, pid, {"importer": r["importer"], "job": jid, "upload": r["upload_id"],
                                            **({"waited": waited} if waited else {})}, ip,
                  actor=actor or (None if who else "removed account"))
@@ -1866,19 +1866,20 @@ def cancel_first_pull(db, pid, jid, who, ip=None):
     return (jid, got) if got else None
 
 
-def counts_only(sealed, links_dropped=0):
+def counts_only(sealed, links_dropped=0, named=True):
     """A job's sealed summary once it's over without an import (cancelled, or failed): how many records it held, and
     nothing else (#591). What the review showed (sample records, lab names, possible matches, the dates it covered)
     was for whoever chose whether to save it, and goes with the choice. None when there's nothing to keep, or it
     can't be read. links_dropped (#1899): an export's document links left out, the one other thing kept, so the card
-    that says nothing was new still says them."""
+    that says nothing was new still says them. named: with the title submit was given, a file's name (not of one that was
+    turned down: nobody needs to tell it from others any more)."""
     if not sealed:
         return None
     try:
         was = json.loads(crypto.dec(sealed))
     except Exception:   # unreadable: kept as nothing, never as it was
         return None
-    named = {"title": was["title"]} if isinstance(was, dict) and isinstance(was.get("title"), str) else {}   # (submit's)
+    named = {"title": was["title"]} if named and isinstance(was, dict) and isinstance(was.get("title"), str) else {}   # (submit's)
     counts = was.get("counts") if isinstance(was, dict) else None
     if not isinstance(counts, dict):
         return (sealed if was == named else crypto.enc(json.dumps(named))) if named else None

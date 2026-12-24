@@ -374,7 +374,7 @@ erDiagram
         int synced "last sync of a live connection (#91), else NULL"
         text meta "🔒 JSON: source, built, problems, upcoming visits, payments..."
         text name "🔒 what the person calls it (#38), else NULL"
-        text note "🔒 JSON: what a sync or a typed-in save did, for the history; in phone mode, what an upload changed of corrections, decisions and marks, for its undo; else NULL"
+        text note "🔒 JSON: what a sync or a typed-in save did, for the history; in phone mode, what an upload wrote besides its records, for its undo; else NULL"
         int created_by FK "the account that typed it in (#325), else NULL"
     }
     events {
@@ -937,7 +937,8 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
   row keeps its `sync_changes` (what pulls kept of it for Undo, which go with it) and, for a lab event, the lab days it
   was taken out of as they were (#914), so it goes back in them, or in one made again.
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
-  for the history's label and counts.
+  for the history's label and counts. In phone mode an upload's: the id and a print of each row it wrote outside its records
+  (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), and whole, each row it changed or took out, for its undo.
 
 ```mermaid
 erDiagram

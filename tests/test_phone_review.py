@@ -767,40 +767,39 @@ class Promise(unittest.TestCase):
         self.assertEqual((r["later"], rows_of(new)["visit_preps"]), (None, {}))
 
     def test_what_undo_leaves_is_said_once_its_saved(self):
-        """Each part of an export by itself, and an item of the person's own: what undoing its import leaves is said, and nothing it takes back."""
+        """Each part of an export by itself, and an item of the person's own: undoing its import takes it back, so nothing is said to stay."""
         by, appt = {"at": 1770000000, "by": "rosalind"}, {"ident": "k:fict:appt:1", "title": "Eye exam", "t": "2026-12-30T10:00:00"}
-        one, item = "Undo doesn't remove it: delete it if you don't want it.", {"kind": "question", "text": "One?", **by}
+        item = {"kind": "question", "text": "One?", **by}
         note = {"id": 1, "kind": "note", "t": "2026-01-01T10:00", "title": "Kept", "note": "Fictional", **by}
-        those = "Undo doesn't remove those: delete any you don't want."
-        for more, beside, words in (
-                ({"journal": [note]}, {}, f"1 journal entry. {one}"),
-                ({"followups": [{"id": 1, "text": "Call back", **by}], "prep": [{"appt": appt, "items": []}]}, {}, f"1 follow-up and 1 appointment's visit prep with no items. {those}"),
-                ({"prep": [{"appt": appt, "items": [item]}]}, {}, f"1 question or note for a visit. {one}"),
-                ({"docRules": [{"match": "any", "field": "text", "words": "retina", "tags": ["Eyes"]}]}, {}, f"1 document tag and 1 document rule. {those}"),
-                ({}, {export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [item]}])}, f"1 question or note for a visit. {one}"),
-                ({"corrections": {"edits": [{"action": "hide", "key": "fict:visit:3", "value": {}, **by}]}}, {}, None),
-                ({}, {}, None)):
-            with self.subTest(words):
+        for more, beside in (
+                ({"journal": [note]}, {}),
+                ({"followups": [{"id": 1, "text": "Call back", **by}], "prep": [{"appt": appt, "items": []}]}, {}),
+                ({"prep": [{"appt": appt, "items": [item]}]}, {}),
+                ({"docRules": [{"match": "any", "field": "text", "words": "retina", "tags": ["Eyes"]}]}, {}),
+                ({}, {export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [item]}])}),
+                ({"corrections": {"edits": [{"action": "hide", "key": "fict:visit:3", "value": {}, **by}]}}, {}),
+                ({}, {})):
+            with self.subTest(list(more) or list(beside)):
                 pid = self.one_here()
                 before = rows_of(pid)
                 jid = added(pid, {**an_export([visit(50, "New visit")], **more), **beside})
                 self.assertIsNone(review(pid, jid)["stays"], "it isn't saved yet")
                 r = add(pid, jid)
-                self.assertEqual(r["stays"], words and f"This import also brought {words}")
+                self.assertIsNone(r["stays"])
                 self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{r['import']}/undo").status_code, 200)
                 kept = {t for t, rows in rows_of(pid).items() if set(rows) - set(before[t])} - {"jobs", "uploads", "activity", "import_undos"}
-                self.assertEqual(bool(kept), words is not None, kept)
+                self.assertEqual(kept, set())
 
     def test_own_notes_alone_have_an_import_to_undo(self):
         pid = new_profile()
         r = add(pid, added(pid, self.own("One?", "Two?")))
-        self.assertEqual((r["state"], r["stays"]), ("saved", "This import also brought 2 questions and notes for visits. Undo doesn't remove those: delete any you don't want."))
+        self.assertEqual((r["state"], r["stays"]), ("saved", None))
         (entry,) = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]
         self.assertEqual((entry["id"], entry["note"]), (r["import"], r["stays"]))
         undone = inside("POST", f"/api/profiles/{pid}/imports/{r['import']}/undo")
         self.assertEqual((undone.status_code, undone.json()["note"]), (200, r["stays"]))
         now = rows_of(pid)
-        self.assertEqual((len(now["visit_prep_items"]), now["imports"]), (2, {}))
+        self.assertEqual((now["visit_prep_items"], now["imports"]), ({}, {}))
 
     def test_an_empty_prep_beside_what_is_here(self):
         """An export whose one new part is an appointment's visit prep with no items: said, saved, and with an import to undo."""
