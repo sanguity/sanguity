@@ -21055,7 +21055,7 @@ def doc_catalog_1401_check(check, browser, base, cookies):
         check("…Save sends what changed, and the drawer's list then says Kind Letter, From, the tag, the note (its line break kept) and Filed (a "
               "save files it) (documents 3, #1401)",
               saved[0] == [["Kind", "Letter"], ["From", frm], ["Tags", tag], ["Note", note], ["Filed", "Filed"]]
-              and len(sent) == 1 and sorted(sent[0]) == ["add_tags", "from", "kind", "note", "title"], [saved, sent])   # what was ticked, not the whole list (#1398); owner OK 2026-12-22
+              and len(sent) == 1 and sorted(sent[0]) == ["add_tags", "from", "kind", "note", "title", "was"], [saved, sent])   # what was ticked, not the whole list (#1398); owner OK 2026-12-22; what each held (owner OK pending)
         check("…after Save, focus is on Details' Edit (documents 3, #1401)", saved[1:] == ["docEdit", "false"], saved[1:])
         js("closeDrawer({force: true})")
         page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (2)'", timeout=10000)
