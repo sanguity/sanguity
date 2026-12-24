@@ -16,7 +16,7 @@ Nothing here logs or answers a name of the records, a value or a path, but for t
 """
 import contextlib, logging, os, shutil, sqlite3, tempfile, threading, zipfile
 
-from . import crypto, export, insurance, phone, phone_backup, phone_damage, phone_more, settings, watch_store
+from . import crypto, export, insurance, med_reminders, phone, phone_backup, phone_damage, phone_more, settings, watch_store
 from .phone_backup import NoRoom, Refused
 from .phone_damage import ERRORS, Stopped, WATCH, file_opens
 
@@ -184,16 +184,19 @@ def _listed(xs):
 
 def _faults(db, pid):
     """(whether there's no fault, what's known to be missing), before anything is packed. With an index that doesn't match its
-    table the rows are read from the table alone: all of them, unless the index has some that the table lost."""
+    table the rows are read from the table alone: all of them, unless the index has some that the table lost, now or before a
+    start made it again (phone_damage.note)."""
+    was, unsure = {}, set()
     try:
+        was, unsure = phone_damage.noted(db)
         if (wrong := phone._wrong_indexes(db)) is not None:
-            gone, unsure = phone_damage.left_out(db, wrong) if wrong else ({}, False)
+            gone, more = phone_damage.left_out(db, wrong) if wrong else ({}, False)
             tables = phone_damage.unread(db, pid)
-            return not wrong and not tables, _Lost(gone.get(pid, set()) | tables & {WATCH}, unsure)   # (the tables' own are the rescue's to say)
+            return not wrong and not tables, _Lost(was.get(pid, set()) | gone.get(pid, set()) | tables & {WATCH}, more or pid in unsure)   # (the tables' own are the rescue's to say)
     except sqlite3.DatabaseError as e:
         if phone_damage.passing(e):
             raise
-    return False, _Lost(may=True)
+    return False, _Lost(was.get(pid, ()), may=True)
 
 
 def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
@@ -207,6 +210,9 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
         except ERRORS:
             watch = False
             lost.tables.add(WATCH)
+    passed = []   # what those readers leave out on a phone though it opens: it isn't what such a row or setting is
+    med_reminders.listing(db, pid, damaged=passed)
+    lost.tables |= ({"med_reminders"} if passed else set()) | ({"settings"} if phone_more.shut(db, pid) else set())
     p = export.plan(db, pid, cycle=True, activity=True, reader=s["id"], watch=watch)
     _without_unread(db, pid, p, lost, mine, damaged)
     lost.may = lost.may or again and lost.said() is None

@@ -19,7 +19,7 @@ Nothing contacts the outside (net.py), and only the import worker runs (main.bac
 """
 import contextlib, errno, functools, json, logging, os, re, secrets, sqlite3, sys, threading, time, urllib.parse
 
-from . import accounts, config, crypto, db as dbm
+from . import accounts, clock, config, crypto, db as dbm
 
 PERSON = "phone"   # the built-in person's username
 PERSON_META = "phone_person"   # the meta row naming them, by account id
@@ -28,9 +28,18 @@ NOT_OWN_SAID = "Phone mode runs only on the phone app's own data. This folder ha
 BOTH_SAID = "Phone mode and demo mode can't both be on."
 SERVER_SAID = "Phone mode runs only inside the phone app, never as a server. Take SANGUITY_PHONE out of the environment."
 LOST_SAID = "The database is empty or missing, but records are beside it."
+DAMAGED_SAID = "The database is damaged."   # a start that stops for it, as SQLite's own error for one
+UNCHECKED_SAID = "The database couldn't be checked."   # one that must know, and twice couldn't: the next start may
+# what the person is told while the app is open on a database that isn't sound (main.me's "damaged")
+TOLD_SAID = ("Some of the records on this phone may be damaged, so some may not show. Sanguity deleted nothing. Keep the "
+             "backups you have saved.")
 FOLDER_META = "phone_folder"   # the meta row holding the data folder's paths as of the last start (follow_folder), plain
 COPY_DAYS = 30   # how long the copy made before an update stays
 log = logging.getLogger("sanguity")
+CHECK_AGAIN = 60   # seconds at least between two checks of a database while one can't be made (sound)
+_sound = True   # what the last check found (_mended): True, False for a fault, None where it couldn't be made
+_asked = 0.0    # when that was (time.monotonic)
+_checking = threading.Lock()   # held by the one check that runs
 
 
 class PhoneBroken(RuntimeError):
@@ -48,13 +57,23 @@ def person_id(db):
     return int(v) if v and v.isdigit() else None
 
 
+def zone(db, uid=None):
+    """The zone uid's days are read in in phone mode: the one they chose (Dates and times), else the phone's own, wherever it
+    is (clock.HERE), and never one some data names. None outside phone mode."""
+    if not config.PHONE:
+        return None
+    from . import summary
+    return summary.time_zone(db, person_id(db) if uid is None else uid) or clock.HERE
+
+
 def _not_own(db):
     """Whether the data is anyone else's: an account that isn't the built-in person; or, while no person is recorded, a
-    setup code waiting or any profile (a server's install whose first account isn't made yet)."""
+    setup code waiting or any profile (a server's install whose first account isn't made yet). Read from the tables, as an
+    index may be a wrong one (mend_indexes)."""
     uid = person_id(db)
-    if db.execute("SELECT 1 FROM users WHERE id IS NOT ? LIMIT 1", (uid,)).fetchone():
+    if db.execute("SELECT 1 FROM users NOT INDEXED WHERE id IS NOT ? LIMIT 1", (uid,)).fetchone():
         return True
-    return uid is None and bool(dbm.meta_get(db, "setup_code") or db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
+    return uid is None and bool(dbm.meta_get(db, "setup_code") or db.execute("SELECT 1 FROM profiles NOT INDEXED LIMIT 1").fetchone())
 
 
 def _opened(mode, path=None):
@@ -111,11 +130,16 @@ def _copy_path():
     return os.path.join(config.DATA_DIR, "before-update.db")
 
 
+def _copies():
+    """The paths of the copies made before an update: the one, then the one of a database that wasn't sound (copy_before_update)."""
+    return _copy_path(), os.path.join(config.DATA_DIR, "before-update-2.db")
+
+
 def _records_beside(*ends):
     """Whether records may lie beside a database that's empty or missing: a file named as it is with one of ends (SQLite's
     "-wal"), the copy made before an update, or anything under profiles/. Asked before the database is opened: SQLite
     deletes the log of an empty one, even when only reading."""
-    return any(_size(config.DB_PATH + end) for end in ends) or bool(_size(_copy_path())) or _profile_files()
+    return any(_size(config.DB_PATH + end) for end in ends) or any(map(_size, _copies())) or _profile_files()
 
 
 def _profile_files():
@@ -169,7 +193,7 @@ def may_hold():
     may, or anything under profiles/. Not a copy with none: a new phone's first start, stopped part-way, leaves one once
     the next goes on. Nor the database's log, which was read with it."""
     try:
-        return folder_holds() or bool(_size(_copy_path())) and _profile_in(_copy_path()) or _profile_files()
+        return folder_holds() or any(_size(p) and _profile_in(p) for p in _copies()) or _profile_files()
     except OSError:
         return True
 
@@ -186,11 +210,12 @@ def folder_holds():
 
 
 def _profile_in(path):
-    """Whether the database at path has a profile, or may: one that can't be read counts as having one."""
+    """Whether the database at path has a profile, or may: one that can't be read counts as having one. Asked of the table, not
+    of the index SQLite would answer from, which may lack one."""
     try:
         with _looked_at(path) as db:
             return bool(db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # none: stopped before its first step
-                        and db.execute("SELECT 1 FROM profiles LIMIT 1").fetchone())
+                        and db.execute("SELECT 1 FROM profiles NOT INDEXED LIMIT 1").fetchone())
     except (OSError, sqlite3.Error):
         return True
 
@@ -223,35 +248,43 @@ def _unfinished(copy, live):
 
 @_no_path
 def copy_before_update():
-    """After check_install: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
+    """After check_install and mend_indexes: a database this version has schema steps for is copied to DATA_DIR/before-update.db first,
     in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
     age, until one has, by this version or a later one: the database is part-updated by then. Any other is deleted once
     older than COPY_DAYS, but not with no database there: it may be all that's left. One that can't be read stops only a
-    start with an update due. Raises OSError (ENOSPC) with no room for it, the database and the last copy as they were."""
-    copy, newest = _copy_path(), len(dbm.SCHEMA)
-    part = copy + ".part"
+    start with an update due. While the database isn't sound a copy that's there stays, whatever its age, and the damaged one
+    is copied beside it, to before-update-2.db, which later goes by the same rule. Raises OSError (ENOSPC) with no room for it,
+    the database and the last copies as they were."""
+    newest, part = len(dbm.SCHEMA), _copy_path() + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
     _remove(*parts)   # a stop part-way left them; SQLite would play an old journal into the new copy
     live = 0   # none, or nothing in it yet
     if _size(config.DB_PATH):
         with _opened("ro") as db:
             live = _version(db)
-    try:
-        going = _unfinished(copy, live)
-    except (OSError, sqlite3.Error):
-        if 0 < live < newest:
-            raise
-        return   # nothing to update: it's in nobody's way, and is left alone
-    with contextlib.suppress(FileNotFoundError):
-        if live and not going and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
-            _remove(copy)
+    going = {}   # the copy of an update that never finished: the version that goes to
+    for copy in _copies():
+        try:
+            to = _unfinished(copy, live)
+        except (OSError, sqlite3.Error):
+            if 0 < live < newest:
+                raise
+            continue   # nothing to update: it's in nobody's way, and is left alone
+        if to:
+            going[copy] = to
+        with contextlib.suppress(FileNotFoundError):
+            if live and not to and sound() and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
+                _remove(copy)
     if not 0 < live < newest:
         return
+    first, second = _copies()
+    copy = second if _size(first) and not sound() else first
     try:
         if going:
-            if going < newest:   # a later version carries on: its update is the one to finish now
-                with _opened("rw", copy) as db:
-                    db.execute(f"PRAGMA application_id={newest}")
+            for copy, to in going.items():
+                if to < newest:   # a later version carries on: its update is the one to finish now
+                    with _opened("rw", copy) as db:
+                        db.execute(f"PRAGMA application_id={newest}")
             return
         os.close(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))   # the start's umask isn't set yet
         with _opened("ro") as db, contextlib.closing(sqlite3.connect(part, isolation_level=None)) as to:
@@ -352,6 +385,46 @@ _INDEX_FAULT = re.compile(r"(?:row \d+ (?:missing|values differ) from|wrong # of
 _EVERY_FAULT = 2**31 - 1   # SQLite's own limit to what integrity_check says is 100
 
 
+def sound(mend=False):
+    """Whether what the database says may be gone by to delete anything, for as long as the app is open: always on a server.
+    Where the check couldn't be made it's made again, once in CHECK_AGAIN at most, on a thread of its own: it reads the whole
+    database, and who asks may be a request or hold the write lock. Until it answers, it couldn't be checked. mend: the
+    start's, made here and at once."""
+    if _sound is None and config.PHONE:
+        if mend:
+            _check(True)
+        elif _due() and not _checking.locked():
+            with contextlib.suppress(RuntimeError, MemoryError):   # no thread to be had: asked again the next time
+                threading.Thread(target=_check, name="sanguity-check", daemon=True).start()
+    return _sound is True or not config.PHONE
+
+
+def _due():
+    return time.monotonic() - _asked >= CHECK_AGAIN
+
+
+def _check(mend=False):
+    """A check that couldn't be made, made again, unless another has answered or was tried meanwhile. A fault found stays found."""
+    global _sound
+    with _checking:
+        if _sound is None and (mend or _due()):
+            found = _mended(mend)
+            if _sound is None:
+                _sound = found
+
+
+def faulty():
+    """Whether a fault was found in a phone's database, not only that it couldn't be checked: what a person is told of, an undo
+    is refused for, and a restored database stops the start for."""
+    return not sound() and _sound is False
+
+
+def told(db, uid):
+    """What person uid is to know of damage in what the app keeps, in words, or None (main.me's "damaged")."""
+    from . import settings
+    return " ".join(x for x in (TOLD_SAID if faulty() else "", settings.lost_said(db, uid)) if x) or None
+
+
 def _wrong_indexes(db, check="integrity_check"):
     """The names of the indexes that don't match their tables; None where SQLite finds any other fault. Every line is read:
     which comes first differs between its versions, as does whether quick_check counts an index's entries."""
@@ -379,29 +452,47 @@ def _right_key(db):
 
 
 def mend_indexes():
+    """The start's check of the database (_mended), kept for as long as the app is open: whether it's sound. What an earlier
+    start in this process found is forgotten, as a restore may have put another database there."""
+    global _sound
+    with _checking:
+        _sound = _mended()
+    return _sound is True
+
+
+def _mended(mend=True):
     """In phone mode, before the start changes the records or deletes anything: whether the database is sound, once the indexes
     that don't match their tables are made again. A wrong one hides rows, so what goes by it would take a file that's someone's
     for nobody's: with False, no clean-up that deletes by what the database says may run (clean_up). A phone has nobody to do
-    this by hand. The check reads the whole database at each start, a few hundredths of a second for ten years of records;
-    nothing is written unless it finds an index wrong, and no other fault, and the key is the records' own."""
+    this by hand. What a table lost and its indexes still have is noted first (phone_damage.note), for the export to say. None: it couldn't be checked, for want of memory, say. Without mend no index is made again. The check reads
+    the whole database at each start, a few hundredths of a second for ten years of records; nothing is written unless it finds an index wrong, and no other fault, and the key is the records' own."""
+    global _asked
     try:
         if not _size(config.DB_PATH):
             return True
-        with _opened("rw") as db:
-            db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
+        with _opened("rw" if mend else "ro") as db:
+            if mend:
+                db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
             wrong = _wrong_indexes(db)
-            if wrong and _right_key(db):
+            if wrong and mend and _right_key(db):
+                from . import phone_damage
+                lost = phone_damage.left_out(db, wrong)   # (what a table lost, only its indexes still tell)
+                noted = phone_damage.note(db, lost)
                 for name in sorted(wrong):
                     try:
                         db.execute('REINDEX "{}"'.format(name.replace('"', '""')))
                     except sqlite3.Error as e:   # two rows alike where only one may be, or no room: the others are still made
                         log.error("an index couldn't be made again: %s", type(e).__name__)
+                if not noted:   # the index of meta may have been one of them
+                    phone_damage.note(db, lost)
                 wrong = _wrong_indexes(db)
-    except (OSError, sqlite3.Error) as e:
+    except (OSError, MemoryError, sqlite3.Error) as e:
         log.error("the check of the database failed: %s", type(e).__name__)
-        return False
+        return False if (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB) else None
+    finally:
+        _asked = time.monotonic()
     if wrong is None or wrong:
-        log.error("the database isn't sound, so nothing is cleared away at this start")
+        log.error("the database isn't sound, so nothing is cleared away")
         return False
     return True
 
@@ -412,7 +503,8 @@ def follow_folder(db):
     the folder's set path). Called once the key opens, before anything looks for those files: one not found would be taken
     for nobody's, and the start's clean-ups would delete it. A path outside the folder stays; without a note of where the
     folder was (FOLDER_META), all do. So does one its key doesn't open: it's found by nobody, wherever it is. The paths and
-    the note change in one transaction."""
+    the note change in one transaction. While the database isn't sound, what can be read of it follows and the note stays as it
+    is, so that the next sound start moves what this one didn't see."""
     if not config.PHONE:
         return
     here, was = _folder_paths(), _folders_noted(db)
@@ -425,26 +517,40 @@ def follow_folder(db):
                     path = crypto.dec(r[1])
                 except (crypto.KeyError_, ValueError):
                     continue
+                if _place_in(path, here) is not None and os.path.lexists(path):   # moved already, by a start that kept the note
+                    continue
                 if (rel := _place_in(path, was)) is not None:
                     db.execute(f"UPDATE {table} SET {col}=? WHERE id=?", (seal(os.path.join(folder, rel)), r[0]))
-        dbm.meta_set(db, FOLDER_META, json.dumps(here))
+        if sound():
+            dbm.meta_set(db, FOLDER_META, json.dumps(here))
 
 
 def on_start(db):
     """The lifespan's call: in phone mode, the built-in person made if they aren't there yet, their password random and
     never kept or shown. Checked again in the same transaction that the data is nobody else's. Last of all, with the
     data open, what the start itself changed is told from what's new since the last backup (phone_backup.start_ends), and
-    what a restore replaced is deleted (phone_backup.opened)."""
+    what a restore replaced is deleted (phone_backup.opened). A database that isn't sound and shows no account stops the start
+    (DAMAGED_SAID): no second person is ever made over records. One that couldn't be checked is checked again first (sound)."""
     if not config.PHONE:
         return
+    sound(mend=True)
     with dbm.transaction(db):
         if _not_own(db):
             raise SystemExit(NOT_OWN_SAID)
-        if not db.execute("SELECT 1 FROM users").fetchone():
+        if not db.execute("SELECT 1 FROM users NOT INDEXED").fetchone():
+            stop_unless_sound()
             dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32))[0]))
     from . import phone_backup
     clean_up(lambda: phone_backup.start_ends(db))
     phone_backup.opened()
+
+
+def stop_unless_sound():
+    """Raises SQLite's DatabaseError, which stops the start, where the database has a fault, or couldn't be checked."""
+    if faulty():
+        raise sqlite3.DatabaseError(DAMAGED_SAID)
+    if not sound():
+        raise sqlite3.OperationalError(UNCHECKED_SAID)
 
 
 def session(db):

@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, hashlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -12,7 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
+from .tracebacks import places, quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
 from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, phone, phone_add, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
@@ -32,14 +32,15 @@ class QuietTracebacks(logging.Filter):
     """Logs a record's exception with quiet_traceback instead of the full one (ASVS 7.1.2): on the "sanguity" loggers
     (failed imports, pulls and backups) and on uvicorn's error log (an error in a request). Before that, an error is
     noted in the diagnostic report's recent errors (#1118, diagnostic.ERRORS, memory only): its class, route template
-    or thread and server/ frames, never its message."""
+    or thread and server/ frames, never its message. On a phone it's tracebacks.places, which holds no path of it."""
     def filter(self, record):
         try:
             diagnostic.note_error(record)
         except Exception:   # weakened: by design (#1118): a filter that raises loses the log line it was handling; the error is only not noted
             pass
         if record.exc_info and record.exc_info[1] is not None:
-            record.exc_text, record.exc_info = quiet_traceback(record.exc_info[1]), None
+            said = places if config.PHONE else quiet_traceback
+            record.exc_text, record.exc_info = said(record.exc_info[1]), None
         return True
 
 
@@ -125,12 +126,12 @@ async def lifespan(app):
     sound = True   # on a server nothing asks
     if config.PHONE:
         phone_add.clear()   # before anything can stop the start: plain copies of files being added when the last one ended
-        from . import phone_export, phone_more
+        from . import phone_damage, phone_export, phone_more
         phone_export.clear()   # and an export that was being made or handed over, plain too
+        phone_more.begins()   # its notices are this opening's, also of what the check below finds
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
+        sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything (phone.sound)
         phone.copy_before_update()   # an older database, before its schema steps
-        sound = phone.mend_indexes()   # whether what the database says may be gone by to delete anything
-        phone_more.begins(sound)   # its notice says so where it isn't
         from . import phone_backup   # whether anything's newer than the last backup, asked before the start's own changes
         phone.clean_up(phone_backup.start_begins)
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
@@ -151,7 +152,6 @@ async def lifespan(app):
             atrest.check_key(db)   # stops here, saying why, if the key is missing or wrong
             atrest.load_pepper(db)
             if config.PHONE:
-                from . import phone_damage
                 phone_damage.empty_log(db)   # what a removed profile left there while something still read it
             phone.follow_folder(db)   # in phone mode, before anything looks for the files the database names
             # (#1158) once, on the first start of this version: what the environment set, into the settings file (the
@@ -228,7 +228,7 @@ async def lifespan(app):
                 # Apple Health exports an older version kept as they came (#555)
                 print(f"Took {gone} record(s) out of uploaded Apple Health exports: sexual activity, and cycle records, basal "
                       "body temperature and other reproductive records where cycle tracking is off.", flush=True)
-            if (stopped := phone.clean_up(lambda: jobs.recover(db), sound)):
+            if (stopped := phone.clean_up(lambda: jobs.recover(db, sound))):
                 print(f"Marked {stopped} import(s) the last stop interrupted as failed; nothing of them was saved.", flush=True)
             try:
                 if (waited := phone.clean_up(lambda: jobs.sweep_waiting(db), sound)):
@@ -248,10 +248,11 @@ async def lifespan(app):
                     accounts.end_lost_access(db)
             demo.on_start(db)   # (#1176) in demo mode, the built-ins and the demo profile (no setup code is made: accounts exist)
             phone.on_start(db)   # in phone mode, the built-in person (so no setup code there either)
-            _setup_code(db)
-            if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
-                from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
-                updates.seen(db)
+            if not config.PHONE:   # (whose person is there by now, whatever an index says)
+                _setup_code(db)
+                if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():   # (#1597) the version it starts on, before any
+                    from . import updates   # account: a first admin made here or on the command line isn't told it was updated to it
+                    updates.seen(db)
             restart_settings.log_start(db)   # (#1121) a start that fell back to the settings before, in the install log
         finally:
             db.close()
@@ -1404,12 +1405,16 @@ def logout(request: Request, response: Response, db=Depends(get_db)):
 
 def _profiles_for(db, uid):
     """Each profile shared with uid, by name; the demo profile (#1101: "demo": true) last, so a person's own is the
-    one shown first."""
+    one shown first. On a phone each has its "made" too: the same for as long as it's that profile, whatever it's called and in
+    a backup too, and another for another one that has its number, so the app never takes one person for another. It's made of
+    the profile's uid, which no page is given."""
     did = demo.profile_id(db)
     rows = [dict(r) for r in db.execute(
-        """SELECT p.id, p.name, m.role, (SELECT COUNT(*) FROM memberships x WHERE x.profile_id = p.id) AS members,
+        f"""SELECT p.id, p.name, m.role,{" p.uid AS made," if config.PHONE else ""} (SELECT COUNT(*) FROM memberships x WHERE x.profile_id = p.id) AS members,
                   EXISTS(SELECT 1 FROM series s WHERE s.profile_id = p.id) AS labs
            FROM memberships m JOIN profiles p ON p.id = m.profile_id WHERE m.user_id=? ORDER BY p.name COLLATE NOCASE, p.id""", (uid,))]
+    for r in rows if config.PHONE else ():
+        r["made"] = hashlib.sha256(b"sanguity profile\x00" + (r["made"] or "").encode()).hexdigest()[:16]
     # "empty": its records tabs with nothing in them, which give their place in a phone's bar to those with records on
     # every page (#1103, nav.js phoneSlots): Body and activity with no watch or scale data, Labs with no lab results
     return sorted(({**{k: v for k, v in r.items() if k != "labs"}, "demo": r["id"] == did,
@@ -1452,6 +1457,8 @@ def me(s=Depends(any_user), db=Depends(get_db)):
            "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa)
                            and (backup_jobs.late(db) or offsite_jobs.late(db)),
            "offsite_kept": _offsite_kept(db, s) if mine else None}   # (#156) deleting a profile says how long copies keep it
+    if config.PHONE:
+        out["damaged"] = phone.told(db, s["id"])   # for the app to say once each time it's opened
     if config.DEMO:
         out["demo"] = True   # (#1176) the pages' banner and the You page read it (slice 6)
     return out
@@ -2020,7 +2027,7 @@ def delete_profile(pid: int, body: ProfileDelete, request: Request, s=Depends(us
         raise HTTPException(400, "Type the profile's name exactly to confirm.")
     if config.PHONE:
         from . import phone_damage
-        phone_damage.removing([phone._copy_path()])
+        phone_damage.removing(phone._copies())
     gone = prof.delete_profile(db, pid)
     if config.PHONE:   # its export waiting for the save sheet, or being made
         from . import phone_export

@@ -164,7 +164,7 @@ class _Book:
         self.events = {e.get("id"): e for e in self.data.get("events") or [] if isinstance(e, dict)}
         self.meds = [self._med(m) for m in self.data.get("medications") or [] if isinstance(m, dict) and m.get("key")]
         try:
-            sent = med_log.phone_doses(watch_store.load(db, pid), zone or clock.now().astimezone().tzinfo)
+            sent = med_log.phone_doses(watch_store.load(db, pid), zone or clock.HERE)
         except (OSError, ValueError):   # an unreadable watch file, as supply.estimate
             sent = []
         self.sent = [{**d, "id": None, "med": medications.med_key(d["name"]), "slot": None, "asneeded": False, "phone": True} for d in sent if d["name"]]
@@ -467,13 +467,13 @@ def _line(b, m, r):
             "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None}
 
 
-def _schedule_said(b, m):
-    """medications.js medReminds; None where it says "None"."""
+def _schedule_said(b, m, damaged=False):
+    """medications.js medReminds; None where it says "None". damaged: one of its lines can't be read, which is said with them."""
     lines = [(r, _line(b, m, r)["state"]) for r in b.lines_of(m, paused=True)]
     lines = [(r, state) for r, state in lines if state != "ended"]
     if not lines:
-        return None
-    return "; ".join(_line_said(r) + (" (paused)" if r["paused"] else "") for r, _ in lines) + ("" if any(s == "remind" for _, s in lines) else " · no reminders")
+        return LINE_DAMAGED[0].upper() + LINE_DAMAGED[1:] if damaged else None
+    return "; ".join(_line_said(r) + (" (paused)" if r["paused"] else "") for r, _ in lines) + ("" if any(s == "remind" for _, s in lines) else " · no reminders") + (f"; {LINE_DAMAGED}" if damaged else "")
 
 
 # ---------------------------------------------------------------- its supply (supply.js)
@@ -548,17 +548,39 @@ def _paged(rows, start):
     return {"rows": rows, "next": after}
 
 
+LINE_DAMAGED = "a line is damaged and can't be read"
+DAMAGED = ("One line of a medication's schedule is damaged and can't be read. Its doses aren't on Today, nothing reminds you of them, "
+           "and no supply counts them. Remove it, then set it again.",
+           "{n} lines of your medications' schedules are damaged and can't be read. Their doses aren't on Today, nothing reminds you of them, "
+           "and no supply counts them. Remove them, then set them again.")
+
+
+def damaged(db, pid, b):
+    """[{"id", "key"}] of the profile's schedule lines that can't be read (med_reminders.listing); key: ref() of the medication, or
+    None where it isn't known or isn't listed."""
+    lines, keys = [], {m["key"] for m in b.meds}
+    med_reminders.listing(db, pid, damaged=lines)
+    return [{"id": x["id"], "key": ref(x["med"]) if x["med"] in keys else None} for x in lines]
+
+
+def _damaged_said(lines):
+    return {"said": DAMAGED[len(lines) > 1].format(n=len(lines)), "lines": lines} if lines else None
+
+
 def listing(db, pid, uid, now=0, ended=0):
     """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next). Today's
     doses are never cut. Whether they may is the caller's to check (main.need)."""
     b = _Book(db, pid, uid)
     est = supply.estimate(db, pid, b.today) if any(_current(m) for m in b.meds) else {}
     current, now_next = _part([m for m in b.meds if _current(m)], now, MEDS)
+    lost = damaged(db, pid, b)
+    of = {x["key"] for x in lost}
     over, ended_next = _part(sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m)), ended, MEDS)
     return {**_today(b), "now": [
-        {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m),
+        {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m, ref(m["key"]) in of),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None} for m in current],
-        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next}
+        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
+        "damaged": _damaged_said(lost)}
 
 
 def _log_rows(b, m, after):
@@ -606,7 +628,7 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
             "fills": _paged(_fills(b, m), fills), "schedule": [_line(b, m, r) for r in lines],
             "supply": None if est is None else {"lines": _supply_lines(b, est, row), "low_said": supply.WORDS["running_low"] if _low(est) else None,
                                                 "counts": [f"{_num(c['amount'])} {c['unit']} left on {b.dates.on(c['day'])}" for c in reversed(row.get("counts") or [])]},
-            "log": log}
+            "log": log, "damaged": _damaged_said([x for x in damaged(db, pid, b) if x["key"] in (name, None)])}
 
 
 # ---------------------------------------------------------------- a dose logged, and taken back

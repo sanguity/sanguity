@@ -16,7 +16,7 @@ import base64, contextlib, datetime, json, logging, re, sqlite3, threading
 
 from fastapi import HTTPException
 
-from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone_backup,
+from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone, phone_backup,
                phone_damage, phone_meds, phone_reminders, phone_timeline as pt, records, series, settings, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line
@@ -28,6 +28,7 @@ NONE_SAID = "You haven't changed anything here."
 CAME_SAID, GONE_SAID, HIDDEN_SAID = "Came with an export", "Its record isn't here now", "The record is hidden"
 
 UNREAD_SAID = "Some of this couldn't be read, so it may not all be here."
+SHUT_SAID = "Damaged. Set it again."
 ALSO_SAID = "They're in every backup and export."
 WORDS = {   # what's counted there: (one, many), in this order
     "claim": ("claim", "claims"), "appointments": ("appointment", "appointments"), "payments": ("payment", "payments"), "bills": ("bill", "bills"), "plans": ("plan year", "plan years"),
@@ -320,8 +321,8 @@ def also(db, pid):
     """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "unread"}: what's kept and has no screen in this version of the app, the
     Timeline's "later" among it; said: where it is all the same, null with none."""
     watched = phone_damage.watch_opens(db, pid)
-    n, unread = _seen(db, pid, ("settings", *IN_ALSO), lambda there: _also(there, pid, watched))
-    n, unread = n or {}, unread or (None if watched else UNREAD_SAID)
+    n, unread = _seen(db, pid, IN_ALSO, lambda there: _also(there, pid, watched))
+    n, unread = n or {}, unread or (UNREAD_SAID if not watched or shut(db, pid) & set(SETTINGS_ALSO) else None)
     return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()], "unread": unread}
 
 
@@ -350,15 +351,16 @@ def _labs(db, pid):
 
 def profile(db, pid, uid):
     """{"fields": [{"key", "label", "said", "value", "options", "kind", "under"}], "removing": {"said", "backup", "confirm"},
-    "export": {"said"}, "unread"}. Whatever can't be read, the name, "removing" and "export" are there; a field that can't be is left
-    out, and unread says so, else null. kind: "text", "day" (value YYYY-MM-DD or ""), "choice" (value one of options, [{value, said}]) or
+    "export": {"said"}, "unread"}. Whatever can't be read, the name, "removing" and "export" are there; a field that can't be says
+    SHUT_SAID over its default, and can be set again; unread says it too, else null. kind: "text", "day" (value YYYY-MM-DD or ""), "choice" (value one of options, [{value, said}]) or
     "ranges": value the rows as they're set, whole; "rows" each in words; "columns" [{key, label, options}] of a row; "labs"
     [{name, unit}] to choose one from."""
     name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
     whole = {"key": "name", "label": "Name", "said": name, "value": name, "options": None, "kind": "text", "under": None}
-    fields, unread = _seen(db, pid, ("settings",), lambda there: _fields(there, pid, uid))
-    gone = _shut(db, pid, uid) if unread else ()
-    fields = [f for f in fields or [] if _SET_BY.get(f["key"], "units") not in gone]
+    fields, unread = _seen(db, pid, (), lambda there: _fields(there, pid, uid))
+    gone = shut(db, pid, uid)
+    fields = [{**f, "said": SHUT_SAID} if _SET_BY.get(f["key"], "units") in gone else f for f in fields or []]
+    unread = unread or (UNREAD_SAID if gone & {"units", *_SET_BY.values()} else None)
     return {"fields": [whole, *fields], "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID},
             "export": {"said": EXPORT_SAID}, "unread": unread}
 
@@ -366,13 +368,22 @@ def profile(db, pid, uid):
 _SET_BY = {"birthDate": "person.birthDate", "sex": "person.sex", "ranges": "ranges.overrides"}   # (the others: the person's units)
 
 
-def _shut(db, pid, uid):
-    """The settings of the profile and the person that can't be read: none of them may be shown as not set."""
+def shut(db, pid, uid=None):
+    """The settings of the profile, and of person uid, that can't be read: at their defaults, and none of them is said to be unset."""
+    out = set()
     try:
-        return {r["key"] for r in db.execute("SELECT key, sealed FROM settings WHERE profile_id=? OR (profile_id IS NULL AND user_id=?)", (pid, uid))
-                if not phone_damage.opens(r["sealed"])}
-    except sqlite3.DatabaseError:
-        return {"units", *_SET_BY.values()}
+        for r in db.execute("SELECT key, value, sealed FROM settings WHERE profile_id=? OR (profile_id IS NULL AND user_id=?)", (pid, uid)):
+            s = settings.SETTINGS.get(r["key"])
+            try:
+                if s and not s.by_profile:
+                    settings._value(s, r)
+            except settings._unread():
+                out.add(r["key"])
+    except sqlite3.DatabaseError as e:
+        if phone_damage.passing(e):
+            raise
+        out |= {"units", *_SET_BY.values()}
+    return out
 
 
 def _fields(db, pid, uid):
@@ -492,13 +503,13 @@ def _backup(db, pid, uid):
 # ---------------------------------------------------------------- the app's notices
 
 _lock = threading.Lock()
-_sound, _told = True, None   # as this opening began: whether the database is sound; and the day it told of another time zone
+_told = None   # the day this opening told of another time zone
 
 
-def begins(sound):
-    """As the engine starts: whether phone.mend_indexes found the database sound."""
-    global _sound, _told
-    _sound, _told = sound, None
+def begins():
+    """As the engine starts, before phone.mend_indexes."""
+    global _told
+    _told = None
     phone_damage.begins()
 
 
@@ -544,14 +555,18 @@ def _another_zone(db, uid):
 
 
 def notices(db, uid):
-    """[{"id", "said"}], what the app says above everything else: "damaged", which leads to the export, then "zone". Damaged is
-    the database, or a record that couldn't be read since the app opened and still can't be. Never inside a transaction, as it
-    may note the zone."""
+    """[{"id", "said"}], what the Overview says above everything else: "damaged", which leads to the export; "settings", those at
+    their defaults as they can't be read, which leads to the profile; then "zone". The first two are in /api/me's "damaged" in the
+    same words (phone.told), for the screens without these: only one of the two is shown. Damaged is a fault found in the database,
+    never a check that couldn't be made; without one, a record that couldn't be read since the app opened and still can't be, or
+    that the start found lost. Never inside a transaction, as it may note the zone."""
+    said, lost = None, ""
     try:
-        damaged = not _sound or phone_damage.met(db)
-    except phone_damage.ERRORS:
-        damaged = True
-    out = [{"id": "damaged", "said": DAMAGED_SAID}] if damaged else []
+        said = phone.TOLD_SAID if phone.faulty() else DAMAGED_SAID if phone_damage.met(db) else None
+        lost = settings.lost_said(db, uid)
+    except phone_damage.ERRORS as e:
+        said = said or (None if phone_damage.passing(e) else DAMAGED_SAID)
+    out = [{"id": k, "said": x} for k, x in (("damaged", said), ("settings", lost)) if x]
     try:
         if _another_zone(db, uid):
             out.append({"id": "zone", "said": ZONE_SAID})

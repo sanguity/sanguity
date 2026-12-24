@@ -63,7 +63,8 @@ class Case(unittest.TestCase):
 
     def setUp(self):
         phone_export.clear()
-        phone_more.begins(True)
+        phone_more.begins()
+        phone._sound = True   # as after a sound start (what a test's own check finds goes with it)
         for (pid,) in DB.execute("SELECT id FROM profiles").fetchall():
             if pid not in tl.MADE:
                 prof.delete_profile(DB, pid)
@@ -810,13 +811,15 @@ class Unread(Made):
         logging.disable(logging.CRITICAL)
         self.addCleanup(logging.disable, logging.NOTSET)
         with self.copy():
-            for case, data in self.cases(pid, 2022, 100):
+            for n, (case, data) in enumerate(self.cases(pid, 2022, 200)):
                 self.put(data)
+                if n >= 100:   # and as a start leaves it, its indexes made again
+                    phone.mend_indexes()
                 lacks, said = self.lacks(pid, whole)
                 lost += lacks is None or bool(lacks)
                 if lacks and not said:
                     unsaid.append((case, len(lacks), min(k[:2] for k in lacks)))
-        self.assertGreater(lost, 50, "the control: these do take records away, and it's seen")
+        self.assertGreater(lost, 100, "the control: these do take records away, and it's seen")
         self.assertEqual(unsaid, [])
 
     def leads(self, root, pages):
@@ -842,7 +845,7 @@ class Unread(Made):
             for i in range(140):
                 n, way = chance.choice(theirs if i % 2 else every), list(self.WAYS)[i // 2 % len(self.WAYS)]
                 self.put(b"".join([*pages[:n - 1], self.WAYS[way](pages[n - 1], pages[chance.randrange(1, len(pages))], 0), *pages[n:]]))
-                phone_more.begins(True)
+                phone_more.begins()
                 for path in ("phone/profile", "phone/also", "phone/changes", "phone/timeline"):
                     with room():
                         r = inside("GET", f"/api/profiles/{pid}/{path}")
@@ -897,8 +900,18 @@ class Unread(Made):
                 with room():
                     self.assertEqual(inside("GET", f"/api/profiles/{pid}/{path}").status_code, 200, path)
 
-    def test_an_index_that_has_more_than_its_table(self):
+    def test_an_index_that_only_lacks_rows_leaves_nothing_to_say(self):
         pid = rich(NAME, "Robinia")
+        for name in ("settings_key", "journal_profile"):   # one that doesn't tell whose a row is, one that does
+            with self.copy(), database() as db:
+                unmatched(db, name)
+                self.assertIsNone(self.make(pid)[0]["said"])
+                phone_more.begins()
+                self.assertIs(phone.mend_indexes(), True)
+                self.assertEqual((phone_more.notices(db, UID), self.make(pid)[0]["said"]), ([], None))
+
+    def test_an_index_that_has_more_than_its_table(self):
+        pid, other = rich(NAME, "Robinia"), rich(OTHER, "Marchetti")
         whole = self.whole(pid)
         with self.copy():
             with database() as db:   # a row gone from the table alone, as when its page has lost it
@@ -910,8 +923,18 @@ class Unread(Made):
                 db.execute("PRAGMA writable_schema=ON")
                 db.executemany("INSERT INTO sqlite_master VALUES(?,?,?,?,?)", [tuple(r) for r in away])
                 db.execute("PRAGMA writable_schema=RESET")
+            words = "Some of this couldn't be read, so it isn't in the file: journal entries."
             lacks, said = self.lacks(pid, whole)
-            self.assertEqual((sum(lacks.values()), said), (1, "Some of this couldn't be read, so it isn't in the file: journal entries."))
+            self.assertEqual((sum(lacks.values()), said), (1, words))
+            for opening in range(3):   # the first makes the indexes again, and then only what it noted tells
+                phone_more.begins()
+                self.assertIs(phone.mend_indexes(), True)
+                with database() as db:
+                    self.assertEqual([x["id"] for x in phone_more.notices(db, UID)], [] if opening else ["damaged"])
+                    self.assertEqual(phone._wrong_indexes(db), set())
+                lacks, said = self.lacks(pid, whole)
+                self.assertEqual((sum(lacks.values()), said), (1, words))
+                self.assertIsNone(inside("POST", f"/api/profiles/{other}/phone/export").json()["said"], "another's isn't")
 
     def test_every_sealed_field(self):
         pid = rich(NAME, "Robinia")
@@ -1025,7 +1048,7 @@ class WaysOut(Made):
         refused = 0
         for table, col in (("events", "body"), ("events", "detail"), ("series", "body"), ("results", "body"), ("settings", "sealed"), ("edits", "value"), ("imports", "meta"),
                            ("journal", "body"), ("med_reminders", "body"), ("same_results", "value"), ("documents", "path")):
-            phone_more.begins(True)
+            phone_more.begins()
             mend = self.spoil(table, col, pid)
             with self.subTest(table):
                 got = self.ok("GET", f"/api/profiles/{pid}/phone/profile")
@@ -1036,7 +1059,7 @@ class WaysOut(Made):
                 self.assertGreater(len(also["kinds"]), 5)
                 changes = self.ok("GET", f"/api/profiles/{pid}/phone/changes")
                 self.assertGreaterEqual(len(changes["rows"]), 1)
-                if table in ("settings", "edits", "journal"):
+                if table in ("edits", "journal"):
                     self.assertIn(self.UNREAD, [got["unread"], also["unread"], changes["unread"]])
                 if table == "settings":
                     self.assertNotIn("Not set", [f["said"] for f in got["fields"] if f["key"] == "sex"], "it isn't said to be unset")
@@ -1176,7 +1199,7 @@ class Notices(Case):
     def there(self, zone):
         os.environ["TZ"] = zone
         time.tzset()
-        phone_more.begins(True)
+        phone_more.begins()
 
     def setUp(self):
         super().setUp()
@@ -1184,14 +1207,41 @@ class Notices(Case):
         DB.execute("DELETE FROM meta WHERE k=?", (phone_more.ZONE_META,))
 
     def test_damaged(self):
-        self.assertEqual(self.said(), [])
-        phone_more.begins(False)
-        self.assertEqual(self.said(), [("damaged", "Some of the records on this phone are damaged. Save what can still be read.")])
+        for sound, said in ((True, []), (None, []), (False, [("damaged", phone.TOLD_SAID)])):   # (None: it couldn't be checked)
+            with mock.patch.multiple(phone, _sound=sound, _asked=time.monotonic()):   # weakened: what the start's check found
+                self.assertEqual(self.said(), said)
+                self.assertEqual(self.ok("GET", "/api/me")["damaged"], said[0][1] if said else None, "the same words")
+
+    def test_a_setting_that_cant_be_read_is_said_once_and_can_be_set_again(self):
+        pid = rich(NAME, "Robinia")
+        for bad in ("$", crypto.enc("7")):   # one that doesn't open, one that isn't what it was
+            DB.execute("UPDATE settings SET sealed=? WHERE profile_id=? AND key='person.sex'", (bad, pid))
+            words = settings.LOST_SAID[0].format(f"the sex used for ranges ({NAME})")
+            self.assertEqual(self.said(), [("settings", words)])
+            self.assertEqual(self.ok("GET", "/api/me")["damaged"], words)
+            got = self.ok("GET", f"/api/profiles/{pid}/phone/profile")
+            self.assertEqual({f["key"]: f["said"] for f in got["fields"]}["sex"], "Damaged. Set it again.")
+            self.assertEqual(got["unread"], WaysOut.UNREAD)
+            self.assertIsNone(self.ok("GET", f"/api/profiles/{pid}/phone/also")["unread"], "nothing it counts")
+            self.assertIn("settings", self.ok("POST", f"/api/profiles/{pid}/phone/export")["said"])
+            got = self.ok("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "sex", "value": "female"})
+            self.assertEqual(({f["key"]: f["said"] for f in got["fields"]}["sex"], got["unread"], self.said()), ("Female", None, []))
+
+    def test_a_schedule_line_that_cant_be_read_is_said_on_medications_alone(self):
+        pid = rich(NAME, "Robinia")
+        for bad in ("$", crypto.enc(json.dumps({"med": "made-up", "times": 7}))):
+            DB.execute("UPDATE med_reminders SET body=? WHERE profile_id=?", (bad, pid))
+            records.forget(pid)
+            self.assertIn("One line", self.ok("GET", f"/api/profiles/{pid}/phone/medications")["damaged"]["said"])
+            self.assertEqual([self.ok("GET", f"/api/profiles/{pid}/phone/{x}")["unread"] for x in ("profile", "also", "changes")], [None] * 3)
+            self.assertEqual((self.said(), self.ok("GET", "/api/me")["damaged"]), ([], None))
+            self.assertEqual(self.ok("POST", f"/api/profiles/{pid}/phone/export")["said"],
+                             "Some of this couldn't be read, so it isn't in the file: medication reminders.")
 
     def test_the_start_says_whether_its_damaged(self):
         with open(os.path.join(os.path.dirname(phone_more.__file__), "main.py"), encoding="utf-8") as f:
             start = f.read()
-        self.assertLess(start.index("phone.mend_indexes()"), start.index("phone_more.begins(sound)"))
+        self.assertLess(start.index("phone_more.begins()"), start.index("phone.mend_indexes()"))
 
     def schedule(self, pid, **more):
         with dbm.transaction(DB):
@@ -1223,7 +1273,7 @@ class Notices(Case):
         self.schedule(profile(NAME, TAKEN))
         with mock.patch.object(clock, "now", lambda tz=None: datetime.datetime(2026, 1, 5, 9, tzinfo=tz)):   # weakened: the day it is
             self.said()
-        phone_more.begins(True)
+        phone_more.begins()
         with mock.patch.object(clock, "now", lambda tz=None: datetime.datetime(2027, 7, 5, 9, tzinfo=tz)):   # weakened: the day it is
             self.assertEqual(self.said(), [])
 

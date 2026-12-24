@@ -97,9 +97,30 @@ def ready(db, pid, today, uid=None):
     new = frozenset(latest_seen.state(db, uid, pid)["new"])
     tz = summary.time_zone(db, uid)
     # all that the answer depends on but the records, which it's kept with
-    # (the machine's zone though they've set one: a typed time with AM or PM is read by it)
-    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), _machine(), sorted(new)], sort_keys=True)
-    return list(records.made(db, pid, ("series", uid), stamp, lambda page, ids: _make(json.loads(page), cfg, new, _Zone(tz), ids)) or ())
+    uses = [cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), sorted(new)]
+    return list(made(db, pid, ("series", uid), uses, lambda page, ids: _make(json.loads(page), cfg, new, _Zone(tz), ids)) or ())
+
+
+class _Carried(Exception):
+    """The machine's zone changed while something was read by it."""
+
+
+def made(db, pid, what, uses, make):
+    """records.made for what reads times: the machine's zone is one more of the things it uses (though they've set one: a typed
+    time with AM or PM is read by it). A phone told of another zone meanwhile makes it again, so all that's kept is one
+    zone's."""
+    while True:
+        here = _machine()
+
+        def whole(page, ids):
+            out = make(page, ids)
+            if _machine() != here:
+                raise _Carried
+            return out
+        try:
+            return records.made(db, pid, what, json.dumps([*uses, here], sort_keys=True), whole)
+        except _Carried:
+            pass
 
 
 def zone(db, uid):

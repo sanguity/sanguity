@@ -12,12 +12,13 @@ it's damage: on a phone nothing is kept in plain.
 
 Nothing here logs or answers a value or a path; a log line has an error's kind alone.
 """
-import contextlib, errno, logging, os, secrets, sqlite3, sys, zipfile
+import contextlib, errno, json, logging, os, secrets, sqlite3, sys, zipfile
 
 from fastapi.responses import JSONResponse
 
 from . import atrest, config, crypto, cycle_tracking, db as dbm, phone, phone_backup, records, watch_store
 from .plainwords import cut, line
+from .tracebacks import chain
 
 SAID = "Some of {}'s records can't be read, so they can't be shown. Save what can be read, or bring back a backup."
 SOME_SAID = "Some of the records on this phone can't be read, so these can't be shown. Save what can be read, or bring back a backup."   # whose isn't known
@@ -25,6 +26,9 @@ NAME_MOST = 80
 WATCH = "watch"   # said as if it were a table: the watch summary and the cycle records, which are files
 # read whole for any profile: what its rows are found or named by
 WHOLE = ("meta", "users")
+# passed over by their readers on a phone, and said where they belong: Medications (its "damaged"), phone.told and the fields
+PASSED_OVER = frozenset(("med_reminders", "settings"))
+LOST_META = "phone.lost"   # meta, plain: {"tables": {profile id: [tables]}, "unsure": [profile ids]}: what mended indexes had alone (note)
 # a row without this field is still of use
 SPARED = frozenset((("events", "detail"), ("events", "cost"), ("imports", "note"), ("imports", "name"), ("activity", "detail"),
                     ("users", "totp_secret"), ("users", "totp_pending")))
@@ -33,15 +37,7 @@ ERRORS = (sqlite3.DatabaseError, crypto.KeyError_, OSError, ValueError, TypeErro
 log = logging.getLogger("sanguity")
 
 _met = set()   # the profiles whose record that can't be read has been met since the app opened
-
-
-def _chain(e):
-    """e and what each was raised for or while handling."""
-    out = []
-    while e is not None and e not in out:
-        out.append(e)
-        e = e.__cause__ or (None if e.__suppress_context__ else e.__context__)
-    return out
+_gone = set()   # those that this opening's check found to have lost some (note)
 
 
 def passing(e):
@@ -49,7 +45,7 @@ def passing(e):
     open files, a query that was stopped. It keeps its own error."""
     return any(isinstance(x, MemoryError) or phone_backup._is_full(x) or isinstance(x, OSError) and x.errno in (errno.ENOMEM, errno.EMFILE, errno.ENFILE)
                or isinstance(x, sqlite3.Error) and (getattr(x, "sqlite_errorcode", None) or 0) & 0xff in (
-                   sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_INTERRUPT) for x in _chain(e))
+                   sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_INTERRUPT) for x in chain(e))
 
 
 def is_damage(db, pid, e):
@@ -57,10 +53,10 @@ def is_damage(db, pid, e):
     such as a row that an index has and its table lost. Never one that's passing."""
     if passing(e):
         return False
-    if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in _chain(e)) or any_unread(db, pid) or _faulty(db):
+    if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in chain(e)) or any_unread(db, pid) or _faulty(db):
         _met.add(pid)
         return True
-    return False
+    return any(isinstance(x, crypto.KeyError_) for x in chain(e)) and bool(unread(db, pid, PASSED_OVER))
 
 
 def _faulty(db):
@@ -77,8 +73,9 @@ class Stopped(Exception):
 
 
 def begins():
-    """As the engine starts."""
+    """As the engine starts, before its check of the database."""
     _met.clear()
+    _gone.clear()
 
 
 def opens(value):
@@ -205,9 +202,9 @@ def unread(db, pid, tables=None):
 
 
 def any_unread(db, pid):
-    """Whether there's any: no further than the first."""
+    """Whether there's any but in PASSED_OVER, which closes nothing: no further than the first."""
     try:
-        got = next(_unread(db, pid, None), None) is not None
+        got = next(_unread(db, pid, {WATCH, *(t for t, _, _ in atrest.FIELDS)} - PASSED_OVER), None) is not None
     except sqlite3.DatabaseError as e:   # not even a table's columns
         if passing(e):
             raise
@@ -218,8 +215,11 @@ def any_unread(db, pid):
 
 def met(db):
     """Whether damage was met since the app opened, and is still there."""
-    there = {r[0] for r in db.execute("SELECT id FROM profiles")} if _met else ()
-    _met.intersection_update(there)
+    here = {r[0] for r in db.execute("SELECT id FROM profiles")} if _met or _gone else ()
+    _met.intersection_update(here)
+    _gone.intersection_update(here)
+    if _gone:
+        return True
     there = _met and _faulty(db)
     return any([any_unread(db, pid) or there for pid in sorted(_met)]) or there
 
@@ -369,12 +369,20 @@ def _lacks(db, table, pid, kept, most):
 
 def left_out(db, wrong):
     """What a table lost that its indexes, some of them wrong, still have: ({profile id: {table}}, whether there may be more).
-    A row that no longer has the values an index has for it is lost too."""
+    A row that no longer has the values an index has for it is lost too. Of tables with rows of profiles alone."""
     out, unsure, read = {}, False, Reader(db)
     for table in sorted({t for t, name in db.execute("SELECT tbl_name, name FROM sqlite_master WHERE type='index'") if name in wrong}):
-        gone, found = None, set()
+        gone, found, whose = None, set(), {}
         try:
-            for name, cols in _whose_indexes(db, table).items():
+            if "profile_id" not in read.columns(table):
+                continue   # no profile's
+            whose = _whose_indexes(db, table)
+            for name in wrong if not whose else ():   # none tells whose a row is, but whether each is there
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name=? AND tbl_name=? AND sql NOT LIKE '% WHERE %'", (name, table)).fetchone():
+                    there = {r[0] for r in read.rows(table, "rowid")}
+                    unsure = unsure or any(r[0] not in there for r in _entries(db, table, name, "rowid", max(read.left, 0)))
+                gone = gone or set()
+            for name, cols in whose.items():
                 what = ", ".join(f'"{c}"' for c in cols)
                 there = {r[0]: r for r in read.rows(table, f"rowid, {what}")}
                 entries, at = list(_entries(db, table, name, what, max(read.left, 0))), cols.index("profile_id") + 1
@@ -385,12 +393,41 @@ def left_out(db, wrong):
             if passing(e):
                 raise
             gone = None
-        if gone is None:
-            unsure = True
+        unsure = unsure or gone is None
         for pid in found | {p for _, p in gone or ()}:
             if type(pid) is int:
                 out.setdefault(pid, set()).add(table)
     return out, unsure
+
+
+def note(db, lost):
+    """Keep what left_out gave, with what was noted before: once the index is made again nothing else tells. False if it can't be."""
+    tables, unsure = lost
+    try:
+        if tables or unsure:
+            was, before = noted(db)
+            here = {r[0] for r in db.execute("SELECT id FROM profiles NOT INDEXED")}
+            _gone.update(here if unsure else tables)
+            every = {str(p): sorted(was.get(p, set()) | tables.get(p, set())) for p in sorted(was.keys() | tables.keys())}
+            dbm.meta_set(db, LOST_META, json.dumps({"tables": every, "unsure": sorted(before | (here if unsure else set()))}))
+            db.commit()
+        return True
+    except sqlite3.Error as e:
+        log.error("what a table lost couldn't be noted: %s", type(e).__name__)
+        with contextlib.suppress(sqlite3.Error):
+            db.rollback()
+        return False
+
+
+def noted(db):
+    """({profile id: {table}}, {the ids of the profiles that may have lost others}) of LOST_META; nothing for a value this didn't
+    write (a restored file's may hold anything)."""
+    r = db.execute("SELECT v FROM meta NOT INDEXED WHERE k=?", (LOST_META,)).fetchone()
+    try:
+        got = json.loads(r[0]) if r else {}
+        return ({int(p): {str(t) for t in ts} for p, ts in got.get("tables", {}).items()}, {int(p) for p in got.get("unsure", ())})
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        return {}, set()
 
 
 def removing(copies):

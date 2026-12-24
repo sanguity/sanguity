@@ -241,8 +241,8 @@ def _ready(db, pid, uid):
         return _Ready(json.loads(page), cfg, _Times(tz), series.ready(db, pid, datetime.date.today(), uid))
     with records._snapshot(db):   # (the settings, the series and the records of one moment)
         cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
-        stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), series._machine()], sort_keys=True)
-        return records.made(db, pid, ("timeline", uid), stamp, make)
+        uses = [cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz)]
+        return series.made(db, pid, ("timeline", uid), uses, make)
 
 
 def day_moved(db, pid, uid, eid, t):

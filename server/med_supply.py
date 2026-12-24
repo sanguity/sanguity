@@ -134,10 +134,11 @@ def from_export(x):
     return clean(x)
 
 
-def _rows(db, pid):
-    return [(r, json.loads(crypto.dec(r["body"]))) for r in db.execute(
-        """SELECT id, body, created_by, created_name, created, changed_by, changed_name, changed FROM med_supply
-           WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()]
+def _rows(db, pid, read=None):
+    """[(row, its body)]; read: medications._kept, which can pass one over."""
+    rows = db.execute("""SELECT id, body, created_by, created_name, created, changed_by, changed_name, changed FROM med_supply
+                         WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()
+    return read(rows) if read else [(r, json.loads(crypto.dec(r["body"]))) for r in rows]
 
 
 def listing(db, pid):

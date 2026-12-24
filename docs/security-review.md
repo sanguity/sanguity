@@ -2368,6 +2368,7 @@ plain on purpose (`AtRest`).
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
   it until then. While its update hasn't finished, it's neither replaced nor deleted.
+  A database that isn't sound is copied beside one that's there, to `before-update-2.db`, by the same rules.
 - **A folder that moves:** on a new phone, and at each app update on an iPhone, the data folder has another path. The
   database keeps where it was (`phone_folder`), and a start rewrites the full paths into the folder (`documents.path`,
   `profiles.watch_file`) before anything reads or clears those files (`phone.follow_folder`). A path outside it stays.
@@ -2375,6 +2376,25 @@ plain on purpose (`AtRest`).
   fails is passed over and the next start tries it again (`phone.clean_up`), so nothing it finds keeps the app from opening;
   only its error's kind is logged. While a document's path can't be read, no upload or imported file is cleared as unused, as
   whose they are can't be told. On a server one that fails stops the start.
+- **A damaged database:** a start checks the whole of it and makes a wrong index again. With any other fault it writes nothing
+  to mend it, and until the next start (`phone.sound`) no clean-up deletes anything, no import is undone, no unsaved photo is
+  swept, and the copy before an update is neither replaced nor deleted: an index that lacks a row would call what's still used
+  unused. Whose the data is, the person, the profiles and the notes in `meta` are read from their tables, so a wrong index never
+  makes a second person; if the person can't be found the start stops, as it does when a restored database is damaged and what
+  it replaced is still there. `GET /api/me` says it (`damaged`), in words that name nothing.
+- **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
+  (`phone.faulty`), but no clean-up deletes anything by it either. Such an undo deletes the import's records and its watch
+  data, as asked; its uploaded files stay until a sound start. It's checked again when next asked, on a thread of its own,
+  one check at a time and once a minute at most, and a fault found stays found. It's also checked again at the start before a
+  restored one may delete what it replaced; that start stops where the second check couldn't be made either.
+- **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
+  after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
+- **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
+  (`med_reminders.listing`), said on Medications by its number alone, and can only be removed, by an editor of its own profile.
+  SQLite's own errors aren't passed over so. A renamed medication takes along what can be read (`medications._kept`). A setting
+  that can't be read is at its default, and one that changes how results read (`settings.LOST`) is said in `/api/me`'s
+  `damaged`: which, and the name of its profile. A phone doesn't start with another key than its records', so neither hides
+  that all of them are sealed with one that's missing.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
@@ -2477,6 +2497,7 @@ plain on purpose (`AtRest`).
     (`jobs._brings_payments`), and never for a PDF, a picture, a zip or a file of Sanguity's own export: the 30 commonest
     words of the names of the profile's own claims' providers, a code of that profile's alone, made one way from the app's
     secret, that a payments file's accounts are told apart by, and what was chosen from payments files before.
+    All the files of an upload are one job, so whichever is sent with a payments file is read by a reader that has this too.
 - **What the reader says is untrusted**, as a file could have taken it over. Each part, and where the app checks it:
 
   | What it says | Checked in |
@@ -2566,9 +2587,10 @@ plain on purpose (`AtRest`).
   a database in the same folder, only the one profile's and the accounts' and `meta`'s, and that's deleted before the file is handed
   over. A row counts as this profile's only where its own number says so. Every sealed field and file of the profile has to open
   first; one that isn't sealed counts as damaged, and a start leaves it so (`atrest.seal_everything`), but for the first after an
-  update, which seals the fields its schema steps left in plain. What's missing is said by
-  its kind, in the answer and in the zip, and that something may be where the damage doesn't show what. Reading stops at a limit,
-  so a damaged page can't make it go on for ever or fill the memory.
+  update, which seals the fields its schema steps left in plain. What's missing is said by its kind, in the answer and in the zip,
+  and that something may be where the damage doesn't show what or whose. Before a start makes a wrong index again it notes which
+  tables lost rows the index still had (`phone.lost`, in `meta`), so that's said too. Reading stops at a limit, so a damaged page
+  can't make it go on for ever or fill the memory.
 - **A record that can't be read** (`phone_damage.py`): a route that names a profile answers an unexpected error with 409 and
   `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
   damaged; without a name where that's in the rows that say whose the profile is. It's looked for only then, in one place
@@ -2578,12 +2600,16 @@ plain on purpose (`AtRest`).
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
   (`phone.quiet_start`). A backup that fails logs its error's kind alone.
+  An error is its kind and the engine's own files and lines it went through, `server/jobs.py:233`, with no path of the phone
+  and no message (`tracebacks.places`).
+- **Who a profile is:** `GET /api/me` gives each a mark of its own (`made`), one way from its random `profiles.uid`, so the app
+  tells one renamed from another that has its number. It opens nothing.
 - **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
   phone app is the phone's job and the app's, not this mode's.
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_more.py`.
+  `tests/test_phone_more.py`, `tests/test_phone_steady.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

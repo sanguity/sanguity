@@ -33,10 +33,10 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 On a phone (phone mode) the phone app's Today and reminders take the times as the phone's own clock, whatever a line's zone
 (phone_reminders.py).
 """
-import json, re
+import json, math, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
-from . import bidi, calendar, crypto, medications, stale
+from . import bidi, calendar, config, crypto, medications, stale
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
@@ -193,8 +193,13 @@ def change(db, pid, rid, who, r=None, active=None, paused=None):
 
 
 def remove(db, pid, rid):
+    """The line as it was, now gone, or None. A phone's goes unread ({}), as it may be there to be removed because nothing can
+    read it (listing)."""
     from . import records
-    was = get(db, pid, rid)
+    if config.PHONE:
+        was = {} if db.execute("SELECT 1 FROM med_reminders WHERE id=? AND profile_id=?", (rid, pid)).fetchone() else None
+    else:
+        was = get(db, pid, rid)
     if was is not None:
         db.execute("DELETE FROM med_reminders WHERE id=? AND profile_id=?", (rid, pid))
         records._bump(db, pid)
@@ -204,25 +209,67 @@ def remove(db, pid, rid):
 REV = ("remind", "paused")   # (#1563) what a line's version takes besides its body: Remind me and paused, set alone
 
 
-def listing(db, pid, ids=None):
+# what reading damaged data raises: never SQLite's own errors nor the disk's, which are no line's fault
+UNREAD = (crypto.KeyError_, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError)
+
+
+def fit(r):
+    """Raises ValueError for a line (listing's) no form here would have saved, as damaged data may hold. A day there isn't, as an
+    imported file's 2031-02-30, is let through: it's read by its text."""
+    def amount_(a):
+        n = a.get("amount") if isinstance(a, dict) else ""
+        return (n is None or isinstance(n, (int, float)) and math.isfinite(n)) and isinstance(a.get("unit") or "", str)
+    if not (isinstance(r["med"], str) and isinstance(r["name"], str) and isinstance(r["tz"], str)
+            and isinstance(r["times"], list) and (r["times"] or r["asneeded"]) and all(isinstance(t, str) and _TIME.fullmatch(t) for t in r["times"])
+            and isinstance(r["days"], list) and all(d in DAYS for d in r["days"])
+            and all(isinstance(d, str) and _DAY.fullmatch(d) for d in (r["from"], *([r["until"]] if r["until"] else [])))
+            and all(a is None or amount_(a) for a in (*r["amounts"], r["dose"]))):
+        raise ValueError("not a schedule line")
+
+
+def _whose(body):
+    """The medication of a line that can't be used, or None where that can't be read either."""
+    try:
+        med = json.loads(crypto.dec(body))["med"]
+    except UNREAD:
+        return None
+    return med if isinstance(med, str) else None
+
+
+def listing(db, pid, ids=None, damaged=None, strict=False):
     """The profile's schedule lines, oldest first: {id, med, name, times, amounts, days, from, until, tz, asneeded, dose,
     on (Remind me), paused, by, at, changed, changed_by, rev}. ids: only those lines (a change's reply carries the one it
     changed, #271). One from before #1094 is read as it reminded: its times with no amounts. rev: its version (stale.py,
-    #1563), sent back with a change."""
-    out = []
+    #1563), sent back with a change. On a phone one that can't be read, or is no line, is left out, so the others are there, and
+    put in damaged (a list) as {id, med: None where that isn't known}; strict: it raises instead, as on a server."""
+    out, pass_over = [], config.PHONE and not strict
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
     for r in db.execute(f"""SELECT id, body, remind, paused, created_name, created, changed_name, changed FROM med_reminders
                            WHERE profile_id=?{only} ORDER BY id""", (pid, *(ids or ()))):
-        b = json.loads(crypto.dec(r["body"]))
-        times = b.get("times") or []
-        amounts = b.get("amounts") if isinstance(b.get("amounts"), list) and len(b["amounts"]) == len(times) else None
-        out.append({"id": r["id"], "med": b.get("med"), "name": b.get("name") or "", "times": times,
-                    "amounts": amounts or [{"amount": None, "unit": ""} for _ in times],
-                    "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
-                    "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
-                    "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
-                    "changed_by": r["changed_name"], "rev": stale.rev(r, REV)})
+        try:
+            x = _read(r)
+            if pass_over:
+                fit(x)
+        except UNREAD:
+            if not pass_over:
+                raise
+            if damaged is not None:
+                damaged.append({"id": r["id"], "med": _whose(r["body"])})
+            continue
+        out.append(x)
     return out
+
+
+def _read(r):
+    b = json.loads(crypto.dec(r["body"]))
+    times = b.get("times") or []
+    amounts = b.get("amounts") if isinstance(b.get("amounts"), list) and len(b["amounts"]) == len(times) else None
+    return {"id": r["id"], "med": b.get("med"), "name": b.get("name") or "", "times": times,
+            "amounts": amounts or [{"amount": None, "unit": ""} for _ in times],
+            "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
+            "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
+            "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
+            "changed_by": r["changed_name"], "rev": stale.rev(r, REV)}
 
 
 def log_detail(change_, r=None):
