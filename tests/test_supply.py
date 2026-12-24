@@ -98,6 +98,16 @@ class Count(unittest.TestCase):
         b = supply.days_basis(supply.merge_fills(list(fills)), usual)
         return b and (b["end"], b["carried"])
 
+    def test_a_fill_dated_year_one_is_counted(self):
+        """0001-01-01, some systems' "no date": the count is worked out, not an error for the whole profile."""
+        self.assertEqual(self.days(rx(1, "0001-01-01", 30)), ("0001-01-31", 0))
+        fills = supply.merge_fills([rx(1, "0001-01-01", 30, "60 TAB")])
+        self.assertIsNone(supply.units_basis(fills, [line(["08:00"], 1, "tablet", "2026-01-01")], MED, [], T), "no doses then: no such count, and no error")
+
+    def test_a_fill_of_hundreds_of_strengths_cant_be_told(self):
+        m = {**med([{**rx(n, "2026-12-01"), "title": f"Fictorin {n} mg"} for n in range(1, 200)]), "ended": "2026-11-01"}
+        self.assertIsNone(supply._waits(m, [], "2026-12-01", {"ids": list(range(1, 200))}, T))
+
     def test_days_one_fill(self):
         self.assertEqual(self.days(rx(1, "2026-11-16", 30)), ("2026-12-16", 0))
 
