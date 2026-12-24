@@ -221,6 +221,28 @@ class Routes(unittest.TestCase):
 
     def test_a_write_still_needs_the_apps_header(self):
         self.assertEqual(inside("POST", "/api/profiles", {"name": "Ben"}, {"x-sanguity": ""}).status_code, 403)
+    def test_json_the_app_cant_keep(self):
+        """NaN, a number past any float's and levels without end: a 400 wherever a body goes, and nothing of it kept."""
+        pid = inside("POST", "/api/profiles", {"name": "Rosalind Fictional"}).json()["id"]
+        at = f"/api/profiles/{pid}"
+        paths = (("POST", f"{at}/edits"), ("POST", f"{at}/same"), ("PUT", f"{at}/latest/seen"), ("POST", f"{at}/phone/add"), ("POST", f"{at}/phone/doses"),
+                 ("POST", f"{at}/jobs/1/review"), ("POST", f"{at}/jobs/1/add"), ("POST", "/api/profiles"))
+        bad = (b"NaN", b"-Infinity", b"1e400", b"-1e400", b"9" * 400, b"9" * 5000, b"[" * 40 + b"]" * 40, b"[" * 100_000, b'{"x":' * 200 + b"1" + b"}" * 200)
+        for method, path in paths:
+            for value in bad:
+                for body in (value, b'{"name": "x", "patch": {"value": %s}}' % value):
+                    with self.subTest(path=path, body=body[:60]):
+                        r = inside(method, path, body)
+                        self.assertEqual((r.status_code, r.json()), (400, {"detail": "That can't be read."}))
+        self.assertEqual(inside("POST", f"{at}/edits", b"[1e400]", {"content-type": "application/vnd.x+json; charset=utf-8"}).status_code, 400)
+
+    def test_other_bodies_go_to_their_route(self):
+        """One that isn't JSON is the route's to refuse, as ever; one with the most an app sends goes through."""
+        self.assertEqual(inside("POST", "/api/profiles", b"{").status_code, 422)
+        self.assertEqual(inside("POST", "/api/profiles", b"").status_code, 422)
+        self.assertEqual(inside("POST", "/api/profiles", b"NaN", {"content-type": "text/plain"}).status_code, 422)
+        self.assertEqual(inside("POST", "/api/profiles", {"name": "Rosalind Fictional", "x": [1, -2.5, 1e300, {"y": [None, True]}]}).status_code, 200)
+
 
     def test_a_profile_made_is_the_persons_own(self):
         pid = inside("POST", "/api/profiles", {"name": "Ben"}).json()["id"]

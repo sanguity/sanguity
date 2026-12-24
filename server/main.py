@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -436,6 +436,35 @@ def _policy(request: Request, mode: str) -> Optional[Response]:
     return route_policy.not_found(mode)
 
 
+JSON_DEEPEST = 32   # levels in a body: a form's have three
+
+
+async def _json_kept(request: Request):
+    """(phone mode) Whether a change's JSON body, where it has one, is one the app can keep and answer with: NaN, a number past any
+    float's or levels without end would be read, and then fail wherever the value is written. One that isn't JSON at all is
+    left to the route's own answer."""
+    kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if kind and not (kind == "application/json" or kind.endswith("+json")):
+        return True
+
+    def number(text):
+        if not math.isfinite(n := float(text)):
+            raise ValueError("not a number a float has")
+        return n
+
+    def constant(_):
+        raise ValueError("not a number JSON has")
+    try:
+        body = [json.loads(await request.body() or b"null", parse_float=number, parse_int=number, parse_constant=constant)]
+        for _ in range(JSON_DEEPEST):
+            body = [y for x in body if isinstance(x, (dict, list)) for y in (x.values() if isinstance(x, dict) else x)]
+        return not any(isinstance(x, (dict, list)) for x in body)
+    except json.JSONDecodeError:
+        return True
+    except (ValueError, RecursionError):
+        return False
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
@@ -466,6 +495,8 @@ async def guard(request: Request, call_next):
                 # comes, and there's no session there to protect
                 _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
+        if mode == route_policy.PHONE_MODE and refused is None and not await _json_kept(request):
+            refused = JSONResponse({"detail": "That can't be read."}, status_code=400)
     # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
     # that starts once the freeze is on is refused as the freeze refuses it. In mode "updating" only UPDATING's ALLOW
     # get here, and on the sharing listener its mark wins: both let through.
