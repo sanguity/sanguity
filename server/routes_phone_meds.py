@@ -10,8 +10,9 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
              seen, "open": [{id, at, at_said, amount_said, what, seen}]}}}; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
   POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?}: 201 with "day", "today", "any_time" and
-             "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day, the
-             schedule changed, it's logged already or others came in between ("doses"), with those as they are now
+             "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day (also
+             for the page's "dose" of the day before, whatever time is given), the schedule changed, it's logged already or
+             others came in between ("doses"), with those as they are now
   DELETE /api/profiles/{pid}/phone/doses/{did}         a logged one (logged_id) taken back: as the POST, without logged_id
 
 dose: a row's id, or a medication's page's (its "dose", its "yesterday" or one of those "open"), which holds its day; state:
