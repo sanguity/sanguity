@@ -2488,6 +2488,8 @@ svg text.growth-pct{font-size:var(--fs-1)}
     border-radius:var(--r-md);color:var(--side-dim);font-weight:var(--fw-medium);text-decoration:none;white-space:normal}   /* 40 px: the design's 36 to the nearest of the button's sizes (#258) */
   header.topbar :is(.tabs>a,.side-manage>a)>.icon,header.topbar .tab-more>.menu-ico{display:inline-block;font-size:var(--fs-5)}
   header.topbar :is(.tabs>[aria-current="page"],.tab-more.tab-cur,.side-manage>[aria-current="page"]){font-weight:var(--fw-medium)}   /* (on its lighter ground, #1316) */
+  /* a laptop's window: the rows close up, so the last one, with Household's among them, is whole above the foot */
+  @media (max-height:940px){ header.topbar .tabs,.side-manage{gap:0} }
   header.topbar .tabs>.menu{flex:none}
   header.topbar .spacer{flex:1 0 var(--sp-4)}
   header.topbar #installBtn{width:100%;margin:0}

@@ -30,7 +30,7 @@ function tlLaneEvents() {
   return by;
 }
 const tlStepsIn = () => STEPS.filter(([ts]) => ts + DAY >= state.from && ts <= state.to);
-const tlName = (c, narrow) => narrow ? c.label.replace(" & studies", "").replace(" & docs", "") : c.label;
+const tlName = (c, narrow) => narrow ? c.label.replace(" & studies", "").replace(" & docs", "").replace(" and chart notes", "") : c.label;
 /* a notification, a ring beside the recordings' dots (#182) */
 const tlHollow = e => e.k === "appt_msg" || e.k === "auto_msg" || e.k === "rhythm";
 /* marks within 6 px of a group's first, and drawn alike (a notification's ring isn't merged into a recording's dot):
