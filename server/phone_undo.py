@@ -627,11 +627,43 @@ class _Plan:
                 out += [x for x in readable(lambda body=body: list(records._dec(body).get("tags") or ())) or () if isinstance(x, int)]
         return out
 
+    def _bared(self, goes):
+        """Of each medication of one's own that stays as the person changed it: the schedule and the doses the file brought for it, which
+        go (goes: as it will be, else as it is), in words."""
+        of, out, today = {}, [], (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()   # (over wherever the person is)
+        for i in sorted(self.stays.get("med_entries", ())):
+            r = self.db.execute("SELECT body FROM med_entries WHERE id=?", (i,)).fetchone()
+            b = readable(lambda r=r: records._dec(r["body"])) if r else None
+            if isinstance(b, dict) and b.get("own") and isinstance(b.get("key"), str):
+                of[b["key"]] = b, {"med_reminders": [], "med_doses": []}
+        for t in ("med_reminders", "med_doses") if of else ():
+            for r in self.gone.get(t, {}).values():
+                x = readable(lambda r=r: records._dec(r["body"]))
+                if isinstance(x, dict) and isinstance(x.get("med"), str) and x["med"] in of:
+                    of[x["med"]][1][t].append((r, x))
+        left = {str(readable(lambda body=body: records._dec(body)["med"])) for i, body in self.db.execute("SELECT id, body FROM med_reminders WHERE profile_id=?", (self.pid,))
+                if i not in self.gone.get("med_reminders", {})} if any(lines["med_reminders"] for _, lines in of.values()) else ()
+        for key, (b, went) in of.items():
+            lines, doses = went["med_reminders"], len(went["med_doses"])
+            if not lines and not doses:
+                continue
+            from . import phone_review as pr
+            whose, part = "its" if len(of) == 1 and list(filter(None, self.stays.values())) == [self.stays["med_entries"]] else f"{pr.quoted(b.get('name'))}'s", key in left
+            what = _and([*([f"{'part of ' if part else ''}{whose} schedule"] if lines else []),
+                         *([f"{'' if lines else whose + ' '}{doses:,} {WORDS['med_doses'][doses > 1]}"] if doses else [])])
+            one = bool(lines) + doses == 1
+            rang = not part and any(r["remind"] and not r["paused"] and not x.get("asneeded") and min(str(x.get("until") or "9"), str(not b.get("again") and b.get("stop") or "9")) >= today
+                                    for r, x in lines)
+            out.append(f"{what[0].upper()}{what[1:]} came from the file and " + (("goes" if one else "go") if goes else "is gone" if one else "are gone")
+                       + ((", so it won't remind any more" if goes else ", so it no longer reminds") if rang else "") + ".")
+        return " ".join(out)
+
     def said(self, goes=False):
-        """What stays, in words, or None; goes: and what goes with it as it can't be read."""
+        """What stays, in words, or None, with what goes of it (_bared); goes: as it will be, and what goes with it as it can't be read."""
         hung = {t: ids & self.stays.get(t, set()) for t, ids in self.lost.items()}   # (_settle kept it)
         return " ".join(x for x in (
             _said({t: ids - hung.get(t, set()) for t, ids in self.stays.items()}, "You changed or used part of what this import brought, and that stays: {}."),
+            self._bared(goes),
             _said({t: self.unread.get(t, set()) | hung.get(t, set()) for t in {*self.unread, *hung}}, UNREAD, "stays", "stay"),
             _said({t: ids - hung[t] for t, ids in self.lost.items()}, UNREAD, "goes with it", "go with it") if goes else None) if x) or None
 

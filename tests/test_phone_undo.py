@@ -494,6 +494,50 @@ class Medications(Undo):
                         self.assertIsNone(self.undo(pid, second))
                     self.assertEqual((rows(pid), self.medications(pid), self.hangs(pid)), ((0, 0), [], {}))
 
+    def test_an_entry_of_ones_own_changed_since_whose_schedule_goes(self):
+        """The medication stays, as the person changed it, and Undo says that the file's schedule and doses of it are gone."""
+        key, by = "own:0123456789abcdef", {"at": 1770000000, "by": "rosalind"}
+        line = {"med": key, "name": "Fictinol", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by}
+        dose = lambda day: {"med": key, "name": "Fictinol", "t": f"2026-02-0{day}T08:00", "status": "taken", **by}   # noqa: E731
+        stays = "You changed or used part of what this import brought, and that stays: 1 medication you added or changed."
+        for more, mine, then, since in (
+                ({"reminders": [line]}, False, "Its schedule came from the file and goes, so it won't remind any more.", "Its schedule came from the file and is gone, so it no longer reminds."),
+                ({"reminders": [line], "doses": [dose(1), dose(2)]}, False, "Its schedule and 2 logged doses came from the file and go, so it won't remind any more.",
+                 "Its schedule and 2 logged doses came from the file and are gone, so it no longer reminds."),
+                ({"doses": [dose(1)]}, False, "Its 1 logged dose came from the file and goes.", "Its 1 logged dose came from the file and is gone."),
+                ({"reminders": [{**line, "paused": True}]}, False, "Its schedule came from the file and goes.", "Its schedule came from the file and is gone."),
+                ({"reminders": [line]}, True, "Part of its schedule came from the file and goes.", "Part of its schedule came from the file and is gone."),
+                ({}, False, "", "")):
+            with self.subTest(more, mine=mine):
+                pid = new_profile()
+                iid = self.added(pid, an_export([record(1, "Infusion")], medEntries=[{"key": key, "own": True, "name": "Fictinol", "start": OLD, **by}], **more))
+                page = self.medications(pid)[0]["key"]
+                own = inside("GET", f"/api/profiles/{pid}/phone/medications/{page}").json()["own"]
+                r = inside("PUT", f"/api/profiles/{pid}/medications/own/{own['id']}", {**own["fields"], "strength": "10 mg", "was": own["was"]})
+                self.assertEqual(r.status_code, 200, r.body)
+                if mine:
+                    self.scheduled(pid, page)
+                self.assertEqual(self.told(pid, iid), (f"{stays} {then}".strip(),) * 2)
+                self.assertEqual(self.undo(pid, iid), f"{stays} {since}".strip())
+                self.assertEqual(self.note(pid, iid), f"{stays} {since}".strip(), "in the history too")
+                self.assertEqual((len(self.medications(pid)), len(rows_of(pid, "med_reminders")), len(rows_of(pid, "med_doses"))), (1, int(mine), 0))
+                self.assertEqual(self.reminders(pid) > 0, mine)
+
+    def test_two_of_ones_own_changed_since(self):
+        """Each is named, and a damaged line beside them is no reason to say nothing."""
+        by, keys = {"at": 1770000000, "by": "rosalind"}, {f"own:{n}123456789abcdef": name for n, name in enumerate(("Fictinol", "Fictin"))}
+        pid = new_profile()
+        iid = self.added(pid, an_export([record(1, "Infusion")], medEntries=[{"key": k, "own": True, "name": name, "start": OLD, **by} for k, name in keys.items()],
+                                        reminders=[{"med": k, "name": name, "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by} for k, name in keys.items()]))
+        for m in self.medications(pid):
+            own = inside("GET", f"/api/profiles/{pid}/phone/medications/{m['key']}").json()["own"]
+            self.assertEqual(inside("PUT", f"/api/profiles/{pid}/medications/own/{own['id']}", {**own["fields"], "strength": "10 mg", "was": own["was"]}).status_code, 200)
+        with mode.database() as db, dbm.transaction(db):
+            for body in (SCRAP, records._enc({"med": ["own"]})):
+                db.execute("INSERT INTO med_reminders(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, body))
+        self.assertEqual(self.undo(pid, iid), "You changed or used part of what this import brought, and that stays: 2 medications you added or changed. "
+                         + " ".join(f"“{name}”'s schedule came from the file and is gone, so it no longer reminds." for name in keys.values()))
+
     def test_a_document_linked_to_ones_own(self):
         """Removing the medication asks with it named, and takes the link alone; the import it's of is undone as ever."""
         pid = new_profile()

@@ -2694,7 +2694,8 @@ plain on purpose (`AtRest`).
   that's committed, unless another row names it.
 - **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
   they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
-  answer say so alike, by kind and number (`phone_undo.left`).
+  answer say so alike, by kind and number (`phone_undo.left`). Where a medication of their own stays, they say too that the
+  schedule and the doses the file brought for it go (`phone_undo._Plan._bared`).
 - **What an import brought and can't be read any more** (`phone_undo._damaged`) closes neither the list of imports nor its undo,
   and another import's entry is worked out from what can be read. The row goes with its import, or gives way to what it replaced,
   as the person can't use it. One stays where a plain column says the person changed it, or where none could: a tag, and a
