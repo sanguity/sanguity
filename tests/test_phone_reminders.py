@@ -54,6 +54,10 @@ def answer(until="9999"):
     return [r for r in got["reminders"] if f"{local(r['at']):%Y-%m-%d}" <= until]
 
 
+def came_ids(got):
+    return [r["id"] for r in got["due"]]
+
+
 def local(at):
     return datetime.datetime.fromisoformat(at).astimezone()
 
@@ -397,8 +401,8 @@ class Due(Case):
     def due(self, wall, **k):
         got = self.told(wall, **k)
         self.assertEqual(got["unsure"], [])
-        self.assertFalse(set(got["due"]) & {r["id"] for r in got["reminders"]})
-        return got["due"]
+        self.assertFalse(set(came_ids(got)) & {r["id"] for r in got["reminders"]})
+        return came_ids(got)
 
     def test_from_its_moment_for_12_hours(self):
         pid = someone()
@@ -430,9 +434,9 @@ class Due(Case):
             with now("2026-12-11T11:05"):
                 row = made.meds_of(pid)["today"][0]
                 did = inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": row["id"], "state": state}).json()["logged_id"]
-                self.assertEqual(whole()["due"], [later], state)
+                self.assertEqual(came_ids(whole()), [later], state)
                 inside("DELETE", f"/api/profiles/{pid}/phone/doses/{did}")
-                self.assertEqual(whole()["due"], [it, later])
+                self.assertEqual(came_ids(whole()), [it, later])
 
     def test_two_doses_at_one_moment(self):
         """It stands until both are logged."""
@@ -477,6 +481,55 @@ class Due(Case):
         saved("2026-12-11T10:05")
         self.assertEqual(self.due("2026-12-11T10:10"), [])
 
+    def test_each_says_what_it_said_while_it_was_ahead(self):
+        """In order of time: the phone may have to show one that it never had."""
+        ben, maya = someone("Ben"), someone("Maya")
+        line(maya, KEY, ["09:00"])
+        line(ben, KEY, ["08:00", "10:30"])
+        ahead = [r for r in self.told("2026-12-11T07:00")["reminders"] if f"{local(r['at']):%m-%d}" == "12-11"]
+        self.assertEqual([(r["at"], r["said"], r["profile"]) for r in ahead],
+                         [("2026-12-11T13:00:00Z", BEN, ben), ("2026-12-11T14:00:00Z", MAYA, maya), ("2026-12-11T15:00:00Z", BACKUP, None),
+                          ("2026-12-11T15:30:00Z", BEN, ben)])
+        self.assertEqual(self.told("2026-12-11T11:00")["due"], ahead)
+
+    def abroad(self, wall, zone):
+        """The answer once the phone's clock says so in another zone."""
+        phone_in(zone)
+        with now(wall, zone):
+            got = whole()
+        self.assertEqual((got["notices"], got["unsure"]), ([], []))
+        return got
+
+    def test_a_flight_east(self):
+        """From New York at 22:00 to London at 10:00: the 8:00 is over there and was never reminded of, so it's told whole."""
+        pid = someone()
+        line(pid, KEY, ["08:00"])
+        saved("2026-12-11T06:00")
+        dose(pid, KEY, "2026-12-11T08:02", slot="08:00")
+        had = self.ids("2026-12-11T22:00")["12-12 08:00", pid]
+        got = self.abroad("2026-12-12T10:00", "Europe/London")
+        self.assertEqual([(r["at"], r["said"], r["profile"]) for r in got["due"]], [("2026-12-12T08:00:00Z", BEN, pid)])
+        self.assertNotIn(had, came_ids(got) + [r["id"] for r in got["reminders"]])
+        self.assertEqual(next(r["at"] for r in got["reminders"] if r["profile"]), "2026-12-13T08:00:00Z")
+        dose(pid, KEY, "2026-12-12T05:02", slot="08:00")   # 10:02 in London
+        self.assertEqual(self.abroad("2026-12-12T10:05", "Europe/London")["due"], [])
+
+    def test_a_flight_west(self):
+        """From London at 22:00 to New York at 17:00 of the same day: its 8:00 has come again there. Not where it was logged."""
+        for done in (False, True):
+            with self.subTest(logged=done):
+                self.setUp()
+                pid = someone()
+                line(pid, KEY, ["08:00", "21:00"])
+                saved("2026-12-11T01:00")
+                if done:
+                    dose(pid, KEY, "2026-12-11T03:02", slot="08:00")   # 8:02 in London
+                there = self.abroad("2026-12-11T10:00", "Europe/London")
+                self.assertEqual([r["at"] for r in there["due"]], ["2026-12-11T08:00:00Z"] * (not done))
+                got = self.abroad("2026-12-11T17:00", NY)
+                self.assertEqual([(r["at"], r["said"], r["profile"]) for r in got["due"]], [("2026-12-11T13:00:00Z", BEN, pid)] * (not done))
+                self.assertEqual(got["reminders"][0]["at"], "2026-12-12T02:00:00Z")   # 21:00, once more
+
     def test_what_cant_be_worked_out(self):
         """A line, or all of a profile: its number is in unsure, as nobody can say which of its reminders still stand. The others' are told."""
         for spoil in (Broken.unreadable, None):
@@ -495,7 +548,7 @@ class Due(Case):
                         records._bump(db, maya)
                 with self.assertLogs("sanguity.phone_reminders", logging.ERROR):
                     got = self.told("2026-12-11T08:05")
-                self.assertEqual((got["due"], got["unsure"], len(got["notices"])), ([it], [maya], 1))
+                self.assertEqual((came_ids(got), got["unsure"], len(got["notices"])), ([it], [maya], 1))
 
 
 class Backup(Case):
