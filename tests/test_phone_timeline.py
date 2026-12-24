@@ -269,10 +269,10 @@ CALLED = {"Lab draw": "Lab results", "Conversation": "Messages"}   # what the pa
 
 
 def as_there(r):
-    """A row's flag_said in the page's words."""
+    """A row's flag_said in the page's words, which call one that's only flagged "out of range or flagged" too."""
     if r["flag"] is None:
         return r["flag_said"]
-    return r["flag_said"].replace("outside range", "out of range")
+    return re.sub(r"^(\d+) flagged$", r"\1 out of range or flagged", r["flag_said"].replace("outside range", "out of range"))
 
 
 class Agrees(unittest.TestCase):
@@ -355,6 +355,21 @@ class Agrees(unittest.TestCase):
         self.assertEqual(flags["Visit"], (None, None))
         self.assertEqual(under["Influenza vaccine"], "Immunization", "its kind where nothing else is said")
         self.assertEqual(under["Visit"], "")
+
+    def test_outside_or_only_flagged(self):
+        """Outside its range only where that's known: a record that came with a number alone may mean either."""
+        made = of(report(1, "2026-03-02T08:30:00", "PANEL", [["Zinc", "20", "ng/mL", "", "A"], ["Copper", "3", "ng/mL", "5-9", "L"]]),
+                  ev(2, "lab", "2026-03-02T08:30:00", "2 lab results", "PANEL", {"type": "labday", "ids": [1]}),
+                  ev(3, "imaging", "2026-03-04T08:30:00", "Chest X-ray", abn=2), ev(4, "procedure", "2026-03-05T08:30:00", "Pap smear", abn=1),
+                  ev(5, "lab", "2026-03-06T08:30:00", "1 lab result", "OTHER", abn=1),
+                  labs=[lab("Zinc", "ng/mL", [["2026-03-02T08:30:00", 20, None, None, "A", "20"]]), lab("Copper", "ng/mL", [["2026-03-02T08:30:00", 3, 5, 9, "L", "3"]])])
+        pid = profile("Either", made)
+        seen_as()
+        said = {r["title"]: r["flag_said"] for r in every(pid)}
+        self.assertEqual(said, {"2 lab results": "2 outside range or flagged", "Chest X-ray": "2 outside range or flagged", "Pap smear": "1 outside range or flagged",
+                                "1 lab result": "1 outside range or flagged"})
+        for q, want in (("zinc", "1 flagged"), ("copper", "1 outside range")):
+            self.assertEqual([r["flag_said"] for r in every(pid, q=q)], [want], q)
 
     def test_a_unit_written_two_ways(self):
         made = [of(report(1, f"2026-06-1{n}T08:00:00", "CBC", [["Platelet Count", v, u, "150-400", ""]]),

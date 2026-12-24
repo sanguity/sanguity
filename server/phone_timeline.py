@@ -217,12 +217,15 @@ class _Ready:
 
     def flagged(self, r, tests=None):
         """{"flag", "flag_said"}: how many of a draw's results are outside their range, "2 outside range", or "2 outside range or flagged"
-        where one is only flagged by its report (of the tests a search names, where it names any); both null with none."""
-        flags, n = [], r["abn"]
+        where one is only flagged by its report or that can't be told, "2 flagged" where all are (of the tests a search names, where it
+        names any); both null with none."""
+        flags, n = None, r["abn"]
         if r["k"] == "lab" and (tests or r["drawn"]):
             flags = [f for i, f in r["flags"] if not tests or i in tests]
             n = len(flags)
-        said = f"{n} outside range{' or flagged' if any(map(ranges.says_neither, flags)) else ''}" if n else None
+        # (None: a record of another kind, or a day whose results aren't here, has the number alone)
+        odd = None if flags is None else sum(map(ranges.says_neither, flags))
+        said = f"{n} {'flagged' if odd == n else 'outside range or flagged' if odd != 0 else 'outside range'}" if n else None
         return {"flag": said and "flagged", "flag_said": said}
 
     def under(self, r):
