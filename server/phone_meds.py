@@ -164,7 +164,7 @@ class _Book:
         self.events = {e.get("id"): e for e in self.data.get("events") or [] if isinstance(e, dict)}
         self.meds = [self._med(m) for m in self.data.get("medications") or [] if isinstance(m, dict) and m.get("key")]
         try:
-            sent = med_log.phone_doses(watch_store.load(db, pid), zone or clock.now().astimezone().tzinfo)
+            sent = med_log.phone_doses(watch_store.load(db, pid), zone or clock.HERE)
         except (OSError, ValueError):   # an unreadable watch file, as supply.estimate
             sent = []
         self.sent = [{**d, "id": None, "med": medications.med_key(d["name"]), "slot": None, "asneeded": False, "phone": True} for d in sent if d["name"]]

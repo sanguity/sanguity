@@ -804,16 +804,16 @@ def build(records, base_id=0):
     return {"data": data, "watch": watch, "files": files, "heights": [h for _, h in heights]}, origin
 
 
-def watch_duplicates(have, origin):
+def watch_duplicates(have, origin, tz=None):
     """The records whose watch data the profile has already (have: watch_store.load): a daily point with the same
-    value on that day, a workout with the same key or start."""
+    value on that day, a workout with the same key or start. tz: as _readings_by_minute's."""
     if not have:
         return set()
     pts = {(m.get("key"), str(p[0])): p[1] for m in have.get("metrics") or [] if isinstance(m, dict)
            for p in m.get("pts") or [] if isinstance(p, list) and len(p) > 1}
     wk = {w.get("key") for w in have.get("exercise") or [] if isinstance(w, dict)} - {None}
     ws = {str(w.get("start"))[:16] for w in have.get("exercise") or [] if isinstance(w, dict)}
-    rd = _readings_by_minute(have)
+    rd = _readings_by_minute(have, tz)
     seen, dup = {}, {}
     for n, part in origin:
         if part[0] == "m":
@@ -833,12 +833,12 @@ def _round(vs):
     return tuple(None if x is None else round(float(x), 1) for x in vs)
 
 
-def _readings_by_minute(have):
+def _readings_by_minute(have, tz=None):
     """{(list, local minute "YYYY-MM-DDTHH:MM"): [(values, typed?)]} of the summary's readings. A phone's are instants
-    (UTC), put in the summary's time zone (the receiver's "tz"; UTC without one); typed ones are local times already."""
+    (UTC), put in tz, else the summary's time zone (the receiver's "tz"; UTC without one); typed ones are local times already."""
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     try:
-        tz = ZoneInfo(str(have.get("tz") or "UTC"))
+        tz = tz or ZoneInfo(str(have.get("tz") or "UTC"))
     except (ZoneInfoNotFoundError, ValueError):
         tz = timezone.utc
     out = {}
@@ -873,13 +873,13 @@ def _same_reading(rd, part):
 REPLACED = {"weight": ("the smart scale's", "weight"), "steps": ("the phone's", "step count")}   # whose a day's is, and what
 
 
-def watch_replaces(have, origin):
+def watch_replaces(have, origin, tz=None):
     """{record number: [notes]} for readings typed again for a minute with other values, and a weight or a step count
     typed in for a day the profile has another for (#822: the phone's scale's, an export's, or one typed in before):
-    the one typed is the one shown (watch_store.merge), and its note says what it replaces and how it comes back."""
+    the one typed is the one shown (watch_store.merge), and its note says what it replaces and how it comes back. tz: as _readings_by_minute's."""
     if not have:
         return {}
-    rd, out = _readings_by_minute(have), {}
+    rd, out = _readings_by_minute(have, tz), {}
     days = {m.get("key"): (dict((str(p[0]), p[1]) for p in m.get("pts") or [] if isinstance(p, list) and len(p) > 1),
                            {str(d) for d in m.get("typed") or ()}) for m in have.get("metrics") or [] if isinstance(m, dict)}
     for n, part in origin:

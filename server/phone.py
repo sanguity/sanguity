@@ -19,7 +19,7 @@ Nothing contacts the outside (net.py), and only the import worker runs (main.bac
 """
 import contextlib, errno, functools, json, logging, os, re, secrets, sqlite3, sys, threading, time, urllib.parse
 
-from . import accounts, config, crypto, db as dbm
+from . import accounts, clock, config, crypto, db as dbm
 
 PERSON = "phone"   # the built-in person's username
 PERSON_META = "phone_person"   # the meta row naming them, by account id
@@ -51,6 +51,15 @@ class Newer(SystemExit):
 def person_id(db):
     v = dbm.meta_get(db, PERSON_META)
     return int(v) if v and v.isdigit() else None
+
+
+def zone(db, uid=None):
+    """The zone uid's days are read in in phone mode: the one they chose (Dates and times), else the phone's own, wherever it
+    is (clock.HERE), and never one some data names. None outside phone mode."""
+    if not config.PHONE:
+        return None
+    from . import summary
+    return summary.time_zone(db, person_id(db) if uid is None else uid) or clock.HERE
 
 
 def _not_own(db):

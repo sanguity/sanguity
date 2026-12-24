@@ -4,18 +4,23 @@
 - A database that isn't sound, with an index that can't be made right: nothing is deleted, no second person or setup code is made,
   the documents still follow the data folder, and the person is told (server/phone.py).
 
+- Another time zone: with none chosen in the settings, a day and a time are the phone's own zone at that moment, wherever it was
+  when it was last asked, and on both sides of a change of the clocks (server/clock.py HERE).
+
 Fictional data only.
 
   python3 tests/test_phone_steady.py
 """
-import json, os, shutil, sqlite3, tempfile, time, unittest
+import datetime, json, os, shutil, sqlite3, tempfile, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_add as adding
 import test_phone_key as key
+import test_phone_meds as made
 
-from server import crypto, db as dbm, history, jobs, journal_photos, phone, phone_add, phone_backup, uploads   # noqa: E402
+from server import clock, config, crypto, db as dbm, history, jobs, journal_photos, manual_items, measures, phone, phone_add, phone_backup, phone_meds   # noqa: E402
+from server import routes_meds, series, server_settings, supply, uploads, watch_store   # noqa: E402
 
 inside, database = mode.inside, mode.database
 start, opened, path, A = key.start, key.opened, key.path, key.A
@@ -275,6 +280,118 @@ class Running(unittest.TestCase):
                 with self.subTest(stage=stage, error=type(e).__name__), mock.patch.object(jobs, stage, no):   # weakened: a full disk's own errors
                     jid = adding.sent(self.pid, {"labs.csv": adding.CSV}).json()["id"]
                     self.assertEqual(adding.ended(self.pid, jid)["message"], phone_add.FULL_SAID)
+
+
+NY, BERLIN, TOKYO = made.NY, "Europe/Berlin", "Asia/Tokyo"
+# an instant, and the time a clock on the wall shows then: in New York (its clocks go back on 1 November 2026) and in Berlin (25 October)
+MOMENTS = [("2026-10-25T00:30:00Z", {NY: "2026-10-24T20:30", BERLIN: "2026-10-25T02:30", TOKYO: "2026-10-25T09:30"}),
+           ("2026-10-25T01:30:00Z", {NY: "2026-10-24T21:30", BERLIN: "2026-10-25T02:30", TOKYO: "2026-10-25T10:30"}),
+           ("2026-11-01T04:30:00Z", {NY: "2026-11-01T00:30", BERLIN: "2026-11-01T05:30", TOKYO: "2026-11-01T13:30"}),
+           ("2026-11-02T04:30:00Z", {NY: "2026-11-01T23:30", BERLIN: "2026-11-02T05:30", TOKYO: "2026-11-02T13:30"})]
+
+
+class Zone(unittest.TestCase):
+    """The phone carried from one zone to another while the app is open, as the app says at each return: TZ, then tzset."""
+
+    def setUp(self):
+        self.addCleanup(self.carried, os.environ.get("TZ"))
+        made.settle("")   # none chosen
+        self.pid = adding.new_profile()
+
+    def carried(self, zone):
+        os.environ.pop("TZ", None)
+        if zone:
+            os.environ["TZ"] = zone
+        time.tzset()
+
+    def each(self, wall, day=False):
+        """wall(an instant) in each zone, one after another and back again, with the summary's own zone another one."""
+        for zone in (NY, BERLIN, TOKYO, NY):
+            self.carried(zone)
+            for t, there in MOMENTS:
+                with self.subTest(zone=zone, t=t):
+                    self.assertEqual(wall(t), there[zone][:10] if day else there[zone])
+
+    def test_the_zone_itself(self):
+        self.each(lambda t: f"{datetime.datetime.fromisoformat(t).astimezone(clock.HERE):%Y-%m-%dT%H:%M}")
+        self.carried(NY)
+        for fold, utc in ((0, 5), (1, 6)):   # 1:30 twice
+            at = datetime.datetime(2026, 11, 1, 1, 30, tzinfo=clock.HERE, fold=fold)
+            self.assertEqual(at.astimezone(datetime.timezone.utc).hour, utc)
+            self.assertEqual(at.astimezone(datetime.timezone.utc).astimezone(clock.HERE).fold, fold)
+
+    def test_one_chosen_wins(self):
+        self.carried(TOKYO)
+        with database() as db:
+            self.assertIs(phone.zone(db), clock.HERE)
+            made.settle(BERLIN)
+            self.assertEqual(str(phone.zone(db)), BERLIN)
+            with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
+                self.assertIsNone(phone.zone(db))
+            self.assertEqual(str(measures.Ctx({"tz": NY}, {}, {"dates": {"timeZone": BERLIN}}).tz), BERLIN)
+
+    def test_doses_a_watch_sent(self):
+        watch = {"tz": "Pacific/Auckland", "med_doses": [[t, "Fictionamide", "taken", 1, "tablet", "Watch"] for t, _ in MOMENTS]}
+        with mock.patch.object(watch_store, "load", lambda *a: watch), database() as db:   # weakened: what a watch sent, which no route here brings
+            nth = {t: n for n, (t, _) in enumerate(MOMENTS)}
+            with made.now("2026-11-02T12:00"):   # after the change, so that day's offset is another
+                self.each(lambda t: phone_meds._Book(db, self.pid, mode.person_id()).sent[nth[t]]["t"])
+
+    def test_the_supply(self):
+        """A dose counts from the day of a count, in the phone's zone: at 23:30 on 1 November in New York it's 2 November in Berlin."""
+        made.bring(self.pid, made.listed(made.med("Fictionamide", "2026-01-01")))
+        self.assertIsNotNone(made.line(self.pid, "fictionamide", dose={"amount": 1, "unit": "tablet"}))   # As needed
+        watch = {"tz": "Pacific/Auckland", "med_doses": [["2026-11-02T04:30:00Z", "Fictionamide", "taken", 1, "tablet", "Watch"]]}
+        med = {"key": "fictionamide", "name": "Fictionamide", "spans": [{"from": "2026-01-01", "open": True}], "fills": []}
+        own = {"fictionamide": {"med": "fictionamide", "counts": [{"day": "2026-11-02", "amount": 10, "unit": "tablet"}]}}
+        with mock.patch.object(watch_store, "load", lambda *a: watch), database() as db:   # weakened: as above
+            for zone, left in ((NY, 10), (BERLIN, 9), (NY, 10)):
+                self.carried(zone)
+                with self.subTest(zone=zone):
+                    got = supply.estimate(db, self.pid, datetime.date(2026, 11, 3), meds=[med], own=own)
+                    self.assertEqual(got["fictionamide"]["left"], left)
+
+    def test_readings_and_recordings(self):
+        auckland = {"tz": "Pacific/Auckland"}
+        self.each(lambda t: measures.Ctx(auckland, {}, {}).local(t))
+        self.each(lambda t: measures.ecg_block(measures.Ctx({**auckland, "ecg": [{"type": "ecg", "start": t}]}, {}, {}), lambda d: True, None)["rows"][0][0], day=True)
+        lst, at = next(iter(manual_items.APP_AT.items()))
+        row = [1.0] * at + ["Scale"]
+        with database() as db:
+            self.each(lambda t: next(iter(manual_items._readings_by_minute({**auckland, lst: [[t, *row[1:]]]}, phone.zone(db))))[1])
+            self.each(lambda t: jobs._with_days(None, {**auckland, "exercise": [{"start": t}]}, phone.zone(db))["from"], day=True)
+
+    def test_a_line_of_a_schedule(self):
+        with database() as db:
+            for zone in (NY, BERLIN, NY, None):
+                self.carried(zone)
+                self.assertEqual(routes_meds._zone(db, {"id": mode.person_id()}, None), zone or "")
+
+    def test_labs_read_as_the_phone_is_carried_away(self):
+        """What's worked out is all of one zone, and is kept as that one's."""
+        t = "2026-11-02T04:30:00Z"
+        made.bring(self.pid, {"events": [], "details": {}, "labs": [{"name": "Sodium", "unit": "mmol/L", "pts": [[t, 140]]}]})
+        real, moved = series._make, []
+
+        def make(*a):
+            if not moved:
+                moved.append(1)
+                self.carried(BERLIN)
+            return real(*a)
+
+        def day():
+            return series.ready(db, self.pid, None, mode.person_id())[0].points[0].day
+        self.carried(NY)
+        with database() as db, mock.patch.object(series, "_make", make):   # weakened: the real one, the phone carried off as it begins
+            self.assertEqual(day(), "2026-11-02")
+            self.carried(NY)
+            self.assertEqual(day(), "2026-11-01")
+
+    def test_the_first_zone_is_kept_nowhere(self):
+        self.carried(TOKYO)
+        doc = {}
+        server_settings.take_environment(doc, 0, lambda line: self.fail(line))
+        self.assertNotIn("TZ", json.dumps(doc))
 
 
 if __name__ == "__main__":
