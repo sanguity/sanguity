@@ -38,6 +38,7 @@ DAY_MS = series.DAY_MS
 NEAR = 2               # days either side of the latest draw a result is taken as its, or speaks against "nothing is outside"
 LISTED = 14            # labs outside their range in one answer (ovKeyLabs)
 ROOM = 120_000         # bytes of today's doses: an answer is 200 KB at most
+LINES = 200            # schedule lines that can't be read, named: all are counted
 NAMED = 3              # imports named (news.js NEWS_NAMED)
 NAME = phone_labs.SHORT
 NO_SCREEN = frozenset(("claim", "exercise", "ecg", "rhythm", "journal", "mood", "cycle"))
@@ -358,11 +359,14 @@ def _left_out(b, clock, upto, test, rows, out):
 
 # ---------------------------------------------------------------- today's doses
 
-def _doses(b):
+def _doses(b, lost):
     """phone_meds' today, whole; where that's too long for this answer, the ones still open, as many as fit, and how many
-    rows Medications has beside them. "none_said": why there's none, where there are medications (overview.js ovToday)."""
-    day = {**phone_meds._today(b), "more": 0, "more_said": None, "none_said": None}
-    if day["week_said"] is None and b.meds:
+    rows Medications has beside them. "none_said": why there's none, where there are medications (overview.js ovToday).
+    "damaged": Medications' own, of the schedule lines that can't be read (lost: phone_meds.damaged's); there may be doses in
+    those, so with any nothing says that there's none."""
+    said = phone_meds._damaged_said(lost)
+    day = {**phone_meds._today(b), "more": 0, "more_said": None, "none_said": None, "damaged": said and {**said, "lines": said["lines"][:LINES]}}
+    if day["week_said"] is None and b.meds and not lost:
         ahead = sorted((m for m in b.meds if phone_meds._current(m)), key=lambda m: phone_meds._since(b, m))
         first = ahead and f"{phone_labs._cut(ahead[0]['name'], NAME)} {'starts' if len(ahead) == 1 else 'on'} {b.dates.date(phone_meds._since(b, ahead[0]))}."
         day["none_said"] = "None listed as current." if not ahead else \
@@ -478,7 +482,7 @@ def overview(db, pid, uid):
         b, clock = phone_meds._Book(db, pid, uid), series.zone(db, uid)
         ss, cfg, end = series.ready(db, pid, b.today, uid), settings.merged(db, pid, uid), _day_end(clock, b.today)
         draw, coming = _last_draw(b, clock, end), _next(b, clock)
-        under, empty, hidden = None, False, _hidden(b, clock)
+        under, empty, hidden, lost = None, False, _hidden(b, clock), phone_meds.damaged(db, pid, b)
         of = [] if draw is None else [(s, *x) for s in ss if (x := _from(b, clock, s, draw, end, hidden))]
         counted = [(s, as_labs[id(p)]) for s, r, as_labs in of if (p := _counted_by(r))]
         listed, named = _outside(b, clock, ss, cfg, draw, end, counted, hidden)
@@ -488,11 +492,11 @@ def overview(db, pid, uid):
             head = phone_labs.NO_LABS.removesuffix(".")
         elif held := _held(db, pid, b):
             head = f"The records here hold {held}"
-        elif b.data.get("imports"):
+        elif b.data.get("imports") or lost:
             head = phone_labs.NO_LABS.removesuffix(".")
         else:
             head, under, empty = EMPTY, EMPTY_UNDER, True
         out = {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,
-               **listed, "doses": _doses(b),
+               **listed, "doses": _doses(b, lost),
                "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
     return {**out, "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)

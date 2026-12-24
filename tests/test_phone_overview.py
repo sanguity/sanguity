@@ -26,7 +26,7 @@ os.environ.update(ENV)
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_more, phone_overview, records, series, settings, units   # noqa: E402
+from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_meds, phone_more, phone_overview, records, series, settings, units   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 inside, lab, profile, bring, put = mode.inside, made.lab, made.profile, made.bring, made.put
@@ -1115,6 +1115,43 @@ class Beside(Same):
                            " under(ovToday()).find(x => has(x, 'hint')).attrs.text)", page_code(), PRE)
             # (the page's "the records give each an end" isn't true of one known from a pharmacy fill)
             self.assertEqual(ask(pid)["doses"]["none_said"], page.replace("current: the records give each an end.", "current."))
+
+    def schedule(self, pid, body, name="Lisinopril"):
+        """A line at 08:00 of the medication, kept as it is or, with body, as that: one that can't be read."""
+        with dbm.transaction(made.DB):
+            rid = med_reminders.add(made.DB, pid, phone.session(made.DB), {"med": medications.med_key(name), "text": name, "from": "2026-01-01", "times": ["08:00"]})
+            if body:
+                made.DB.execute("UPDATE med_reminders SET body=? WHERE id=?", (body, rid))
+            records._bump(made.DB, pid)
+        return rid
+
+    def test_a_schedule_line_that_cant_be_read_is_said(self):
+        """In Medications' words and shape, beside the doses there are; and never that there are none."""
+        seen_as()
+        key = phone_meds.ref(medications.med_key("Lisinopril"))
+        spoiled = crypto.enc(json.dumps({"med": medications.med_key("Lisinopril"), "times": 5}))
+        pid = profile("One of two")
+        self.own(pid, "Lisinopril", "2026-01-10", None)
+        self.schedule(pid, None)
+        self.assertIsNone(ask(pid)["doses"]["damaged"], "the control")
+        bad = [self.schedule(pid, b) for b in (spoiled, "enc:made up")]
+        got = ask(pid)
+        self.assertEqual(got["doses"]["damaged"], {"said": phone_meds.DAMAGED[1].format(n=2), "lines": [{"id": bad[0], "key": key}, {"id": bad[1], "key": None}]})
+        self.assertEqual(got["doses"]["damaged"], inside("GET", f"/api/profiles/{pid}/phone/medications").json()["damaged"])
+        self.assertEqual([(r["at"], r["state"]) for r in got["doses"]["today"]], [("08:00", None)])
+        with mock.patch.multiple(phone_overview, ROOM=100, LINES=1):   # weakened: the room there is, made small so that a row and a line are too many
+            got = ask(pid)["doses"]
+        self.assertEqual((got["today"], got["more"], got["damaged"]), ([], 1, {"said": phone_meds.DAMAGED[1].format(n=2), "lines": [{"id": bad[0], "key": key}]}))
+        for what, stop in (("Now", None), ("Over", "2026-03-10"), ("Nothing", None)):
+            with self.subTest(what):   # it's the only line there is: of a medication taken now, of one that's over, of none that's known
+                pid = profile(what)
+                if what != "Nothing":
+                    self.own(pid, "Lisinopril", "2026-01-10", stop)
+                bad = self.schedule(pid, spoiled)
+                got = ask(pid)
+                self.assertEqual(got["doses"]["damaged"], {"said": phone_meds.DAMAGED[0], "lines": [{"id": bad, "key": key if what != "Nothing" else None}]})
+                self.assertEqual((got["doses"]["today"], got["doses"]["none_said"]), ([], None))
+                self.assertEqual((got["headline"], got["empty"]), ("There are no lab results yet", False))
 
     def own(self, pid, name, start, stop):
         """A medication listed by an import."""

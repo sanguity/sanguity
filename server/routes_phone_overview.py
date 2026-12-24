@@ -10,13 +10,14 @@ built-in person (phone.session), let through by route_policy.PHONE; it asks for 
              among them though a later result has passed one over; one with a flagged number and flagged words has a row for each,
              "outside_said": their heading, with how many labs that is, or null,
              "outside_notes": [what the list leaves out or can't judge, a sentence each],
-             "doses": {day, today, any_time, week_said, more, more_said, none_said}, "new": {said, under, import} or null,
+             "doses": {day, today, any_time, week_said, more, more_said, none_said, damaged}, "new": {said, under, import} or null,
              "next": {said, day, record} or null, "backup": {said, asks}}
 
 value, key and id are Labs' (routes_phone_labs.py). doses' day, today, any_time and week_said are Medications' own
 (routes_phone_meds.py): a dose is logged and taken back by the same requests, whose answer has them as they are then. On a day
 of very many, only those still open are here: more is how many rows Medications has beside them, more_said that in words.
-none_said: why there are none, where there are medications.
+none_said: why there are none, where there are medications. damaged: Medications' own, the schedule lines that can't be read,
+the first 200 of them, or null: only without it does it say, or is it, that there are no doses today.
 
 next's record is for the id by which GET …/phone/records/{event} (routes_phone.py) opens the appointment. It's always null now: the
 Timeline has no page for one that's still to come.

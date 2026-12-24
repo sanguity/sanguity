@@ -2410,7 +2410,8 @@ plain on purpose (`AtRest`).
 - **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
   after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
 - **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
-  (`med_reminders.listing`), said on Medications by its number alone, and can only be removed, by an editor of its own profile.
+  (`med_reminders.listing`), said on Medications and the Overview by its number alone, and can only be removed, by an editor of
+  its own profile. The Overview never says beside one that there's no dose today.
   SQLite's own errors aren't passed over so. A renamed medication takes along what can be read (`medications._kept`). A setting
   that can't be read is at its default, and one that changes how results read (`settings.LOST`) is said in `/api/me`'s
   `damaged`: which, and the name of its profile. A phone doesn't start with another key than its records', so neither hides

@@ -564,6 +564,7 @@ def damaged(db, pid, b):
 
 
 def _damaged_said(lines):
+    """The answer's "damaged" (routes_phone_meds.py); the Overview's too."""
     return {"said": DAMAGED[len(lines) > 1].format(n=len(lines)), "lines": lines} if lines else None
 
 
