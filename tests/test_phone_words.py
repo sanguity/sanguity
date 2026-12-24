@@ -1034,7 +1034,7 @@ class Ended(Forgetful):
                 go.wait(20)
             return f"the words of page {picture.width - 1000}"
         with reading(words):
-            until(lambda: 1004 in seen)
+            until(lambda: 1004 in seen and len(phone_words._reads.texts) == 3)   # (the reader is a page ahead of what's heard of it)
             phone_words.pause()
             go.set()
             until(idle)
