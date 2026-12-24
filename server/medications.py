@@ -566,6 +566,20 @@ def as_known(m, day):
     return {"latest": max(listed_on(s) for s, _ in spans), "taken": taken}
 
 
+def stopped_since(m, title, since, day):
+    """Whether the strength title (a fill's) gives stopped on or after since, as medication m's records have it on day: True,
+    False (or it can't be told which strength it is), or None where they say it stopped and not when: by a record with
+    none before it, dated when it was prescribed or first listed, or with an end still to come."""
+    mine = _strengths(title)
+    of = [s for s in m.get("spans") or [] if mine and not unlisted(s) and not apart(mine, _strengths(s.get("said") or s["title"]))]
+    x = _halt(of[-1]) if of and not runs(of[-1], day) else None
+    if not x:
+        return False
+    if x["to"] > listed_on(x):
+        return False if x["to"] < since else True if x["to"] <= day else None
+    return None if all(s["from"] == listed_on(s) == x["from"] for s in of) else False
+
+
 def _end(s, day, reason="", given=True):
     """Span s stopped by the person, on day (given), or on no day they gave: current until then only if it was."""
     given = given and bool(till(s))
