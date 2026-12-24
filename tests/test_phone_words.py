@@ -980,6 +980,20 @@ class Ended(Forgetful):
         self.assertEqual(self.asked, [1001, 1002, 1003, 1004, 1004, 1005, 1005, 1006, 1007, 1008, 1009, 1009])
         self.assertEqual((text(doc)["read"], text(doc)["body"].count("the words of page")), (9, 9))
 
+    def test_the_time_it_may_take_in_all(self):
+        """Fifteen minutes over all its openings: one that has had less is read on, and one that has had them is done with, its pages kept."""
+        for spent, read, capped in ((850, 9, None), (900, 7, "time")):
+            with self.subTest(spent):
+                self.pid = new_profile()
+                doc = brought(self.pid, {f"After {spent}.pdf": self.scan(9)})[f"After {spent}"]
+                self.assertFalse(self.opening(doc, {1008}, ends=False))
+                db = dbm.connect()
+                so_far = json.loads(text(doc)["body"])
+                db.execute("UPDATE document_text SET body=? WHERE doc_id=?", (crypto.enc(json.dumps({**so_far, "spent": spent})), doc))
+                db.close()
+                self.assertTrue(self.opening(doc))
+                self.assertEqual({k: text(doc)[k] for k in ("state", "pages", "read", "capped")}, {"state": "found", "pages": 9, "read": read, "capped": capped})
+
     def test_a_page_the_app_ends_with_each_time(self):
         """Given up after three times, but for the first, of which nobody knows the page; those after it are read."""
         doc = brought(self.pid, {"Nine.pdf": self.scan(9)})["Nine"]

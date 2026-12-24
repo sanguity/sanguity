@@ -57,7 +57,7 @@ PURPOSE = "Text recognition language"   # outside_contacts' purpose
 
 TYPES = ("pdf", "png", "jpg", "jpeg", "gif", "tif", "tiff", "webp", "bmp")
 MAX_PAGES = 100 if config.PHONE else 20   # pages read of one document (a phone reads its own person's alone, as many as a scan may have)
-MAX_SECONDS = 300            # time spent on one document
+MAX_SECONDS = 900 if config.PHONE else 300   # time spent on one document (a phone's: over all the times it's read on, and it gives way to all else)
 RUN_TIMEOUT = 120            # one Tesseract run (a page)
 WORDS_SECONDS = 60           # the phone app's `words` stops after these, and says what it had by then
 MAX_BYTES = 200 * config.MB  # a document bigger than this isn't read

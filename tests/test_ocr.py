@@ -323,7 +323,7 @@ class Ocr(unittest.TestCase):
     def test_h_large_pdfs_are_capped_by_pages_and_time(self):
         path = os.path.join(TMP, "long.pdf")
         with open(path, "wb") as f:
-            self.assertEqual(ocr.MAX_PAGES, 20, "a phone alone reads more")
+            self.assertEqual((ocr.MAX_PAGES, ocr.MAX_SECONDS), (20, 300), "a phone alone reads more, and for longer")
             f.write(pdf([flate_1bit()] * (ocr.MAX_PAGES + 5)))
         got = ocr.read(path, "pdf")
         self.assertEqual((got["state"], got["pages"], got["read"], got["capped"]), ("found", ocr.MAX_PAGES + 5, ocr.MAX_PAGES, "pages"))

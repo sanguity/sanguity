@@ -2683,7 +2683,7 @@ plain on purpose (`AtRest`).
   pages or ten seconds. They're gone on with only where the document's file still holds what they were read from (its SHA-256 is
   sealed with them), so no document gets another's, whatever was removed, undone or restored in between; anything else there is
   passed over, and it's read from its first page. A search looks in none of it until the whole is read. The memory's go once it's read, or it or its profile is removed, and at a restore
-  and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 300 seconds in all. How many of them
+  and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 900 seconds in all, over all the times it's read on. How many of them
   couldn't all be read is kept with its words (`document_text.why`) and said on its page and its row, as a number alone. The words are kept sealed as on a server, used to find the
   document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
   which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
