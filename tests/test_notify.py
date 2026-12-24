@@ -1059,6 +1059,7 @@ class EveryImport(unittest.TestCase):
               ("profiles.py", "import_dataset"): "its callers notify, or are exempt",
               ("profiles.py", "sync_build"): "the setup build's rebuild: never news (whats-new 1, Owner question 5)",
               ("profiles.py", "migrate_files"): "a start moving a data.json from before schema 10 into the tables",
+              ("phone_try.py", "tried"): "a trial for the review's words, undone in the same transaction: jobs.py's save notifies",
               ("sync.py", "remove_kind"): "a removal brings nothing"}
     STORES = ("import_dataset", "import_archive")
 
