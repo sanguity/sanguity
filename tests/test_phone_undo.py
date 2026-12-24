@@ -630,6 +630,77 @@ class Medications(Undo):
         self.assertIsNone(self.undo(pid, iid))
         self.assertEqual(self.hangs(pid), before)
 
+    def hide(self, pid, name):
+        """Each listing of the medication of that name hidden, as the app does it. -> the corrections' ids"""
+        with mode.database() as db:
+            ids = list(phone_undo._where([m for m in medications.of_records(db, pid) if m["name"] == name]))
+        got = [inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": i}) for i in ids]
+        self.assertEqual({r.status_code for r in got}, {201}, got[0].body)
+        return [r.json()["id"] for r in got]
+
+    def test_one_hidden_while_an_import_is_undone(self):
+        """What hangs on it is back under its own name, there once it's shown again: brought before the import or set since."""
+        for since in (False, True):
+            with self.subTest(since=since):
+                pid = new_profile()
+                n = self.mine(pid)
+                iid = self.added(pid, an_export(corrections=self.NAMED))
+                if since:
+                    self.dosed(pid, "Otheramide")
+                hidden = self.hide(pid, "Otheramide 5 mg")
+                self.assertEqual((self.medications(pid), self.told(pid, iid)), ([], (None, None)))
+                self.assertIsNone(self.undo(pid, iid))
+                for i in hidden:
+                    self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/edits/{i}").status_code, 200)
+                self.assertEqual([m["name"] for m in self.medications(pid)], ["Fictionamide 5 mg"])
+                self.assertEqual((self.hangs(pid), self.reminders(pid)), ({**self.THEN, "med_doses": ["fictionamide"] * (1 + since)}, n))
+
+    def test_set_while_an_import_had_made_two_one(self):
+        """It's said with every name, before and at Undo, and a schedule line is paused; what was set before isn't."""
+        pid, other = new_profile(), record(3, "Fictinol 5 mg", NEW, "med")
+        self.added(pid, an_export([self.WAS, other]))
+        self.scheduled(pid, next(m["key"] for m in self.medications(pid) if m["name"] == "Fictionamide 5 mg"))
+        iid = self.added(pid, an_export(corrections={"edits": [edit("rename", x["id"], x, title="Thirdol 5 mg") for x in (self.WAS, other)]}))
+        self.assertEqual(self.told(pid, iid), (None, None), "nothing set since")
+        r = inside("POST", f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}/schedule",
+                   {"times": [{"at": "23:57", "amount": 3, "unit": "tablets"}], "days": list(med_reminders.DAYS), "from": OLD, "on": True})
+        self.assertEqual(r.status_code, 201, r.body)
+        self.dosed(pid, "Thirdol")
+        self.dosed(pid, "Thirdol")
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, self.note(pid, iid)), (note, said))
+        for words in (then, said):
+            for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg” and “Fictinol 5 mg”", "3 tablets", "2 logged doses", "under “Fictinol 5 mg”"):
+                self.assertIn(x, words)
+        self.assertIn("The schedule will be paused until you resume it.", then)
+        self.assertIn("The schedule is paused until you resume it.", said)
+        self.assertEqual({(json.loads(r["body"])["med"], r["paused"]) for r in rows_of(pid, "med_reminders").values()}, {("fictionamide", 0), ("fictinol", 1)})
+        self.assertEqual(self.hangs(pid)["med_doses"], ["fictinol"] * 2)
+
+    def test_paused_as_another_import_brought_it(self):
+        """Its undo still takes the schedule line away."""
+        pid, other = new_profile(), record(3, "Fictinol 5 mg", NEW, "med")
+        self.added(pid, an_export([self.WAS, other]))
+        one = self.added(pid, an_export(corrections={"edits": [edit("rename", x["id"], x, title="Thirdol 5 mg") for x in (self.WAS, other)]}))
+        line = {"med": "thirdol", "name": "Thirdol 5 mg", "times": ["08:00"], "days": list(med_reminders.DAYS), "tz": "UTC", "from": OLD, "remind": True, "paused": False, **BY}
+        two = self.added(pid, an_export(reminders=[line]))
+        self.assertIn("paused", self.undo(pid, one))
+        self.assertEqual([r["paused"] for r in rows_of(pid, "med_reminders").values()], [1])
+        self.assertIsNone(self.undo(pid, two))
+        self.assertEqual(rows_of(pid, "med_reminders"), {})
+
+    def test_the_copy_for_the_save_sheet_goes(self):
+        """The document it's of may have gone with the import."""
+        from server import phone_documents
+        pid = new_profile()
+        iid = self.added(pid, an_export([record(9, "Office visit")]))
+        kept, was = [], phone_documents.done
+        self.addCleanup(setattr, phone_documents, "done", was)
+        phone_documents.done = lambda *a: kept.append(a) or was(*a)
+        self.undo(pid, iid)
+        self.assertEqual(kept, [(pid,)])
+
     def test_a_name_only_the_import_gives_is_said_to_go_with_it(self):
         """A medication here takes the name of a newer one the import brought: what's set on it since is that one's."""
         pid = new_profile()

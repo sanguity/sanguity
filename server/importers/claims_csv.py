@@ -23,7 +23,7 @@ import re
 
 from . import csv_labs as _csv
 from ._claims import Claims, hkey, nice_drug
-from .common import MAX_MONEY, Check, NotRead, number_text, too_much_money
+from .common import MAX_MONEY, Check, NotRead, column, number_text, too_much_money
 
 NAME = "claims-csv"
 LABEL = "Insurance claims spreadsheet (EOB CSV)"
@@ -171,7 +171,7 @@ def _missing_message(rel, header, cols):
     missing = [f for f in REQUIRED if f not in cols]
     names = ", ".join(DESCRIBE[f] for f in missing[:-1]) + (" and " if len(missing) > 1 else "") + DESCRIBE[missing[-1]]
     examples = "; ".join(f"{DESCRIBE[f]}: " + ", ".join(repr(s.title()) for s in FIELDS[f][:3]) for f in missing)
-    found = ", ".join(h.strip() for h in header if h.strip()) or "nothing"
+    found = ", ".join(column(h.strip()) for h in header if h.strip()) or "nothing"
     return (f"{rel} has no column for {names}. Name the column{'s' if len(missing) > 1 else ''} with a header "
             f"such as {examples}, or choose the columns by hand. Columns found: {found}.")
 

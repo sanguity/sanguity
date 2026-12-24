@@ -259,6 +259,11 @@ class Hidden(BaseModel):
 
 
 def _entry_reply(db, pid, reply, status=200):
+    """The reply with the records as the page loads them; in phone mode the reply alone (routes_edits.with_records)."""
+    if config.PHONE:
+        r = Response(records._dumps(reply), status_code=status, media_type="application/json")
+        records.stamp(r, db, pid)
+        return r
     body, rev = records.page_reply(db, pid, reply)
     return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
 

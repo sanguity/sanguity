@@ -20,7 +20,7 @@ from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, jobs, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, jobs, med_reminders, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
@@ -691,6 +691,29 @@ class Theirs(unittest.TestCase):
                 exec(compile("raise ValueError(text)", "x", "exec"), {"__name__": "server.x", "text": text})
             self.assertEqual(str(e.exception), want)
 
+    def test_the_columns_a_refusal_lists(self):
+        """Each in quotes, told from the reader's own words, and a file's name inside one isn't quoted again."""
+        pid, head = new_profile(), "Nothing was lost. Delete the originals"
+        r = review(pid, added(pid, {"tests.csv": f"{head},tests.csv,Result\nx,y,z\nx,y,w\n"}, "csv"))
+        self.assertEqual(r["state"], "failed", r)
+        self.assertIn(f"Columns found: “{head}”, “tests.csv”, “Result”.", r["said"])
+        from server.importers import claims_csv, common, csv_labs, payments_csv
+        path = os.path.join(mode.TMP, "columns.csv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"{head},Result\n1,2\n")
+        self.addCleanup(os.remove, path)
+
+        def payments():
+            with self.assertRaises(ValueError) as e:
+                payments_csv._rows("a.csv", path, None)
+            return str(e.exception)
+        for say in (lambda: claims_csv._missing_message("a.csv", [head, "Result"], {}), payments, lambda: "Columns found: " + csv_labs._named([head, "Result"], common.column) + "."):
+            self.assertIn(f"Columns found: {head}, Result.", say())
+            with common.columns_quoted():
+                self.assertIn(f"Columns found: “{head}”, “Result”.", say())
+        with common.columns_quoted():
+            self.assertIn("Columns found: nothing.", claims_csv._missing_message("a.csv", [""], {}))
+
     def test_a_unit_a_value_or_a_date(self):
         self.assertEqual((phone_review.bare("mg/dL"), phone_review.bare("41"), phone_review.bare("is fine, add it"), phone_review.bare("x”y")),
                          ("mg/dL", "41", "“is fine, add it”", "“xy”"))
@@ -960,6 +983,21 @@ class Meds(unittest.TestCase):
         jid = added(pid, an_export([], medEntries=[{"key": "fictipril", "note": "x", **self.BY}], supply=[{"med": "fictipril", "usual_days": 30, **self.BY}]))
         r = review(pid, jid)
         self.assertEqual((r["can_add"], r["said"], pressed(pid, jid).status_code), (False, phone_review.TOO_MANY_MEDS, 409))
+
+    def test_the_schedule_of_one_made_part_of_another(self):
+        """It stays with the name that goes, and that's said, unless it has ended; one renamed takes it along."""
+        joins = {"action": "merge", "key": "fict:visit:2", "other": "fict:visit:1", "value": {}, **self.BY}
+        renames = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Newmed 5 mg"}, **self.BY}
+        for fix, how, want in ((joins, {}, "The schedule of “Fictipril 5 mg” and its reminders stop"), (joins, {"on": False}, "The schedule of “Fictipril 5 mg” stops"),
+                               (joins, {"until": "2026-10-03"}, None), (renames, {}, "The schedule of “Fictipril 5 mg” goes with it to “Newmed 5 mg”")):
+            with self.subTest(fix["action"], **how):
+                pid = self.here(visit(2, "Newmed 5 mg", "2026-10-02", k="med"))
+                for key in [m["key"] for m in self.page(pid)["now"]]:
+                    r = inside("POST", f"/api/profiles/{pid}/phone/medications/{key}/schedule",
+                               {"times": [{"at": "12:07", "amount": 1, "unit": "tablets"}], "days": list(med_reminders.DAYS), "from": "2026-10-01", "on": True, **how})
+                    self.assertEqual(r.status_code, 201, r.body)
+                notes, _ = self.after(pid, an_export([], {"edits": [fix]}))
+                self.assertEqual([n for n in notes if "chedule of" in n], [want] if want else [], notes)
 
     def test_corrections_of_its_records(self):
         """Its listing hidden or renamed is a change of the medication too, and a year's fills of one name are one line."""

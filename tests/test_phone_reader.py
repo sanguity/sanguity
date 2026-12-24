@@ -423,6 +423,7 @@ class Same(Reading):
                     if there == ["bad.zip can't be unpacked (File is not a zip file)."]:   # the one a phone says otherwise: the name in quotes, none of Python's words
                         there = ["“bad.zip” can't be unpacked."]
                     there = [{**x, "message": x["message"].replace("This export.xml declares", "This “export.xml” declares")} if isinstance(x, dict) and x.get("message") else x for x in there]   # (a reader's own reason: the same)
+                    there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
                     self.assertEqual(as_seen(life(u)), as_seen(there))
         return server
 

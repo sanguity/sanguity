@@ -56,7 +56,7 @@ from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
 from . import _payments as pay
 from ._payments import GROUPS, KNOWN, group_of   # noqa: F401 (GROUPS, KNOWN: as they were here)
-from .common import MAX_MONEY, Check, NotRead, too_much_money
+from .common import MAX_MONEY, Check, NotRead, column, too_much_money
 
 NAME = "payments-csv"
 LABEL = "Payments spreadsheet (CSV)"
@@ -169,7 +169,7 @@ def _rows(rel, path, mapping):
     missing = [f for f in REQUIRED if f not in cols]
     if missing:
         names = ", ".join(DESCRIBE[f] for f in missing[:-1]) + (" and " if len(missing) > 1 else "") + DESCRIBE[missing[-1]]
-        found = ", ".join(c.strip() for c in header if c.strip()) or "nothing"
+        found = ", ".join(column(c.strip()) for c in header if c.strip()) or "nothing"
         raise ValueError(f"{rel} has no column for {names}. Name the columns Date, Paid to and Amount (Paid with and "
                          f"Memo if it has them), or choose the columns by hand. Columns found: {found}.")
     out = []
