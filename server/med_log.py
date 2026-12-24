@@ -27,7 +27,7 @@ import json, re
 from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta
 
-from . import crypto
+from . import config, crypto
 
 STATUSES = ("taken", "late", "skipped")
 LABEL = {"taken": "Taken", "late": "Taken late", "skipped": "Skipped"}
@@ -86,6 +86,12 @@ def check(db, pid, med, t, status, note=None, slot=None, today=None, keep_med=No
         raise DoseError(str(x)) from None
     return {"med": med, "name": str(meds.get(med) or med)[:300], "t": t, "status": status, "note": note, "slot": slot or None, **a,
             **({"asneeded": True} if asneeded and not slot else {})}
+
+
+def ahead(t, now):
+    """Whether a dose's time t is later than now, both the person's wall clock (YYYY-MM-DDTHH:MM). check() refuses one after
+    today; the phone app one that hasn't come (phone_meds.NOT_YET), so this is what an export's are held to there."""
+    return t > now
 
 
 def add(db, pid, who, dose):
@@ -154,18 +160,24 @@ def remove(db, pid, did):
     return was
 
 
+def filed(r):
+    """(phone mode) {"filed": True} for a dose or a schedule line a file brought (export.restore gives it no account): who the
+    file says made it is the file's word."""
+    return {"filed": True} if config.PHONE and r["created_by"] is None else {}
+
+
 def listing(db, pid, ids=None):
     """The profile's doses, oldest first: {id, med, name, t, status, note, slot, amount, unit, by, at, changed, changed_by}. ids: only
     those doses (a change's reply carries the dose it changed, #271)."""
     out = []
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
-    for r in db.execute(f"""SELECT id, body, created_name, created, changed_name, changed FROM med_doses
+    for r in db.execute(f"""SELECT id, body, created_by, created_name, created, changed_name, changed FROM med_doses
                            WHERE profile_id=?{only} ORDER BY id""", (pid, *(ids or ()))):
         d = json.loads(crypto.dec(r["body"]))
         out.append({"id": r["id"], "med": d.get("med"), "name": d.get("name") or "", "t": d.get("t"), "status": d.get("status"),
                     "note": d.get("note") or "", "slot": d.get("slot"), "amount": d.get("amount"), "unit": d.get("unit") or "",
                     "asneeded": bool(d.get("asneeded")), "by": r["created_name"], "at": r["created"],
-                    "changed": r["changed"], "changed_by": r["changed_name"]})
+                    "changed": r["changed"], "changed_by": r["changed_name"], **filed(r)})
     out.sort(key=lambda d: (str(d["t"] or ""), d["id"]))
     return out
 

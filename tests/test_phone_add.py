@@ -621,7 +621,7 @@ class Stopped(unittest.TestCase):
                                  [("failed", "MyChart.zip", jobs.INTERRUPTED)] if job_left else [])
 
     def test_a_stop_while_saving(self):
-        tmp, plain = self.ended_at("    records.store = ended")
+        tmp, plain = self.ended_at("    from server import labmap\n    labmap.remember = ended")   # (called by the save alone, its records written)
         now = app(tmp, NEXT)
         self.assertEqual([(j["state"], j["title"]) for j in now["jobs"]], [("preview", "MyChart.zip")])
         self.assertEqual((os.listdir(plain), now["records"], self.on_disk(tmp)[0]), ([], 0, ["ready"]))

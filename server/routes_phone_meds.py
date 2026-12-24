@@ -7,7 +7,9 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
              "now_next", "ended": [{key, name, under}], "ended_next"}; ?now=<now_next>, ?ended=<ended_next>: the ones that follow
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
-             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}}; ?after=<log's next>, ?listings=, ?changes= and
+             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}}; a line of the schedule and a logged dose have
+             "from_said": "From a file" or "From a file, by “…”" where an import brought it, else null, or for a dose what else is
+             said of where it's from; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
   POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?}: 201 with "day", "today", "any_time" and
              "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day, the
@@ -27,7 +29,7 @@ answers 200, as POST /api/profiles does.
 
 Its schedule (phone_schedule.py), under /api/profiles/{pid}/phone/medications/{key}/schedule:
 
-  GET            {"lines": [{"id", "said", "state", "state_said", "can", "times": [{"at", "amount", "unit"}], "days", "from",
+  GET            {"lines": [{"id", "said", "state", "state_said", "from_said", "can", "times": [{"at", "amount", "unit"}], "days", "from",
                  "until", "asneeded", "usual": {"amount", "unit"} | null, "on", "paused", "was"}], "new": the form's fields as a
                  new line starts, or null where none can be set, "units", "days": [{"id", "said"}]}. can: which of "edit",
                  "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount

@@ -69,7 +69,7 @@ class _Schedule:
             can = []
             if not ended:
                 out.update(state="unlisted", state_said=GONE)
-        return {"id": r["id"], "said": out["said"], "state": out["state"], "state_said": out["state_said"], "can": [*can, "remove"],
+        return {"id": r["id"], "said": out["said"], "state": out["state"], "state_said": out["state_said"], "from_said": out["from_said"], "can": [*can, "remove"],
                 "times": [{"at": at, **_amount(a)} for at, a in zip(r["times"], r["amounts"])], "days": r["days"], "from": r["from"],
                 "until": r["until"], "asneeded": r["asneeded"], "usual": _amount(r["dose"]) if r["dose"] else None, "on": r["on"], "paused": r["paused"],
                 "was": r["rev"]}

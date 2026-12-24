@@ -610,6 +610,122 @@ class Corrections(unittest.TestCase):
         self.assertEqual(said(r)[0], "Moves to 15 Mar 2025: “Ferritin” 41 ng/mL, 14 Mar 2025 (already here)")
 
 
+class Meds(unittest.TestCase):
+    """What a file changes about a medication already here is said first, each of it."""
+    BY = {"by": "phone", "at": 1760000000}
+
+    def here(self, *more, **kept):
+        """A profile with a medication taken now, and 25 visits."""
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med"), *more, *(visit(i, f"Checkup {i}") for i in range(100, 125))], **kept))
+        return pid
+
+    def after(self, pid, files):
+        """(the notes of the file's review that are open, the names of what's taken once it's added)."""
+        jid = added(pid, files)
+        r = review(pid, jid)
+        out = add(pid, jid)
+        self.assertEqual(out["state"], "saved", out)
+        return [n["said"] for n in r["notes"] if n["open"]], [m["name"] for m in self.page(pid)["now"]]
+
+    def page(self, pid):
+        return inside("GET", f"/api/profiles/{pid}/phone/medications").json()
+
+    def renames(self):
+        return {"edits": [{"action": "rename", "key": f"fict:visit:{i}", "value": {"title": f"Check-up {i}"}, **self.BY} for i in range(100, 125)]}
+
+    def test_one_hidden_or_stopped_behind_many_changes(self):
+        for body, want, now in (({"hidden": True}, "Hides the medication: “Fictipril 5 mg” (already here)", []),
+                                ({"stop": "2026-12-01"}, "Changes a medication (its stop “2026-12-01”): “Fictipril 5 mg” (already here)", []),
+                                ({"name": "Other"}, "Changes a medication (its name “Other”): “Fictipril 5 mg” (already here)", ["Other"])):
+            with self.subTest(want):
+                notes, names = self.after(self.here(), an_export([visit(900, "Flu shot")], self.renames(), medEntries=[{"key": "fictipril", **body, **self.BY}]))
+                self.assertEqual((notes[0], names), (want, now))
+                self.assertEqual(notes[21], "And 5 more changes, 5 to records already here")   # (those are counted, as before)
+
+    def test_more_of_them_than_are_shown_of_other_changes(self):
+        names = [f"Quix{chr(97 + i // 26)}{chr(97 + i % 26)}ol 5 mg" for i in range(60)]
+        pid = self.here(*(visit(1000 + i, n, "2026-10-02", k="med") for i, n in enumerate(names)))
+        notes, now = self.after(pid, an_export([], self.renames(), medEntries=[{"key": n.split()[0].lower(), "hidden": True, **self.BY} for n in names]))
+        self.assertEqual((notes[:60], now), ([f"Hides the medication: “{n}” (already here)" for n in names], ["Fictipril 5 mg"]))
+
+    def test_more_than_can_be_shown(self):
+        was, phone_review.MEDS = phone_review.MEDS, 1
+        self.addCleanup(setattr, phone_review, "MEDS", was)
+        pid = self.here()
+        jid = added(pid, an_export([], medEntries=[{"key": "fictipril", "note": "x", **self.BY}], supply=[{"med": "fictipril", "usual_days": 30, **self.BY}]))
+        r = review(pid, jid)
+        self.assertEqual((r["can_add"], r["said"], pressed(pid, jid).status_code), (False, phone_review.TOO_MANY_MEDS, 409))
+
+    def test_corrections_of_its_records(self):
+        """Its listing hidden or renamed is a change of the medication too, and a year's fills of one name are one line."""
+        fills = [visit(200 + i, "Fictipril 5 mg", f"2026-0{i}-03", k="rx") for i in range(1, 9)]
+        hide = lambda *ids: {"edits": [{"action": "hide", "key": f"fict:visit:{i}", "value": {}, **self.BY} for i in ids]}   # noqa: E731
+        notes, now = self.after(self.here(*fills), an_export([], {"edits": self.renames()["edits"] + hide(1, *range(201, 209))["edits"]}))
+        self.assertEqual((notes[:2], now), (["Hides: “Fictipril 5 mg”, 1 Oct 2026 (already here), and 8 more like it", "“Fictipril 5 mg” won't be listed in your medications any more"], []))
+        rename = {"edits": [*self.renames()["edits"], {"action": "rename", "key": "fict:visit:1", "value": {"title": "Fictipril 50 mg"}, **self.BY}]}
+        notes, now = self.after(self.here(), an_export([], rename))
+        self.assertEqual((notes[:2], now), (["Renames to “Fictipril 50 mg”: “Fictipril 5 mg”, 1 Oct 2026 (already here)",
+                                             "“Fictipril 5 mg” will be called “Fictipril 50 mg”"], ["Fictipril 50 mg"]))
+
+    def test_what_a_files_own_records_make_of_it(self):
+        """A later listing that says it was stopped, without any correction: said all the same, of any file."""
+        pid = self.here()
+        data = {**json.loads(an_export([visit(2, "Fictipril 5 mg", "2026-11-01", k="med")])["data.json"]), "details": {"2": {"type": "med", "status": "Stopped"}}}
+        notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+        self.assertEqual((notes[0], now), ("“Fictipril 5 mg” won't be among the medications you take now", []))
+
+    def test_doses_and_schedule_lines(self):
+        dose = lambda t, **more: {"med": "fictipril", "name": "Anything", "t": t, "status": "taken", **self.BY, "at": 1760000000 + int(t[8:10]) * 100 + int(t[11:13]), **more}   # noqa: E731
+        every = {"med": "fictipril", "days": list("mo tu we th fr sa su".split()), "from": "2026-11-01"}
+        lines = [{**every, "times": ["12:00"], "amounts": [{"amount": 9, "unit": "tablets"}], "on": True, **self.BY},
+                 {**every, "times": ["08:00"], "amounts": [{"amount": 1, "unit": "x at 8:00 PM"}], "on": False, "paused": False, "until": "2026-12-31", "by": "rosalind", "at": 1},
+                 {**every, "times": [], "asneeded": True, "dose": {"amount": 2, "unit": "puffs"}, "paused": True, "by": "rosalind", "at": 2}]
+        pid = self.here()
+        days = [dose(f"2026-12-{d:02}T08:00", amount=2, unit="tablets") for d in range(1, 10)] + [dose("2026-12-24T09:30", amount=2, unit="tablets"), dose("2026-12-24T12:01")]
+        notes, _ = self.after(pid, an_export([visit(900, "Flu shot")], self.renames(), doses=days, reminders=lines))
+        self.assertEqual(notes[:4], ["Adds to your “Fictipril 5 mg”: 9 tablets at 12:00 PM every day, from 1 Nov 2026 (reminders on)",
+                                     "Adds to your “Fictipril 5 mg”: 1 “x at 8:00 PM” at 8:00 AM every day, from 1 Nov 2026 until 31 Dec 2026 (reminders off)",
+                                     "Adds to your “Fictipril 5 mg”: as needed, usually 2 puffs, from 1 Nov 2026 (paused)",
+                                     "Adds to your “Fictipril 5 mg”: 10 logged doses (2 tablets), 1 Dec 2026 to 24 Dec 2026, 1 of them today at 9:30 AM"])
+        self.assertIn("1 logged dose of this export can't be kept: it is dated later than now.", notes)
+        self.assertNotIn("also adds", " ".join(notes))
+        notes, _ = self.after(self.here(), an_export([], doses=[dose("2026-12-23T21:05"), {**dose("2026-12-23T21:05"), "med": "elsewhere"}]))
+        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, 23 Dec 2026 at 9:05 PM", "This export also adds 1 logged dose."])
+
+    def test_doses_later_than_now(self):
+        """Left out, at the save as at the review: none can be logged here before it's taken. Now is the person's."""
+        pid, k = self.here(), {"med": "fictipril", "status": "taken", "slot": "23:58"}
+        doses = [{**k, "t": t, "by": "phone", "at": 1760000000 + n} for n, t in enumerate(("2026-12-24T12:00", "2026-12-24T12:01", "2026-12-24T23:58", "2027-06-01T23:58"))]
+        jid = added(pid, an_export([visit(900, "Flu shot")], doses=doses))
+        self.assertIn("3 logged doses of this export can't be kept: they are dated later than now.", said(review(pid, jid)))
+        clock.start("2026-12-25T18:00:00+00:00")   # (saved a day later: still as its review said)
+        self.addCleanup(clock.start, NOW)
+        r = add(pid, jid)
+        self.assertIn("3 logged doses of this export were left out: dated later than now.", said(r))
+        self.assertEqual([sealed(x["body"])["t"] for x in rows_of(pid)["med_doses"].values()], ["2026-12-24T12:00"])
+        pid = self.here()
+        r = review(pid, added(pid, an_export([], doses=[{**k, "t": "2027-06-01T23:58", **self.BY}])))
+        self.assertEqual((r["state"], r["can_add"], said(r)), ("nothing", False, ["1 logged dose of this export can't be kept: it is dated later than now."]))
+
+    def test_what_came_in_a_file_isnt_the_persons_own(self):
+        """A dose and a schedule line of a file say so, whoever the file names; the person's own don't."""
+        pid = self.here()
+        line_ = {"med": "fictipril", "times": ["08:00"], "days": ["mo"], "from": "2026-11-01"}
+        add(pid, added(pid, an_export([], doses=[{"med": "fictipril", "t": "2026-12-01T08:00", "status": "taken", **self.BY},
+                                                 {"med": "fictipril", "t": "2026-12-02T08:00", "status": "taken", "slot": "08:00", "by": "Dr. “Quix”", "at": 5}],
+                                       reminders=[{**line_, **self.BY}])))
+        key = self.page(pid)["now"][0]["key"]
+        at = f"/api/profiles/{pid}/phone/medications/{key}"
+        self.assertEqual(inside("POST", at + "/schedule", {"times": [{"at": "09:00", "amount": 1, "unit": "tablets"}], "days": ["mo"], "from": "2026-11-01", "on": True}).status_code, 201)
+        dose = inside("GET", at).json()["log"]["dose"]
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": dose["id"], "state": "taken", "seen": dose["seen"]}).status_code, 201)
+        page = inside("GET", at).json()
+        self.assertEqual([x["from_said"] for x in page["log"]["rows"]], [None, "From a file, by “Dr. Quix” · scheduled at 8:00\u00a0AM", "From a file"])
+        self.assertEqual([x["from_said"] for x in page["schedule"]], ["From a file", None])
+        self.assertEqual([x["from_said"] for x in inside("GET", at + "/schedule").json()["lines"]], ["From a file", None])
+
+
 GROUP = {"visit": "Visits", "stay": "Visits", "contact": "Calls and chart activity", "procedure": "Procedures", "imaging": "Imaging and other reports",
          "study": "Imaging and other reports", "message": "Messages", "appt_msg": "Messages", "auto_msg": "Messages", "letter": "Letters and notes",
          "document": "Letters and notes", "med": "Medications", "rx": "Pharmacy fills", "immunization": "Vaccines"}
@@ -717,6 +833,9 @@ class Promise(unittest.TestCase):
                 later[t] += len(rows)
             elif rows and t not in ELSEWHERE:
                 self.assertIn(t, CHANGES, "a table the review knows nothing of")
+        each = sum(n["said"].startswith("Adds to your ") and "logged dose" not in n["said"] for n in r["notes"])   # a schedule line of a medication here: named, not counted
+        self.assertLessEqual(each, later["med_reminders"])
+        later["med_reminders"] -= each
         for k, n in later.items():
             if n:
                 self.assertRegex(text, rf"(?<![\d,]){n:,} {LATER[k][n != 1]}\b")

@@ -769,7 +769,7 @@ def brings(data):
     return {k: n for k, n in out.items() if n}
 
 
-def restore(db, pid, data, photo, written, own=None, owner=None):
+def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone
     like any made here), the journal with its photos, the medication log and reminders. Call inside the transaction
@@ -787,11 +787,15 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
 
     (visit-prep 8) Visit prep, after the follow-ups and records requests (its references found through them):
     data.json's "prep", shared; own (an uploaded export's prep/only-me.json, read by jobs._prep_own) only for owner,
-    the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none."""
+    the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none.
+
+    until (phone mode): the person's wall-clock time, YYYY-MM-DDTHH:MM: a dose later than that is left out, as none can be
+    logged there before it's taken (med_log.ahead), and counted ("dosesAhead")."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
+                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing",
+                       *(("dosesAhead",) if until else ())), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -924,6 +928,9 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             by, at, changed, changed_by = _who(x)
             if _here(kept, at, by):
                 n["here"] += 1
+                continue
+            if table == "med_doses" and until and med_log.ahead(body["t"], until):
+                n["dosesAhead"] += 1
                 continue
             if table == "med_reminders":   # one turned off in an export from before #1094 (no "paused") is paused
                 old = "paused" not in x and x.get("on") is False
@@ -1083,13 +1090,21 @@ class _Undone(Exception):
 
 
 @contextlib.contextmanager
-def tried(db, pid, data, photo, own=None, owner=None):
+def undone(db):
+    """A transaction whose writes are there for what's inside to read, and undone after it, whatever happens."""
+    with contextlib.suppress(_Undone), dbm.transaction(db):
+        yield
+        raise _Undone
+
+
+@contextlib.contextmanager
+def tried(db, pid, data, photo, own=None, owner=None, until=None):
     """(phone mode) What restore() would write now, there for what's inside to read and undone after it, whatever happens,
     so a review says what an export changes by its rows and never by a second reading of its rules. Yields restore()'s
-    counts. photo(file) gives None for each, so no picture is written. No one else can write meanwhile: only fetch inside."""
-    with contextlib.suppress(_Undone), dbm.transaction(db):
-        yield restore(db, pid, data, photo, [], own=own, owner=owner)
-        raise _Undone
+    counts. photo(file) gives None for each, so no picture is written. No one else can write meanwhile: only fetch inside, and try
+    what the save itself would write next (phone_try.py)."""
+    with undone(db):
+        yield restore(db, pid, data, photo, [], own=own, owner=owner, until=until)
 
 
 def _enc(obj):

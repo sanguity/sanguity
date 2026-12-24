@@ -777,11 +777,17 @@ def _save(db, j, stamp=None):
     raw, data = data, labmap.apply(data, {**labmap.choices(held.get("labs"), sent), **picks["rename"]})   # series names as matched
     from . import cycle_tracking, phone_undo
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
+    person = until = None
+    if config.PHONE:
+        from . import phone, phone_review, phone_try, settings
+        person = (phone_review._owner(db, pid) or {"id": phone.person_id(db)})["id"]
+        until = ((json.loads(crypto.dec(j["summary"])) if j["summary"] else {}).get("phone") or {}).get("until") or f"{settings.local_now(db, person):%Y-%m-%dT%H:%M}"   # what its review said
     if config.PHONE and own_rels and crypto.mended([own, own_unread]) != held.get("own"):   # only what the review said
         own, own_unread = None, True
     with _photos(db, pid, upload_id, names, data) as taken, export.photo_files(pid) as written, dbm.transaction(db):
         if stamp is not None and _stamp(db, pid) != stamp:
             raise _Moved
+        since = phone_try.last_event(db) if config.PHONE else None
         marks = phone_undo.before(db, pid) if config.PHONE else None
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
@@ -804,7 +810,6 @@ def _save(db, j, stamp=None):
         summary = {**summarise(new), **_titled(j)}
         summary["counts"]["documents"] = 0
         if config.PHONE:
-            from . import phone_review
             summary["phone"] = phone_review.beyond(new)
         for k in ("unread", "unread_how", "unread_files", "unchecked"):   # (#1671) for Import history and the saved card
             if held.get(k):
@@ -842,7 +847,7 @@ def _save(db, j, stamp=None):
             # write lock (_prep_owner: still a member)
             owner = _prep_owner(db, pid, upload_id) if own_rels else None
             preps = phone_review.last_prep(db) if config.PHONE else None
-            back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner) \
+            back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner, until=until) \
                 if export.brings(data) or (owner and own) else None
             if config.PHONE and back:
                 back["prepBare"] = phone_review.bare_preps(db, pid, preps)
@@ -862,7 +867,7 @@ def _save(db, j, stamp=None):
             # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
             # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
             # (phone mode) whatever it wrote besides records needs an import too: its Undo takes it back, or says it stays
-            wrote = config.PHONE and (any(k != "prepLeft" for k in restored) or bool((summary.get("prepOwn") or {}).get("n")))
+            wrote = config.PHONE and (any(k not in ("prepLeft", "dosesAhead") for k in restored) or bool((summary.get("prepOwn") or {}).get("n")))
             if not (preview.adds_anything(new) or watch or restored or amended or wrote) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
                                        _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
@@ -904,8 +909,8 @@ def _save(db, j, stamp=None):
                     summary["counts"]["changed"] = preview.change(db, pid, iid, data, dups, stored)
                 if preview.updates(dups):
                     summary["counts"]["updated"] = preview.update(db, pid, iid, data, dups)
-            if watch:   # last, so a failure before it leaves no file behind
-                kept = watch_store.save_import(db, pid, watch, import_id=iid)   # all of it, as it came: undone with its import
+            def keep_watch():   # all of it, as it came: undone with its import
+                kept = watch_store.save_import(db, pid, watch, import_id=iid)
                 summary["counts"].update(watch_days=fresh["watch_days"], workouts=fresh["workouts"],   # what's new of it (#497)
                                          **{k: fresh[k] for k in ("ecgs", "rhythm", "bp_readings", "temp_readings", "glucose_readings",
                                                                   "cgm_days", "heights") if fresh.get(k)})   # ECGs (#182), #223
@@ -913,6 +918,8 @@ def _save(db, j, stamp=None):
                 # kept (#539: not once tracking is turned off)
                 if fresh.get("cycle") and kept.get("cycle"):
                     summary["cycle"] = fresh["cycle"]
+            if watch and not config.PHONE:   # last, so a failure before it leaves no file behind
+                keep_watch()
             for x in same if iid else ():
                 crossmatch.decide(db, pid, who["id"] if who else None,
                                   *crossmatch.keys_for(x["other_key"], x["other"].get("imp"), x["key"], iid), True,
@@ -946,6 +953,13 @@ def _save(db, j, stamp=None):
                                 maps.append(mid)
                                 continue
                     csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
+            if config.PHONE:   # the records as they'd be from now on, built once before any of it is kept
+                try:
+                    phone_try.saved(db, pid, person, since)
+                except phone_try.Unshown:
+                    raise Failed(phone_try.CANT) from None
+                if watch:
+                    keep_watch()
             if marks is not None and iid is not None:   # once the last of them is written
                 phone_undo.keep(db, pid, iid, marks, {"labmaps": labmap.applied(held.get("labs"), sent), "csv_maps": maps,
                                                      "unit_choices": (held.get("units") or {}).get("ids") or ()})
@@ -2181,6 +2195,8 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
     for, and its records pass importers.check here, are of kinds that importer brings (importers.beyond) and have
     details of the shape the app reads. Its words are kept as sandbox.told has them.
     Cycle records nobody asked for are taken out. What the columns, a scan and a remembered map say is checked by _read, as a server's is."""
+    from . import phone_try
+
     def words(v, most=None):
         return isinstance(v, list) and all(isinstance(x, str) for x in v) and (most is None or len(v) <= most)
 
@@ -2214,6 +2230,10 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
     if problems:
         out["problems"] = problems[:5]
         return
+    try:
+        phone_try.tidy(out["data"])
+    except phone_try.Unshown:
+        raise Failed(phone_try.CANT) from None
     if not out["cycle"] and isinstance(out["data"].get("watch"), dict):
         out["data"]["watch"].pop("cycle", None)
     chooses, signs = getattr(mod, "CHOOSES", None), out.get("signs")
