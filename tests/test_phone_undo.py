@@ -24,7 +24,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import test_phone_add as adding   # noqa: E402  (first: it points the app at a data folder of its own, in phone mode)
 from test_phone_add import CSV, PDF, TMP, inside, job, mode, new_profile, sealed_files, undone, zipped   # noqa: E402,F401
 
-from server import atrest, crossmatch, crypto, db as dbm, edits, export, family, history, journal_photos, med_reminders, medications   # noqa: E402
+from server import atrest, crossmatch, crypto, db as dbm, doccat, edits, export, family, history, journal_photos, med_reminders, medications   # noqa: E402
 from server import phone_undo, records, settings, visitprep   # noqa: E402
 
 atexit.register(shutil.rmtree, TMP, True)
@@ -435,6 +435,39 @@ class Medications(Undo):
         self.assertEqual([m["key"] for m in self.medications(pid)], [old])
         self.assertEqual([json.loads(r["body"])["med"] for r in rows_of(pid, "med_reminders").values()], ["fictionamide"])
         self.assertEqual(self.reminders(pid), n)
+
+    def test_an_entry_of_ones_own_a_file_brought(self):
+        """It stays while it's as the file has it; changed, it's the person's to remove, and the undo has nothing left to say of it or its schedule."""
+        pid, by = new_profile(), {"at": 1770000000, "by": "rosalind"}
+        key = "own:0123456789abcdef"
+        iid = self.added(pid, an_export([record(1, "Infusion")], medEntries=[{"key": key, "own": True, "name": "Fictinol", "start": OLD, **by}],
+                                        reminders=[{"med": key, "name": "Fictinol", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", **by}]))
+        page = f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}"
+        own = inside("GET", page).json()["own"]
+        self.assertEqual(own["remove"], {"asks": None, "refused": "It came from a file, so it can't be removed here. To end it, choose Change and give the day it stopped."})
+        at = f"/api/profiles/{pid}/medications/own/{own['id']}"
+        self.assertEqual((inside("DELETE", at).status_code, len(rows_of(pid, "med_entries")), len(rows_of(pid, "med_reminders"))), (409, 1, 1))
+        self.assertEqual(inside("PUT", at, {**own["fields"], "note": "Mine", "was": own["was"]}).status_code, 200)
+        self.assertIsNotNone(inside("GET", page).json()["own"]["remove"]["asks"])
+        self.assertEqual(inside("DELETE", at).status_code, 200)
+        self.assertEqual((rows_of(pid, "med_entries"), rows_of(pid, "med_reminders"), self.reminders(pid)), ({}, {}, 0))
+        self.assertIsNone(self.undo(pid, iid))
+        self.assertEqual((self.medications(pid), self.hangs(pid)), ([], {}))
+
+    def test_a_document_linked_to_ones_own(self):
+        """Removing the medication asks with it named, and takes the link alone; the import it's of is undone as ever."""
+        pid = new_profile()
+        iid = self.full(pid, 1)
+        eid, page = inside("POST", f"/api/profiles/{pid}/medications/own", {"name": "Fictizole", "start": OLD}).json().values()
+        links, docs = len(rows_of(pid, "doc_links")), len(rows_of(pid, "doc_catalog"))
+        with mode.database() as db, dbm.transaction(db):
+            doccat.link(db, pid, "f:11", {"type": "med", "id": eid}, db.execute("SELECT id FROM users").fetchone()[0], False)
+            records._bump(db, pid)
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/medications/{page}").json()["own"]["remove"],
+                         {"asks": "It goes from your medications. The document linked to it stays.", "refused": None})
+        self.assertEqual(inside("DELETE", f"/api/profiles/{pid}/medications/own/{eid}").status_code, 200)
+        self.assertEqual((len(rows_of(pid, "doc_links")), len(rows_of(pid, "doc_catalog"))), (links, docs))
+        self.assertIsNone(self.undo(pid, iid))
 
     def test_what_is_left_without_its_medication_is_said_by_name(self):
         """A schedule or a dose the person set on a medication only the import had; not one there was none of before it."""

@@ -775,9 +775,9 @@ def typed(db, pid, who, sent, ip=None):
 
 # ---------------------------------------------------------------- a medication of their own
 
-def own_medication(db, uid, sent):
+def own_medication(db, uid, sent, held=None):
     """What's sent of a medication of their own, as a server's own route takes it: its texts as every one typed here is, and a
-    start that can't be one refused (Refused), but not as one taken away is put back ("key")."""
+    start that can't be one refused (Refused), but not as one taken away is put back ("key"), or the one it has (held)."""
     if not isinstance(sent, dict):
         raise Refused(400, UNREAD)
     out = {k: _text(sent, k) if k in medications.FIELDS else v for k, v in sent.items() if k not in medications.FIELDS or v is not None}
@@ -787,8 +787,10 @@ def own_medication(db, uid, sent):
         start = datetime.date.fromisoformat(out.get("start") or "")
     except ValueError:   # (medications.check says it)
         return out
-    if out.get("key") is None and start.year < 1900:
+    if out.get("key") is not None or out["start"] == held:
+        return out
+    if start.year < 1900:
         raise Refused(400, START_OLD)
-    if out.get("key") is None and (start - settings.local_now(db, uid).date()).days > 366:
+    if (start - settings.local_now(db, uid).date()).days > 366:
         raise Refused(400, START_FAR)
     return out

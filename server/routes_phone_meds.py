@@ -8,7 +8,8 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
              the ones that follow
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
-             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}}; a line of the schedule and a logged dose have
+             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}, "own": null, or for one of their own {"id", "fields",
+             "was", "remove": {"asks", "refused"}} (phone_own.py)}; a line of the schedule and a logged dose have
              "from_said": "From a file" or "From a file, by “…”" where an import brought it, else null, or for a dose what else is
              said of where it's from; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
@@ -53,7 +54,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import phone_meds, phone_schedule
+from . import phone_meds, phone_own, phone_schedule
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -73,7 +74,7 @@ def medication(pid: int, key: str, after: str = "", listings: From = 0, changes:
     out = phone_meds.one(db, pid, s["id"], key, after, listings, changes, fills)
     if out is None:
         raise HTTPException(404, phone_meds.NO_MED)
-    return out
+    return {**out, "own": phone_own.page(db, pid, s["id"], key)}
 
 
 class DoseIn(BaseModel):
