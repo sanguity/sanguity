@@ -17020,6 +17020,34 @@ def dose_rows_check(check, browser, base, cookies):
         page.click("#dbody form.jform:has([id^=dose-amt-]) button[type=submit]")
         page.wait_for_function("k => DATA.doses.some(d => d.med === k && d.asneeded && d.amount === 4 && d.unit === 'mg')", arg=o, timeout=10000)
         check("…Log dose: logged as needed with 4 mg, the form gone", not js("document.querySelector('#dbody form.jform:has([id^=dose-amt-])')"))
+        # a medication whose schedule gives nothing today (another day of the week's; one that starts tomorrow) is never
+        # "Any time" with Mark taken, on the Medications tab or the Overview: "Not today", nothing to press but its name;
+        # one with no schedule still is "Any time"; and the list says from when and until when a line counts
+        js("closeDrawer({force: true})")
+        day, morrow, other = js("""(() => { const t = zToday(), k = d => MR_DAYS[(new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7][0],
+            n = new Date(Date.parse(t + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10); return [t, n, k(n)]; })()""")
+        for name, lines in (("Rowcheck weekly", [{"times": ["08:00"], "days": [other], "start": "2026-01-01"}]),
+                            ("Rowcheck ahead", [{"times": ["08:00"], "days": every, "start": morrow}]),
+                            ("Rowcheck changed", [{"times": ["08:00"], "days": every, "start": "2026-01-01", "until": day},
+                                                  {"times": ["09:30"], "days": every, "start": morrow}]),
+                            ("Rowcheck unscheduled", [])):
+            own = js(send, ["own", "POST", {"name": name, "start": "2026-01-01", "dose": "1 tablet"}])
+            made["own"].append(own["id"]); keys.append(own["key"])
+            for line in lines:
+                made["rem"].append(js(send, ["reminders", "POST", {"med": own["key"], "on": False, "tz": tz, **line}])["id"])
+        page.reload()
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
+        js("switchTab('medications')")
+        rows = js("""() => Object.fromEntries(['medToday', 'all'].map(id => [id, Object.fromEntries(
+            [...(id === 'medToday' ? document.getElementById(id) : todayDoses({id, few: 99})).querySelectorAll('.dose-today')]
+              .filter(r => /^Rowcheck (weekly|ahead|unscheduled)$/.test(r.querySelector('.dose-med').textContent))
+              .map(r => [r.querySelector('.dose-med').textContent, [r.querySelector('.dose-slot').textContent, r.querySelectorAll('button:not(.dose-med)').length > 0]]))]))""")
+        want = {"Rowcheck weekly": ["Not today", False], "Rowcheck ahead": ["Not today", False], "Rowcheck unscheduled": ["Any time", True]}
+        check("…a medication whose schedule gives no dose today says Not today, with no Mark taken, on Medications and the Overview; one with no schedule, Any time",
+              rows == {"medToday": want, "all": want}, rows)
+        said = js("""([a, b]) => ({got: medReminds(MEDS.find(m => m.name === 'Rowcheck changed')),
+            want: `${mrTime('08:00')} every day until ${fmtD(dayTs(a))}; ${mrTime('09:30')} every day from ${fmtD(dayTs(b))} · no reminders`})""", [day, morrow])
+        check("…a schedule changed from tomorrow: the list says until when the old times count and from when the new ones do", said["got"] == said["want"], said)
     finally:
         def tidy(what, f, *a):   # each step its own: one that fails is said and the rest still run
             try:
