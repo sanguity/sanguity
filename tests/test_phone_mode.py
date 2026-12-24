@@ -198,7 +198,7 @@ class Routes(unittest.TestCase):
                           ("GET", "/api/profiles/{pid}/phone/labs"), ("GET", "/api/profiles/{pid}/phone/labs/{key}"),
                           ("PUT", "/api/profiles/{pid}/latest/seen"),
                           ("GET", "/api/profiles/{pid}/phone/documents"), ("GET", "/api/profiles/{pid}/phone/documents/{doc}"),
-                          ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"),
+                          ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages"), ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"),
                           *(("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy" + end) for end in ("", "/done")),
                           ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
                           ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),

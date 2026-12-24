@@ -2401,21 +2401,25 @@ plain on purpose (`AtRest`).
   `PUT /api/profiles/{pid}/latest/seen`, the web page's, which marks the results as looked at. Each asks for the person's
   role on the profile, a viewer's. A lab is named by a hash of its name, code, unit and source, so no path holds one. A
   choice there isn't is refused without repeating it.
-- **Documents:** five more of its own (`routes_phone_documents.py`): the list, one in words, a page of it as a picture, a plain
-  copy and that the copy is done with. Each asks for a viewer's role, and answers only for a document of that profile's own
-  list: any other, one whose records are hidden among them, is a 404. The server's routes that give a file whole or delete one
-  aren't open. Opening a document, a page of it or its copy is logged as on the web page; a search isn't.
+- **Documents:** six more of its own (`routes_phone_documents.py`): the list, one in words, how many pages it has, a page of
+  it as a picture, a plain copy and that the copy is done with. Each asks for a viewer's role, and answers only for a
+  document of that profile's own list: any other, one whose records are hidden among them, is a 404. The server's routes
+  that give a file whole or delete one aren't open. Opening a document, a page of it or its copy is logged as on the web
+  page; a search isn't.
 - **A document's page** is drawn by the phone's own code, called where every file is read (`ocr.picture_of`, through
-  `sandbox.run`): on Android in the reader's process, never in the app's. What comes back is another's word: at most 12 MB in all,
-  and by its first 33 bytes a PNG of at most 4096 by 4096 pixels, or it isn't shown (`phone_documents.is_picture`). The rest of
-  it isn't looked at here: the phone's own decoder reads it, in the app's process. The reader is told the file's type, not its
-  name. A page waits at most 10 seconds for a file that's being read, and never stops it. The last pages, 30 MB at most, are
-  kept in memory alone: `phone_documents.forget()` drops them, for the phone app to call as it locks, and so does its stop.
+  `sandbox.run`): on Android in the reader's process, never in the app's. What comes back is another's word: at most 12 MB
+  in all, and by its first 33 bytes a PNG of at most 4096 by 4096 pixels, or it isn't shown (`phone_documents.is_picture`).
+  The rest of it isn't looked at here: the phone's own decoder reads it, in the app's process. The reader is told the file's
+  type, not its name. A page waits at most 10 seconds for a file that's being read, and never stops it, and is done or
+  refused within 30. How many pages a PDF has is counted there too, in 10 seconds with its wait, only when asked, and one
+  that couldn't be counted isn't tried again until those pages are dropped. The last pages, 30 MB at most, are kept in
+  memory alone: `phone_documents.forget()` drops them, for the phone app to call as it locks, and so does its stop.
 - **A document's text** is shown as plain text, its controls and direction marks taken out. A web page or any other type isn't
   shown at all.
-- **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode 700,
-  the file 600), one at a time, and deleted when the app is done with it, before the next, when its profile is removed, after a
-  failure, and at each start. Of a file whose seal doesn't open nothing is shown, and no part of a copy is left.
+- **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode
+  700, the file 600), one at a time, and deleted when the app says it's done with it, even once the person's access has
+  ended, before the next, when its profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
+  nothing is shown, and no part of a copy is left.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
@@ -2538,9 +2542,9 @@ plain on purpose (`AtRest`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and seven that every import has: its jobs, their
   `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
-  `POST /api/phone/reading/stop` ends the reading there is. An import is saved by its review's `add` alone, which refuses
-  while something is still asked; `confirm`, the web page's, isn't open. `add` has a file read again with the
-  answers too; `reread` stays open for what the review doesn't ask, to match again the columns remembered from an earlier
+  `POST /api/phone/reading/stop` ends the import being read, or one that waits its turn, never a document's page. An import
+  is saved by its review's `add` alone, which refuses while something is still asked; `confirm`, the web page's, isn't
+  open. `add` has a file read again with the answers too; `reread` stays open for what the review doesn't ask, to match again the columns remembered from an earlier
   spreadsheet. It saves nothing.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next

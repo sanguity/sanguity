@@ -3,13 +3,14 @@ in words with the records it belongs to, a page of it as a picture, and a plain 
 hold no rule: what's listed, in what order, and every sentence is worked out here.
 
 The list is the Documents page's (www/js/documents.js docRows, docMatch): each document a record there links to, once, newest
-first, its title, day and icon its first record's, its Kind the catalogue's, and how many are of each Kind over all of them. A
+first, its title, day and icon its first record's, its Kind the catalogue's. How many are of each Kind counts what the search
+finds, as the phone's Timeline does (the page counts all of them). A
 search finds what that page's does: each word in a title, a Kind, a source, a tag, From or a note, or in the document's text.
 tests/test_phone_documents.py runs the page's own code beside it. A search is logged nowhere.
 
 A page is drawn by the phone's own code (ocr.picture_of), called through sandbox.run: on Android the file is only ever opened
 in the reader's own process. What comes back is a PNG by its first 33 bytes or it isn't shown. The last pages drawn are kept in
-memory, never on disk, until forget().
+memory, never on disk, until forget(). How many pages there are is counted there too, and only when that is asked for (count).
 
 The copy is plain on purpose, for wherever the person keeps it. It's in FOLDER of the temporary folder, one at a time, until
 the app says it's done with it, the next is made, its profile is removed, or the next start (clear), whatever a stop left.
@@ -37,8 +38,10 @@ STEP, WIDTH_LEAST, WIDTH_MOST = 200, 200, 2000   # a page's width in pixels
 SIDE_MOST, PICTURE_BYTES = 4096, 12 * 2**20      # what's taken of a page's picture
 KEPT_BYTES = 30 * 2**20       # the pages kept
 PAGES_MOST = 100_000          # no document has more
-WAIT, COUNT_WAIT = 10, 2      # seconds a page, and a document's number of pages, wait for a file that's being read
-SECONDS = 30                  # and may take themselves
+WAIT, SECONDS = 10, 30        # seconds a page waits its turn for the reader, and all it may take, that wait too
+COUNT_WAIT, COUNT_SECONDS = 5, 10   # and the count of a document's pages
+UNREAD = ("off", "waiting")   # ocr.text_state of one whose words nobody has read yet
+UNCOUNTED = -1                # kept in _counts for one whose pages couldn't be counted
 FOLDER, PART = "document", "making"   # the copy's folder, and its name until it's whole
 
 NO_SHOW_SAID = "This can't be shown. You can still save it to open it elsewhere."
@@ -46,7 +49,8 @@ PAGE_SAID = "This page can't be shown."
 NO_PAGE_SAID = "This document has no such page."
 DAMAGED_SAID = "This document can't be read: its file is damaged or missing on this phone."
 CUT_SAID = "This document is longer than what's shown here."
-NO_WORDS_SAID = "No words could be read in this scan, so search finds it by its title only."
+NO_WORDS_SAID = "No words could be read in this scan, so search finds it by its title and details only."
+UNREAD_SAID = "The words in this document haven't been read yet, so search finds it by its title and details only."
 SHARED_SAID = "Anyone with this file can read it."
 COPYING_SAID = "A copy is already being made."
 NOT_COPIED_SAID = "The copy didn't come out right, so it wasn't saved. Try again."
@@ -94,7 +98,7 @@ def _ready(db, pid, uid):
 
 def _held(db, pid):
     """{document id: its row and what's known of its text}: a document of the list without a row isn't shown, as on the page."""
-    return {r["id"]: r for r in db.execute("""SELECT d.id, d.ext, t.pages FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+    return {r["id"]: r for r in db.execute("""SELECT d.id, d.ext, t.pages, t.state, t.tries FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
                                               WHERE d.profile_id=?""", (pid,))}
 
 
@@ -120,35 +124,42 @@ def _after(text):
     return -int(m[1]), m[2]
 
 
-def _none_said(q, kind, any_at_all, edits):
-    """documents.js docDraw: why nothing is listed."""
+def _unread(r):
+    """Whether the words of a document (its row in _held) can be read and haven't been yet, so a search doesn't know them."""
+    return ocr.text_state(r["ext"], r["state"], r["tries"]) in UNREAD
+
+
+def _none_said(q, kind, any_at_all, edits, unread):
+    """documents.js docDraw: why nothing is listed; and how many documents (unread) a search couldn't look into."""
     if not any_at_all:
         return "No documents yet. Letters, scans and reports that come with your records show here." if edits \
             else "Documents added to this profile show here."
     if not q:
         return "No documents with these filters."
-    return f"Nothing matches “{q}”{' with these filters' if kind else ''}."
+    said = f"Nothing matches “{q}”{' with these filters' if kind else ''}."
+    return said + (f" The words in {unread:,} document{'' if unread == 1 else 's'} haven't been read yet." if unread else "")
 
 
 def listing(db, pid, uid, kind="", q="", after="", edits=True):
     """{"rows": [{"id", "title", "under", "day", "icon"}], "next", "counts": [{"kind", "said", "n"}], "none"}: PAGE rows, newest
-    first. next: the `after` of the next page, or null. counts: how many documents are of each Kind there is, whatever is
-    searched for, as on the page. none: why there's no row at all, else null. edits: whether the person may add any. Raises
+    first. next: the `after` of the next page, or null. counts: how many the search finds of each Kind there is, whichever
+    is chosen, as the Timeline's. none: why there's no row at all, else null. edits: whether the person may add any. Raises
     BadCursor, and KeyError for a Kind there isn't."""
     if kind and kind not in documents.KINDS:
         raise KeyError(kind)
     after, q = _after(after) if after else None, q[:QUERY_MOST].strip()
     got, held = _ready(db, pid, uid), _held(db, pid)
     rows = [r for r in got.rows if r["id"] in held] if got else []
-    n = collections.Counter(r["kind"] for r in rows)
-    out = {"rows": [], "next": None, "counts": [{"kind": k, "said": said, "n": n[k]} for k, said in documents.KINDS.items() if n[k]], "none": None}
-    any_at_all = bool(rows)
+    everything, have = rows, {r["kind"] for r in rows}
     if words := documents.unaccented(q.lower()).split():
         found = _found(db, pid, q) if len(q) >= ocr.MIN_QUERY else {}
         rows = [r for r in rows if all(w in r["words"] or w in found.get(r["id"], ()) for w in words)]
+    n = collections.Counter(r["kind"] for r in rows)
+    out = {"rows": [], "next": None, "counts": [{"kind": k, "said": said, "n": n[k]} for k, said in documents.KINDS.items() if k in have], "none": None}
     rows = [r for r in rows if not kind or r["kind"] == kind]
     if not rows:
-        out["none"] = _none_said(cut(bidi.strip(q), QUERY_MOST), kind, any_at_all, edits)
+        unread = sum(_unread(held[r["id"]]) for r in everything if not kind or r["kind"] == kind)
+        out["none"] = _none_said(cut(bidi.strip(q), QUERY_MOST), kind, bool(everything), edits, unread)
     rows, size, last = [r for r in rows if after is None or _place(r) > after], 0, None
     for r in rows[:PAGE]:
         pages = held[r["id"]]["pages"]
@@ -258,37 +269,50 @@ def _words(d):
     return text + "…" * more, more
 
 
-def _count(d):
-    """How many pages it has: a number; None where it isn't known, as while another file is being read; 0 for one that
-    can't be shown: it has a password, or no page."""
-    if d.pages:
-        d.opens()
-        return d.pages
-    key = (d.pid, d.id, d.path)
+def _known(d):
+    """How many pages it has, as far as that's known without asking the reader: a number, 0 for one with a password or no
+    page, UNCOUNTED, or None."""
     with _lock:
-        n, asked = _counts.get(key), _asked
-    if n is not None:
-        d.opens()
-        return n
+        return d.pages or _counts.get((d.pid, d.id, d.path))
+
+
+def count(db, pid, uid, doc):
+    """{"pages"}: how many pages a document has, counted by the reader where it isn't known; null for one that has none to show,
+    and one that couldn't be counted, which is kept as its number is. Refused where the file is damaged, or with no turn in time."""
+    d = _Doc(db, pid, uid, doc)
+    if not d.drawn():
+        return {"pages": None}
+    if (n := _known(d)) is None:
+        with _lock:
+            asked = _asked
+        n = _counted(d)
+        with _lock:
+            if n is not None and asked is _asked:
+                _counts[pid, doc, d.path] = n
+    return {"pages": n if n and n > 0 else None}
+
+
+def _counted(d):
+    """As _known, but None where nothing was found out of the file itself: no reader, or no room to hand it over."""
     try:
         with d.handed() as file:
-            n = sandbox.run("server.ocr:counted", file, seconds=SECONDS, wait=COUNT_WAIT)
-    except (sandbox.Crashed, ValueError):   # (no reader, a file being read, or one it can't read: drawing it says)
+            n = sandbox.run("server.ocr:counted", file, seconds=COUNT_SECONDS, most=0, wait=COUNT_WAIT)
+    except sandbox.Busy as e:
+        raise Refused(409, str(e)) from None
+    except sandbox.NoReader:
         return None
-    except OSError as e:   # no room for it now
+    except (sandbox.Crashed, ValueError):
+        return UNCOUNTED
+    except OSError as e:
         log.error("a document's pages couldn't be counted: %s", type(e).__name__)
         return None
-    n = 0 if n == "encrypted" else n if type(n) is int and 0 <= n <= PAGES_MOST else None
-    with _lock:
-        if n is not None and asked is _asked:
-            _counts[key] = n
-    return n
+    return 0 if n == "encrypted" else n if type(n) is int and 0 <= n <= PAGES_MOST else UNCOUNTED
 
 
 def document(db, pid, uid, doc):
     """{"title", "day", "lines": [{"label", "said"}], "records": [{"event", "title", "day"}], "pages", "show", "text", "said",
     "file": {"name", "size_said", "said"}, "words_said"}. show: "pages", "text" (text has its words) or "no". said: why it
-    isn't shown, or that there's more of its text. pages: null where it isn't known (yet)."""
+    isn't shown, or that there's more of its text. pages: null where they weren't counted (count). It never waits for the reader."""
     d, pages, text, said = _Doc(db, pid, uid, doc), None, None, None
     show = "text" if d.ext in TEXTS else "pages" if d.drawn() else "no"
     try:
@@ -296,17 +320,18 @@ def document(db, pid, uid, doc):
             text, more = _words(d)
             said = CUT_SAID if more else None
         elif show == "pages":
-            pages = _count(d)
-        else:
+            pages = _known(d)
+        if show != "text":
             d.opens()
     except Refused as e:   # its file doesn't open
         show, said = "no", e.said
     if pages == 0 or show == "no":
-        show, pages, said = "no", None, said or NO_SHOW_SAID
+        show, said = "no", said or NO_SHOW_SAID
+    pages = pages if show == "pages" and pages != UNCOUNTED else None
     return {"title": cut(d.shown["title"], TITLE_MOST), "day": d.shown["day"], "lines": _catalogue(d), "records": _belongs(db, d, uid),
             "pages": pages, "show": show, "text": text, "said": said,
             "file": {"name": d.name, "size_said": None if d.size is None else uploads._size(d.size), "said": SHARED_SAID},
-            "words_said": NO_WORDS_SAID if d.text in ("none", "failed") else None}
+            "words_said": NO_WORDS_SAID if d.text in ("none", "failed") else UNREAD_SAID if d.text in UNREAD else None}
 
 
 # ---------------------------------------------------------------- a page as a picture
@@ -355,16 +380,15 @@ def is_picture(png):
 def page(db, pid, uid, doc, n, width):
     """Page n, from 1, as a PNG about width pixels wide (WIDTH_LEAST to WIDTH_MOST, up to a STEP). Refused in words."""
     d, width = _Doc(db, pid, uid, doc), min(max(-(-width // STEP) * STEP, WIDTH_LEAST), WIDTH_MOST)
-    file = (pid, doc, d.path)
+    known = _known(d)
     with _lock:
-        key, asked = (*file, n, width), _asked
-        known = d.pages or _counts.get(file)
+        key, asked = (pid, doc, d.path, n, width), _asked
         if (png := _pictures.get(key)) is not None:
             _pictures.move_to_end(key)
             return png
-    if not 1 <= n <= (known or PAGES_MOST):
+    if not 1 <= n <= (known if known and known > 0 else PAGES_MOST):
         raise Refused(404, NO_PAGE_SAID)
-    if not d.drawn():
+    if known == 0 or not d.drawn():
         raise Refused(409, NO_SHOW_SAID)
     png = _draw(d, n, width)
     if not is_picture(png):
@@ -374,14 +398,14 @@ def page(db, pid, uid, doc, n, width):
 
 
 def _draw(d, n, width):
-    parts, said = [], PAGE_SAID
+    png, said = bytearray(), PAGE_SAID
     try:
         with d.handed() as file:
-            sandbox.run("server.ocr:drawn", file, n - 1, width, on_message=parts.append, seconds=SECONDS, most=PICTURE_BYTES, wait=WAIT)
-        return b"".join(parts)   # (TypeError where it says something else than bytes)
-    except (sandbox.Busy, sandbox.Stopped):   # (a stop is asked for a file that's read, which waits for this page)
-        said = sandbox.BUSY_SAID
-    except (sandbox.Refused, sandbox.Crashed, sandbox.NoReader, TypeError):
+            sandbox.run("server.ocr:drawn", file, n - 1, width, on_message=png.extend, seconds=SECONDS, most=PICTURE_BYTES, wait=WAIT)
+        return bytes(png)
+    except sandbox.Busy as e:
+        said = str(e)
+    except (sandbox.Refused, sandbox.Crashed, sandbox.NoReader):
         pass
     except ValueError:   # its own refusal, whose words may be the file's
         said = NO_SHOW_SAID
@@ -399,11 +423,14 @@ _copied = None   # the copy the app was told of: (profile, document)
 
 
 def _folder():
-    return os.path.join(phone_add._temporary() or "", FOLDER)
+    """None with no temporary folder, as on a full phone: never one of this name wherever the app runs."""
+    folder = phone_add._temporary()
+    return os.path.join(folder, FOLDER) if folder else None
 
 
 def _empty():
-    shutil.rmtree(_folder(), ignore_errors=True)
+    if folder := _folder():
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def clear():
@@ -458,7 +485,8 @@ def copy(db, pid, uid, doc):
 def _write(d):
     if d.size is not None and (free := phone_backup._free()) < d.size:
         raise NoRoom(d.size, free)
-    folder = _folder()
+    if (folder := _folder()) is None:
+        raise FileNotFoundError
     os.makedirs(folder, mode=0o700)   # one still there couldn't be cleared: an error
     part = os.path.join(folder, PART)
     with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:

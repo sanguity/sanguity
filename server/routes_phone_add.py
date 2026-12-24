@@ -3,7 +3,8 @@ routes every import has (routes_jobs.py, routes_imports.py). Let through by rout
 
   POST /api/profiles/{pid}/phone/add   {"names": ["MyChart.zip", …]}: the files the app left in its temporary folder, in that
                                        order, as one import: 202 {"id": its job}. In words otherwise, with nothing left of it
-  POST /api/phone/reading/stop         {"stopped"}: whether a file was being read; it no longer is
+  POST /api/phone/reading/stop         {"stopped"}: whether an import was being read or waited its turn; it no longer does.
+                                       A document's page being drawn goes on
 """
 import json
 

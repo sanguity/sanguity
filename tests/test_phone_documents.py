@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The phone app's Documents (server/phone_documents.py): the list, one document in words, its pages and its copy.
 
-- Agrees: the rows, their order, titles, icons, days, Kinds and counts, and what's said with none, against the Documents
+- Agrees: the rows, their order, titles, icons, days and Kinds, and what's said with none, against the Documents
   page's own code (www/js/documents.js docDraw), run in node, with and without a search and a Kind: every importer sample
   with files, ten years of records and made-up ones, in three time zones.
 - One document: only by its own profile and list; each way it's shown; a damaged or missing file said so.
 - Pages: drawn through the reader (a thread, and a process that has the drawing code while the app has none); whatever comes
-  back that isn't a PNG of a size that's shown is refused; a file being read meanwhile is neither stopped nor waited for long.
+  back that isn't a PNG of a size that's shown is refused; a file being read meanwhile is neither stopped nor waited for long,
+  and a stop ends an import, never a page. How many pages there are: counted when asked, once, never as a document is opened.
 - The copy: plain, one at a time, gone when it's done with, at a start, and after a failure or on a full phone.
 - Nothing logs a title, a file's name or a search.
 
@@ -14,17 +15,17 @@ Phone mode, asked as the app does. Fictional data only.
 
   python3 tests/test_phone_documents.py
 """
-import contextlib, errno, json, logging, os, shutil, sqlite3, struct, subprocess, sys, tempfile, threading, types, unittest, urllib.parse, zlib
+import contextlib, errno, json, logging, os, re, shutil, sqlite3, struct, subprocess, sys, tempfile, threading, time, tracemalloc, types, unittest, urllib.parse, zlib
 from unittest import mock
 
 import test_phone_mode as pm   # (first: it points the app at a folder of its own, in phone mode)
 import test_phone_timeline as tl
 from test_phone_mode import ROOT, TMP, inside
-from test_phone_timeline import ev, put, seen_as
+from test_phone_timeline import ev, seen_as
 
 import make_samples   # noqa: E402  (test_phone_timeline has its folder on the path)
 from pagejs import page_js   # noqa: E402
-from server import accounts, crypto, db as dbm, doccat, documents, importers, ocr, pdfdoc, phone_backup, phone_documents as pd, profiles as prof, reader, records, route_policy as rp, sandbox   # noqa: E402
+from server import accounts, crypto, db as dbm, doccat, documents, handed, importers, ocr, pdfdoc, phone_add, phone_backup, phone_documents as pd, profiles as prof, reader, records, route_policy as rp, sandbox   # noqa: E402
 
 PLAIN = os.path.join(TMP, "temporary")   # the app's temporary folder: only what a request leaves is ever in it
 WAYS = ("America/New_York", "Europe/London", "Asia/Tokyo")
@@ -35,6 +36,7 @@ def setUpModule():
     tl.setUpModule()
     os.makedirs(PLAIN)
     tempfile.tempdir = PLAIN
+    seen_as()
     dbm.connect().close()
 
 
@@ -155,8 +157,7 @@ function shown(run) {
     docDraw();
     const rows = classed(docUI.list, "doc-row").map(b => ({id: b.attrs["data-doc"], title: words(classed(b, "doc-t")[0]), icon: b.kids[0].icon,
       kind: classed(b, "doc-m")[0].kids[2], day: isoDay(at.get(b.attrs["data-doc"])), ts: at.get(b.attrs["data-doc"])}));
-    const facet = all(docUI.facets, x => x.tag === "fieldset").find(f => f.kids[0].attrs.text === "Kind");
-    return {rows, kinds: facet ? all(facet, x => x.tag === "label").map(l => [l.kids[0], +l.kids[1].attrs.text.slice(2, -1)]) : null,
+    return {rows,
       none: all(docUI.empty, x => x.tag === "p").map(words)[0] ?? null};
   });
 }
@@ -202,7 +203,9 @@ class Agrees(unittest.TestCase):
     maxDiff = 3000
 
     def agrees(self, pids, asks=ASKS, ways=WAYS):
-        """Each profile's list as the page has it, for each search and Kind; -> how many rows were held to it."""
+        """Each profile's list as the page has it, for each search and Kind; -> how many rows were held to it. The page doesn't
+        say how many documents nobody has read, and its counts are of all of them (List.test_counts)."""
+        self.addCleanup(seen_as)
         pages, runs, mine, n = [], [], [], 0
         for name, pid in pids.items():
             pages.append((records.served(tl.DB, pid) or b'{"events": []}').decode())
@@ -215,16 +218,12 @@ class Agrees(unittest.TestCase):
                                  "asks": [[q, kind, ocr.words_found(tl.DB, pid, q)] for q, kind in asks]})
                     mine.append(((name, zone), held, [self.all(pid, q, kind, edits) for q, kind in asks]))
         for (of, held, lists), page in zip(mine, on_the_page(pages, runs), strict=True):
-            for ask_, (rows, counts, none), want in zip(asks, lists, page, strict=True):
+            for ask_, (rows, none), want in zip(asks, lists, page, strict=True):
                 for r in want["rows"]:
                     pages_said = f", {held[r['id']]} page" + "s" * (held[r["id"]] != 1) if held[r["id"]] else ""
                     r["under"] = r.pop("kind") + pages_said
                 self.assertEqual(rows, in_order(want["rows"]), (of, ask_))
-                self.assertEqual(none, want["none"], (of, ask_))
-                if want["kinds"] is not None:   # (the page draws no choice of one)
-                    self.assertEqual([[c["said"], c["n"]] for c in counts if c["n"]], [k for k in want["kinds"] if k[1]], (of, ask_))
-                else:
-                    self.assertLess(len(counts), 2)
+                self.assertEqual(none and re.sub(r" The words in [\d,]+ documents? haven't been read yet\.$", "", none), want["none"], (of, ask_))
                 n += len(rows)
         return n
 
@@ -233,7 +232,7 @@ class Agrees(unittest.TestCase):
         while after is not None:
             got = pd.listing(tl.DB, pid, tl.UID, kind, q, after, edits)
             out, after = out + got["rows"], got["next"]
-        return out, got["counts"], got["none"]
+        return out, got["none"]
 
     def test_on_made_up_ones(self):
         pid = made_up()
@@ -287,15 +286,47 @@ class Agrees(unittest.TestCase):
 
 class List(unittest.TestCase):
     def test_hidden_there_is_hidden_here(self):
+        with drawing(lambda *_: png()):
+            self.hidden()
+
+    def hidden(self):
         pid = made_up()
         doc = id_of(pid, "Consent form")
+        self.assertEqual(inside("GET", at(pid, doc, "/pages/1")).status_code, 200)
+        self.assertTrue(pd._pictures)   # (kept, and still not given below)
         event = next(e["id"] for e in json.loads(records.page(tl.DB, pid)[0])["events"] if e["title"] == "Consent form")
         r = inside("POST", f"/api/profiles/{pid}/edits", {"event": event, "action": "hide"})
         self.assertEqual(r.status_code, 201, r.body)
         self.assertNotIn("Consent form", titles(pid))
         self.assertEqual(titles(pid, q=WORD), [])
-        for method, end in (("GET", ""), ("GET", "/pages/1"), ("POST", "/copy")):
+        for method, end in Whose.ENDS:
             self.assertEqual(inside(method, at(pid, doc, end)).status_code, 404, end)
+
+    def test_counts(self):
+        """How many the search finds of each Kind there is, whichever is chosen."""
+        pid = made_up()
+
+        def counts(**query):
+            got = ask(pid, **query)["counts"]
+            self.assertEqual([c["said"] for c in got], [documents.KINDS[c["kind"]] for c in got])
+            return {c["kind"]: c["n"] for c in got}
+        self.assertEqual(list(counts()), [k for k in documents.KINDS if k in ("letter", "referral", "report", "other")])
+        for query, want in (({}, (1, 1, 1, 3)), ({"kind": "letter"}, (1, 1, 1, 3)), ({"q": "form"}, (0, 0, 0, 2)), ({"q": "form", "kind": "letter"}, (0, 0, 0, 2)),
+                            ({"q": WORD}, (0, 0, 0, 1)), ({"q": "nothing has this"}, (0, 0, 0, 0))):
+            self.assertEqual(counts(**query), dict(zip(("letter", "referral", "report", "other"), want)), query)
+
+    def test_words_nobody_has_read(self):
+        """An empty search says how many documents it couldn't look into, of the Kind chosen."""
+        pid = made_up()   # two PDFs unread; the scan was; the other types never are
+        none = lambda **query: ask(pid, **query)["none"]   # noqa: E731
+        self.assertEqual(none(q="brac"), None)
+        self.assertEqual(none(q="gravel"), "Nothing matches “gravel”. The words in 2 documents haven't been read yet.")
+        self.assertEqual(none(q="gravel", kind="letter"), "Nothing matches “gravel” with these filters. The words in 1 document haven't been read yet.")
+        self.assertEqual(none(q="gravel", kind="other"), "Nothing matches “gravel” with these filters.")
+        self.assertEqual(none(kind="appeal"), "No documents with these filters.")
+        read_as(pid, id_of(pid, "MRI of the knee"), state="none")
+        read_as(pid, id_of(pid, "Letter from Dr. Ana Pérez"), "Some gravel")
+        self.assertEqual((none(q="gravel"), none(q="sand")), (None, "Nothing matches “sand”."))
 
     def test_one_file_on_two_records(self):
         pid = made_up()
@@ -341,33 +372,38 @@ class One(unittest.TestCase):
         self.assertEqual(got["file"]["name"], "2026-01-05 MRI of the knee.pdf")
         self.assertRegex(got["file"]["size_said"], r"^[\d.]+ (bytes|KB)$")
         self.assertEqual(got["file"]["said"], "Anyone with this file can read it.")
-        self.assertIsNone(got["words_said"])
+        self.assertEqual(got["words_said"], "The words in this document haven't been read yet, so search finds it by its title and details only.")
+        self.assertEqual([opened(self.pid, t)["words_said"] for t in ("Consent form", "Document", "After-visit page")], [None] * 3)   # read; never read
 
     def test_each_way_its_shown(self):
         with drawing():
-            for title, want in (("Letter from Dr. Ana Pérez", ("pages", 3, None, None)), ("Consent form", ("pages", 3, None, None)), ("MRI of the knee", ("pages", 1, None, None)),
+            for title, want in (("Letter from Dr. Ana Pérez", ("pages", None, None, None)), ("Consent form", ("pages", 3, None, None)), ("MRI of the knee", ("pages", None, None, None)),
                                 ("Document", ("text", None, "Bring your records.", None)), ("After-visit page", ("no", None, None, pd.NO_SHOW_SAID)),
                                 ("A form to fill in", ("no", None, None, pd.NO_SHOW_SAID))):
                 got = opened(self.pid, title)
                 self.assertEqual((got["show"], got["pages"], got["text"], got["said"]), want, title)
-        got = opened(self.pid, "Letter from Dr. Ana Pérez")   # with no reader its pages can't be counted
-        self.assertEqual((got["show"], got["pages"]), ("pages", None))
 
     def test_opening_one_is_logged_once(self):
         def logged():
             return [json.loads(crypto.dec(r["detail"])) for r in tl.DB.execute("SELECT detail FROM activity WHERE profile_id=? AND action='document'", (pid,))]
-        pid = made_up()
-        self.assertEqual(logged(), [])
-        opened(pid, "After-visit page")
-        opened(pid, "After-visit page")
-        self.assertEqual(logged(), [{"title": "After-visit page"}])
+        with drawing(lambda *_: png()):
+            for method, end in (*Whose.ENDS, ("GET", "/pages")):   # each on a profile of its own: any of them is an opening
+                pid = made_up()
+                doc = id_of(pid, "Consent form")
+                self.assertEqual(logged(), [], end)
+                for _ in range(2):
+                    self.assertEqual(inside(method, at(pid, doc, end)).status_code, 200, end)
+                self.assertEqual(logged(), [{"title": "Consent form"}], end)
+        pd.clear()
 
     def test_a_scan_with_no_words(self):
         pid = tl.profile("Scans")
         bring(pid, {"a.png": png(), "b.png": png()}, file_of(1, "2026-01-01", "A photo", "a.png"), file_of(2, "2026-01-02", "Another", "b.png"))
         read_as(pid, id_of(pid, "A photo"), state="none")
-        self.assertEqual(opened(pid, "A photo")["words_said"], "No words could be read in this scan, so search finds it by its title only.")
-        self.assertIsNone(opened(pid, "Another")["words_said"])   # nobody has tried to
+        self.assertEqual(opened(pid, "A photo")["words_said"], "No words could be read in this scan, so search finds it by its title and details only.")
+        read_as(pid, id_of(pid, "A photo"), state="failed")
+        self.assertEqual(opened(pid, "A photo")["words_said"], pd.NO_WORDS_SAID)
+        self.assertEqual(opened(pid, "Another")["words_said"], pd.UNREAD_SAID)
 
     def test_texts(self):
         pid = tl.profile("Texts")
@@ -388,9 +424,24 @@ class One(unittest.TestCase):
         with drawing():
             for said, want in (("encrypted", ("no", None)), (0, ("no", None)), ("unreadable", ("pages", None)), (-1, ("pages", None)), ({"a": 1}, ("pages", None)), (True, ("pages", None))):
                 pd.forget()
-                with mock.patch.object(sandbox, "run", return_value=said):   # weakened: what a reader may say of a file, whatever is in it
+                doc = id_of(self.pid, "Letter from Dr. Ana Pérez")
+                with mock.patch.object(sandbox, "run", return_value=said) as run:   # weakened: what a reader may say of a file, whatever is in it
+                    for _ in range(2):   # what was found is kept, and one that couldn't be counted isn't tried again
+                        self.assertEqual(inside("GET", at(self.pid, doc, "/pages")).json(), {"pages": None}, said)
+                    self.assertEqual(run.call_count, 1)
                     got = opened(self.pid, "Letter from Dr. Ana Pérez")
                 self.assertEqual((got["show"], got["pages"]), want, said)
+                r = inside("GET", at(self.pid, doc, "/pages/1"))   # (there's no drawing code)
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": pd.NO_SHOW_SAID}))
+
+    def test_one_too_big_to_be_read(self):
+        doc = id_of(self.pid, "Consent form")
+        with drawing(lambda *_: png()), mock.patch.object(ocr, "MAX_BYTES", len(png()) - 1):   # weakened: a small file stands for a very big one
+            got = opened(self.pid, "Consent form")
+            self.assertEqual((got["show"], got["pages"], got["said"]), ("no", None, pd.NO_SHOW_SAID))
+            self.assertEqual(inside("GET", at(self.pid, doc, "/pages")).json(), {"pages": None})
+            r = inside("GET", at(self.pid, doc, "/pages/1"))
+            self.assertEqual((r.status_code, r.json()), (409, {"detail": pd.NO_SHOW_SAID}))
 
     def test_a_damaged_or_missing_file(self):
         pid = made_up()
@@ -408,8 +459,11 @@ class One(unittest.TestCase):
                 self.assertEqual((got["show"], got["pages"], got["text"], got["said"]), ("no", None, None, pd.DAMAGED_SAID))
                 self.assertEqual((r := inside("POST", at(pid, doc, "/copy"))).status_code, 409)
                 self.assertEqual(r.json(), {"detail": pd.DAMAGED_SAID})
-            for doc in (broken, gone):
-                self.assertEqual(inside("GET", at(pid, doc, "/pages/1")).json(), {"detail": pd.DAMAGED_SAID})
+            letter = id_of(pid, "Letter from Dr. Ana Pérez")
+            with open(path_of(letter), "r+b") as f:
+                f.truncate(20)
+            for path in (at(pid, broken, "/pages/1"), at(pid, gone, "/pages/1"), at(pid, letter, "/pages")):
+                self.assertEqual(inside("GET", path).json(), {"detail": pd.DAMAGED_SAID})
         self.assertEqual(os.listdir(PLAIN), [])
 
 
@@ -419,7 +473,7 @@ class Whose(unittest.TestCase):
     def test_another_profiles(self):
         mine, other = made_up(), made_up("Other")
         for doc in (id_of(other, "Consent form"), "none", "..", "%2e%2e", "x" * 5000):
-            for method, end in self.ENDS:
+            for method, end in (*self.ENDS, ("GET", "/pages")):
                 self.assertEqual(inside(method, at(mine, doc, end)).status_code, 404, (doc[:20], end))
 
     def test_access_ended_and_a_viewers(self):
@@ -432,9 +486,12 @@ class Whose(unittest.TestCase):
         with drawing(lambda *_: png()):
             for method, end in (*self.ENDS, ("POST", "/copy/done")):
                 self.assertEqual(inside(method, at(pid, doc, end)).status_code, 200, end)
+            inside("POST", at(pid, doc, "/copy"))
             tl.DB.execute("DELETE FROM memberships WHERE profile_id=? AND user_id=?", (pid, tl.UID))
-            for method, end in (*self.ENDS, ("POST", "/copy/done")):   # a page that was kept too
+            self.assertEqual(os.listdir(PLAIN), [pd.FOLDER])
+            for method, end in (("POST", "/copy/done"), *self.ENDS, ("GET", "/pages")):   # a page that was kept too
                 self.assertEqual(inside(method, at(pid, doc, end)).status_code, 404, end)
+                self.assertEqual(os.listdir(PLAIN), [])   # and the copy goes, whoever says it's done with
             self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents").status_code, 404)
 
     def test_no_document_is_deleted_or_served_whole(self):
@@ -489,6 +546,7 @@ class Pages(unittest.TestCase):
             path = at(pid, id_of(pid, "Long"))
             for n, status in ((400, 200), (401, 409), (0, 404), (-1, 404), (10**30, 404)):   # not counted yet: the drawing says
                 self.assertEqual(inside("GET", f"{path}/pages/{n}").status_code, status, n)
+            self.assertEqual(inside("GET", f"{path}/pages").json(), {"pages": 400})
             self.assertEqual(inside("GET", path).json()["pages"], 400)
             bring(pid, {"photo.jpg": b"made up"}, file_of(2, "2026-01-02", "Photo", "photo.jpg"))
             self.assertEqual([inside("GET", at(pid, id_of(pid, "Photo"), f"/pages/{n}")).status_code for n in (1, 2)], [200, 404])
@@ -524,10 +582,81 @@ class Pages(unittest.TestCase):
                 os.close(w)
                 return r, lambda: None
             return start
-        for frames in ((), (up,), (up, frame(b"p", png())), (up, frame(b"m", b'"text"'), frame(b"o", b"null")), (up, frame(b"o", reader.encode(png()))), (up, frame(b"r", b""))):
+        long = frame(b"o", b'"' + b"x" * sandbox.ASIDE_RESULT + b'"')
+        for frames in ((), (up,), (up, frame(b"p", png())), (up, frame(b"m", b'"text"'), frame(b"o", b"null")), (up, frame(b"p", png()), long),
+                       (up, frame(b"m", b"[1]"), frame(b"p", png()), frame(b"o", b"null")), (up, frame(b"o", reader.encode(png()))), (up, frame(b"r", b""))):
             with drawing(start=saying(*frames)):
                 self.refused(self.scan, pd.PAGE_SAID)
         self.refused(self.scan, pd.PAGE_SAID)   # none at all
+
+    def flooding(self, frame, times):
+        """A reader that's up and then says this frame so often; -> (what starts it, how many bytes of it were taken)."""
+        taken, threads = [0], []
+
+        def start(job_fd, files_fd):
+            r, w = os.pipe()
+
+            def say():
+                with contextlib.suppress(BrokenPipeError):
+                    os.write(w, reader.HEAD.pack(1, b"u"))
+                    for _ in range(times):
+                        at = 0
+                        while at < len(frame):
+                            at += (n := os.write(w, memoryview(frame)[at:]))
+                            taken[0] += n
+                os.close(w)
+            threads.append(threading.Thread(target=say, daemon=True))
+            threads[0].start()
+            return r, lambda: threads[0].join(20)
+        return start, taken
+
+    def test_no_more_is_taken_than_a_page_may_be(self):
+        start, taken = self.flooding(reader.HEAD.pack(1 + 2**20, b"p") + b"\0" * 2**20, 50)
+        with drawing(start=start):
+            self.refused(self.scan, pd.PAGE_SAID)
+        self.assertLess(taken[0], pd.PICTURE_BYTES + 2 * 2**20)
+
+    def test_small_pieces_take_no_more_memory(self):
+        few = (reader.HEAD.pack(3, b"p") + b"ab") * 1000
+        start, taken = self.flooding(few, 100)   # 200 KB of a picture in 100,000 pieces
+        doc = pd._Doc(tl.DB, self.pid, tl.UID, self.scan)
+        with drawing(start=start):
+            tracemalloc.start()
+            try:
+                self.assertRaises(pd.Refused, pd._draw, doc, 1, 200)
+                most = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+        self.assertEqual(taken[0], 100 * len(few))
+        self.assertLess(most, 2 * 2**20)
+
+    def test_one_that_takes_too_long(self):
+        def stalls(*_):   # (far longer than it may, but not for ever: then this fails instead of hanging)
+            for _ in range(2000):
+                time.sleep(.01)
+            return png()
+        with drawing(stalls), mock.patch.object(pd, "SECONDS", .5):   # weakened: only how long a page may take
+            self.refused(self.scan, pd.PAGE_SAID)
+        with drawing(), mock.patch.object(ocr, "counted", stalls), mock.patch.object(pd, "COUNT_SECONDS", .5):   # weakened: the same of a count, by a file that takes for ever
+            self.assertEqual(self.count(), {"pages": None})
+            with mock.patch.object(sandbox, "run") as run:   # weakened: to see it isn't asked
+                self.assertEqual(self.count(), {"pages": None})   # not tried again
+                run.assert_not_called()
+
+    def count(self):
+        return inside("GET", at(self.pid, self.letter, "/pages")).json()
+
+    def test_the_count(self):
+        self.assertEqual(self.count(), {"pages": None})   # with no reader
+        with drawing():
+            with mock.patch.object(sandbox, "run") as run:   # weakened: to see that opening one never asks the reader
+                self.assertIsNone(opened(self.pid, "Letter from Dr. Ana Pérez")["pages"])
+                run.assert_not_called()
+            self.assertEqual(self.count(), {"pages": 3})
+            self.assertEqual(opened(self.pid, "Letter from Dr. Ana Pérez")["pages"], 3)
+            self.assertEqual([inside("GET", at(self.pid, doc, "/pages")).json()["pages"] for doc in (self.scan, self.page)], [3, None])
+            pd.forget()
+            self.assertIsNone(opened(self.pid, "Letter from Dr. Ana Pérez")["pages"])
 
     def test_a_type_that_has_no_pages(self):
         with drawing(lambda *_: png()):
@@ -545,40 +674,108 @@ class Pages(unittest.TestCase):
             return r, lambda: (p.kill(), p.wait())
         with drawing(start=start):
             self.assertEqual(self.drawn(self.letter).body, png())
-            self.assertEqual(opened(self.pid, "Letter from Dr. Ana Pérez")["pages"], 3)
+            self.assertEqual(self.count(), {"pages": 3})
+
+    @contextlib.contextmanager
+    def busy(self):
+        """A reader that draws page 98 and up only once let go: gives (one has begun, let go)."""
+        began, go = threading.Semaphore(0), threading.Event()
+
+        def draw(file, n, width):
+            if n >= 97:
+                began.release()
+                while not go.wait(.01):
+                    pass
+            return png()
+        with drawing(draw):
+            try:
+                yield began, go
+            finally:
+                go.set()
+
+    def meanwhile(self, fn):
+        """fn in a thread: (the thread, what it gave, or the error it raised)."""
+        out = []
+
+        def work():
+            try:
+                out.append(fn())
+            except ValueError as e:
+                out.append(e)
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        return t, out
+
+    def an_import(self):
+        """A file read as an import's is: waiting its turn however long, and stopped by a stop."""
+        with sandbox.nameless() as (f, fd):
+            f.write(b"made up")
+            f.close()
+            return sandbox.run("server.ocr:drawn", handed.Handed(fd, 0, 7, "document.png"), 98, 200)
+
+    def until(self, true):
+        end = time.monotonic() + 20
+        while not true():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(.01)
 
     def test_while_a_file_is_being_read(self):
-        with drawing(lambda *_: png()):
-            self.assertTrue(sandbox._turn.acquire(timeout=5))
-            try:
-                with mock.patch.object(pd, "WAIT", .05), mock.patch.object(pd, "COUNT_WAIT", .05):   # weakened: only how long a page waits
-                    self.refused(self.scan, "A file is being read. Try again when it's done.")
-                    got = opened(self.pid, "Letter from Dr. Ana Pérez")   # opened all the same; its pages are counted later
-                self.assertEqual((got["show"], got["pages"], got["said"]), ("pages", None, None))
-                answers, waits = [], threading.Thread(target=lambda: answers.append(self.drawn(self.scan)))
-                waits.start()
-                waits.join(.2)
-                self.assertTrue(waits.is_alive())
-            finally:
-                sandbox._turn.release()
+        with self.busy() as (began, go):
+            reading, out = self.meanwhile(self.an_import)
+            self.assertTrue(began.acquire(timeout=20))
+            with mock.patch.object(pd, "WAIT", .05), mock.patch.object(pd, "COUNT_WAIT", .05):   # weakened: only how long a page waits
+                self.refused(self.scan, "A file is being read. Try again when it's done.")
+                self.assertEqual(self.count(), {"detail": "A file is being read. Try again when it's done."})
+            got = opened(self.pid, "Letter from Dr. Ana Pérez")   # opened all the same
+            self.assertEqual((got["show"], got["pages"], got["said"]), ("pages", None, None))
+            waits, answers = self.meanwhile(lambda: self.drawn(self.scan))
+            waits.join(.2)
+            self.assertTrue(waits.is_alive())
+            go.set()
             waits.join(20)
-            self.assertEqual(answers[0].body, png())
-            self.assertEqual(opened(self.pid, "Letter from Dr. Ana Pérez")["pages"], 3)
+            reading.join(20)
+            self.assertEqual((answers[0].body, out), (png(), [None]))   # and the import lost nothing
+            self.assertEqual(self.count(), {"pages": 3})   # that it was busy then isn't kept
 
-    def test_stopped_meanwhile(self):   # a stop is asked for the import that waits for it: that one goes on
-        began = threading.Event()
-
-        def draw(*_):
-            began.set()
-            while True:
-                threading.Event().wait(.01)
-        with drawing(draw):
-            answers, page = [], threading.Thread(target=lambda: answers.append(self.drawn(self.scan)))
-            page.start()
-            self.assertTrue(began.wait(20))
-            self.assertTrue(sandbox.stop())
+    def test_while_another_page_is_drawn(self):
+        with self.busy() as (began, go):
+            page, answers = self.meanwhile(lambda: self.drawn(self.letter, 98))
+            self.assertTrue(began.acquire(timeout=20))
+            with mock.patch.object(pd, "WAIT", .05):   # weakened: only how long a page waits
+                self.refused(self.scan, "Another page is being drawn. Try again.")
+            go.set()
             page.join(20)
-            self.assertEqual(answers[0].json(), {"detail": sandbox.BUSY_SAID})
+            self.assertEqual(answers[0].status_code, 200)
+
+    def test_a_stop_ends_an_import_never_a_page(self):
+        def stop():
+            return inside("POST", "/api/phone/reading/stop").json()
+        with self.busy() as (began, go):
+            page, answers = self.meanwhile(lambda: self.drawn(self.letter, 98))
+            self.assertTrue(began.acquire(timeout=20))
+            self.assertEqual(stop(), {"stopped": False})
+            waits, out = self.meanwhile(self.an_import)
+            self.until(lambda: len(sandbox._answers) == 2)
+            self.assertEqual(stop(), {"stopped": True})   # one that waits its turn, behind the page
+            waits.join(20)
+            self.assertIsInstance(out[0], sandbox.Stopped)
+            self.assertTrue(page.is_alive())
+            go.set()
+            page.join(20)
+            self.assertEqual(answers[0].body, png())
+            go.clear()
+            # of one that's read and one that waits, the first is stopped and the second goes on
+            first, one = self.meanwhile(self.an_import)
+            self.assertTrue(began.acquire(timeout=20))
+            second, other = self.meanwhile(self.an_import)
+            self.until(lambda: len(sandbox._answers) == 2)
+            self.assertEqual(stop(), {"stopped": True})
+            first.join(20)
+            self.assertTrue(began.acquire(timeout=20))
+            go.set()
+            second.join(20)
+            self.assertIsInstance(one[0], sandbox.Stopped)
+            self.assertEqual(other, [None])
 
     def test_a_full_phone(self):
         with drawing(lambda *_: png()), mock.patch.object(sandbox, "nameless", side_effect=OSError(errno.ENOSPC, "x")):   # weakened: a phone with no room, which can't be made here
@@ -598,6 +795,15 @@ class Pages(unittest.TestCase):
         with drawing(lambda *_: (pd.forget(), png())[1]):   # locked as it was drawn
             self.assertEqual(self.drawn(self.scan).status_code, 200)
             self.assertFalse(pd._pictures)
+
+    def test_gone_when_the_app_stops(self):
+        tmp = pm.in_folder("sanguity-phone-pages-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        script = (f"import asyncio, sys; sys.path.insert(0, {ROOT!r})\nfrom server import crypto, main, phone_documents as pd\ncrypto.keyring.hand_over([{pm.KEY!r}])\n"
+                  "async def go():\n    async with main.lifespan(main.app):\n        pd._keep((1, 'x', 'x', 1, 200), b'x', pd._asked)\n        print(len(pd._pictures))\n"
+                  "    print(len(pd._pictures))\nasyncio.run(go())\n")
+        r = subprocess.run([sys.executable, "-c", script], env={**os.environ, **pm.data_env(tmp), "TMPDIR": tmp}, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.stdout.split(), ["1", "0"], r.stderr)
 
     def test_nothing_is_logged(self):
         with self.assertLogs(level=logging.DEBUG) as said, drawing(lambda *_: 1 // 0):
@@ -662,6 +868,18 @@ class Copies(unittest.TestCase):
             self.assertEqual((r.status_code, r.json()["detail"]), want)
             self.assertEqual(os.listdir(PLAIN), [])
         self.assertEqual(inside("POST", at(self.pid, self.scan, "/copy")).status_code, 200)   # and the next is made
+
+    def test_no_temporary_folder(self):   # as on a full phone: a folder of that name where the app runs isn't its own
+        here = tempfile.mkdtemp(dir=TMP)
+        os.makedirs(os.path.join(here, pd.FOLDER, "mine"))
+        was = os.getcwd()
+        self.addCleanup(os.chdir, was)
+        os.chdir(here)
+        with mock.patch.object(phone_add, "_temporary", return_value=None), self.assertLogs("sanguity", logging.ERROR):   # weakened: a phone with none, which can't be made here
+            pd.clear()
+            self.assertEqual(inside("POST", at(self.pid, self.scan, "/copy")).json(), {"detail": pd.NOT_COPIED_SAID})
+            self.assertEqual(inside("POST", at(self.pid, self.scan, "/copy/done")).status_code, 200)
+        self.assertEqual(os.listdir(os.path.join(here, pd.FOLDER)), ["mine"])
 
     def test_left_by_a_stop(self):
         tmp, temporary = pm.in_folder("sanguity-phone-copy-"), tempfile.mkdtemp(dir=TMP)

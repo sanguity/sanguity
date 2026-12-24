@@ -7,11 +7,14 @@ and for a document of that profile's list: 404 for any other.
   GET  /api/profiles/{pid}/phone/documents/{doc}             one in words: {title, day, "lines": [{label, said}], "records":
              [{event, title, day}], pages, "show": "pages" | "text" | "no", text, said, "file": {name, size_said, said},
              words_said}
+  GET  /api/profiles/{pid}/phone/documents/{doc}/pages       {"pages": n | null}: how many it has, counted now if they weren't,
+             in 10 seconds at most; null for one that can't be counted. Asked for where the answer above has pages null and
+             show "pages", which never waits for it; 409 in words while a file is being read, or for a damaged one
   GET  /api/profiles/{pid}/phone/documents/{doc}/pages/{n}?width=   page n, from 1, as a PNG; 409 in words for one that
-             can't be shown, or while a file is being read, 507 with too little room
+             can't be shown, or while a file is being read or another page drawn, 507 with too little room
   POST /api/profiles/{pid}/phone/documents/{doc}/copy        {"name"}: its file, plain, in "document" of the temporary
              folder; 409 while one is made or for a damaged file, 507 with too little room
-  POST /api/profiles/{pid}/phone/documents/{doc}/copy/done   the copy is deleted: {}
+  POST /api/profiles/{pid}/phone/documents/{doc}/copy/done   the copy is deleted, whoever asks, then {}; 404 with no access
 
 icon: a Lucide icon's name. words_said: that a search doesn't find it by its words. Opening one, a page of it or its copy is
 logged as the web page's opening is; the list and what's searched for are logged nowhere.
@@ -62,6 +65,15 @@ def document(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(g
     return _json(got)
 
 
+@router.get("/api/profiles/{pid}/phone/documents/{doc}/pages")
+def pages(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    with _answered():
+        got = phone_documents.count(db, pid, s["id"], doc)
+    _logged(db, s, pid, doc, request)
+    return got
+
+
 @router.get("/api/profiles/{pid}/phone/documents/{doc}/pages/{n}")
 def page(pid: int, doc: str, n: int, request: Request, width: int = 1000, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
@@ -82,6 +94,6 @@ def copy(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(get_d
 
 @router.post("/api/profiles/{pid}/phone/documents/{doc}/copy/done")
 def copy_done(pid: int, doc: str, s=Depends(user), db=Depends(get_db)):
+    phone_documents.done(pid, doc)   # first: a plain file doesn't stay because the person's access has ended
     need(db, s, pid, "viewer")
-    phone_documents.done(pid, doc)
     return {}
