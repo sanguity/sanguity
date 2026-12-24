@@ -54,6 +54,7 @@ NOT_A_TIME, TIME_AHEAD = "Write the time like 08:30.", "This time hasn't come ye
 NO_TEST, NO_VALUE = "Write the name of the test.", "Write the result."
 NOT_A_NUMBER, NO_LIMIT = "This can't be read as a number. Write it like 11.4.", "Write this as a number, like 11.7."
 OWN_FIELD = "The unit has its own field."
+ALONE = "Write the number alone, like 11.4. What's said about it can go in a visit's note."
 SPAN_TURNED, SPAN_LONG = "The first number is above the second. Write the lower one first.", "Write one number, or two like 2-5."
 TURNED = "The low end of the range is above its high end."
 NO_VISIT = "Write what the visit was for, or who it was with."
@@ -137,9 +138,14 @@ _STEP = re.compile(r"[1-4]\+|[<>=≤≥]*\s*1\s*:\s*\d+", re.ASCII)   # "2+", "<
 _SPAN = re.compile(rf"({_NUMBER}){_TO}({_NUMBER})(?![\d.:])(.*)", re.ASCII)   # "2-5", "2 to 5 seen"
 _LONG = re.compile(rf"{_NUMBER}(?:(?:{_TO}|\s*:\s*){_NUMBER}){{2,}}", re.ASCII)   # "2-5-7"
 _SOME = re.compile(rf"[<>=≤≥]*\s*[-+]?{_NUMBER}(\D.*)", re.ASCII)   # a number and what's after it
-_UP_TO = re.compile(rf"[^\W\d_]{{2,}}{_TO}\d+(?:\.\d+)?")   # "none to 2"
-_PLAIN = re.compile(r"(?:\s+\(?(?:a|[^\W\d_]{2,}(?:[-'’][^\W\d_]+)*)[.,;:)]*)+")   # words, and nothing like a figure or a unit's sign
-_NOT_UNITS = {"in", "cells", "copies"}      # units by themselves, plain words before others: "5 cells seen"
+_WORD = r"[^\W\d_]+(?:[-'’][^\W\d_]+)*"
+_PLAIN = re.compile(rf"(?:\s+\(?{_WORD}[.,;:)]*)+")   # words, and nothing like a figure or a unit's sign
+_NAMED = re.compile(rf"\D*[^\W\d_]{{2,}}\D*{_NUMBER}")   # "Hb-7.1", "about 7.1"
+# The words a number may have by it and still be kept as words. A list of what may pass, never of what may not: a number that a
+# laboratory marks as verified or repeated is often a critical one, and kept as words it's never flagged in Labs.
+COUNTED = frozenset("seen detected present found observed cells copies colonies organisms weeks days".split())   # after it, one at least
+JOINING = frozenset("or and a in per of to about".split())   # among those
+_UP_TO = re.compile(rf"(?:none|no|rare|few|occasional|trace|negative){_TO}{_NUMBER}", re.ASCII | re.I)   # before it: "none to 2"
 
 def _unit_apart(r):
     """A row's fields r with the unit and flag typed after its number put where they go: "11.4 g/dL H" is 11.4 H, in g/dL."""
@@ -154,7 +160,7 @@ def _unit_apart(r):
 def _figures_said(r, numbers):
     """What's wrong with a value that wasn't read as a number, or None for one that's words. In a row with a unit or a range, or
     of a lab with numbers here (numbers), one with a figure in it is a number written wrong, but for what papers have in words:
-    a span, a titer, a step, a number with plain words after it."""
+    a span, a titer, a step, a number with some words by it (COUNTED), each with a flag after it or none."""
     v = r["value"]
     if _ALMOST.fullmatch(v):
         return NOT_A_NUMBER
@@ -165,16 +171,19 @@ def _figures_said(r, numbers):
         return SPAN_TURNED
     if not (r["unit"] or r["low"] or r["high"] or numbers) or not (any(ch.isdigit() for ch in v) or _LETTERS.fullmatch(v)):
         return None
-    if _STEP.fullmatch(v) or _UP_TO.fullmatch(v) or span and not span[3]:
+    v = csv_labs._TRAILING_FLAG.sub("", v).strip()
+    if _STEP.fullmatch(v) or _UP_TO.fullmatch(v):
         return None
-    m = _SOME.fullmatch(v)
+    span, m = _SPAN.fullmatch(v), _SOME.fullmatch(v)
     rest = span[3] if span else m[1] if m else ""
-    words, touching = rest.split(), not rest[:1].isspace()
-    for some in (rest, words[0] if len(words) > 1 and words[0].lower() not in _NOT_UNITS else ""):
-        read = some.strip() and csv_labs._after_number(some.strip(), "", touching, r["test"])
+    said = {w.lower() for w in re.findall(_WORD, rest)} if _PLAIN.fullmatch(rest) else set()
+    if span and not rest or said & COUNTED and said <= COUNTED | JOINING:
+        return None
+    for some in (rest.strip(), *rest.split()[:0 if said & JOINING else 1]):
+        read = some and csv_labs._after_number(some, "", not rest[:1].isspace(), r["test"])
         if read and read[0] and not (len(read[0]) == 1 and read[0].isalpha()):   # ("1S": as likely 15)
             return OWN_FIELD
-    return None if _PLAIN.fullmatch(rest) else NOT_A_NUMBER
+    return ALONE if said or _NAMED.fullmatch(v) else NOT_A_NUMBER
 
 
 def _comma_said(text):
@@ -376,10 +385,13 @@ def _flag(p):
 
 
 def _result(name, r, s, labs):
-    """(a result's name and value with its unit, its range and flag), as it'll be kept. s: the lab it's on, r: read_row's."""
+    """(a result's name and value with its unit, its range and flag), as it'll be kept. s: the lab it's on, by its test's name, as the person's own
+    ranges are, not one name_apart gave it; r: read_row's."""
     if r["x"] is None:
         of = series._range_words({"lo": r["lo"], "hi": r["hi"], "edge": r["edge"]})
-        return " ".join(x for x in (name, phone_review.quoted(r["reported"]), units.said(r["unit"])) if x), f"{NOT_COMPARED} {of}" if of else IN_WORDS
+        flag = _flag(r)   # (one written after the words, which Labs shows)
+        return " ".join(x for x in (name, phone_review.quoted(r["reported"]), units.said(s["unit"] or r["unit"])) if x), \
+            (f"flagged{'' if flag == 'flagged' else ' ' + flag}, " if flag else "") + (f"{NOT_COMPARED} {of}" if of else IN_WORDS)
     p = series._judged(s, [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]], labs.rcfg)
     series._apart(p)   # ("80 H" is said 80, as Labs does)
     return f"{name} {' '.join(x for x in (p['text'], units.said(r['unit'])) if x)}", _range_said(p)
@@ -625,7 +637,7 @@ class _Results(_Typed):
     def _names(self):
         """The name each of c.lab's labs has in the records once it's saved, by the answers given now and those remembered: as
         routes_manual.save names it, then as the records do as they're put together (units.name_apart). The one place a name to
-        be said is worked out. A lab still asked about has its test's name."""
+        be said is worked out, and each lab's test (self.tests), which its range is found by. A lab still asked about has its test's name."""
         c, picked = self.c, {q["ref"]: q for q in self.asks if q["kind"] == "unit" and q["ask"]["picked"] is not None}
         picks = unitreview.choices(c.unit_plan, {ref: q["send"][q["ask"]["picked"]] for ref, q in picked.items()})
         new = labmap.apply(c.lab, picks["rename"])["labs"]
@@ -634,7 +646,9 @@ class _Results(_Typed):
         every = [{**s} for s in [*(s for s in self.labs.raw if isinstance(s, dict)), *new]]
         units.name_apart({"labs": every}, lambda *of: chosen.get(unitchoices.lookup(*of)))
         asked = {i for e in c.unit_plan["asked"] if e["ref"] not in picked for i in e["of"]}
-        return [units.test_of(s) if i in asked else s["name"] for i, s in enumerate(every[len(every) - len(new):])]
+        mine = every[len(every) - len(new):]
+        self.tests = [units.test_of(s) for s in mine]
+        return [self.tests[i] if i in asked else s["name"] for i, s in enumerate(mine)]
 
     def _at(self, k):
         """The place in c.lab's labs of row k's."""
@@ -645,7 +659,8 @@ class _Results(_Typed):
         r, i = self.c.got[k - 1][1], self._at(k)
         to, unit = self.names[i], self.c.lab["labs"][i]["unit"]
         name = phone_review.line(self.labs.name(to, self.names), phone_labs.NAME)
-        return *_result(name, r, {"name": to, "unit": unit}, self.labs), _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"])))
+        head, tail = _result(name, r, {"name": self.tests[i], "unit": unit}, self.labs)
+        return head, tail, _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"])))
 
 
 # ---------------------------------------------------------------- a visit

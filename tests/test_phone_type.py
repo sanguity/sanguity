@@ -150,6 +150,16 @@ class Said(unittest.TestCase):
         self.assertEqual(save(pid, rows)["said"][1], "Ferritin 40 ng/mL, below 50–150 (range from settings)")
         self.assertEqual(said_of(pid), ["Ferritin 40 ng/mL, below 50–150 (range from settings)"])
 
+    def test_a_range_of_their_own_on_a_chart_kept_apart(self):
+        for test, first, unit, low, high, value in (("Hemoglobin", "g/dL", "mmol/L", 8.5, 11, "7.4"), ("Zinc", "ug/dL", "furlongs", 20, 30, "1.")):
+            pid = profile("Own range apart", [lab(test, first, [["2026-02-01T08:00:00", 90, None, None, "", "90"]])])
+            put(pid, ranges__overrides=[{"lab": test, "unit": unit, "sex": "any", "ageFrom": None, "ageTo": None, "low": low, "high": high}])
+            for n, day in enumerate((DAY, "2026-11-10")):
+                rows = [{"test": test, "value": f"{value}{n + 1}", "unit": unit}]
+                got = save(pid, rows, day=day, answers={q["id"]: "apart" for q in ask(pid, rows, day=day)["asks"]})
+                self.assertEqual(got["said"][1].partition(". ")[0] if ". " in got["said"][1] else got["said"][1], said_of(pid, day)[0])
+                self.assertIn(f"{test} ({unit}) {value}{n + 1} {unit}, below {low:g}–{high}", got["said"][1])
+
     def test_a_text_is_kept_as_it_is_said(self):
         """Nothing that can't be seen is kept: a mark that turns the words after it round, a control character."""
         pid = profile("Marks")
@@ -211,7 +221,7 @@ class Slips(unittest.TestCase):
             self.assertEqual(ask(self.pid, [{"test": "Blood group", "value": v}])["said"][1], f"Blood group “{v}”, given in words, so not judged. {phone_type.NEW_LAB}")
         self.assertEqual(ask(self.pid, [HB | {"value": "Positive"}])["problems"], [])
 
-    SHAPES = ("2-5", "2 – 5", "2 to 5", "0.5-1.5", "1:80", "<1:80", "≥ 1:80", "1+", "4+", "<20 detected", "5 seen", "5 cells seen", "-5 not sure", "2-5 seen", "none to 2")
+    SHAPES = ("2-5", "2 – 5", "2 to 5", "0.5-1.5", "1:80", "<1:80", "≥ 1:80", "1+", "4+", "<20 detected", "5 seen", "5 cells seen", "-5 observed", "2-5 seen", "2 or a found", "none to 2", "Rare - 5")
 
     def test_words_with_figures_as_papers_have_them(self):
         """A span, a titer, a step, a number with plain words after it: kept as words with a unit, a range and a lab of numbers, never a point."""
@@ -231,12 +241,39 @@ class Slips(unittest.TestCase):
     def test_what_is_still_a_number_written_wrong(self):
         for v, why in (("114 g/L approx", phone_type.OWN_FIELD), ("2-5 mg/dL", phone_type.OWN_FIELD), ("2-5%", phone_type.OWN_FIELD), ("11.4e", phone_type.NOT_A_NUMBER), ("5seen", phone_type.NOT_A_NUMBER),
                        ("2-S", phone_type.NOT_A_NUMBER), ("1:8O", phone_type.NOT_A_NUMBER), ("11:4", phone_type.NOT_A_NUMBER), ("--5 seen", phone_type.NOT_A_NUMBER), ("2--5", phone_type.NOT_A_NUMBER),
-                       ("5+", phone_type.NOT_A_NUMBER), ("about 11.4", phone_type.NOT_A_NUMBER), ("5 seen 3", phone_type.NOT_A_NUMBER), ("5.1.2 seen", phone_type.NOT_A_NUMBER),
+                       ("5+", phone_type.NOT_A_NUMBER), ("about 11.4", phone_type.ALONE), ("5 seen 3", phone_type.NOT_A_NUMBER), ("5.1.2 seen", phone_type.NOT_A_NUMBER),
                        ("2,5-3", "Write it with a point, not a comma: 2.5."), ("5-2", phone_type.SPAN_TURNED), ("5 to 2 seen", phone_type.SPAN_TURNED),
                        ("2-5-7", phone_type.SPAN_LONG), ("2 to 5 to 7", phone_type.SPAN_LONG), ("1:80:2", phone_type.SPAN_LONG)):
             self.assertEqual(self.value(value=v), [("value", why)], v)
             if why in (phone_type.SPAN_TURNED, phone_type.SPAN_LONG):   # (whatever the row)
                 self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [why], v)
+
+    def test_only_listed_words_may_stand_by_a_number(self):
+        """A number with any other word by it is asked for alone: "7.1 verified" is mostly a critical one, which as words nothing would flag."""
+        for v in ("7.1 repeated", "7.1 verified", "7.1 low repeated", "7.1 ok", "7.1 crit low", "7.1 is low", "7.1 seen verified", "2-5 repeated", "11.4 gdL", "7.1 mmols", "7.1 per cent", "7 point one",
+                  "<20 confirmed", "Hb-7.1", "HGB - 7.1", "approx - 7.1", "up to 5", "Hb 7.1", "seen to 5"):
+            for more in ({}, {"unit": "", "low": ""}, {"unit": "", "low": "", "high": ""}):   # (a unit and a range, a limit alone, a lab with numbers)
+                self.assertEqual(self.value(value=v, **more), [("value", phone_type.ALONE)], (v, more))
+        for v in ("7.1 of", "7.1 to a"):   # (words that only join)
+            self.assertEqual(self.value(value=v), [("value", phone_type.ALONE)], v)
+        for v in ("none to 2", "No - 1", "few–5", "occasional to 3", "Trace - 1", "negative to 1", "5 cells or colonies found", "5 cells", "20 weeks", "7.1 detected (present)"):
+            self.assertEqual(ask(self.pid, [HB | {"value": v}])["problems"], [], v)
+
+    def test_a_flag_of_words_is_said_as_labs_has_it(self):
+        for v, flag in (("2-5 seen high", "high"), ("<20 detected HH", "high"), ("2-5 L", "low"), ("Positive H", None), ("5 seen low", "low"), ("2-5 seen", None), ("Positive", None)):
+            for n, more in enumerate(({"unit": "g/dL", "low": "11.7", "high": "15.5"}, {})):
+                pid = profile("Word flags")
+                got = save(pid, [{"test": "Hemoglobin", "value": v, **more}])
+                (s, t), = [(s, t) for s in ready(pid) for t in s.texts]
+                self.assertEqual((t.said, t.flag, len(s.points)), (v, flag, 0))
+                self.assertEqual(got["said"][1], f"Hemoglobin “{v}”{'' if n else ' g/dL'}, " + (f"flagged {t.flag}, " if t.flag else "")
+                                 + ("given in words, so not judged" if n else "kept as words, so not compared with the range 11.7–15.5"))
+
+    def test_words_are_said_in_their_charts_unit(self):
+        pid = profile("Chart's unit")
+        got = save(pid, [{"test": "Hemoglobin", "value": "11.4", "unit": "g/dL"}, {"test": "Hemoglobin", "value": "5 seen", "unit": "mg/L"}])
+        s, = [s for s in ready(pid) if s.texts]
+        self.assertTrue(got["said"][2].startswith(f"{s.name} “5 seen” {s.unit}, "), (got["said"], s.unit))
 
     def test_other_keyboards_figures(self):
         line = lambda **r: ask(self.pid, [HB | r])["said"][1]   # noqa: E731
