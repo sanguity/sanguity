@@ -26,7 +26,10 @@ RUN --mount=type=bind,from=tesseract,source=/out,target=/tmp/tesseract \
     cp -a /tmp/tesseract/. / \
  && apk add --no-cache giflib libgomp libjpeg-turbo libpng libstdc++ libwebp libwebpmux tiff \
  && mkdir -p /usr/share/tessdata \
- && wget -q -O /usr/share/tessdata/eng.traineddata "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/${TESSDATA_FAST}/eng.traineddata" \
+ && for wait in 10 30 60 0; do \
+      wget -q -O /usr/share/tessdata/eng.traineddata "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/${TESSDATA_FAST}/eng.traineddata" && break; \
+      echo "eng.traineddata could not be downloaded; waiting ${wait} s"; sleep "$wait"; \
+    done \
  && echo "${TESSDATA_ENG_SHA256}  /usr/share/tessdata/eng.traineddata" | sha256sum -c - \
  && tesseract --list-langs
 COPY requirements.txt /app/requirements.txt
