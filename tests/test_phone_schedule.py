@@ -431,7 +431,8 @@ class Set(Case):
         x = of(pid)["lines"][0]
         for _ in range(2):
             got = ask("PUT", pid, {**x, "times": at("09:30"), "until": "2026-12-11"}, x["id"]).json()
-            self.assertEqual((got["done_said"], [(y["times"][0]["at"], y["from"], y["until"]) for y in got["lines"]]), ("Schedule saved.", [("08:00", "2026-12-01", "2026-12-11")]))
+            self.assertEqual((got["done_said"], [(y["times"][0]["at"], y["from"], y["until"]) for y in got["lines"]]),
+                             ("Schedule saved. Today's dose is already logged, so its times, amounts and days stay as they were.", [("08:00", "2026-12-01", "2026-12-11")]))
 
     def test_a_change_goes_by_the_phones_clock(self):
         """Whatever zone the line was saved in, as on Today: here a day further on in that zone."""
@@ -690,6 +691,7 @@ class Set(Case):
 class MovedBack(Case):
     """A line whose days before a change are another's, changed again with its From moved back: those days stay as they were."""
     BEFORE = " It counts from {}: the days before stay as they were."
+    FIRST = " To start earlier, first change the until date of the line that ends {}."
     BOTH = " It counts from tomorrow: today's dose is already logged, and the days before stay as they were."
 
     def days(self, pid):
@@ -729,7 +731,8 @@ class MovedBack(Case):
                         if logged:
                             self.assertEqual(meds_of(pid)["week_said"], week)
                         self.assertEqual(got["done_said"].replace("\u00a0", " "), "Schedule saved." + (
-                            (self.TOMORROW if back == "2026-12-11" else self.BOTH) if logged else "" if back == first else self.BEFORE.format("today")))
+                            (self.TOMORROW if back == "2026-12-11" else self.BOTH + self.FIRST.format("Dec 11, 2026")) if logged
+                            else "" if back == first else self.BEFORE.format("today") + self.FIRST.format("Dec 10, 2026")))
 
     TOMORROW = " It counts from tomorrow: today's dose is already logged."
 
@@ -742,7 +745,7 @@ class MovedBack(Case):
         self.assertEqual(x["from"], "2026-12-05")
         for lost in (False, True, True):
             r = ask("PUT", pid, {**x, "from": "2026-12-01"}, x["id"])
-            self.assertEqual((r.status_code, r.json()["done_said"].replace("\u00a0", " ")), (200, "Schedule saved." + self.BEFORE.format("Dec 5, 2026")), lost)
+            self.assertEqual((r.status_code, r.json()["done_said"].replace("\u00a0", " ")), (200, "Schedule saved." + self.BEFORE.format("Dec 5, 2026") + self.FIRST.format("Dec 4, 2026")), lost)
             self.assertEqual(self.days(pid), before)
 
     def test_changed_on_another_day_too(self):
@@ -764,7 +767,72 @@ class MovedBack(Case):
             r = ask("PUT", pid, {**next(x for x in of(pid)["lines"] if x["id"] == rid), **sent}, rid)
             self.assertEqual(r.status_code, 200, r.body)
         self.assertEqual([x["from"] for x in stored(pid)], ["2026-12-12", "2026-12-01"])
-        self.assertEqual(r.json()["done_said"], "Schedule saved." + self.BOTH)
+        self.assertEqual(r.json()["done_said"], "Schedule saved." + self.BOTH + self.FIRST.format("Dec 11, 2026"))
+
+    def test_the_line_that_stands_in_the_way(self):
+        """The one named is the one that ends the day before as it's saved, where the change itself made one too; and once its until
+        is earlier, the line can begin earlier."""
+        pid = made.simple(("08:00",))
+        rid = of(pid)["lines"][0]["id"]
+        line_ = lambda: next(x for x in of(pid)["lines"] if x["id"] == rid)   # noqa: E731
+        with now("2026-12-05T12:00"):
+            ask("PUT", pid, {**line_(), "times": at("20:00")}, rid)
+        r = ask("PUT", pid, {**line_(), "times": at("21:00"), "from": "2026-12-01"}, rid)
+        self.assertEqual(r.json()["done_said"], "Schedule saved." + self.BEFORE.format("today") + self.FIRST.format("Dec 10, 2026"))
+        old = next(x for x in of(pid)["lines"] if x["until"] == "2026-12-10")
+        self.assertEqual(ask("PUT", pid, {**old, "until": "2026-12-08"}, old["id"]).json()["done_said"], "Schedule saved.")
+        self.assertEqual(ask("PUT", pid, {**line_(), "from": "2026-12-09"}, rid).json()["done_said"], "Schedule saved.")
+        self.assertEqual(line_()["from"], "2026-12-09")
+
+    def test_two_that_now_give_doses_on_the_same_days(self):
+        """The line with the days before given a later until, or none: saved, and said; not again for a change that adds no such day."""
+        def two(times=("20:00",), **more):
+            pid = made.simple(("08:00",))
+            x = of(pid)["lines"][0]
+            self.assertEqual(ask("PUT", pid, {**x, "times": at(*times), **more}, x["id"]).status_code, 200)
+            return (pid, *of(pid)["lines"])
+        said = lambda r: r.json()["done_said"].replace("\u00a0", " ").removeprefix("Schedule saved.")   # noqa: E731
+        for until, says in ((None, " From today, this line and the one at 8:00 PM both give doses."), ("2026-12-11", " Today, this line and the one at 8:00 PM both give doses."),
+                            ("2026-12-15", " From today to Dec 15, 2026, this line and the one at 8:00 PM both give doses."), ("2026-12-09", "")):
+            pid, new, old = two()
+            with self.subTest(until):
+                self.assertEqual(said(ask("PUT", pid, {**old, "until": until}, old["id"])), says)
+        pid, new, old = two()
+        ask("PUT", pid, {**old, "until": "2026-12-20"}, old["id"])
+        old = next(x for x in of(pid)["lines"] if x["id"] == old["id"])
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": "2026-12-18"}, old["id"])), "")
+        old = next(x for x in of(pid)["lines"] if x["id"] == old["id"])
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": None}, old["id"])), " From today, this line and the one at 8:00 PM both give doses.")
+        pid, new, old = two(days=["mo"])   # (Dec 11 is a Friday)
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": "2026-12-13"}, old["id"])), "", "none of its days")
+        self.assertEqual(said(ask("PUT", pid, {**old, "was": of(pid)["lines"][1]["was"], "until": None}, old["id"])), " From Dec 14, 2026, this line and the one at 8:00 PM both give doses.")
+        pid, new, old = two(asneeded=True, times=())
+        self.assertEqual(said(ask("PUT", pid, {**old, "until": None}, old["id"])), "", "As needed gives none")
+
+    def test_not_beside_one_thats_paused(self):
+        pid = made.simple(("08:00",))
+        x = of(pid)["lines"][0]
+        ask("PUT", pid, {**x, "times": at("20:00")}, x["id"])
+        ask("PATCH", pid, {"paused": True}, x["id"])
+        old = of(pid)["lines"][1]
+        self.assertEqual(ask("PUT", pid, {**old, "until": None}, old["id"]).json()["done_said"], "Schedule saved.")
+
+    def test_beside_several(self):
+        pid = made.simple(("08:00",))
+        rid = of(pid)["lines"][0]["id"]
+        for day, hm in (("2026-12-04", "09:00"), ("2026-12-07", "10:00")):
+            with now(day + "T12:00"):
+                ask("PUT", pid, {**next(x for x in of(pid)["lines"] if x["id"] == rid), "times": at(hm)}, rid)
+        first = next(x for x in of(pid)["lines"] if x["from"] == "2026-12-01")
+        self.assertEqual(ask("PUT", pid, {**first, "until": None}, first["id"]).json()["done_said"].replace("\u00a0", " "),
+                         "Schedule saved. From Dec 4, 2026, this line and the ones at 9:00 AM and 10:00 AM give doses on the same days.")
+
+    def test_two_set_apart(self):
+        """Lines that always gave doses side by side aren't said to, whatever is changed of them."""
+        pid = made.simple(("08:00",))
+        line(pid, KEY, ["20:00"], [ONE], start="2026-11-01")
+        x = of(pid)["lines"][0]
+        self.assertEqual(ask("PUT", pid, {**x, "times": at("09:00")}, x["id"]).json()["done_said"], "Schedule saved.")
 
     def test_days_before_that_end_on_no_day(self):
         """As an imported file may have it: the line begins on the first real day after."""

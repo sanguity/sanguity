@@ -38,6 +38,8 @@ NOT_CURRENT, OVER = "It gives no doses while this medication isn't current.", "I
 SAVED, REMOVED = "Schedule saved.", "Removed from the schedule."   # meds.js mrSend, with those of switch()
 TOMORROW = " It counts from tomorrow: today's dose is already logged."   # the same
 TOMORROW_TOO = TOMORROW[:-1] + ", and the days before stay as they were."
+EARLIER = " To start earlier, first change the until date of the line that ends {}."
+AS_IT_WAS = " Today's dose is already logged, so its times, amounts and days stay as they were."
 NONE_LEFT = "The days before {} stay as they were, so it can't end before then. Pick a later until date, or remove it."
 UNITS = [many for _, many in phone_meds.UNITS.values() if many]
 WEEK = [{"id": d, "said": mr.DAY_NAMES[d]} for d in mr.DAYS]
@@ -224,10 +226,55 @@ def _asks_again(before, after):
     return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {at}. {do}"
 
 
-def _saved(db, pid, s, name, before, said=SAVED):
-    """The answer once a line is added or changed."""
+def _on(b, day):
+    """The day in a sentence: "today", "tomorrow", "Dec 5, 2026"."""
+    return "today" if day == b.iso else "tomorrow" if day == phone_meds._shift(b.iso, 1) else b.dates.on(day)
+
+
+def _shared(sch, a, x):
+    """(the first day two lines both give doses, the last one, "9999" for no end), or None for none."""
+    if any(r["asneeded"] or r["paused"] for r in (a, x)):
+        return None
+    start = max(mr.begins(r, sch.m) for r in (a, x))
+    end, days = min(mr.ends(r, sch.m)[0] or "9999" for r in (a, x)), {*a["days"]} & {*x["days"]}
+    try:
+        week = [phone_meds._shift(start, n) for n in range(7)]
+    except (ValueError, OverflowError):   # (a day there isn't, as an imported file may have)
+        return None
+    first = next((d for d in week if mr.DAYS[date.fromisoformat(d).weekday()] in days), None)
+    return (first, end) if first and first <= end else None
+
+
+def _beside(before, after, rid):
+    """What's said once line rid is saved, when it now gives doses on days it didn't before beside a line it was made
+    from, one made from it, or one that ended the day before the other began."""
+    b, m = after.b, after.m
+    was, now = ({x["id"]: x for x in sch.lines} for sch in (before, after))
+    if m is None or not phone_meds._current(b, m) or rid not in was or rid not in now:
+        return ""
+    old, new, days, at = was[rid], now[rid], [], []
+    for i, x in now.items():
+        y = was.get(i)
+        if i == rid or y is None or not ((y["at"], y["by"]) == (old["at"], old["by"]) or y["until"] and _after(y["until"]) == old["from"]
+                                         or old["until"] and _after(old["until"]) == y["from"]):
+            continue
+        had, has = _shared(before, old, y), _shared(after, new, x)
+        if has and (had is None or has[0] < had[0] or has[1] > had[1]):
+            days.append(has)
+            at.append(x["times"])
+    if not days:
+        return ""
+    first, last = min(d for d, _ in days), max(d for _, d in days)
+    on = _on(b, first)
+    when = f"from {on}" + ("" if last == "9999" else f" to {_on(b, last)}") if first != last else on if on in ("today", "tomorrow") else f"on {on}"
+    others = f"the one at {_times(at[0])} both give doses" if len(at) == 1 else f"the ones at {_times(sum(at, []))} give doses on the same days"
+    return f" {when[0].upper()}{when[1:]}, this line and {others}."
+
+
+def _saved(db, pid, s, name, before, said=SAVED, rid=None):
+    """The answer once a line is added, or line rid changed."""
     after = _Schedule(db, pid, s["id"], name)
-    return {**after.now(), "done_said": said + _asks_again(before, after)}
+    return {**after.now(), "done_said": said + _beside(before, after, rid) + _asks_again(before, after)}
 
 
 def _done(db, pid, s, name, said, was):
@@ -282,9 +329,7 @@ def _after(day):
 
 def _kept_said(sch, day):
     """What's said of a line that begins on day, not on the earlier From sent."""
-    b = sch.b
-    on = "today" if day == b.iso else "tomorrow" if day == phone_meds._shift(b.iso, 1) else b.dates.on(day)
-    return f" It counts from {on}: the days before stay as they were."
+    return f" It counts from {_on(sch.b, day)}: the days before stay as they were."
 
 
 def _as_saved(sch, rid, r, on):
@@ -340,7 +385,11 @@ def change(db, pid, s, ip, name, rid, sent):
         or held and r["from"] == first == phone_meds._shift(sch.b.iso, 1) and any(_on_today(sch)[4])
     early = held and asked["from"] < sch.b.iso
     said = (TOMORROW_TOO if early else TOMORROW) if tomorrow else _kept_said(sch, r["from"]) if held else ""
-    out = _saved(db, pid, s, name, sch, SAVED + said)
+    if held and (early or not tomorrow):   # what stands in the way of the From sent
+        said += EARLIER.format(sch.b.dates.on(phone_meds._shift(r["from"], -1)))
+    if logged and not before and mr._gives(asked) != mr._gives(was) == mr._gives(r):   # (it ends today: counted_from)
+        said += AS_IT_WAS
+    out = _saved(db, pid, s, name, sch, SAVED + said, rid)
     _last = pid, rid, next((x["was"] for x in out["lines"] if x["id"] == rid), None), out["day"], out["done_said"], asked
     return out
 
