@@ -544,7 +544,7 @@ class AliasChange(unittest.TestCase):
                 return kept, sum(len(s.get("pts") or []) + len(s.get("txt") or []) for s in kept["labs"])
             self.assertEqual(fresh(parsed(*old))[1], 0)
             kept, n = fresh(parsed(*new))
-            self.assertEqual(n, 4)   # (owner OK pending)
+            self.assertEqual(n, 4)   # (owner OK 2026-12-24)
             records.store(db, pid, kept, "upload", "csv")
             self.assertEqual(fresh(parsed(*old))[1], 0, "after the new chart's key is known too")
             self.assertEqual(fresh(parsed(*new))[1], 0)
@@ -559,7 +559,7 @@ class AliasChange(unittest.TestCase):
         self.assertEqual([p[1] for (n, _), s in labs.items() if n.startswith("Hemoglobin") for p in s["pts"]], [13.9, 0.03])
         rows = {r[0]: n for e in data["events"] if e["k"] == "labitem" and e["t"].startswith("2026-04-02")
                 for r, n in zip(data["details"][str(e["id"])]["rows"], data["details"][str(e["id"])].get("series") or [None])}
-        self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)", "Hemoglobin": None})   # (owner OK pending)
+        self.assertEqual(rows, {"Glucose": None, "WBC": "WBC (urine)", "RBC": "RBC (urine)", "Hemoglobin": None})   # (owner OK 2026-12-24)
 
     def test_a_pdf_or_a_fhir_file_saved_before_is_found_as_here(self):
         """The same of a PDF holding a blood panel and a urinalysis whose glucose is words alone, and of FHIR records that

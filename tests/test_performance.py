@@ -1386,7 +1386,7 @@ class PageBudgets(unittest.TestCase):
             browser.close()
         measure("share_printed_pages", {k: len(v[2]) for k, v in printed.items()})
         for label, (head, back, pages) in printed.items():
-            self.assertEqual([head, back], ["Test Latest Place in its range Trend Results", [True, 1]], f"{label}: the histories put back after printing")   # (owner OK pending)
+            self.assertEqual([head, back], ["Test Latest Place in its range Trend Results", [True, 1]], f"{label}: the histories put back after printing")   # (owner OK 2026-12-24)
             self.assertTrue(len(pages) > 3 and max(p[0] for p in pages[:-1]) <= 792 / 4, [label, pages])
             self.assertTrue(all(bool(h) == bool(rs) and (not rs or h[0] < rs[0]) for _, h, rs in pages), [label, pages])
         self.assertGreater(sum(1 for _, h, rs in printed["Ten years of results, printed (performance)"][2] if not rs), 50, "pages holding only a history")

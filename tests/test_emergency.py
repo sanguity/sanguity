@@ -283,9 +283,9 @@ class Rules(unittest.TestCase):
             for n in range(14)]} for i in ecard.IDS}})
         v = emergency.view(card, "Robin")
         want = {("letter", "page"): "f99b94ed9ab5a258bdbc707bc55dda1c0d1786bb038134e546215a9da3123955",
-                ("letter", "wallet"): "f82e39089e40f6855c3890f0c0f29f6c9b085a9d1812f7447b4e5b6445d5d0f4",   # (owner OK pending)
+                ("letter", "wallet"): "f82e39089e40f6855c3890f0c0f29f6c9b085a9d1812f7447b4e5b6445d5d0f4",   # (owner OK 2026-12-24)
                 ("a4", "page"): "46d3f84a71c4f758da8f79c2a9b48e815cec7e1806d6cac73dcf17256df6a576",
-                ("a4", "wallet"): "ab12000835b1ca143868f8f988272efbb4d8026c492fe6e3d6d421e053267731"}   # (owner OK pending)
+                ("a4", "wallet"): "ab12000835b1ca143868f8f988272efbb4d8026c492fe6e3d6d421e053267731"}   # (owner OK 2026-12-24)
         for (paper, form), h in want.items():
             self.assertEqual(hashlib.sha256(emergency.render_pdf(v, paper, form)).hexdigest(), h, (paper, form))
 

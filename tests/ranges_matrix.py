@@ -299,16 +299,16 @@ def listed(flag, given, unit):
     return (MARK[flag] + " " if flag else "") + f"{given} {unit}"
 
 
-def panel(judged, unplaced=0):   # (owner OK pending)
+def panel(judged, unplaced=0):   # (owner OK 2026-12-24)
     """The lab panel's "Inside own range", its row of those flagged by mark and "No range on the report" (by their keys,
     in, out and norange) for results judged so ([flag, low, high, ...] each): inside its range, one with a range and no ▲
     or ▼ (a ◆ is placed by its range where it can be: inside it); a flagged result with no range has none. unplaced of them, bounds
-    that may be in or out of their range (in_or_out), are counted apart (owner OK pending)."""
+    that may be in or out of their range (in_or_out), are counted apart (owner OK 2026-12-24)."""
     ranged = [lo is not None or hi is not None for _, lo, hi, *_ in judged]
-    inside = sum(1 for (f, *_), r in zip(judged, ranged) if r and f not in ("H", "L")) - unplaced   # (owner OK pending)
-    placed = sum(ranged) - unplaced   # (owner OK pending)
+    inside = sum(1 for (f, *_), r in zip(judged, ranged) if r and f not in ("H", "L")) - unplaced   # (owner OK 2026-12-24)
+    placed = sum(ranged) - unplaced   # (owner OK 2026-12-24)
     out = [f"{MARK[k]} {n} {w}" for k, w in (("H", "above"), ("L", "below"), ("A", "flagged")) for n in [sum(1 for f, *_ in judged if f == k)] if n]
-    want = {"in": f"{inside} of {placed} ({int(inside / placed * 100 + .5)}%)" + (f"; {unplaced} may be in or out of {'its' if unplaced == 1 else 'their'} range" if unplaced else "") if any(ranged) else "None has a range"}   # (owner OK pending)
+    want = {"in": f"{inside} of {placed} ({int(inside / placed * 100 + .5)}%)" + (f"; {unplaced} may be in or out of {'its' if unplaced == 1 else 'their'} range" if unplaced else "") if any(ranged) else "None has a range"}   # (owner OK 2026-12-24)
     if any(ranged) or out:
         want["out"] = " · ".join(out) or "None"
     if not all(ranged):
@@ -808,7 +808,7 @@ LATEST = {
 }
 LATEST_LABS = [n for n, _ in LATEST]
 LATEST_JUDGED = {"Potassium": [["", 3.5, 5.1]] * 19 + [["H", 3.5, 5.1]], "Sodium": [["", 135, 145]] * 19 + [["H", 135, 145]]}
-LATEST_TILES = {"Potassium": ["▲ High", "5.2", "↑ 0.8", "↑ 0.8"], "Sodium": ["▲ High", "150", "↑ 9", "↑ 9"]}   # (owner OK pending)
+LATEST_TILES = {"Potassium": ["▲ High", "5.2", "↑ 0.8", "↑ 0.8"], "Sodium": ["▲ High", "150", "↑ 9", "↑ 9"]}   # (owner OK 2026-12-24)
 LATEST_OUT = {"Potassium": ["5.2 mmol/L ▲ High", "ref 3.5–5.1"], "Sodium": ["150 mmol/L ▲ High", "ref 135–145"]}
 LATEST_DAYS = {(1, 2): [("Potassium", "H"), ("Sodium", "H")], (2, 2): [("Potassium", "H"), ("Sodium", "H")]}
 
