@@ -29,10 +29,11 @@ SHOWN = (("stay", "Hospital stays", ("stay",)), ("visit", "Visits", ("visit",)),
          ("med", "Medications", ("med", "rx")))
 LATER = frozenset(("claim", "exercise", "ecg", "rhythm", "journal", "mood", "cycle"))
 KIND_OF = {k: kind for kind, _, ks in SHOWN for k in ks}
-LABEL = {"lab": "Lab draw", "imaging": "Imaging", "procedure": "Procedure", "study": "Report / study", "message": "Conversation",
+LABEL = {"lab": "Lab results", "imaging": "Imaging", "procedure": "Procedure", "study": "Report / study", "message": "Message",
          "appt_msg": "Appointment message", "auto_msg": "Automated message", "letter": "Letter", "document": "Document",
          "stay": "Hospital stay", "visit": "Visit", "contact": "Chart activity", "med": "Medication", "rx": "Pharmacy fill",
-         "immunization": "Immunization"}   # util-app.js KIND_LABEL
+         "immunization": "Immunization"}   # util-app.js KIND_LABEL, but for the kinds in WAS
+WAS = {"lab": "Lab draw", "message": "Conversation"}   # what the page calls them: a search finds them by that too
 KIND_WORDS = {"immunization": "immunizations vaccines vaccinations shots"}
 KEY_WORDS = {"poa": "power of attorney proxy", "polst": "physician orders", "dnr": "do not resuscitate", "organ": "donor"}
 
@@ -202,7 +203,7 @@ class _Ready:
 
     def _row(self, e, k, at, res):
         title, sub = line(e.get("title")), line(e.get("sub"))
-        words = [title, sub, LABEL[k], KIND_WORDS.get(k, "")]
+        words = [title, sub, LABEL[k], WAS.get(k, ""), KIND_WORDS.get(k, "")]
         if key := _dict(e.get("keyDoc")).get("kind"):
             words += ["key document", keydocs.KINDS.get(key, ""), KEY_WORDS.get(key, "")]
         if k == "lab":
@@ -214,15 +215,20 @@ class _Ready:
                 "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [(n, p.flag) for n, _, p in res if p.flag],
                 "abn": e["abn"] if isinstance(e.get("abn"), int) and not isinstance(e.get("abn"), bool) else 0}
 
-    def under(self, r, tests=None):
-        """The line under a row's title: how many of a draw's results are out of range (only the tests a search names,
-        where it names any), then who, where or what; its kind where it says nothing."""
+    def flagged(self, r, tests=None):
+        """{"flag", "flag_said"}: how many of a draw's results are outside their range, "2 outside range", and how many are only flagged by
+        their report, "1 flagged" (of the tests a search names, where it names any); both null with neither."""
         flags, n = [], r["abn"]
         if r["k"] == "lab" and (tests or r["drawn"]):
             flags = [f for i, f in r["flags"] if not tests or i in tests]
             n = len(flags)
-        out = " · ".join(x for x in (f"{n} {ranges.flagged_words(flags, 'short')}" if n else "", r["sub"]) if x)
-        return out or (LABEL[r["k"]] if r["title"] != LABEL[r["k"]] else "")
+        odd = sum(map(ranges.says_neither, flags))
+        said = " · ".join(x for x in (f"{n - odd} outside range" if n > odd else "", f"{odd} flagged" if odd else "") if x)
+        return {"flag": "flagged" if said else None, "flag_said": said or None}
+
+    def under(self, r):
+        """The line under a row's title: who, where or what; its kind where the record says nothing."""
+        return r["sub"] or (LABEL[r["k"]] if r["title"] != LABEL[r["k"]] else "")
 
 
 def _day_alone(x):
@@ -287,7 +293,8 @@ def _doc(doc, x):
 
 
 def timeline(db, pid, uid, kind="", q="", after=""):
-    """{"groups": [{"month": "2026-12", "rows": [{"id", "kind", "title", "under", "day", "docs"}]}], "next", "counts"}:
+    """{"groups": [{"month": "2026-12", "rows": [{"id", "kind", "title", "under", "flag", "flag_said", "day",
+    "docs"}]}], "next", "counts"}:
     PAGE rows, newest first, under the month each day is in (one that goes on on the next page is there again). next: the
     `after` of the next page, or null. counts: {"all", "kinds": [{"kind", "label", "n"}], "later"}: every row the search
     finds, whatever kind is chosen, and how many records are of LATER's kinds, whatever is searched for. Raises BadCursor,
@@ -313,7 +320,7 @@ def timeline(db, pid, uid, kind="", q="", after=""):
     rows = [r for r in rows if (not kind or r["kind"] == kind) and (after is None or _place(r) > after)]
     groups, size, last = [], 0, None
     for r in rows[:PAGE]:
-        row = {"id": r["id"], "kind": r["kind"], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r, tests), UNDER_MOST),
+        row = {"id": r["id"], "kind": r["kind"], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), **got.flagged(r, tests),
                "day": r["day"], "docs": docs.get(r["id"], [])}
         size += len(records._dumps(row))
         if last and size > PAGE_BYTES:
@@ -348,6 +355,9 @@ class _Lines:
     def text(self, label, v, is_html=False, **more):
         if said := plain(v, is_html):
             self.out.append({"label": label, "said": said, **more})
+
+
+_NUMBER = re.compile(r"\W*\d")   # a range that begins with one
 
 
 def _dash(t):
@@ -397,7 +407,7 @@ def _results(got, e, d, **more):
             flag = ranges.read_flag(flag, None, None, None)
             flag = series.FLAGS.get(flag[:1].upper(), "flagged") if flag else None
         out.append({"label": line(own or got.nice(sn)), "said": plain(said), "flag": flag, "flag_said": flag and flag.capitalize(),
-                    "range_said": f"Range {words}" if words else None, "place": place, **more})
+                    "range_said": f"Range{'' if _NUMBER.match(words) else ':'} {words}" if words else None, "place": place, **more})
     return out
 
 
@@ -557,8 +567,8 @@ def _side(x):
 
 
 def record(db, pid, uid, eid):
-    """One record of the list, in words, or None when it isn't one: {"id", "kind", "kind_said", "title", "under", "day", "at",
-    "end", "lines": [{"label", "said"}], "docs": [{"id", "title"}], "can", "edits", "same", "possible"}.
+    """One record of the list, in words, or None when it isn't one: {"id", "kind", "kind_said", "title", "under", "flag", "flag_said", "day",
+    "at", "end", "lines": [{"label", "said"}], "docs": [{"id", "title"}], "can", "edits", "same", "possible"}.
 
     lines: as _said gives them; one of a result with its "flag", "flag_said", "range_said" and "place" (0 to 1, the range the
     middle half; null without a low and a high), and in a lab draw its report's name as its "group". at: its time
@@ -608,6 +618,6 @@ def _record(db, pid, got, r, listed):
     at = got.times.said(e["t"])
     beside = {"docs": docs, "edits": [_edit(got, x) for x in got.edits if eid in _list(x.get("ids"))], "same": same, "possible": possible}
     few = {k: _some(xs) for k, xs in beside.items()}
-    return {"id": eid, "kind": r["kind"], "kind_said": LABEL[r["k"]], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), "day": r["day"],
-            "at": at if at and "T" in at else None, "end": got.times.day(end) if end is not None and end - r["at"] > 86400000 else None,
+    return {"id": eid, "kind": r["kind"], "kind_said": LABEL[r["k"]], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), **got.flagged(r),
+            "day": r["day"], "at": at if at and "T" in at else None, "end": got.times.day(end) if end is not None and end - r["at"] > 86400000 else None,
             "lines": _fitted(_said(got, e, _dict(made.get(str(eid))), made), few != beside), "can": can + (["same"] if possible else []), **few}

@@ -138,7 +138,7 @@ class Changes(Case):
             "Marked as the same result: Hemoglobin 11.4 g/dL and Hemoglobin 114 g/L"})
         hid = next(r for r in got if r["said"].startswith("Hid"))
         self.assertEqual({k: v for k, v in hid.items() if k not in ("id", "said", "undo")},
-                         {"under": "Conversation", "day": clock.today().isoformat(), "again": "Undo shows the record again."})
+                         {"under": "Message", "day": clock.today().isoformat(), "again": "Undo shows the record again."})
         self.assertEqual(set(got[0]), {"id", "said", "under", "day", "undo", "again"})
         for r in got:
             self.undo(pid, r)
@@ -156,7 +156,7 @@ class Changes(Case):
     def test_a_lab_draw_hidden_keeps_its_results(self):
         pid = profile(NAME, CLINIC)
         self.edit(pid, "hide", self.ids(pid)["lab", "4 lab results"])
-        self.assertEqual(self.rows(pid)[0]["under"], "Lab draw · Its results stay in Labs")
+        self.assertEqual(self.rows(pid)[0]["under"], "Lab results · Its results stay in Labs")
 
     def test_those_made_at_once_are_one(self):
         pid = profile(NAME, of(*(ev(i, "visit", f"2026-03-0{i}T09:00:00", "X-ray") for i in range(1, 5))))
@@ -187,7 +187,7 @@ class Changes(Case):
             records._bump(DB, pid)
         rows = {r["id"]: r for r in self.rows(pid)}
         r = rows[f"edit-{hid}"]
-        self.assertEqual((r["said"], r["under"]), ("Hid “Iron”, Apr 23, 2026", "Conversation · Its record isn't here now"))
+        self.assertEqual((r["said"], r["under"]), ("Hid “Iron”, Apr 23, 2026", "Message · Its record isn't here now"))
         self.assertEqual(r["again"], "Undo takes this off the list. The record is shown again if it's added again.")
         same = next(r for i, r in rows.items() if i.startswith("same"))
         self.assertEqual((same["said"], same["under"]), ("Marked as not the same result: Sodium 140 mmol/L and Sodium 141 mmol/L",
@@ -486,8 +486,9 @@ class Profile(Case):
             med_reminders.add(DB, pid, WHO, {"text": "made up", "med": "made-up"})
         self.edit(pid, "hide", self.ids(pid)["message", "Iron"])
         r = self.get(pid)["removing"]
-        self.assertEqual(r["said"], "This removes everything in “Robin Fairweather” from this phone: 14 records, 6 lab results, 1 medication reminder, "
-                                    "1 journal entry and 1 correction. It can't be undone.")
+        self.assertEqual(r["said"], "It can't be undone. This removes everything in “Robin Fairweather” from this phone: 14 records, 6 lab results, 1 medication reminder, "
+                                    "1 journal entry and 1 correction.")
+        self.assertEqual(r["confirm"], "Type “Robin Fairweather” to remove these records.")
         self.assertEqual(r["backup"], "No backup has been saved.")
         with dbm.transaction(DB):
             dbm.meta_set(DB, phone_backup.SAVED_META, json.dumps({"at": 1772000000, "revs": {}, "held": phone_backup._held(DB)}))

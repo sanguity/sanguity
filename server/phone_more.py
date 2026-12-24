@@ -75,7 +75,7 @@ NO_FIELD = "There's no such field here."
 FOR_ALL = "For every profile on this phone"
 UNIT_FIELDS = (("lab", "Lab tests"), ("weight", "Weight"), ("temperature", "Temperature"), ("height", "Height"))   # as Settings has them
 LABS_MOST = 500   # labs offered for a range of the person's own
-CONFIRM_SAID = "Type the profile's name to remove it."
+CONFIRM_SAID = "Type {} to remove these records."   # (the name in quotation marks)
 EXPORT_SAID = "Anyone with this file can read these records."
 
 DAMAGED_SAID = phone_damage.DAMAGED_SAID
@@ -432,7 +432,7 @@ def profile(db, pid, uid):
     gone = shut(db, pid, uid)
     fields = [{**f, "said": SHUT_SAID} if _SET_BY.get(f["key"], "units") in gone else f for f in fields or []]
     unread = unread or (UNREAD_SAID if gone & {"units", *_SET_BY.values()} else None)
-    return {"fields": [whole, *fields], "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID},
+    return {"fields": [whole, *fields], "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID.format(_quoted(name))},
             "export": {"said": EXPORT_SAID}, "unread": unread}
 
 
@@ -536,15 +536,19 @@ def _all_of_it(db, pid):
     return [_n(*x) for x in of if x[0]]
 
 
+def _quoted(name):
+    return f"“{cut(line(name), pt.NAME_MOST)}”"
+
+
 def _removing(db, pid, name):
-    whose, all_ = f"“{cut(line(name), pt.NAME_MOST)}”", None
+    whose, all_ = _quoted(name), None
     try:
         all_ = _all_of_it(db, pid)
         if not all_ and str(pid) not in phone_backup._filled(db):
             return f"This removes {whose} from this phone. Nothing was added to it."
     except phone_damage.ERRORS as e:   # damaged: removing it takes no less
         log.error("what a profile holds couldn't be counted: %s", type(e).__name__)
-    return f"This removes everything in {whose} from this phone{f': {_and(all_)}' if all_ else ''}. It can't be undone."
+    return f"It can't be undone. This removes everything in {whose} from this phone{f': {_and(all_)}' if all_ else ''}."
 
 
 def _backup(db, pid, uid):
