@@ -53,6 +53,8 @@ class Point(NamedTuple):
     place: float | None       # 0 to 1 on a strip whose middle half is the range; None without a low and a high
     source: str               # the imports that brought it
     new: bool                 # it came since the person last left Latest
+    decimals: int             # the places it's printed to, for a change from it or to it
+    reported: str | None      # what its report gave, where that's shown in another unit: "6.2 mmol/L, ref 3.9–5.5"
 
 
 class Text(NamedTuple):
@@ -76,6 +78,8 @@ class Series(NamedTuple):
     points: tuple[Point, ...]   # oldest first; of two at one time from two imports, a flagged one last
     texts: tuple[Text, ...]
     keys: tuple[str, ...]     # of every lab, as its import holds it, whose results are on it, sorted (_key)
+    recorded: str             # its name in the records, whatever it's shown by
+    code: str                 # its first lab's code as its source gave it (a LOINC code, mostly), "" with none
 
 
 def ready(db, pid, today, uid=None):
@@ -94,6 +98,11 @@ def ready(db, pid, today, uid=None):
     # (the machine's zone though they've set one: a typed time with AM or PM is read by it)
     stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), _machine(), sorted(new)], sort_keys=True)
     return list(records.made(db, pid, ("series", uid), stamp, lambda page, ids: _make(json.loads(page), cfg, new, _Zone(tz), ids)) or ())
+
+
+def zone(db, uid):
+    """The clock ready() read person uid's days by: its day(ms), and from_wall()."""
+    return _Zone(summary.time_zone(db, uid))
 
 
 def find(ready, key):
@@ -169,6 +178,25 @@ def _read(text):
     rest = text[m.end():] if m else text
     digits = re.sub(r"[^0-9]", "", re.split("[eE]", rest)[0]).lstrip("0")
     return (m.group(1) + rest[:len(rest) - len(rest.lstrip())] if m else ""), float(x), max(1, len(digits))
+
+
+def _decimals(text):
+    """ranges.js numberRead's dec: the places a value is printed to ("4,5" 1, "0.50" 2, "1.2E-3" 4), None for no number."""
+    if common.value_number(text) is None:
+        return None
+    m = common.BOUND.match(text)
+    whole, _, exp = (text[m.end():] if m else text).lower().partition("e")
+    frac = re.split("[.,]", whole)[1:]   # (more than one mark: the last is the decimal one, or it isn't read)
+    return int(min(100, max(0, len(re.sub("[^0-9]", "", frac[-1] if frac else "")) - float(exp or 0))))   # (toFixed's most: 100)
+
+
+_SHAPED = re.compile(r"[-+]?(?:[\d.,]*\d(?:e[-+]?\d+)?|[\d.,]*[.,]\d+)", re.ASCII | re.I)
+
+
+def _shaped(text):
+    """ranges.js numberShaped: whether it's printed as a number, though it may not be read ("1,250")."""
+    m = common.BOUND.match(text)
+    return bool(_SHAPED.fullmatch(re.sub("[\u00a0\u202f']", "", (text[m.end():] if m else text).strip())))
 
 
 def _num(v):
@@ -267,7 +295,7 @@ def _judged(s, p, rcfg):
         ranges.find(rcfg, units.test_of(s), s.get("unit"), str(p[0] or "")[:10])
     lo, hi, flag, rs = ranges.judge(v, lo, hi, p[4], text, own, p[7])
     return {"at": p[0], "v": v, "lo": _num(lo), "hi": _num(hi), "flag": flag, "text": text, "rs": rs,
-            "edge": str(p[7] or "") if rs == ranges.REPORT else ""}
+            "edge": str(p[7] or "") if rs == ranges.REPORT else "", "was": None, "orig": None}
 
 
 def _apart(p):
@@ -275,16 +303,23 @@ def _apart(p):
     m = summary.OWN_UNIT.fullmatch(p["text"].strip())
     r = _read(m.group(1)) if m and p["v"] is not None and common.value_number(p["text"]) is None else None
     if r:
+        if r[1] != p["v"]:
+            p["was"] = f"{m.group(1)} {units.said(m.group(2))}"
         p["text"] = m.group(1) if r[1] == p["v"] else r[0] + _short(p["v"]) if r[0] else ""
 
 
 def _convert(s, to, a, b):
     """units.js ucSeries: a series put in another unit, in place, the value in it being value x a + b."""
     as_is = bool(s["alias"]) and a == 1 and not b   # the person said it's that unit written another way
+    came, alias = units.said(s["unit"]) or "", f"; you said it's the same unit as {s['alias']}" if s["alias"] else ""
     s.update(unit=to, uk=None, converted=True)
     for p in s["pts"]:
         shown = p["text"] or ("" if p["v"] is None else _short(p["v"]))
         r = _read(shown) if p["text"] else None
+        # (ucOrig: one with a unit of its own, or that's no number, is said without the series' unit after it)
+        own = p["was"] or p["text"] and not r and not (p["v"] is not None and _shaped(shown))
+        ref = _range_words(p) if p["rs"] != ranges.SOURCE else None
+        p["orig"] = (p["was"] or shown) + ("" if own else f" {came}") + (f", ref {ref}" if ref else "") + alias
         if p["v"] is not None:
             p["v"] = p["v"] * a + b
         for k in ("lo", "hi"):
@@ -365,6 +400,10 @@ def _prepared(data, rcfg, zone, ids):
     list, what each series' labs were saved as."""
     marks = lambda s, k: s[k] if isinstance(s.get(k), dict) else {}   # noqa: E731
     text = lambda s, k: s[k] if isinstance(s.get(k), str) else None   # noqa: E731
+
+    def code(s):
+        m = re.match(r"loinc:([\w-]+)", text(s, "key") or "", re.ASCII)
+        return str(s.get("loinc") or (m[1] if m else "")).strip()
     out = []
     for i, s in enumerate(data.get("labs") or []):
         if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str):
@@ -385,19 +424,25 @@ def _prepared(data, rcfg, zone, ids):
                 txt.append({"at": p[0], "t": t, "said": said, "flag": str(f.get("flag") or ""), "range": str(f.get("range") or ""),
                             "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp})
         keys = [_key(*x) for x in ids[i]]
-        out.append({"test": s["name"], "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"), "own": keys[:1], "more": keys[1:],
-                    "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False, "pts": pts, "txt": txt})
+        out.append({"test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
+                    "own": keys[:1], "more": keys[1:], "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False,
+                    "pts": pts, "txt": txt})
     return out
 
 
-def _range_said(p):
-    """ranges.js refWords: a limit that leaves its edge out as printed, "< 5"."""
+def _range_words(p):
+    """ranges.js rangeWords: a limit that leaves its edge out as printed, "< 5"."""
     lo, hi, edge = p["lo"], p["hi"], p["edge"]
     if lo is None and hi is None:
         return None
-    w = f"{_js(lo)}–{_js(hi)}" if lo is not None and hi is not None else \
+    return f"{_js(lo)}–{_js(hi)}" if lo is not None and hi is not None else \
         f"{'<' if '<' in edge else '≤'} {_js(hi)}" if hi is not None else f"{'>' if '>' in edge else '≥'} {_js(lo)}"
-    return w + (FROM_SETTINGS if p["rs"] == ranges.SOURCE else "")
+
+
+def _range_said(p):
+    """ranges.js refWords"""
+    w = _range_words(p)
+    return w and w + (FROM_SETTINGS if p["rs"] == ranges.SOURCE else "")
 
 
 def _place(p):
@@ -456,11 +501,16 @@ def _make(data, cfg, new, zone, ids):
 
     def flag(f):
         return FLAGS.get(f[:1].upper(), "flagged") if f.strip() else None
+
+    def places(p):    # lab-ledger.js labDec
+        n = _decimals(p["text"])
+        return n if n is not None else 0 if p["v"] is None else _decimals(_js(p["v"])) or 0
     out = []
     for s, key in zip(series, _own_keys(series)):
         out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
             Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
-                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new) for p in s["pts"]), tuple(
+                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"])
+            for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]}))))
+                 named(p["imp"]), p["imp"] in new) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"]))
     return tuple(out)
