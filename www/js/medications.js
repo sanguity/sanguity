@@ -37,13 +37,15 @@ function medPastWhen(m) {
     ...(s.reason ? [` · Why it stopped: ${s.reason}`] : [])];   // (#1161) in the person's own words
   return kept.length ? [`pharmacy fills, ${fmtD(kept[0].ts)} – ${fmtD(medLastFill(m).ts)}`] : ["no pharmacy fill in the records"];
 }
-/* its listing's words, the name apart: "Take 1 tablet twice daily"; and each other strength the records list as active */
+/* its listing's words, the name apart: "Take 1 tablet twice daily"; and each other strength, or
+   other instructions listed together (server/medications.newest_first), the records list as active */
 function medListed(m) {
   if (!m.spans.length) return "";
-  const more = medBeside(m), said = (s, all) => [(all || s.title !== m.name) && s.title, medDoses(m, s)].filter(Boolean).join(" · ");
+  const more = medBeside(m), said = (s, all) => [(all || s.title !== m.name) && s.title, s.dose].filter(Boolean).join(" · ");
   if (!more.length) return said(medLead(m)) + (medLater(m) ? ` (listed ${fmtD(dayTs(medSeen(medLead(m))))})` : "");
   // (each by its own title, with the day its record is from, the newest first)
-  const [first, ...rest] = [medLead(m), ...more].sort((a, b) => medSeen(b) < medSeen(a) ? -1 : +(medSeen(b) > medSeen(a)))
+  const all = [medLead(m), ...more], at = s => all.findIndex(x => x === s || s.together && x.together === s.together);
+  const [first, ...rest] = [...all].sort((a, b) => (medSeen(b) > medSeen(a)) - (medSeen(b) < medSeen(a)) || at(a) - at(b) || m.spans.indexOf(a) - m.spans.indexOf(b))
     .map(s => `${said(s, true)} (listed ${fmtD(dayTs(medSeen(s)))})`);
   return `${first}; also listed: ${rest.join("; ")}`;
 }
@@ -214,8 +216,7 @@ function renderMedications() {
       aboutWords({title: "the strips of 6 months"}, "A bar for each listing, a new shade at each; a small triangle under it for each pharmacy fill; a short line over it for each dose logged, shorter for one skipped.",
         "Under Current the 6 months run to today, under Past to the medication's last day."), medAddBtn()),
     el("p", {class: "hint", text: cur.length ? "Listed with no end, or with one to come, each with its last 6 months. A row opens its history." : "No medication without an end, in the records or your own."}),
-    cur.some(m => medBeside(m).length) ? el("p", {class: "hint", text: MED_SEVERAL}) : null,
-    cur.some(medLater) ? el("p", {class: "hint", text: MED_LATER}) : null,
+    ...[MED_SEVERAL, MED_DIRECTIONS, MED_BOTH, MED_LATER].filter(t => cur.some(m => medNote(m) === t)).map(t => el("p", {class: "hint", text: t})),
     cur.length ? medRows("Current medications", ["Last fill", "Medication", "6 months", "Schedule"], cur, (m, f) => {
       const sched = medReminds(m);
       return {to: Date.now(), s: [medK("As listed: "), medListed(m) || "Not given"],

@@ -17,7 +17,7 @@ const MM_MAX = {name: 200, strength: 100, dose: 500, route: 100, prescriber: 200
 const MM_STATUS = ["Active", "On hold", "Stopped"];
 /* what the records say of one, as its fields (server/medications.listed): what Edit starts from */
 function mmListed(m) {
-  const s = medLead(m) || {}, all = m.spans.length ? medDoses(m, s) : "", x = m.listed || {name: m.name, dose: all.length <= MM_MAX.dose ? all : s.dose, start: m.spans[0]?.from || m.start, stop: m.stop, status: s.status, prescriber: s.prescriber};
+  const s = medLead(m) || {}, x = m.listed || {name: m.name, dose: s.dose, start: m.spans[0]?.from || m.start, stop: m.stop, status: s.status, prescriber: s.prescriber};
   return Object.fromEntries(MM_FIELDS.map(([k]) => [k, x[k] || ""]));
 }
 /* its fields as they are now: your own entry's, or the records' with your changes over them */

@@ -963,8 +963,9 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
 - C-CDA documents: a medicine with two schedules from the same day (insulin in the morning and at bedtime) keeps both,
   and two tests of one name with the same value at the same time (glucose in blood and in urine) are both kept. The
   same lab value measured twice in one day is two results, from CareSpace and MyChart exports too.
-- A medicine one source lists twice from the same day, with different directions, says both on the visit summary, the
-  emergency card's suggestions, share links, Medications, its Edit form and the calendar feed. Only one was said.
+- A medicine one source lists twice from the same day, with different directions, has each listed on the visit summary,
+  the emergency card's suggestions, share links and Medications, with a sentence that the records don't say whether one
+  replaced the other. Only one was listed.
 - A reminder no longer ends because of a course of another strength that was over before the reminder begins, such as
   one in a second hospital's file.
 - A course of another strength, completed on its end date, no longer takes a medicine still listed as active off your
