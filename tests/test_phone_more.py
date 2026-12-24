@@ -369,9 +369,9 @@ class Allergies(Case):
                   condition("Allergy to penicillin", status="Resolved"), condition("Allergy to penicillin", src="B"), condition("Anaphylaxis", status="Resolved")]
 
         def answer(rows):
-            with mock.patch.object(records, "made", lambda *a: phone_more._problems({"problems": list(rows)}, ())), \
-                    mock.patch.object(phone_more, "_seen", lambda db, pid, tables, make: (make(DB), None)), \
-                    mock.patch.object(phone_more, "_dates", lambda *a: None):   # weakened: the 3,000 mixes answered without saving each; the tests around ask the whole way
+            with (mock.patch.object(records, "made", lambda *a: phone_more._problems({"problems": list(rows)}, ())),   # weakened: thousands of mixes, answered without saving each; the tests around ask the whole way
+                  mock.patch.object(phone_more, "_seen", lambda db, pid, tables, make: (make(DB), None)),   # weakened: as above
+                  mock.patch.object(phone_more, "_dates", lambda *a: None)):   # weakened: as above
                 got, unread = phone_more._named(DB, 0, UID)
             self.assertFalse(unread)
             return got
