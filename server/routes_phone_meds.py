@@ -4,7 +4,8 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
              logged_at, said, logged_id, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said}],
-             "now_next", "ended": [{key, name, under}], "ended_next"}; ?now=<now_next>, ?ended=<ended_next>: the ones that follow
+             "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them)}; ?now=<now_next>, ?ended=<ended_next>:
+             the ones that follow
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
              seen, "open": [{id, at, at_said, amount_said, what, seen}]}}}; ?after=<log's next>, ?listings=, ?changes= and

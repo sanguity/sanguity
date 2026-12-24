@@ -395,7 +395,7 @@ class Page(Same):
 
     def test_no_records(self):
         pid = profile()
-        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None})
+        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0})
 
     def test_with_no_zone_or_format_set(self):
         """Then it's this machine's zone, as the page takes the browser's, and the month first."""
@@ -853,6 +853,7 @@ class Long(unittest.TestCase):
                     while start is not None:
                         r = inside("GET", f"/api/profiles/{pid}/phone/medications?{part}={start}")
                         self.assertLess(len(r.body), 200_000, (over, part, start))
+                        self.assertEqual(r.json()["ended_n"], over, (part, start))   # all of them, whichever part it is
                         got[part] += [m["name"] for m in r.json()[part]]
                         start = r.json()[part + "_next"]
             self.assertEqual((len(got["now"]), len(got["ended"]), sorted(got["now"] + got["ended"])), (500 - over, over, sorted(names)))
