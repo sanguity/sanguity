@@ -20,9 +20,10 @@ the profile.
              here any more, with a sentence
 
 id: a row's own, no other row's in the list. key opens its page; two rows can have one key (series.find).
-value: the latest up to today, in numbers or words (phone_labs.py says which of one day). beside: the other, where words lead
-over a number or are of its day, or other words of that day where there's no number; show both. In
-the list, words that lead have a row of their own.
+value: the latest up to today, in numbers or words (phone_labs.py says which of one day). beside: another of that day, the
+flagged one where value isn't, else words beside a number and a number beside words, else the next latest, null where it's
+in "also"; with nothing else that day, the earlier number beside words; show both. In the list, words that lead have a row of
+their own.
 ahead_said: "Dated ahead" for a result dated after today.
 also: the other results at the same time as value. change_since: the day of the result that change is from.
 count: the results in the span; drawn_said: "Shows 180 of its 700 results." where points has fewer, else null.
