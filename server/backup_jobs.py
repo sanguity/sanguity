@@ -353,10 +353,11 @@ def _backup(db, r, note):
         if not failing_before:   # once per spell of failures, not at every retry
             note("backup.fail", {"error": msg[:300]})
         return
-    db.execute("UPDATE backup_runs SET state='done', size=?, message=?, result=?, stage=NULL, finished=? WHERE id=?",
-               (size, LACKS.format(what=backup.missing_words(lacks)) if lacks else None, json.dumps({"removed": removed}), dbm.now(), rid))
-    note("backup.create", {"name": name, "size": size, **({"removed": len(removed)} if removed else {}),
-                           **({"origin": "update"} if r["origin"] == "update" else {})})
+    with dbm.transaction(db):   # its line in the activity log is there once it's said to be done
+        db.execute("UPDATE backup_runs SET state='done', size=?, message=?, result=?, stage=NULL, finished=? WHERE id=?",
+                   (size, LACKS.format(what=backup.missing_words(lacks)) if lacks else None, json.dumps({"removed": removed}), dbm.now(), rid))
+        note("backup.create", {"name": name, "size": size, **({"removed": len(removed)} if removed else {}),
+                               **({"origin": "update"} if r["origin"] == "update" else {})})
     from . import offsite_jobs   # (#156) sent on off-site, if that's set up
     offsite_jobs.wake()
 
@@ -369,9 +370,10 @@ def _check(db, r, note):
         return
     say = _progress(db, rid)
     got = backup.check(path, say)
-    db.execute("UPDATE backup_runs SET state='done', ok=?, message=?, result=?, stage=NULL, finished=? WHERE id=?",
-               (int(got["ok"]), " ".join(got["problems"]) or None, json.dumps(got), dbm.now(), rid))
-    note("backup.check", {"name": r["file"], "ok": got["ok"]})
+    with dbm.transaction(db):   # as a backup's
+        db.execute("UPDATE backup_runs SET state='done', ok=?, message=?, result=?, stage=NULL, finished=? WHERE id=?",
+                   (int(got["ok"]), " ".join(got["problems"]) or None, json.dumps(got), dbm.now(), rid))
+        note("backup.check", {"name": r["file"], "ok": got["ok"]})
 
 
 # ---------------------------------------------------------------- start-up
