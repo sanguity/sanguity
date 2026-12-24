@@ -290,18 +290,18 @@ jobs:
         run: python tests/test_phone_undo.py
 
       - name: "Scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked"
-        if: matrix.shard == 2
+        if: matrix.shard == 5
         run: python tests/test_phone_words.py
       - name: "The phone app's More: what was changed and its undo, what has no screen, the profile and its removal, its export, whole or as far as it can be read"
-        if: matrix.shard == 4
+        if: matrix.shard == 5
         run: python tests/test_phone_more.py
 
       - name: "The phone app when something is wrong or it's elsewhere: a damaged database, another time zone, one damaged row, and what's logged"
-        if: matrix.shard == 1
+        if: matrix.shard == 5
         run: python tests/test_phone_steady.py
 
       - name: "The phone app on a database that lost some of what it had: nothing deleted by what it says, no start stopped by damaged records, and a removal that says what stays"
-        if: matrix.shard == 1
+        if: matrix.shard == 5
         run: python tests/test_phone_losses.py
 
       - name: "Demo mode's nightly reset (#1176): the demo made again for a new day in one transaction, nothing left over"
