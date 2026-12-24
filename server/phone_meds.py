@@ -549,16 +549,18 @@ def _paged(rows, start):
 
 
 def listing(db, pid, uid, now=0, ended=0):
-    """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next). Today's
-    doses are never cut. Whether they may is the caller's to check (main.need)."""
+    """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next);
+    ended_n: how many ended in all. Today's doses are never cut. Whether they may is the caller's to check (main.need)."""
     b = _Book(db, pid, uid)
     est = supply.estimate(db, pid, b.today) if any(_current(m) for m in b.meds) else {}
     current, now_next = _part([m for m in b.meds if _current(m)], now, MEDS)
-    over, ended_next = _part(sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m)), ended, MEDS)
+    past = sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m))
+    over, ended_next = _part(past, ended, MEDS)
     return {**_today(b), "now": [
         {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None} for m in current],
-        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next}
+        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
+        "ended_n": len(past)}
 
 
 def _filed(x):

@@ -4,7 +4,8 @@ moments a dose is due over all profiles and what each says, for the phone's own 
 
 A line saved in any zone goes by the phone's own clock, as Today does: every day for 60 days, and with each dose logged at its
 reminder. The clocks changing, midnight, what has ended, stopped for a while, is paused or not in the records; two profiles
-at one minute; a dose logged ahead and taken back; the 64th and the last; the backup's; a profile or a line that can't be
+at one minute; a dose logged ahead and taken back; what has come
+and still stands; the 64th and the last; the backup's; a profile or a line that can't be
 read; nothing to remind of; that no answer names a medication; and that a server's own notifications go by the same rule.
 Fictional data only.
 
@@ -381,6 +382,120 @@ class Said(Case):
             said = json.dumps(answer())
         self.assertNotRegex(said.lower(), "fictionamide|tablet|10 mg|" + phone_meds.ref(KEY))
         self.assertIn(BEN, said)
+
+
+class Due(Case):
+    """What has come and still stands, by the ids they had while they were ahead."""
+    def told(self, wall, **k):
+        with now(wall, **k):
+            return whole()
+
+    def ids(self, wall):
+        """{(the phone's month, day and time, profile): id} of those still to come then."""
+        return {(f"{local(r['at']):%m-%d %H:%M}", r["profile"]): r["id"] for r in self.told(wall)["reminders"]}
+
+    def due(self, wall, **k):
+        got = self.told(wall, **k)
+        self.assertEqual(got["unsure"], [])
+        self.assertFalse(set(got["due"]) & {r["id"] for r in got["reminders"]})
+        return got["due"]
+
+    def test_from_its_moment_for_12_hours(self):
+        pid = someone()
+        line(pid, KEY, ["08:00"])
+        saved("2026-12-11T06:00")
+        it = self.ids("2026-12-11T07:00")["12-11 08:00", pid]
+        for wall, there in (("2026-12-11T07:59", False), ("2026-12-11T08:00", True), ("2026-12-11T20:00", True), ("2026-12-11T20:01", False)):
+            self.assertEqual(self.due(wall), [it] * there, wall)
+
+    def test_over_midnight_and_both_changes_of_the_clocks(self):
+        for day, hm, wall in (("2026-12-11", "23:30", "2026-12-12T00:30"), ("2027-03-13", "20:30", "2027-03-14T09:29"),
+                              ("2027-03-14", "02:30", "2027-03-14T03:01"), ("2026-11-01", "01:30", "2026-11-01T12:30")):
+            with self.subTest(day=day, hm=hm):
+                self.setUp()
+                pid = someone()
+                line(pid, KEY, [hm], start="2026-01-01")
+                saved(day + "T00:05")
+                (at, _), it = next(iter(self.ids(day + "T00:10").items()))
+                self.assertEqual(at[:5], day[5:])
+                self.assertEqual(self.due(wall), [it])
+
+    def test_logged_after_its_moment_and_taken_back(self):
+        pid = someone()
+        line(pid, KEY, ["08:00", "11:00"])
+        saved("2026-12-11T06:00")
+        ids = self.ids("2026-12-11T07:00")
+        it, later = ids["12-11 08:00", pid], ids["12-11 11:00", pid]
+        for state in ("taken", "skipped"):
+            with now("2026-12-11T11:05"):
+                row = made.meds_of(pid)["today"][0]
+                did = inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": row["id"], "state": state}).json()["logged_id"]
+                self.assertEqual(whole()["due"], [later], state)
+                inside("DELETE", f"/api/profiles/{pid}/phone/doses/{did}")
+                self.assertEqual(whole()["due"], [it, later])
+
+    def test_two_doses_at_one_moment(self):
+        """It stands until both are logged."""
+        pid = someone("Ben", med("Fictionamide 10 mg", "2026-01-01"), med("Calmora 5 mg", "2026-01-01"))
+        for key in (KEY, "calmora"):
+            line(pid, key, ["08:00"])
+        saved("2026-12-11T06:00")
+        it = self.ids("2026-12-11T07:00")["12-11 08:00", pid]
+        dose(pid, KEY, "2026-12-11T08:02", slot="08:00")
+        self.assertEqual(self.due("2026-12-11T08:05"), [it])
+        dose(pid, "calmora", "2026-12-11T08:03", slot="08:00")
+        self.assertEqual(self.due("2026-12-11T08:05"), [])
+
+    def test_only_its_own_line_and_person_count(self):
+        """Another line changed or paused, another person's dose logged, another person gone: it stands. Its own line paused: not."""
+        ben, maya = someone("Ben", med("Fictionamide 10 mg", "2026-01-01"), med("Calmora 5 mg", "2026-01-01")), someone("Maya")
+        own, other, hers = line(ben, KEY, ["08:00"]), line(ben, "calmora", ["09:00"]), line(maya, KEY, ["08:00"])
+        saved("2026-12-11T06:00")
+        ids = self.ids("2026-12-11T07:00")
+        bens, mayas = ids["12-11 08:00", ben], ids["12-11 08:00", maya]
+        self.assertEqual(sorted(self.due("2026-12-11T08:05")), sorted([bens, mayas]))
+
+        def pause(pid, rid):
+            with database() as db, dbm.transaction(db):
+                made.med_reminders.change(db, pid, rid, made.phone.session(db), paused=True)
+        pause(ben, other)
+        dose(maya, KEY, "2026-12-11T08:01", slot="08:00")
+        self.assertEqual(self.due("2026-12-11T08:05"), [bens])
+        with database() as db, dbm.transaction(db):
+            db.execute("DELETE FROM profiles WHERE id=?", (maya,))
+        self.assertEqual(self.due("2026-12-11T08:05"), [bens])
+        pause(ben, own)
+        self.assertEqual(self.due("2026-12-11T08:05"), [])
+        self.assertTrue(hers)
+
+    def test_the_backups(self):
+        """While the app still asks for one; not once it's saved, nor where there's nothing to ask for."""
+        someone()
+        it = self.ids("2026-12-11T09:00")["12-11 10:00", None]
+        for wall, there in (("2026-12-11T09:59", False), ("2026-12-11T10:00", True), ("2026-12-11T22:00", True), ("2026-12-11T22:01", False)):
+            self.assertEqual(self.due(wall), [it] * there, wall)
+        saved("2026-12-11T10:05")
+        self.assertEqual(self.due("2026-12-11T10:10"), [])
+
+    def test_what_cant_be_worked_out(self):
+        """A line, or all of a profile: its number is in unsure, as nobody can say which of its reminders still stand. The others' are told."""
+        for spoil in (Broken.unreadable, None):
+            with self.subTest(all=spoil is None):
+                self.setUp()
+                ben, maya = someone("Ben"), someone("Maya")
+                line(ben, KEY, ["08:00"])
+                bad = line(maya, KEY, ["08:00"])
+                saved("2026-12-11T06:00")
+                it = self.ids("2026-12-11T07:00")["12-11 08:00", ben]
+                if spoil:
+                    spoil(self, bad)
+                else:
+                    with database() as db, dbm.transaction(db):
+                        db.execute("UPDATE events SET body=X'00' WHERE profile_id=?", (maya,))
+                        records._bump(db, maya)
+                with self.assertLogs("sanguity.phone_reminders", logging.ERROR):
+                    got = self.told("2026-12-11T08:05")
+                self.assertEqual((got["due"], got["unsure"], len(got["notices"])), ([it], [maya], 1))
 
 
 class Backup(Case):
