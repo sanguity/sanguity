@@ -233,11 +233,14 @@ def _read(fd, n, end):
 
 # ---------------------------------------------------------------- the phone app's reader
 
+NAMELESS = "sanguity-read-"   # nameless()'s, for the moment each has a name
+
+
 @contextlib.contextmanager
 def nameless():
     """(a file to write, the same one open for reading only): in the temporary folder, its name gone before anything is
     written, so nothing plain is left there whatever stops the app. The caller closes the first once it's written."""
-    fd, path = tempfile.mkstemp(prefix="sanguity-read-")
+    fd, path = tempfile.mkstemp(prefix=NAMELESS)
     with os.fdopen(fd, "wb") as out:
         try:
             read = os.open(path, os.O_RDONLY | os.O_CLOEXEC)

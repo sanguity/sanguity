@@ -238,7 +238,7 @@ jobs:
         if: matrix.shard == 4
         run: python tests/test_phone_reader.py
 
-      - name: "Files added in the phone app: one import, and nothing left of it whatever stops it; its undo puts the profile back as it was"
+      - name: "Files added in the phone app: one import, and nothing left of it whatever stops it; its undo takes back its records and corrections, and says what stays"
         if: matrix.shard == 4
         run: python tests/test_phone_add.py
 

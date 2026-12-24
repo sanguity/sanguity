@@ -2502,17 +2502,26 @@ plain on purpose (`AtRest`).
 - **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
   part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
   one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged.
-- **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of it. A
-  refusal, a full phone or a person who stops it leaves no upload. A process ended at any moment leaves at most those copies
-  and sealed files: the next start removes the first before anything can stop it (`phone_add.clear`), then the upload it
-  was making (`phone_add.sweep`, by a note in `meta` that's there until its import is queued), and marks a job that was
-  being read as failed, with nothing saved. One that was being saved is back at its review.
+- **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of
+  it: they're taken before anything of the request is looked at, so a profile that isn't one, or a phone too full for its
+  database, leaves none either (507, in words). A refusal, a full phone, a file that can't be read or a person who stops
+  it leaves no upload: in phone mode nothing is set aside to offer as a document (`jobs._sets_aside`). A file nothing
+  could be read from, beside one that was, stays sealed in the import's upload and goes with its undo. A process ended at
+  any moment leaves at most those copies and sealed files: the next start removes the first before anything can stop it
+  (`phone_add.clear`), then the upload it was making (`phone_add.sweep`, by a note in `meta` that's there until its import
+  is queued), and marks a job that was being read as failed, with nothing saved. One that was being saved is back at its
+  review.
 - **One reader at a time** (`sandbox._turn`): a second file waits, in the queue or to be unpacked, so two never take a phone's
   memory together.
 - **Undo:** an export can bring corrections, same-result decisions and marks, also for records that were there before it.
   What an import changed of them is noted with it, sealed (`imports.note`), and its undo deletes what it brought and puts
-  back what the person had there, in the undo's own transaction (`phone_undo.py`). What the person has changed since stays. The
-  note is read as data: its tables are a fixed list, and its columns only those the table has.
+  back what the person had there, in the undo's own transaction (`phone_undo.py`), each row only while it's still as the import
+  left it, whatever its id: what the person has changed since stays. Where a later import has replaced it, what the person had
+  goes to that import's note, so undoing them in any order ends the same. The note is read as data: its tables are a fixed
+  list, its columns only those the table has, and whatever isn't as the app writes it is passed over.
+- **What undo leaves:** the rest an export can bring, its journal, reminders, logged doses, the person's own medications, bills
+  and plans, visit notes and document tags among it. Every import that brought any has its entry in the history, which says so by
+  kind and number, as undo's answer does (`phone_undo.stays`), reminders first: one that stays rings on.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path

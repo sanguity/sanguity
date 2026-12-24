@@ -802,7 +802,9 @@ def _save(db, j):
             amended = preview.updates(dups) + preview.changes(dups)
             # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
             # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
-            if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
+            # (phone mode) whatever it wrote besides records needs an import too: its Undo takes it back, or says it stays
+            wrote = config.PHONE and (any(k != "prepLeft" for k in restored) or bool((summary.get("prepOwn") or {}).get("n")))
+            if not (preview.adds_anything(new) or watch or restored or amended or wrote) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running",
                                        _with_unread(NOTHING_NEW, held), links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
@@ -830,8 +832,7 @@ def _save(db, j):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
             # all duplicates: nothing to add, not even an empty import; but watch data and results updated in place
             # (#869) need an import to be undone by
-            # (phone mode) corrections alone need one too, as its Undo takes them back
-            if preview.adds_anything(new) or watch or amended or (config.PHONE and restored.get("corrections")):
+            if preview.adds_anything(new) or watch or amended or wrote:
                 keepdocs, n = prof.index_documents(db, pid, new["details"], stored)
                 summary["counts"]["documents"] = n
                 iid = records.store(db, pid, new, "upload", fmt=name)
@@ -1890,7 +1891,10 @@ def _take_upload(db, pid, upload_id, jid):
 
 def _sets_aside(db, j, options):
     """(#1863) Whether the job's read may set files aside: never for a scanned read (READS_SCAN), a connection's first
-    pull, a reread (options), or an upload another job uses (#547: nothing is taken out of what another review reads)."""
+    pull, a reread (options), or an upload another job uses (#547: nothing is taken out of what another review reads).
+    Nor in phone mode, whose app offers none: what failed leaves nothing, and what wasn't read goes with the import."""
+    if config.PHONE:
+        return False
     mod = registry.get(j["importer"]) if j["importer"] else None
     return not (getattr(mod, "READS_SCAN", False) or options or _first_pull(db, j["id"])
                 or _used_elsewhere(db, j["upload_id"], j["id"]))

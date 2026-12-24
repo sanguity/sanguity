@@ -496,10 +496,10 @@ class Walled(Reading):
                                  [3, len(pypdf.PdfReader(io.BytesIO(report)).pages), "encrypted", "unreadable"])
                 pid = new_profile()
                 job = read(pid, sent(pid, {"labs.csv": CSV, "letter.pdf": three}))
-                self.assertEqual((job["state"], job["aside"]["files"]), ("preview", ["letter.pdf"]), job)
+                self.assertEqual((job["state"], job["aside"]), ("preview", None), job)   # (nothing's set aside on a phone)
                 with database() as db:
                     who = db.execute("SELECT * FROM users WHERE id=?", (PERSON,)).fetchone()
-                    self.assertEqual(len(doc_add.add(db, pid, who, job["aside"]["upload"], ["letter.pdf"])["added"]), 1)
+                    self.assertEqual(len(doc_add.add(db, pid, who, sent(pid, {"letter.pdf": three}), ["letter.pdf"])["added"]), 1)
                     up = sent(pid, {"locked.pdf": locked.getvalue(), "damaged.pdf": damaged, "own.pdf": test_handed.a_pdf(2, "Own")})
                     said = []
                     for one in ("locked.pdf", "damaged.pdf"):

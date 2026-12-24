@@ -12,12 +12,13 @@ stop leaves of one, sealed, is cleared at the next start too (sweep): nobody cou
 """
 import contextlib, logging, os, re, secrets, shutil, sqlite3, stat, tempfile, unicodedata
 
-from . import activity, bidi, config, crypto, cycle_tracking, db as dbm, export, jobs, phone_backup, uploads
+from . import activity, bidi, config, crypto, cycle_tracking, db as dbm, export, jobs, phone_backup, sandbox, uploads
 
 FOLDER = "adding"             # what the app fills, in the temporary folder
 TAKEN = "sanguity-adding-"    # ... and what it's renamed to once a request has it, so the app can fill the next
 NONE_SAID = "Nothing was picked, so nothing was added."
 UNREAD_SAID = "What you picked couldn't be read, so nothing was added. Pick it again."
+FULL_SAID = "There isn't enough room on this phone to add this. Nothing was saved. Make some room, then add it again."
 ADDING = "phone_adding:"      # the meta row there is for an upload, by its id, from its first moment until its import is queued
 NAME_BYTES, ENDING_BYTES = 200, 20   # the longest a name is kept, and its ending
 log = logging.getLogger("sanguity")
@@ -50,17 +51,18 @@ def _remove(path):
 
 
 def clear():
-    """At a start: the plain copies a stop left."""
+    """At a start: the plain copies a stop left, and the empty files of one that was about to be read (sandbox.nameless)."""
     folder = _temporary()
     with contextlib.suppress(OSError):
         for name in os.listdir(folder) if folder else ():
-            if name == FOLDER or name.startswith(TAKEN):
+            if name == FOLDER or name.startswith((TAKEN, sandbox.NAMELESS)):
                 _remove(os.path.join(folder, name))
 
 
 @contextlib.contextmanager
 def taken():
-    """The folder the app filled, out of its way under another name and removed when the block ends; None with none there."""
+    """The folder the app filled, out of its way under another name and removed when the block ends, however it does; None
+    with none there. A phone found full in the block, by the database too, is Refused in words."""
     folder = _temporary() or ""
     path = os.path.join(folder, TAKEN + secrets.token_hex(8))
     try:
@@ -69,6 +71,10 @@ def taken():
         path = None
     try:
         yield path
+    except (OSError, sqlite3.Error) as e:
+        if phone_backup._is_full(e):
+            raise Refused(FULL_SAID, 507) from None
+        raise
     finally:
         if path is not None:
             _remove(path)
@@ -159,7 +165,7 @@ def add(db, pid, who, names, folder):
         raise Refused(NONE_SAID)
     if folder is None:
         raise Refused(UNREAD_SAID)
-    up, need = None, 0
+    up = None
     try:
         with _folder(folder) as at:
             files = [(name, _size(at, n)) for n, name in enumerate(apart(names))]
@@ -190,7 +196,7 @@ def add(db, pid, who, names, folder):
         if isinstance(e, uploads.UploadError):
             raise Refused(str(e), e.status) from None
         if phone_backup._is_full(e):
-            raise Refused(uploads.no_room(need, _free()), 507) from None
+            raise Refused(FULL_SAID, 507) from None   # (no figures: what was free then isn't what is now)
         if isinstance(e, OSError):
             log.error("files picked couldn't be added: %s", type(e).__name__)   # never its words: they hold a path
             raise Refused(UNREAD_SAID) from None
@@ -215,10 +221,8 @@ def _drop(db, pid, up):
 
 def sweep(db):
     """At a start (uploads.cleanup, before its own): the uploads whose adding a stop cut short, before their import was
-    queued. One in use all the same stays (uploads.in_use)."""
+    queued. One in use all the same stays (uploads.in_use), and a note that names none is only cleared."""
     for k, pid in db.execute("SELECT k, v FROM meta WHERE k LIKE ?", (ADDING + "%",)).fetchall():
-        up = k[len(ADDING):]
-        if up.isdecimal() and pid.isdecimal():
-            with contextlib.suppress(uploads.UploadError):
-                uploads.discard(db, int(pid), int(up), asked=True)
+        with contextlib.suppress(uploads.UploadError, ValueError, TypeError, OverflowError):
+            uploads.discard(db, int(pid), int(k[len(ADDING):]), asked=True)
         dbm.meta_set(db, k, None)
