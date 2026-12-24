@@ -6,7 +6,7 @@ and for a document of that profile's list: 404 for any other.
              icon}], "next", "counts": [{kind, said, n}], "none"}; 400 for a kind or an after there isn't
   GET  /api/profiles/{pid}/phone/documents/{doc}             one in words: {title, day, "lines": [{label, said}], "records":
              [{event, title, day}], pages, "show": "pages" | "text" | "no", text, said, "file": {name, size_said, said},
-             words_said}
+             saves, words_said}
   GET  /api/profiles/{pid}/phone/documents/{doc}/pages       {"pages": n | null}: how many it has, counted now if they weren't,
              in 10 seconds at most once its turn has come, which it waits 5 for; null for one that can't be counted. Asked for
              where the answer above has pages null and show "pages", which never waits for it; 409 in words for a damaged one
@@ -20,8 +20,9 @@ and for a document of that profile's list: 404 for any other.
 
 busy: such a 409 is {"detail", "busy": true}: the same may work another time, so the app can offer to try again. One without it
 most likely gives the same again.
-icon: a Lucide icon's name. words_said: that a search doesn't find it by its words. Opening one, a page of it or its copy is
-logged as the web page's opening is; the list and what's searched for are logged nowhere.
+icon: a Lucide icon's name. saves: whether a copy of its file can be made: false for one that's damaged or missing.
+words_said: that a search doesn't find it by its words. Opening one, a page of it or its copy is logged as the web page's
+opening is; the list and what's searched for are logged nowhere.
 """
 import contextlib
 

@@ -276,7 +276,9 @@ class Agrees(unittest.TestCase):
             ?? (x.kids || [x]).map(k => typeof k === "string" ? k : said(k)).filter(Boolean).join(x.attrs?.class === "doc-ruled" ? "\\n" : ", ");
           return dl.flatMap((x, i) => x.tag === "dt" ? [{{label: x.attrs.text, said: said(dl[i + 1])}}] : []); }}))""", ["util-app.js", "documents.js", "doc-details.js"],
                        AROUND + "canEdit = () => false; var docOf = u => u.split('/').pop();")
-        self.assertEqual(mine, page)
+        # the page says Filed or In the Inbox; the phone only that it isn't filed yet
+        self.assertEqual(mine, [[{**x, "said": "Not yet"} if x["label"] == "Filed" else x for x in lines if x != {"label": "Filed", "said": "Filed"}] for lines in page])
+        self.assertEqual([[x["said"] for x in lines if x["label"] == "Filed"] for lines in mine], [[], [], ["Not yet"], []])
         self.assertEqual(mine[1][1], {"label": "Legal kind", "said": "Healthcare power of attorney"})
         self.assertEqual(mine[3][-1]["said"], "Kind, by the rule “Has “knee””\nTag Knee, by the rule “Bills”")
 
@@ -367,7 +369,7 @@ class One(unittest.TestCase):
     def test_in_words(self):
         got = opened(self.pid, "MRI of the knee")
         self.assertEqual(got["lines"], [{"label": "Kind", "said": "Referral"}, {"label": "From", "said": "Riverbend Clinic"}, {"label": "Tags", "said": "Knee clinic"},
-                                        {"label": "Note", "said": "Ask about the brace"}, {"label": "Filed", "said": "Filed"}])
+                                        {"label": "Note", "said": "Ask about the brace"}])
         self.assertEqual((got["title"], got["day"]), ("MRI of the knee", "2026-01-05"))
         self.assertEqual(got["file"]["name"], "2026-01-05 MRI of the knee.pdf")
         self.assertRegex(got["file"]["size_said"], r"^[\d.]+ (bytes|KB)$")
@@ -382,6 +384,7 @@ class One(unittest.TestCase):
                                 ("A form to fill in", ("no", None, None, pd.NO_SHOW_SAID))):
                 got = opened(self.pid, title)
                 self.assertEqual((got["show"], got["pages"], got["text"], got["said"]), want, title)
+                self.assertIs(got["saves"], True, title)   # one that can't be shown too
 
     def test_opening_one_is_logged_once(self):
         def logged():
@@ -459,6 +462,7 @@ class One(unittest.TestCase):
             for doc in (broken, gone, text):
                 got = inside("GET", at(pid, doc)).json()
                 self.assertEqual((got["show"], got["pages"], got["text"], got["said"]), ("no", None, None, pd.DAMAGED_SAID))
+                self.assertIs(got["saves"], False)
                 self.assertEqual((r := inside("POST", at(pid, doc, "/copy"))).status_code, 409)
                 self.assertEqual(r.json(), {"detail": pd.DAMAGED_SAID})
             letter = id_of(pid, "Letter from Dr. Ana Pérez")

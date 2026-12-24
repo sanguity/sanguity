@@ -224,7 +224,7 @@ class _Doc:
 
 
 def _catalogue(d):
-    """Its lines, as doc-details.js docDetailsPart has them."""
+    """Its lines, as doc-details.js docDetailsPart has them, but of Filed only that it isn't yet."""
     cat, got, kind = _dict(d.listed["cat"]), d.got, d.shown["kind"]
     ruled = _dict(cat.get("ruled"))
     by = [f"{said}, by the rule “{got.rules[ruled[k]]}”" for k, said in (("kind", "Kind"), ("from", "From")) if ruled.get(k) in got.rules]
@@ -233,7 +233,7 @@ def _catalogue(d):
     lines = [("Kind", documents.KINDS[kind]), ("Legal kind", keydocs.KINDS.get(cat.get("keyKind")) if kind == "key" else None),
              ("From", line(cat.get("from"))), ("Tags", ", ".join(got.tags[t] for t in _list(cat.get("tags")) if t in got.tags)),
              ("Note", plain(cat.get("note"))), ("Kept at", line(cat.get("kept"))), ("Set by a rule", "\n".join(by)),
-             ("Filed", ("In the Inbox" if cat["filed"] is False else "Filed") if "filed" in cat else None)]
+             ("Filed", "Not yet" if cat.get("filed") is False else None)]
     return [{"label": label, "said": cut(said, LINE_MOST)} for label, said in lines if said]
 
 
@@ -321,9 +321,10 @@ def _counted(d):
 
 def document(db, pid, uid, doc):
     """{"title", "day", "lines": [{"label", "said"}], "records": [{"event", "title", "day"}], "pages", "show", "text", "said",
-    "file": {"name", "size_said", "said"}, "words_said"}. show: "pages", "text" (text has its words) or "no". said: why it
-    isn't shown, or that there's more of its text. pages: null where they weren't counted (count). It never waits for the reader."""
-    d, pages, text, said = _Doc(db, pid, uid, doc), None, None, None
+    "file": {"name", "size_said", "said"}, "saves", "words_said"}. show: "pages", "text" (text has its words) or "no". said: why it
+    isn't shown, or that there's more of its text. pages: null where they weren't counted (count). It never waits for the reader.
+    saves: whether its file can be copied: not one that's damaged or missing."""
+    d, pages, text, said, saves = _Doc(db, pid, uid, doc), None, None, None, True
     show = "text" if d.ext in TEXTS else "pages" if d.drawn() else "no"
     try:
         if show == "text":
@@ -334,13 +335,13 @@ def document(db, pid, uid, doc):
         if show != "text":
             d.opens()
     except Refused as e:   # its file doesn't open
-        show, said = "no", e.said
+        show, said, saves = "no", e.said, False
     if pages == 0 or show == "no":
         show, said = "no", said or NO_SHOW_SAID
     pages = pages if show == "pages" and pages != UNCOUNTED else None
     return {"title": cut(d.shown["title"], TITLE_MOST), "day": d.shown["day"], "lines": _catalogue(d), "records": _belongs(db, d, uid),
             "pages": pages, "show": show, "text": text, "said": said,
-            "file": {"name": d.name, "size_said": None if d.size is None else uploads._size(d.size), "said": SHARED_SAID},
+            "file": {"name": d.name, "size_said": None if d.size is None else uploads._size(d.size), "said": SHARED_SAID}, "saves": saves,
             "words_said": NO_WORDS_SAID if d.text in ("none", "failed") else UNREAD_SAID if d.text in UNREAD else None}
 
 
