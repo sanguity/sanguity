@@ -220,7 +220,7 @@ def _turn(db, may):
     except _PassedOver as e:
         its.last = None
         back()
-        log.info("a document's words aren't read for now: %s", e)
+        log.info("a document's words aren't read for now: %s", e.why)
         with _lock:
             _aside[doc] = _round
             if e.no_eyes and r["ext"] != "pdf":
@@ -305,7 +305,7 @@ class _PassedOver(Exception):
     """Why a document isn't read for now, by no fault of its own; no_eyes: nothing here reads pictures."""
     def __init__(self, said, no_eyes=False):
         super().__init__(said)
-        self.no_eyes = no_eyes
+        self.why, self.no_eyes = said, no_eyes   # why: this module's own words, or an error's type: nothing of the document
 
 
 class _Partly:
