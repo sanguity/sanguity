@@ -14,9 +14,8 @@ import base64
 import datetime
 import json
 import re
-import time
 
-from . import edits, keydocs, labday, ocr, ranges, records, settings, summary, units
+from . import edits, keydocs, ocr, ranges, records, series, settings, summary, units
 from .importers import common
 from .plainwords import cut, line, plain
 
@@ -35,7 +34,6 @@ LABEL = {"lab": "Lab draw", "imaging": "Imaging", "procedure": "Procedure", "stu
          "immunization": "Immunization"}   # util-app.js KIND_LABEL
 KIND_WORDS = {"immunization": "immunizations vaccines vaccinations shots"}
 KEY_WORDS = {"poa": "power of attorney proxy", "polst": "physician orders", "dnr": "do not resuscitate", "organ": "donor"}
-FLAGS = {"H": ("high", "High"), "L": ("low", "Low")}
 
 PAGE = 100                    # rows in one answer
 PAGE_BYTES = 180_000          # and what they may come to
@@ -51,59 +49,17 @@ class BadCursor(ValueError):
     """An `after` that no page of the list gave."""
 
 
-# ---------------------------------------------------------------- times (dates.js)
-
-_TIME = re.compile(r"(\d{4})(?:-(\d\d)(?:-(\d\d)(?:[T ](.+))?)?)?", re.ASCII)
-_EPOCH = datetime.date(1970, 1, 1).toordinal()
-
-
-class _Times:
-    """Times in one person's zone (tz: None for this machine's)."""
-    def __init__(self, tz):
-        self.tz, self.kept = tz, {}
-
-    def _offset(self, s):
-        k = int(s // 900)   # an offset changes on a quarter of an hour
-        if k not in self.kept:
-            try:
-                self.kept[k] = datetime.datetime.fromtimestamp(k * 900, datetime.timezone.utc).astimezone(self.tz).utcoffset().total_seconds()
-            except (OverflowError, ValueError, OSError):   # the first or last day there is
-                self.kept[k] = 0
-        return self.kept[k]
-
-    def at(self, t):
-        """zParse: the instant in ms, or None for one that isn't a time. A day alone is its noon, and a 30 February
-        2 March, as in a browser."""
-        m = _TIME.fullmatch(t) if isinstance(t, str) else None
-        if not m:
-            return None
-        y, mo, d, clock = m.groups()
-        try:
-            day = datetime.date(int(y), int(mo or 1), 1) + datetime.timedelta(int(d or 1) - 1)
-            if not 1 <= int(d or 1) <= 31:
-                return None
-            x = datetime.datetime.fromisoformat(f"{day}T{clock.upper() if clock else '12:00' if d else '00:00'}")
-            if x.tzinfo:
-                return round(x.timestamp() * 1000)
-            w = x.replace(tzinfo=datetime.timezone.utc).timestamp()
-        except (ValueError, OverflowError):
-            return None
-        return round((w - self._offset(w - self._offset(w))) * 1000)
-
-    def day(self, ms):
-        """isoDay"""
-        n = int((ms / 1000 + self._offset(ms / 1000)) // 86400) + _EPOCH
-        return datetime.date.fromordinal(max(1, min(n, datetime.date.max.toordinal()))).isoformat()
-
+class _Times(series._Zone):
+    """Times in one person's zone (tz: None for this machine's), read as their lab series' are."""
     def said(self, t):
         """A record's time as the app is given it: "2026-03-02", or "2026-03-02T08:30" on the person's clock; None for one
-        that isn't a time."""
-        ms = self.at(t)
+        that isn't a time, or that's written some other way: the app shows that as the record has it, as the page does."""
+        ms = self.instant(t) if isinstance(t, str) and series._TIME.fullmatch(t) else None
         if ms is None:
             return None
-        if len(t) <= 10:
+        if ":" not in t:
             return self.day(ms)
-        s = int(ms / 1000 + self._offset(ms / 1000)) % 86400
+        s = (ms + self.offset(ms)) // 1000 % 86400
         return f"{self.day(ms)}T{s // 3600:02d}:{s // 60 % 60:02d}"
 
 
@@ -124,63 +80,46 @@ def _value_key(t):
     return t if x is None else (ranges.comparator(t), float(x))
 
 
-def _labs(data, cfg, times):
-    """The records' lab series, each result judged by its report's range or the person's own, then in their units
-    (store.js storeRecords)."""
-    rcfg, out = ranges.config(cfg), []
-    for s in _list(data.get("labs")):
-        if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str):
-            continue
-        test, unit = units.test_of(s), s["unit"] if isinstance(s.get("unit"), str) else ""
-        unlisted, apart, pts = _dict(s.get("unlisted")), _dict(s.get("apart")), []
-        for n, p in enumerate(_list(s.get("pts"))):
-            at = times.at(p[0]) if isinstance(p, list) and p else None
-            if at is not None:
-                p = [None if isinstance(x, (int, float)) and not common.finite(x) else x for x in p]   # (a number past the largest)
-                raw = p[5] if len(p) > 5 and p[5] not in (None, "") else p[1] if len(p) > 1 else ""
-                pts.append({**summary._judged(summary._pt(p), test, unit, rcfg), "at": at, "day": times.day(at), "raw": _value_key(raw),
-                            "imp": s.get("imp"), "off": bool(unlisted.get(str(n))), "apart": str(apart.get(str(n)))})
-        out.append({"name": s["name"], "panel": s["panel"] if isinstance(s.get("panel"), str) else "", "unit": unit, "uk": s.get("uk"),
-                    "imp": s.get("imp"), "pts": pts, "moved": False, "conv": s.get("conv"), "join": s.get("join"),
-                    "txt": {at for x in _list(s.get("txt")) if isinstance(x, list) and x and (at := times.at(x[0])) is not None}})
-    for s in out:
-        if uc := units.choose(s["conv"], cfg.get("units") or {}):
-            _convert(s, *uc)
-    first = {}
-    for s in out:
-        if s["pts"]:
-            first.setdefault(s["name"], s)
-    for s in out:   # in its test's first series' unit (units.js ucJoin)
-        to, j = first.get(s["name"]), s["join"]
-        if not s["moved"] and isinstance(j, list) and len(j) == 2 and to and to is not s and not to["moved"] and to["unit"] == j[0] \
-                and common.finite(j[1]) and j[1] > 0:
-            _convert(s, j[0], float(j[1]), 0.0)
-    for s in out:
-        s["unit"] = units.said(s["unit"]) or ""
-    return out
+class _Result:
+    """A result as an import brought it, and as Labs shows it (series.Point): what its report's row in a draw is found by."""
+    __slots__ = ("imp", "t", "day", "raw", "off", "shown", "unit")
+
+    def __init__(self, imp, t, day, raw, off):
+        self.imp, self.t, self.day, self.raw, self.off, self.shown, self.unit = imp, t, day, raw, off, None, ""
 
 
-def _convert(s, to, a, b):
-    pts = [summary.convert(p, s["unit"], to, a, b) for p in s["pts"]]
-    if all(p is not None for p in pts):
-        s.update(pts=pts, unit=to, uk=None, moved=True)
-
-
-def _joined(labs):
-    """same.js joinSeries: [(a test's name, its panel, its results)], one that came twice once, with each import it came in
-    but those whose reports were hidden by hand."""
-    form, by = {s["unit"]: s["uk"] for s in labs if isinstance(s["uk"], str)}, {}
+def _labs(data, cfg, times, ids, ready):
+    """([(a test's name, its import, its results, the instants it has words at)], as the records hold them, and [(the name,
+    panel, [(a result, each import whose report of it wasn't hidden by hand)])], one for each of ready's series, in its
+    order. series.ready says a result once and without its import, so the same steps are taken again here, only to
+    tell which of its results is which; nothing's judged, converted or worded but there."""
+    labs, held = series._prepared(data, ranges.config(cfg), times, ids), []
+    came = (s for s in data["labs"] if isinstance(s, dict) and not s.get("watch") and isinstance(s.get("name"), str)) if labs else ()
+    for s, x in zip(labs, came, strict=True):
+        unlisted, mine = _dict(x.get("unlisted")), []
+        as_it_came = [(n, p) for n, p in enumerate(x.get("pts") or []) if isinstance(p, list) and p and times.instant(p[0]) is not None]
+        for p, (n, q) in zip(s["pts"], as_it_came, strict=True):
+            raw = q[5] if len(q) > 5 and q[5] not in (None, "") else q[1] if len(q) > 1 else ""
+            p["imp"] = _Result(p["imp"], p["t"], times.day(p["t"]), _value_key(raw), bool(unlisted.get(str(n))))   # (carried through the join)
+            mine.append(p["imp"])
+        held.append((s["test"], x.get("imp"), mine, {times.instant(w[0]) for w in _list(x.get("txt")) if isinstance(w, list) and w}))
+    series._in_units(labs, cfg.get("units") or {})
     for s in labs:
-        _, _, kept = by.setdefault((s["name"], s["uk"] if isinstance(s["uk"], str) else form.get(s["unit"], s["unit"])), (s["name"], s["panel"], {}))
-        for p in s["pts"]:
-            q = kept.setdefault((p["t"], p["v"], p["text"], p["lo"], p["hi"], p["flag"], p["edge"], p["rs"], p["apart"]), {**p, "imps": []})
-            if not p["off"]:
-                q["imps"].append(p["imp"])
-    return [(name, panel, list(kept.values())) for name, panel, kept in by.values()]
+        s["unit"] = units.said(s["unit"]) or ""
+    joined = []
+    for s, shown in zip([s for s in series._joined(labs) if s["pts"] or s["txt"]], ready, strict=True):
+        pts = []
+        for p, q in zip(s["pts"], shown.points, strict=True):
+            copies = [p["imp"], *p["also"]]
+            for c in copies:   # one that came twice is shown once in Labs, and in each draw it's of
+                c.shown, c.unit = q, shown.unit
+            pts.append((copies[0], [c.imp for c in copies if not c.off]))
+        joined.append((s["test"], s["panel"] or "", pts))
+    return held, joined
 
 
-def _drawn(draws, listed, series, times):
-    """util-app.js labDraws: {lab draw's id: [(its test's place in series, the result)]}. A result is the draw's that lists
+def _drawn(draws, listed, joined, times):
+    """util-app.js labDraws: {lab draw's id: [(its test's place in joined, the result)]}. A result is the draw's that lists
     the report holding it, by its import and day (one merged into another report by its test too); of several, the
     nearest in time; one no draw lists a report of is its import's draw's that day, else every draw's that day."""
     out, by, held, fold = {e["id"]: [] for e, _ in draws}, {}, {}, {}
@@ -193,16 +132,16 @@ def _drawn(draws, listed, series, times):
         for k in {(times.day(a), x.get("imp")) for x, a in items}:
             held.setdefault(k, []).append(e["id"])
         into = [f for x, _ in items for f in _list(x.get(edits.FOLDED)) if isinstance(f, list) and len(f) == 3 and isinstance(f[2], list)]
-        for k in {(times.day(a), f[0], n) for f in into if (a := times.at(f[1])) is not None for n in f[2] if isinstance(n, str)}:
+        for k in {(times.day(a), f[0], n) for f in into if (a := times.instant(f[1])) is not None for n in f[2] if isinstance(n, str)}:
             fold.setdefault(k, []).append(e["id"])
-    for n, (name, panel, pts) in enumerate(series):
+    for n, (name, panel, pts) in enumerate(joined):
         if panel == "Vitals":   # readings at a visit, no draw's
             continue
-        for p in pts:
-            if not p["imps"]:   # its reports hidden by hand: on no draw
+        for p, imps in pts:
+            if not imps:   # its reports hidden by hand: on no draw
                 continue
-            of = [fold.get((p["day"], i, name)) or held.get((p["day"], i)) or by.get((p["day"], i)) for i in p["imps"]]
-            for i in dict.fromkeys(min(ids, key=lambda i: min(abs(a - p["at"]) for a in near[i])) for ids in of if ids) or by.get(p["day"], ()):
+            of = [fold.get((p.day, i, name)) or held.get((p.day, i)) or by.get((p.day, i)) for i in imps]
+            for i in dict.fromkeys(min(ids, key=lambda i: min(abs(a - p.t) for a in near[i])) for ids in of if ids) or by.get(p.day, ()):
                 out[i].append((n, p))
     return out
 
@@ -221,30 +160,30 @@ def _panels(sub, titles):
 
 class _Ready:
     """What the answers are made from, kept with the records (records.made)."""
-    def __init__(self, data, cfg, times):
-        self.times, self.labs = times, _labs(data, cfg, times)
+    def __init__(self, data, cfg, times, ids, ready):
+        self.times = times
+        self.labs, joined = _labs(data, cfg, times, ids, ready)
         self.nick, self.names = cfg.get("labNicknames") or {}, data.get("labNames")
         self.imports = _dict(data.get("imports"))
         self.edits, self.possible = _list(data.get("edits")), _list(data.get("possible"))
         details = _dict(data.get("details"))
         self.events = {e["id"]: e for e in _list(data.get("events")) if isinstance(e, dict) and isinstance(e.get("id"), int)}
-        at = {i: times.at(e.get("t")) for i, e in self.events.items()}
+        at = {i: times.instant(e.get("t")) for i, e in self.events.items()}
         self.listed = {}   # a lab draw's reports, [(event, its instant)]
         for i, e in self.events.items():
             if e.get("k") == "lab":
                 ids = _list(_dict(details.get(str(i))).get("ids"))
                 self.listed[i] = [(self.events[x], at[x]) for x in ids if isinstance(x, int) and at.get(x) is not None]
-        series = _joined(self.labs)
         self.tests = [[ocr._flat(x) for x in (name, self.nice(name), panel, common.panel_name(panel))] if panel != "Vitals" else []
-                      for name, panel, _ in series]   # what a search names a test by (timeline.js tlTestsHit)
-        draws = _drawn([(e, at[i]) for i, e in self.events.items() if i in self.listed and at[i] is not None], self.listed, series, times)
+                      for name, panel, _ in joined]   # what a search names a test by (timeline.js tlTestsHit)
+        draws = _drawn([(e, at[i]) for i, e in self.events.items() if i in self.listed and at[i] is not None], self.listed, joined, times)
         self.rows, self.later = [], sum(1 for x in _list(data.get("journal")) if isinstance(x, dict))
         for i, e in self.events.items():
             k = e.get("k")
             if e.get("hidden") or at[i] is None or not isinstance(k, str):
                 continue
             if k in KIND_OF:
-                self.rows.append(self._row(e, k, at[i], [(n, series[n][0], p) for n, p in draws.get(i, ())]))
+                self.rows.append(self._row(e, k, at[i], [(n, joined[n][0], p) for n, p in draws.get(i, ())]))
             elif k in LATER:
                 self.later += 1
         self.rows.sort(key=_place)
@@ -271,10 +210,10 @@ class _Ready:
         if k == "lab":
             items = self.listed[e["id"]]
             titles, names, times = [line(x.get("title")) for x, _ in items], dict.fromkeys(n for _, n, _ in res), {a for _, a in items}
-            words += [*titles, *names, *map(self.nice, names), *(s["name"] for s in self.labs if s["txt"] & times)]
+            words += [*titles, *names, *map(self.nice, names), *(name for name, _, _, at in self.labs if at & times)]
             sub = _panels(sub, titles)
         return {"id": e["id"], "k": k, "kind": KIND_OF[k], "title": title or LABEL[k], "sub": sub, "at": at, "day": self.times.day(at),
-                "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [(n, p["flag"]) for n, _, p in res if p["flag"]],
+                "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [(n, p.shown.flag) for n, _, p in res if p.shown.flag],
                 "abn": e["abn"] if isinstance(e.get("abn"), int) and not isinstance(e.get("abn"), bool) else 0}
 
     def under(self, r, tests=None):
@@ -301,8 +240,12 @@ def _place(r):
 
 def _ready(db, pid, uid):
     cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
-    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz or time.tzname)], sort_keys=True)
-    return records.made(db, pid, ("timeline", uid), stamp, lambda page, ids: _Ready(json.loads(page), cfg, _Times(tz)))
+    stamp = json.dumps([cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), series._machine()], sort_keys=True)
+
+    def make(page, ids):
+        return _Ready(json.loads(page), cfg, _Times(tz), ids, series.ready(db, pid, datetime.date.today(), uid))
+    with records._snapshot(db):   # (the series and the records of one moment)
+        return records.made(db, pid, ("timeline", uid), stamp, make)
 
 
 def day_moved(db, pid, uid, eid, t):
@@ -416,49 +359,47 @@ def _dash(t):
     return f"{m[1]}–{m[2]}" if m else t
 
 
-def _row_result(got, e, d, i, came):
-    """drawer.js rowPoint: (the series, the result) a report's row i shows, or None: of its import, on its day, with its value."""
+def _row_result(got, d, i, came):
+    """drawer.js rowPoint: (the test's name, the result) a report's row i shows, or None: of its import, on its day, with its value."""
     name = _list(d.get("series"))[i] if i < len(_list(d.get("series"))) else None
     name, (imp, t), value = name if isinstance(name, str) else d["rows"][i][0], came, _value_key(d["rows"][i][1])
-    at = got.times.at(t)
+    at = got.times.instant(t)
     if at is None:
         return None
     day = got.times.day(at)
-    for s in got.labs:
-        if s["name"] != name or (imp is not None and s["imp"] is not None and s["imp"] != imp):
+    for test, of, results, _ in got.labs:
+        if test != name or (imp is not None and of is not None and of != imp):
             continue
-        on = [p for p in s["pts"] if p["day"] == day]
-        p = next((p for p in on if p["raw"] == value), on[0] if len(on) == 1 else None)
+        on = [p for p in results if p.day == day]
+        p = next((p for p in on if p.raw == value), on[0] if len(on) == 1 else None)
         if p:
-            return s, p
+            return test, p
     return None
 
 
 def _results(got, e, d, **more):
-    """A report's results: {"label": the test, "said": its value and unit, "flag", "flag_said", "range_said"}, read as Labs
-    reads them; one in words, or that's in no series, as its report has it."""
+    """A report's results: {"label": the test, "said": its value and unit, "flag", "flag_said", "range_said", "place"}, as
+    Labs has them (series.Point); one in words, or that's in no series, as its report has it."""
     out, rows, came = [], _list(d.get("rows")), edits.rows_from(e, d)
     for i, row in enumerate(rows):
         if not (isinstance(row, list) and len(row) > 1 and isinstance(row[0], str)):
             continue
         name, value, unit, printed, flag = (*row, *[None] * 5)[:5]
-        hit = _row_result(got, e, d, i, came[i])
-        series = _list(d.get("series"))
-        sn = hit[0]["name"] if hit else series[i] if i < len(series) and isinstance(series[i], str) else name
+        hit = _row_result(got, d, i, came[i])
+        of = _list(d.get("series"))
+        sn = hit[0] if hit else of[i] if i < len(of) and isinstance(of[i], str) else name
         own = common._nickname(got.nick, name) if sn != name and common._nickname(got.nick, sn) is None \
-            and not any(s["name"] == name for s in got.labs) else None   # (labRowShown)
+            and not any(x[0] == name for x in got.labs) else None   # (labRowShown)
         printed = plain(printed)
         if hit:
-            s, p = hit
-            said, flag = f"{summary.value_text(p)} {s['unit']}", p["flag"]
-            words = summary.range_words(p["lo"], p["hi"], p["edge"], labday.stored)
-            words = words + (" (range from settings)" if words and p["rs"] == ranges.SOURCE else "") or _dash(printed)
+            p = hit[1].shown
+            said, flag, words, place = f"{p.said} {hit[1].unit}", p.flag, p.range_said or _dash(printed), p.place
         else:
-            said = f"{plain(value)} {units.said(unit) if isinstance(unit, str) else ''}"
-            flag, words = ranges.read_flag(flag, None, None, None), _dash(printed)
-        f = FLAGS.get(flag[:1].upper(), ("flagged", "Flagged")) if flag else (None, None)
-        out.append({"label": line(own or got.nice(sn)), "said": plain(said), "flag": f[0], "flag_said": f[1],
-                    "range_said": f"Range {words}" if words else None, **more})
+            said, words, place = f"{plain(value)} {units.said(unit) if isinstance(unit, str) else ''}", _dash(printed), None
+            flag = ranges.read_flag(flag, None, None, None)
+            flag = series.FLAGS.get(flag[:1].upper(), "flagged") if flag else None
+        out.append({"label": line(own or got.nice(sn)), "said": plain(said), "flag": flag, "flag_said": flag and flag.capitalize(),
+                    "range_said": f"Range {words}" if words else None, "place": place, **more})
     return out
 
 
@@ -621,8 +562,9 @@ def record(db, pid, uid, eid):
     """One record of the list, in words, or None when it isn't one: {"id", "kind", "kind_said", "title", "under", "day", "at",
     "end", "lines": [{"label", "said"}], "docs": [{"id", "title"}], "can", "edits", "same", "possible"}.
 
-    lines: as _said gives them; one of a result with its "flag", "flag_said" and "range_said", and in a lab draw its report's
-    name as its "group". at: its time ("2026-03-02T08:30"), null for a day alone; end: the last day of one of several.
+    lines: as _said gives them; one of a result with its "flag", "flag_said", "range_said" and "place" (0 to 1, the range the
+    middle half; null without a low and a high), and in a lab draw its report's name as its "group". at: its time
+    ("2026-03-02T08:30"), null for a day alone; end: the last day of one of several.
     docs: its own file and the documents linked to it. can: the corrections it takes ("same": possible has some).
     edits: those made to it, each with the id that undoes it and how many that takes back ({"id", "said", "n"}); same: results of it that also came from
     elsewhere, with the id that shows them apart again; possible: results that may be another's, [{"ref", "said", "day"}].
@@ -635,7 +577,7 @@ def record(db, pid, uid, eid):
     made = {}
     for n in range(0, len(ids), records.DETAILS_MAX):
         made.update(json.loads(records.details(db, pid, ids[n:n + records.DETAILS_MAX])[0])["details"])
-    end = got.times.at(e.get("end"))
+    end = got.times.instant(e.get("end"))
     docs = [_doc(doc, x) for doc, x in _doc_list(db, pid).items()
             if eid in x["events"] or any(y.get("type") == "event" and y.get("id") in ids for y in x.get("links") or ())]
     same, possible = [], []
@@ -656,5 +598,5 @@ def record(db, pid, uid, eid):
     beside = {"docs": docs, "edits": [_edit(got, x) for x in got.edits if eid in _list(x.get("ids"))], "same": same, "possible": possible}
     few = {k: _some(xs) for k, xs in beside.items()}
     return {"id": eid, "kind": r["kind"], "kind_said": LABEL[r["k"]], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), "day": r["day"],
-            "at": at if "T" in at else None, "end": got.times.day(end) if end is not None and end - r["at"] > 86400000 else None,
+            "at": at if at and "T" in at else None, "end": got.times.day(end) if end is not None and end - r["at"] > 86400000 else None,
             "lines": _fitted(_said(got, e, _dict(made.get(str(eid))), made), few != beside), "can": can + (["same"] if possible else []), **few}

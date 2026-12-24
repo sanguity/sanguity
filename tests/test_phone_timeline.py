@@ -22,7 +22,7 @@ from test_phone_mode import ROOT, TMP, database, inside, person_id
 sys.path[:0] = [os.path.join(ROOT, "tools")]
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from server import crypto, db as dbm, edits, importers, journal, ocr, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, settings   # noqa: E402
+from server import crypto, db as dbm, edits, importers, journal, labmap, ocr, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, series, settings   # noqa: E402
 
 END = "2026-11-15"   # the ten-year fixture's last day, as tests/test_performance.py has it
 WAYS = [("reported", "America/New_York"), ("conventional", "Europe/London"), ("si", "Asia/Tokyo")]
@@ -153,7 +153,7 @@ function shown(run) {
     return (d?.rows || []).map((row, n) => { const at = rowPoint(d, n, ev), sn = at?.s.name ?? d.series?.[n] ?? row[0];
       return [labRowShown(sn, row[0], CFG.labNicknames, DATA.labNames, x => SERIES.some(y => y.name === x)),
         at ? readText(at.s, at.p)[0].trim() : `${row[1] ?? ""} ${unitSaid(row[2]) || ""}`.trim(), FLAG_OF(rowFlag(d, n, ev))?.word ?? null,
-        (at && refWords(at.p)) || rangeDash(row[3]) || null]; }); })]);
+        (at && refWords(at.p)) || rangeDash(row[3]) || null, (at && ckPosStrip(at.p).kids.at(-1)?.attrs.cx) ?? null]; }); })]);
   const facts = !run.results ? [] : EV.filter(e => e.k === "lab" && run.facts[e.id]).map(e => [e.id, reportFacts(e),
     run.facts[e.id].map(([group, k, v, day]) => [group, k, day ? recordDate(v) : v])]);
   return {lists, draws, facts};
@@ -168,7 +168,7 @@ def on_the_page(pages, runs):
                 + taken("core.js", "const nice =", "const docTagsOf =", "const matchTags =", "const inRange =", "const matchQ =", "const visible =")
                 + taken("timeline.js", "const isWork =", "const tlListed =", "const tlTestsHit =", "let tlAbnDay =", "function tlAbnDays()", "const tlAbnFlags =",
                         "const tlAbn =", "const tlAbnSaid =").replace("listed = tlWorkListed()", "listed")
-                + taken("trends.js", "function readText(s, p)")
+                + taken("trends.js", "function readText(s, p)") + taken("chartkit.js", "const ckPos =", "function ckPosStrip(p")
                 + taken("drawer.js", "const rowSaid =", "function rowPoint(d, i, ev)", "const rowFlag =", "function rangePrinted(t)", "const rangeDash =", "function resultBody(d, eid, top)") + READ)
     with open(given, "w", encoding="utf-8") as f:
         f.write(f"var PAGES = {json.dumps(pages)}, RUNS = {json.dumps(runs)};")
@@ -221,6 +221,11 @@ OUTSIDE = of(
     ev(2, "lab", "2026-03-02T08:30:00", "2 lab results", "Outside panel", {"type": "labday", "ids": [1]}),
     labs=[lab("Hemoglobin", "g/L", [["2026-03-02T08:30:00", 114, 120, 155, "L", "114"]], "Outside panel"),
           lab("Magnesium", "mg/dL", [["2026-03-02T08:30:00", 2.6, None, None, "", "2.6"]], "Outside panel")])
+# a value no text came with, a tie as it's rounded; and one with a unit of its own in a chart in another, with its bound
+TIE = of(report(1, "2026-06-10T08:00:00", "METABOLIC", [["Glucose", "112.5", "mg/dL", "70-99", "H"], ["Temperature", "<37 Cel", "", "", ""]]),
+         ev(2, "lab", "2026-06-10T08:00:00", "A tie", "METABOLIC", {"type": "labday", "ids": [1]}),
+         labs=[lab("Glucose", "mg/dL", [["2026-06-10T08:00:00", 112.5, 70, 99, "H", ""]], "CMP"),
+               lab("Temperature", "°F", [["2026-06-10T08:00:00", 98.6, None, None, "", "<37 Cel"]])])
 QUERIES = ["", "visit", "office visit", "Vaccines", "lab draw", "hemoglobin", "Hb", "cbc", "vitamin d, 25", "color of urine", "riverbend", "nothing has this", "·", "2"]
 
 
@@ -283,7 +288,10 @@ class Agrees(unittest.TestCase):
                 self.assertEqual([{k: v for k, v in r.items() if k != "docs"} for r in a], b, (at, q))
                 n += len(a)
             for i, want in page["draws"]:
-                self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and x["range_said"][6:]] for x in draws[i]], want, (at, i))
+                self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and x["range_said"][6:]] for x in draws[i]], [w[:4] for w in want], (at, i))
+                for x, (*_, place) in zip(draws[i], want, strict=True):   # (the page's in tenths of a percent)
+                    self.assertEqual(x["place"] is None, place is None, (at, i, x))
+                    self.assertAlmostEqual((x["place"] or 0) * 100, float((place or "0").rstrip("%")), delta=.0501, msg=(at, i, x))
                 m += len(want)
             for i, want, got in page["facts"]:
                 self.assertEqual(got, want, (at, i))
@@ -314,6 +322,7 @@ class Agrees(unittest.TestCase):
 
     def test_on_made_up_records(self):
         pid = made_up()
+        bring(pid, TIE)
         self.agrees({"made up": pid})
         seen_as()
         under = {r["title"]: r["under"] for r in every(pid)}
@@ -422,7 +431,7 @@ class Pages(unittest.TestCase):
             z = pt._Times(zoneinfo.ZoneInfo(zone))
             page = page_js(f"(useDates('{zone}', 'mdy'), {json.dumps(times)}.map(t => zParse(t)).map(t => isFinite(t) ? [t, isoDay(t)] : [null, null]))", ["dates.js"])
             for t, b in zip(times, page, strict=True):
-                a = z.at(t)
+                a = z.instant(t)
                 self.assertEqual([a, None if a is None else z.day(a)], b, (zone, t))
 
     def test_an_answer_is_never_too_big(self):
@@ -534,6 +543,8 @@ class Record(unittest.TestCase):
         self.assertEqual(facts, [("CBC w/o diff", "Ordered by", "Dr. Avery Lin", None), ("CBC w/o diff", "Status", "Final", None)] + [
             ("Vitamin D, 25-hydroxy", *x) for x in (("Collected", "2026-03-02", True), ("Resulted", "2026-03-03T07:15", True), ("Ordered by", "Dr. Avery Lin", None),
                                                     ("Status", "Preliminary", None), ("Lab", "Riverbend Lab", None), ("Specimen", "Blood", None), ("Diagnosis", "Anemia; Fatigue", None))])
+        tie = [(x["label"], x["said"], x["flag"], x["place"]) for x in opened(profile("Tie", TIE), "A tie")["lines"] if "flag" in x]
+        self.assertEqual(tie, [("Glucose", "113 mg/dL", "high", .75 + 13.5 / 58), ("Temperature", "<98.6 °F", None, None)])
         mag = next(x for x in opened(self.pid, "2 lab results")["lines"] if x["label"] == "Magnesium")
         self.assertEqual((mag["said"], mag["flag"], mag["range_said"]), ("2.6 mg/dL", "high", "Range 1.6–2.4 (range from settings)"))
 
@@ -575,7 +586,7 @@ class Record(unittest.TestCase):
                 plainwords.plain(text, html)
             pt._panels(text, ["CBC"])
             pt._dash(text)
-            pt._Times(None).at(text)
+            pt._Times(None).instant(text)
             self.assertLess(time.monotonic() - began, 3, (start, part))
         self.assertEqual(plainwords.plain('<a href="x" >TSH</a > <b>2</b> <br /><p  >3 <a lot'), "TSH 2\n3 <a lot")
 
@@ -622,7 +633,9 @@ class Record(unittest.TestCase):
             for s in data["labs"]:
                 if rnd.random() < .2 and isinstance(s.get("pts"), list) and s["pts"] and isinstance(s["pts"][0], list) and s["pts"][0]:
                     s["pts"][0][rnd.randrange(len(s["pts"][0]))] = rnd.choice(odd)
-            got = pt._Ready(data, cfg, pt._Times(zoneinfo.ZoneInfo("Asia/Tokyo")))
+            data["labs"] = [{**labmap.series_body(s), "pts": pt._list(s.get("pts"))} for s in data["labs"]]   # (as they're stored and read)
+            times = pt._Times(zoneinfo.ZoneInfo("Asia/Tokyo"))
+            got = pt._Ready(data, cfg, times, (), series._make(data, cfg, frozenset(), times))
             self.assertIn("Visit", [r["title"] for r in got.rows])
             for r in got.rows:
                 got.under(r)
