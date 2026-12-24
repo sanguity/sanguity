@@ -18600,7 +18600,7 @@ def res_reported_1994_check(check, browser, base, cookies):
 
 def part_paid_check(check, browser, base, cookies):
     """A claim's share paid in part. As the owner whose cookies are given: a profile of their own with a $250 share and an
-    unlinked $100 payment to its provider. Waiting for you asks about it (axe light and dark, 390 px); No is noted, listed
+    unlinked $100 payment to its provider. Waiting for you asks about it (axe light and dark, 390 px); Not this claim is noted, listed
     under Your answers and asked again; It paid no claim is undone; Yes, part of it links it: the claim's row on Costs, its editor, the payment's and the
     claim's drawer all say $100.00 paid, $150.00 left. The profile goes in finally. Returns script errors."""
     from server import db as dbm2, records as rec2
@@ -18628,7 +18628,7 @@ def part_paid_check(check, browser, base, cookies):
         pg.wait_for_selector(ROW, timeout=20000)
         asked = js(ASK)
         check("Waiting for you asks whether an unlinked payment paid part of a claim's share", len(asked) == 1 and asked[0][0].startswith("Payment $100.00 to Harbor Imaging (fictional), ")
-              and "Did it pay part of your share of “MRI (fictional)”" in asked[0][1] and "($250.00)?" in asked[0][1] and asked[0][2:] == ["Yes, part of it", "No", "It paid no claim"]
+              and "Did it pay part of your share of “MRI (fictional)”" in asked[0][1] and "($250.00)?" in asked[0][1] and asked[0][2:] == ["Yes, part of it", "Not this claim", "It paid no claim"]
               and js("[document.querySelector('#lookParts h2').textContent, document.getElementById('lookSame').hidden]") == ["Possibly part of a claim (1)", True], asked)
         serious = axe_check(pg, "A payment for part of a share, light")[0]
         js("document.documentElement.dataset.theme = 'dark'")
@@ -18638,11 +18638,11 @@ def part_paid_check(check, browser, base, cookies):
         pg.set_viewport_size({"width": 390, "height": 844})
         check("…at 390 px nothing scrolls sideways", js("document.documentElement.scrollWidth - innerWidth") <= 0)
         pg.set_viewport_size({"width": 1400, "height": 900})
-        pg.click(f"{ROW} button:text-is('No')")
+        pg.click(f"{ROW} button:text-is('Not this claim')")
         pg.wait_for_function("document.getElementById('lookParts').hidden && !document.getElementById('lookSaid').hidden", timeout=10000)
         pg.click("#lookSaid summary")
         said = js("document.querySelector('#lookSaid li').textContent")
-        check("…No is kept under Your answers, naming the claim and the payee", "MRI (fictional)" in said and "Said the payment of Apr 1, 2026 to Harbor Imaging (fictional) didn't pay part of it" in said and "$100" not in said, said)
+        check("…Not this claim is kept under Your answers, naming the claim and the payee", "MRI (fictional)" in said and "Said the payment of Apr 1, 2026 to Harbor Imaging (fictional) didn't pay part of it" in said and "$100" not in said, said)
         pg.click("#lookSaid li button:text-is('Ask again')")
         pg.wait_for_selector(ROW, timeout=10000)
         pg.click(f"{ROW} button:text-is('It paid no claim')")
@@ -27464,7 +27464,7 @@ def main():
             form.locator(".share-labpick input").first.check()
             sees = form.locator(".share-sees").inner_text()
             check("share links: the form says plainly what a holder of the link can see",
-                  all(w in sees for w in ("Anyone who has this link", "My records", "Visits and hospital stays", f"only {lab}", "of any date",
+                  all(w in sees for w in ("Anyone who has this link", "“Patient”", "Visits and hospital stays", f"only {lab}", "of any date",   # (owner OK pending)
                                           "no documents", "nothing can be changed", "logged")) and "Medications" not in sees, sees[:400])
             # #1500: the name box, From and To are named by their visible labels alone (they had an aria-label of their own, a
             # second name), and a section's checkbox by its title alone, described by what it shows
@@ -27656,7 +27656,7 @@ def main():
                   len(cells1532) >= 2 and all(re.search(r'cell "[^"]+"', c) for c in cells1532)
                   and not any(re.search(r"range \d|\d to \d", c) and "trend" not in c for c in cells1532), cells1532)   # (a range's figures stay in the visible "Range 150–400", not said twice)
             check("share links: the page says whose records, until when, and not medical advice",
-                  "My records" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))
+                  "Patient" in hp.inner_text("#shareHead") and "stops working on" in hp.inner_text("#shareHead") and "Not medical advice" in hp.inner_text("main"))   # (owner OK pending)
             check("share links: the token never appears in an API address, and only the view is asked for", api_paths == ["share/view"], api_paths)
             check("share links: no cookie is set for the holder", holder.cookies() == [], holder.cookies())
             # (#1590) nothing kept in the holder's browser: the page doesn't load pwa.js, so no service worker is
@@ -44484,7 +44484,7 @@ def main():
             check("typed records' toast (#360): Undo… asks first, as Import history does (#508: in its words), and Keep it leaves the import and the toast there",
                   asked[0] == "Undo this import?" and asked[1].startswith("Everything this typed-in import brought is removed: ") and "2 lab results" in asked[1] and "in 2 tests" not in asked[1]
                   and "files" not in asked[1] and "can't be reversed" in asked[1] and not kept_imp.get("undone_at")
-                  and js(f"document.querySelector('{man_toast} .sg-toast-text').textContent").startswith("Saved 2 results"), [asked, kept_imp.get("undone_at")])
+                  and js(f"document.querySelector('{man_toast} .sg-toast-text').textContent") == "Added: HGB, Ferritin.", [asked, kept_imp.get("undone_at")])   # (owner OK pending)
             js("localStorage.removeItem('ht-state:2')")   # nothing chosen on Labs in this browser: what's charted is what Open Labs picks
             page.click(f"{man_toast} a:text-is('Open Labs')")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && "
