@@ -1117,6 +1117,31 @@ class Notify(unittest.TestCase):
         with mock.patch.object(med_reminders, "current", return_value=taken(0)):
             self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 1, "started again today: due")
 
+    def test_a_medication_listed_until_9999_and_one_profile_that_cant_be_read_hold_back_nobodys(self):
+        """Some systems write "no end" as 9999-12-31: a medication's earlier strength listed until then, beside a later one,
+        is due as any other. And where one profile's records can't be worked out, the others' doses are still made."""
+        self.set_server()
+        db = self.db()
+        pid = prof.create_profile(db, "Far end (fictional)", owner_id=self.uid["kim"])
+        self.addCleanup(prof.delete_profile, db, pid)
+        rows = [("Laterol 5 mg tablet", D(-200), "9999-12-31"), ("Laterol 10 mg tablet", D(-20), None)]
+        with dbm.transaction(db):
+            records.store(db, pid, {"labs": [], "costs": [], "events": [{"id": i, "k": "med", "t": t, "title": n} for i, (n, t, _) in enumerate(rows, 1)],
+                                    "details": {str(i): {"type": "med", "instructions": "One daily", "status": "Active", **({"end": e} if e else {})} for i, (_, _, e) in enumerate(rows, 1)}}, "dataset")
+        (key,) = med_reminders.current(db, pid)
+        self.opt_in("kim", "doses", ago=3 * 86400)
+        self.opt_in("kim", "doses", pid=pid, ago=3 * 86400)
+        self.line(times=("08:00", "20:00"))
+        r = med_reminders.check(db, pid, key, ["08:00", "20:00"], list(med_reminders.DAYS), D(-10), None, "UTC", amounts=[{"amount": 1, "unit": "tablet"}] * 2)
+        med_reminders.add(db, pid, {"id": self.uid["kim"], "username": "kim"}, r, active=True)
+        self.assertEqual(notify.due_doses(db, now=self.at("08:01")), 2)
+        real = notify._dose_times
+        broken = mock.patch.object(notify, "_dose_times", side_effect=lambda db, p, *a: 1 / 0 if p == self.pid else real(db, p, *a))   # weakened: stands in for records that can't be worked out; the other profile's dose is what's tested
+        with broken, self.assertLogs(notify.log, "ERROR") as said:
+            self.assertEqual(notify.due_doses(db, now=self.at("20:01")), 1)
+        self.assertIn("ZeroDivisionError", said.output[0])
+        self.assertNotIn("Laterol", str(said.output))
+
     def test_no_dose_is_due_before_its_medication_starts(self):   # #1412
         self.set_server()
         db = self.db()

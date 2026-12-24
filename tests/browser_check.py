@@ -33341,6 +33341,7 @@ def main():
                    ["Tdap vaccine", "Dose 1 · Fictional Corner Pharmacy"]] and all(r for _, r, _ in im), im)
             page.focus("#ovImmunizations .ov-row")
             page.keyboard.press("Enter")
+            page.wait_for_selector("#dbody :is(dl.kv, dl.facts)", timeout=10000)   # (its details are loaded first: on a slow machine after more than a moment)
             settle(300)
             kv = js("Object.fromEntries([...document.querySelectorAll('#dbody :is(dl.kv, dl.facts) dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent]))")
             want = {"Code": "CVX 150", "Dose": "1", "Amount": "0.5 mL", "Route": "Intramuscular", "Site": "Left deltoid",

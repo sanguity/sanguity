@@ -1553,6 +1553,14 @@ class MonthArithmetic(unittest.TestCase):
         self.assertEqual(calendar.add(date(2026, 3, 3), 2, "weeks"), date(2026, 3, 17))
         self.assertEqual(calendar.add(date(2026, 3, 3), 30, "days"), date(2026, 4, 2))
 
+    def test_a_medication_that_ends_in_9999_has_no_last_day(self):
+        from zoneinfo import ZoneInfo
+        from server import med_reminders
+        r = {"from": "2026-01-05", "days": [], "tz": "America/Chicago"}
+        for zone in (ZoneInfo("America/Chicago"), None):
+            self.assertNotIn("UNTIL", med_reminders.recurrence(r, "08:00", date(9999, 12, 31), zone)[-1])
+            self.assertIn("UNTIL", med_reminders.recurrence(r, "08:00", date(2200, 12, 30), zone)[-1])
+
 
 class FollowUps(unittest.TestCase):
     """Follow-ups from a visit (#1138): added from a visit ("in 3 months" from its day) or with a date; viewers can't

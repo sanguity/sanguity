@@ -150,7 +150,7 @@ def days_basis(fills, usual_days=None):
     if not fills:
         return None
     usual = _usual_days(usual_days)
-    first = _date(fills[-1]["t"]) - timedelta(days=WINDOW)
+    first = date.fromordinal(max(1, _date(fills[-1]["t"]).toordinal() - WINDOW))   # (a fill dated 0001-01-01, "no date", has no day that long before it)
     end, got = None, None
     for f in fills:
         day = _date(f["t"])
@@ -229,7 +229,7 @@ def units_basis(fills, lines, m, doses, today, usual_qty=None, counts=()):
     usual = _usual_qty(usual_qty)
     items = []   # (day, order, kind, (amount, unit) or None)
     if fills:
-        first = _date(fills[-1]["t"]) - timedelta(days=WINDOW)
+        first = date.fromordinal(max(1, _date(fills[-1]["t"]).toordinal() - WINDOW))   # (a fill dated 0001-01-01, "no date", has no day that long before it)
         items += [(_date(f["t"]), 0, "fill", f.get("qty") or usual) for f in fills if _date(f["t"]) >= first]
     for c in counts or ():
         day, n = _date((c or {}).get("day")), _amount((c or {}).get("amount"), zero=True)
@@ -396,7 +396,9 @@ def _waits(m, lines, since, fill, today):
     if not ended or ended > day or any(med_reminders.runs_on(r, m) for r in lines):
         return False
     ids = (fill or {}).get("ids") or ()
-    titles = [str(f.get("title") or "") for f in m.get("fills") or [] if f.get("id") in ids]
+    titles = list({str(sorted(medications._strengths(t).items())): t for f in m.get("fills") or [] if f.get("id") in ids for t in [str(f.get("title") or "")]}.values())   # each strength once
+    if len(titles) > medications._MANY:   # no real fill: can't be told (each is compared with every listing)
+        return None
     if any(medications.strength_current(m, t, day) for t in titles):
         return False
     said = [True] if since <= ended else [medications.stopped_since(m, t, since, day) for t in titles]

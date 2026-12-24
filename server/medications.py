@@ -355,16 +355,22 @@ class _Near:
         return itertools.chain.from_iterable(self.by.values() if not x else (self.by.get(v, ()) for v in {None, *(tuple(dict.fromkeys(v)) for v in x.values())}))
 
 
+_MANY = 40   # different strengths of one medication current at once: more is no real list, and comparing each with all, for each, takes hours
+
+
 def one_each(spans):
     """Of spans, the first of each strength (apart()): the same prescription as two sources list it is one. One with no
     strength, or part of it, doesn't stand for two that differ. Of a title typed in, the records' own ("said") is read.
-    Those listed together with one that stands ("together") stand too."""
-    mine = [_strengths(s.get("said") or s["title"]) for s in spans]
+    Those listed together with one that stands ("together") stand too. Of more than _MANY strengths, each different one stands."""
+    first = {}   # the first span of each strength in the same numbers: another adds nothing
+    for s in spans:
+        x = _strengths(s.get("said") or s["title"])
+        first.setdefault(str(sorted(x.items())), (s, x))
     every, out, kept = _Near(), [], _Near()
-    for x in mine:
+    for _, x in first.values():
         every.add(x)
-    for s, x in zip(spans, mine):
-        if not any(not apart(x, k) and (x.items() <= k.items() or not any(apart(x, o) and not apart(k, o) for o in every(k))) for k in kept(x)):
+    for s, x in first.values():
+        if len(first) > _MANY or not any(not apart(x, k) and (x.items() <= k.items() or not any(apart(x, o) and not apart(k, o) for o in every(k))) for k in kept(x)):
             out.append(s)
             kept.add(x)
     stand, groups = {id(s) for s in out}, {s["together"] for s in out if "together" in s}
@@ -421,9 +427,17 @@ def _longest(spans):
     """The latest of spans, or where that one stops or is no longer listed, the one current the longest (of those alike
     the lead(), else the latest), one no longer listed by the day it was, unless the same strength ended that day or
     later in a listing that says so (another source's)."""
-    over = [s for s in spans if s["stopped"] or s.get("until")]
-    spans = [s for s in spans if not (unlisted(s) and any(
-        (s["to"] or "") <= (x.get("until") or x["to"] or "") and not apart(_strengths(s["title"]), _strengths(x["title"])) for x in over))]
+    ends = {}   # each such strength's last day, once (with thousands of listings, reading each title for each takes long)
+    for x in spans if any(unlisted(s) for s in spans) else ():
+        if x["stopped"] or x.get("until"):
+            mine = _strengths(x["title"])
+            key, day = str(sorted(mine.items())), x.get("until") or x["to"] or ""
+            ends[key] = (max(day, ends[key][0]) if key in ends else day, mine)
+
+    def over(s):
+        mine = _strengths(s["title"])
+        return any((s["to"] or "") <= day and not apart(mine, x) for day, x in ends.values())
+    spans = [s for s in spans if not (unlisted(s) and over(s))]
     return spans[-1] if not spans[-1]["stopped"] and not unlisted(spans[-1]) \
         else max(reversed(spans), key=lambda s: (till(s) or s["to" if unlisted(s) else "from"], bool(s.get("lead"))))
 
@@ -769,7 +783,8 @@ def _lay_out(key, g):
          "spans": spans, "changes": changes, "fills": fills, "start": min(starts) if starts else None, "stop": None}
     if spans:
         s = _longest(spans)
-        for x in one_each(_pool(spans, s)):   # (each strength's: another source's words, that day, are listed with those it lists together, not for them)
+        pool = _pool(spans, s)
+        for x in one_each(pool) if len(pool) <= _MANY else ():   # (each strength's: another source's words, that day, are listed with those it lists together, not for them)
             if till(x) and x["dose"] and x["sources"] and "together" not in x:
                 mine = _strengths(x["title"])
                 before = next((y for y in reversed(spans) if y is not x and y["sources"] and not set(y["sources"]) & set(x["sources"]) and till(y)
@@ -1318,9 +1333,11 @@ def again(m, periods):
     for a in periods:
         to = a.get("to") or None
         inside = [s for s in spans if not s.get("again") and not unlisted(s) and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
+        known = None   # _longest(inside), asked again only once one of them was ended (with thousands of listings, asking for each takes long)
         for s in inside:
-            if to and (s["to"] is None or s["to"] > to or till(s) > to or s is _longest(inside)):
+            if to and (s["to"] is None or s["to"] > to or till(s) > to or s is (known := known or _longest(inside))):
                 _end(s, to, a.get("reason"))
+                known = None
         if any(s["from"] == a["from"] for s in inside):
             continue
         i = next((i for i, s in enumerate(spans) if s["from"] > a["from"]), len(spans))
@@ -1580,7 +1597,10 @@ def set_change(db, pid, who, key, was, fields=None, hidden=None, again=None):
 
 def _shift(day, n):
     from datetime import date, timedelta
-    return (date.fromisoformat(day) + timedelta(days=n)).isoformat()
+    try:
+        return (date.fromisoformat(day) + timedelta(days=n)).isoformat()
+    except (ValueError, OverflowError):   # an end of 9999-12-31, meant as none, has no day after it; nor has one no calendar has
+        return day
 
 
 def periods(m):

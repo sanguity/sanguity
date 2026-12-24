@@ -650,10 +650,15 @@ def due_doses(db, now=None):
             continue
         key = lambda at, uid: f"doses:{pid}:{int(at)}:{uid}"   # noqa: E731
         # those someone is still to be told of, so the records are read only when there's one
-        due = [x for x in _dose_times(db, pid, max(min(people.values()), now - WINDOW), now)
-               if any(x[3] >= created and not db.execute("SELECT 1 FROM notify_sent WHERE key=?", (key(x[3], uid),)).fetchone()
-                      for uid, created in people.items())]
-        for r, day, hm, at in _open_doses(db, pid, due):
+        try:
+            due = _open_doses(db, pid, [
+                x for x in _dose_times(db, pid, max(min(people.values()), now - WINDOW), now)
+                if any(x[3] >= created and not db.execute("SELECT 1 FROM notify_sent WHERE key=?", (key(x[3], uid),)).fetchone()
+                       for uid, created in people.items())])
+        except Exception as e:   # weakened: its type alone; the other profiles, and the sends, go on (as due_refills)
+            log.error("the doses due for a profile: %s", type(e).__name__)
+            continue
+        for r, day, hm, at in due:
             for uid, created in people.items():
                 if at >= created and not _made_before(db, pid, day, hm, uid, at) and _make(db, key(at, uid), uid, pid, "doses"):
                     made += 1

@@ -603,6 +603,8 @@ def recurrence(r, at, last_day, zone, first=None):
     begin = max(date.fromisoformat(r["from"]), first or date.min, calendar.FIRST_DAY)
     if begin > calendar.LAST_DAY:
         return None
+    if last_day and last_day > calendar.LAST_DAY:   # (#1217) a medication's end of 9999-12-31, meant as none: its UNTIL in UTC could be past the last day there is
+        last_day = None
     d0 = first_day(begin, days)
     if last_day and last_day < d0:
         return None

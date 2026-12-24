@@ -7,7 +7,7 @@ correction applied; and the FHIR importer's prescriber, end date and RxNorm code
   python3 tests/test_medications.py
 """
 import json, os, shutil, sys, tempfile, unittest
-from datetime import timedelta
+from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-meds-test-")
@@ -1633,6 +1633,43 @@ class InTheRecords(unittest.TestCase):
             details = {str(first + n): {"instructions": dose, "status": "Active", "src": "Maple Grove Clinic"} for n, dose in enumerate(("Take 1 daily", "Take 2 daily"))}
             (m,) = medications.history({"events": events, "details": details})
             self.assertEqual(medications.lead(m["spans"])["dose"], "Take 2 daily", first)
+
+    def test_hundreds_of_listings_current_at_once(self):
+        """A file with hundreds of same-day listings of one medicine, all current, doesn't hold up its profile (or a save, or
+        the reminders), and one of two sets of directions among them is still listed."""
+        import time
+
+        def of(*rows):   # (its title, instructions, status, end, source)
+            return records_of(*[med(n, "2026-05-01", title, instructions=dose, status=status, src=src, **({"end": end} if end else {}))
+                                for n, (title, dose, status, end, src) in enumerate(rows, 1)])
+        kinds = [(f"Fictorin 5 mg {n} {unit}", f"take {n}", "Active", None, src) for unit, src, first in (("meq", "Maple Grove Clinic", 1), ("units", "Hospital B", 5001)) for n in range(first, first + 200)]
+        ended = [(f"Fictorin {n} mg", f"take {n}", status, end, "Maple Grove Clinic") for n, status, end in
+                 [(n, "Last on a visit's list 2026-05-05", None) for n in range(1, 251)] + [(n, "Stopped", "2026-05-06") for n in range(5001, 5251)]]
+        two = [("Fictorin 7 mg", dose, "Active", None, "Maple Grove Clinic") for dose in ("1 in the morning", "2 at bedtime")]
+        for what, rows in (("two kinds of strengths", kinds + two), ("no longer listed, and stopped", ended)):
+            with self.subTest(what):
+                began = time.monotonic()
+                (m,) = medications.history(of(*rows))
+                self.assertLess(time.monotonic() - began, 3)
+                if rows[-1] is two[-1]:
+                    self.assertEqual(sorted(s["dose"] for s in m["spans"] if s["title"] == "Fictorin 7 mg" and not s.get("twin")), ["1 in the morning", "2 at bedtime"])
+
+    def test_an_end_of_9999_is_no_end(self):
+        """An end of 9999-12-31 (or a start of 0001-01-01), some systems' "none": the times taken are read, with no gap after it."""
+        for days in (("2026-01-05", "2026-05-20"), ("2026-01-05", "2026-01-05"), ("0001-01-01", "2026-05-20")):
+            with self.subTest(days):
+                (m,) = medications.history(records_of(med(1, days[0], "Fictorin 5 mg tablet", instructions="Take 1 daily", status="Active", end="9999-12-31"),
+                                                      med(2, days[1], "Fictorin 10 mg tablet", instructions="Take 1 daily", status="Active")))
+                self.assertEqual((medications.periods(m)[0][0], len(medications.periods(m)), medications.gaps(m)), (days[0], 1, []))
+
+    def test_started_again_over_thousands_of_listings(self):
+        """A medication listed on thousands of days, started again over all of them, doesn't hold up its page."""
+        import time
+        day = lambda n: (date(2015, 1, 1) + timedelta(days=n)).isoformat()   # noqa: E731
+        (m,) = medications.history(records_of(*[med(n, day(n), f"Fictorin {n} mg", instructions=f"take {n}", status="Stopped") for n in range(1, 3001)]))
+        began = time.monotonic()
+        medications.with_entries([m], [{"id": 1, "key": m["key"], "own": False, "changed": 1, "at": 1, "again": [{"from": day(0), "to": "2026-12-01"}]}])
+        self.assertLess(time.monotonic() - began, 1)
 
     def test_directions_from_real_files_are_never_joined(self):
         """Through the importers: one C-CDA document with a morning and a bedtime entry; two documents of one clinic in one upload,
