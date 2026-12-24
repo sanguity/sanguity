@@ -1091,6 +1091,23 @@ class History(unittest.TestCase):
         self.assertEqual((first["corrections"], "corrections" in last), (j["restored"]["corrections"] + 1, False), "and the lab re-filed")
         self.assertNotIn("fictional)", json.dumps(first))
 
+    def test_what_hangs_on_a_medication_goes_back_when_its_newest_listing_goes_too(self):
+        pid, _ = self.there_before(own=False)
+        me = self.db.execute("SELECT * FROM users WHERE id=?", (self.uids["ines"],)).fetchone()
+        rename = BROUGHT["edits"][5]
+        newer = {"id": 91, "t": "2025-06-20", "k": "med", "title": "Fictionamide 10 mg tablet", "sub": "", "key": "f:m2"}
+        j = self.sent(pid, {**BASE, "events": BASE["events"] + [newer], "corrections": {"edits": [rename, {**rename, "key": "f:m2"}]}})
+        with dbm.transaction(self.db):
+            rid = med_reminders.add(self.db, pid, me, {"med": "otheramide", "name": "Otheramide", "times": ["08:00"], "days": [], "tz": "UTC"})
+            since = {"med_reminders": rid, **{t: self.db.execute(
+                f"INSERT INTO {t}(profile_id, body, created_name, created) VALUES(?, ?, 'ines', 1700000000)", (pid, records._enc(b))).lastrowid
+                for t, b in (("med_doses", {"med": "otheramide", "name": "Otheramide", "t": "2025-07-01T08:00", "status": "taken"}),
+                             ("med_supply", {"med": "otheramide", "usual": 30}),
+                             ("journal", {"kind": "side_effect", "t": "2025-07-01T09:00", "title": "Fictional rash", "med": "Otheramide"}))}}
+        self.undo(pid, j["import_id"])
+        self.assertEqual({t: records._dec(self.db.execute(f"SELECT body FROM {t} WHERE id=?", (i,)).fetchone()[0])["med"].lower().split()[0]
+                          for t, i in since.items()}, dict.fromkeys(since, "fictionamide"))
+
     def test_what_hangs_on_a_medication_a_correction_renamed_goes_back_with_it(self):
         """What was added under the brought name; what was kept by that name before the import stays there."""
         pid, _ = self.there_before()

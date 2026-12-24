@@ -328,6 +328,9 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
             sync.unapply(db, iid)
+            if hung is not None:   # found by its newest listing, which may be one of the import's: while that's still here
+                medications.follow(db, pid, meds, gone_only=True, leave=hung)
+                meds = medications.of_records(db, pid)
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
             look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
