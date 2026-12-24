@@ -560,7 +560,7 @@ def _report(db, pid, name, data, watch, labs, units=None):
     if watch:   # what the profile has already counts as already here (#497), not as new
         fresh, here, _ = _watch_split(db, pid, watch)
         report["counts"].update(fresh)
-        report["range"] = _with_days(report["range"], watch)   # the dates the upload covers, its watch data's too (#500)
+        report["range"] = _with_days(report["range"], watch, phone.zone(db))   # the dates the upload covers, its watch data's too (#500)
         if here:
             report["duplicates"]["watch"] = here
         report["new"] = report["new"] or any(fresh.values())
@@ -589,10 +589,11 @@ def _watch_split(db, pid, watch):
     return fresh, {k: n - fresh.get(k, 0) for k, n in whole.items() if n > fresh.get(k, 0)}, new
 
 
-def _with_days(rng, watch):
+def _with_days(rng, watch, own=None):
     """A range ({"from", "to"} or None, summarise's) widened to the days of watch data (#500): its daily points',
     workouts' and home readings' (an Apple Health export's later days may be all it brings that's new), a time with
-    an offset on its day in the data's own time zone ("tz": a zone's name or "UTC-0700"), as its daily points are."""
+    an offset on its day in the data's own time zone ("tz": a zone's name or "UTC-0700"), as its daily points are;
+    or in own, a phone's (phone.zone)."""
     w = watch or {}
     tz, off = timezone.utc, re.fullmatch(r"UTC([+-])(\d\d)(\d\d)", str(w.get("tz") or ""))
     try:
@@ -607,7 +608,7 @@ def _with_days(rng, watch):
         except ValueError:
             return str(s)[:10]
         try:
-            return (t.astimezone(tz) if t.tzinfo else t).date().isoformat()
+            return (t.astimezone(own or tz) if t.tzinfo else t).date().isoformat()
         except OverflowError:
             return str(s)[:10]
     days = {str(p[0])[:10] for m in w.get("metrics") or [] if isinstance(m, dict) for p in m.get("pts") or [] if isinstance(p, list) and p}
@@ -809,7 +810,7 @@ def _save(db, j):
             fresh, here, new_watch = _watch_split(db, pid, watch) if watch else ({}, {}, None)
             if here:
                 summary["skipped"]["watch"] = here
-            summary["range"] = _with_days(summary["range"], new_watch)   # what it brought, the wearable's new days too (#500)
+            summary["range"] = _with_days(summary["range"], new_watch, phone.zone(db))   # what it brought, the wearable's new days too (#500)
             watch = watch if any(fresh.values()) else None
             # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already;
             # (visit-prep 8) its uploader's own Only me visit prep items, for them alone: their account asked here, under the
