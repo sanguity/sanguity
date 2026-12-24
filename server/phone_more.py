@@ -292,18 +292,34 @@ def _in_page(data):
     return n
 
 
+def _allergy_rows(data):
+    """(the records' rows with a condition that only says none is known ("No known allergies") as the allergy record it is, the rest as
+    they are; those of them that wholly say none is known, not one that says more: "No known drug allergies except penicillin")."""
+    rows, none = [], []
+    for p in _list(data.get("problems")):
+        if isinstance(p, dict) and p.get("type") != "Allergy" and problems.none_code({"name": p.get("name"), "status": p.get("status")}):
+            p = {**p, "type": "Allergy", "substance": ""}
+        rows.append(p)
+        if isinstance(p, dict) and p.get("type") == "Allergy" and problems.none_code(p):
+            none.append(p)
+    return rows, none
+
+
 def problem_counts(data):
     """The records' allergies and conditions counted, {one of WORDS: how many}: each once whatever says it, the ended ones too; how many say
-    that there's no allergy; and how many rows are neither, as they were taken back or have no name."""
+    that there's no allergy and nothing more; and how many rows are neither, as they were taken back or have no name."""
     known, n = {"allergies": set(), "conditions": set()}, {"no_allergies": 0, "taken_back": 0}
-    for p in _list(data.get("problems")):
+    rows, none = _allergy_rows(data)
+    alone = {id(p) for p in none}
+    for p in rows:
+        n["no_allergies"] += id(p) in alone
+        if id(p) in alone:
+            continue
         p = _dict(p)
         kind = "allergies" if p.get("type") == "Allergy" else "conditions"
         name = line(problems._allergy_name(p) if kind == "allergies" else problems._text(p.get("name"))).casefold()
         if problems._WRONG.match(problems._text(p.get("status"))) or not name:
             n["taken_back"] += 1
-        elif kind == "allergies" and problems._says_none(p):
-            n["no_allergies"] += 1
         else:
             known[kind].add(name)
     return {**{k: len(x) for k, x in known.items()}, **n}
@@ -352,30 +368,61 @@ def _since(dates, word, d):
     return {"day": None, "day_said": None}
 
 
+_ALLERGIC = re.compile(r"allerg|anaphyla|hypersensitiv", re.I)   # a condition named as an allergy
+
+
+def _by_words(rows, words):
+    """What rows say, words(row) each, once whatever its case, with the sources of those who say it: [(the words, [sources])]."""
+    out = {}
+    for p in rows:
+        srcs = out.setdefault(words(p).casefold(), (words(p), []))[1]
+        if (src := problems._text(p.get("src"))) and src not in srcs:
+            srcs.append(src)
+    return list(out.values())
+
+
+def _also_ended(name, said):
+    """"Penicillin is also recorded as resolved by Hospital B.": of one that's listed, what other records say. said: [(status, [sources])]."""
+    return f"{name} is also recorded " + " and ".join(f"as {status.lower()}" + (f" by {', '.join(srcs)}" if srcs else "") for status, srcs in said) + "."
+
+
 def _problems(data, metas):
-    """What a profile's records say of its allergies and conditions, by the rules of the emergency card and the doctor summary (problems.py):
-    {"allergies", "conditions": [[name, date]], "ended", "past": the names of those not current, "none": what's said of none known, "more":
-    a none-known record's own words where they say more than that, "only_none": whether none known is all they say of allergies, "unread": whether a row can't be read}. metas: the imports' own."""
+    """What a profile's records say of its allergies and conditions, by the rules of the emergency card and the doctor summary (problems.py), but that no allergy
+    record that wasn't taken back goes unsaid: {"allergies", "conditions": [[name, date]], "none": the records that wholly say none is known, each in its words
+    with those who recorded these; "more": the words of those that say so and more; "ended", "past": those not current; "allergies_ended", "conditions_ended":
+    of those listed, what other records say ended; "only_none": whether none known is all they say of allergies, "unread": whether a row can't be read}. metas: the imports' own."""
     left, isnt = [], lambda p: bool(problems._WRONG.match(problems._text(p.get("status"))))   # taken back
     for m in metas:
         records.meta_of(m, left)
-    allergies, nka, src = problems.allergies(data)
-    rows = [p for p in _list(data.get("problems")) if isinstance(p, dict)]
-    mine = [p for p in rows if p.get("type") == "Allergy" and not isnt(p)]
+    every, none = _allergy_rows(data)
+    alone, over = {id(p) for p in none}, lambda p: bool(problems._ENDED.match(problems._text(p.get("status"))))
+    rows = [p for p in every if isinstance(p, dict) and id(p) not in alone]
+    allergies, conditions = problems.allergies({"problems": rows})[0], problems.conditions({"problems": rows})
     listed = {a["name"].lower() for a in allergies}
     ended, more = {}, {}
-    for p in mine:
+    for p in rows:
         name = problems._allergy_name(p)
-        if problems._says_none(p):
-            if name and not problems._ENDED.match(problems._text(p.get("status"))) and not problems.none_code(p):
-                more.setdefault(name.lower(), name)   # "No known drug allergies except penicillin"
-        elif name and name.lower() not in listed:
+        if p.get("type") != "Allergy" or isnt(p) or not name:
+            continue
+        if problems._says_none(p):   # "No known drug allergies except penicillin"
+            (ended if over(p) else more).setdefault(f"“{name.lower()}”", f"“{name}”")
+        elif name.lower() not in listed:
             ended.setdefault(name.lower(), name)
-    conditions = problems.conditions(data)
+    for p in filter(over, none):
+        ended.setdefault(f"“{problems._allergy_name(p).lower()}”", f"“{problems._allergy_name(p)}”")
+    current = [p for p in none if not over(p)]
+    was = {}   # {a current condition: the rows that say it isn't}
+    for p in rows:
+        if p.get("type") != "Allergy" and problems._status(p) not in problems._CURRENT + problems._LEFT_OUT:
+            was.setdefault(problems._text(p.get("name")).casefold(), []).append(p)
     return {"allergies": [[a["name"], a["date"]] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
-            "ended": sorted(ended.values(), key=str.lower), "past": [f"{c['name']} ({c['status']})" for c in conditions if not c["active"]],
-            "none": summary.allergy_none({"rows": allergies, "nka": nka, "nka_src": src}) if nka else "", "more": list(more.values()),
-            "only_none": bool(nka) and not (allergies or ended or more or problems.has_allergy(data)),
+            "none": "; ".join(w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for w, srcs in _by_words(current, problems._allergy_name)),
+            "more": list(more.values()), "ended": sorted(ended.values(), key=lambda w: w.strip("“").lower()),
+            "past": [f"{c['name']} ({c['status']})" for c in conditions if not c["active"]],
+            "allergies_ended": [_also_ended(a["name"], a["ended"]) for a in allergies if a.get("ended")],
+            "conditions_ended": [_also_ended(c["name"], _by_words(was[c["name"].casefold()], lambda p: problems._text(p.get("status"))))
+                                 for c in conditions if c["active"] and c["name"].casefold() in was],
+            "only_none": bool(current) and not (allergies or ended or more or any(_ALLERGIC.search(problems._text(p.get("name"))) for p in rows if not isnt(p))),
             "unread": any(x[:2] == ("meta", "problems") for x in left)
             or any(not isnt(p) and not line(problems._allergy_name(p) if p.get("type") == "Allergy" else problems._text(p.get("name"))) for p in rows)}
 
@@ -393,22 +440,22 @@ def _named(db, pid, uid):
 
     def said(*parts):
         return line(" ".join(x for x in parts if x)) or None
-    more = [w for w in got["more"] if w not in got["none"]] if not unread else got["more"]
     return {"allergies": [{"name": line(name), **_since(dates, "Noted", d)} for name, d in got["allergies"] if line(name)],
             "allergies_said": said(f"{got['none']}." if got["none"] and not unread else "",   # (one that can't be read may be an allergy)
-                                   f"In the record's own words: {'; '.join(f'“{w}”' for w in more)}." if more else "",
+                                   f"In the record's own words: {'; '.join(got['more'])}." if got["more"] else "", *got["allergies_ended"],
                                    f"Recorded as resolved or inactive: {', '.join(got['ended'])}." if got["ended"] else ""),
             "allergies_none": got["only_none"] and not unread,
             "conditions": [{"name": line(name), **_since(dates, "Since", d)} for name, d in got["conditions"] if line(name)],
-            "conditions_said": said(f"Recorded as not current: {', '.join(got['past'])}." if got["past"] else "")}, unread
+            "conditions_said": said(*got["conditions_ended"], f"Recorded as not current: {', '.join(got['past'])}." if got["past"] else "")}, unread
 
 
 def also(db, pid, uid):
     """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "allergies", "allergies_said", "allergies_none", "conditions",
-    "conditions_said", "unread"}: what's     kept and has no screen in this version of the app, the Timeline's "later" among it; said: where it is all the same, null with none.
+    "conditions_said", "unread"}: what's kept and has no screen in this version of the app, the Timeline's "later" among it; said: where it is all the same, null with none.
     allergies and conditions: those the emergency card and the doctor summary have, all of them in their order, [{"name", "day", "day_said":
     "Noted Apr 2, 2019"}], day null where the record names no whole day, both null without a date; null instead of a list where nothing can
-    be told of them. The two sentences: that a record says none is known, and those that ended; null with neither. allergies_none: that
+    be told of them. The two: what else records say, null with nothing: that none is known, in the words of each
+    that says so, that one listed ended by others, and those that ended. allergies_none: that
     allergies_said says nothing but that none are known. kinds counts allergies and conditions only where their list is null."""
     watched = phone_damage.watch_opens(db, pid)
     n, unread = _seen(db, pid, IN_ALSO, lambda there: _also(there, pid, watched))

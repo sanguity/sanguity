@@ -18,7 +18,7 @@ Phone mode, asked as the app does. Fictional data only.
 
   python3 tests/test_phone_more.py
 """
-import collections, contextlib, datetime, io, json, logging, os, random, re, resource, shutil, sqlite3, tempfile, threading, time, tracemalloc, unittest, urllib.parse, zipfile
+import collections, contextlib, datetime, io, itertools, json, logging, os, random, re, resource, shutil, sqlite3, tempfile, threading, time, tracemalloc, unittest, urllib.parse, zipfile
 from unittest import mock
 
 import test_phone_timeline as tl   # (first: it points the app at a folder of its own, in phone mode)
@@ -323,6 +323,7 @@ class Allergies(Case):
         rows = [None if got[k] is None else [(x["name"], x["day"], x["day_said"]) for x in got[k]] for k in ("allergies", "conditions")]
         if got["allergies"] is not None and unread is None:   # held to the card and the summary themselves
             data = records.assemble(DB, pid) or {}
+            data["problems"] = [p for p in data.get("problems") or [] if p.get("type") == "Allergy" or not problems.none_code({"name": p.get("name")})]   # (a condition of none known is none)
             self.assertEqual([r[0] for r in rows[0]], [plainwords.line(r["name"]) for r in problems.allergies(data)[0] if plainwords.line(r["name"])])
             self.assertEqual([r[0] for r in rows[1]], emergency.condition_lines(data))
             card = [x["text"] for x in emergency.suggestions(DB, pid, UID) if x["section"] == "allergies"]
@@ -349,21 +350,69 @@ class Allergies(Case):
                           condition("Asthma"), condition("Pneumonia", "2011-01-02", status="Resolved"), condition("Strep throat", status="Inactive")])
         self.assertEqual(got, ([("Penicillin", None, None)], "Recorded as resolved or inactive: Latex, Sulfa.",
                                [("Asthma", None, None)], "Recorded as not current: Pneumonia (Resolved), Strep throat (Inactive)."))
-        self.assertEqual(self.named([allergy("Sulfa", status="Resolved")], [allergy("SULFA", "2020-01-02")]), ([("SULFA", "2020-01-02", "Noted Jan 2, 2020")], None, [], None),
+        self.assertEqual(self.named([allergy("Sulfa", status="Resolved")], [allergy("SULFA", "2020-01-02")]), ([("SULFA", "2020-01-02", "Noted Jan 2, 2020")], "SULFA is also recorded as resolved by Clinic A.", [], None),
                          "held by one source still: named once, as it stands")
+
+    def test_one_that_ended_by_some_records_only(self):
+        got = self.named([allergy("Penicillin", src="A"), allergy("Latex", src="A"), condition("Asthma", src="A"), condition("Gout")],
+                         [allergy("penicillin", status="Resolved", src="B"), allergy("Penicillin", status="Inactive", src="C"), allergy("Latex", status="inactive", src=""),
+                          condition("asthma", status="Resolved", src="B"), condition("Asthma", status="resolved", src="C"), condition("Asthma", status="Refuted", src="D")])
+        self.assertEqual((got[1], got[3]), ("Latex is also recorded as inactive. Penicillin is also recorded as resolved by B and as inactive by C.", "Asthma is also recorded as resolved by B, C."))
+        self.assertEqual(([x[0] for x in got[0]], [x[0] for x in got[2]]), (["Latex", "Penicillin"], ["Asthma", "Gout"]), "listed all the same")
+
+    def test_no_allergy_record_goes_unsaid(self):
+        """Every mix of these, two and three at a time: each that isn't taken back is named, one that ended as that; and none are known only where every one says just that."""
+        more = "No known drug allergies except penicillin"
+        kinds = [allergy(name, status=status, src=src) for name, src in (("Latex", "A"), ("latex", "B"), ("No known allergies", "A"), ("No known drug allergies", "B"), ("NKFA", "A"), (more, "A"), (more, "B"))
+                 for status in ("Active", "Resolved")]
+        kinds += [allergy("Dust", code="716186003"), allergy("Latex", status="Refuted"), allergy(more, status="Entered in error"), condition("Asthma"), condition("No known allergies", src="C"),
+                  condition("Allergy to penicillin", status="Resolved"), condition("Allergy to penicillin", src="B"), condition("Anaphylaxis", status="Resolved")]
+
+        def answer(rows):
+            with mock.patch.object(records, "made", lambda *a: phone_more._problems({"problems": list(rows)}, ())), \
+                    mock.patch.object(phone_more, "_seen", lambda db, pid, tables, make: (make(DB), None)), \
+                    mock.patch.object(phone_more, "_dates", lambda *a: None):   # weakened: the 3,000 mixes answered without saving each; the tests around ask the whole way
+                got, unread = phone_more._named(DB, 0, UID)
+            self.assertFalse(unread)
+            return got
+        for n in (1, 2, 3):
+            for rows in itertools.combinations(kinds, n):
+                got = answer(rows)
+                listed, said = [x["name"].casefold() for x in got["allergies"]], got["allergies_said"] or ""
+                now, _, ended = said.partition("Recorded as resolved or inactive: ")
+                known, none = [p for p in rows if p["status"] not in ("Refuted", "Entered in error")], True
+                for p in known:
+                    name, wholly = p["name"].removeprefix("Allergy: "), p["name"].endswith(("No known allergies", "No known drug allergies", "NKFA"))
+                    none &= wholly if p["type"] == "Allergy" else name in ("Asthma", "No known allergies")
+                    if p["type"] != "Allergy" and not wholly:
+                        continue
+                    if p["status"] == "Resolved":
+                        there = name.casefold() in [x.strip("“”") for x in ended.casefold().rstrip(".").split(", ")] or name.casefold() in listed and "is also recorded as resolved" in now and p["src"] in now.rpartition(" by ")[2]
+                    else:
+                        there = name.casefold() in listed or (re.search(rf"{name} \(as recorded by (?:\w, )*{p['src']}\b", now) if wholly else f"“{name}”" in now)
+                    self.assertTrue(there, (rows, got))
+                self.assertFalse(got["allergies_none"] and not none, (rows, got))
+                if none and any(p["type"] == "Allergy" for p in known) and all(p["status"] == "Active" for p in known):
+                    self.assertTrue(got["allergies_none"], (rows, got))
+                self.assertFalse({"no known allergies", "no known drug allergies", "nkfa"} & {*listed, *(x["name"].casefold() for x in got["conditions"])}, (rows, got))
 
     def test_none_known_is_no_allergy(self):
         self.assertEqual(self.named([allergy("No known allergies", "2020-01-02")]), ([], "No known allergies (as recorded by Clinic A).", [], None))
         self.assertEqual(self.named([allergy("NKDA", src="")])[:2], ([], "NKDA (as recorded)."))
         self.assertEqual(self.named([allergy("Dust", code="716186003")])[0], [], "by its code, as on the card")
         self.assertIn("“Dust”", self.named([allergy("Dust", code="716186003")])[1])
-        self.assertEqual(self.named([allergy("No known allergies")], [allergy("Penicillin")])[:2], ([("Penicillin", None, None)], None), "not said beside one that is")
+        self.assertEqual(self.named([allergy("No known allergies")], [allergy("Penicillin", src="B")])[:2],
+                         ([("Penicillin", None, None)], "No known allergies (as recorded by Clinic A)."), "beside one that is, whose words they are")
+        self.assertEqual(self.named([allergy("No known allergies"), allergy("NKDA", src="B")], [allergy("no known allergies", src="C")])[1],
+                         "No known allergies (as recorded by Clinic A, C); NKDA (as recorded by B).")
+        self.assertEqual(self.named([condition("No known allergies"), condition("Asthma")]), ([], "No known allergies (as recorded by Clinic A).", [("Asthma", None, None)], None),
+                         "recorded as a condition")
         self.assertEqual(self.named([allergy("No known allergies")], [allergy("Sulfa", status="Resolved")])[:2],
                          ([], "No known allergies (as recorded by Clinic A). Recorded as resolved or inactive: Sulfa."))
 
     def test_a_record_of_none_that_says_more_is_said_as_written(self):
         self.assertEqual(self.named([allergy("No known drug allergies"), allergy("No known drug allergies except penicillin", src="B")])[:2],
-                         ([], "No known drug allergies (as recorded by Clinic A, B). In the record's own words: “No known drug allergies except penicillin”."))
+                         ([], "No known drug allergies (as recorded by Clinic A). In the record's own words: “No known drug allergies except penicillin”."))
         self.assertEqual(self.named([allergy("No known drug allergies except penicillin"), allergy("Latex")])[:2],
                          ([("Latex", None, None)], "In the record's own words: “No known drug allergies except penicillin”."))
 
@@ -416,6 +465,8 @@ class Allergies(Case):
                             (True, none, condition("Asthma")), (False,), (False, condition("Asthma")), (False, none, allergy("Penicillin")), (False, allergy("Penicillin")),
                             (False, allergy(more)), (False, none, allergy(more, src="B")), (False, allergy("Dust", code="716186003")),
                             (False, none, allergy("Sulfa", status="Resolved")), (False, allergy("Sulfa", status="Resolved")), (False, none, condition("Allergy to penicillin")),
+                            (False, none, condition("Allergy to penicillin", status="Resolved")), (False, none, allergy(more, status="Inactive", src="B")), (False, allergy(more, status="Resolved")),
+                            (True, condition("No known allergies")), (True, none, condition("Allergy to penicillin", status="Refuted")),
                             (False, none, {"type": "Allergy"}), (False, none, {"type": "Problem"}), (False, none, 5)):
             with self.subTest(rows):
                 pid = profile(NAME, {"events": [], "problems": rows})
@@ -431,6 +482,12 @@ class Allergies(Case):
         self.assertIn(": 1 record of no known allergies and 2 allergies and conditions taken back or without a name.", self.ok("GET", f"/api/profiles/{pid}/phone/profile")["removing"]["said"])
         got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
         self.assertEqual((got["said"], [(x["kind"], x["n"]) for x in got["kinds"]]), (phone_more.ALSO_SAID, [("taken_back", 2)]))
+
+    def test_what_counts_as_a_record_of_none(self):
+        for want, *rows in ((": 1 allergy.", allergy("No known drug allergies except penicillin")), (": 1 allergy.", allergy("No known drug allergies except penicillin", status="Resolved")),
+                            (": 1 record of no known allergies.", condition("No known allergies")), (": 1 record of no known allergies.", allergy("NKFA"))):
+            pid = profile(NAME, {"events": [], "problems": rows})
+            self.assertIn(want, self.ok("GET", f"/api/profiles/{pid}/phone/profile")["removing"]["said"], rows)
 
     def test_no_limit_and_none_hidden(self):
         many = [allergy(f"Substance {i:03d}") for i in range(400)]
