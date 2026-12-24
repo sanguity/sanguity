@@ -2,7 +2,7 @@
 """Results and a visit typed in on the phone (server/phone_type.py, server/routes_phone_type.py), asked as the app asks:
 
 - the same records and flags as /manual gives the same rows, and what's said is what's kept, read back from Labs
-- a slip is refused or said before the button: a comma, a value ten times the last one, a day to come, a range turned round
+- a slip is refused or said before the button: a comma that can be two things, a value ten times the last one, a day to come, a range turned round
 - the labs offered are those Labs lists, by its names, and what's typed by a name goes in that lab
 - a unit that can't be converted, two labs of one name and a result here already are asked; nothing's saved meanwhile
 - an answer is to what it was given for, and what's remembered of one is said the next time
@@ -204,12 +204,36 @@ class Slips(unittest.TestCase):
         self.assertEqual({p[0] for p in said}, {1})
         return [p[1:] for p in said]
 
-    def test_a_comma_is_asked_to_be_a_point(self):
-        for v, said in (("11,4", "Write it with a point, not a comma: 11.4."), ("<0,5", "Write it with a point, not a comma: 0.5."), (",5", "Write it with a point, not a comma: 0.5."),
-                        ("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "Write it without the comma: 1250, or 1.250 with a point."),
-                        ("1,234.5", "Write it without the comma: 1234.5."), ("0,500", "Write it with a point, not a comma: 0.500.")):
+    def test_a_comma_that_can_be_two_things_is_asked_about(self):
+        for v, said in (("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "Write it without the comma: 1250, or 1.250 with a point."),
+                        ("1,234.5", "Write it without the comma: 1234.5."), ("0,500", "Write it with a point, not a comma: 0.500."), ("1,234,567", "Write it without the comma: 1234567."),
+                        ("1,25,5", phone_type.NOT_A_NUMBER), ("1.2,5", phone_type.NOT_A_NUMBER), ("2,5-3.5", "Write it with a point, not a comma: 2.5."),
+                        ("2,5-1,250", "Write it with a point, not a comma: 2.5."), ("6,11 and 16", "Write it with a point, not a comma: 6.11."), ("11\u066c4", "Write it with a point, not a comma: 11.4.")):
             self.assertEqual(self.value(value=v), [("value", said)], v)
-        self.assertEqual(self.value(low="11,7"), [("low", "Write it with a point, not a comma: 11.7.")])
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [said], v)   # (whatever the row)
+        for end in ("low", "high"):
+            self.assertEqual(self.value(**{end: "11, 7"}), [(end, "Write it with a point, not a comma: 11.7.")])
+            self.assertEqual(self.value(**{end: "1,250"}), [(end, "Write it without the comma: 1250, or 1.250 with a point.")])
+
+    def test_a_comma_for_the_decimals_is_a_point(self):
+        """Said, marked and kept as if it had been typed with a point; no comma reaches the records."""
+        for v, point in (("11,4", "11.4"), ("<0,5", "<0.5"), (",5", "0.5"), ("-,5", "-0.5"), ("11,75", "11.75"), ("1,2345", "1.2345"), ("1234,5", "1234.5"), ("１１，４", "11.4"), ("11,4 H", "11.4 H"),
+                         ("11,4 g/dL", "11.4 g/dL"), ("2,5-3", "2.5-3"), ("2-3,5", "2-3.5"), ("2,5 to 3,5 seen", "2.5 to 3.5 seen"), ("<20,5 detected", "<20.5 detected"), ("none to 2,5", "none to 2.5")):
+            pid = profile("Comma")
+            got, want = (ask(pid, [HB | r]) for r in ({"value": v, "low": "11,7", "high": "15，5"}, {"value": point}))
+            self.assertEqual([got["problems"], got], [[], want], v)
+            save(pid, [HB | {"value": v, "low": "11,7", "high": "15,5"}], mark=want["mark"])
+            d = records.assemble(made.DB, pid)
+            kept = [x for s in d["labs"] for p in [*s["pts"], *s["txt"]] for x in p] + [r for x in d["details"].values() for r in x.get("rows") or []]
+            self.assertNotRegex(json.dumps(kept, ensure_ascii=False, separators=(", ", ": ")), r"\d,\d")
+            self.assertIn(point.split(" g/dL")[0], [str(x) for x in kept if isinstance(x, (str, float))])
+            for again in (v, point):   # (here already, typed either way)
+                self.assertIsNotNone(ask(pid, [HB | {"value": again}])["already"], v)
+        self.assertEqual(self.value(value="12,3"), [("test", "This is the same as result 1.")])
+        self.assertEqual(self.value(low="15,5", high="11,7"), [("low", phone_type.TURNED)])
+        for r in ({"value": "55,5", "unit": "mL/min/1.73 m2"}, {"value": "55,5 mL/min/1.73 m2"}):
+            self.assertTrue(ask(self.pid, [{"test": "eGFR", **r}])["said"][1].startswith("eGFR 55.5 mL/min/1.73 m"), r)
+        self.assertIn("“Positive, weak”", ask(self.pid, [{"test": "Culture", "value": "Positive, weak"}])["said"][1])
 
     def test_a_number_written_wrong_is_never_kept_as_words(self):
         for v in ("11..4", "11.4.2", "11 4", "1O.2", "11·4", "1e999", "11."):
@@ -254,7 +278,7 @@ class Slips(unittest.TestCase):
         for v, why in (("114 g/L approx", phone_type.OWN_FIELD), ("2-5 mg/dL", phone_type.OWN_FIELD), ("2-5%", phone_type.OWN_FIELD), ("11.4e", phone_type.NOT_A_NUMBER), ("5seen", phone_type.NOT_A_NUMBER),
                        ("2-S", phone_type.NOT_A_NUMBER), ("1:8O", phone_type.NOT_A_NUMBER), ("11:4", phone_type.NOT_A_NUMBER), ("--5 seen", phone_type.NOT_A_NUMBER), ("2--5", phone_type.NOT_A_NUMBER),
                        ("5+", phone_type.NOT_A_NUMBER), ("about 11.4", phone_type.ALONE), ("5 seen 3", phone_type.NOT_A_NUMBER), ("5.1.2 seen", phone_type.NOT_A_NUMBER),
-                       ("2,5-3", "Write it with a point, not a comma: 2.5."), ("5-2", phone_type.SPAN_TURNED), ("5 to 2 seen", phone_type.SPAN_TURNED),
+                       ("5-2", phone_type.SPAN_TURNED), ("5 to 2 seen", phone_type.SPAN_TURNED),
                        ("2-5-7", phone_type.SPAN_LONG), ("2 to 5 to 7", phone_type.SPAN_LONG), ("1:80:2", phone_type.SPAN_LONG)):
             self.assertEqual(self.value(value=v), [("value", why)], v)
             if why in (phone_type.SPAN_TURNED, phone_type.SPAN_LONG):   # (whatever the row)
@@ -295,7 +319,6 @@ class Slips(unittest.TestCase):
             self.assertEqual(line(value=v), "Hemoglobin 11.4 g/dL, below 11.7–15.5", v)
         self.assertEqual(line(low="１１.７", high="١٥٫٥"), "Hemoglobin 11.4 g/dL, below 11.7–15.5")
         self.assertTrue(line(value="−11.4").startswith("Hemoglobin -11.4 g/dL, below"))
-        self.assertEqual(self.value(value="１１，４"), [("value", "Write it with a point, not a comma: 11.4.")])
 
     def test_the_unit_is_said_once(self):
         pid = profile("Once said")
