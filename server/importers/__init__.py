@@ -28,7 +28,7 @@ Standard library only here, so build.py can import common.py through this packag
 """
 import collections, importlib, logging, math, os, pkgutil, re, sys, posixpath
 
-from .common import load_json, Unreadable
+from .common import columns_quoted, load_json, Unreadable
 
 log = logging.getLogger("sanguity.importers")
 
@@ -800,7 +800,8 @@ def _waves_apart(send, data):
 def as_text(send, target, args):
     """In the phone app's reader: read or parse_with (target), its records' details under their events' ids as text, as
     JSON has them and as they're kept."""
-    out = getattr(sys.modules[__name__], target.split(":")[1])(send, *args)
+    with columns_quoted():
+        out = getattr(sys.modules[__name__], target.split(":")[1])(send, *args)
     data = out.get("data") if isinstance(out, dict) else None
     if isinstance(data, dict) and isinstance(data.get("details"), dict):
         data["details"] = {str(k): d for k, d in data["details"].items()}

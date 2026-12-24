@@ -2270,7 +2270,7 @@ def _names_quoted(names):
         if not there:
             raise
         rx = "|".join((r"" if re.search(r"[^\w-]", x) else r"(?:^|(?<=[.:] ))") + re.escape(x) for x in there)
-        raise ValueError(re.sub(rf"(?<![\w“\"'])(?:{rx})(?!\w)", lambda m: bidi.quoted(m[0], 200), text)) from None
+        raise ValueError(re.sub(rf"(?<![\w“\"'])(?:{rx})(?!\w)|“[^“”]*”", lambda m: m[0] if m[0][0] == "“" and m[0] not in there else bidi.quoted(m[0], 200), text)) from None
 
 
 def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, offered=()):

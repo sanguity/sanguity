@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
-from . import activity, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
+from . import activity, config, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
 from .main import _client_ip, get_db, need, user
 from .routes_doccat import DocBack, relink, relink_plan
 
@@ -252,6 +252,11 @@ class Hidden(BaseModel):
 
 
 def _entry_reply(db, pid, reply, status=200):
+    """The reply with the records as the page loads them; in phone mode the reply alone (routes_edits.with_records)."""
+    if config.PHONE:
+        r = Response(records._dumps(reply), status_code=status, media_type="application/json")
+        records.stamp(r, db, pid)
+        return r
     body, rev = records.page_reply(db, pid, reply)
     return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
 
