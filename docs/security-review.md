@@ -2381,6 +2381,10 @@ plain on purpose (`AtRest`).
   unused. Whose the data is, the person, the profiles and the notes in `meta` are read from their tables, so a wrong index never
   makes a second person; if the person can't be found the start stops, as it does when a restored database is damaged and what
   it replaced is still there. `GET /api/me` says it (`damaged`), in words that name nothing.
+- **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
+  (`med_reminders.listing`), said on Medications by its number alone, and can only be removed, by an editor of its own profile.
+  SQLite's own errors aren't passed over so. A setting that can't be read is at its default. A phone doesn't start with
+  another key than its records', so neither hides that all of them are sealed with one that's missing.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.

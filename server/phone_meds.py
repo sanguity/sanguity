@@ -548,6 +548,24 @@ def _paged(rows, start):
     return {"rows": rows, "next": after}
 
 
+DAMAGED = ("One line of a medication's schedule is damaged and can't be read. Its doses aren't on Today, nothing reminds you of them, "
+           "and no supply counts them. Remove it, then set it again.",
+           "{n} lines of your medications' schedules are damaged and can't be read. Their doses aren't on Today, nothing reminds you of them, "
+           "and no supply counts them. Remove them, then set them again.")
+
+
+def damaged(db, pid, b):
+    """[{"id", "key"}] of the profile's schedule lines that can't be read (med_reminders.listing); key: ref() of the medication, or
+    None where it isn't known or isn't listed."""
+    lines, keys = [], {m["key"] for m in b.meds}
+    med_reminders.listing(db, pid, damaged=lines)
+    return [{"id": x["id"], "key": ref(x["med"]) if x["med"] in keys else None} for x in lines]
+
+
+def _damaged_said(lines):
+    return {"said": DAMAGED[len(lines) > 1].format(n=len(lines)), "lines": lines} if lines else None
+
+
 def listing(db, pid, uid, now=0, ended=0):
     """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next). Today's
     doses are never cut. Whether they may is the caller's to check (main.need)."""
@@ -558,7 +576,8 @@ def listing(db, pid, uid, now=0, ended=0):
     return {**_today(b), "now": [
         {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None} for m in current],
-        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next}
+        "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
+        "damaged": _damaged_said(damaged(db, pid, b))}
 
 
 def _log_rows(b, m, after):
@@ -606,7 +625,7 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
             "fills": _paged(_fills(b, m), fills), "schedule": [_line(b, m, r) for r in lines],
             "supply": None if est is None else {"lines": _supply_lines(b, est, row), "low_said": supply.WORDS["running_low"] if _low(est) else None,
                                                 "counts": [f"{_num(c['amount'])} {c['unit']} left on {b.dates.on(c['day'])}" for c in reversed(row.get("counts") or [])]},
-            "log": log}
+            "log": log, "damaged": _damaged_said([x for x in damaged(db, pid, b) if x["key"] in (name, None)])}
 
 
 # ---------------------------------------------------------------- a dose logged, and taken back

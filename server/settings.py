@@ -1617,6 +1617,12 @@ def clear(db, keys, scope, pid=None, uid=None):
     return gone
 
 
+def _unread():
+    """What a kept value that doesn't read back raises (SettingError is a ValueError). On a phone one that can't be decrypted too:
+    with the wrong key it doesn't start, so that's one damaged value, never all of them."""
+    return (ValueError, TypeError, crypto.KeyError_, RecursionError) if config.PHONE else (ValueError, TypeError)
+
+
 def stored(db, scope, pid=None, uid=None):
     """{key: value} set at exactly this scope (keys no longer in the registry, or unreadable, left out)."""
     where, args = _where(scope, pid, uid)
@@ -1631,7 +1637,7 @@ def stored(db, scope, pid=None, uid=None):
             try:
                 v = _load(r)
                 out[r["key"]] = s.reread(v) if callable(s.reread) else s.clean(v) if s.reread else v
-            except (ValueError, TypeError):   # SettingError is one: a value no longer accepted is left at its default
+            except _unread():   # SettingError is one: a value no longer accepted is left at its default
                 continue
     return {**out, **_read_rows(own)[0]}
 
@@ -1667,7 +1673,7 @@ def whole_of(db, key, uid):
     row = db.execute("SELECT value, sealed FROM settings WHERE key=? AND profile_id IS NULL AND user_id=?", (key, uid)).fetchone()
     try:
         got = _load(row) if row else {}
-    except (ValueError, TypeError):
+    except _unread():
         return {}
     return got if isinstance(got, dict) else {}
 

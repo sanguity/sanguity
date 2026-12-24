@@ -7,6 +7,9 @@
 - Another time zone: with none chosen in the settings, a day and a time are the phone's own zone at that moment, wherever it was
   when it was last asked, and on both sides of a change of the clocks (server/clock.py HERE).
 
+- One damaged row: a schedule line or a setting that can't be read costs itself, is said, and a line can be removed
+  (server/med_reminders.py, server/phone_schedule.py, server/settings.py).
+
 Fictional data only.
 
   python3 tests/test_phone_steady.py
@@ -19,8 +22,8 @@ import test_phone_add as adding
 import test_phone_key as key
 import test_phone_meds as made
 
-from server import clock, config, crypto, db as dbm, history, jobs, journal_photos, manual_items, measures, phone, phone_add, phone_backup, phone_meds   # noqa: E402
-from server import routes_meds, series, server_settings, supply, uploads, watch_store   # noqa: E402
+from server import clock, config, crypto, db as dbm, history, jobs, journal_photos, manual_items, measures, med_reminders   # noqa: E402
+from server import phone, phone_add, phone_backup, phone_meds, records, routes_meds, series, server_settings, settings, supply, uploads, watch_store   # noqa: E402
 
 inside, database = mode.inside, mode.database
 start, opened, path, A = key.start, key.opened, key.path, key.A
@@ -392,6 +395,120 @@ class Zone(unittest.TestCase):
         doc = {}
         server_settings.take_environment(doc, 0, lambda line: self.fail(line))
         self.assertNotIn("TZ", json.dumps(doc))
+
+
+SCRAP = crypto.FIELD + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"   # looks sealed, and opens with no key
+
+
+class OneRow(unittest.TestCase):
+    """One row that can't be read costs itself, and nothing else."""
+    KEY = "fictionamide"
+
+    def setUp(self):
+        made.settle(NY)
+        self.pid = made.simple(("08:00",))
+        self.bad = made.line(self.pid, self.KEY, ["20:00"])
+        name = phone_meds.ref(self.KEY)
+        self.list, self.page = f"/api/profiles/{self.pid}/phone/medications", f"/api/profiles/{self.pid}/phone/medications/{name}"
+
+    def spoil(self, rid, body=SCRAP):
+        """body: what's kept of the line: a text as it is, or what of the line is changed."""
+        with database() as db, dbm.transaction(db):
+            if isinstance(body, dict):
+                was = json.loads(crypto.dec(db.execute("SELECT body FROM med_reminders WHERE id=?", (rid,)).fetchone()[0]))
+                body = crypto.enc(json.dumps({**was, **body}))
+            db.execute("UPDATE med_reminders SET body=? WHERE id=?", (body, rid))
+            records._bump(db, self.pid)
+
+    def got(self, path, method="GET", code=200, body=None):
+        r = inside(method, path, body)
+        self.assertEqual(r.status_code, code)
+        return r.json()
+
+    def test_a_line_is_left_out_said_and_removed(self):
+        """Whatever is wrong with it. One whose medication can't be read either is on every medication's schedule."""
+        whose = [("no key opens it", SCRAP, False), ("cut", crypto.enc("{\"med\": "), False), ("a list", crypto.enc("[]"), False), ("deep", crypto.enc("[" * 100000), False),
+                 ("no medication", {"med": None}, False), ("one not listed", {"med": "gonezol", "times": 5}, False)]
+        whose += [(str(c), c, True) for c in ({"times": 5}, {"times": [None]}, {"times": ["8:00"]}, {"days": 5}, {"days": ["xx"]}, {"days": [["mo"]]}, {"from": None},
+                                             {"from": 5}, {"until": 5}, {"dose": "2"}, {"amounts": ["2"]}, {"amounts": [{"amount": "2"}]},
+                                             {"amounts": [{"amount": float("nan")}]}, {"amounts": [{"amount": 1, "unit": ["x"]}]}, {"tz": 5}, {"name": 5})]
+        for name, body, known in whose:
+            with self.subTest(name):
+                self.setUp()
+                self.spoil(self.bad, body)
+                got, page, sch = self.got(self.list), self.got(self.page), self.got(self.page + "/schedule")
+                self.assertEqual([r["name"] for r in got["now"]], ["Fictionamide 10 mg tablet"])
+                self.assertEqual(got["damaged"], {"said": phone_meds.DAMAGED[0], "lines": [{"id": self.bad, "key": phone_meds.ref(self.KEY) if known else None}]})
+                self.assertEqual((page["damaged"], len(page["schedule"])), (got["damaged"], 1))
+                good, bad = sch["lines"]
+                self.assertEqual([t["at"] for t in good["times"]], ["08:00"])
+                self.assertEqual((bad["id"], bad["state"], bad["can"], bad["times"]), (self.bad, "damaged", ["remove"], []))
+                for method, sent in (("PUT", {**good, "start": good["from"]}), ("PATCH", {"on": True})):
+                    self.got(f"{self.page}/schedule/{self.bad}", method, 404, sent)
+                left = self.got(f"{self.page}/schedule/{self.bad}", "DELETE")
+                self.assertEqual([r["id"] for r in left["lines"]], [good["id"]])
+                self.assertIsNone(self.got(self.list)["damaged"])
+                self.got(f"{self.page}/schedule/{self.bad}", "DELETE", 404)
+
+    def test_the_only_line_of_a_medication_not_listed(self):
+        """It's removed under any name, so one there's no medication to open is no dead end."""
+        pid, rid = made.profile("Maya"), self.bad
+        with database() as db, dbm.transaction(db):
+            db.execute("UPDATE med_reminders SET body=?, profile_id=? WHERE id=?", (SCRAP, pid, rid))
+        base = f"/api/profiles/{pid}/phone/medications"
+        self.assertEqual(self.got(base)["damaged"]["lines"], [{"id": rid, "key": None}])
+        self.assertEqual(self.got(f"{base}/unknown/schedule/{rid}", "DELETE")["lines"], [])
+        self.assertIsNone(self.got(base)["damaged"])
+        self.got(f"{base}/unknown/schedule", code=404)
+
+    def test_two_are_said_as_two(self):
+        self.spoil(self.bad)
+        self.spoil(made.line(self.pid, self.KEY, ["21:00"]))
+        self.assertEqual(self.got(self.list)["damaged"]["said"], phone_meds.DAMAGED[1].format(n=2))
+
+    def test_another_profiles_line_isnt_removed(self):
+        other = made.simple()
+        self.spoil(self.bad)
+        self.got(f"/api/profiles/{other}/phone/medications/{phone_meds.ref(self.KEY)}/schedule/{self.bad}", "DELETE", 404)
+        self.assertIsNone(self.got(f"/api/profiles/{other}/phone/medications")["damaged"])
+        self.assertEqual(len(self.got(self.list)["damaged"]["lines"]), 1)
+
+    def test_a_line_from_an_import_with_a_day_there_isnt_stays(self):
+        """2026-02-30 is read as it orders, as on the web page."""
+        self.spoil(self.bad, {"from": "2026-02-30"})
+        self.assertIsNone(self.got(self.list)["damaged"])
+        self.assertEqual(len(self.got(self.page)["schedule"]), 2)
+
+    def test_the_databases_own_trouble_is_no_line(self):
+        with mock.patch.object(crypto, "dec", side_effect=sqlite3.DatabaseError("no")), database() as db:   # weakened: the trouble is made up
+            with self.assertRaises(sqlite3.DatabaseError):
+                med_reminders.listing(db, self.pid)
+
+    def test_on_a_server_a_line_is_never_left_out_unsaid(self):
+        self.spoil(self.bad)
+        with mock.patch.object(config, "PHONE", False), database() as db:   # weakened: config.PHONE is the switch under test, read at call time
+            with self.assertRaises(crypto.KeyError_):
+                med_reminders.listing(db, self.pid)
+
+    def test_a_setting(self):
+        """It's at its default, for all routes, and can be set again."""
+        made.profile("Maya")
+        for value in (SCRAP, crypto.enc("{"), crypto.enc("[" * 100000), crypto.enc("[[]]"), crypto.enc("{}")):
+            with self.subTest(value[:30]):
+                made.settle(BERLIN)
+                with database() as db, dbm.transaction(db):
+                    n = db.execute("UPDATE settings SET value=NULL, sealed=? WHERE key='dates.timeZone'", (value,)).rowcount
+                    self.assertEqual(n, 1)
+                for path in ("/api/me", self.list, self.page, f"/api/profiles/{self.pid}/phone/labs", f"/api/profiles/{self.pid}/phone/timeline", "/api/phone/reminders"):
+                    self.got(path)
+                made.settle(BERLIN)
+                with database() as db:
+                    self.assertEqual(str(phone.zone(db)), BERLIN)
+        kept = next(k for k, x in settings.SETTINGS.items() if x.by_profile)
+        with database() as db:
+            db.execute("INSERT INTO settings(key, user_id, sealed, changed) VALUES(?, ?, ?, 1)", (kept, mode.person_id(), SCRAP))
+            self.assertEqual(settings.whole_of(db, kept, mode.person_id()), {})
+
 
 
 if __name__ == "__main__":

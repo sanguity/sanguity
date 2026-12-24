@@ -49,15 +49,11 @@ def _moment(day, hm, zone=None):
 
 
 def _check(r):
-    """Raises ValueError for a line no form here would have saved, as damaged data may hold: unsaid, it would give no times, or
-    stop the medication's other lines."""
-    days = [r["from"], *([r["until"]] if r["until"] else [])]
-    if not (isinstance(r["med"], str) and isinstance(r["times"], list) and (r["times"] or r["asneeded"])
-            and all(isinstance(t, str) and med_reminders._TIME.fullmatch(t) for t in r["times"])
-            and isinstance(r["days"], list) and all(d in med_reminders.DAYS for d in r["days"])
-            and all(isinstance(d, str) and med_reminders._DAY.fullmatch(d) and date.fromisoformat(d) for d in days)
-            and all(a is None or isinstance(a, dict) and isinstance(a.get("amount"), (int, float, type(None))) for a in r["amounts"])):
-        raise ValueError("not a schedule line")
+    """Raises ValueError for a line no form here would have saved (med_reminders.fit), or whose days there aren't: unsaid, it
+    would give no times, or stop the medication's other lines."""
+    med_reminders.fit(r)
+    for d in (r["from"], *([r["until"]] if r["until"] else [])):
+        date.fromisoformat(d)
 
 
 class _Failed:
@@ -113,7 +109,7 @@ def _lines(db, pid, uid, failed):
     for k in kept:
         r = None
         try:
-            r, = med_reminders.listing(db, pid, [k["id"]])
+            r, = med_reminders.listing(db, pid, [k["id"]], strict=True)
             _check(r)
             sound.append(r)
         except Exception as e:   # weakened: whatever is wrong with one line costs that line, and is said; _Failed raises the database's own trouble
@@ -123,7 +119,7 @@ def _lines(db, pid, uid, failed):
     lines = [r for r in sound if notify.reminds(r)]
     if not lines:   # its records aren't put together for none
         return []
-    b = phone_meds._Book(db, pid, uid, records.served_with(db, pid, sound) if unread else None)   # (no records are served with a line that can't be decrypted)
+    b = phone_meds._Book(db, pid, uid, records.served_with(db, pid, sound) if unread else None)
     b.lines = sound
     meds, listed = {m["key"]: m for m in b.meds}, {m.get("key"): m for m in b.data.get("medications") or []}
     return [_Line(pid, b, r, meds[r["med"]], listed[r["med"]]) for r in lines if r["med"] in meds]

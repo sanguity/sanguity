@@ -4,10 +4,10 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
              logged_at, said, logged_id, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said}],
-             "now_next", "ended": [{key, name, under}], "ended_next"}; ?now=<now_next>, ?ended=<ended_next>: the ones that follow
+             "now_next", "ended": [{key, name, under}], "ended_next", "damaged"}; ?now=<now_next>, ?ended=<ended_next>: the ones that follow
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
-             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}}; ?after=<log's next>, ?listings=, ?changes= and
+             seen, "open": [{id, at, at_said, amount_said, what, seen}]}}, "damaged"}; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
   POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?}: 201 with "day", "today", "any_time" and
              "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day, the
@@ -25,12 +25,16 @@ path, not the body: another dose sent under a key already answered 201 gets that
 isn't logged (once.py). A refused one is tried again as sent. Only a 201 is kept, so a key does nothing for a route that
 answers 200, as POST /api/profiles does.
 
+damaged: null, or {"said", "lines": [{"id", "key"}]}, the schedule lines that can't be read; key: the medication's, or null where
+that isn't known. Each is removed as any line, one with no key under any medication's name.
+
 Its schedule (phone_schedule.py), under /api/profiles/{pid}/phone/medications/{key}/schedule:
 
   GET            {"lines": [{"id", "said", "state", "state_said", "can", "times": [{"at", "amount", "unit"}], "days", "from",
                  "until", "asneeded", "usual": {"amount", "unit"} | null, "on", "paused", "was"}], "new": the form's fields as a
                  new line starts, or null where none can be set, "units", "days": [{"id", "said"}]}. can: which of "edit",
-                 "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount
+                 "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount. One with the state
+                 "damaged" can't be read, and can only be removed
   POST           a line's fields as the form has them: 201
   PUT /{rid}     the same with the line's "was"; 409 when it was changed since, but for the same line sent
                  again, answered as saved
