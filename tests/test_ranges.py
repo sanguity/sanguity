@@ -1768,6 +1768,10 @@ class OverviewSaysTrue(unittest.TestCase):
         """Two days running: every result of both is counted, an earlier one of a day too, and both days are named."""
         lab = lambda n, *pts: {"name": n, "unit": "mmol/L", "imp": 3, "pts": [[f"2026-12-{t}:00:00", v, lo, hi, f, str(v)] for t, v, lo, hi, f in pts]}   # noqa: E731
         k = lab("Potassium", ("13T06", 6.9, 3.5, 5.1, "H"), ("13T18", 4.6, 3.5, 5.1, ""))
+        one = lab("Potassium", ("14T06", 6.9, 3.5, 5.1, "H"))
+        self.assertEqual(self.says(one)[2], "The one result from the Dec 14 draw is outside its reference range")
+        self.assertEqual(page_js("drawFinding(Date.parse('2026-12-14T06:00:00Z'), {flags: ['H'], of: 'this panel', ranged: [true]})", SAY_FILES, SAY_PAGE),
+                         "The one result from this panel is outside its reference range")
         self.assertEqual(self.says(k, self.NA)[2], "1 of 3 results from the Dec 13 and Dec 14 draws is outside its reference range")
         self.assertEqual(self.says(lab("Potassium", ("14T06", 6.9, 3.5, 5.1, "H"), ("14T07", 4.6, 3.5, 5.1, "")), self.NA)[2], "1 of 3 results from the Dec 14 draw is outside its reference range")
         self.assertEqual(self.says(lab("Potassium", ("12T09", 6.9, 3.5, 5.1, "H")), lab("Chloride", ("13T09", 104, 98, 107, "")), self.NA)[2],

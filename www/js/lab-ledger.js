@@ -120,7 +120,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
     const from = of || `the ${thisYear ? fmtD(draw).replace(/, \d{4}$/, "") : fmtD(draw)} draw`;
     if (RANGES_LOST && !out) return rangesUnsaid(`anything from ${from}`) + drawFlaggedWords(dia);
     if (bare === n && !dia) return `${nResults(n)} from ${from}, none with a reference range`;
-    return (out ? `${out} of ${nResults(n)} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
+    return (out ? `${n === 1 ? "The one result" : `${out} of ${nResults(n)}`} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
       : `Nothing from ${from} is outside its reference range`) + drawFlaggedWords(dia)
       + (RANGES_LOST ? RANGES_MORE : noRangeWords(bare, n, n === 1 ? " result" : " results")) + unplacedWords(unplaced.filter(Boolean).length);
   }
@@ -139,7 +139,7 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, unplaced = [
   const num = labs.some(s => (s.txt || []).some(p => its(zParse(p[0])))) ? " given in numbers" : "";   // (its results in words aren't in the count)
   if (RANGES_LOST && !out) return rangesUnsaid(`anything from ${from}`) + drawFlaggedWords(dia) + before;
   if (bare === drawn.length && !dia) return `${nResults(bare)}${num} from ${from}, none with a reference range${before}` + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "");
-  return (out ? `${out} of ${drawn.length} results${num} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
+  return (out ? `${drawn.length === 1 ? "The one result" : `${out} of ${drawn.length} results`}${num} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
     : `${unsure.length ? NONE_IN_NUMBERS : "Nothing"} from ${from} is outside its reference range`) + drawFlaggedWords(dia) + (RANGES_LOST ? "" : noRangeWords(bare, drawn.length, (drawn.length === 1 ? " result" : " results") + num))
     + unplacedWords(drawn.filter(rangeUnplaced).length) + before
     + (unsure.length ? `; ${wordsNotJudged(unsure)}` : "") + (RANGES_LOST ? RANGES_MORE : "");
