@@ -2350,7 +2350,7 @@ plain on purpose (`AtRest`).
   a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
   `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
   is refused the same way.
-- **Routes:** deny by default; only `route_policy.PHONE` answers, today `GET /api/me`, `POST /api/profiles` and those named
+- **Routes:** deny by default; only `route_policy.PHONE` answers: `GET /api/me`, `POST /api/profiles` and those named
   below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
 - **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
 - **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
@@ -2401,6 +2401,9 @@ plain on purpose (`AtRest`).
   `PUT /api/profiles/{pid}/latest/seen`, the web page's, which marks the results as looked at. Each asks for the person's
   role on the profile, a viewer's. A lab is named by a hash of its name, code, unit and source, so no path holds one. A
   choice there isn't is refused without repeating it.
+- **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
+  `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
+  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup.
 - **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
   as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
   records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
@@ -2588,7 +2591,7 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`.
+  `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

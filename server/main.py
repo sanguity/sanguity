@@ -2691,6 +2691,7 @@ if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone_meds", fromlist=["router"]).router)   # its Medications, today's doses
     app.include_router(__import__("server.routes_phone_reminders", fromlist=["router"]).router)   # when its notifications come
     app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
+    app.include_router(__import__("server.routes_phone_overview", fromlist=["router"]).router)   # its Overview
     app.include_router(__import__("server.routes_phone_add", fromlist=["router"]).router)   # files picked, as an import
 
 

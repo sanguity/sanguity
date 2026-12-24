@@ -197,6 +197,7 @@ class Routes(unittest.TestCase):
                           ("POST", "/api/profiles/{pid}/same"), ("DELETE", "/api/profiles/{pid}/same/{rid}"),
                           ("GET", "/api/profiles/{pid}/phone/labs"), ("GET", "/api/profiles/{pid}/phone/labs/{key}"),
                           ("PUT", "/api/profiles/{pid}/latest/seen"),
+                          ("GET", "/api/profiles/{pid}/phone/overview"), ("PUT", "/api/profiles/{pid}/news/seen"),
                           ("POST", "/api/profiles/{pid}/phone/add"), ("POST", "/api/phone/reading/stop"), ("GET", "/api/uploads/limits"),
                           ("GET", "/api/profiles/{pid}/jobs"), ("GET", "/api/profiles/{pid}/jobs/{jid}"),
                           ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"), ("GET", "/api/profiles/{pid}/imports"),

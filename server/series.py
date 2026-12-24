@@ -55,6 +55,8 @@ class Point(NamedTuple):
     new: bool                 # it came since the person last left Latest
     decimals: int             # the places it's printed to, for a change from it or to it
     reported: str | None      # what its report gave, where that's shown in another unit: "6.2 mmol/L, ref 3.9–5.5"
+    hidden: bool = False      # by hand, with the draw it's from: on this chart all the same, but no draw's (crossmatch.unlisted)
+    moved: str | None = None  # the day its draw was put on by hand, where that's another than its own
     copies: tuple = ()        # the results it stands for, (place in the records' "labs", place in its "pts"): the engine's own, in no answer
 
 
@@ -69,6 +71,8 @@ class Text(NamedTuple):
     other: bool               # its report expects other words
     source: str
     new: bool
+    hidden: bool = False      # as Point's
+    moved: str | None = None
 
 
 class Series(NamedTuple):
@@ -355,6 +359,12 @@ def _in_units(labs, prefs):
             _convert(s, to["unit"], float(join[1]), 0.0)
 
 
+def _standing(copies):
+    """Whether a result that came twice is hidden, or its draw put on another day: only where that's so of every copy."""
+    p = min(copies, key=lambda p: (p["hidden"], p["moved"] is not None))
+    return {"hidden": p["hidden"], "moved": p["moved"]}
+
+
 def _joined(labs):
     """same.js joinSeries: the series of one test and unit put together, a result that came twice shown once. The first
     of each keeps its panel."""
@@ -377,6 +387,7 @@ def _joined(labs):
             k = (p["at"], p["v"], p["text"].strip(), p["lo"], p["hi"], p["flag"], p["edge"], p["rs"], p["apart"])
             if k in kept:
                 kept[k]["also"].append(p["imp"])
+                kept[k].update(_standing([kept[k], p]))
                 kept[k]["of"] += p["of"]
             else:
                 kept[k] = p
@@ -392,10 +403,42 @@ def _words(labs):
         for p in s["txt"]:
             copies.setdefault((s["test"], p["at"], " ".join(p["said"].split())), []).append(p)
     for ps in copies.values():
+        stands = _standing(ps)
+        for p in ps:
+            p.update(stands)
         other = not any(p["flag"] for p in ps) and any(p["other"] for p in ps)
         if other or any(p["flag"] for p in ps):
             for p in ps:
                 p["unknown"] = p["other"] = other
+
+
+def _put_elsewhere(data, zone):
+    """what(import, a series' name, an instant): the day the draw of that result was put on by hand (an edit of its date, or a
+    merge into another day's), None where that's the result's own day or nobody did. A draw's results keep their day; which
+    are its is told as a lab day's badge tells it (util-app.js labDraws): by the lab events it lists."""
+    edited = {i for e in data.get("edits") or [] if e.get("found") and e.get("action") in ("date", "merge") for i in e.get("ids") or []}
+    events, details = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}, data.get("details") or {}
+    at, put = {}, False   # at: {(import, day): [(a lab event's instant, the series known to be in it, its lab day's day)]}
+    for e in (events.values() if edited else ()):
+        ids, on = (details.get(str(e.get("id"))) or {}).get("ids"), zone.instant(e.get("t"))
+        if e.get("k") != "lab" or on is None or not isinstance(ids, list):
+            continue
+        on = zone.day(on)
+        for x in (events[i] for i in ids if isinstance(i, int) and i in events):
+            folded = [f for f in x.get("folded") or [] if isinstance(f, list) and len(f) == 3 and isinstance(f[2], list)]
+            for imp, t, names in [(x.get("imp"), x.get("t"), []), *folded]:
+                if (t := zone.instant(t)) is not None:
+                    day = zone.day(t)
+                    at.setdefault((imp, day), []).append((t, names, on))
+                    put = put or on != day and e["id"] in edited
+
+    def what(imp, name, t):
+        day = zone.day(t)
+        have = at.get((imp, day)) or []
+        have = [x for x in have if name in x[1]] or have
+        on = min(have, key=lambda x: (abs(x[0] - t), x[2] != day))[2] if have else day
+        return on if on != day else None
+    return what if put else lambda *_: None
 
 
 def _prepared(data, rcfg, zone, ids):
@@ -407,25 +450,28 @@ def _prepared(data, rcfg, zone, ids):
     def code(s):
         m = re.match(r"loinc:([\w-]+)", text(s, "key") or "", re.ASCII)
         return str(s.get("loinc") or (m[1] if m else "")).strip()
-    out = []
+    out, elsewhere = [], _put_elsewhere(data, zone)
     for i, s in enumerate(data.get("labs") or []):
         if not isinstance(s, dict) or s.get("watch") or not isinstance(s.get("name"), str):
             continue
         same, apart, flags, imp = marks(s, "same"), marks(s, "apart"), marks(s, "txtFlags"), s.get("imp")
+        hidden = marks(s, "unlisted")
         pts, txt = [], []
         for n, p in enumerate(s.get("pts") or []):
             t = zone.instant(p[0]) if isinstance(p, list) and p else None
             if t is not None:
                 q = _judged(s, p, rcfg)
                 _apart(q)
-                pts.append({**q, "t": t, "imp": imp, "also": [], "of": [(i, n)], "same": same.get(str(n)) or [], "apart": apart.get(str(n))})
+                pts.append({**q, "t": t, "imp": imp, "also": [], "of": [(i, n)], "same": same.get(str(n)) or [], "apart": apart.get(str(n)),
+                            "hidden": bool(hidden.get(str(n))), "moved": elsewhere(imp, s["name"], t)})
         for n, p in enumerate(s.get("txt") or []):
             t = zone.instant(p[0]) if isinstance(p, list) and len(p) > 1 else None
             said = str(p[1]).strip() if t is not None and p[1] is not None else ""
             if said:
                 f = marks(flags, str(n))
                 txt.append({"at": p[0], "t": t, "said": said, "flag": str(f.get("flag") or ""), "range": str(f.get("range") or ""),
-                            "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp})
+                            "unknown": bool(f.get("unknown")), "other": bool(f.get("other")), "imp": imp, "hidden": bool(hidden.get(f"t{n}")),
+                            "moved": elsewhere(imp, s["name"], t)})
         keys = [_key(*x) for x in ids[i]]
         out.append({"labs": [i], "test": s["name"], "code": code(s), "unit": text(s, "unit"), "uk": text(s, "uk"), "panel": text(s, "panel"),
                     "own": keys[:1], "more": keys[1:], "conv": s.get("conv"), "join": s.get("join"), "alias": s.get(units.ALIAS), "converted": False,
@@ -512,8 +558,8 @@ def _make(data, cfg, new, zone, ids):
     for s, key in zip(series, _own_keys(series)):
         out.append(Series(key, common.display_name(s["test"], nick, shown), panels[s["test"]], s["unit"], tuple(
             Point(p["t"], zone.day(p["t"]), p["v"], p["text"] or ("" if p["v"] is None else _short(p["v"])), p["lo"], p["hi"],
-                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], tuple(p["of"]))
+                  _range_said(p), flag(p["flag"]), _place(p), source(p), p["imp"] in new, places(p), p["orig"] or p["was"], p["hidden"], p["moved"], tuple(p["of"]))
             for p in s["pts"]), tuple(
             Text(p["t"], zone.day(p["t"]), p["said"], flag(p["flag"]), p["range"] or None, p["unknown"], p["other"],
-                 named(p["imp"]), p["imp"] in new) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"])))
+                 named(p["imp"]), p["imp"] in new, p["hidden"], p["moved"]) for p in s["txt"]), tuple(sorted({*s["own"], *s["more"]})), s["test"], s["code"], tuple(s["labs"])))
     return tuple(out)
