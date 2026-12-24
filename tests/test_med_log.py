@@ -1136,7 +1136,7 @@ class Log(unittest.TestCase):
         stop = lambda n, day: self.assertEqual(self.c["robin"].post(f"/api/profiles/{pid}/medications/stopped", headers=H, json={"key": n, "day": day}).status_code, 200)   # noqa: E731
         stop("selfmed", D(-1))
         stop("quitmed", D(0))
-        with mock.patch("server.db.now", return_value=dbm.now() - 3 * 86400):   # (said three days ago, for today)
+        with mock.patch("server.db.now", return_value=dbm.now() - 3 * 86400):   # weakened: said three days ago, for today
             stop("planmed", D(0))
 
         def due():
