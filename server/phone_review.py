@@ -12,6 +12,7 @@ work: this puts its job in words, keeps the answers and hands them over.
    "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said"}], "picked"}], "button", "can_add",
    "said", "stays", "import"}
 
+"headline": once it's saved, how many records were, also those an earlier choice then hides or joins with another.
 "stays": once it's saved, what undoing it leaves (phone_undo.stays), else null.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. Nothing is saved while one with "must" has nothing picked. An answer is kept

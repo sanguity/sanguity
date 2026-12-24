@@ -2524,7 +2524,9 @@ plain on purpose (`AtRest`).
   `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
   `POST /api/phone/reading/stop` ends the reading there is. An import is saved by its review's `add` alone, which refuses
-  while something is still asked; `confirm`, the web page's, isn't open.
+  while something is still asked; `confirm`, the web page's, isn't open. `add` has a file read again with the
+  answers too; `reread` stays open for what the review doesn't ask, to match again the columns remembered from an earlier
+  spreadsheet. It saves nothing.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's

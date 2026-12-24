@@ -327,9 +327,10 @@ class Add(Adding):
         pid = new_profile()
         j = self.reviewed(pid, {"odd.csv": b"When,What,How much,Of\n2025-04-01,Ferritin,41,ng/mL\n"})
         self.assertEqual((list(j["columns"]), j["title"]), (["odd.csv"], "odd.csv"), j)
-        r = inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/reread",
-                   {"columns": {"odd.csv": {"0": "date", "1": "test", "2": "value", "3": "unit"}}})
-        self.assertEqual(r.status_code, 202, r.body)
+        at = f"/api/profiles/{pid}/jobs/{j['id']}"
+        r = inside("POST", f"{at}/review", {"answers": {f"column:0:{field}": str(i) for i, field in enumerate(("date", "test", "value", "unit"))}})
+        self.assertEqual((r.status_code, r.json().get("can_add")), (200, True), r.body)
+        self.assertEqual(inside("POST", f"{at}/add").status_code, 200)   # read again with them
         j = ended(pid, j["id"], "preview")
         self.assertEqual((j["state"], j["title"], j["counts"]["results"]), ("preview", "odd.csv", 1), j)
 
@@ -966,7 +967,8 @@ class Undo(Adding):
 
     def matched(self, pid, n, columns=None):
         """A spreadsheet of the same headers, its nth, added through the routes: its columns matched as COLUMNS[columns] at
-        its review, or read as they were matched before (None). -> its import"""
+        its review, or read as they were matched before (None). -> its import. By /reread: the phone's review asks nothing of
+        columns matched before, and only of what a file can't be read without."""
         at = lambda j: f"/api/profiles/{pid}/jobs/{j['id']}/reread"   # noqa: E731
         j = self.reviewed(pid, {"odd.csv": f"When,What,How much,Of\n2025-0{n + 1}-01,Ferritin,4{n},ng/mL\n".encode()})
         if columns is not None:
