@@ -865,8 +865,15 @@ class ImpossibleDates(unittest.TestCase):
                          (["Fictorin 5 mg"], ["The medication records: left out Placebex 10 mg: it has no start date. Add it under Medications, "
                                               "with the date it was started, to keep it."]))
         self.assertIn(" and 5 more: they have no start date.", out(dated, *((f"Placebex {n} mg", {}) for n in range(25)))[1][0])
-        got, notes = out(dated, ("Placebex 10 mg", {"effectiveDateTime": "2025-02-30"}))
-        self.assertEqual((got, len(notes), "exist on the calendar" in notes[0]), (["Fictorin 5 mg"], 1, True))
+        for bad in ("2025-02-30", "2025-13", "2025-02-30T08:00:00Z"):
+            got, notes = out(dated, ("Placebex 10 mg", {"effectiveDateTime": bad}))
+            self.assertEqual((got, len(notes), "exist on the calendar" in notes[0]), (["Fictorin 5 mg"], 1, True), bad)
+        # one that has a date Sanguity can't read is said as that (it was dropped without a word)
+        for bad in ("Unknown", "03/16/2025", "20250316", "2025-3-6", "Mar 16, 2025", 20250316, {"x": 1}):
+            self.assertEqual(out(dated, ("Placebex 10 mg", {"effectiveDateTime": bad}), ("Fictorin 5 mg", {"effectiveDateTime": bad})),
+                             (["Fictorin 5 mg"], ["The medication records: left out Placebex 10 mg: it has no start date Sanguity can read. Add it under Medications, "
+                                                  "with the date it was started, to keep it."]), bad)
+        self.assertEqual([" can read" in n for n in out(dated, ("Placebex 10 mg", {}), ("Examplo 1 mg", {"effectiveDateTime": "Unknown"}), ("Blankol 1 mg", {"effectiveDateTime": " "}))[1]], [False, True])
 
     def test_iso_refuses_what_isnt_on_the_calendar(self):
         for s in self.BAD:
