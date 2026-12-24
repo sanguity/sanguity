@@ -41449,7 +41449,7 @@ def main():
             open_tab("overview")
             settle(300)
             ov623 = js("[...document.querySelectorAll('#view-overview .tile:not(.lab-row) .delta')].map(d => d.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean)")
-            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].map(d => d.firstChild?.textContent || '').filter(t => t && t !== 'change not worked\u00a0out')")   # (owner OK pending)
+            lab623 = js("[...document.querySelectorAll('#view-overview .lab-row .delta')].filter(d => d.querySelector('.sgn')).map(d => d.querySelector('.sgn').textContent)")   # (owner OK pending)
             check("…and the Overview's tiles say a change with ↑ or ↓, or “no change”, never ▲ / ▼, a result's own flags (#623)",
                   any(re.match(r"^(↑ \d|↓ \d|no change)", t) for t in ov623) and not any(re.search(r"[▲▼±]|^[+−-]", t) for t in ov623), ov623)
             check("…and Key labs' rows ↑ or ↓ and a figure, or “no change”, never a sign or ▲ / ▼ (#623)",   # (owner OK pending)
@@ -54191,7 +54191,7 @@ def main():
                 settle(500)
                 # (its change as shown, and as a screen reader hears it: #1316)
                 ov825 = js("""[Object.fromEntries([...document.querySelectorAll('#view-overview .tile:not(.home-tile)')].map(t => [t.querySelector('.lbl > span').textContent,
-                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta').firstChild?.textContent ?? null,
+                  [t.querySelector('.st')?.textContent || '', t.querySelector('.val').firstChild.textContent, t.querySelector('.delta > .sgn')?.textContent ?? null,
                    [...t.querySelector('.delta').childNodes].filter(c => !c.matches?.('[aria-hidden="true"]')).map(c => c.textContent).join('')]])),
                   Object.fromEntries([...document.querySelectorAll('#ovOut .ov-row')].map(r => [r.querySelector('.n').textContent, [r.querySelector('.v').textContent.trim(), r.querySelector('.r').textContent]]))]""")
                 if {k: v for k, v in ov825[0].items() if k in M752.LATEST_TILES} != M752.LATEST_TILES:
