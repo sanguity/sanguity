@@ -430,9 +430,10 @@ SEVERAL = "The records list more than one strength and don't say whether one rep
 LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other."
 
 
-def unsure(m, listed):
-    """What's said beside those of medication m listed as current (how many): SEVERAL, LATER, or None."""
-    return SEVERAL if listed > 1 else LATER if listed and m.get("later") else None
+def unsure(m, listed, day):
+    """What's said beside those of medication m listed as current (how many) on day: SEVERAL, LATER (once the other's end
+    has come: one still to begin, or to end, is taken yet), or None."""
+    return SEVERAL if listed > 1 else LATER if listed and m.get("later") and m["ended"] <= day else None
 
 
 def listed_on(s):

@@ -1664,6 +1664,52 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual(said(one("a", "2025-01-10", 10, "Stopped"), one("b", "2025-06-10", 5, "Active")), plain)
         self.assertEqual(said(one("a", "2025-01-10", 5, "Active")), plain)
 
+    def test_a_strength_still_to_begin_isnt_said_to_be_over(self):
+        """5 mg listed as active, a 10 mg course dated ahead with its end: that one is "no longer taken" from its end on, not
+        before it began: summary, card, share link (with a last day, or none) and Medications. One that stopped already, its end
+        still to come, is from the day of the record that says so."""
+        from server import clock, crypto, emergency, profiles, share_links
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(records._cache.clear)
+        first, was = clock.today(), clock.OFFSET
+        self.addCleanup(setattr, clock, "OFFSET", was)
+        iso = lambda n: (first + timedelta(days=n)).isoformat()   # noqa: E731
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        body = {"appointment": None, "since": None, "sections": ["medications"], "labs": []}
+
+        def said(on, *rows):   # -> whether each place says it, on days from now
+            pid = profiles.create_profile(db, "Begins ahead (fictional)", owner_id=uid)
+            self.addCleanup(profiles.delete_profile, db, pid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*rows), "connection:9", fmt="fhir")
+            clock.OFFSET, today = was + on * 86400, iso(on)
+            records._cache.clear()
+            try:
+                s = self.c.post(f"/api/profiles/{pid}/summary/preview", json=body, headers=H).json()
+                got = [s.get("medications_note"), *(x.get("note") for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications")]
+                for to in (None, today, iso(on + 60)):
+                    link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": to})), "profile_id": pid,
+                            "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+                    got += [x.get("note") for x in share_links._build(db, link, today, None)["medications"]]
+                if shutil.which("node") or os.environ.get("CI"):
+                    from pagejs import page_js
+                    got.append(page_js(f"Date.now = () => Date.parse('{today}T12:00:00Z'), DATA.medications = {json.dumps(self.c.get(f'/api/profiles/{pid}/data').json()['medications'])}, "
+                                       "medsLoad(), medLater(MEDS[0]) ? MED_LATER : null", ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;"))
+            finally:
+                clock.OFFSET = was
+                records._cache.clear()
+            return set(got)
+        five = med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1", status="Active")
+        course = med("b", iso(5), "Fictorin 10 mg tablet", instructions="2", status="Active", end=iso(20))
+        stopped = med("b", iso(-30), "Fictorin 10 mg tablet", instructions="2", status="Stopped", end=iso(20))
+        for n in (0, 4, 5, 6, 19):
+            self.assertNotIn(medications.LATER, said(n, five, course), n)
+        self.assertEqual([said(n, five, course) for n in (20, 21, 40)], [{medications.LATER}] * 3)
+        off = med("b", iso(5), "Fictorin 10 mg tablet", instructions="2", status="Stopped", end=iso(20))   # (stopped by a record dated ahead)
+        self.assertEqual([said(n, five, off) for n in (0, 4, 5, 21)], [{None}] * 2 + [{medications.LATER}] * 2)
+        self.assertEqual([said(n, five, stopped) for n in (0, 19, 20, 21, 40)], [{medications.LATER}] * 5)
+
     def test_the_calendar_says_the_strength_thats_taken(self):
         """A Full calendar feed's event has the instructions of the strength it's named for, not those of a later one stopped."""
         from server import clock, med_reminders, profiles

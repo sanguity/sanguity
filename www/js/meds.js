@@ -345,8 +345,8 @@ const medStopFrom = m => [medLead(m).from, ...m.spans.filter(s => s.from <= zTod
 /* said where more than one strength of a medication is listed as current (server/medications.SEVERAL), and the day of the
    latest record a listing is from */
 const MED_SEVERAL = "The records list more than one strength and don't say whether one replaced another.";
-const MED_LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other.";   // (LATER there)
-const medLater = m => !!m.later && mrCurrent(m) && !medBeside(m).length;
+const MED_LATER = "The records list another strength, no longer taken, and don't say whether one replaced the other.";   // (LATER there; unsure: only once the other's end has come)
+const medLater = m => !!m.later && m.ended <= zToday() && mrCurrent(m) && !medBeside(m).length;
 const medSeen = s => s.seen || s.from;
 /* a current medication whose latest span has started (#1359: one added with a start after today isn't taken yet, so
    it's neither today's doses nor counted as taken now) */
