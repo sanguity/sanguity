@@ -9,6 +9,7 @@ server/phone.py): the phone app keeps the key in the phone's secure storage and 
   what lies beside an empty or missing database, which no start replaces. A database from a newer version stops the
   start (Newer), unchanged.
 - Update: an older database is copied before it's brought up to date, the copy whole or not there, gone after 30 days.
+- Start: a clean-up that fails doesn't stop it, and an index that doesn't match its table is made again, and only then.
 
 Fictional data only.
 
@@ -93,6 +94,17 @@ def older(tmp):
         db.execute("INSERT INTO profiles(name, created) VALUES('Olive', 0)")   # fictional
 
 
+def unmatched(db):
+    """The documents' index made to hold none of their rows, which SQLite then finds fault with."""
+    for where in (" WHERE 0", ""):
+        db.execute("PRAGMA writable_schema=ON")
+        db.execute("UPDATE sqlite_master SET sql=? WHERE name='documents_profile'",
+                   (f"CREATE INDEX documents_profile ON documents(profile_id){where}",))
+        db.execute("PRAGMA writable_schema=RESET")
+        if where:
+            db.execute("REINDEX documents_profile")
+
+
 def damaged(sealed):
     """A sealed field with its last bit turned."""
     raw = bytearray(base64.b64decode(sealed[len(crypto.FIELD):]))
@@ -124,6 +136,52 @@ class HandedOver(unittest.TestCase):
         with self.assertRaises(crypto.KeyError_) as e:
             crypto.keyring.load()
         self.assertEqual(str(e.exception), crypto.NOT_HANDED_SAID)
+
+    def test_uploads_are_cleared_though_one_cant_be_asked_about(self):   # which are nobody's; the rest needs no answer to that
+        tmp = folder("orphans-")
+        self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+        left = os.path.join(tmp, "profiles", "1", "uploads", "70")
+        os.makedirs(left)
+        broken = "from server import uploads\ndef broken(*a):\n    raise ValueError('made up')\nuploads.orphaned = broken"
+        self.assertEqual(start(tmp, first=broken), {"stopped": None})
+        self.assertFalse(os.path.exists(left))
+
+    def test_an_index_that_doesnt_match_its_table_is_put_right(self):   # by the next start
+        tmp = folder("index-")
+        self.assertEqual(start(tmp, then=PROFILE), {"stopped": None})
+
+        def said(what="integrity_check"):
+            with opened(path(tmp)) as db:
+                return [r[0] for r in db.execute(f"PRAGMA {what}")]
+        with opened(path(tmp)) as db:
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) SELECT 'made-up', id, 'x', 'txt' FROM profiles")
+            unmatched(db)
+        self.assertIn("index documents_profile", " ".join(said()))
+        self.assertEqual(start(tmp), {"stopped": None})
+        self.assertEqual(said(), ["ok"])
+
+        def ran():   # what's asked of the database at path, by mend_indexes alone
+            heard, real = [], phone._opened
+
+            @contextlib.contextmanager
+            def listening(mode):
+                with real(mode) as db:
+                    db.set_trace_callback(heard.append)
+                    yield db
+            with mock.patch.object(config, "DB_PATH", path(tmp)), mock.patch.object(phone, "_opened", listening):   # weakened: listened to only
+                phone.mend_indexes()
+            return [x for x in heard if not x.startswith("PRAGMA")]
+        self.assertEqual(ran(), [])   # nothing's made again that needn't be
+        with opened(path(tmp)) as db:
+            unmatched(db)
+        self.assertEqual([x for x in ran() if x.startswith("REINDEX")], ['REINDEX "documents_profile"'])
+        with opened(path(tmp)) as db:   # nor is anything written to a database that's damaged in another way
+            unmatched(db)
+            db.execute("PRAGMA writable_schema=ON")
+            db.execute("UPDATE sqlite_master SET sql=replace(sql, 'body TEXT', 'body TEXT CHECK(0)') WHERE name='journal'")
+            db.execute("UPDATE sqlite_master SET sql=replace(sql, 'name TEXT NOT NULL', 'name TEXT NOT NULL CHECK(0)') WHERE name='profiles'")
+        self.assertIn("CHECK constraint failed in profiles", said())
+        self.assertEqual(ran(), [])
 
     def test_a_key_file_is_not_read_in_phone_mode(self):
         tmp = mode.in_folder("sanguity-phone-keyfile-")

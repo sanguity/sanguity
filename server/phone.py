@@ -17,7 +17,7 @@ The full paths kept in the database follow the data folder when it's elsewhere (
 What the start prints is for a server's log, and names its folders: quiet_start leaves it out.
 Nothing contacts the outside (net.py), and only the import worker runs (main.background_workers).
 """
-import contextlib, errno, functools, json, logging, os, secrets, sqlite3, sys, threading, time, urllib.parse
+import contextlib, errno, functools, json, logging, os, re, secrets, sqlite3, sys, threading, time, urllib.parse
 
 from . import accounts, config, crypto, db as dbm
 
@@ -340,6 +340,25 @@ def clean_up(do):
     except Exception as e:   # weakened: the start goes on, and the next one tries again
         log.error("a clean-up at the start failed: %s", type(e).__name__)
         return 0
+
+
+_INDEX_FAULT = re.compile(r"(?:row \d+ (?:missing|values differ) from|wrong # of entries in|non-unique entry in|"
+                          r"rowid not at end-of-record for row \d+ of) index (.+)")   # integrity_check's words
+
+
+def mend_indexes():
+    """In phone mode, before the start reads or writes through one: the indexes SQLite says don't match their tables, made
+    again, as a wrong one hides records or stops a change to them, and a phone has nobody to do it by hand. The check reads
+    the database once; nothing is written unless it finds one. Where it finds any other fault nothing is: a damaged database
+    isn't written to more than the person does."""
+    if not _size(config.DB_PATH):
+        return
+    with _opened("rw") as db:
+        db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
+        faults = [_INDEX_FAULT.fullmatch(r[0]) for r in db.execute("PRAGMA integrity_check")]
+        if all(faults):
+            for name in {m[1] for m in faults}:
+                db.execute('REINDEX "{}"'.format(name.replace('"', '""')))
 
 
 def follow_folder(db):

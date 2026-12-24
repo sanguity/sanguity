@@ -124,6 +124,7 @@ async def lifespan(app):
     if config.PHONE:
         phone.check_install()   # first, before the data folder is touched: not with demo mode, nor on anyone else's data
         phone.copy_before_update()   # an older database, before its schema steps
+        phone.clean_up(phone.mend_indexes)
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
     if config.DEMO:
@@ -147,7 +148,7 @@ async def lifespan(app):
             restart_settings.take_late()
             from . import settings_import
             settings_import.take(db)
-            if (gone := prof.sweep(db)):   # what a profile's deletion stopped part-way left (#932)
+            if (gone := phone.clean_up(lambda: prof.sweep(db))):   # what a profile's deletion stopped part-way left (#932)
                 print(f"Removed {gone} folder(s) of deleted profiles that a stop part-way left.", flush=True)
             sealed = atrest.seal_everything(db)
             records.backfill_key_hashes(db)   # source keys' hashes for rows from before schema version 13
@@ -190,7 +191,7 @@ async def lifespan(app):
             from . import cycle_tracking   # cycle tracking turned off, its deletion done: its setting goes (#935)
             phone.clean_up(lambda: cycle_tracking.restored(db))   # (#964) cycle records a restore a stop cut short brought
             # back and doesn't keep, and (#1205) a deletion whose rewrite of the uploads a stop cut short or that failed
-            cycle_tracking.forget_done(db)
+            phone.clean_up(lambda: cycle_tracking.forget_done(db))
             watch_keys.publish(db)   # the watch receiver's secrets, from the database (#46)
             if pid:
                 print(f"Loaded the existing records into profile {pid} (\"My records\").", flush=True)
@@ -205,7 +206,7 @@ async def lifespan(app):
             prof.sync_build(db)
             if (gone := phone.clean_up(lambda: uploads.cleanup(db))):
                 print(f"Removed {gone} upload(s) left unfinished for over a day.", flush=True)
-            if (gone := uploads.sweep_plain()):   # (#1537) before jobs and syncs start, below
+            if (gone := phone.clean_up(uploads.sweep_plain)):   # (#1537) before jobs and syncs start, below
                 print(f"Removed {gone} folder(s) of decrypted copies a hard stop left in the temporary folder.",
                       flush=True)
             if (gone := phone.clean_up(lambda: export.strip_all(db))):

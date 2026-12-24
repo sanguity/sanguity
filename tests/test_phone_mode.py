@@ -397,7 +397,8 @@ class Start(unittest.TestCase):   # each in a process of its own, with a data fo
 
     def test_a_clean_up_that_fails_stops_a_server_but_not_a_phone(self):
         names = ("prof.sweep_imported", "cycle_tracking.restored", "uploads.cleanup", "export.strip_all", "cycle_tracking.strip_old",
-                 "jobs.recover", "jobs.sweep_waiting", "journal_photos.sweep_all", "insurance.sweep_all")
+                 "jobs.recover", "jobs.sweep_waiting", "journal_photos.sweep_all", "insurance.sweep_all", "prof.sweep",
+                 "cycle_tracking.forget_done", "uploads.orphaned", "uploads.sweep_plain")
         script = (f"import asyncio, io, json, logging, sys; sys.path.insert(0, {ROOT!r})\nfrom unittest import mock\n"
                   "from server import config, crypto, cycle_tracking, export, insurance, jobs, journal_photos, main, profiles as prof, uploads\n"
                   f"if config.PHONE:\n    crypto.keyring.hand_over([{KEY!r}])\n"
