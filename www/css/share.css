@@ -38,9 +38,8 @@
 /* the claims, shut until their count is pressed: on a screen only, so a print has them */
 @media screen{.share-fold:not(.open){display:none}}
 .share-fold{margin-top:var(--sp-3)}
-.share-unfold .icon{transition:transform var(--dur-1)}
-.share-unfold[aria-expanded="true"] .icon{transform:rotate(180deg)}
-@media print{.share-unfold{display:none}}
+#shareBody .share-unfold[aria-expanded="true"] .icon{transform:rotate(180deg)}
+@media print{#shareBody .share-unfold{display:none}}
 .share .share-hd,.share .share-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2)}
 .share .share-count{color:var(--ink2);font-weight:var(--fw-medium)}
 .acct .share-latest>tbody>tr>th{border-top:1px solid var(--grid);color:var(--ink);font-size:var(--fs-3);font-weight:var(--fw-medium)}
