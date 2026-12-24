@@ -834,7 +834,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
     meds = medications.whole(db, pid)[0] if any(e[0] == "rename" for _, e in got["edits"]) else None
     last = db.execute("SELECT IFNULL(MAX(id), 0) FROM edits").fetchone()[0]
     for x, (action, key, other, value, moved) in got["edits"]:
-        if action == "rename":   # (what it took along there: rows of the other install)
+        if action in ("rename", "hide", "date"):   # (what it took along, or stopped, there: rows of the other install)
             value = {k: v for k, v in value.items() if k != "moved"}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:

@@ -1697,6 +1697,21 @@ class Rings(Undo):
                 self.assertEqual(inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": ids["f:4"], "title": "Mine 57"}).json().get("notes"), None)
                 self.assertEqual({k: paused for k, (_, paused) in self.lines(pid).items()}, {i: 0, other: 0})
 
+    def test_what_a_files_correction_says_it_stopped(self):
+        """Is of another phone's rows, or made up: it isn't kept, and as it's taken back nothing here goes by it."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        i = self.line(pid, "Fictinol 5 mg")
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE med_reminders SET paused=1 WHERE id=?", (i,))
+            left = phone_undo._of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())
+        for said in ({"paused": [[i, [], left]]}, {"paused": 7}, 7):
+            self.added(pid, an_export(corrections={"edits": [edit("hide", 1, self.F, moved=said)]}))
+            ((eid, r),) = rows_of(pid, "edits").items()
+            self.assertNotIn("moved", json.loads(r["value"]))
+            self.assertEqual(self.back(pid, eid), None)
+        self.assertEqual(self.lines(pid)[i][1], 1)
+
     def test_the_list(self):
         """Its form, the paused ones first, at most so many and the rest counted, each whole however long the names are."""
         long = lambda n: f"{chr(65 + n)}{chr(97 + n) * 150}ol"   # noqa: E731
