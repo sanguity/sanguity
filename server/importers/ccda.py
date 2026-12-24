@@ -725,9 +725,12 @@ def _meds(doc, out):
     return skipped
 
 
-def undated_said(where, skipped):   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
-    one = len(skipped) == 1
-    return (f"{where}: left out {', '.join(dict.fromkeys(skipped))}: {'it has' if one else 'they have'} no start date. "
+def undated_said(where, skipped, unread=False):   # (#1432) named, with what to do ("left out": the review shows such a note open, import-jobs.js)
+    """The note of the medicines left out for having no start date (unread: one Sanguity can't read): each name once, the first 20."""
+    names = list(dict.fromkeys(skipped))
+    one = len(names) == 1
+    said = ", ".join(n if len(n) <= 150 else n[:149] + "…" for n in names[:20]) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+    return (f"{where}: left out {said}: {'it has' if one else 'they have'} no start date{' Sanguity can read' if unread else ''}. "
             f"Add {'it' if one else 'them'} under Medications, with the date {'it was' if one else 'each was'} started, to keep {'it' if one else 'them'}.")
 
 
