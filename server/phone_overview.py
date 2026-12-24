@@ -384,8 +384,8 @@ def _left_out(b, clock, upto, test, rows, out, before):
 # ---------------------------------------------------------------- today's doses
 
 def _doses(b, lost):
-    """phone_meds' today, whole; where that's too long for this answer, the ones still open, as many as fit, and how many
-    rows Medications has beside them. "none_said": why there's none, where there are medications (overview.js ovToday).
+    """phone_meds' today, whole; where that's too long for this answer, the ones still open (never one with no dose today), as
+    many as fit, and how many rows Medications has beside them. "none_said": why there's none, where there are medications (overview.js ovToday).
     "damaged": Medications' own, of the schedule lines that can't be read (lost: phone_meds.damaged's); there may be doses in
     those, so with any nothing says that there's none."""
     said = phone_meds._damaged_said(lost)
@@ -398,7 +398,7 @@ def _doses(b, lost):
     if len(records._dumps(day)) <= ROOM:
         return day
     rows, room = len(day["today"]) + len(day["any_time"]), ROOM
-    for k, is_open in (("today", lambda r: not r["state"]), ("any_time", lambda r: not r["logged"])):
+    for k, is_open in (("today", lambda r: not r["state"]), ("any_time", lambda r: r["do_said"] and not r["logged"])):
         fit = []
         for r in filter(is_open, day[k]):
             if (size := len(records._dumps(r)) + 1) <= room:

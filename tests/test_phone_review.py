@@ -1017,6 +1017,15 @@ class Meds(unittest.TestCase):
         notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
         self.assertEqual((notes[0], now), ("“Fictipril 5 mg” won't be among the medications you take now", []))
 
+    def test_two_sets_of_directions(self):
+        """A file that lists a medication here twice from one day, each with its own directions: both are said, one by one."""
+        pid = self.here()
+        twice = [visit(i, "Fictipril 5 mg", "2026-11-01", k="med") for i in (2, 3)]
+        said_ = {str(i): {"type": "med", "status": "Active", "instructions": dose, "src": "Maple Grove Clinic"} for i, dose in ((2, "1 every morning"), (3, "2 at bedtime"))}
+        data = {**json.loads(an_export(twice)["data.json"]), "details": said_}
+        notes, now = self.after(pid, {"README.txt": "Sanguity export: a fictional one\n", "data.json": json.dumps(data)})
+        self.assertEqual((notes[0], len(now)), ("“Fictipril 5 mg” will say to take it so: “1 every morning”; also listed: “2 at bedtime”", 1))
+
     def test_beside_what_cant_be_read_or_shown(self):
         """A schedule line that can't be read, or a page that can't be built, that's here already takes nothing from what's said of
         a file."""

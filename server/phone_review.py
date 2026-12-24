@@ -669,13 +669,14 @@ class _Lines:
 # ---------------------------------------------------------------- what changes about the medications here
 
 def _medications(data, day):
-    """{key: {"name", "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "hidden"}} of the
-    medications in the records as they're seen, those hidden by hand too."""
+    """{key: {"name", "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "also": and each
+    listed together with it (medications.each_directions), "hidden"}} of the medications in the records as they're seen, those hidden by hand too."""
     out = {}
     for m in data.get("medications") or []:
         spans = m.get("spans") or []
-        out[m["key"]] = {"name": m.get("name"), "now": medications.current(m, day), "dose": (medications.lead(spans).get("dose") if spans else "") or "", "hidden": False}
-    return {**{m["key"]: {"name": m.get("name"), "now": False, "dose": "", "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
+        dose, *also = medications.each_directions(spans, day) if spans else [""]
+        out[m["key"]] = {"name": m.get("name"), "now": medications.current(m, day), "dose": dose, "also": also, "hidden": False}
+    return {**{m["key"]: {"name": m.get("name"), "now": False, "dose": "", "also": [], "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
 
 
 class _Meds:
@@ -741,13 +742,15 @@ class _Meds:
                 continue
             if m["hidden"] != x["hidden"] and key not in again:
                 self.add(f"{name}, which you hid, will be listed in your medications again")
+            also = x.get("also") or []
             be = "will be" if x["now"] else "won't be"
             for field, words in (("now", f"{name} {be} among the medications you take now"),
                                  ("name", f"{name} will be called {quoted(x['name'])}"),
-                                 ("dose", f"{name} will say to take it so: {quoted(x['dose'])}" if x["dose"] else f"{name} won't say how it's taken any more")):
+                                 ("dose", f"{name} will say to take it so: {'; also listed: '.join(map(quoted, [x['dose'], *also]))}" if x["dose"] else f"{name} won't say how it's taken any more")):
                 # said by the person's own change (_MED) where that's what it comes to, but for whether it's taken now, which the
                 # file's records decide with it
-                if m[field] != x[field] and (field == "now" or told.get(field) != x[field]) and not m["hidden"]:
+                other = field == "dose" and also != (m.get("also") or [])
+                if (m[field] != x[field] or other) and (field == "now" or told.get(field) != x[field] or other and also) and not m["hidden"]:
                     self.add(words)
 
     def told(self):

@@ -1112,6 +1112,19 @@ class Beside(Same):
         self.assertEqual(r.status_code, 201, r.body)
         got = ask(pid)["doses"]
         self.assertEqual((got["today"], got["today"][0]["state"]), (r.json()["today"], "taken"))
+        # one whose schedule gives nothing today: as Medications says it, and never among the open ones
+        with dbm.transaction(made.DB):
+            key = next(m["key"] for m in json.loads(records.page(made.DB, pid)[0])["medications"] if m["name"] == "Vitamin D")
+            r = med_reminders.check(made.DB, pid, key, ["08:00"], list(med_reminders.DAYS), "2026-11-01", None, "America/New_York", None, None, False, None)
+            rid = med_reminders.add(made.DB, pid, phone.session(made.DB), r, True)
+            med_reminders.change(made.DB, pid, rid, phone.session(made.DB), paused=True)
+        idle, meds = ask(pid)["doses"], inside("GET", f"/api/profiles/{pid}/phone/medications").json()
+        self.assertEqual(([(x["at_said"], x["do_said"]) for x in idle["any_time"]], {k: idle[k] for k in own}), ([("Paused", None)], {k: meds[k] for k in own}))
+        with mock.patch.object(phone_overview, "ROOM", len(records._dumps(idle)) - 1):   # weakened: the room there is, made small so that a few rows are too many
+            cut = ask(pid)["doses"]
+        self.assertEqual(([r["at"] for r in cut["today"]], cut["any_time"], cut["more"]), (["20:00"], [], 2))
+        with dbm.transaction(made.DB):
+            med_reminders.remove(made.DB, pid, rid)
         # too many for one answer: the open ones, and how many more there are
         with mock.patch.object(phone_overview, "ROOM", 100):   # weakened: the room there is, made small so that a few rows are too many
             self.assertEqual([ask(pid)["doses"][k] for k in ("today", "any_time", "more", "more_said")], [[], [], 3, "3 more on Medications"])

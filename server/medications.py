@@ -470,13 +470,18 @@ def newest_first(listed, spans):
     return sorted(sorted(listed, key=lambda s: (first[_which(s)], at[id(s)])), key=listed_on, reverse=True)
 
 
-def directions(spans, day):
-    """The instructions of the listing a medication is known by, and after "also listed" those of each listed together with it
-    that's current on day too: never one instruction made of two."""
+def each_directions(spans, day):
+    """The instructions of the listing a medication is known by, and those of each listed together with it that's current on day
+    too, one by one."""
     known = lead(spans)
     also = [s for s in beside(spans) if known.get("together") and s.get("together") == known["together"] and runs(s, day) and runs(known, day)]
-    said = [s["dose"] for s in newest_first([known, *also], spans)] if also else [known.get("dose") or ""]
-    return said[0] + (f"; also listed: {'; '.join(said[1:])}" if also else "")
+    return [s["dose"] for s in newest_first([known, *also], spans)] if also else [known.get("dose") or ""]
+
+
+def directions(spans, day):
+    """each_directions() in words, those after the first after "also listed": never one instruction made of two."""
+    first, *also = each_directions(spans, day)
+    return first + (f"; also listed: {'; '.join(also)}" if also else "")
 
 
 def listed_on(s):

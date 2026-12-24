@@ -4,9 +4,11 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
              logged_at, said, logged_id, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said}],
-             "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "damaged"}; ?now=<now_next>,
-             ?ended=<ended_next>: the ones that follow
-  GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "listings", "changes", "fills" (each {"rows",
+             "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "unsure_said": [sentence], "damaged"};
+             ?now=<now_next>, ?ended=<ended_next>: the ones that follow. An any_time row whose schedule gives no dose today has
+             "Not today" or "Paused" as its at_said and null as its do_said: nothing to press, and a dose sent for it is a 409
+  GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "unsure_said" (what the records don't say of
+             the strengths or directions "dose_said" lists, or null), "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
              seen, "open": [{id, at, at_said, amount_said, what, seen}]}}, "own": null, or for one of their own {"id", "fields",
              "was", "remove": {"asks", "refused"}} (phone_own.py), "damaged"}; a line of the schedule and a logged dose have
@@ -15,7 +17,7 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
              ?fills=<its next>: the ones that follow; 404 for none so named
   POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?}: 201 with "day", "today", "any_time" and
              "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day (also
-             for the page's "dose" of the day before, whatever time is given), the schedule changed, it's logged already or
+             for the page's "dose" of the day before, whatever time is given), the schedule changed or gives no dose today, it's logged already or
              others came in between ("doses"), with those as they are now
   DELETE /api/profiles/{pid}/phone/doses/{did}         a logged one (logged_id) taken back: as the POST, without logged_id
 

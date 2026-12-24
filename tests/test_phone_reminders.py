@@ -251,6 +251,26 @@ class When(Case):
 
 
 class Which(Case):
+    def test_a_course_that_was_over_and_a_stop_ahead(self):
+        """A second source's file, once a line is set: a course of another strength over before the line begins ends no reminder; one
+        its record says was stopped already, its end still ahead, ends it at once, not on that day. Today and the medication's
+        page say the same."""
+        course = lambda status, **d: med("Fictionamide 40 mg tablet", "2026-11-01", "40 mg daily", status, **d)   # noqa: E731
+        for name, comes, on in (("a finished course", course("Completed", end="2026-11-08"), True), ("one stopped early", course("Stopped", end="2026-11-08"), True),
+                                ("a stop still ahead", course("Stopped", end="2026-12-20"), False), ("stopped, and not when", course("Stopped"), False)):
+            with self.subTest(name), now("2026-12-11T12:00"):
+                pid = someone("Ben", med("Fictionamide 5 mg tablet", "2026-01-01", "5 mg daily"))
+                key = phone_meds.ref(KEY)
+                r = inside("POST", f"/api/profiles/{pid}/phone/medications/{key}/schedule",
+                           {"times": [{"at": "20:00", "amount": None, "unit": ""}], "days": made.DAILY, "from": "2026-12-11", "on": True})
+                self.assertEqual((r.status_code, len(doses("2026-12-13"))), (201, 3), r.body)
+                bring(pid, listed(comes), "fhir")
+                got, page = made.meds_of(pid), made.page_of(pid, key)
+                self.assertEqual((len(doses("2026-12-13")), len(got["today"]), page["schedule"][0]["state"]), (3, 1, "remind") if on else (0, 0, "ended"))
+                self.assertTrue(page["current"])
+            with database() as db, dbm.transaction(db):
+                db.execute("DELETE FROM profiles")
+
     def test_only_what_would_be_notified(self):
         """Ended, not started, between two times it was taken, paused, Remind me off, As needed, gone from the records."""
         pid = someone("Ben", med("Endol 5 mg", "2026-01-01", end="2026-12-13"), med("Aheadine 1 mg", "2026-12-14"),
