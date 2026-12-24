@@ -170,43 +170,45 @@ def _times(times):
 
 
 def _on_today(sch):
-    """(the times today's rows have, those of the ones still open, {each dose taken today that has a row there: its time},
-    {each taken today that has none on any day: the time it was logged for, or None}), a dose as (id, when)."""
+    """(the times today's rows have, those of the ones still open, the doses taken today that have a row there, those taken
+    today that have none on any day), each a Counter, a dose as (id, when, the time it was logged for or None)."""
     b, m = sch.b, sch.m
     if m is None or not household.started(m, b.iso):   # none of it is on Today
-        return Counter(), Counter(), {}, {}
+        return Counter(), Counter(), Counter(), Counter()
     sched, got, other = phone_meds._matched(b, m, b.iso)
     rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
-    taken = lambda d: d is not None and d["t"][:10] == b.iso and d["status"] != "skipped"   # noqa: E731
-    return Counter(at for at, _ in rows), Counter(at for at, d in rows if d is None), {(d["id"], d["t"]): at for at, d in rows if taken(d)}, \
-        {(d["id"], d["t"]): d.get("slot") for d in other if taken(d)}
+    taken = lambda ds: Counter((d["id"], d["t"], d.get("slot")) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
+    return Counter(at for at, _ in rows), Counter(at for at, d in rows if d is None), taken(d for _, d in rows), taken(other)
 
 
-def _asks_again(before, after, new=False):
-    """What's said once a line is changed, resumed or added (new), when that put an open row on Today at a time there wasn't one
-    and a dose taken today has no row there: one logged for a time, or in a row until now, and for a new line also one logged
-    for none. A dose that has its row is never named. Whether the new row is that dose moved or another can't be told from
-    here, so the words hold for both: skipping another could cost it. before, after: the _Schedule then and now."""
+def _asks_again(before, after):
+    """What's said once a line is changed, resumed or added, when that put an open row on Today at a time there wasn't one and a
+    dose taken today has no row there. One that has its row is never named, nor one just after midnight that is yesterday's.
+    Whether the new row is that dose moved or another can't be told from here, so the words hold for both, and never have more
+    marked than were logged: one marked too many is a dose missed, one too few a dose taken twice. before, after: the _Schedule
+    then and now."""
     (was, _, rowed, _), (rows, still, there, loose) = _on_today(before), _on_today(after)
-    more = list(((rows - was) & still).elements())
-    had = {**{d: at for d, at in rowed.items() if d not in there}, **{d: slot for d, slot in loose.items() if slot}}
-    extra = [d[1][11:16] for d in loose if d not in had] if new else []
-    if not more or not had and not extra:
+    more, had = (rows - was) & still, list(((rowed - there) | loose).elements())
+    if not more or not had:
         return ""
-    said = [f"the {_times(had.values())} {'dose' if len(had) == 1 else 'doses'}"] if had else []
+    timed, extra, at = [slot for _, _, slot in had if slot], [t[11:16] for _, t, slot in had if not slot], _times(more)
+    said = [f"the {_times(timed)} {'dose' if len(timed) == 1 else 'doses'}"] if timed else []
     said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {_times(extra)}"] if extra else []
-    one, many = len(more) == 1, len(had) + len(extra) > 1
-    if one:
-        do = f"If that's {'one of the same doses' if many else 'the same dose'} at a new time, mark {_times(more)} Skipped. If it's another dose, leave it."
-    else:   # (several logged can all have moved, and one of them left open would be taken twice)
-        do = ("Mark each one that's the same dose at a new time Skipped." if many else "If one of these is the same dose at a new time, mark that one Skipped.") + " Leave the others."
-    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {_times(more)}. {do}"
+    one, n, here = more.total() == 1, len(had), sum(still[t] for t in more)   # (here: all open at those times, the ones there before too)
+    if one and (n == 1 or here == 1):
+        do = f"If that's {'the same dose' if n == 1 else 'one of the same doses'} at a new time, mark {at if here == 1 else f'only one of the {at} doses'} Skipped. " \
+            "If it's another dose, don't mark it Skipped."
+    elif n == 1:
+        do = f"If one of these is the same dose at a new time, mark {'that one' if here == len(more) else 'only one dose at that time'} Skipped. Don't mark the others Skipped."
+    else:
+        do = f"Mark each {f'{at} dose' if one else 'one'} that's the same dose at a new time Skipped{f', but no more than {n} doses' if here > n else ''}. Don't mark the others Skipped."
+    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {at}. {do}"
 
 
-def _saved(db, pid, s, name, before, new=False):
+def _saved(db, pid, s, name, before):
     """The answer once a line is added or changed."""
     after = _Schedule(db, pid, s["id"], name)
-    return {**after.now(), "done_said": SAVED + _asks_again(before, after, new)}
+    return {**after.now(), "done_said": SAVED + _asks_again(before, after)}
 
 
 def _done(db, pid, s, name, said, was):
@@ -239,7 +241,7 @@ def add(db, pid, s, ip, name, sent):
     with dbm.transaction(db):
         mr.add(db, pid, s, r, on)
         _log(db, s, pid, ip, "reminder.add", r)
-    return _saved(db, pid, s, name, sch, new=True)
+    return _saved(db, pid, s, name, sch)
 
 
 def _as_saved(db, pid, rid, r, on):
