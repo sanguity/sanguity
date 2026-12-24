@@ -1079,7 +1079,7 @@ def as_on(data, day, tz=None):
     start and stop are used."""
     has = {m["key"]: m for m in data.get("medications") or [] if isinstance(m, dict) and m.get("key")}
     events, details, given, today = [], {}, data.get("details") or {}, clock.today().isoformat()
-    early = _taken_before(has, day)
+    early, ahead = _taken_before(has, day), {}   # ahead: {a record's id: the end after day it gave its course from the start}
     visits = {}   # {a source: the days of its visits}, whose lists have a medicine or not
     for e in data.get("events") or []:
         if not isinstance(e, dict):
@@ -1097,6 +1097,8 @@ def as_on(data, day, tz=None):
             e = {**e, "t": early[str(e["id"])][0]}
         end, status = _day(d.get("end") or d.get("stop") or e.get("end")), _text(d.get("status"))
         if since or (end or "") > day:
+            if not since and not _stopped(status):
+                ahead[str(e.get("id"))] = end
             e = {**e, "end": None}
             # (a status that says it stopped already, that end still to come, holds from its record's day: _over_on)
             d = {**d, "end": None, "stop": None, **({"status": ""} if _stopped(status) and (since or end <= today) else {})}
@@ -1107,6 +1109,13 @@ def as_on(data, day, tz=None):
             d = {**d, "status": ""}
         details[str(e.get("id"))] = d
     meds = [m for m in history({"events": [e for e, _ in events], "details": details}) if m["key"] in has]
+    if ahead:   # (each known by the listing that led on day, when those ends were known: a course beside the strength that goes on doesn't)
+        ends = [{**e, "end": ahead.get(str(e.get("id"))) or e.get("end")} for e, _ in events]
+        then = {m["key"]: set(lead(m["spans"])["ids"]) for m in history({"events": ends, "details": details}) if m["spans"]}
+        for m in meds:
+            s = next((s for s in m["spans"] if then[m["key"]] & set(s["ids"])), None)
+            if s and s is not lead(m["spans"]):
+                _known(m, s)
     elsewhere = {m["key"] for m in meds if not _put_where_typed(m, has[m["key"]], day, today, tz)}
     again_first, on_hold, rows = {key for _, key in early.values()}, set(), []
     for key, m in has.items():

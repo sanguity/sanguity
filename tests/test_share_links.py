@@ -445,6 +445,31 @@ class ShareLinks(unittest.TestCase):
                 self.changed_med(pid, saved, **fields)
                 self.assertCountEqual(self.meds_on(pid, -50, "strength", "instructions"), want)
 
+    def test_a_course_whose_end_was_known_doesnt_stand_for_the_strength_that_goes_on(self):
+        """The records gave the 20 mg its end from the start, so the app knew the medicine by the 5 mg on the link's last day."""
+        five, twenty = "Coursol 5 mg tablet", "Coursol 20 mg tablet"
+        def rows(end):
+            return (-200, five, "One daily", "Active", None), (-30, twenty, "Two daily", "Active", end)
+        for end in (10, -5):   # still to come today, or over since the link's last day
+            with self.subTest("the medication log", end=end):
+                pid = self.listings(f"A course, logged, {end} (fictional)", *rows(end))
+                for n in (-60, -20):
+                    r = self.c["robin"].post(f"/api/profiles/{pid}/medications/doses", headers=H, json={"med": "coursol", "t": D(n) + "T08:00", "status": "taken"})
+                    self.assertIn(r.status_code, (200, 201), r.text)
+                log = self.view(self.make(pid=pid, sections=["medlog"], to=D(-10))[0]).json()["medlog"]
+                self.assertEqual([r[1] for r in log["rows"]], [five, five])
+                self.assertNotIn(twenty, json.dumps(log))
+            with self.subTest("instructions typed by that day", end=end):
+                pid = self.listings(f"A course, typed, {end} (fictional)", *rows(end))
+                self.changed_med(pid, D(-25), dose="Half in the morning")
+                self.assertCountEqual(self.meds_on(pid, -10, "instructions"), [
+                    (five, "Half in the morning", D(-200), None, "Active"), (twenty, "Two daily", D(-30), None, "Active")])
+        with self.subTest("an end only a listing after that day gave"):   # known by the 20 mg until then
+            pid = self.listings("A course, its end since (fictional)", *rows(None), (-3, twenty, "Two daily", "Active", 10))
+            self.changed_med(pid, D(-25), dose="Half in the morning")
+            self.assertCountEqual(self.meds_on(pid, -10, "instructions"), [
+                (twenty, "Half in the morning", D(-30), None, "Active"), (five, "One daily", D(-200), None, "Active")])
+
     def test_a_visit_after_the_links_last_day_doesnt_end_a_medication(self):
         """The visit's list of 200 days ago has it, the next one's, 100 days ago, hasn't."""
         ll = "Last on a visit's list " + D(-200)
