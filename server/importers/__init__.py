@@ -20,7 +20,7 @@ The contract (docs/importers.md has the full version, with an example):
                                      files are its kind
 
 `files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it, or a span of an open
-file (handed.Handed) for the path: open either with handed.opened(), never open().
+file (common.Handed) for the path: open either with common.opened(), never open().
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same
 every time the same source data is parsed and unique within one parse's output.
 
@@ -28,7 +28,7 @@ Standard library only here, so build.py can import common.py through this packag
 """
 import collections, importlib, logging, math, os, pkgutil, re, sys, posixpath
 
-from .. import handed
+from .common import Unreadable
 
 log = logging.getLogger("sanguity.importers")
 
@@ -112,12 +112,12 @@ def files_in(root):
 
 def scores(files, modules=None):
     """[(score, module)] for every importer, best first; ties in NAME order. A detect() that raises scores 0, but for a
-    file handed over that can't be read (handed.Unreadable), which stops the import."""
+    file handed over that can't be read (common.Unreadable), which stops the import."""
     out = []
     for m in importers() if modules is None else modules:
         try:
             s = float(m.detect(files) or 0.0)
-        except handed.Unreadable:   # not this importer's fault, and no other could read the file either
+        except Unreadable:   # not this importer's fault, and no other could read the file either
             raise
         except Exception:
             log.exception("importer %s: detect failed", m.NAME)

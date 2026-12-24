@@ -61,8 +61,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 from . import fhir
-from .common import not_finite_left_out, under
-from .. import cycle as cycles, ecg, glucose, handed   # cycle records (#183), ECGs (#182), blood glucose (#181)
+from .common import not_finite_left_out, opened, under
+from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
 NAME = "apple-health"
 LABEL = "Apple Health (export.xml)"
@@ -191,7 +191,7 @@ def reads(files):
 
 def _head(path, n=HEAD_BYTES):
     try:
-        with handed.opened(path) as f:
+        with opened(path) as f:
             return f.read(n)
     except OSError:
         return b""
@@ -394,7 +394,7 @@ def parse(files, cycle=False):
     _check_encoding(head)
     agg = _Aggregates(cycle)
     try:
-        with handed.opened(path) as f:
+        with opened(path) as f:
             _stream(_Guarded(f), agg)
     except ET.ParseError as e:
         raise ValueError(f"export.xml isn't well-formed XML ({e}). The export may be cut short; "

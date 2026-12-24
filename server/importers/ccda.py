@@ -22,7 +22,6 @@ import xml.etree.ElementTree as ET
 from datetime import date
 
 from . import common
-from .. import handed
 from .common import comparator, number_text, range_edge, range_text, report_flag, series_name, value_number
 
 NAME = "ccda"
@@ -85,7 +84,7 @@ PROBLEM_STATUS = {"active": "Active", "completed": "Resolved", "aborted": "Inact
 
 def _head(path, n=HEAD_BYTES):
     try:
-        with handed.opened(path) as f:
+        with common.opened(path) as f:
             return f.read(n)
     except OSError:
         return b""
@@ -141,7 +140,7 @@ def _refuse(rel, raw):
 
 def _load(rel, path):
     """Parse one file, refusing anything that declares a DOCTYPE or entities. Raises ValueError in plain language."""
-    with handed.opened(path) as f:
+    with common.opened(path) as f:
         raw = f.read(MAX_BYTES + 1)
     return load_bytes(rel, raw)
 

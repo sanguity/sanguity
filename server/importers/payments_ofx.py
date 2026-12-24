@@ -37,11 +37,10 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import _ofx
-from .. import handed
 from . import _payments as pay
 from . import csv_labs as _csv
 from ._claims import hkey
-from .common import MAX_MONEY, NotRead, says_a_date, says_impossible_dates, too_much_money, ymd
+from .common import MAX_MONEY, NotRead, opened, says_a_date, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-ofx"
 LABEL = "OFX or QFX"
@@ -68,7 +67,7 @@ _KEY = re.compile(r"[0-9a-f]{64}")
 def _head(rel, path):
     """A file's first bytes, as much as detection reads of it: HEAD for an .ofx, .qfx or .qbo name, else FIRST."""
     try:
-        with handed.opened(path) as f:
+        with opened(path) as f:
             return f.read(_ofx.HEAD if rel.lower().endswith(_ofx.SUFFIXES) else _ofx.FIRST)
     except OSError:
         return b""
@@ -186,7 +185,7 @@ def _files(files):
         if not how:
             warn.add(NotRead(NOT_OFX.format(rel=rel), rel))
             continue
-        with handed.opened(files[rel]) as f:
+        with opened(files[rel]) as f:
             raw = f.read(_ofx.MAX_BYTES + 1)
         try:
             stmts = _ofx.statements(rel, raw, how, pay.MAX_ROWS - n)

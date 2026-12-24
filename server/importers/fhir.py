@@ -56,7 +56,6 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 from . import common
-from .. import handed
 from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
                      range_edge, range_text, report_flag, series_name, unit_split)
 
@@ -141,7 +140,7 @@ def _is_json_name(rel):
 
 
 def _head(path, n=HEAD):
-    with handed.opened(path) as f:
+    with common.opened(path) as f:
         return f.read(n)
 
 
@@ -220,7 +219,7 @@ def _load(files, warnings):
         if cost > JSON_MEMORY:
             raise json_too_large(rel)
         if rel.lower().endswith((".ndjson", ".jsonl")):
-            with handed.opened(path, "r", "utf-8-sig") as f:
+            with common.opened(path, "r", "utf-8-sig") as f:
                 skipped = 0
                 for ln, line in enumerate(f, 1):
                     if not line.strip():
@@ -236,7 +235,7 @@ def _load(files, warnings):
                     warnings.append(f"{rel}: skipped {skipped} line{'s' if skipped != 1 else ''} that weren't valid JSON.")
             continue
         try:
-            with handed.opened(path, "r", "utf-8-sig") as f:
+            with common.opened(path, "r", "utf-8-sig") as f:
                 r = json.load(f, **hooks)
         except ValueError as e:
             bad.append((rel, e))

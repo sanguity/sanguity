@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""A person's file given as a span of an open file (server/handed.py), as the phone app's reader has it, which can't
+"""A person's file given as a span of an open file (common.Handed, the server's handed.Handed), as the phone app's reader has it, which can't
 open anything by its path.
 
 - Every upload the importers' own tests make or keep in fixtures reads the same from spans as from paths: records,
   warnings, messages and refusals.
-- No importer opens a file but through handed: their source is walked, and what may open something itself is named here.
+- No importer opens a file but through common.opened: their source is walked, and what may open something itself is named here.
 - A span that can't be read stops the import. It never makes a shorter one.
 - A span ends where it ends, and two readers of one don't move each other.
 - A lab report's PDF read from a span keeps the limits a path's has, and its text is never taken for another's.
@@ -217,8 +217,8 @@ class Same(Files):
 # ------------------------------------------------------------------ who opens a file
 
 # what opens, or looks at, a file by its path: every name of these modules but the harmless ones said here
-HARMLESS = {"os": ("os.environ", "os.sep", "os.pardir", "os.path.join", "os.path.dirname", "os.path.abspath", "os.path.normpath", "os.path.relpath"),
-            "io": ("io.StringIO", "io.BytesIO"),
+HARMLESS = {"os": ("os.environ", "os.strerror", "os.SEEK_SET", "os.SEEK_CUR", "os.SEEK_END", "os.sep", "os.pardir", "os.path.join", "os.path.dirname", "os.path.abspath", "os.path.normpath", "os.path.relpath"),
+            "io": ("io.StringIO", "io.BytesIO", "io.RawIOBase", "io.BufferedReader", "io.TextIOWrapper"),
             "codecs": ("codecs.getincrementaldecoder",),
             "zipfile": ("zipfile.BadZipFile", "zipfile.LargeZipFile"),
             "subprocess": ("subprocess.DEVNULL", "subprocess.TimeoutExpired"),
@@ -226,8 +226,13 @@ HARMLESS = {"os": ("os.environ", "os.sep", "os.pardir", "os.path.join", "os.path
             **dict.fromkeys(("pathlib", "shutil", "glob", "gzip", "bz2", "lzma", "tarfile", "mmap", "fileinput", "linecache",
                              "tempfile", "sqlite3", "pypdf", "posix", "builtins", "runpy"), ())}
 HARMLESS = {k: tuple(v) for k, v in HARMLESS.items()}
-# (file, function, what it names) that may: none of them is given a Handed, or a path where it could be one
+# (file, function, what it names) that may: common's own, and those never given a Handed
 EXCEPTIONS = {
+    ("common.py", "opened", "open"),   # what the others open, size and name a file by: a path here, or a Handed's span
+    ("common.py", "readinto", "os.pread"),
+    ("common.py", "file_size", "os.path.getsize"),
+    ("common.py", "is_file", "os.path.isfile"),
+    ("common.py", "file_name", "os.path.basename"),
     ("common.py", "_aliases_file", "open"),   # lab-aliases.json, the app's own
     ("__init__.py", "files_in", "os.walk"),   # what makes the paths, from a folder
     ("__init__.py", "files_in", "os.path.isfile"),
@@ -244,11 +249,15 @@ class Opens(ast.NodeVisitor):
     def __init__(self, source):
         tree = ast.parse(source)
         self.names, self.found, self.where, self.ok = {"open": "open"}, set(), ["<module>"], set()
+        self.opened = set()   # what common.opened is called here
         for n in ast.walk(tree):
             if isinstance(n, ast.Import):
                 for a in n.names:
                     self.names[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
-            elif isinstance(n, ast.ImportFrom) and not n.level:
+            elif isinstance(n, ast.ImportFrom) and n.level:
+                self.opened |= {a.asname or a.name for a in n.names if n.module == "common" and a.name == "opened"}
+                self.opened |= {f"{a.asname or a.name}.opened" for a in n.names if not n.module and a.name == "common"}
+            elif isinstance(n, ast.ImportFrom):
                 for a in n.names:
                     self.names[a.asname or a.name] = f"{n.module}.{a.name}"
                     self.check(f"{n.module}.{a.name}", imported=True)
@@ -273,14 +282,14 @@ class Opens(ast.NodeVisitor):
         self.where.pop()
 
     def visit_With(self, node):
-        """zipfile.ZipFile(f) where f is what handed.opened gave in the same with."""
+        """zipfile.ZipFile(f) where f is what common.opened gave in the same with."""
         opened = set()
         for item in node.items:
             c = item.context_expr
             if isinstance(c, ast.Call) and c.args and isinstance(c.args[0], ast.Name) and c.args[0].id in opened \
                     and self.dotted(c.func) == "zipfile.ZipFile":
                 self.ok.add(c.func)
-            if isinstance(c, ast.Call) and ast.unparse(c.func) == "handed.opened" and isinstance(item.optional_vars, ast.Name):
+            if isinstance(c, ast.Call) and ast.unparse(c.func) in self.opened and isinstance(item.optional_vars, ast.Name):
                 opened.add(item.optional_vars.id)
         self.generic_visit(node)
 
@@ -315,7 +324,7 @@ class Openers(unittest.TestCase):
                         rel = os.path.relpath(os.path.join(d, n), IMPORTERS).replace(os.sep, "/")
                         found |= {(rel, *x) for x in Opens(f.read()).found}
         self.assertGreater(seen, 20)
-        self.assertEqual(found - EXCEPTIONS, set(), "opens a file by its path: use handed.opened, size or is_file")
+        self.assertEqual(found - EXCEPTIONS, set(), "opens a file by its path: use common.opened, file_size or is_file")
         self.assertEqual(EXCEPTIONS - found, set(), "an exception nothing needs any more")
 
     def test_the_walk_sees_the_ways_round_it(self):
@@ -324,9 +333,11 @@ class Openers(unittest.TestCase):
                        "from zipfile import ZipFile\nZipFile(p)", "import io\nio.open(p)", "from pathlib import Path", "import codecs\ncodecs.open(p)",
                        "import zipfile\nwith open(p) as f, zipfile.ZipFile(f) as z: pass", "import xml.etree.ElementTree as ET\nET.parse(p)",
                        "import sqlite3\nsqlite3.connect(p)", "import gzip\ngzip.open(p)", "import pypdf\npypdf.PdfReader(p)",
-                       "import subprocess\nsubprocess.run([p])", "def f(g=open): pass", "import os\nmap(os.lstat, x)"):
+                       "import subprocess\nsubprocess.run([p])", "def f(g=open): pass",
+                       "import zipfile\nwith opened(p) as f, zipfile.ZipFile(f) as z: pass", "import os\nmap(os.lstat, x)"):
             self.assertTrue(Opens(source).found, source)
-        for source in ("from .. import handed\nimport zipfile\nwith handed.opened(p) as f, zipfile.ZipFile(f) as z: z.open(i)",
+        for source in ("from . import common\nimport zipfile\nwith common.opened(p) as f, zipfile.ZipFile(f) as z: z.open(i)",
+                       "from .common import opened\nimport zipfile\nwith opened(p) as f, zipfile.ZipFile(f) as z: pass",
                        "import sqlite3\nsqlite3.connect(':memory:')", "import os\nos.path.join(a, b)"):
             self.assertEqual(Opens(source).found, set(), source)
 
@@ -451,6 +462,11 @@ class Span(Files):
                 f.read()
         with self.assertRaises(ValueError):   # a span is only ever read
             handed.opened(self.spans(upload)["t.json"], "wb")
+
+    def test_the_servers_names_are_commons(self):
+        for name, of in (("Handed", "Handed"), ("Unreadable", "Unreadable"), ("opened", "opened"), ("size", "file_size"),
+                         ("is_file", "is_file"), ("base", "file_name")):
+            self.assertIs(getattr(handed, name), getattr(common, of))
 
     def test_a_path_is_as_open_has_it(self):
         path = self.paths((("a.txt", b"abc"),))["a.txt"]

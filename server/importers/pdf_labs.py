@@ -12,7 +12,7 @@ portal's documents folder) is left to that export's importer.
 
 PDFs are hostile input: each is read by pypdf in a separate Python process, with a byte and page cap, a time limit,
 and (where the system allows) a memory limit. Nothing is rendered and nothing in the file is run. One handed over as a
-span of an open file (handed.Handed) is read in this process, with the same caps, its time looked at between pages: what
+span of an open file (common.Handed) is read in this process, with the same caps, its time looked at between pages: what
 hands files over reads them apart from the app already.
 
 Records: per report, one `document` event with the PDF itself (left out when built for a scanned read, whose lab
@@ -26,8 +26,7 @@ import collections, hashlib, io, json, logging, os, re, subprocess, sys, time, w
 from datetime import datetime
 
 from . import pdf_layouts
-from .. import handed
-from .common import canonical_lab, comparator, lab_day_sub, lab_day_title, loinc_of, range_part, range_text, report_flag, value_number
+from .common import canonical_lab, comparator, Handed, lab_day_sub, lab_day_title, loinc_of, opened, range_part, range_text, report_flag, value_number
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -92,7 +91,7 @@ class _NotRead(ValueError):
 def _pages(rel, path, read=None, timeout=None):
     """The text of the first `read` pages of a PDF (all of them by default), as a list (None for a page that
     couldn't be read). Raises _NotRead with the reason when the PDF can't be read at all."""
-    how = _from_span if isinstance(path, handed.Handed) else _from_path
+    how = _from_span if isinstance(path, Handed) else _from_path
     return how(rel, path, read or MAX_PAGES, timeout or TIMEOUT)
 
 
@@ -207,7 +206,7 @@ def _pdfs(files):
 
 def _is_pdf(path):
     try:
-        with handed.opened(path) as f:
+        with opened(path) as f:
             return b"%PDF-" in f.read(1024)
     except OSError:
         return False
@@ -365,7 +364,7 @@ def _report_warnings(rel, lay, problems, where="the PDF"):
 
 def _sha16(path):
     h = hashlib.sha256()
-    with handed.opened(path) as f:
+    with opened(path) as f:
         for chunk in iter(lambda: f.read(1 << 16), b""):
             h.update(chunk)
     return h.hexdigest()[:16]
