@@ -372,6 +372,12 @@ those the person moved, renamed, merged or hid (`server/one_import.py`). It does
 and the Apple Health importer reads an export's Health Records (`clinical-records/`) with the FHIR importer, keeping
 its `fhir:` keys, so the same records uploaded on their own are found as duplicates (#165).
 
+An export's `settings.json` and `watch/` aren't records. On a server the `sanguity` importer names them in a warning, and
+`python -m server.manage import` brings them back. In the phone app, which has no command line, it also returns the first as
+`data["settings"]` and the second as `data["watch"]` (`server/phone_move.py`), each within limits asked before it's parsed; the app
+checks both again and decides what of them goes into the profile. `settings.json` may hold `"_display": {"units": {...}}`, the units
+the person who made the export sees: only the phone app reads it. No other importer returns `settings`.
+
 ### `costs`: one row per claim
 
 `{"id", "d" (date), "ins", "billed", "paid", "owe", "status", "kind" ("medical"/"pharmacy"), "cat", "prov", "title"}`,

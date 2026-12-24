@@ -303,7 +303,7 @@ class Same(unittest.TestCase):
 
     def agrees(self, pids, moments=(NOON,), ways=WAYS, sent=()):
         runs, mine = [], []
-        with mock.patch.object(watch_store, "load", lambda db, pid: {"med_doses": list(sent)}):   # weakened: only what a watch file would hold of doses, which nothing on the phone writes yet
+        with mock.patch.object(watch_store, "load", lambda db, pid: {"med_doses": list(sent)}):   # weakened: only what a watch file would hold of doses, given as they'd be read back, with no export to bring for each
             for zone, fmt in ways:
                 settle(zone, fmt)
                 for wall in moments:

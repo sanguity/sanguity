@@ -109,6 +109,15 @@ def zone_of(db, pid, dose, zone):
     return zone
 
 
+def beside(dose, now):
+    """(phone mode) A typed dose of an export's, by the person's wall clock now (YYYY-MM-DDTHH:MM): one for a time of the schedule
+    more than WINDOW minutes after now never stands for it, so the reminder of that time stays. One taken comes without the time,
+    as one As needed does, beside the schedule (match); one skipped doesn't come (None): beside the schedule it says nothing."""
+    if not dose.get("slot") or _at(f"{dose['t'][:10]}T{dose['slot']}") <= _at(now) + WINDOW:
+        return dose
+    return None if dose["status"] == "skipped" else {**dose, "slot": None, "asneeded": True}
+
+
 def add(db, pid, who, dose):
     from . import db as dbm, records
     did = db.execute("INSERT INTO med_doses(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",

@@ -2121,13 +2121,14 @@ FORMAT = "sanguity-settings/3"   # "_format" in an export's settings.json: its n
 WHOLE = ("sanguity-settings/2", FORMAT)
 
 
-def from_file(obj, scope="profile", where=""):
+def from_file(obj, scope="profile", where="", left=None):
     """The values a settings.json (the shape of settings.example.json) holds for settings of this scope, cleaned.
     In a file written by hand (or before #35) a name map adds to the default names, as it did when the page read
     the file; in an export's (to_file, marked with _format) it is the whole map, and one from before #1332's names
     (sanguity-settings/2) keeps the labs it took a default name off as the records name them (#1333). A value the
-    registry refuses is left out, with a line in the log."""
-    out = {}
+    registry refuses is left out, with a line in the log; or with left (a list), its key goes in that instead, whatever
+    its check makes of it (a phone's, of a file anyone could have written: phone_move.py)."""
+    out, refused = {}, SettingError if left is None else (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError)
     if not isinstance(obj, dict):
         print(f"{where or 'settings.json'} isn't a JSON object; its settings are left out.", flush=True)
         return out
@@ -2147,7 +2148,12 @@ def from_file(obj, scope="profile", where=""):
             v = record_names_kept(v)   # (#1333) as keep_record_names fills a stored one
         try:
             out[k] = s.reread(v) if callable(s.reread) else s.clean(v)   # (visitWorkouts) only the rules refused left out
-        except SettingError as e:
+            if left is not None and callable(s.reread) and not (isinstance(v, list) and len(out[k]) == len(v)):
+                left.append(k)
+        except refused:
+            if left is not None:
+                left.append(k)
+                continue
             print(f"{where or 'settings.json'}: {k} left at its default: not a value it takes", flush=True)   # (#1065: not
             # the refusal's words, which can quote the value)
     return out
@@ -2157,9 +2163,12 @@ def read_file(path):
     return nesting.loads(crypto.read_file(path), os.path.basename(path))
 
 
-def to_file(db, pid):
-    """A profile's own values, nested like settings.json, for "Export everything" (only _format when it has none)."""
-    return {"_format": FORMAT, **nest(stored(db, "profile", pid))}
+def to_file(db, pid, reader=None):
+    """A profile's own values, nested like settings.json, for "Export everything" (only _format when it has none). reader: the
+    account making it, whose units, where any were chosen, go beside them as "_display", which from_file passes over: the
+    phone app takes them (phone_move.py)."""
+    seen = stored(db, "user", uid=reader).get("units") if reader is not None else None
+    return {"_format": FORMAT, **({"_display": {"units": seen}} if seen and seen != SETTINGS["units"].default else {}), **nest(stored(db, "profile", pid))}
 
 
 def replace_profile(db, pid, values, by=None):
