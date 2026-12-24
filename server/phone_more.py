@@ -355,7 +355,11 @@ def profile(db, pid, uid):
     SHUT_SAID over its default, and can be set again; unread says it too, else null. kind: "text", "day" (value YYYY-MM-DD or ""), "choice" (value one of options, [{value, said}]) or
     "ranges": value the rows as they're set, whole; "rows" each in words; "columns" [{key, label, options}] of a row; "labs"
     [{name, unit}] to choose one from."""
-    name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
+    row = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()
+    if row is None:   # (lost, or removed meanwhile)
+        phone_damage.refuse_gone(db, pid)
+        raise HTTPException(404, "No such profile.")
+    name = row["name"]
     whole = {"key": "name", "label": "Name", "said": name, "value": name, "options": None, "kind": "text", "under": None}
     fields, unread = _seen(db, pid, (), lambda there: _fields(there, pid, uid))
     gone = shut(db, pid, uid)
@@ -559,13 +563,14 @@ def notices(db, uid):
     their defaults as they can't be read, which leads to the profile; then "zone". The first two are in /api/me's "damaged" in the
     same words (phone.told), for the screens without these: only one of the two is shown. Damaged is a fault found in the database,
     never a check that couldn't be made; without one, a record that couldn't be read since the app opened and still can't be, or
-    that the start found lost. Never inside a transaction, as it may note the zone."""
+    that the start found lost; a person who may be missing is said there too. Never inside a transaction, as it may note the zone."""
     said, lost = None, ""
     try:
         said = phone.TOLD_SAID if phone.faulty() else DAMAGED_SAID if phone_damage.met(db) else None
         lost = settings.lost_said(db, uid)
     except phone_damage.ERRORS as e:
         said = said or (None if phone_damage.passing(e) else DAMAGED_SAID)
+    said = " ".join(x for x in (said, phone_damage.person_said()) if x)
     out = [{"id": k, "said": x} for k, x in (("damaged", said), ("settings", lost)) if x]
     try:
         if _another_zone(db, uid):

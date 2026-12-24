@@ -104,11 +104,11 @@ KEPT_SAID = "Your review of this import is kept. Close the app and open it again
 _held = {}   # (phone mode) job id -> why it failed, while that can't be saved: what its answer says (describe), and what ends it
 
 
-def recover(db, sound=True):
+def recover(db, may=True):
     """At start-up: jobs a stop left queued or running never saved anything. One that was saving a confirmed
     preview goes back to its preview (still there), to be confirmed again; the others are marked failed, and their
     uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed, its page
-    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed. sound: phone.mend_indexes's
+    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed. may: phone.may_clear's
     answer; without it the jobs end all the same, and no file is removed until a start with it. On a phone each is ended by
     itself, so one that can't be, its row missing from an index, holds no other: it's said to have ended (_held). One that couldn't go back to its preview
     isn't ended: it, its upload and its preview file stay for the next start, and KEPT_SAID is its answer."""
@@ -131,7 +131,7 @@ def recover(db, sound=True):
         kept = counts_only(r["summary"])
         if kept != r["summary"]:
             db.execute("UPDATE jobs SET summary=? WHERE id=?", (kept, r["id"]))
-    if not sound:
+    if not may:
         return n
     for r in stopped:
         _drop_upload(db, r["profile_id"], r["upload_id"], r["id"])
@@ -1933,9 +1933,10 @@ def _used_elsewhere(db, upload_id, jid):
     """Whether a job other than jid uses the upload: one queued, being read or waiting in review, or one saved as an
     import (#547: not one that failed, was cancelled or kept nothing). A payments file chosen from (#1164) isn't used by
     its saved import: the rows are saved and the file is deleted, so a saved one doesn't keep it, but one an earlier
-    version saved and kept the file of does (uploads.kept_from_before). On a phone whose database isn't sound every
-    upload is taken to be used, as another job could be missing from what it says: a later start removes what's nobody's."""
-    if not phone.sound():
+    version saved and kept the file of does (uploads.kept_from_before). On a phone where nothing may be deleted by what
+    the database says (phone.may_clear) every upload is taken to be used, as another job could be missing from it: a later
+    start that may removes what's nobody's."""
+    if not phone.may_clear():
         return True
     marks = ",".join("?" * len(registry.chooses()))
     return db.execute(f"""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')

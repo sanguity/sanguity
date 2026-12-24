@@ -208,10 +208,10 @@ def left_behind(db, pid, keep=(), older=True):
     import being saved left half unpacked, and (older) what an older version unpacked into imported/ itself; never one
     a document of the profile is stored in. imported/ itself where all of it goes. A watch file the profile reads among
     them is let go, and the imports' own watch data merged again without it. Returns the paths to remove once it's
-    committed (remove)."""
-    from . import watch_store
+    committed (remove): none on a phone whose database may lack an import (phone.may_clear)."""
+    from . import phone, watch_store
     base = imported_dir(pid)
-    if not os.path.isdir(base) or os.path.islink(base):
+    if not os.path.isdir(base) or os.path.islink(base) or not phone.may_clear():
         return []
     held = [crypto.dec(r["path"]) for r in db.execute("SELECT path FROM documents WHERE profile_id=?", (pid,))]
     names = os.listdir(base)
@@ -373,7 +373,7 @@ def _put_back(aside, folder):
     shutil.rmtree(aside, ignore_errors=True)
 
 
-def delete_profile(db, pid):
+def delete_profile(db, pid, noted=None):
     """Remove a profile: its records, settings, its folder (anything imported), document index, memberships and
     activity, and the watch receiver is asked to delete what it keeps for it (watch_keys.forget, #588; the caller
     publishes the secrets file after). Original exports are never touched.
@@ -382,14 +382,14 @@ def delete_profile(db, pid):
     source sent, an import's watch data) has written its files first and they go too; and it's removed once the database
     change is committed, with anything written to the profile's folder meanwhile by what doesn't take the lock (a file
     being uploaded). A failure puts it back, beside anything written meanwhile, never onto it; what a stop part-way
-    leaves is put back or removed at the next start (sweep).
+    leaves is put back or removed at the next start (sweep). noted: called with db in the deletion's own transaction.
     Returns what was deleted: {"name", "members", "linked_build" (it had the setup build's records), "lab_matches"}.
     Its tables are profile_tables(): clear_profile empties the same ones and keeps the profile (demo mode's reset, #1176)."""
     from . import watch_keys
     folder, aside, moved = profile_dir(pid), _deleting_dir(pid), False
     try:
         with dbm.transaction(db):
-            p = db.execute("SELECT name, linked_build FROM profiles WHERE id=?", (pid,)).fetchone()
+            p = db.execute("SELECT name, linked_build, uid FROM profiles WHERE id=?", (pid,)).fetchone()
             built = bool(p["linked_build"] and records.imports(db, pid, "build"))   # (#1101: linked, but it may have none)
             members = db.execute("SELECT COUNT(*) FROM memberships WHERE profile_id=?", (pid,)).fetchone()[0]
             shutil.rmtree(aside, ignore_errors=True)   # what an earlier deletion of it left: it all goes now
@@ -401,9 +401,11 @@ def delete_profile(db, pid):
             matches = labmap.forget_profile(db, pid)
             db.execute("DELETE FROM profiles WHERE id=?", (pid,))   # cascades: records, memberships, documents, activity
             from . import docviews   # the members' saved Documents views of it
-            docviews.drop_without_access(db)
+            docviews.drop_without_access(db, p["uid"])
             if p["linked_build"]:   # don't bring it back from the build on the next start
                 dbm.meta_set(db, "build_unlinked", "1")
+            if noted:
+                noted(db)
     except BaseException:
         if moved and os.path.isdir(aside):
             _put_back(aside, folder)
@@ -539,7 +541,9 @@ def sweep(db):
     owns goes (written after its profile was deleted, by something that doesn't hold the write lock). The profiles' id
     count is moved past them first, so no new profile is given one of their ids (#588). Nothing else there is touched.
     The start has stopped already if any is above the ids this database gave out (check_folders, #1215).
-    Returns how many folders were removed."""
+    On a phone whose database may lack a profile (phone.may_clear) one is only put back. Returns how many folders were removed."""
+    from . import phone
+    may = phone.may_clear()
     live = {r[0] for r in db.execute("SELECT id FROM profiles")}
     gone = []
     for pid, n, path in _numbered():
@@ -547,7 +551,8 @@ def sweep(db):
             if n.startswith(DELETING):
                 _put_back(path, profile_dir(pid))
             continue
-        gone.append((pid, path))
+        if may:
+            gone.append((pid, path))
     if gone:
         _count_past(db, max(p for p, _ in gone))
     for _, path in gone:

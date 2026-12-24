@@ -437,8 +437,8 @@ def _path(pid, file):
 
 def _sweep(db, pid):
     """Remove the profile's pending photos older than PENDING_SECONDS: their form was closed without saving. Not on a phone
-    whose database isn't sound: it may say so of one that's saved."""
-    if not phone.sound():
+    where nothing may be deleted by what the database says (phone.may_clear): it may say so of one that's saved."""
+    if not phone.may_clear():
         return
     for r in db.execute("SELECT id, file FROM journal_photos WHERE profile_id=? AND entry_id IS NULL AND created < ?",
                         (pid, dbm.now() - PENDING_SECONDS)).fetchall():
@@ -586,7 +586,10 @@ def spot_named(db, pid, name, user_id=None, have=None):
 
 
 def tidy_spots(db, pid):
-    """Remove the profile's spots no photo is of any more (their last photo untagged, or deleted with its entry)."""
+    """Remove the profile's spots no photo is of any more (their last photo untagged, or deleted with its entry). Not on
+    a phone whose database may lack a photo (phone.may_clear)."""
+    if not phone.may_clear():
+        return
     db.execute("""DELETE FROM journal_spots WHERE profile_id=? AND id NOT IN
                   (SELECT spot_id FROM journal_photos WHERE profile_id=? AND spot_id IS NOT NULL)""", (pid, pid))
 

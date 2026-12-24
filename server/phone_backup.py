@@ -242,7 +242,7 @@ def start_begins():
     """Before a start changes anything: whether there's nothing newer than the last saved backup, for start_ends."""
     global _nothing_newer
     _nothing_newer = False
-    if not phone._size(config.DB_PATH):
+    if not phone._size(config.DB_PATH) or not phone.may_clear():   # (a profile it lost would count as one removed)
         return
     with phone._opened("ro") as db:
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
@@ -732,14 +732,19 @@ def _files_inside(db):
 
 
 def _sound(db):
-    """Whether SQLite finds no fault in the database, once its indexes are made again if it did. They hold nothing the tables
-    don't, and a phone opens and makes backups with a wrong one, each of which has it too."""
+    """Whether SQLite finds no fault in the database, once its indexes are made again if it did: a phone opens and makes backups
+    with a wrong one, each of which has it too. What a table lost and they still have is noted first, as at a start
+    (phone._mended): the files beside this database have it, and none goes by what it says."""
+    from . import phone_damage
     def ok():
         return [tuple(r) for r in db.execute("PRAGMA integrity_check(1)")] == [("ok",)]
     if ok():
         return True
+    wrong = phone._wrong_indexes(db)
+    lost = phone_damage.left_out(db, wrong) if wrong else None
+    noted = lost is None or phone_damage.note(db, lost)
     db.execute("REINDEX")
-    return ok()
+    return (noted or phone_damage.note(db, lost)) and ok()   # (the index of meta may have been a wrong one)
 
 
 def _drop_unreadable(db):
@@ -754,11 +759,14 @@ def _drop_unreadable(db):
 
 def _screen_opens(db):
     """Whether the first screen can be answered from the database (main.me), once it's the one in use: what that reads is read
-    here, which raises where the screen would. main.me itself would read the data still in use too. Nor may the person be
-    held at a step a phone has no screen for: a new password, a second factor, a sign-in provider."""
-    from . import main, oidc, settings   # main imports this module
-    s = phone.session(db)
-    main._profiles_for(db, s["id"])
+    here, which raises where a value doesn't read. main.me itself would read the data still in use too, and give what's damaged
+    its default, which a backup brought back has no need of. Nor may the person be held at a step a phone has no screen for: a new
+    password, a second factor, a sign-in provider."""
+    from . import demo, main, oidc, settings   # main imports this module
+    s, met = phone.session(db), []
+    if main._phones_profiles(db, met.append)[1] or met:
+        return False
+    demo.profile_id(db)
     settings.stored(db, "user", uid=s["id"])
     return not (s["must_change_pw"] or accounts.two_factor_required(db) or oidc.configured(oidc.load(db))
                 or settings.stored(db, "install").get("offsite.kind", "off") != "off")

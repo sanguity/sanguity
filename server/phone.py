@@ -252,8 +252,8 @@ def copy_before_update():
     in place of the last such copy once it's whole. But the copy of an update that never finished stays, whatever its
     age, until one has, by this version or a later one: the database is part-updated by then. Any other is deleted once
     older than COPY_DAYS, but not with no database there: it may be all that's left. One that can't be read stops only a
-    start with an update due. While the database isn't sound a copy that's there stays, whatever its age, and the damaged one
-    is copied beside it, to before-update-2.db, which later goes by the same rule. Raises OSError (ENOSPC) with no room for it,
+    start with an update due. While nothing may be cleared (may_clear) a copy that's there stays, whatever its age, and the
+    damaged database is copied beside it, to before-update-2.db, which later goes by the same rule. Raises OSError (ENOSPC) with no room for it,
     the database and the last copies as they were."""
     newest, part = len(dbm.SCHEMA), _copy_path() + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
@@ -273,12 +273,12 @@ def copy_before_update():
         if to:
             going[copy] = to
         with contextlib.suppress(FileNotFoundError):
-            if live and not to and sound() and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
+            if live and not to and may_clear() and os.stat(copy).st_mtime < time.time() - COPY_DAYS * 86400:
                 _remove(copy)
     if not 0 < live < newest:
         return
     first, second = _copies()
-    copy = second if _size(first) and not sound() else first
+    copy = second if _size(first) and not may_clear() else first
     try:
         if going:
             for copy, to in going.items():
@@ -362,20 +362,47 @@ def _place_in(path, folders):
     return None
 
 
-def clean_up(do, sound=True):
+def clean_up(do, may=True):
     """What do gives: one of a start's clean-ups, which each start does again. In phone mode one that fails is passed over (0),
     as nothing but the app itself could put right what stops it, and a start that stops there would never go further. Its
-    error's kind alone is logged: the words can hold a path or a name. On a server it stops the start. sound: mend_indexes's
+    error's kind alone is logged: the words can hold a path or a name. On a server it stops the start. may: may_clear's
     answer, given for one that deletes by what the database says: without it, it's left for a later start (0)."""
     if not config.PHONE:
         return do()
-    if not sound:
+    if not may:
         return 0
     try:
         return do()
     except Exception as e:   # weakened: the start goes on, and the next one tries again
         log.error("a clean-up at the start failed: %s", type(e).__name__)
         return 0
+
+
+def past(do, *args, default=None, met=None):
+    """do(*args). On a phone, where damage stops that (phone_damage.of_damage), default, once met is told of the error: so what's
+    damaged closes the way to nothing else. Any other error is raised, as every one is on a server."""
+    if not config.PHONE:
+        return do(*args)
+    from . import phone_damage
+    try:
+        return do(*args)
+    except Exception as e:   # weakened: only damage's own is passed over; any other is raised again
+        if not phone_damage.of_damage(e):
+            raise
+        if met:
+            met(e)
+    return default
+
+
+def step(do, *args):
+    """A step of the start that reads the records: do(*args), or, on a phone where damage stops it, None (past). Nothing marks it as
+    done then, so a later start does it; and the database isn't sound for as long as the app is open. Logged by the step's
+    name and the error's kind."""
+    def passed(e):
+        global _sound
+        _sound = False
+        log.error("a step of the start was passed over: %s: %s", getattr(do, "__name__", ""), type(e).__name__)
+    return past(do, *args, met=passed)
 
 
 _INDEX_FAULT = re.compile(r"(?:row \d+ (?:missing|values differ) from|wrong # of entries in|non-unique entry in|"
@@ -385,10 +412,31 @@ _INDEX_FAULT = re.compile(r"(?:row \d+ (?:missing|values differ) from|wrong # of
 _EVERY_FAULT = 2**31 - 1   # SQLite's own limit to what integrity_check says is 100
 
 
+def may_clear():
+    """Whether anything may be deleted, a file or a row, because of what the database says or doesn't: the one place that's asked,
+    at a start and later. Always on a server. On a phone only where the database is sound, no loss was ever noted
+    (phone_damage.note), and that can be read: what a table lost may be all that said whose a file is, and once its indexes are
+    made again the database looks as sound as any. The note stays with the database, so only another one in its place, a
+    backup brought back, ends it."""
+    if not config.PHONE:
+        return True
+    if not sound():
+        return False
+    from . import phone_damage
+    try:
+        if not _size(config.DB_PATH):
+            return True   # none yet, so there's nothing it could have lost
+        with _opened("ro") as db:
+            return not phone_damage.any_lost(db)
+    except (OSError, MemoryError, sqlite3.Error) as e:
+        log.error("whether the database lost anything couldn't be read: %s", type(e).__name__)
+        return False
+
+
 def sound(mend=False):
-    """Whether what the database says may be gone by to delete anything, for as long as the app is open: always on a server.
-    Where the check couldn't be made it's made again, once in CHECK_AGAIN at most, on a thread of its own: it reads the whole
-    database, and who asks may be a request or hold the write lock. Until it answers, it couldn't be checked. mend: the
+    """Whether no fault is known in the database, for as long as the app is open: always on a server. Whether anything may be
+    deleted by what it says is may_clear's to answer. Where the check couldn't be made it's made again, once in CHECK_AGAIN at
+    most, on a thread of its own: it reads the whole database, and who asks may be a request or hold the write lock. Until it answers, it couldn't be checked. mend: the
     start's, made here and at once."""
     if _sound is None and config.PHONE:
         if mend:
@@ -419,10 +467,13 @@ def faulty():
     return not sound() and _sound is False
 
 
-def told(db, uid):
-    """What person uid is to know of damage in what the app keeps, in words, or None (main.me's "damaged")."""
-    from . import settings
-    return " ".join(x for x in (TOLD_SAID if faulty() else "", settings.lost_said(db, uid)) if x) or None
+def told(db, uid, hurt=False):
+    """What person uid is to know of damage in what the app keeps, in words, or None (main.me's "damaged"). hurt: whether damage
+    was met on the way here."""
+    from . import phone_damage, settings
+    met = [True] * hurt
+    lost = past(settings.lost_said, db, uid, met=met.append)
+    return " ".join(x for x in (TOLD_SAID if met or faulty() else "", phone_damage.person_said(), lost) if x) or None
 
 
 def _wrong_indexes(db, check="integrity_check"):
@@ -463,28 +514,29 @@ def mend_indexes():
 def _mended(mend=True):
     """In phone mode, before the start changes the records or deletes anything: whether the database is sound, once the indexes
     that don't match their tables are made again. A wrong one hides rows, so what goes by it would take a file that's someone's
-    for nobody's: with False, no clean-up that deletes by what the database says may run (clean_up). A phone has nobody to do
-    this by hand. What a table lost and its indexes still have is noted first (phone_damage.note), for the export to say. None: it couldn't be checked, for want of memory, say. Without mend no index is made again. The check reads
-    the whole database at each start, a few hundredths of a second for ten years of records; nothing is written unless it finds an index wrong, and no other fault, and the key is the records' own."""
+    for nobody's. A phone has nobody to do this by hand. What a table lost and its indexes still have is noted first
+    (phone_damage.note), for the export to say and for may_clear; where that can't be, the indexes stay as they are, as nothing
+    else tells. So is a person whose access names a profile there isn't. None: it couldn't be checked, for want of memory, say.
+    Without mend no index is made again. The check reads the whole database at each start, a few hundredths of a second for ten
+    years of records; nothing is written unless it finds an index wrong or a person missing, and no other fault, and the key is
+    the records' own."""
     global _asked
     try:
         if not _size(config.DB_PATH):
             return True
+        from . import phone_damage
         with _opened("rw" if mend else "ro") as db:
             if mend:
                 db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
             wrong = _wrong_indexes(db)
-            if wrong and mend and _right_key(db):
-                from . import phone_damage
+            if mend and wrong is not None and (wrong or phone_damage.nobodys(db)) and _right_key(db):
                 lost = phone_damage.left_out(db, wrong)   # (what a table lost, only its indexes still tell)
-                noted = phone_damage.note(db, lost)
-                for name in sorted(wrong):
-                    try:
-                        db.execute('REINDEX "{}"'.format(name.replace('"', '""')))
-                    except sqlite3.Error as e:   # two rows alike where only one may be, or no room: the others are still made
-                        log.error("an index couldn't be made again: %s", type(e).__name__)
-                if not noted:   # the index of meta may have been one of them
-                    phone_damage.note(db, lost)
+                if not phone_damage.note(db, lost):   # the index of meta may be a wrong one itself
+                    _made_again(db, wrong & {"sqlite_autoindex_meta_1"})
+                    if not phone_damage.note(db, lost):
+                        log.error("the database isn't sound, so nothing is cleared away")
+                        return False
+                _made_again(db, wrong)
                 wrong = _wrong_indexes(db)
     except (OSError, MemoryError, sqlite3.Error) as e:
         log.error("the check of the database failed: %s", type(e).__name__)
@@ -495,6 +547,14 @@ def _mended(mend=True):
         log.error("the database isn't sound, so nothing is cleared away")
         return False
     return True
+
+
+def _made_again(db, names):
+    for name in sorted(names):
+        try:
+            db.execute('REINDEX "{}"'.format(name.replace('"', '""')))
+        except sqlite3.Error as e:   # two rows alike where only one may be, or no room: the others are still made
+            log.error("an index couldn't be made again: %s", type(e).__name__)
 
 
 def follow_folder(db):
@@ -541,8 +601,10 @@ def on_start(db):
             stop_unless_sound()
             dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32))[0]))
     from . import phone_backup
+    from . import phone_damage
     clean_up(lambda: phone_backup.start_ends(db))
     phone_backup.opened()
+    clean_up(lambda: phone_damage.opened(db))
 
 
 def stop_unless_sound():

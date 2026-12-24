@@ -11,6 +11,7 @@ who may; how big an answer is. Fictional data only.
   python3 tests/test_phone_schedule.py
 """
 import json, os, time, unittest
+from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_meds as made
@@ -661,8 +662,10 @@ class Refused(Case):
         with database() as db:
             db.execute("DELETE FROM memberships WHERE profile_id=?", (other,))
             db.execute("UPDATE memberships SET role='viewer' WHERE profile_id=?", (pid,))
-        self.assertEqual([inside(*c).status_code for c in calls(other)], [404] * 5)
-        self.assertEqual([inside(*c).status_code for c in calls(pid)], [200, 403, 403, 403, 403])
+        with mock.patch.object(mode.main, "role_of", lambda db, uid, p: "viewer" if p == pid else None):   # weakened: roles no phone gives, so that what each route asks for is seen
+            self.assertEqual([inside(*c).status_code for c in calls(other)], [404] * 5)
+            self.assertEqual([inside(*c).status_code for c in calls(pid)], [200, 403, 403, 403, 403])
+        self.assertEqual(inside(*calls(other)[0]).status_code, 200, "a phone has one person, and each profile is theirs, whatever is left of the table that says so")
         self.assertEqual([mode.client.request(m, p, json=b, headers=mode.H).status_code for m, p, b in calls(pid)], [404] * 5, "without the mark")
         self.assertEqual(len(stored(pid)), 1)
 

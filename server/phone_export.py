@@ -190,7 +190,8 @@ def _faults(db, pid):
     try:
         was, unsure = phone_damage.noted(db)
         if (wrong := phone._wrong_indexes(db)) is not None:
-            gone, more = phone_damage.left_out(db, wrong) if wrong else ({}, False)
+            left = phone_damage.left_out(db, wrong) if wrong else None
+            gone, more = (left.tables, left.unsure) if left else ({}, False)
             tables = phone_damage.unread(db, pid)
             return not wrong and not tables, _Lost(was.get(pid, set()) | gone.get(pid, set()) | tables & {WATCH}, more or pid in unsure)   # (the tables' own are the rescue's to say)
     except sqlite3.DatabaseError as e:

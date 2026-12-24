@@ -268,7 +268,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
     having asked its own, and under the lock after check, so a caller's words come first)."""
     if phone.faulty():
         raise Refused(UNSURE)
-    sound = phone.sound()   # (where it couldn't be checked, the files stay for uploads.cleanup at a start that could)
+    may = phone.may_clear()   # (where nothing may be deleted by what the database says, the files stay for uploads.cleanup at a start that may)
     imp = db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone()
     if not imp or (at is not None and imp["at"] != at):
         gone = db.execute("SELECT 1 FROM import_undos WHERE profile_id=? AND import_id=?", (pid, iid)).fetchone()
@@ -322,7 +322,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
                 ups += [u for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=? AND state != 'discarded'",
                                                  (pid, uploads.LOADED)).fetchall() if u not in ups and not uploads.in_use(db, pid, u)]
             for u in ups:
-                if sound and not _still_used(db, pid, iid, u):
+                if may and not _still_used(db, pid, iid, u):
                     db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=? AND profile_id=?", (u, pid))
                     db.execute("DELETE FROM upload_files WHERE upload_id=?", (u,))
                     discard.append(u)

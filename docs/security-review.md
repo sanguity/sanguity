@@ -2368,7 +2368,7 @@ plain on purpose (`AtRest`).
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
   it until then. While its update hasn't finished, it's neither replaced nor deleted.
-  A database that isn't sound is copied beside one that's there, to `before-update-2.db`, by the same rules.
+  While nothing may be cleared (below) a database is copied beside one that's there, to `before-update-2.db`, by the same rules.
 - **A folder that moves:** on a new phone, and at each app update on an iPhone, the data folder has another path. The
   database keeps where it was (`phone_folder`), and a start rewrites the full paths into the folder (`documents.path`,
   `profiles.watch_file`) before anything reads or clears those files (`phone.follow_folder`). A path outside it stays.
@@ -2376,12 +2376,27 @@ plain on purpose (`AtRest`).
   fails is passed over and the next start tries it again (`phone.clean_up`), so nothing it finds keeps the app from opening;
   only its error's kind is logged. While a document's path can't be read, no upload or imported file is cleared as unused, as
   whose they are can't be told. On a server one that fails stops the start.
+- **What may be cleared:** one function answers whether anything may be deleted, a file or a row, because of what the database says
+  or doesn't, at a start and later (`phone.may_clear`): only where the database is sound, no loss was ever noted in it
+  (`phone.lost`, in `meta`), and that could be read. A table that lost a row may have been all that said whose a file is, and once
+  its indexes are made again the database looks as sound as any. So the loss is noted before that, and where it can't be the
+  indexes stay as they are. The note stays with the database, so nothing is cleared at a later start either: only another
+  database in its place, a backup brought back, ends it, and one brought back with such a loss of its own has it noted too. Until
+  then the clean-ups at a start, the sweep of unsaved photos and what an undo leaves over delete nothing, and the copy before
+  an update is neither replaced nor deleted. What the person asks to have removed still is. A profile that's lost from its table
+  is told by what its index or someone's access still has; as it can't be named, `GET /api/me` says once that a person may be
+  missing, that their files are still here and that a backup brings them back. A table and all its indexes, each as it was
+  before the same write, show nothing: only for a profile does the access to it tell.
 - **A damaged database:** a start checks the whole of it and makes a wrong index again. With any other fault it writes nothing
-  to mend it, and until the next start (`phone.sound`) no clean-up deletes anything, no import is undone, no unsaved photo is
-  swept, and the copy before an update is neither replaced nor deleted: an index that lacks a row would call what's still used
-  unused. Whose the data is, the person, the profiles and the notes in `meta` are read from their tables, so a wrong index never
+  to mend it, and until the next start (`phone.sound`) nothing is cleared and no import is undone. A step of the start that
+  damage stops, SQLite saying so or a value that can't be read, is passed over (`phone.step`), logged by its name and the
+  error's kind, and not marked as done; the database counts as not sound until the next start. Any other error stops the start,
+  and so does damage in what says whose the phone is, or in a step of the schema. Whose the data is, the person, the profiles and
+  the notes in `meta` are read from their tables, so a wrong index never
   makes a second person; if the person can't be found the start stops, as it does when a restored database is damaged and what
-  it replaced is still there. `GET /api/me` says it (`damaged`), in words that name nothing.
+  it replaced is still there. Each profile there is belongs to that one person, so their access goes by the table of profiles
+  alone (`main.role_of`), not by the table of memberships, which damage could close. `GET /api/me` gives every profile that
+  can be read, a default for what else of it can't, and says that something is damaged (`damaged`), in words that name nothing.
 - **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
   (`phone.faulty`), but no clean-up deletes anything by it either. Such an undo deletes the import's records and its watch
   data, as asked; its uploaded files stay until a sound start. It's checked again when next asked, on a thread of its own,
@@ -2577,8 +2592,10 @@ plain on purpose (`AtRest`).
   other setting can be named, an install's least of all.
 - **Removing a profile** is `DELETE /api/profiles/{pid}`, as on a server: the owner's, its name typed again, everything of it in
   one transaction. What it takes is counted before, hidden records too, and whether the last backup has all of it is told by the
-  backup's own digest. The activity log's entry for it has no name, the copy made before an update goes
-  with it, and the database's write-ahead log is emptied after it, or at the next start if something was reading it.
+  backup's own digest. The activity log's entry for it has no name, and the database's write-ahead log is emptied after it, or at
+  the next start if something was reading it. The copies made before an update go too, once the removal has worked and only
+  where anything may be cleared; else they stay, noted in the removal's own transaction (`phone.copies`, in `meta`), the first
+  start that may delete them does, and the answer says so (`said`). A removal that damage stops has removed nothing, and says that.
 - **The export** (`phone_export.py`) is plain on purpose, and the app says so first. It's in `export/` of the temporary folder, for
   this user alone, from the asking until the app is done with it, its profile is removed, the next is made or the engine starts,
   whichever is first. One that's stopped or fails leaves nothing. The answer's path ends in the name it's saved under, which has the
@@ -2595,7 +2612,9 @@ plain on purpose (`AtRest`).
   `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
   damaged; without a name where that's in the rows that say whose the profile is. It's looked for only then, in one place
   (`main.guard`); the answer has the profile's name and nothing of the record, and the log the route's pattern and the error's
-  kind. A full disk, a lock, too little memory and any other error stay a 500. The profile's own page, its export and its removal answer all the same.
+  kind. A profile whose own row is lost, though the access to it is there, answers the same without a name; a number no profile
+  has is 404. A full disk, a lock, too little memory and any other error stay a 500. The profile's own page, its export and its
+  removal answer all the same.
 - **Outside contact:** none; `net` refuses every connection, and only the import worker starts.
 - **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
   start prints for a server's log, which names its folders, is left out, and a stop's words name no path
@@ -2609,7 +2628,7 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_more.py`, `tests/test_phone_steady.py`.
+  `tests/test_phone_more.py`, `tests/test_phone_steady.py`, `tests/test_phone_losses.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

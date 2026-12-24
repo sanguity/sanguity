@@ -929,6 +929,7 @@ class Unread(Made):
             for opening in range(3):   # the first makes the indexes again, and then only what it noted tells
                 phone_more.begins()
                 self.assertIs(phone.mend_indexes(), True)
+                self.assertIs(phone.may_clear(), False, "the loss is noted, at each later opening too")
                 with database() as db:
                     self.assertEqual([x["id"] for x in phone_more.notices(db, UID)], [] if opening else ["damaged"])
                     self.assertEqual(phone._wrong_indexes(db), set())
