@@ -770,7 +770,7 @@ function planCard(y) {
     const p = y.plan != null ? byId_.get(y.plan) : null, part = el("div", {id: p ? "plan-" + p.id : null, class: "mt-3"});
     // (#1163) no claim of the year says what went to the deductible: no meter at $0, the claims' silence said instead
     const none = y.claims.length > 0 && y.noSplit === y.claims.length;
-    const split = y.noSplit && !none ? `${y.noSplit} of ${y.claims.length} claims don't say how much went to the deductible` : "";
+    const split = y.noSplit && !none ? `${y.noSplit} of ${y.claims.length} claims ${y.noSplit === 1 ? "doesn't" : "don't"} say how much went to the deductible` : "";
     part.append(el("h4", {class: "sub", text: p ? `Plan year ${fmtD(dayTs(y.start))} to ${fmtD(dayTs(y.end))}` : !yearWhole(y) ? `${yearSpans(y)}, outside the plan years typed in` : y.start.slice(0, 4)}));
     if (p) {
       part.append(none ? planUnsaid("Deductible") : planMeter("Deductible", y.towardDeductible, p.deductible, split), planMeter("Out-of-pocket max", y.share, p.oop));

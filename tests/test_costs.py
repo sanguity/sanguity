@@ -1320,6 +1320,13 @@ class Page(unittest.TestCase):
         self.assertEqual(self.run_js({}, "[0, 1, 2, '1,002'].map(n => claimsWord(n)).concat(claimsWord(1, 'pharmacy '))"),
                          ["0 claims", "1 claim", "2 claims", "1,002 claims", "1 pharmacy claim"])
 
+    def test_how_many_claims_dont_say_the_deductible(self):
+        from tests.pagejs import DOM_PAGE, page_js
+        got = page_js("""[1, 2].map(n => planCard({start: "2026-01-01", end: "2026-12-31", plan: null, share: 5, towardDeductible: 3, noSplit: n, claims: [1, 2, 3]}).textContent
+              .match(/\\d of 3 claims.*?deductible\\./)?.[0])""", ["util.js", "dates.js", "util-app.js", "costs.js"],
+                      DOM_PAGE + "var DATA = {costs: []}, usd = v => '$' + v, canEdit = () => false, explainTermsButton = () => null;")
+        self.assertEqual(got, ["1 of 3 claims doesn't say how much went to the deductible.", "2 of 3 claims don't say how much went to the deductible."])
+
     def test_the_bills_file_has_the_apps_own_button(self):
         """The bill form's file: the button other forms have, named by what it's for, and the file chosen said beside it."""
         from tests.pagejs import DOM_PAGE, page_js

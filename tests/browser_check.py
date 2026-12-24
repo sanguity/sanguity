@@ -44953,7 +44953,7 @@ def main():
             check("…claims that say nothing of the deductible: “Not said” and “Your claims don't say how much went to the deductible”, no bar; "
                   "some not saying, the meter with how many under it (#1163)",
                   rows1127[0][1:] == ["Not said", None, "Your claims don't say how much went to the deductible"] and rows1127[2][1] == "Not said"
-                  and some1163[0][3].endswith("claims don't say how much went to the deductible"), [rows1127, some1163])
+                  and some1163[0][3].endswith("claims doesn't say how much went to the deductible"), [rows1127, some1163])   # (owner OK pending)
             check("…an out-of-pocket max under the deductible refused, said beside the form; Add a plan year focused the form, and has focus back after the save",
                   "at least the deductible" in said1127 and focus1127 == "plan-start" and js("document.activeElement.id") == "planAdd",
                   [said1127, focus1127, js("document.activeElement.id")])
