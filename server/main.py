@@ -424,12 +424,16 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     """(#1176) The demo's second wall: its connections are query_only (get_db), so a write the route table let through
     fails here and answers as a READ_ONLY route would, logged so the table gets fixed. A full disk, one that can't be
     read or written, and a wait for another save that took too long are said in words, the first two logged by SQLite's
-    name for them (which quotes nothing). In phone mode the wait alone is, in the phone app's: it can be asked again, and
-    says so. Anything else is a bug."""
+    name for them (which quotes nothing). In phone mode the wait and a full phone are, in the phone app's words: the first can
+    be asked again, and says so. Anything else is a bug."""
     code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xff   # (the primary code of an extended one)
     if config.PHONE:   # (the others' words are about a server)
         if code == sqlite3.SQLITE_BUSY:
             return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
+        from . import phone_backup
+        if phone_backup._is_full(exc):
+            log.error("the database couldn't be written: %s", exc.sqlite_errorname)
+            return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
         raise exc
     if code in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
         log.error("the database couldn't be written or read: %s", exc.sqlite_errorname)

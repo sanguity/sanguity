@@ -1826,6 +1826,27 @@ class Busy(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()), (503, {"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}))
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/timeline").status_code, 200)
 
+    def test_a_full_phone_says_so(self):
+        """A save that finds no room is answered in the phone's words, never as a fault of the app, and logged without what was sent."""
+        from server import phone_backup
+        real = dbm.connect
+
+        def full():
+            db = real()
+            db.execute("PRAGMA max_page_count=1")
+            return db
+        with mock.patch.object(dbm, "connect", side_effect=full), self.assertLogs("sanguity", "ERROR") as logged:   # weakened: the real connection, with room for few pages: a full phone
+            for _ in range(300):   # (until the database's own free pages are used up)
+                r = inside("POST", "/api/profiles", {"name": "Zq7 Fictional"})
+                if r.status_code != 200:
+                    break
+        self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_backup.FULL_SAID}))
+        self.assertIn("SQLITE_FULL", "".join(logged.output))
+        self.assertNotIn("Zq7", "".join(logged.output))
+        self.assertEqual(inside("GET", f"/api/profiles/{new_profile()}/phone/timeline").status_code, 200, "and goes on")
+        with self.assertRaises(sqlite3.OperationalError):   # anything else is a fault still
+            asyncio.run(mode.main.read_only_database(None, sqlite3.OperationalError("no such table: x")))
+
     def test_how_long_a_write_waits(self):
         wait = lambda: dbm.connect().execute("PRAGMA busy_timeout").fetchone()[0]   # noqa: E731
         self.assertEqual(wait(), 30_000)
