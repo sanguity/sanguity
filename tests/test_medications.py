@@ -1312,6 +1312,39 @@ class InTheRecords(unittest.TestCase):
         (m,) = self.c.get(f"/api/profiles/{pid}/data").json()["medications"]
         self.assertEqual((m["name"], m["stop"], m["ended"], self.doses_today(db, pid)), ("Fictorin 5 mg tablet", None, iso(-30), (0, 0, False)))
 
+    def test_a_supply_reminder_waits_after_a_strength_stopped(self):
+        """5 mg active, 10 mg stopped since its last fill: Supply's Remind me gives no notification or calendar entry for that
+        fill's count, as the schedule gives no dose, until a later fill or count, or the schedule is turned on."""
+        from server import clock, med_reminders, med_supply, supply
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        robin = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}
+
+        def waits(filled, *then, stopped=-20):   # a 90-day fill this many days ago -> (whether it's running low, waits, is reminded of)
+            pid = self.scheduled_med(db, med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 daily", status="Active"),
+                                     med("b", iso(-200), "Fictorin 10 mg tablet", instructions="2 daily", status="Active"))
+            data = {"events": [fill("f", iso(filled), "FICTORIN 10MG TAB")], "details": {"f": {"type": "claim", "kind": "Pharmacy", "daysSupply": -filled + 5}}}
+            e, d = med("c", iso(stopped), "Fictorin 10 mg tablet", instructions="2 daily", status="Stopped")
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [*data["events"], e], "details": {**data["details"], "c": d}}, "connection:9", fmt="fhir")
+                med_supply.put(db, pid, robin, med_supply.with_settings(None, "fictorin", "Fictorin", {"remind": True}))
+            for f in then:
+                f(pid)
+            (e,) = supply.estimate(db, pid, clock.today()).values()
+            due = [x["key"] for x in supply.remind_due(db, pid, clock.today())]
+            self.assertEqual(bool(due), bool(supply.feed_events(db, pid, True, clock.today())))
+            return e["low"], bool(e.get("waits")), due
+
+        def on(pid):
+            (line,) = med_reminders.listing(db, pid)
+            r = self.c.patch(f"/api/profiles/{pid}/medications/reminders/{line['id']}", headers=H, json={"on": True, "paused": False})
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(waits(-85), (True, True, []))
+        self.assertEqual(waits(-20), (True, True, []), "filled the day it stopped")
+        self.assertEqual(waits(-19), (True, False, ["fictorin"]), "filled since")
+        self.assertEqual(waits(-85, on), (True, False, ["fictorin"]))
+
     def test_one_the_records_stopped_has_no_doses_until_their_end(self):
         """A medicine its records have as stopped, on hold or completed, their end for it still to come: it stopped by the
         latest record, so its schedule, reminders and calendar give nothing after that. A stop day the person gave stands."""
