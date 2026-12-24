@@ -12,6 +12,10 @@ are named as such, as nothing says whether they're in or out; which of a lab's r
 say (phone_labs._leads), not the time's alone; and a draw's results are those of its day, else within two days of it, not
 every later one, nor one of a draw hidden or put on another day by hand in place of its own. One dated after today, in the
 person's zone, is never the latest, from midnight on.
+
+A day corrected by hand (_corrected) has a rule of its own, as what stands there can't always be told then: any flagged result
+that may be of it counts, whatever came later that day and whatever leads on Labs. One too many is a look too many; one too
+few is a flagged result nobody sees. Each lab the sentence counts is named in the list, with the day of the result it's counted by.
 Nothing here says what a result means.
 
 Kinds of record this version has no screen for (NO_SCREEN) aren't here, but where there's nothing else: what the records
@@ -22,10 +26,11 @@ import datetime
 import math
 import re
 
-from . import phone_backup, phone_labs, phone_meds, records, series, settings, units, whats_new
+from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, records, series, settings, units, whats_new
 from .watch_store import import_counts
 
 DAY_MS = series.DAY_MS
+NEAR = 2               # days either side of the latest draw a result is taken as its in, where the lab has none of its day
 LISTED = 14            # labs outside their range in one answer (ovKeyLabs)
 ROOM = 120_000         # bytes of today's doses: an answer is 200 KB at most
 NAMED = 3              # imports named (news.js NEWS_NAMED)
@@ -101,13 +106,99 @@ def _reds(r):
     return 0 if r is None or not phone_labs._flagged(r) else 2 if any(p.flag in ("low", "high") for p in r.last) else 1
 
 
-def _from(b, clock, s, draw, end):
+def _touched(db, pid, b):
+    """What the corrections by hand say of lab draws, reports and results hidden, put on another day or joined, as the records list
+    them: ({a lab event's id: it as it was imported, its details and its import with it}, the ids of those hidden, [each time they
+    name: as it was and as it's put])."""
+    was, hidden, times = {}, set(), []
+
+    def stored(i):
+        """a lab event as imported; those it lists"""
+        r = db.execute("SELECT import_id, body, detail FROM events WHERE id=? AND profile_id=?", (i, pid)).fetchone()
+        body, detail = (d if r and isinstance(d := edits._dec(r[k]), dict) else {} for k in ("body", "detail"))
+        if body.get("k") not in edits.LAB_KINDS:
+            return []
+        was[i] = {**body, "id": i, "imp": r["import_id"], "detail": detail}
+        return _list(detail.get("ids"))
+    for e in _list(b.data.get("edits")):
+        value, before, other = (x if isinstance(x, dict) else {} for x in (e.get("value"), e.get("was"), e.get("other")))
+        if not e["found"] or e["action"] not in ("result_day", "hide", "date", "merge") or before.get("k", "lab") not in edits.LAB_KINDS:
+            continue
+        times += [before.get("t"), value.get("t"), value.get("day"), other.get("t")]
+        for i in e["ids"]:
+            ids = [i, *stored(i)]
+            for listed in ids[1:]:
+                stored(listed)
+            hidden.update(ids if e["action"] == "hide" else ())
+    marks = [m for s in _list(b.data.get("labs")) if isinstance(s, dict) and isinstance(m := s.get(edits.EDITED_DAY), dict)]
+    times += [x.get("t") for m in marks for x in m.values() if isinstance(x, dict)]
+    return was, hidden, times + [e.get("t") for e in was.values()]
+
+
+# On a day corrected by hand, of a result p of a lab s: may_stand(s, p), whether it may be of the draw's day; gone(s, p), whether
+# its report is known to be hidden. A result's report is told by its import and day, its time, and its name and value, as far as
+# those tell it (reports): crossmatch.unlisted's marks alone can't tell it from another lab's of its number and unit.
+Corrected = collections.namedtuple("Corrected", "may_stand gone")
+# a row of a report: at, the instant it came with; there: whether it stands on the draw's day; gone: whether it's hidden
+Report = collections.namedtuple("Report", "at there gone event place row")
+
+
+def _corrected(touched, b, clock, draw):
+    """None where no correction by hand (touched: _touched's) names the draw's day or one of the two either side; else a Corrected.
+    A result may be of that day where it's dated that day, but for one hidden with its draw where no other draw of the day
+    stands; and where its report, or the draw that lists that, was put there: where several may be its, any of them there will do."""
+    day, labs = clock.day(draw), b.data.get("labs") or []
+    on = lambda t: None if (t := clock.instant(t)) is None else clock.day(t)   # noqa: E731
+    nth = lambda d: datetime.date.fromisoformat(d).toordinal()   # noqa: E731
+    was, hidden, times = touched
+    if not any(d and abs(nth(d) - nth(day)) <= NEAR for d in map(on, times)):
+        return None
+    drawn = [e for e in b.events.values() if e.get("k") in edits.LAB_KINDS]
+    detail = lambda e: d if isinstance(d := (b.data.get("details") or {}).get(str(e["id"])), dict) else {}   # noqa: E731
+    there = {e["id"] for e in drawn if on(e.get("t")) == day}
+    there |= {i for e in drawn if e["k"] == "lab" and e["id"] in there for i in _list(detail(e).get("ids"))}
+    came = collections.defaultdict(list)   # {(import, the day it came with): [Report]}
+
+    def add(e, detail, there, gone):
+        rows = _list(detail.get("rows"))
+        for n, (row, (imp, t)) in enumerate(zip(rows, edits.rows_from(e, detail)) if rows else [(None, (e.get("imp"), e.get("t")))]):
+            if (at := clock.instant(t)) is not None:
+                came[imp, clock.day(at)].append(Report(at, there, gone, e["id"], n, row))
+    for e in drawn:
+        add({**e, "t": was.get(e["id"], e).get("t")}, detail(e), e["id"] in there, False)
+    for i, e in was.items():
+        if i not in b.events:   # (hidden, or joined to another: to which can't be told where it was put elsewhere first)
+            add(e, e["detail"], i not in hidden, i in hidden)
+    stands = any(d == day and not r.gone for (_, d), rs in came.items() for r in rs)   # (a draw of that day still there)
+
+    def reports(s, p):
+        """for each copy of a result, as the records hold it, the reports that may be its"""
+        of = [(labs[i], x) for i in s.labs for x in _list(labs[i].get("txt")) if isinstance(x, list) and len(x) > 1 and clock.instant(x[0]) == p.t
+              and str(x[1]).strip() == p.said] if isinstance(p, series.Text) else [(labs[i], labs[i]["pts"][n]) for i, n in p.copies]
+        for lab, x in of:
+            may = came.get((lab.get("imp"), p.day)) or []
+            may = [r for r in may if r.at == p.t] or may
+            rows = {(lab.get("imp"), crossmatch._day(x[0])): [(r.event, r.place, r.row) for r in may if isinstance(r.row, list) and len(r.row) > 1]}
+            named = set(crossmatch._rows_of(rows, lab, x)[0])
+            yield [r for r in may if (r.event, r.place) in named] or may
+
+    def gone(s, p):
+        of = list(reports(s, p))
+        return bool(of) and all(rs and all(r.gone for r in rs) for rs in of)
+
+    def may_stand(s, p):
+        return stands or not (p.hidden or gone(s, p)) if p.day == day else any(r.there for rs in reports(s, p) for r in rs)
+    return Corrected(may_stand, gone)
+
+
+def _from(b, clock, s, draw, end, fixed=None):
     """A lab's row (phone_labs.Row) over its results from the draw alone, so what leads is Labs' to say, or None: those of the
     draw's own day, else of a draw put on that day by hand, else those within two days of it; up to today, and none of a draw
-    hidden or put elsewhere. Where Labs has one of those leading that day, and flagged, it adds its flag and takes none away."""
+    hidden or put elsewhere. fixed (_corrected): on a day corrected by hand any flagged one of those, or that may be of that
+    day, stands for the lab, High or Low before one its report flags and says neither way."""
     day = clock.day(draw)
-    near = [[p for p in ps if abs(p.t - draw) <= 2 * DAY_MS and p.t < end] for ps in (s.points, s.texts)]
-    stands = lambda p: not p.hidden and p.moved in (None, day)   # noqa: E731
+    near = [[p for p in ps if abs(p.t - draw) <= NEAR * DAY_MS and p.t < end] for ps in (s.points, s.texts)]
+    stands = lambda p: not p.hidden and p.moved in (None, day) and not (fixed and fixed.gone(s, p))   # noqa: E731
 
     def row(*which):
         """over the results that are the first of which any is"""
@@ -116,20 +207,35 @@ def _from(b, clock, s, draw, end):
             if points or texts:
                 return phone_labs._rows([s._replace(points=tuple(points), texts=tuple(texts))], clock, b.today)[0]
     own = row(lambda p: stands(p) and p.day == day and not p.moved, lambda p: stands(p) and p.moved, stands)
-    shown = row(lambda p: day in (p.day, p.moved))
-    return shown if _reds(shown) > _reds(own) else own
+    if not fixed:
+        return own
+    taken = {id(p) for p in (*own.s.points, *own.s.texts)} if own else ()
+    flagged = [p for p in (*s.points, *s.texts) if p.flag and (id(p) in taken or fixed.may_stand(s, p))]
+    red = max(flagged, key=lambda p: (phone_labs._red(p), p.t), default=None)
+    if red is None or phone_labs._red(red) <= _reds(own):
+        return own
+    own = own or phone_labs.Row(s, [], None)
+    return own._replace(ahead=False, **({"words": red} if isinstance(red, series.Text) else {"last": [red]}))
 
 
-def _finding(b, clock, rows, draw):
+def _counted_by(r):
+    """The flagged result a lab's row counts by, or None."""
+    return next((p for p in (*r.last, r.words) if p and _reds(r) and phone_labs._red(p) == _reds(r)), None)
+
+
+def _finding(b, clock, rows, draw, corrected):
     """drawFinding: how many of the latest draw's results are outside their range, or that none is; rows: _from's. A lab has
-    one result, counted once, by what leads as on Labs. None with no result in numbers."""
+    one result, counted once, by what leads as on Labs. None with no result in numbers, but on a day corrected by hand how
+    many are flagged in words, as Labs' sentence may go by a later result that was hidden."""
     drawn = [r for r in rows if r.last]
-    if not drawn:
-        return None
     unsure = _expected_first([(r.s.name, r.unsure.other) for r in rows if r.unsure])
     out, odd = (sum(_reds(r) == k for r in rows) for k in (2, 1))
+    if not drawn and not (corrected and odd):
+        return None
     n, bare, day = len(drawn), sum(not any(map(_ranged, r.last)) for r in drawn), _no_year(_on(b, clock, draw))
-    if bare == n:
+    if not drawn:
+        said, odd = f"{_n(odd, 'result', 'results')} from the {day} draw {'is flagged on its' if odd == 1 else 'are flagged on their'} report", 0
+    elif bare == n:
         said = f"{_n(n, 'result', 'results')} from the {day} draw, none with a reference range"
     elif out:
         said = f"{out:,} of {n:,} results from the {day} draw {'is' if out == 1 else 'are'} outside {'its' if out == 1 else 'their'} reference range"
@@ -140,19 +246,19 @@ def _finding(b, clock, rows, draw):
     return re.sub(r"([^\W\d_]{3,}\.?) (\d{1,2})( draw)", "\\1\u00a0\\2\\3", said, count=1)   # (ovHeadline: a draw's month and day on one line)
 
 
-def _headline(b, clock, ss, draw, end):
-    """(the headline, the line under it): the latest draw's finding; where it has no result in numbers, Labs' own sentence
-    over every lab, and whether any of that is the draw's."""
-    rows = [] if draw is None else [r for s in ss if (r := _from(b, clock, s, draw, end))]
-    under = draw is not None and f"Latest draw {_on(b, clock, draw)}" or None
-    if said := _finding(b, clock, rows, draw):
-        return said, under
+def _headline(b, clock, ss, draw, end, fixed):
+    """(the headline, the line under it, [(a lab it counts, by which result)]): the latest draw's finding; where it has no
+    result in numbers, Labs' own sentence over every lab, and whether any of that is the draw's."""
+    of = [] if draw is None else [(s, r) for s in ss if (r := _from(b, clock, s, draw, end, fixed))]
+    rows, under = [r for _, r in of], draw is not None and f"Latest draw {_on(b, clock, draw)}" or None
+    if said := _finding(b, clock, rows, draw, bool(fixed)):
+        return said, under, [(s, p) for s, r in of if (p := _counted_by(r))]
     worded = {id(x) for r in rows for x in r.s.texts}
     # (what Labs' sentence speaks of: the words that lead, those beside a flagged number, those nobody judged)
     if under and not any(x and id(x) in worded for r in phone_labs._rows(ss, clock, b.today) for x in (phone_labs._worded(r), r.unsure)):
         under += ", with results in words alone" if worded else ", with no results here"
     said = phone_labs.labs_said(ss, clock, b.today) or phone_labs.NO_LABS
-    return (said if ". " in said else said.removesuffix(".")), under   # (a title, but for one of several sentences)
+    return (said if ". " in said else said.removesuffix(".")), under, []   # (a title, but for one of several sentences)
 
 
 # ---------------------------------------------------------------- the labs outside their range
@@ -172,9 +278,11 @@ def _key_labs(ss, cfg):
     return out, set(out) | set(chosen)
 
 
-def _outside(b, clock, ss, cfg, draw, end):
+def _outside(b, clock, ss, cfg, draw, end, counted=(), edited=False):
     """ovKeyLabs' list: each test outside its range, or flagged by its report, at its latest result up to today: a key lab however
-    long ago, any other within two weeks of the latest draw. {"outside", "outside_said", "outside_notes"}."""
+    long ago, any other within two weeks of the latest draw. Then each lab the headline counts (counted: _headline's) that a later
+    result keeps out of that: where any draw was corrected by hand (edited), or it's in another unit (which the page leaves out).
+    {"outside", "outside_said", "outside_notes"}."""
     test_of = {s["name"]: units.test_of(s) for s in b.data.get("labs") or [] if isinstance(s, dict) and isinstance(s.get("name"), str)}
     ids, (keys, picks), recent = phone_labs._ids(ss), _key_labs(ss, cfg), None if draw is None else draw - 14 * DAY_MS
     test = lambda s: test_of.get(s.recorded, s.recorded)   # noqa: E731
@@ -189,7 +297,8 @@ def _outside(b, clock, ss, cfg, draw, end):
     rows = {name: phone_labs._rows([of[0]._replace(points=tuple(sorted((p for x in of for p in x.points), key=lambda p: p.t)),
                                                    texts=tuple(sorted((p for x in of for p in x.texts), key=lambda p: p.t)))], clock, b.today)[0]
             for name, of in tests.items()}
-    out, unsure, rated = [], [], False   # out: [{s, p, key, said, old}]; rated: whether any looked at had a range or a flag to go by
+    # out: [{s, test, p, key, said, old}], with passed where only the headline has it; rated: whether any looked at had a range or a flag to go by
+    out, unsure, rated = [], [], False
     for name, r in rows.items():
         x, p = phone_labs._worded(r), r.last[0] if r.last else None
         if p:
@@ -216,10 +325,18 @@ def _outside(b, clock, ss, cfg, draw, end):
             # (nor words known to be earlier than a number that leads)
             if q.flag and (q is r.words or not (p and phone_labs._after([p], [q], clock))):
                 out.append({"s": s, "test": name, "p": q, "key": key, "said": f"{phone_labs.FLAG_SAID[q.flag]} on {_on(b, clock, q.t)}", "old": False})
+    had = {id(o["s"]) for o in out}
+    out += [{"s": s, "test": test(s), "p": p, "key": s.recorded in picks or test(s) in picks, "old": False, "passed": True,
+             "said": f"{phone_labs.FLAG_SAID[p.flag]} on {_on(b, clock, p.t)}"}
+            for s, p in counted if id(s) not in had and (edited or len(tests.get(test(s), ())) > 1)]
     out.sort(key=lambda o: (not o["key"], -len(o["s"].points)))
+    # (those the headline alone names are kept, as Labs doesn't say them)
+    fit = sorted(sorted(range(len(out)), key=lambda i: ("passed" not in out[i], i))[:LISTED])
+    labs = lambda os: {id(o["s"]) for o in os}   # noqa: E731  (a lab with a number and words is one)
+    shown = [out[i] for i in fit]
     notes = [f"{NONE_IN_NUMBERS + '; ' if rated and not out else ''}{phone_labs._not_judged(_expected_first(unsure))}."] if unsure else []
-    if len(out) > LISTED:
-        notes.append(f"{len(out) - LISTED:,} more in Labs.")
+    if more := len(labs(out) - labs(shown)):
+        notes.append(f"{more:,} more in Labs.")
     if left := _left_out(b, clock, upto, test, rows, out):
         notes.append(left)
     odd = " or flagged on its report" if any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
@@ -228,8 +345,11 @@ def _outside(b, clock, ss, cfg, draw, end):
         s, p = o["s"], o["p"]
         return {"id": ids[id(s)] + ("-words" if isinstance(p, series.Text) else ""), "key": s.key, "name": phone_labs._cut(s.name, phone_labs.NAME),
                 "value": phone_labs._value(s, p, b.today), "said": o["said"] + (", not repeated since" if o["old"] else "")}
-    return {"outside": [row(o) for o in out[:LISTED]], "outside_notes": notes,
-            "outside_said": f"Outside its reference range{odd} at its latest result ({len(out):,})" if out else None}
+    # (whether each is so at its lab's latest: not where that has passed it over)
+    of = {id(s): now for s, now in zip(ss, upto)}
+    late = all(any(map(_reds, phone_labs._rows([of[id(o["s"])]], clock, b.today))) for o in out if "passed" in o)
+    return {"outside": [row(o) for o in shown], "outside_notes": notes,
+            "outside_said": f"Outside its reference range{odd}{' at its latest result' if late else ''} ({len(labs(out)):,})" if out else None}
 
 
 def _left_out(b, clock, upto, test, rows, out):
@@ -373,9 +493,10 @@ def overview(db, pid, uid):
         b, clock = phone_meds._Book(db, pid, uid), series.zone(db, uid)
         ss, cfg, end = series.ready(db, pid, b.today, uid), settings.merged(db, pid, uid), _day_end(clock, b.today)
         draw, coming = _last_draw(b, clock, end), _next(b, clock)
-        under = None
+        under, counted, touched = None, [], _touched(db, pid, b)
+        fixed = None if draw is None else _corrected(touched, b, clock, draw)
         if ss:
-            head, under = _headline(b, clock, ss, draw, end)
+            head, under, counted = _headline(b, clock, ss, draw, end, fixed)
         elif b.meds or coming:
             head = phone_labs.NO_LABS.removesuffix(".")
         elif held := _held(db, pid, b):
@@ -384,5 +505,6 @@ def overview(db, pid, uid):
             head = phone_labs.NO_LABS.removesuffix(".")
         else:
             head, under = EMPTY, EMPTY_UNDER
-        return {"day": b.iso, "notices": [], "headline": head, "under": under, **_outside(b, clock, ss, cfg, draw, end), "doses": _doses(b),
+        return {"day": b.iso, "notices": [], "headline": head, "under": under,
+                **_outside(b, clock, ss, cfg, draw, end, counted, bool(touched[2])), "doses": _doses(b),
                 "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}

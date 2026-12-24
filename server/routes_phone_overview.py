@@ -4,8 +4,10 @@ built-in person (phone.session), let through by route_policy.PHONE; it asks for 
   GET /api/profiles/{pid}/phone/overview   {"day": today, "notices": [{id, said}]: what the app has to tell, over the rest,
              "headline": the latest draw in a sentence, or what there is in place of one, "under": the day of that draw
              and, where the sentence isn't about it, that it has no results here; what will be here; or null,
-             "outside": [{id, key, name, value, said}]: the labs outside their range, 14 at most,
-             "outside_said": their heading or null, "outside_notes": [what the list leaves out or can't judge, a sentence each],
+             "outside": [{id, key, name, value, said}]: the labs outside their range, 14 rows at most, those the headline counts
+             among them though a later result has passed one over; one with a flagged number and flagged words has a row for each,
+             "outside_said": their heading, with how many labs that is, or null,
+             "outside_notes": [what the list leaves out or can't judge, a sentence each],
              "doses": {day, today, any_time, week_said, more, more_said, none_said}, "new": {said, under, import} or null,
              "next": {said, day} or null, "backup": {said, asks}}
 
