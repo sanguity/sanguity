@@ -20,7 +20,7 @@ the pure steps they are made of.
 import json, math, re
 from datetime import date, timedelta, datetime
 
-from . import clock, med_log, medications
+from . import clock, med_log, med_reminders, medications
 
 LEAD = 7            # days before the end that a count is running low: meds.refillLead's default (settings.py)
 LEAD_SETTING = "meds.refillLead"   # the profile's days before (refill 3); estimate() reads it
@@ -170,7 +170,7 @@ def use_on(lines, day, m, unit, gaps=None):
     unit (norm_unit's); None when any of that day's doses has no amount or another unit (Ruling 3). gaps:
     medications.gaps(m), when the caller has it already."""
     total = 0.0
-    for _, a in med_log.scheduled(lines, day, m.get("stop"), medications.gaps(m) if gaps is None else gaps, m.get("start"), m.get("ended")):
+    for _, a in med_log.scheduled(lines, day, m.get("stop"), medications.gaps(m) if gaps is None else gaps, m.get("start"), m.get("ended"), m.get("ended_by")):
         n = (a or {}).get("amount")
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf or norm_unit((a or {}).get("unit")) != unit:
             return None
@@ -387,7 +387,7 @@ def _waits(m, lines, since, today):
     listing on or after that day, an earlier one active still (medications' "ended"), and no line of its schedule was
     turned on or set since (med_reminders.turned_on)."""
     ended = m.get("ended")
-    return bool(ended and since <= ended <= today.isoformat() and not any(a >= ended for r in lines for a, _ in r.get("resumed") or ()))
+    return bool(ended and since <= ended <= today.isoformat() and not any(med_reminders.runs_on(r, m) for r in lines))
 
 
 # ---------------------------------------------------------------- a profile's

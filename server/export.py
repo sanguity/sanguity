@@ -651,7 +651,7 @@ def _resumed(v):
     if v is None:
         return {}
     day = lambda d: isinstance(d, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", d) and datetime.date.fromisoformat(d)   # noqa: E731
-    if not isinstance(v, list) or len(v) > med_reminders.RESUMED_MAX or not all(isinstance(x, list) and len(x) == 2 and day(x[0]) and (x[1] is None or day(x[1])) for x in v):
+    if not isinstance(v, list) or len(v) > med_reminders.RESUMED_MAX or not all(isinstance(x, list) and len(x) in (2, 3) and day(x[0]) and (x[1] is None or day(x[1])) and all(map(day, x[2:])) for x in v):
         raise ValueError("when it was turned on again can't be read")
     return {"resumed": v} if v else {}
 

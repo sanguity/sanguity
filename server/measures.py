@@ -658,7 +658,7 @@ def _scheduled(c, key, keep):
     of = med_log.phone_med(c.data.get("medications"))
     doses += [{**d, "phone": True} for d in med_log.phone_doses(c.watch, c.tz) if of(d["name"], d["t"][:10]) == key]
     return med_log.schedule_counts(lines, doses, days, now, med.get("stop"), medications.gaps(med),   # (#1161: not between its times taken)
-                                   med.get("start"), med.get("ended"))   # (#1412: nor before it started)
+                                   med.get("start"), med.get("ended"), med.get("ended_by"))   # (#1412: nor before it started)
 
 
 def medlog(c, keep, most):

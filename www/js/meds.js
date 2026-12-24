@@ -357,10 +357,13 @@ function mrDays(days) {
   return k === "mo,tu,we,th,fr,sa,su" ? "every day" : k === "mo,tu,we,th,fr" ? "on weekdays" : k === "sa,su" ? "at weekends"
     : "on " + mrAnd(MR_DAYS.filter(d => days.includes(d[0])).map(d => d[1]));
 }
+/* whether a line was turned on, or set, since the listing that ended it stopped; its end, ahead then, may have passed since
+   (server/med_reminders.runs_on) */
+const mrRunsOn = (r, m) => (r.resumed || []).some(([a, , end]) => a >= m.ended || !!end && a === m.ended_by?.[0]);
 /* its end and why: {day, why: "stopped" | "until"} or null (server/med_reminders.ends) */
 function mrEnds(r, m) {
   // (m.ended: the records stopped its latest listing then, an earlier one active still; a line ends with it until turned on)
-  const stop = [m.stop, m.ended && !(r.resumed || []).some(([a]) => a >= m.ended) ? m.ended : null].filter(Boolean).sort()[0];
+  const stop = [m.stop, m.ended && !mrRunsOn(r, m) ? m.ended : null].filter(Boolean).sort()[0];
   if (stop && (!r.until || stop < r.until)) return {day: stop, why: "stopped"};
   return r.until ? {day: r.until, why: "until"} : null;
 }

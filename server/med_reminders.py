@@ -213,7 +213,7 @@ def logged_today(db, pid, was, today, meds, sent):
     med, zone, iso = was.get("med"), _zone(was.get("tz")), today.isoformat()
     m, days = meds.get(med) or {}, [today + timedelta(days=n) for n in (-1, 0, 1)]
     lines = [x for x in listing(db, pid) if x["med"] == med]
-    sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"))]
+    sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
     of, doses = med_log.phone_med(meds.values()), []
     for d in med_log.listing(db, pid):
         if d["med"] == med:
@@ -346,23 +346,30 @@ def ends(r, med):
     its latest listing, an earlier one active still, which ends a line until someone turns it on)."""
     med = med or {}
     ended = med.get("ended")
-    stop = min((d for d in (med.get("stop"), None if ended and _turned_on(r, ended) else ended) if d), default=None)
+    stop = min((d for d in (med.get("stop"), None if ended and runs_on(r, med) else ended) if d), default=None)
     until = r.get("until")
     if stop and (not until or stop < until):
         return stop, "stopped"
     return (until, "until") if until else (None, None)
 
 
-def _turned_on(r, ended):
-    return any(a >= ended for a, _ in r.get("resumed") or ())
+def runs_on(r, med):
+    """Whether a line was turned on, or set, since the listing of its medication that ended it stopped (med's "ended"):
+    by a "resumed" of that day or later; or of the day of the record that says so, kept with the end it gave, which was
+    still to come (med's "ended_by"): "ended" is that end once it has passed, and the line stays on."""
+    ended, by = med.get("ended"), med.get("ended_by")
+    return any(x[0] >= ended or (len(x) > 2 and by and x[0] == by[0]) for x in r.get("resumed") or ())
 
 
 def turned_on(r, med, day):
     """Line r (its body) as someone sets it or turns it on: one that ended with a listing of its medication (med's
     "ended") runs again, from day ("resumed": [[the day it ended, the day it was turned on]], or None for a new line,
-    day None). r itself when there's nothing to turn on."""
-    ended = (med or {}).get("ended")
-    return r if not ended or _turned_on(r, ended) else {**r, "resumed": [*(r.get("resumed") or []), [ended, day]][-RESUMED_MAX:]}
+    day None; with a third day, the end that listing's record gives, where that's still to come: runs_on). r itself when
+    there's nothing to turn on."""
+    ended, by = (med or {}).get("ended"), (med or {}).get("ended_by")
+    if not ended or runs_on(r, med):
+        return r
+    return {**r, "resumed": [*(r.get("resumed") or []), [ended, day, *([by[1]] if by and ended < by[1] else [])]][-RESUMED_MAX:]}
 
 
 def on_today(m, lines, started, iso):
@@ -380,7 +387,7 @@ def on_today(m, lines, started, iso):
 
 def off(r, iso):
     """Whether a day is between the one a line ended and the one it was turned on again: it gives nothing."""
-    return any(b and a < iso < b for a, b in r.get("resumed") or ())
+    return any(x[1] and x[0] < iso < x[1] for x in r.get("resumed") or ())
 
 
 def stopped_at(med):
@@ -553,7 +560,7 @@ def feed_events(db, pid, full, today):
         begin = _real(begins(r, m))   # (#1412) not before its medication starts
         if begin is None or begin > calendar.LAST_DAY:   # restored from late 9999: never in the calendar
             continue
-        again = max((b for _, b in r.get("resumed") or () if b), default=None)   # turned on again: from that day
+        again = max((x[1] for x in r.get("resumed") or () if x[1]), default=None)   # turned on again: from that day
         begin = max(begin, date.fromisoformat(again)) if again else begin
         last, _ = ends(r, m)
         last_day = date.fromisoformat(last) if last else None

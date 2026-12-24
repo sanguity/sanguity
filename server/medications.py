@@ -444,8 +444,8 @@ def _known(m, s, was=None):
             if id(x) not in ones:
                 x["twin"] = True
     m["stop"] = _stop(spans)
-    m.pop("ended", None)
-    m.pop("later", None)
+    for k in ("ended", "ended_by", "later"):
+        m.pop(k, None)
     m.update(_ended(spans))
 
 
@@ -476,7 +476,9 @@ def _stop(spans):
 def _ended(spans):
     """{"ended": the day, "later": true where that one is another strength (LATER)} where the latest listing stopped while the medication is current by an earlier one ("still"), so
     that it has no stop then, or a later one; else {}. A schedule set before it ended that day, and stays so until someone
-    turns it on (med_reminders.ends): the records don't say which of the two it was for."""
+    turns it on (med_reminders.ends): the records don't say which of the two it was for. With "ended_by", [the day of the
+    record that says so, its end], where that one had stopped already with an end after that day: "ended" is the first
+    until the end has passed, then the end, and a schedule turned on stays on through that."""
     known = lead(spans) if spans else None
     after = [s for s in itertools.dropwhile(lambda s: s is not known, spans) if s is not known and not unlisted(s)]
     if not after or not after[-1]["stopped"]:
@@ -485,7 +487,8 @@ def _ended(spans):
     if stop is not None and stop <= day:
         return {}
     said = [_strengths(s.get("said") or s["title"]) for s in (known, after[-1])]
-    return {"ended": day, **({"later": True} if apart(*said) else {})}
+    by = [listed_on(after[-1]), after[-1]["to"]]
+    return {"ended": day, **({"ended_by": by} if not till(after[-1]) and by[0] < by[1] else {}), **({"later": True} if apart(*said) else {})}
 
 
 def _end(s, day, reason="", given=True):
