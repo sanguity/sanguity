@@ -599,8 +599,7 @@ class File(unittest.TestCase):
         costs = {e["id"]: e for e in terms if e["group"] == "costs"}
         want_costs = {
             "billed": (["claim", "costs-claims"], "Billed"),
-            "plan-paid": (["claim"], "Paid by insurance"),   # (owner OK pending)
-            "insurance-paid": (["costs-claims"], "Paid by insurance"),   # (owner OK pending)
+            "plan-paid": (["claim", "costs-claims"], "Paid by insurance"),   # (owner OK pending): the one entry, "insurance-paid" gone
             "your-share": (["claim", "costs-claims", "costs-plan"], "Your share"),
             "network": (["claim"], "Network"),
             "denied": (["claim", "costs-claims"], "Denied"),
@@ -633,7 +632,9 @@ class File(unittest.TestCase):
         self.assertIn("covered, in-network services", costs["oop-max"]["text"])
         self.assertIn("It is not a bill.", costs["eob"]["text"])
         self.assertIn("provider or pharmacy", costs["plan-paid"]["text"])
-        self.assertIn("providers or pharmacies", costs["insurance-paid"]["text"])
+        self.assertIn("all the claims shown", costs["plan-paid"]["text"])   # (owner OK pending)
+        named = [(e["group"], e["term"]) for e in terms]
+        self.assertEqual([n for n in set(named) if named.count(n) > 1], [], "a word is listed once in its group")
         self.assertIn("start or renewal date", costs["plan-year"]["text"])
 
         # (slice 10 review) the meter adds every claim's share (costplan.years), so it isn't the plan's own total
