@@ -1229,6 +1229,7 @@ EXEMPT = {"MainThread": "serves requests: guard holds their writes", "https": "t
           "sharing": "the sharing port's (#1339): its two routes go on through the freeze, as the listener's mark wins "
                      "(guard's exempt); a rollback keeps their activity entries",
           "sanguity-handing-on": "streams a download to its request; writes nothing",
+          "sanguity-reader": "the phone app's, where nothing is updated: reads one file into a pipe, never the database",
           "settings-watch": "writes server-settings.json, never the database",
           "sanguity-demo-reset": "demo mode only, where nothing is updated",
           "sanguity-updater": "the freeze's own: makes the backup and finishes the run"}
