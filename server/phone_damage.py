@@ -36,9 +36,12 @@ NOT_SCANNED_SAID = "Some of {}'s records can't be read, so these pages weren't s
 NOT_SCANNED_SOME = "Some of the records on this phone can't be read, so these pages weren't saved. Save what can be read, or bring back a backup."
 NOT_CHANGED_SAID = "Some of {}'s records can't be read, so nothing was changed. Save what can be read, or bring back a backup."
 NOT_CHANGED_SOME = "Some of the records on this phone can't be read, so nothing was changed. Save what can be read, or bring back a backup."
+NOT_SURE_ADDED_SAID = "Some of {}'s records can't be read, so this medication may not be saved. Save what can be read, or bring back a backup."
+NOT_SURE_ADDED_SOME = "Some of the records on this phone can't be read, so this medication may not be saved. Save what can be read, or bring back a backup."
 OWN_WORDS = {("DELETE", "/api/profiles/{pid}"): (NOT_REMOVED_SAID, NOT_REMOVED_SOME),   # a route's own: with a name, and without
              ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): (NOT_UNDONE_SAID, NOT_UNDONE_SOME),
              ("POST", "/api/profiles/{pid}/phone/scan"): (NOT_SCANNED_SAID, NOT_SCANNED_SOME),
+             ("POST", "/api/profiles/{pid}/medications/own"): (NOT_SURE_ADDED_SAID, NOT_SURE_ADDED_SOME),
              ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): (NOT_CHANGED_SAID, NOT_CHANGED_SOME),
              ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): (NOT_CHANGED_SAID, NOT_CHANGED_SOME)}
 DAMAGED_SAID = "Some of the records on this phone are damaged. Save what can still be read."

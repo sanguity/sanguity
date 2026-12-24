@@ -29,7 +29,7 @@ SHOWN = (("stay", "Hospital stays", ("stay",)), ("visit", "Visits", ("visit",)),
          ("med", "Medications", ("med", "rx")))
 LATER = frozenset(("claim", "exercise", "ecg", "rhythm", "journal", "mood", "cycle"))
 KIND_OF = {k: kind for kind, _, ks in SHOWN for k in ks}
-LABEL = {"lab": "Lab results", "imaging": "Imaging", "procedure": "Procedure", "study": "Report / study", "message": "Message",
+LABEL = {"lab": "Lab results", "imaging": "Imaging", "procedure": "Procedure", "study": "Report / study", "message": "Messages",
          "appt_msg": "Appointment message", "auto_msg": "Automated message", "letter": "Letter", "document": "Document",
          "stay": "Hospital stay", "visit": "Visit", "contact": "Chart activity", "med": "Medication", "rx": "Pharmacy fill",
          "immunization": "Immunization"}   # util-app.js KIND_LABEL, but for the kinds in WAS
@@ -216,15 +216,14 @@ class _Ready:
                 "abn": e["abn"] if isinstance(e.get("abn"), int) and not isinstance(e.get("abn"), bool) else 0}
 
     def flagged(self, r, tests=None):
-        """{"flag", "flag_said"}: how many of a draw's results are outside their range, "2 outside range", and how many are only flagged by
-        their report, "1 flagged" (of the tests a search names, where it names any); both null with neither."""
+        """{"flag", "flag_said"}: how many of a draw's results are outside their range, "2 outside range", or "2 outside range or flagged"
+        where one is only flagged by its report (of the tests a search names, where it names any); both null with none."""
         flags, n = [], r["abn"]
         if r["k"] == "lab" and (tests or r["drawn"]):
             flags = [f for i, f in r["flags"] if not tests or i in tests]
             n = len(flags)
-        odd = sum(map(ranges.says_neither, flags))
-        said = " · ".join(x for x in (f"{n - odd} outside range" if n > odd else "", f"{odd} flagged" if odd else "") if x)
-        return {"flag": "flagged" if said else None, "flag_said": said or None}
+        said = f"{n} outside range{' or flagged' if any(map(ranges.says_neither, flags)) else ''}" if n else None
+        return {"flag": said and "flagged", "flag_said": said}
 
     def under(self, r):
         """The line under a row's title: who, where or what; its kind where the record says nothing."""

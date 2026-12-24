@@ -10,7 +10,7 @@ who may; how big an answer is. Fictional data only.
 
   python3 tests/test_phone_schedule.py
 """
-import json, os, random, time, unittest
+import json, os, random, re, time, unittest
 from datetime import date, timedelta
 from unittest import mock
 
@@ -192,7 +192,7 @@ class Page(Case):
             got = of(pid, key)
             self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(made.own_clock(said), can) for said, _, can in p["lines"]]), key)
             for x, (_, state, _) in zip(got["lines"], p["lines"]):
-                self.assertTrue(state.startswith(x["state_said"].split(" or ")[0]), (state, x["state_said"]))
+                self.assertTrue(state.startswith(re.split(" or |, and| until", x["state_said"])[0]), (state, x["state_said"]))
                 seen.add(x["state"])
             for x in got["lines"]:
                 runs.append(self.run_(r=next(r for r in stored(pid) if r["id"] == x["id"])))

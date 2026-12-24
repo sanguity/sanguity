@@ -1128,6 +1128,8 @@ def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=Non
         value["k"] = k
     elif action == "rename":
         title = (title or "").strip()
+        if config.PHONE and not 1 <= len(title) <= TITLE_MAX:
+            raise EditError(f"That title is too long. {TITLE_MAX} characters at most." if title else "Type a title.")
         if not title or len(title) > TITLE_MAX:
             raise EditError(f"Give a title of 1 to {TITLE_MAX} characters.")
         value["title"] = title

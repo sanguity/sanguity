@@ -48,7 +48,7 @@ Refused too, whatever its origin, while a document of the import is still named 
 (in_use, #1861): a bill on Costs whose file it is, a payment of another import whose receipt it is, or a record of
 another import linking it. Asked before anything is read for the undo, and again under the write lock.
 """
-import collections, json, logging, os, sqlite3
+import collections, json, logging, os, re, sqlite3
 
 from . import activity, brought, config, costplan, crypto, db as dbm, documents, edits, importers as registry, labmap, phone, phone_damage, phone_undo, records, uploads, watch_store
 from .importers import _payments
@@ -83,6 +83,12 @@ BY_FORMAT = {"documents": "Added on Documents"}
 
 
 def label(fmt, origin=None):
+    if config.PHONE:   # its own names, those the review of an import gave it
+        from . import phone_review
+        if fmt in BY_FORMAT:
+            return "Scanned page"
+        if origin not in BY_ORIGIN and fmt in phone_review.TITLES:
+            return phone_review.TITLES[fmt]
     if fmt in BY_FORMAT:
         return BY_FORMAT[fmt]
     if origin in BY_ORIGIN:
@@ -191,6 +197,18 @@ def _entry(db, pid, imp):
             "note": phone_undo.left(db, pid, iid) if config.PHONE and origin == "upload" else NOTES.get(origin)}
 
 
+def _file(db, pid, e):
+    """(phone mode) The name of the file picked for an import (its entry), "MyChart.zip" or "MyChart.zip and 2 more", as its
+    job keeps it (phone_add.title), without a folder; None for what was typed or scanned, and where it can't be read."""
+    r = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=?", (e["job"], pid)).fetchone() if isinstance(e.get("job"), int) else None
+    name = (_kept(lambda: _read(r["summary"], records._dec), {}, dict) if r and r["summary"] else {}).get("title")
+    if not isinstance(name, str):
+        return None
+    name = re.split(r"[/\\]", name)[-1]
+    name = _payments.clean(_payments.masked_filename(name) if str(e.get("format")).startswith("payments-") else name, 201)
+    return (name if len(name) <= 200 else name[:199].rstrip() + "…") or None
+
+
 def _source(db, cid):
     """The connected source (#91) an import came from, by name, or None."""
     r = db.execute("SELECT source FROM connections WHERE id=?", (cid,)).fetchone() if cid else None
@@ -200,7 +218,7 @@ def _source(db, cid):
 def entries(db, pid):
     """The profile's imports, newest first: those it has, then (in the same order of time) those undone. "also": how many
     of a live one's allergies, results, problems and other records the file of an import saved since had too
-    (preview.held_by): undone, they go from both, which Undo's question says. "requests": how
+    (preview.held_by): undone, they go from both, which Undo's question says. "file" (phone mode): _file's. "requests": how
     many records requests linked to a live one are marked received (they stay so when it's undone, which the question says too)."""
     live = [_entry(db, pid, r) for r in db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE profile_id=?", (pid,))]
     also = {}
@@ -222,6 +240,9 @@ def entries(db, pid):
         e = _kept(lambda: json.loads(crypto.dec(r["entry"])), None, dict) or _unkept(r)
         e["files"] = _shown(e.get("format"), e.get("files") or [])   # (one undone before its name was masked)
         gone.append({**e, "state": "undone", "can_undo": False, "undone_at": r["at"], "undone_by": r["by_name"]})
+    if config.PHONE:
+        for e in live + gone:
+            e["file"] = _file(db, pid, e)
     return sorted(live + gone, key=lambda e: (e["at"], e["id"], e["state"] == "active"), reverse=True)
 
 
@@ -543,4 +564,5 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
     if sources:
         from . import profiles as prof
         prof.remove(sources)
-    return {**entry, "state": "undone", "can_undo": False, "undone_at": dbm.now(), "undone_by": who["username"]}
+    return {**entry, "state": "undone", "can_undo": False, "undone_at": dbm.now(), "undone_by": who["username"],
+            **({"file": _file(db, pid, entry)} if config.PHONE else {})}

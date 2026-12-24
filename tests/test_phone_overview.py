@@ -944,7 +944,7 @@ class Headline(Same):
         kinds = ["visit"] * 2 + ["claim", "journal", "exercise", "contact", "labitem", "lab"]
         bring(pid, {"events": [{"id": n, "t": "2026-01-10", "k": k, "title": k} for n, k in enumerate(kinds, 1)], "details": {}, "labs": []})
         got = ask(pid)
-        self.assertEqual(got["headline"], "The records here hold 2 visits, 2 reports, 1 claim, 1 other record and 1 set of lab results", "a kind no file brings is a report")
+        self.assertEqual(got["headline"], "2 visits, 2 reports, 1 claim, 1 other record and 1 set of lab results so far", "a kind no file brings is a report")
         self.assertEqual(got["new"]["under"], "2 visits, 2 reports, 1 other record", "of the kinds with a screen")
         bring(pid, {"events": [], "details": {}, "labs": [], "upcoming": [{"t": "2026-12-01T09:00:00", "title": "Checkup"}]})
         self.assertEqual(ask(pid)["headline"], "No lab results yet")
@@ -959,7 +959,7 @@ class Headline(Same):
             made.DB.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('made-up', ?, ?, 'pdf')", (pids["a file"], crypto.enc(os.path.join(made.TMP, "none.pdf"))))
             medications.add_own(made.DB, pids["a medication"], phone.session(made.DB), medications.check({"name": "Vitamin D", "start": "2026-01-10"}, True))
         self.assertEqual({what: (got["empty"], got["headline"]) for what, got in ((what, ask(pid)) for what, pid in pids.items())}, {
-            "new": (True, "There are no records here yet"), "a visit": (False, "The records here hold 1 visit"), "a file": (False, "The records here hold 1 attached file"),
+            "new": (True, "There are no records here yet"), "a visit": (False, "1 visit so far"), "a file": (False, "1 attached file so far"),
             "a medication": (False, "No lab results yet"), "an import of nothing": (False, "No lab results yet")})
 
     def test_two_profiles(self):
@@ -1249,10 +1249,10 @@ class Beside(Same):
         first = bring(pid, data, "ccda")
         bring(pid, [one("Typed", t)], by=made.UID)   # what they typed in isn't news
         got = ask(pid)["new"]
-        self.assertEqual(got, {"said": "New: C-CDA health summary (XML)", "under": "2 lab results, 1 visit", "import": first})
+        self.assertEqual(got, {"said": "New: Health summary", "under": "2 lab results, 1 visit", "import": first})
         self.assertEqual(ask(pid)["new"], got, "looking marks nothing")
         more = [bring(pid, [one(f"Lab {i}", t)], "ccda") for i in range(4)]
-        self.assertEqual((ask(pid)["new"]["said"], ask(pid)["new"]["import"]), ("New: C-CDA health summary (XML), C-CDA health summary (XML), C-CDA health summary (XML), and 2 more", more[-1]))
+        self.assertEqual((ask(pid)["new"]["said"], ask(pid)["new"]["import"]), ("New: Health summary, Health summary, Health summary, and 2 more", more[-1]))
         r = inside("PUT", f"/api/profiles/{pid}/news/seen", {"import": more[-1]})
         self.assertEqual(r.status_code, 200)
         self.assertIsNone(ask(pid)["new"])

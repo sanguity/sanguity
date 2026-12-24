@@ -265,15 +265,14 @@ def in_order(page):
             for r in (sorted(run, key=lambda r: r["id"]) if len({r["t"] for r in run}) > 1 else run)]
 
 
-CALLED = {"Lab draw": "Lab results", "Conversation": "Message"}   # what the page calls a kind: how the phone does
+CALLED = {"Lab draw": "Lab results", "Conversation": "Messages"}   # what the page calls a kind: how the phone does
 
 
 def as_there(r):
-    """A row's flag_said in the page's words, which count what's outside and what's only flagged as one."""
+    """A row's flag_said in the page's words."""
     if r["flag"] is None:
         return r["flag_said"]
-    outside, odd = re.fullmatch(r"(?:(\d+) outside range)?(?: · )?(?:(\d+) flagged)?", r["flag_said"]).groups()
-    return f"{int(outside or 0) + int(odd or 0)} out of range{' or flagged' if odd else ''}"
+    return r["flag_said"].replace("outside range", "out of range")
 
 
 class Agrees(unittest.TestCase):
@@ -346,12 +345,12 @@ class Agrees(unittest.TestCase):
         self.agrees({"made up": pid})
         seen_as()
         under, flags = ({r["title"]: x(r) for r in every(pid)} for x in (lambda r: r["under"], lambda r: (r["flag"], r["flag_said"])))
-        self.assertEqual((under["4 lab results"], flags["4 lab results"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", ("flagged", "1 outside range · 1 flagged")))
+        self.assertEqual((under["4 lab results"], flags["4 lab results"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", ("flagged", "2 outside range or flagged")))
         self.assertEqual((under["2 lab results"], flags["2 lab results"]), ("Outside panel", ("flagged", "2 outside range")), "her own range judges the magnesium")
         found, = (r for r in every(pid, q="hemoglobin") if r["title"] == "4 lab results")
         self.assertEqual((found["under"], found["flag"], found["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "1 outside range"))
         page = pt.record(DB, pid, UID, found["id"])
-        self.assertEqual((page["under"], page["flag"], page["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "1 outside range · 1 flagged"))
+        self.assertEqual((page["under"], page["flag"], page["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "2 outside range or flagged"))
         self.assertEqual({r["id"] for r in every(pid, q="lab draw")}, {r["id"] for r in every(pid) if r["kind"] == "lab"}, "found by what the page calls it too")
         self.assertEqual(flags["Visit"], (None, None))
         self.assertEqual(under["Influenza vaccine"], "Immunization", "its kind where nothing else is said")

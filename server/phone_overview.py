@@ -393,7 +393,7 @@ def _doses(b, lost):
     day = {**phone_meds._today(b), "more": 0, "more_said": None, "none_said": None, "damaged": said and {**said, "lines": said["lines"][:LINES]}}
     if day["week_said"] is None and b.meds and not lost:
         ahead = sorted((m for m in b.meds if phone_meds._current(b, m)), key=lambda m: phone_meds._since(b, m))
-        first = ahead and f"{phone_labs._cut(ahead[0]['name'], NAME)} {'starts' if len(ahead) == 1 else 'on'} {b.dates.date(phone_meds._since(b, ahead[0]))}."
+        first = ahead and f"{phone_labs._cut(ahead[0]['called'], NAME)} {'starts' if len(ahead) == 1 else 'on'} {b.dates.date(phone_meds._since(b, ahead[0]))}."
         day["none_said"] = "None listed as current." if not ahead else \
             f"None started yet: {first}" if len(ahead) == 1 else f"None started yet: {len(ahead):,} start after today, the first {first}"
     if len(records._dumps(day)) <= ROOM:
@@ -495,7 +495,7 @@ def _held(db, pid, b):
     for i in b.data.get("imports") or {}:
         watch.update(import_counts(pid, int(i)))
     files = db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0]
-    more = [(draws, "set of lab results", "sets of lab results"), (own("problems"), "problem or allergy", "problems and allergies"),
+    more = [(draws, "set of lab results", "sets of lab results"), *((n, *phone_more.WORDS[k]) for k, n in phone_more.problem_counts(b.data).items()),
             (own("familyHistory"), "relative in the family history", "relatives in the family history"), (entries, "journal entry", "journal entries")]
     return _and([*_counted(kinds, documents=files, **watch), *(_n(*x) for x in more if x[0])])
 
@@ -517,7 +517,7 @@ def overview(db, pid, uid):
         elif b.meds or coming:
             head = phone_labs.NO_LABS
         elif held := _held(db, pid, b):
-            head = f"The records here hold {held}"
+            head = f"{held} so far"
         elif b.data.get("imports") or lost:
             head = phone_labs.NO_LABS
         else:

@@ -639,7 +639,7 @@ class Backup(Case):
 
 class Broken(Case):
     """What can't be read costs only itself, and is said."""
-    NOTICE = "Not every reminder for Maya could be worked out. Open Medications to check the schedule."
+    NOTICE = "Some of Maya's reminders won't come. Look at the schedule of each of Maya's medications."
 
     def body(self, rid, **changed):
         with database() as db, dbm.transaction(db):

@@ -295,6 +295,30 @@ def ten_years():
     return pid
 
 
+STRONG = {"Magnesium": "Magnesium 200 mg"}   # the entries typed in with a strength of its own: the page has it in the line under the name
+
+
+def as_phone(page):
+    """The page's answer in the phone's words, where those differ on purpose."""
+    named = lambda r: {**r, "name": STRONG.get(r["name"], r["name"])}   # noqa: E731
+    what = lambda r: {**named(r), "what": r["what"] and re.sub(r"^[^,]+", lambda m: STRONG.get(m[0], m[0]), r["what"])}   # noqa: E731
+
+    def now_(m):
+        paused = m["sched"] and all(" (paused)" in x for x in m["sched"].removesuffix(" · no reminders").split("; "))
+        sched = m["sched"] and (m["sched"].removesuffix(" · no reminders") if paused else m["sched"]).replace(" (paused)", "")
+        return {**named(m), "sched": sched, "listed": m["listed"].removeprefix(STRONG.get(m["name"], "\0") + " · ")}
+
+    def supply_(t):
+        t = re.sub(r"^Counted to (.*), (?:about )?(\d+ days?|today)( from today| ago)?\.$", lambda m: f"By this count, enough until about {m[1]}, {m[2]}{(m[3] or '').replace('from today', 'from now')}.", t)
+        return t.replace("Not counted: no fill in the records.", phone_meds.NO_FILL)
+
+    def page_(p):
+        only = p["kind"] == "Your own entry" and not p["again"] and re.fullmatch(r"From [^;]* with no end date\.", p["found"])
+        return {**p, "found": None if only else p["found"], "supply": p["supply"] and [supply_(t) for t in p["supply"]]}
+    return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
+            "ended": [named(m) for m in page["ended"]], "pages": {k: page_(p) for k, p in page["pages"].items()}}
+
+
 class Same(unittest.TestCase):
     """What the phone is told, and what the page shows of the same records at the same moment."""
     maxDiff = 6000
@@ -322,6 +346,7 @@ class Same(unittest.TestCase):
         return mine
 
     def same(self, got, pages, page):
+        page = as_phone(page)
         label = {"taken": "Taken", "late": "Taken late", "skipped": "Skipped"}
         self.assertEqual([(r["at"], r["name"], r["at_said"], r["amount_said"], [r["said"]] if r["said"] else [], None if r["state"] else r["what"]) for r in got["today"]],
                          [(r["at"], r["name"], r["slot"], r["amount"], r["logged"], r["what"]) for r in page["today"]])
@@ -346,7 +371,8 @@ class Same(unittest.TestCase):
             self.assertEqual(facts, [x for x in p["facts"] if x[0] != "Added by"], key)
             self.assertEqual([[x["label"], x["said"], x["listed"]] for x in m["change"] or []], p["change"], key)
             phones = lambda t: re.sub(r"^(Remind me o\w+):.*", r"\1", t).replace("not on Today, in the counts or the calendar feed until", "not on Today or in the counts until").replace("on Today or in the calendar feed while", "on Today while")   # noqa: E731
-            self.assertEqual([[x["said"], x["state_said"]] for x in m["schedule"]], [[own_clock(a), phones(b)] for a, b in p["lines"]], key)
+            paused = {x["said"]: x["state_said"] for x in m["schedule"] if x["state"] == "paused"}   # (test_paused has the words)
+            self.assertEqual([[x["said"], "Paused: not on Today or in the counts until resumed" if x["said"] in paused and x["state"] == "paused" else x["state_said"]] for x in m["schedule"]], [[own_clock(a), phones(b)] for a, b in p["lines"]], key)
             sup = m["supply"] or {"lines": None, "counts": [], "low_said": None}
             self.assertEqual((sup["lines"], sup["counts"], bool(sup["low_said"])), (p["supply"], p["counts"], p["low"]), key)
             self.assertEqual(m["log"]["week_said"], p["week"], key)
@@ -364,9 +390,9 @@ class Page(Same):
         self.assertEqual([r["state"] for r in got["today"] if r["name"].startswith("Twicetab")], ["taken", None, "taken", None])
         self.assertIn("Taken · 10:10\u00a0AM · 2.5 count · from Apple Health", [r["said"] for r in got["today"]])
         rest = {r["name"]: (r["at_said"], r["do_said"]) for r in got["any_time"]}
-        self.assertEqual({k: rest[k] for k in ("Needalin 100 mcg inhaler", "Bothamine 5 mg tablet", "Nightolol 5 mg", "Anytimol", "Pausatine 5 mg", "Magnesium")},
+        self.assertEqual({k: rest[k] for k in ("Needalin 100 mcg inhaler", "Bothamine 5 mg tablet", "Nightolol 5 mg", "Anytimol", "Pausatine 5 mg", "Magnesium 200 mg")},
                          {"Needalin 100 mcg inhaler": ("As needed", "Log a dose"), "Bothamine 5 mg tablet": ("As needed", "Log a dose"), "Nightolol 5 mg": ("Also", "Mark taken"),
-                          "Anytimol": ("Any time", "Log a dose"), "Pausatine 5 mg": ("Paused", None), "Magnesium": ("Any time", "Mark taken")})
+                          "Anytimol": ("Any time", "Log a dose"), "Pausatine 5 mg": ("Paused", None), "Magnesium 200 mg": ("Any time", "Mark taken")})
         self.assertIn("for yesterday's 11:30\u00a0PM", json.dumps(got["any_time"], ensure_ascii=False))
         now_ = {m["name"]: m for m in got["now"]}
         self.assertEqual(now_["Fictionamide 10 mg tablet"]["under"], "Take 2 tablets twice daily · Since Mar 4, 2024", "back through a dose change")
@@ -493,6 +519,50 @@ class Page(Same):
         pages = {m["name"].split()[0]: m for m in mine[0][2].values()}
         label = lambda rows: [x["label"] for x in rows or []]   # noqa: E731
         self.assertEqual({n: ("Status" in label(m["change"]) + label(m["facts"]), m["current"]) for n, m in pages.items()}, {"Againol": (False, True), "Stayol": (True, False), "Ownol": (False, True)})
+
+    def test_paused(self):
+        """What the list and the page say of a paused schedule: reminders only where it has them."""
+        settle()
+        said = "Paused: not on Today, and no reminders, until you resume it."
+        quiet, need = "Paused: not on Today until you resume it. Remind me is off.", "Paused: not on Today until you resume it."
+        on, off, asked = ({"times": ["08:00"]}, {"times": ["08:00"], "on": False}, {"dose": None})
+        for lines, wanted, each, sched in (
+                ([on], None, [], None), ([{**on, "paused": True}], said, [said], "1 at 8:00\u00a0AM every day"), ([{**off, "paused": True}], quiet, [quiet], None), ([{**asked, "paused": True}], need, [need], "As needed"),
+                ([{**on, "paused": True}, on], "One of its schedules is paused: not on Today, and no reminders, until you resume it.", [said], None),
+                ([{**off, "paused": True}, on], "One of its schedules is paused: not on Today until you resume it.", [quiet], None),
+                ([{**off, "paused": True}, on, {**asked, "paused": True}], "2 of its schedules are paused: not on Today until you resume them.", [quiet, need], None),
+                ([{**on, "paused": True}, {**off, "paused": True}], "2 of its schedules are paused: not on Today, and no reminders, until you resume them.", [said, quiet], None)):
+            with self.subTest(wanted):
+                pid = profile()
+                bring(pid, listed(med("Pausol 5 mg", "2026-01-01")))
+                for i, x in enumerate(lines):
+                    line(pid, "pausol", **{**x, "start": f"2026-12-0{i + 1}"})
+                m, = meds_of(pid)["now"]
+                self.assertEqual(m["paused_said"], wanted)
+                self.assertNotIn("(paused)", m["schedule_said"])
+                self.assertEqual("no reminders" in m["schedule_said"], not any(x.get("on", True) and x.get("times") and not x.get("paused") for x in lines) and not all(x.get("paused") for x in lines))
+                self.assertEqual([x["state_said"] for x in page_of(pid, m["key"])["schedule"] if x["state"] == "paused"], each)
+
+    def test_an_entrys_name_and_each_day_once(self):
+        settle()
+        pid = profile()
+        with now(NOON):
+            with database() as db:
+                s = phone.session(db)
+                for name, strength, more in (("Fictionamide", "10 mg", {}), ("Fictionamide", "20 mg", {}), ("Hasalready 10mg", "10 mg", {}), ("Higherol 110 mg", "10 mg", {}), ("Plainol", "", {}), ("Endol", "5 mg", {"stop": "2026-12-20"})):
+                    medications.add_own(db, pid, s, medications.check({"name": name, "strength": strength, "dose": "One", "start": "2026-11-02", **more}, True))
+            got = meds_of(pid)
+            names = ["Endol 5 mg", "Fictionamide 10 mg", "Fictionamide 20 mg", "Hasalready 10mg", "Higherol 110 mg 10 mg", "Plainol"]
+            self.assertEqual((sorted(m["name"] for m in got["now"]), sorted(r["name"] for r in got["any_time"])), (names, names))
+            self.assertEqual({m["under"] for m in got["now"]}, {"One · Since Nov 2, 2026"}, "the strength isn't said again")
+            pages = {m["name"]: page_of(pid, m["key"]) for m in got["now"]}
+            self.assertEqual({n: (p["name"], p["since_said"], p["found"], p["dose_said"]) for n, p in pages.items()},
+                             {n: (n, *(("Since Nov 2, 2026", None) if n[0] != "E" else (None, "From Nov 2, 2026; stops Dec 20, 2026.")), "One") for n in names})
+            self.assertIn(["Strength", "10 mg"], [list(x.values()) for x in pages["Fictionamide 10 mg"]["facts"]])
+            bring(pid, listed(med("Listedol 5 mg", "2026-01-01", "One"), med("Laterol 5 mg", "2027-01-03", "One")))
+            by = {m["name"]: page_of(pid, m["key"]) for m in meds_of(pid)["now"]}
+            self.assertEqual([by[n]["since_said"] for n in ("Listedol 5 mg", "Laterol 5 mg")], [None, "Starts Jan 3, 2027"])
+            self.assertTrue(by["Listedol 5 mg"]["found"].startswith("Listed since Jan 1, 2026 "))
 
     def test_every_sample(self):
         pids, held = {}, 0
@@ -718,7 +788,7 @@ class Doses(unittest.TestCase):
         first = dose(pid, "fictionamide", "2026-12-11T10:30")
         r = tap(pid, row["id"], seen=row["seen"])
         got = r.json()
-        self.assertEqual((r.status_code, got["detail"]), (409, "Not logged. A dose of this is logged (10:30 AM, taken), which this page didn't show. If you gave another, log it again."))
+        self.assertEqual((r.status_code, got["detail"]), (409, "Not logged. A dose of this is logged (10:30 AM, taken), which this page didn't show. If another was taken, log it again."))
         self.assertEqual(got["doses"], [{"id": first, "state": "taken", "logged_at": "2026-12-11T10:30", "said": "Taken · 10:30\u00a0AM"}])
         self.assertEqual((got["any_time"][0]["seen"], got["any_time"][0]["do_said"]), ([first], "Log another dose"))
         self.assertEqual(tap(pid, row["id"], seen=got["any_time"][0]["seen"]).status_code, 201, "shown now, and tapped again")
