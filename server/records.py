@@ -162,6 +162,20 @@ def _set_doses(raw, doses):
     return _dumps(data)
 
 
+_dosed = {}   # {(profile id, its created): the records_revs a dose's write alone moved it to, since the app started}
+
+
+def rev(db, pid):
+    return db.execute("SELECT records_rev FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+
+
+def only_dosed(db, pid, since):
+    """Whether nothing but doses was written to the profile's records since they were at records_rev since."""
+    now, created = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+    with _cache_lock:
+        return since <= now and all(n in _dosed.get((pid, created), ()) for n in range(since + 1, now + 1))
+
+
 def keep_doses(db, pid):
     """(#1959) Advance records_rev for a dose write and update the cached entry in place after commit, so the next
     read of the records or supply counts keeps the cache warm without calling _assemble. Only keeps the entry inside
@@ -171,6 +185,11 @@ def keep_doses(db, pid):
     _bump(db, pid)
     if not r or not db.in_transaction or dbm._after.get(id(db)) is None:
         return
+
+    def noted():   # (once it's saved: one not noted yet reads as any other change)
+        with _cache_lock:
+            _dosed.setdefault((pid, r["created"]), set()).add(r["records_rev"] + 1)
+    dbm.after_commit(db, noted)
     old_key = (r["records_rev"], r["created"])
     new_key = (r["records_rev"] + 1, r["created"])
     with _cache_lock:

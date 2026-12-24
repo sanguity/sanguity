@@ -1875,6 +1875,100 @@ class Busy(unittest.TestCase):
                 phone_try.shown = shown
             self.assertEqual((held[-1]["state"], held[-1]["can_add"]), ("review", True))
 
+    @contextlib.contextmanager
+    def while_its_tried(self, *meanwhile):
+        """As a save has the pages built, the first of meanwhile runs, the second as it does so again, and so on: -> how often it did, and where:
+        whether in the app's own database."""
+        shown, at, go = phone_try.shown, [], list(meanwhile)
+
+        def slow(db, *args):
+            at.append(db.execute("PRAGMA database_list").fetchone()[2] != "")
+            if go:
+                work = threading.Thread(target=go.pop(0))   # (as a request has another thread and connection)
+                work.start(), work.join()
+            return shown(db, *args)
+        phone_try.shown = slow   # weakened: only later than it would, as on a slow phone; what it does is the same
+        try:
+            yield at
+        finally:
+            phone_try.shown = shown
+
+    def a_dose(self, pid, logged):
+        """Logged at once, or it fails."""
+        with mock.patch.object(dbm, "PHONE_WAIT", 0):   # weakened: only how long it waits, so one that has to is found
+            now = inside("GET", f"/api/profiles/{pid}/phone/medications").json()["any_time"][0]
+            logged.append(inside("POST", f"/api/profiles/{pid}/phone/doses", {"dose": now["id"], "state": "taken"}).status_code)
+
+    def test_none_waits_while_a_file_is_saved(self):
+        """The pages are built in a copy, and a dose of the same profile's meanwhile is kept and doesn't make the save begin again."""
+        pid, logged = new_profile(), []
+        saved(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")]))
+        jid = added(pid, SAMPLES["spreadsheet"]())
+        with self.while_its_tried(lambda: self.a_dose(pid, logged)) as at:
+            r = add(pid, jid)
+        self.assertEqual((r["state"], logged, at), ("saved", [201], [False]))
+        with database() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM med_doses WHERE profile_id=?", (pid,)).fetchone()[0], 1)
+            self.assertFalse(records.only_dosed(db, pid, 0))
+
+    def test_another_change_while_a_file_is_saved(self):
+        """What was tried isn't kept beside records that aren't those it was tried with: it's tried again, once the review still says the same."""
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Office visit")]))
+        jid = added(pid, SAMPLES["spreadsheet"]())
+
+        def renamed():
+            with database() as db, dbm.transaction(db):
+                edits.add(db, pid, mode.person_id(), "rename", db.execute("SELECT id FROM events WHERE profile_id=?", (pid,)).fetchone()[0], title="Eye exam")
+        mark = review(pid, jid)["mark"]
+        with self.while_its_tried(renamed) as at:
+            self.assertEqual(pressed(pid, jid, mark).status_code, 200)
+            r = review(pid, settled(pid, jid))
+        self.assertEqual(r["state"], "saved")
+        self.assertGreater(len(at), 1)
+        self.assertNotIn(True, at)
+
+    def test_a_dose_beside_a_file_with_doses(self):
+        """There a dose of the person's own may change what's saved: the save begins again."""
+        pid, logged = new_profile(), []
+        saved(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")]))
+        jid = added(pid, an_export([visit(2, "Eye exam")], doses=[{"med": "fictipril", "t": "2026-12-23T08:00", "status": "taken", "by": "x", "at": 1}]))
+        with self.while_its_tried(lambda: self.a_dose(pid, logged)) as at:
+            r = add(pid, jid)
+        self.assertEqual((r["state"], logged), ("saved", [201]))
+        self.assertGreater(len(at), 1)
+
+    def test_no_room_to_try_a_save(self):
+        """It's then tried in the database itself, as it's saved."""
+        pid = new_profile()
+        jid = added(pid, an_export([visit(1, "Office visit")]))
+        review(pid, jid)
+        with self.while_its_tried() as at, mock.patch.object(dbm, "copied", side_effect=sqlite3.OperationalError("unable to open database file")):   # weakened: a phone with no room for SQLite's temporary file
+            self.assertEqual(add(pid, jid)["state"], "saved")
+        self.assertEqual(at, [True])
+
+    def test_the_records_are_put_together_before_an_undo_begins(self):
+        """Under its write lock, for which a dose waits, only as they are once something of it is gone."""
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Fictipril 5 mg", "2026-10-01", k="med")]))
+        its = saved(pid, SAMPLES["spreadsheet"]())["import"]
+        assemble, held = records.assemble, []
+
+        def counted(db, *args, **more):
+            with database() as other:   # whether one who writes has to wait
+                other.execute("PRAGMA busy_timeout=0")
+                try:
+                    other.execute("BEGIN IMMEDIATE")
+                    other.execute("ROLLBACK")
+                    held.append(False)
+                except sqlite3.OperationalError:
+                    held.append(True)
+            return assemble(db, *args, **more)
+        with mock.patch.object(records, "assemble", counted):   # weakened: as it is, only counted
+            r = inside("POST", f"/api/profiles/{pid}/imports/{its}/undo")
+        self.assertEqual(r.status_code, 200, r.body)
+        self.assertEqual(held, [False, True])
+
     def test_no_room_for_a_copy(self):
         """The review says the same, tried in the database itself; and either way nothing of the try is left there."""
         pid = new_profile()

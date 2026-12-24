@@ -48,7 +48,7 @@ Refused too, whatever its origin, while a document of the import is still named 
 (in_use, #1861): a bill on Costs whose file it is, a payment of another import whose receipt it is, or a record of
 another import linking it. Asked before anything is read for the undo, and again under the write lock.
 """
-import collections, json, logging, os, sqlite3
+import collections, contextlib, json, logging, os, sqlite3
 
 from . import activity, brought, config, costplan, crypto, db as dbm, documents, edits, importers as registry, labmap, phone, phone_damage, phone_undo, records, uploads, watch_store
 from .importers import _payments
@@ -427,14 +427,14 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         raise Refused(why)
     entry = _entry(db, pid, imp)
     finish_watch, discard, sources = None, [], []
+    from . import medications, sync
     try:
-        with dbm.transaction(db):
+        with medications.ahead(db, pid) if config.PHONE else contextlib.nullcontext(), dbm.transaction(db):
             # asked again under the write lock (#542): undone, or its profile deleted, since it was read above
             if not db.execute("SELECT 1 FROM imports WHERE id=? AND profile_id=? AND at=?", (iid, pid, imp["at"])).fetchone():
                 raise Refused("No such import. It may have been undone already.", 404)
             if check is not None:
                 check(db)
-            from . import medications, sync
             meds = had = hung = held = None
             fixes = med_changes = 0
             if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
