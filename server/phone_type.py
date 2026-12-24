@@ -143,8 +143,8 @@ _PLAIN = re.compile(rf"(?:\s+\(?{_WORD}[.,;:)]*)+")   # words, and nothing like 
 _NAMED = re.compile(rf"\D*[^\W\d_]{{2,}}\D*{_NUMBER}")   # "Hb-7.1", "about 7.1"
 # The words a number may have by it and still be kept as words. A list of what may pass, never of what may not: a number that a
 # laboratory marks as verified or repeated is often a critical one, and kept as words it's never flagged in Labs.
-COUNTED = frozenset("seen detected present found observed cells copies colonies organisms weeks days".split())   # after it, one at least
-JOINING = frozenset("or and a in per of to about not".split())   # among those
+COUNTED = frozenset("seen detected present found observed weeks days".split())   # after it, one at least
+JOINING = frozenset("or and a in per of to about not cells copies colonies organisms".split())   # among those: "5 cells seen". "1200 cells" is a count and its unit
 _UP_TO = re.compile(rf"(?:none|no|rare|few|occasional|trace|negative){_TO}{_NUMBER}", re.ASCII | re.I)   # before it: "none to 2"
 
 def _unit_apart(r):
