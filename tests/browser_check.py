@@ -20862,7 +20862,7 @@ def share_lines_1375_check(check, browser, base, cookies):
 def share_seen_as_1678_check(check, browser, base, cookies):
     """(#1678) A link's page was headed by the profile's name alone, "My records: shared records", so a doctor couldn't
     tell whose records they were. The owner (the cookies given; profile 1, "My records") opens New share link: its
-    "Name they'll see" field holds the profile's name, with a line suggesting the person's name; typed "Ana Ruiz", the
+    "Name they'll see" field starts as "Patient", with a line on putting the person's name; typed "Ana Ruiz", the
     line goes, and the form's "Anyone who has this link can read" says it (81 characters first: Make the link is off,
     with the server's words for it). The link made with it, opened signed out,
     is headed "Ana Ruiz: shared records" (the tab's title too), and so is its printed page; "My records" is nowhere on
@@ -20881,8 +20881,8 @@ def share_seen_as_1678_check(check, browser, base, cookies):
         owner.locator("#links .share-links button", has_text="New share link").click()
         owner.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
         first = owner.evaluate(hint)
-        check("share links (#1678): New share link's “Name they'll see” holds the profile's name, “My records”, with a line "
-              "suggesting the person's name", first[0] == "My records" and first[1] and "person's name" in first[1], first)
+        check("share links (#1678): New share link's “Name they'll see” starts as “Patient”, not the profile's name, with a line "
+              "on putting the person's name", first[0] == "Patient" and first[1] and "person's name" in first[1], first)   # (owner OK pending)
         # (review) over 80 characters: Make the link is off, and the form says what the server would (a soft cap: the
         # field has no maxlength); back to 80, it's on again
         go = owner.locator("#links .share-form button", has_text="Make the link")
