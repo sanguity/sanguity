@@ -14,8 +14,10 @@ every later one, nor one of a draw hidden or put on another day by hand in place
 person's zone, is never the latest, from midnight on.
 
 A day corrected by hand (_corrected) has a rule of its own, as what stands there can't always be told then: any flagged result
-that may be of it counts, whatever came later that day and whatever leads on Labs. One too many is a look too many; one too
-few is a flagged result nobody sees. Each lab the sentence counts is named in the list, with the day of the result it's counted by.
+that may be of it counts, whatever came later that day and whatever leads on Labs, but for one hidden with its whole draw. One
+too many is a look too many; one too few is a flagged result nobody sees. Each lab the sentence counts is named in the list, with
+the day of the result it's counted by. Results put on that day from more than two days off that aren't flagged aren't in the
+sentence's "of 3 results"; a flagged one is, as its lab is counted.
 Nothing here says what a result means.
 
 Kinds of record this version has no screen for (NO_SCREEN) aren't here, but where there's nothing else: what the records
@@ -108,9 +110,9 @@ def _reds(r):
 
 def _touched(db, pid, b):
     """What the corrections by hand say of lab draws, reports and results hidden, put on another day or joined, as the records list
-    them: ({a lab event's id: it as it was imported, its details and its import with it}, the ids of those hidden, [each time they
-    name: as it was and as it's put])."""
-    was, hidden, times = {}, set(), []
+    them: ({a lab event's id: it as it was imported, its details and its import with it}, {the id of one hidden: whether its whole
+    draw is}, [each time they name: as it was and as it's put])."""
+    was, hidden, times = {}, {}, []
 
     def stored(i):
         """a lab event as imported; those it lists"""
@@ -129,29 +131,42 @@ def _touched(db, pid, b):
             ids = [i, *stored(i)]
             for listed in ids[1:]:
                 stored(listed)
-            hidden.update(ids if e["action"] == "hide" else ())
+            if e["action"] == "hide":
+                hidden.update({x: was.get(i, {}).get("k") == "lab" or hidden.get(x, False) for x in ids})
     marks = [m for s in _list(b.data.get("labs")) if isinstance(s, dict) and isinstance(m := s.get(edits.EDITED_DAY), dict)]
     times += [x.get("t") for m in marks for x in m.values() if isinstance(x, dict)]
-    return was, hidden, times + [e.get("t") for e in was.values()]
+    times += [e.get("t") for e in was.values()]
+    if alone := {i for i, whole in hidden.items() if not whole and i in was}:
+        # (reports hidden one by one: a draw went with them where they're all it listed)
+        for imp in {was[i]["imp"] for i in alone}:
+            for i, in db.execute("SELECT id FROM events WHERE import_id=? AND profile_id=?", (imp, pid)).fetchall():
+                if i not in b.events and i not in was:
+                    ids = stored(i)
+                    if ids and all(x in hidden for x in ids):
+                        hidden.update(dict.fromkeys([i, *ids], True))
+    return was, hidden, times
 
 
 # On a day corrected by hand, of a result p of a lab s: may_stand(s, p), whether it may be of the draw's day; gone(s, p), whether
 # its report is known to be hidden. A result's report is told by its import and day, its time, and its name and value, as far as
 # those tell it (reports): crossmatch.unlisted's marks alone can't tell it from another lab's of its number and unit.
 Corrected = collections.namedtuple("Corrected", "may_stand gone")
-# a row of a report: at, the instant it came with; there: whether it stands on the draw's day; gone: whether it's hidden
-Report = collections.namedtuple("Report", "at there gone event place row")
+# a row of a report: at, the instant it came with; there: whether it stands on the draw's day; gone: whether it's hidden, and whole:
+# with its whole draw
+Report = collections.namedtuple("Report", "at there gone whole event place row")
 
 
 def _corrected(touched, b, clock, draw):
-    """None where no correction by hand (touched: _touched's) names the draw's day or one of the two either side; else a Corrected.
-    A result may be of that day where it's dated that day, but for one hidden with its draw where no other draw of the day
-    stands; and where its report, or the draw that lists that, was put there: where several may be its, any of them there will do."""
+    """None where no correction by hand (touched: _touched's) names the draw's day, one of the two either side or a later one up to
+    today, as a later draw hidden or put elsewhere is why this one is the latest; else a Corrected.
+    A result may be of that day where it's dated that day, but for one hidden with its whole draw. That can't be told, so it may,
+    where a draw of its import and day that stands holds a result of its number, or words, and unit.
+    And it may where its report, or the draw that lists that, was put there: where several may be its, any of them there will do."""
     day, labs = clock.day(draw), b.data.get("labs") or []
     on = lambda t: None if (t := clock.instant(t)) is None else clock.day(t)   # noqa: E731
     nth = lambda d: datetime.date.fromisoformat(d).toordinal()   # noqa: E731
     was, hidden, times = touched
-    if not any(d and abs(nth(d) - nth(day)) <= NEAR for d in map(on, times)):
+    if not any(d and nth(day) - NEAR <= nth(d) and (nth(d) <= nth(day) + NEAR or d <= b.iso) for d in map(on, times)):
         return None
     drawn = [e for e in b.events.values() if e.get("k") in edits.LAB_KINDS]
     detail = lambda e: d if isinstance(d := (b.data.get("details") or {}).get(str(e["id"])), dict) else {}   # noqa: E731
@@ -159,35 +174,42 @@ def _corrected(touched, b, clock, draw):
     there |= {i for e in drawn if e["k"] == "lab" and e["id"] in there for i in _list(detail(e).get("ids"))}
     came = collections.defaultdict(list)   # {(import, the day it came with): [Report]}
 
-    def add(e, detail, there, gone):
+    def add(e, detail, there, gone=False, whole=False):
         rows = _list(detail.get("rows"))
         for n, (row, (imp, t)) in enumerate(zip(rows, edits.rows_from(e, detail)) if rows else [(None, (e.get("imp"), e.get("t")))]):
             if (at := clock.instant(t)) is not None:
-                came[imp, clock.day(at)].append(Report(at, there, gone, e["id"], n, row))
+                came[imp, clock.day(at)].append(Report(at, there, gone, whole, e["id"], n, row))
     for e in drawn:
-        add({**e, "t": was.get(e["id"], e).get("t")}, detail(e), e["id"] in there, False)
+        add({**e, "t": was.get(e["id"], e).get("t")}, detail(e), e["id"] in there)
     for i, e in was.items():
         if i not in b.events:   # (hidden, or joined to another: to which can't be told where it was put elsewhere first)
-            add(e, e["detail"], i not in hidden, i in hidden)
-    stands = any(d == day and not r.gone for (_, d), rs in came.items() for r in rs)   # (a draw of that day still there)
+            add(e, e["detail"], i not in hidden, i in hidden, hidden.get(i, False))
+
+    def rows_of(lab, x, among):
+        """which of these reports show a result, by its name and value; else by its value and unit alone"""
+        rows = {(lab.get("imp"), crossmatch._day(x[0])): [(r.event, r.place, r.row) for r in among if isinstance(r.row, list) and len(r.row) > 1]}
+        return crossmatch._rows_of(rows, lab, x)
 
     def reports(s, p):
-        """for each copy of a result, as the records hold it, the reports that may be its"""
+        """for each copy of a result, as the records hold it: (the reports that may be its, whether one that isn't hidden, of its
+        import and day, has its number or words and its name or unit)"""
         of = [(labs[i], x) for i in s.labs for x in _list(labs[i].get("txt")) if isinstance(x, list) and len(x) > 1 and clock.instant(x[0]) == p.t
               and str(x[1]).strip() == p.said] if isinstance(p, series.Text) else [(labs[i], labs[i]["pts"][n]) for i, n in p.copies]
         for lab, x in of:
-            may = came.get((lab.get("imp"), p.day)) or []
-            may = [r for r in may if r.at == p.t] or may
-            rows = {(lab.get("imp"), crossmatch._day(x[0])): [(r.event, r.place, r.row) for r in may if isinstance(r.row, list) and len(r.row) > 1]}
-            named = set(crossmatch._rows_of(rows, lab, x)[0])
-            yield [r for r in may if (r.event, r.place) in named] or may
+            of_day = came.get((lab.get("imp"), p.day)) or []
+            may = [r for r in of_day if r.at == p.t] or of_day
+            named = set(rows_of(lab, x, may)[0])
+            yield [r for r in may if (r.event, r.place) in named] or may, any(rows_of(lab, x, [r for r in of_day if not r.gone]))
 
     def gone(s, p):
-        of = list(reports(s, p))
+        of = [rs for rs, _ in reports(s, p)]
         return bool(of) and all(rs and all(r.gone for r in rs) for rs in of)
 
     def may_stand(s, p):
-        return stands or not (p.hidden or gone(s, p)) if p.day == day else any(r.there for rs in reports(s, p) for r in rs)
+        of = list(reports(s, p))
+        if p.day == day:
+            return not of or any(twin or not rs or not all(r.whole for r in rs) for rs, twin in of)
+        return any(r.there for rs, _ in of for r in rs)
     return Corrected(may_stand, gone)
 
 
