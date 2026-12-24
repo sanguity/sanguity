@@ -10,7 +10,7 @@ import gc, json, os, random, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported   # noqa: E402
 
-from server import config, jobs, steady   # noqa: E402
+from server import config, jobs, phone_words, steady   # noqa: E402
 
 HOW = ({}, {"separators": (",", ":"), "ensure_ascii": False}, {"separators": (",", ":"), "allow_nan": False})
 
@@ -83,6 +83,13 @@ class Garbage(unittest.TestCase):
         self.assertEqual(gc.get_freeze_count(), 0)
         gc.collect()
         self.assertLess(gc.get_freeze_count(), 2_000, "(but for Python's own) and once it's stopped, as Python does it")
+
+    def test_and_as_the_app_leaves_the_screen(self):
+        self.addCleanup(phone_words.go_on)
+        steady.start()
+        gc.collect()
+        phone_words.pause()
+        self.assertEqual(gc.get_freeze_count(), 0)
 
     def test_garbage_goes_after_a_job(self):
         class Round:

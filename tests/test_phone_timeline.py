@@ -435,7 +435,7 @@ class LookedUp(unittest.TestCase):
                 looks[0] += name == "day"
                 return super().__getattribute__(name)
         got.labs = [(test, imp, [Looked(*p) for p in results], at) for test, imp, results, at in got.labs]
-        pt.sound(DB, pid, UID, list(got.events))
+        pt.sound(DB, pid, UID)
         self.assertGreaterEqual(looks[0], 400)
         self.assertLessEqual(looks[0], 1000)
 
