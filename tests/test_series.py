@@ -3,8 +3,9 @@
 node on the same records and settings, then what Labs reads from its series. For every made-up sample (the importers'
 fixtures, tools/make_samples.py), the ten-year fixture of the performance tests and made-up records with a case for each
 rule: in each choice of units, in three time zones, with ranges of the person's own by sex and age, corrected days, a
-result said the same and two said not, joined units and nicknames. Every series' name, panel, unit and place in the
-list, and each result's instant, day, value, words, range, flag, place in its range, source and whether it's new.
+result said the same and two said not, joined units and nicknames. Every series' name, its name and code in the records,
+its panel, unit and place in the list, and each result's instant, day, value, words, range, flag, place in its range,
+source, whether it's new, the places it's printed to and what was reported where that's in another unit.
 
 Then: a reading's day in New York and Tokyo; numbers and times as JavaScript writes and reads them; a lab's key; what's
 kept, and till when; how long ten years take. Fictional data only.
@@ -60,8 +61,8 @@ function shown(run) {
   storeRecords(JSON.parse(PAGES[run.page]));
   const labs = SERIES.filter(s => !s.watch), panel = new Map(labGroups(labs).flatMap(g => g.labs.map(s => [s, g.panel])));
   const src = t => [...new Set(t.replace(/, imported .*?(?= \\(same result\\)|; |$)/g, "").split("; "))].join("; ");
-  return labs.map(s => ({name: nice(s.name), panel: panel.get(s), unit: s.unit ?? "", pts: s.pts.filter(p => isFinite(p.ts)).map(p => ({
-      t: p.ts, day: isoDay(p.ts), v: p[1], said: readText(s, p)[0], lo: p[2], hi: p[3], range: refWords(p) || null, flag: FLAG_OF(p[4])?.word ?? null,
+  return labs.map(s => ({name: nice(s.name), rec: s.name, code: String(s.loinc || (/^loinc:([\\w-]+)/.exec(s.key || "") || [])[1] || "").trim(), panel: panel.get(s), unit: s.unit ?? "", pts: s.pts.filter(p => isFinite(p.ts)).map(p => ({
+      t: p.ts, day: isoDay(p.ts), v: p[1], said: readText(s, p)[0], lo: p[2], hi: p[3], range: refWords(p) || null, dec: labDec(p), orig: ucOrig(s, p) || null, flag: FLAG_OF(p[4])?.word ?? null,
       cx: ckPosStrip(p).kids.at(-1)?.attrs.cx ?? null, src: src(pointSources(s, p)), new: ltIsNew(p)})),
     txt: (s.txt || []).map(x => ({t: zParse(String(x[0])), said: String(x[1] ?? "").trim(), flag: FLAG_OF(x.flag)?.word ?? null, range: x.range || null,
       unknown: !!x.unknown, other: !!x.other, src: src(sourceText(x.imp)), new: ltIsNew(x)})).filter(x => x.said && isFinite(x.t)).map(x => ({...x, day: isoDay(x.t)}))}))
@@ -75,7 +76,8 @@ def page_code():
     with open(path, "w", encoding="utf-8") as f:
         f.write(taken("store.js", r"^function storeRecords\(data\) \{.*?^\}") + taken("core.js", r"^const nice = [^\n]*")
                 + taken("chartkit.js", r"^const ckPos = [^\n]*") + taken("chartkit.js", r"^function ckPosStrip\(.*?^\}")
-                + taken("trends.js", r"^function readText\(s, p\) \{.*?^\}") + taken("latest.js", r"^const ltIsNew = [^\n]*") + READ)
+                + taken("trends.js", r"^function readText\(s, p\) \{.*?^\}") + taken("latest.js", r"^const ltIsNew = [^\n]*")
+                + taken("lab-ledger.js", r"^const labDec = [^\n]*") + READ)
     return [*FILES, path]
 
 
@@ -88,8 +90,8 @@ def on_the_page(pages, runs):
 
 def as_page(ss):
     word = {None: None, "low": "Low", "high": "High", "flagged": "Flagged"}
-    return [{"name": s.name, "panel": s.panel, "unit": s.unit,
-             "pts": [{"t": p.t, "day": p.day, "v": p.value, "said": f"{p.said} {s.unit}", "lo": p.low, "hi": p.high, "range": p.range_said,
+    return [{"name": s.name, "rec": s.recorded, "code": s.code, "panel": s.panel, "unit": s.unit,
+             "pts": [{"t": p.t, "day": p.day, "v": p.value, "said": f"{p.said} {s.unit}", "lo": p.low, "hi": p.high, "range": p.range_said, "dec": p.decimals, "orig": p.reported,
                       "flag": word[p.flag], "cx": p.place, "src": p.source, "new": p.new} for p in s.points],
              "txt": [{"t": x.t, "day": x.day, "said": x.said, "flag": word[x.flag], "range": x.range_said, "unknown": x.unknown,
                       "other": x.other, "src": x.source, "new": x.new} for x in s.texts]} for s in ss]
@@ -214,7 +216,7 @@ class Same(unittest.TestCase):
                 runs.append({"page": len(pages) - 1, "zone": way[1], "cfg": settings.merged(DB, pid, UID), "new": latest_seen.state(DB, UID, pid)["new"]})
                 mine.append((name, way, as_page(ready(pid))))
         for (name, way, got), page in zip(mine, on_the_page(pages, runs), strict=True):
-            self.assertEqual([(s["name"], s["panel"], s["unit"]) for s in got], [(s["name"], s["panel"], s["unit"]) for s in page], (name, way))
+            self.assertEqual(*([[s[k] for k in ("name", "rec", "code", "panel", "unit")] for s in ss] for ss in (got, page)), (name, way))
             for a, b in zip(got, page, strict=True):
                 n += len(a["pts"]) + len(a["txt"])
                 # the page keeps the order one import gave; oldest first here
@@ -276,6 +278,37 @@ class Agrees(Same):
         self.assertIsNone(by[("Cholesterol, Total", "mg/dL")].points[0].place, "no place in a range with one side")
         self.assertEqual(by[("Hemoglobin (mmol/L)", "mmol/L")].points[0].flag, "low", "an own range is by the test, not its name for a unit")
         self.assertGreater(n, 100)
+
+    def test_what_was_reported_and_the_name_and_code_it_came_with(self):
+        pid = profile("Reported", [
+            lab("Glucose", "mg/dL", [["2026-01-10T08:00:00", 95, 70, 99, "", "95"], ["2026-01-11T08:00:00", 1250, None, 99, "", "1,250", "", "<"],
+                                     ["2026-01-12T08:00:00", 96, None, None, "", ""], ["2026-01-13T08:00:00", 97, None, None, "", "about 97"],
+                                     ["2026-01-14T08:00:00", 20, 70, 99, "", "=<20.50"]], loinc="2345-7"),
+            lab("Creatinine", "umol/L", [["2026-01-10T08:00:00", 80, None, None, "", "80"]], key="loinc:14682-9|umol/L"),
+            lab("Temperature", "°F", [["2026-01-10T08:00:00", 98.6, None, None, "", "37 Cel"]])])
+        put(pid, labNicknames={"Glucose": "Sugar"}, ranges__overrides=[
+            {"lab": "Creatinine", "unit": "umol/L", "sex": "any", "ageFrom": None, "ageTo": None, "low": 60, "high": 100}])
+        self.agrees({"reported": pid})
+        seen_as("si")
+        by = {s.recorded: s for s in ready(pid)}
+        self.assertEqual([(p.said, p.reported) for p in by["Glucose"].points],
+                         [("5.27", "95 mg/dL, ref 70–99"), ("69.4", "1,250 mg/dL, ref < 99"), ("5.33", "96 mg/dL"), ("5.38", "about 97"), ("=<1.110", "=<20.50 mg/dL, ref 70–99")])
+        self.assertEqual((by["Glucose"].name, by["Glucose"].code, by["Creatinine"].code, by["Temperature"].code), ("Sugar", "2345-7", "14682-9", ""))
+        self.assertEqual([p.reported for p in by["Temperature"].points], ["37 °C"], "said in the series' unit, though that isn't converted")
+        self.assertEqual([p.reported for p in by["Creatinine"].points], [None])
+        seen_as("conventional")
+        self.assertEqual([p.reported for s in ready(pid) if s.recorded == "Creatinine" for p in s.points], ["80 µmol/L"], "a range from settings isn't its report's")
+
+    def test_a_unit_they_said_is_the_same(self):
+        pid = profile("Said", [lab("Glucose", "mg/dL", [["2026-01-10T08:00:00", 95, 70, 99, "", "95"]], loinc="2345-7")],
+                      [lab("Glucose", "mg per dL", [["2026-01-11T08:00:00", 96, 70, 99, "", "96"]], loinc="2345-7")])
+        with dbm.transaction(DB):
+            unitchoices.write(DB, pid, {"id": UID, "username": "robin"}, "Glucose", "2345-7", "mg per dL", "alias", "mg/dL")
+            records._bump(DB, pid)
+        self.agrees({"said": pid})
+        seen_as()
+        s, = ready(pid)
+        self.assertEqual([p.reported for p in s.points], [None, "96 mg per dL, ref 70–99; you said it's the same unit as mg/dL"])
 
     def test_a_result_said_the_same_and_a_day_put_right(self):
         """Two decisions and a correction of the person's, made as the page makes them."""
@@ -383,13 +416,15 @@ class Numbers(unittest.TestCase):
         xs += [rnd.choice((1, -1)) * rnd.random() * 10 ** rnd.randint(-9, 9) for _ in range(2000)] + [rnd.randint(0, 40000) / 8 for _ in range(1000)] \
             + [10.0 ** k for k in range(-15, 16)]
         texts = ["<0.50", "=<5", "> OR = 60", "≤ 0.5", "4,5", "1,250", "1,234.5", "1.234,5", "1'234", "1\u00a0234", ".50", "0.0", "1.20E-3", "-5", "Negative", "", "82 mm", "0,500", "<1,250"]
-        got = page_js("[XS.map(x => [String(x), fmtNum(x), ucFmt(x, 2), ucFmt(x, 5)]), TS.map(t => { const r = valueRead(t); return r && [r.b, r.x, r.sig]; })]",
+        got = page_js("[XS.map(x => [String(x), fmtNum(x), ucFmt(x, 2), ucFmt(x, 5)]), TS.map(t => { const r = valueRead(t); return r && [r.b, r.x, r.sig, r.dec, numberShaped(t)]; }), TS.map(numberShaped), XS.map(x => numberRead(x)?.dec ?? null)]",
                       ["util-app.js", "ranges.js", "units.js", self.given(xs, texts)], AROUND)
         for x, page in zip(xs, got[0], strict=True):
             self.assertEqual([series._js(x), series._short(x), series._figures(x, 2), series._figures(x, 5)], page, repr(x))
         for t, page in zip(texts, got[1], strict=True):
             mine = series._read(t)
-            self.assertEqual(mine and list(mine), page, t)
+            self.assertEqual(mine and [*mine, series._decimals(t), series._shaped(t)], page, t)
+        self.assertEqual([series._shaped(t) for t in texts], got[2])
+        self.assertEqual([series._decimals(series._js(x)) for x in xs], got[3])
 
     def given(self, xs, texts):
         path = os.path.join(TMP, "numbers.js")
@@ -599,7 +634,8 @@ class Crafted(unittest.TestCase):
             for k in rnd.sample(["unit", "panel", "same", "apart", "txtFlags"], 2):
                 bad[k] = rnd.choice(odd)
             bad["conv"] = {"si": ["mmol/L", .0555, 0.0]}
-            got = series._make({"labs": [bad, good, rnd.choice(odd)]}, cfg, frozenset(), series._Zone(None))
+            got = series._make({"labs": [bad, good, rnd.choice(odd)]}, cfg, frozenset(), series._Zone(None),
+                               [[["Glucose", "", "mg/dL", "sanguity"]], [["Zinc", "", "ug/dL", "sanguity"]], None])
             self.assertEqual([p.said for s in got if s.name == "Zinc" for p in s.points], ["81"])
 
 

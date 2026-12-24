@@ -386,6 +386,9 @@ PHONE: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/phone/timeline"): ALLOW, ("GET", "/api/profiles/{pid}/phone/records/{event}"): ALLOW,
     ("POST", "/api/profiles/{pid}/edits"): ALLOW, ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): ALLOW,
     ("POST", "/api/profiles/{pid}/same"): ALLOW, ("DELETE", "/api/profiles/{pid}/same/{rid}"): ALLOW,
+    # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
+    ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
 }
 
 

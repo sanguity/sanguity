@@ -635,7 +635,8 @@ class Record(unittest.TestCase):
                     s["pts"][0][rnd.randrange(len(s["pts"][0]))] = rnd.choice(odd)
             data["labs"] = [{**labmap.series_body(s), "pts": pt._list(s.get("pts"))} for s in data["labs"]]   # (as they're stored and read)
             times = pt._Times(zoneinfo.ZoneInfo("Asia/Tokyo"))
-            got = pt._Ready(data, cfg, times, (), series._make(data, cfg, frozenset(), times))
+            ids = [[[s["name"], "", "", ""]] for s in data["labs"]]
+            got = pt._Ready(data, cfg, times, ids, series._make(data, cfg, frozenset(), times, ids))
             self.assertIn("Visit", [r["title"] for r in got.rows])
             for r in got.rows:
                 got.under(r)

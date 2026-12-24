@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""The phone app's Labs and a lab's page (server/phone_labs.py, server/routes_phone_labs.py), against the web page's own
+code run in node on the same records at the same moment: renderLatest with its rows' changes, ages and words, grouped and
+ordered as Labs' Latest has them; a lab's chart (its period, bands, value axis and time ticks), its words and results, and
+which explanation is its. For every made-up sample, ten years of records and test_series' records with a case for each
+rule, in their units and zones.
+
+Then: what's new and looked at; results dated ahead, in words alone, two at one time; two rows with one key; a chart
+thinned to what it can show; names in the page's order; what's refused; how big an answer is. Fictional data only.
+
+  python3 tests/test_phone_labs.py
+"""
+import datetime, json, logging, os, random, re, shutil, unittest, zoneinfo
+
+import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+
+ENV = dict(os.environ)
+import test_series as made   # noqa: E402  (its records and its way into the page's code; the app is phone mode's)
+os.environ.clear()
+os.environ.update(ENV)
+
+import make_samples   # noqa: E402
+from pagejs import page_js   # noqa: E402
+from server import clock, db as dbm, explanations, importers, lab_pages, latest_seen, phone, phone_labs, records, series, settings   # noqa: E402
+
+logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+inside, lab, profile, bring, put, seen_as = mode.inside, made.lab, made.profile, made.bring, made.put, made.seen_as
+NOW = "2026-11-20T17:00:00+00:00"   # a few days after the ten years end
+FLAG = {"▲": "high", "▼": "low", "◆": "flagged"}
+
+
+def setUpModule():
+    mode.setUpModule()
+    made.DB = dbm.connect()
+    made.UID = phone.person_id(made.DB)
+    clock.start(NOW)
+
+
+def tearDownModule():
+    clock.start(None)
+    made.DB.close()
+    shutil.rmtree(made.TMP, True)
+    mode.tearDownModule()
+
+
+# ---------------------------------------------------------------- the page
+
+READ = r"""applyUnitsToRows = () => {};
+var NODES = {}, FLAGGED = false, SHOW = "all", PROFILE = null, ltAway = false, ltLooked = false, ltSaid = "", ltN = 0, MILESTONES = [], EV = [];
+var node = () => ({kids: [], textContent: "", hidden: false, parentElement: null, replaceChildren(...k) { this.kids = k; }, querySelectorAll: () => []});
+$ = q => NODES[q] ||= node();
+var ltShowing = () => false, ltShow = () => SHOW, ltFilters = () => ({q: "", flagged: FLAGGED}), ltPeriod = () => "on file", filterLine = () => {}, ltReset = null,
+  explainPanelButton = () => null, ltDay = () => [], fmtDT = fmtD, msSay = () => "";
+var ltRow = ({s, pts, last}, id, newIn) => { const c = ltChange(pts, last), a = ltAge(last[0].ts);
+  return {id, name: nice(s.name), last: last.map(p => value(s, p)), chg: c.prev ? [c.words, isoDay(c.prev.ts)] : [null, null], age: (a.old ? "last taken " : "") + a.words, old: a.old, isNew: newIn === null || newIn.some(ltIsNew)}; };
+const value = (s, p) => ({said: p[5] || fmtNum(p[1]), unit: s.unit ?? "", flag: FLAG_OF(p[4])?.word ?? null, range: refWords(p) ? "Range " + refWords(p) : null, day: isoDay(p.ts), orig: ucOrig(s, p) ? "Reported " + ucOrig(s, p) : null});
+const flat = x => Array.isArray(x) ? x.flatMap(flat) : x == null ? [] : [x], deep = x => flat(x).flatMap(y => y.tag ? [y, ...deep(y.kids)] : [y]);
+function listed(show, flagged) {
+  SHOW = show; FLAGGED = flagged; NODES = {}; renderLatest();
+  const groups = [];
+  for (const x of deep($("#ltRows").kids)) if (x.tag === "h3") groups.push({name: x.attrs.text, rows: []}); else if (x.name && x.last) { if (!groups.length) groups.push({name: null, rows: []}); groups.at(-1).rows.push(x); }
+  const words = deep($("#ltWordsBox").kids).filter(x => x.tag === "li").map(x => { const by = c => deep(x.kids).find(y => y.attrs?.class?.split(" ")[0] === c)?.attrs.text;
+    return [by("n"), by("v"), by("st")?.[0] ?? null, by("s")]; });
+  return {groups, words, find: $("#ltFind").textContent || null, n: +(/(\d+) labs?/.exec($("#ltQn").textContent)?.[1] ?? 0)};
+}
+function chart(s, span, own) {
+  // (the phone's one lab: All is its own results' time; a span of years ends as the web page's, after the latest lab of all)
+  [state.min, state.max] = span === "all" ? [own[0].ts, own.at(-1).ts] : ALL; state.last = state.max; setPeriod(span);
+  const pts = own.filter(p => p.ts >= state.from && p.ts <= state.to), out = {from: state.from, to: state.to, n: pts.length};
+  if (!pts.length) return out;
+  const steps = rangeSteps(pts, state.from, state.to), [lo, hi] = axis(s, pts, steps);
+  const ticks = CK_STEPS.map(([n, u]) => (state.to - state.from) / DAY / (n * CK_DAYS[u]) > 40 ? null : ckStepTicks(state.from, state.to, n, u)).find(t => t && t.length <= 5);
+  return {...out, steps: steps.map(st => [st.a, st.b, st.lo, st.hi, "Range " + st.key + (st.rs === "settings" ? " (range from settings)" : "")]), lo, hi, levels: niceTicks(lo, hi, 5).map(v => [v, ckNum(v)]),
+    ticks: ticks.map(k => [k.t, isoDay(k.t)]), marks: MILESTONES.map(m => [dayTs(m.date), m.date, m.label]).filter(([t]) => t >= state.from && t <= state.to), says: labSays(s, pts)};
+}
+var ALL;
+function shown(run) {
+  Date.now = () => run.now; useDates(run.zone, "ymd"); CFG = run.cfg; ltSeen = run.seen && {seen: run.seen.seen, new: new Set(run.seen.new)};
+  MILESTONES = CFG.milestones || [];
+  const data = JSON.parse(PAGES[run.page]);
+  for (const s of data.labs) s.n ??= s.pts.length;   // (every importer counts them; made-up labs may not)
+  storeRecords(data);
+  for (const s of SERIES) s.pts = s.pts.filter(p => isFinite(p.ts)).sort((a, b) => a.ts - b.ts);   // (oldest first, as here; a time it can't read is in no view)
+  const today = dayTs(zToday()) + DAY - 1, labs = SERIES.filter(s => !s.watch && (s.pts.some(p => isFinite(p.ts)) || (s.txt || []).some(x => isFinite(zParse(x[0])) && String(x[1] ?? "").trim())));
+  ALL = [0, Math.max(...labs.flatMap(s => s.pts.map(p => Math.min(p.ts, today))))];
+  state.from = -Infinity; state.to = Infinity;
+  const out = {all: listed("all", false), outside: listed("all", true), since: listed("new", false)};
+  out.labs = labs.map(s => { const own = s.pts.filter(p => isFinite(p.ts) && typeof p[1] === "number");
+    return {name: nice(s.name), charts: own.length ? run.spans.map(x => chart(s, x, own)) : null, about: explainLab(s.name), page: testPage(s.name),
+      results: [...s.pts].reverse().slice(0, 50).map(p => value(s, p)), rec: labBeside(s)}; });
+  return out;
+}
+const labBeside = s => !looseSame(nice(s.name), s.name) ? "In the records: " + s.name : null;   // (lab-panel.js)
+"""
+
+
+def page_code():
+    taken = made.taken
+    path = os.path.join(made.TMP, "labs-page.js")
+    axis = re.search(r"^  const vals = .*?(?=^  const y = ckScale)", made.js("trends.js"), re.S | re.M).group(0)
+    one = lambda f, *names: "".join(taken(f, rf"^const {n} = [^\n]*") for n in names)   # noqa: E731
+    whole = lambda f, *names: "".join(taken(f, rf"^function {n}\(.*?^\}}") for n in names)   # noqa: E731
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(whole("store.js", "storeRecords") + one("core.js", "nice", "msKey", "PRESET_DAYS", "isYearKey", "allSpan", "isMsKey", "msOf", "primaryMs") + "let lastPeriod;\n"
+                + whole("core.js", "setPeriod")
+                + one("chartkit.js", "ckFirst", "ckAt", "ckEach", "ckOne", "ckLast", "ckNum", "CK_STEPS", "CK_DAYS") + whole("chartkit.js", "ckStepTicks")
+                + taken("chartkit.js", r"^function niceTicks[^\n]*") + whole("trends.js", "readText", "labSays") + one("trends.js", "byFrequency")
+                + whole("latest.js", "ltAge", "ltChange", "renderLatest") + one("latest.js", "ltIsNew", "ltMatch", "ltFlagged")
+                + one("lab-ledger.js", "labDec", "labChgAmt", "labChgWords", "labSure") + whole("lab-ledger.js", "labsOutWords")
+                + "function axis(s, pts, steps0) {\n" + axis + "  return [lo, hi];\n}\n" + READ)
+    return [*made.FILES, "explain.js", path]
+
+
+def on_the_page(pages, runs):
+    path = os.path.join(made.TMP, "labs-given.js")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"var PAGES = {json.dumps(pages)}, RUNS = {json.dumps(runs)}; EXPLAIN = {json.dumps(explanations.index())}; TEST_PAGES = {json.dumps(lab_pages.index())};")
+    return page_js("RUNS.map(shown)", [*page_code(), path], made.AROUND)
+
+
+def as_page(v):
+    return {"said": v["said"], "unit": v["unit"], "flag": v["flag_said"], "range": v["range_said"], "day": v["day"], "orig": v["reported_said"]}
+
+
+def labs(pid, show="all", after=0):
+    return phone_labs.labs(made.DB, pid, made.UID, show, after)
+
+
+def one(pid, key, span="", **kw):
+    return phone_labs.lab(made.DB, pid, made.UID, key, span, **kw)
+
+
+def ready(pid):
+    return series.ready(made.DB, pid, settings.local_now(made.DB, made.UID).date(), made.UID)
+
+
+def rows(got):
+    return [r for g in got["groups"] for r in g["labs"]]
+
+
+def whole(pid, show="all"):
+    """Every page of the list as one."""
+    got = labs(pid, show)
+    while got["next"]:
+        more = labs(pid, show, got["next"])
+        for g in more["groups"]:
+            if got["groups"][-1]["name"] == g["name"]:
+                got["groups"][-1]["labs"] += g["labs"]
+            else:
+                got["groups"].append(g)
+        got["next"] = more["next"]
+    return got
+
+
+class Same(unittest.TestCase):
+    maxDiff = 3000
+
+    def agrees(self, pids, ways=made.WAYS, spans=("1y", "2y", "all")):
+        pages, runs, mine = [], [], []
+        for name, pid in pids.items():
+            pages.append(records.page(made.DB, pid)[0].decode())
+            for way in ways:
+                seen_as(*way)
+                runs.append({"page": len(pages) - 1, "zone": way[1], "cfg": settings.merged(made.DB, pid, made.UID), "now": int(clock.time() * 1000),
+                             "seen": latest_seen.state(made.DB, made.UID, pid), "spans": spans})
+                ss = ready(pid)
+                charts = [[phone_labs._chart(ss, s, x, settings.local_now(made.DB, made.UID).date(), series.zone(made.DB, made.UID),
+                                             runs[-1]["cfg"].get("milestones"))[1] for x in spans] for s in ss]
+                mine.append(((name, way), {k: whole(pid, k) for k in phone_labs.SHOWS}, ss, charts, [phone_labs._about(ss, s) for s in ss]))
+        n = 0
+        for (at, lists, ss, charts, abouts), page in zip(mine, on_the_page(pages, runs), strict=True):
+            for k in phone_labs.SHOWS:
+                self.same_list(lists[k], page[k], (at, k))
+                n += len(rows(lists[k]))
+            self.assertEqual([lists["all"]["counts"][k] for k in ("all", "since")], [page["all"]["n"], page["since"]["n"]], at)
+            self.assertEqual([s.name for s in ss], [x["name"] for x in page["labs"]], at)
+            for s, own, about, x in zip(ss, charts, abouts, page["labs"], strict=True):
+                self.assertEqual(about[0] and [about[0]["said"], about[0]["why"], about[0]["source"].startswith(x["about"]["credit"] + ". ")],
+                                 x["about"] and [x["about"]["measures"], x["about"]["why"], True], (at, s.name))
+                self.assertEqual(about[1], x["page"], (at, s.name))
+                self.assertEqual([as_page(phone_labs._value(s, p)) for p in s.points[::-1][:50]], x["results"], (at, s.name))
+                for span, a, b in zip(spans, own, x["charts"] or [None] * len(spans), strict=True):
+                    self.same_chart(a, b, (at, s.name, span))
+        return n
+
+    def same_list(self, got, page, at):
+        groups = [g for g in got["groups"] if g["name"] != phone_labs.IN_WORDS]
+        self.assertEqual([g["name"] for g in groups], [g["name"] for g in page["groups"]], at)
+        for g, h in zip(groups, page["groups"], strict=True):
+            for a, b in zip(g["labs"], h["rows"], strict=True):
+                self.assertEqual({"name": a["name"], "last": [as_page(v) for v in (a["value"], *a["also"])], "chg": [a["change_said"], a["change_since"]],
+                                  "age": a["age_said"], "old": a["old"], "isNew": a["new"]}, {k: v for k, v in b.items() if k != "id"}, at)
+        self.assertEqual([[r["name"], r["value"]["said"], r["value"]["flag"], r["value"]["day"]] for g in got["groups"] if g["name"] == phone_labs.IN_WORDS
+                          for r in g["labs"]], [[n, v, FLAG.get(f), d] for n, v, f, d in page["words"]], at)
+        self.assertEqual(got["said"], page["find"], at)
+        ids = [r["id"] for r in rows(got)]
+        self.assertEqual(len(set(ids)), len(ids), at)
+
+    def same_chart(self, a, b, at):
+        if a is None or b is None:
+            return self.assertEqual(a, b, at)
+        self.assertEqual((a["from"], a["to"]), (b["from"], b["to"]), at)
+        if not b["n"]:
+            return self.assertEqual((a["points"], a["said"]), ([], phone_labs.NONE_IN_SPAN), at)
+        self.assertEqual(len(a["points"]), min(b["n"], len(a["points"]) if b["n"] > 200 else b["n"]), at)
+        if len(b["steps"]) <= 200:
+            self.assertEqual([[x[k] for k in ("from", "to", "low", "high", "said")] for x in a["bands"]], b["steps"], at)
+        self.assertEqual((a["low"], a["high"]), (b["lo"], b["hi"]), at)
+        self.assertEqual([[x["y"], x["said"]] for x in a["levels"]], b["levels"], at)
+        self.assertEqual([[x["t"], x["day"]] for x in a["ticks"]], b["ticks"], at)
+        self.assertEqual([[x["t"], x["day"], x["label"]] for x in a["marks"]], b["marks"], at)
+        says = re.sub(r" from \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d,", ",", b["says"]).replace(" Left and right arrow keys step through them.", "")
+        self.assertEqual(re.sub(" +", " ", a["said"]), re.sub(" +(?=[ .,;])", "", says), at)
+
+
+class Agrees(Same):
+    def test_agrees_with_the_page_on_every_sample(self):
+        pids = {}
+        for imp, case, _ in make_samples.CASES:
+            data = importers.run(importers.files_in(os.path.join(make_samples.FIXTURES, imp, case)), name=imp)["data"]
+            if data.get("labs"):
+                pid = pids[f"{imp}/{case}"] = profile(case)
+                bring(pid, data, fmt=imp)
+                made.own_ranges(pid)
+        self.assertGreater(len(pids), 12)
+        self.assertGreater(self.agrees(pids), 300)
+
+    def test_agrees_with_the_page_on_ten_years(self):
+        pid = made.ten_years()
+        put(pid, milestones=[{"date": "2025-06-01", "label": "Surgery (fictional)"}, {"date": "2019-02-03", "label": "Diagnosis (fictional)", "primary": True}])
+        self.assertGreater(self.agrees({"ten years": pid}), 100)
+
+    def test_agrees_with_the_page_on_every_rule(self):
+        pid = made.made_up()
+        latest_seen.leave(made.DB, made.UID, pid, 10**9)
+        ahead = [lab("Copper", "ug/dL", [["2026-10-10T08:00:00", 80, 60, 120, "", "80"], ["2027-03-01T08:00:00", 130, 60, 120, "", "130"]], txt=[["2027-03-02T08:00:00", "Hemolyzed"]]),
+                 # two results at one time, "<5", printed to other places, a text later than its numbers and flagged, one of each
+                 lab("Ferritin", "ng/mL", [["2026-05-01T08:00:00", 30.25, 20, 200, "", "30.25"], ["2026-05-01T08:00:00", 12, 20, 200, "", "12"]]),
+                 lab("Troponin (fictional)", "ng/mL", [["2026-05-01T08:00:00", .018, None, None, "", "0.018"], ["2026-05-02T08:00:00", .021, None, None, "", "0.021"]]),
+                 lab("Urine marker (fictional)", "mg/L", [["2026-05-01T08:00:00", 5, None, None, "", "<5"], ["2026-05-02T08:00:00", 6, None, None, "", "6"]]),
+                 lab("alpha (fictional)", "mg/L", [["2024-05-01T08:00:00", 5, None, None, "", "5"], ["2025-11-19T08:00:00", 5, None, None, "A", "5.0"]])]
+        bring(pid, ahead)
+        self.agrees({"made up": pid})
+        seen_as()
+        got = labs(pid)
+        by = {r["name"]: r for r in rows(got)}
+        self.assertEqual((by["Troponin (fictional)"]["change_said"], by["Urine marker (fictional)"]["change_said"]), ("↑ 0.003", "change not worked out"))
+        self.assertEqual((by["alpha (fictional)"]["change_said"], by["alpha (fictional)"]["old"]), ("no change", True))
+        self.assertEqual([v["said"] for v in (by["Ferritin"]["value"], *by["Ferritin"]["also"])], ["12", "30.25"], "both at that time, the flagged one first")
+        copper = by["Copper"]
+        self.assertEqual((copper["value"]["said"], copper["value"]["flag"], copper["age_said"]), ("130", "high", "dated ahead of today"))
+        self.assertEqual([p["day"] for p in one(pid, copper["key"], "1y")["chart"]["points"]], ["2026-10-10"], "a year ends today at the latest")
+        self.assertEqual(len(one(pid, copper["key"], "all")["chart"]["points"]), 2)
+        self.assertIn("given in words, not judged here", got["said"])
+        self.assertEqual([g["name"] for g in got["groups"]][-2:], ["Other", phone_labs.IN_WORDS])
+
+
+class Labs(Same):
+    def test_new_till_they_leave(self):
+        """New since they last left Labs, through the web page's own marker and route."""
+        seen_as()
+        pid = profile("New", [lab("Zinc", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
+        ask = lambda show="all": inside("GET", f"/api/profiles/{pid}/phone/labs?show={show}").json()   # noqa: E731
+        got = ask("since")
+        self.assertEqual((got["counts"]["since"], got["groups"], got["none_said"], got["looked"]), (0, [], phone_labs.FIRST_LOOK, None))
+        r = inside("PUT", f"/api/profiles/{pid}/latest/seen", {"import": got["newest"]})
+        self.assertEqual(r.status_code, 200)
+        got = ask("since")
+        self.assertEqual((got["none_said"], got["looked"]), (phone_labs.NOTHING_NEW, NOW[:10]))
+        bring(pid, [lab("Copper", "ug/dL", [["2025-01-10T08:00:00", 70, 60, 120, "", "70"]])])
+        bring(pid, [lab("Zinc", "ug/dL", [["2025-01-10T08:00:00", 70, 60, 120, "", "70"]])])
+        for _ in range(2):   # looking at them marks nothing
+            got = ask("since")
+            self.assertEqual([(x["name"], x["value"]["said"], x["new"]) for x in rows(got)], [("Zinc", "70", True), ("Copper", "70", True)])
+        self.assertEqual([(x["name"], x["value"]["said"], x["new"]) for x in rows(ask())], [("Zinc", "80", True), ("Copper", "70", True)])
+        self.agrees({"new": pid}, made.WAYS[:1])
+        # one that comes while they look stays new: the marker goes to what the list had
+        bring(pid, [lab("Iron", "ug/dL", [["2025-01-10T08:00:00", 70, 60, 120, "", "70"]])])
+        inside("PUT", f"/api/profiles/{pid}/latest/seen", {"import": got["newest"]})
+        self.assertEqual([x["name"] for x in rows(ask("since"))], ["Iron"])
+
+    def test_words_alone(self):
+        seen_as()
+        pid = profile("Words", [lab("HIV 1/2 Antibody", "", [], txt=[["2026-01-10T08:00:00", "Non-reactive"], ["2025-01-10T08:00:00", "Not detected. " * 400]])])
+        got = labs(pid)
+        r, = rows(got)
+        self.assertEqual((r["value"]["said"], r["value"]["unit"], r["value"]["place"], r["value"]["note"], r["change_said"]),
+                         ("Non-reactive", "", None, "given in words, not judged here", None))
+        self.assertEqual(got["said"], "No result given in numbers is outside its reference range at its latest result; HIV 1/2 Antibody: given in words, not judged here.")
+        self.assertEqual(labs(pid, "outside")["none_said"], "No lab's latest result given in numbers is flagged; HIV 1/2 Antibody: given in words, not judged here.")
+        x = one(pid, r["key"])
+        self.assertEqual((x["chart"], x["results"], x["value"]["said"], x["next"]), (None, [], "Non-reactive", None))
+        self.assertEqual([t["value"]["day"] for t in x["texts"]], ["2026-01-10", "2025-01-10"])
+        self.assertEqual(len(x["texts"][1]["value"]["said"]), 2000)
+        self.assertTrue(x["texts"][1]["value"]["said"].endswith("…"))
+        self.agrees({"words": pid})
+
+    def test_no_records_and_no_labs(self):
+        for pid in (profile("Empty"), profile("No labs", {"events": [{"id": 1, "t": "2026-01-10", "k": "visit", "title": "Visit"}], "details": {}, "labs": []})):
+            got = labs(pid)
+            self.assertEqual((got["groups"], got["said"], got["none_said"], got["next"]), ([], None, phone_labs.NO_LABS, None))
+            self.assertIsNone(one(pid, "x"))
+
+    def test_two_rows_with_one_key(self):
+        """Rare (series.find): each row still has an id of its own, the same whatever the list shows."""
+        p = series.Point(0, "1970-01-01", 1.0, "1", None, 0.5, "≤ 0.5", "high", None, "", False, 0, None)
+        ss = [series.Series("k", n, "Other", "", (p,), (series.Text(1, "1970-01-01", "Seen", "flagged", None, False, False, "", False),), ("k",), n, "") for n in ("A", "B", "C")]
+        ids = phone_labs._ids(ss)
+        self.assertEqual([ids[id(s)] for s in ss], ["k", "k-2", "k-3"])
+        got = [phone_labs._said_row(r, last, ids[id(r.s)], datetime.date(2026, 1, 1), False)["id"] for _, rs in phone_labs._grouped(phone_labs._rows(ss)) for r, last in rs]
+        self.assertEqual(got, ["k", "k-2", "k-3", "k-words", "k-2-words", "k-3-words"])
+
+    def test_a_list_in_pages(self):
+        seen_as()
+        many = [lab(f"Marker {i:04d} (fictional)", "mg/L", [["2026-01-10T08:00:00", i, 0, 100, "", str(i)]], f"Panel {i // 40}") for i in range(450)]
+        pid = profile("Many", many)
+        got = labs(pid)
+        self.assertEqual((len(rows(got)), got["next"], got["counts"]["all"]), (200, 200, 450))
+        self.assertEqual([r["name"] for r in rows(whole(pid))], [f"Marker {i:04d} (fictional)" for i in range(450)])
+        self.agrees({"many": pid}, made.WAYS[:1], ["all"])
+        self.assertEqual(labs(pid, after=10**30)["groups"], [])
+
+    def test_names_in_the_pages_order(self):
+        names = {n for s in explanations.index()["names"] for n in (s, s.title(), s.upper())} | {
+            "Émile", "emile", "E mile", "µ marker", "β-hCG", "beta", "a-b", "ab", "a b", "a/b", "a(b)", "a%", "a#", "A", "a", "aB", "Ab", "a1", "a10", "a2", "a_b", "a.b", "a,b", "a+b", "a'b"}
+        names = sorted(names)
+        random.Random(4).shuffle(names)
+        self.assertEqual(sorted(names, key=phone_labs._order), page_js(f"{json.dumps(names)}.sort((a, b) => a.localeCompare(b))", []))
+
+
+class OneLab(Same):
+    def test_a_labs_page(self):
+        seen_as()
+        pid = made.made_up()
+        for r in rows(labs(pid)):
+            got = inside("GET", f"/api/profiles/{pid}/phone/labs/{r['key']}")
+            self.assertEqual(got.status_code, 200)
+            got = got.json()
+            self.assertEqual(got["key"], r["key"])
+            if not r["id"].endswith("-words"):
+                self.assertEqual([got[k] for k in ("name", "value", "also", "change_said", "change_since", "age_said")], [r[k] for k in ("name", "value", "also", "change_said", "change_since", "age_said")])
+        hb = next(s for s in ready(pid) if s.name == "Hb" and s.unit == "g/dL")
+        got = one(pid, hb.key)
+        self.assertEqual((got["recorded_said"], got["span"], got["from_said"]), ("In the records: Hemoglobin", "2y", hb.points[-1].source))
+        self.assertEqual(got["results"][0]["value"]["reported_said"], "Reported 131 g/L, ref 120–155")
+        self.assertIn("hemoglobin", got["about"]["said"].lower())
+        # the last span asked for with nothing in it is drawn empty; with none asked for, all of them are drawn
+        old = profile("Old", [lab("Zinc", "ug/dL", [["2015-01-10T08:00:00", 80, 60, 120, "", "80"]]), lab("Iron", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
+        key = next(s.key for s in ready(old) if s.name == "Zinc")
+        self.assertEqual((one(old, key)["span"], len(one(old, key)["chart"]["points"])), ("all", 1))
+        self.assertEqual((one(old, key, "1y")["chart"]["said"], one(old, key, "1y")["chart"]["points"]), (phone_labs.NONE_IN_SPAN, []))
+
+    def test_what_is_refused(self):
+        pid = profile("Refused", [lab("Zinc", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
+        at = f"/api/profiles/{pid}/phone/labs"
+        key = ready(pid)[0].key
+        for path, status in ((f"{at}/nothing-so-named", 404), (f"{at}?show=nothing-so-named", 400), (f"{at}/{key}?span=nothing-so-named", 400),
+                             ("/api/profiles/999999/phone/labs", 404), (f"/api/profiles/999999/phone/labs/{key}", 404), (f"{at}?after=-1", 422)):
+            r = inside("GET", path)
+            self.assertEqual(r.status_code, status, path)
+            self.assertNotIn(b"nothing-so-named", r.body)
+        self.assertEqual(inside("GET", f"{at}/nothing-so-named").json()["detail"], phone_labs.GONE)
+        for path in (at, f"{at}/{key}"):
+            self.assertEqual(mode.client.get(path).status_code, 404, "only the app itself is answered")
+        other = made.prof.create_profile(made.DB, "Someone else's (fictional)")
+        self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/labs").status_code, 404)
+
+    def test_the_fixed_words_are_the_pages(self):
+        says = json.loads(re.search(r"^const EXPLAIN_SAYS = (\{.*\});", made.js("explain.js"), re.M).group(1))
+        self.assertEqual((phone_labs.GENERAL, phone_labs.REVIEWED, phone_labs.NOT_REVIEWED), (says["general"], says["reviewed"], says["notReviewed"]))
+        self.assertEqual(phone_labs.SPECIMENS, set(page_js("[...EXPLAIN_SPECIMENS]", ["explain.js"])))
+
+    def test_which_explanation_is_a_labs(self):
+        """By its code alone where it has one, else its name, never a urine test's by the blood test's."""
+        base = ["Glucose", "Sodium", "Hemoglobin", "Potassium", "constructor", "A lab"]
+        names = [f"{b}{x}" for b in base for x in ("", " (UA)", " (U)", " (U/A)", " (24 hr urine)", " (24 hr)", " (mg/dL)", " (fasting)", " (CSF)", " (a) b)", " (urine) (mg/dL)", " ( Ur )", " (", ")", ", Blood (mmol/L)")]
+        labs_ = [(n, c) for n in names + ["Urine Protein (24 hr)"] for c in ("", "2345-7", "2350-7", "HGB", "718-7", "2345-7 ")]
+        ix = explanations.index()
+        page = page_js(f"{json.dumps(labs_)}.map(([name, loinc]) => (SERIES = [{{name, loinc}}], explainFind(IX, name)))", ["explain.js"], f"var SERIES = [], IX = {json.dumps(ix)};")
+        self.assertEqual([phone_labs._found(ix, c.strip(), n) for n, c in labs_], page)
+        self.assertGreater(len({x for x in page if x is not None}), 3)
+
+
+def points(values, flag=lambda i, v: None, step=made.series.DAY_MS, rng=lambda i: (None, None, None)):
+    return [series.Point(i * step, "2020-01-01", float(v), str(v), *rng(i), flag(i, v), None, "", False, 0, None) for i, v in enumerate(values)]
+
+
+class Chart(unittest.TestCase):
+    def test_thinned_by_the_picture(self):
+        rnd = random.Random(2)
+        for n, share in ((201, 0), (4000, .01), (4000, .036), (4000, .5), (4000, 1), (900, .2)):
+            values = [rnd.gauss(10, 2) for _ in range(n)]
+            ps = points(values, lambda i, v: "high" if rnd.random() < share else None)
+            got = phone_labs._thinned(ps, ps[0].t - 1, ps[-1].t + 1)
+            self.assertLessEqual(len(got), 200, (n, share))
+            self.assertGreater(len(got), 100, (n, share))
+            self.assertEqual(got, sorted(got, key=lambda p: p.t))
+            self.assertEqual((got[0], got[-1]), (ps[0], ps[-1]))
+            kept, flagged = set(got), [p for p in ps if p.flag]
+            if len(flagged) <= 150:
+                self.assertLessEqual(set(flagged), kept, "every flagged one")
+            else:   # each stretch with a flagged one shows one
+                wide = ps[-1].t / 40
+                self.assertLessEqual({int(p.t / wide) for p in flagged}, {int(p.t / wide) for p in got if p.flag} | {40})
+            self.assertLessEqual({min(ps, key=lambda p: p.value), max(ps, key=lambda p: p.value)}, kept, "the lowest and the highest")
+        same = points([5] * 150)
+        self.assertEqual(phone_labs._thinned(same, 0, 1), same)
+        # a spike among level results is in it, wherever it is; the first 200 would miss it
+        for at in (250, 1234, 2999):
+            ps = points([50 if i == at else 5 for i in range(3000)])
+            self.assertIn(ps[at], phone_labs._thinned(ps, 0, ps[-1].t))
+
+    def test_bands_no_narrower_than_the_plot_shows(self):
+        """A range that changes with every result, for ten years: in each column the one it holds most of, none where most
+        results have none."""
+        def rng(i):
+            return (None, None, None) if i >= 2000 and i % 5 else (1.0, 2.0, "1–2") if i % 3 else (3.0, 4.0, "3–4")
+        ps = points([1] * 3650, rng=rng)
+        got = phone_labs._bands(ps, ps[0].t, ps[-1].t)
+        self.assertLessEqual(len(got), 200)
+        self.assertEqual({b["said"] for b in got}, {"Range 1–2"})
+        self.assertEqual(got[0]["from"], 0)
+        self.assertLess(abs(got[-1]["to"] - 2000 * series.DAY_MS), 2 * ps[-1].t / 200)
+
+    def test_time_ticks_as_the_pages(self):
+        """For windows of any length, in zones east and west and over a clock change."""
+        rnd, windows = random.Random(9), []
+        for days in (1, 2, 3, 9, 20, 40, 70, 100, 200, 365, 730, 1500, 4000, 9000):
+            for _ in range(12):
+                a = rnd.randrange(-20 * 365, 55 * 365) * series.DAY_MS + rnd.randrange(series.DAY_MS)
+                windows.append((a, a + days * series.DAY_MS))
+        path = os.path.join(made.TMP, "ticks.js")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("var DAY = 864e5;" + "".join(made.taken("chartkit.js", rf"^const {n} = [^\n]*") for n in ("CK_STEPS", "CK_DAYS")) + made.taken("chartkit.js", r"^function ckStepTicks\(.*?^\}"))
+        for zone in ("America/New_York", "Asia/Tokyo", "Europe/London"):
+            page = page_js(f"(useDates('{zone}', 'mdy'), {json.dumps(windows)}.map(([a, b]) => CK_STEPS.filter(([n, u]) => (b - a) / DAY / (n * CK_DAYS[u]) < 40).map(([n, u]) => ckStepTicks(a, b, n, u))"
+                           ".find(t => t.length <= 5).map(k => [k.t, isoDay(k.t)])))", ["dates.js", path])
+            clock_ = series._Zone(zoneinfo.ZoneInfo(zone))
+            self.assertEqual([[[t["t"], t["day"]] for t in phone_labs._ticks(clock_, a, b)] for a, b in windows], page, zone)
+
+    def test_any_numbers(self):
+        """Values as a crafted file may bring them, and times to the ends of the calendar: a chart, and numbers JSON can hold."""
+        rnd = random.Random(6)
+        z = series._Zone(None)
+        for _ in range(400):
+            vs = [rnd.choice((0, -0.0, 1e308, -1e308, 5e-324, 1e-13, 1e16, 1e16 + 2, 7, 1e-7)) for _ in range(rnd.randint(1, 4))]
+            ends = [z.instant(t) for t in ("0001-01-01", "1970-01-01", "2026-01-01", "9999-12-30")]
+            ts = sorted(rnd.choice(ends) for _ in vs)
+            ps = tuple(p._replace(t=t, low=rnd.choice((None, 1.0, -1e308)), range_said="≥ 1") for p, t in zip(points(vs), ts))
+            s = series.Series("k", "A", "Other", "", ps, (), ("k",), "A", "")
+            for span in ("1y", "2y", "all", ""):
+                name, got = phone_labs._chart([s], s, span, datetime.date(2026, 11, 20), z, [])
+                json.dumps(got, allow_nan=False)
+                self.assertLessEqual(len(got["ticks"]), 5)
+                self.assertLessEqual(len(got["levels"]), 8)
+
+
+class Size(unittest.TestCase):
+    MOST = 200_000
+
+    def sizes(self, pid):
+        for show in phone_labs.SHOWS:
+            after = 0
+            while after is not None:
+                got = inside("GET", f"/api/profiles/{pid}/phone/labs?show={show}&after={after}")
+                self.assertLess(len(got.body), self.MOST)
+                after = got.json()["next"]
+        for key in {s.key for s in ready(pid)}:
+            for span in phone_labs.SPANS:
+                self.assertLess(len(inside("GET", f"/api/profiles/{pid}/phone/labs/{key}?span={span}").body), self.MOST)
+
+    def test_ten_years(self):
+        self.sizes(made.ten_years())
+
+    def test_long_words_and_many(self):
+        """Names, units and words as long as a file may have, each result flagged, a range that changes with each."""
+        long = "検査" * 3000
+        big = lab(long, long, [[(datetime.date(2016, 1, 1) + datetime.timedelta(i)).isoformat(), i, i, i + 1 + i % 7, "A", f"{i}"] for i in range(3600)], long,
+                  txt=[[(datetime.date(2016, 1, 1) + datetime.timedelta(i)).isoformat(), f"{i} {long}"] for i in range(300)])
+        once = lab("At once (fictional)", "mg/L", [["2026-01-10T08:00:00", i, None, None, "", f"{i}"] for i in range(3000)])
+        pid = profile("Long", [big, once, *(lab(f"{i} {long}", long, [["2026-01-10T08:00:00", 5, None, None, "", "5"]], long) for i in range(300))])
+        self.sizes(pid)
+        s = max(ready(pid), key=lambda s: len(s.texts))
+        days, after = [], 0
+        while after is not None:
+            got = one(pid, s.key, texts_after=after)
+            days += [t["value"]["day"] for t in got["texts"]]
+            after = got["texts_next"]
+        self.assertEqual((len(days), len(set(days))), (300, 300))
+        days, after = [], 0
+        while after is not None:
+            got = one(pid, s.key, after=after)
+            days += [t["value"]["day"] for t in got["results"]]
+            after = got["next"]
+        self.assertEqual(days, [p.day for p in s.points[::-1]])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

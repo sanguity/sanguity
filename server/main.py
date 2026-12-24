@@ -2649,6 +2649,7 @@ app.include_router(__import__("server.routes_household", fromlist=["router"]).ro
 app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)     # visit prep (#1668)
 if config.PHONE:   # the phone app's own: a server has none of them
     app.include_router(__import__("server.routes_phone", fromlist=["router"]).router)   # its backup file and that file's password
+    app.include_router(__import__("server.routes_phone_labs", fromlist=["router"]).router)   # its Labs, one lab's page
 
 
 # in Docker, nginx serves www/ and only proxies /api/ here; a server run without nginx (development), or serving
