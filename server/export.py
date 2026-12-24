@@ -1078,6 +1078,20 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     return n
 
 
+class _Undone(Exception):
+    """A try of restore() is over (tried)."""
+
+
+@contextlib.contextmanager
+def tried(db, pid, data, photo, own=None, owner=None):
+    """(phone mode) What restore() would write now, there for what's inside to read and undone after it, whatever happens,
+    so a review says what an export changes by its rows and never by a second reading of its rules. Yields restore()'s
+    counts. photo(file) gives None for each, so no picture is written."""
+    with contextlib.suppress(_Undone), dbm.transaction(db):
+        yield restore(db, pid, data, photo, [], own=own, owner=owner)
+        raise _Undone
+
+
 def _enc(obj):
     return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
 

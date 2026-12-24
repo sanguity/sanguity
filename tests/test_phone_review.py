@@ -6,6 +6,8 @@
 - Asks: nothing is picked for the person where the engine isn't sure, and nothing is saved while such a question is open;
   answers are kept with the job, and only for the question they were given to.
 - Corrections: an export's, each named with the record it changes, found in the records and never as the export says it.
+- Promise: for a sample of every importer, and an export holding one of everything it can put back, what's changed by adding
+  it is what the review said: each change has its line, and the counts are the same.
 - True: a result dated after today is never the latest, and what a file says is plain text of a bounded length.
 - Words: no message an import can end with speaks of a server or an upload; each is found in the engine's own source.
 
@@ -13,11 +15,11 @@ Fictional data only.
 
   python3 tests/test_phone_review.py
 """
-import ast, glob, io, json, os, re, time, unittest
+import ast, collections, glob, io, json, os, re, time, unittest
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, cycle_tracking, export, jobs, phone_review, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, crossmatch, cycle_tracking, edits, encounters, export, family, jobs, phone_review, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 ROOT, inside, database = mode.ROOT, mode.inside, mode.database
@@ -118,6 +120,12 @@ def said(r):
 def an_export(events, corrections=None, **more):
     return {"README.txt": "Sanguity export: a fictional one\n",
             "data.json": json.dumps({"events": events, "details": {}, "labs": [], "costs": [], "corrections": corrections or {}, **more})}
+
+
+def uploads_text(n, month):
+    """A spreadsheet of Asks.names' tests, in another month."""
+    words = ["".join(chr(97 + i // 26 ** k % 26) for k in range(3)) for i in range(n)]
+    return HEAD + "".join(f"2025-{month:02}-14,Quix{w},14,ng/mL,\n" for w in words)
 
 
 def visit(i, title, day="2026-02-14", **more):
@@ -299,6 +307,61 @@ class Asks(unittest.TestCase):
         with database() as db:
             self.assertEqual({s["name"] for s in records.assemble(db, pid)["labs"]}, {"Quixotin", "Quixotin Level"})
 
+    def names(self, n, extra=""):
+        """A review with n names the engine is sure of, each a test here."""
+        pid = new_profile()
+        words = ["".join(chr(97 + i // 26 ** k % 26) for k in range(3)) for i in range(n)]
+        saved(pid, {"a.csv": HEAD + "".join(f"2025-03-14,Quix{w} Level,12,ng/mL,\n" for w in words)})
+        return pid, added(pid, {"b.csv": HEAD + "".join(f"2025-04-14,Quix{w},13,ng/mL,\n" for w in words)})
+
+    def test_a_pick_nobody_was_shown_isnt_applied(self):
+        pid, jid = self.names(60)
+        r = review(pid, jid)
+        self.assertEqual((len(r["asks"]), all(a["picked"] for a in r["asks"])), (phone_review.ASKS, True))
+        self.assertIn("20 more lab names could be one of your tests. They stay as the file has them.", said(r))
+        add(pid, jid)
+        with database() as db:
+            names = [s["name"] for s in records.assemble(db, pid)["labs"]]
+        self.assertEqual((len(names), sum(n.endswith(" Level") for n in names)), (120, 100))   # 60 here before, 40 joined to them
+
+    def test_a_remembered_name_nobody_was_shown_isnt_applied(self):
+        """A match made for another import before is a pick too: past the cap, this file's names stay as they are."""
+        pid, jid = self.names(60)
+        for q in range(2):   # the first 40, then the 20 left, remembered
+            add(pid, jid)
+            jid = added(pid, {f"{q}.csv": uploads_text(60, 5 + q)})
+        r = review(pid, jid)
+        shown = {a["said"].split("”")[0][1:] for a in r["asks"]}
+        add(pid, jid)
+        with database() as db:
+            new = {s["name"] for s in records.assemble(db, pid)["labs"] for p in s["pts"] if p[0].startswith("2025-06")}
+        self.assertEqual({n for n in new if not n.endswith(" Level")}, {n for n in new if n.removesuffix(" Level") not in shown})
+
+    def test_more_questions_than_shown_come_after(self):
+        pid = new_profile()
+        rows = [f"Quix{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(50)]
+        saved(pid, {"a.csv": HEAD + "".join(f"2025-03-14,{w},12,ng/mL,\n" for w in rows)})
+        jid = added(pid, {"b.csv": HEAD + "".join(f"2025-04-14,{w},3,mmol/L,\n" for w in rows)})
+        r = review(pid, jid)
+        self.assertEqual((len(r["asks"]), r["can_add"], said(r)[0]), (40, False, "10 more questions come after these."))
+        r = answer(pid, jid, {a["id"]: "apart" for a in r["asks"]}).json()
+        left = [a["id"] for a in r["asks"] if a["picked"] is None]
+        self.assertEqual((len(left), r["can_add"], "come after" in " ".join(said(r))), (10, False, False))
+        self.assertEqual(inside("POST", path(pid, jid, "add")).status_code, 409)
+        self.assertTrue(answer(pid, jid, {i: "apart" for i in left}).json()["can_add"])
+
+    def test_rows_have_the_name_theyre_saved_under(self):
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin Level,12,ng/mL,\n"})
+        jid = added(pid, {"b.csv": HEAD + "2025-04-14,Quixotin,13,ng/mL,\n"})
+        self.assertEqual(review(pid, jid)["groups"][0]["rows"][0]["what"], "Quixotin Level")
+        self.assertEqual(answer(pid, jid, {"name:0": "own"}).json()["groups"][0]["rows"][0]["what"], "Quixotin")
+        pid = new_profile()
+        saved(pid, {"a.csv": self.TWO})
+        jid = added(pid, {"b.csv": self.OTHER})
+        self.assertEqual(review(pid, jid)["groups"][0]["rows"][0]["what"], "Quixotin")
+        self.assertEqual(answer(pid, jid, {"unit:0": "apart"}).json()["groups"][0]["rows"][0]["what"], "Quixotin (mmol/L)")
+
     def test_a_payments_file(self):
         pid = new_profile()
         with open(os.path.join(FIXTURES, "payments-choose", "actual-budget.csv"), "rb") as f:
@@ -306,12 +369,13 @@ class Asks(unittest.TestCase):
         r = review(pid, jid)
         self.assertEqual((r["state"], r["can_add"], r["groups"], r["button"]), ("review", False, [], "Read the payments"))
         self.assertTrue(r["asks"] and all(a["picked"] is None for a in r["asks"]))
+        self.assertIsNone(r["later"])   # none is chosen yet
         picked = {}
         for a in r["asks"]:
             care = [o["value"] for o in a["options"] if o["said"].startswith(("Medical", "Pharmacy", "Dental"))]
             picked[a["id"]] = care if a["many"] else "no"
         r = answer(pid, jid, picked).json()
-        self.assertTrue(r["can_add"])
+        self.assertEqual((r["can_add"], r["later"]), (True, None))
         self.assertEqual(r, review(pid, jid))
         r = add(pid, jid)   # read again with them: nothing is saved yet
         self.assertEqual((r["state"], r["import"], r["headline"], r["button"]), ("review", None, "4 new records", "Add 4 records"))
@@ -328,7 +392,7 @@ class Asks(unittest.TestCase):
             asks = review(pid, jid)["asks"]
             r = answer(pid, jid, {a["id"]: [o["value"] for o in a["options"] if o["said"].startswith(name)] if a["many"] else "no"
                                   for a in asks if not a["id"].startswith("sign")}).json()
-            self.assertEqual(r["button"], "Read the payments")
+            self.assertEqual((r["button"], r["later"], r["groups"]), ("Read the payments", None, []))
             self.assertEqual(add(pid, jid)["headline"], n)
 
     def test_every_payment_is_for_care(self):
@@ -385,13 +449,13 @@ class Corrections(unittest.TestCase):
                          self.edit("merge", "fict:visit:2", other="fict:visit:3")],
                "labmaps": [{"importer": "csv", "name": "HGB x", "unit": "g/dL", "loinc": "", "target": "Hemoglobin", "checked": True, "at": 1, "by": "r"}]}
         r = review(pid, added(pid, an_export([visit(3, "New visit", "2026-04-01")], fix)))
-        self.assertEqual([n for n in r["notes"] if n["open"]], [{"open": True, "said": s} for s in (
-            "Hides: Office visit, 14 Feb 2026 (already here)",
-            "Changes the date to 9 Mar 2026: Eye exam, 2 Mar 2026 (already here)",
-            "Joins into one: Eye exam, 2 Mar 2026 (already here) and New visit, 1 Apr 2026 (new)",
-            "Renames to “Check-up”: New visit, 1 Apr 2026 (new)",
-            "Hides: Gone, 1 Jan 2020 (not in these records)",
-            "Files “HGB x” under Hemoglobin (for later imports)")])
+        self.assertEqual([n for n in r["notes"] if n["open"]], [{"open": True, "said": s, "read": False} for s in (
+            "Hides: “Office visit”, 14 Feb 2026 (already here)",
+            "Changes the date to 9 Mar 2026: “Eye exam”, 2 Mar 2026 (already here)",
+            "Joins into one: “Eye exam”, 2 Mar 2026 (already here) and “New visit”, 1 Apr 2026 (new)",
+            "Renames to “Check-up”: “New visit”, 1 Apr 2026 (new)",
+            "Hides: “Gone”, 1 Jan 2020 (not in these records)",
+            "Files “HGB x” under “Hemoglobin” (for later imports)")])
 
     def test_an_export_of_corrections_alone(self):
         """What changes only what's here already isn't nothing: it's said, and the button doesn't speak of new records."""
@@ -401,7 +465,7 @@ class Corrections(unittest.TestCase):
         r = review(pid, jid)
         self.assertEqual((r["state"], r["headline"], r["button"], r["already"]),
                          ("review", "Changes to your records", "Make these changes", "1 is here already and won't be added again"))
-        self.assertIn("Hides: Office visit, 14 Feb 2026 (already here)", said(r))
+        self.assertIn("Hides: “Office visit”, 14 Feb 2026 (already here)", said(r))
         add(pid, jid)
         with database() as db:
             self.assertEqual(records.assemble(db, pid)["events"], [])
@@ -419,7 +483,7 @@ class Corrections(unittest.TestCase):
         fix = {"edits": [self.edit("hide", f"fict:visit:{i}") for i in range(1, 601)] + [self.edit("hide", "fict:visit:700")]}
         r = review(pid, added(pid, an_export([visit(i, f"Visit {i}") for i in range(1, 601)], fix)))
         got = said(r)
-        self.assertEqual(got[0], "Hides: Kept visit, 14 Feb 2026 (already here)")
+        self.assertEqual(got[0], "Hides: “Kept visit”, 14 Feb 2026 (already here)")
         self.assertEqual(got[phone_review.CORRECTIONS], f"And {601 - phone_review.CORRECTIONS} more changes, none to records already here")
         self.assertLess(len(json.dumps(r)), 20_000)
 
@@ -428,11 +492,355 @@ class Corrections(unittest.TestCase):
         saved(pid, {"a.csv": HEAD + "2025-03-14,Ferritin,41,ng/mL,\n"})
         with database() as db:
             s = records.assemble(db, pid, raw=True)["labs"][0]
-        from server import crossmatch
         key = crossmatch.result_key(s, 0)
         fix = {"edits": [{"action": "result_day", "key": key, "value": {"day": "2025-03-15", "days": 1, "was": {"t": s["pts"][0][0]}}, "at": 1, "by": "r"}]}
         r = review(pid, added(pid, an_export([], fix)))
-        self.assertEqual(said(r)[0], "Moves to 15 Mar 2025: Ferritin 41 ng/mL, 14 Mar 2025 (already here)")
+        self.assertEqual(said(r)[0], "Moves to 15 Mar 2025: “Ferritin” 41 ng/mL, 14 Mar 2025 (already here)")
+
+
+GROUP = {"visit": "Visits", "stay": "Visits", "contact": "Calls and chart activity", "procedure": "Procedures", "imaging": "Imaging and other reports",
+         "study": "Imaging and other reports", "message": "Messages", "appt_msg": "Messages", "auto_msg": "Messages", "letter": "Letters and notes",
+         "document": "Letters and notes", "med": "Medications", "rx": "Pharmacy fills", "immunization": "Vaccines"}
+LATER = {"claim": ("claim", "claims"), "milestones": ("other record", "other records"), "exercise": ("workout", "workouts"), "journal": ("journal entry", "journal entries"), "med_doses": ("logged dose", "logged doses"),
+         "med_reminders": ("medication reminder", "medication reminders"), "cost_plans": ("plan year", "plan years"), "cost_bills": ("bill", "bills"),
+         "insurance_plans": ("insurance plan", "insurance plans"), "followups": ("follow-up", "follow-ups"), "records_requests": ("records request", "records requests"),
+         "claim_appeals": ("appeal", "appeals"), "doc_tags": ("document tag", "document tags"), "doc_rules": ("document rule", "document rules"),
+         "journal_photos": ("photo", "photos"), "outOfPocket.payments": ("payment", "payments"),
+         "own med": ("medication of your own", "medications of your own"), "own relative": ("family history entry of your own", "family history entries of your own"),
+         "shared prep": ("visit prep item", "visit prep items"), "own prep": ("visit prep note of your own", "visit prep notes of your own")}
+CHANGES = ("edits", "same_results", "look_marks", "cost_marks", "labmaps", "unit_choices", "csv_maps", "med_supply", "doc_catalog", "doc_links")
+ELSEWHERE = {"events", "series", "results", "imports", "jobs", "uploads", "activity", "documents", "labmap_changes", "visit_preps", "settings"}   # looked at another way, or its book-keeping
+
+
+def rows_of(pid):
+    """{table: {id: row}} of every table with something of the profile's: one a later version adds is found here too."""
+    with database() as db:
+        out = {}
+        for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+            cols = [c[1] for c in db.execute(f"PRAGMA table_info({t})")]
+            if "profile_id" in cols:
+                out[t] = {r[0]: dict(r) for r in db.execute(f"SELECT rowid AS rowid_, * FROM {t} WHERE profile_id=?", (pid,))}
+        return out
+
+
+def sealed(text):
+    return json.loads(phone_review.crypto.dec(text))
+
+
+class Promise(unittest.TestCase):
+    """What adding changes is what the review said, no less and no more."""
+    maxDiff = None
+
+    def kept(self, pid, files):
+        """Read, add, and compare; the review as it was before Add."""
+        jid = added(pid, files)
+        self.assertNotEqual(review(pid, jid)["state"], "failed", review(pid, jid)["said"])
+        for _ in range(4):
+            before, r = rows_of(pid), review(pid, jid)
+            with database() as db:
+                had = records.assemble(db, pid) or {}
+            if r["state"] != "review":
+                self.assertEqual(rows_of(pid), before)
+                return r
+            if opened := {a["id"]: [o["value"] for o in a["options"]] if a["many"] else a["options"][0]["value"] for a in r["asks"] if a["must"] and a["picked"] is None}:
+                r = answer(pid, jid, opened).json()
+            r["button_"], after = r["button"], add(pid, jid)
+            if after["state"] != "review":
+                break
+        self.assertEqual(after["state"], "saved", after)
+        self.compare(pid, jid, r, before, had)
+        again = review(pid, added(pid, files))
+        if again["headline"] == "Nothing new" or (again["button"] or "").startswith("Read"):   # (a payments file asks as it did)
+            return r
+        self.assertIn(again["state"], ("nothing", "review"))
+        if again["state"] == "review":   # nothing is new, but a report a result here can have twice
+            self.assertEqual(again["groups"], [], again)
+        return r
+
+    def compare(self, pid, jid, r, before, had):
+        after, new = rows_of(pid), {}
+        for t, rows in after.items():
+            new[t] = [x for i, x in rows.items() if i not in before[t]]
+            gone = [i for i in before[t] if i not in rows]
+            changed = [i for i in before[t] if i in rows and rows[i] != before[t][i]]
+            if t not in ELSEWHERE:
+                self.assertEqual((gone, changed), ([], []), f"{t}: a row here changed with nothing said")
+        with database() as db:
+            now, job = records.assemble(db, pid) or {}, jobs.get(db, pid, jid, mode.person_id())
+        text = " ".join([r["later"] or "", *(n["said"] for n in r["notes"] if not n["read"])])
+        groups, later = collections.Counter(), collections.Counter()
+        events = [{**sealed(x["body"]), "id": x["rowid_"]} for x in new["events"]]
+        encounters.tidy(events, {})
+        for e in events:
+            if not e.get("hidden") and e["k"] not in ("lab", "labitem"):
+                (groups if e["k"] in GROUP else later)[GROUP.get(e["k"], e["k"])] += 1
+        series = {x["rowid_"]: sealed(x["body"]) for x in new["series"]}
+        for x in new["results"]:
+            groups["Vital signs" if series[x["series_id"]].get("panel") == "Vitals" else "Lab results"] += 1
+        for s in series.values():
+            groups["Vital signs" if s.get("panel") == "Vitals" else "Lab results"] += len(s.get("txt") or [])
+        for x in new["imports"]:
+            for name, items in preview._meta_lists(sealed(x["meta"])).items() if x["meta"] else ():
+                if name == "problems":
+                    groups["Allergies"] += sum(p.get("type") == "Allergy" for p in items)
+                    groups["Conditions"] += sum(p.get("type") != "Allergy" for p in items)
+                elif name in ("upcoming", "familyHistory", "clinicWeights"):
+                    groups[{"upcoming": "Appointments", "familyHistory": "Family history", "clinicWeights": "Vital signs"}[name]] += len(items)
+                else:
+                    later[name] += len(items)
+        counts = job["counts"]
+        groups["Vital signs"] += counts.get("bp_readings", 0) + counts.get("temp_readings", 0)
+        self.assertEqual({g["name"]: g["n"] for g in r["groups"]}, {k: n for k, n in groups.items() if n})
+        for t, rows in new.items():
+            own = "own med" if t == "med_entries" else "own relative" if t == "family_entries" else None
+            if own:
+                later[own] += sum(bool(sealed(x["body"]).get("own")) for x in rows)
+            elif t == "visit_prep_items":
+                later["own prep"] += sum(x["private_to"] is not None for x in rows)
+                later["shared prep"] += sum(x["private_to"] is None for x in rows)
+            elif t in LATER:
+                later[t] += len(rows)
+            elif rows and t not in ELSEWHERE:
+                self.assertIn(t, CHANGES, "a table the review knows nothing of")
+        for k, n in later.items():
+            if n:
+                self.assertRegex(text, rf"(?<![\d,]){n:,} {LATER[k][n != 1]}\b")
+        said_ = sum(int(n.replace(",", "")) for n in re.findall(r"(\d[\d,]*) \w", r["later"] or ""))
+        watch = sum(counts.get(k, 0) for k in ("watch_days", "workouts", "ecgs", "rhythm", "glucose_readings", "cgm_days", "heights", "cycle"))
+        shown = {"med_doses", "med_reminders", "own med", "own relative"}   # (in a note: they have a screen)
+        self.assertEqual(said_, watch + sum(n for k, n in later.items() if k not in shown and not (k == "exercise" and counts.get("workouts"))), r["later"])
+        head = re.match(r"([\d,]+) new record", r["headline"])
+        if head and "may be the same" not in text:
+            self.assertEqual(r["button_"], f"Add {head[1]} record" + ("s" if head[1] != "1" else ""))
+        # each change to a record: a line for each, and for each record a rule for later files moves as well
+        lines = [n["said"] for n in r["notes"] if re.search(r"\((?:[\d,]+ records? )?(?:already here|new|not in these records|for later imports)|something you added|of your own$", n["said"])]
+        made = [x for t in CHANGES for x in new[t] if not x.get("import_id")] + [x for t in ("med_entries", "family_entries") for x in new[t] if not sealed(x["body"]).get("own")]
+        ids = {x["rowid_"] for x in new["edits"] if x["action"] == edits.RULE}
+        old = {e["id"] for e in had.get("events") or []}
+        ruled = sum(len(old & set(e["ids"])) for e in now.get("edits") or [] if e["id"] in ids)
+        refiled = sum(len(sealed(x["value"])["series"]) for x in new["labmap_changes"])
+        self.assertEqual(len(lines), len(made) + ruled + refiled, lines)
+        # and each record that was here and reads otherwise now is named in one, as it was
+        shows = {e["id"]: (e.get("k"), e.get("title"), e.get("t")) for e in now.get("events") or []}
+        for e in had.get("events") or []:
+            if shows.get(e["id"]) != (e.get("k"), e.get("title"), e.get("t")):
+                self.assertTrue(any(f"“{e['title']}”, " in x and "(already here)" in x for x in lines), (e["title"], lines))
+        for x in had.get("familyHistory") or []:
+            if family.entry_key(x) not in {family.entry_key(y) for y in now.get("familyHistory") or []}:
+                self.assertTrue(any(x["relation"] in y and "(already here)" in y for y in lines), lines)
+
+    def test_a_sample_of_every_importer(self):
+        done = 0
+        for top in sorted(glob.glob(os.path.join(FIXTURES, "importers", "*", "*"))):
+            if os.path.isdir(top) and "__pycache__" not in top:
+                with self.subTest(os.path.relpath(top, FIXTURES)):
+                    r = self.kept(new_profile(), folder(os.path.relpath(top, FIXTURES)))
+                    done += r["state"] == "review"
+        self.assertGreater(done, 25)
+
+    BASE = {"familyHistory": [{"relation": "Mother", "name": "Ann", "conditions": [{"name": "Asthma"}], "key": "fict:fam:1"},
+                              {"relation": "Father", "conditions": [{"name": "Gout"}], "key": "fict:fam:2"}],
+            "labs": [{"name": "Quixotin", "unit": "ng/mL", "key": "fict:s:1", "pts": [["2025-03-14T09:00:00", 12, None, None, "", "12", ""], ["2025-04-14T09:00:00", 13, None, None, "", "13", ""]]},
+                     {"name": "Plumbine", "unit": "ng/mL", "key": "fict:s:2", "pts": [["2025-03-14T09:00:00", 4, None, None, "", "4", ""]]}]}
+
+    def one_here(self):
+        """A profile with a record of each kind a change can be of."""
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Infusion"), visit(2, "Infusion", "2026-03-14"), visit(3, "Office visit", "2026-01-05"), visit(4, "Eye exam", "2026-01-06"),
+                              visit(5, "Hospital stay", "2026-01-07", k="stay"), visit(6, "Scan", "2026-01-08", k="document"), visit(7, "Atorvastatin 20 mg tablet", "2025-01-08", k="med"),
+                              visit(8, "Skin check", "2026-01-09"), visit(9, "Eye check", "2026-01-09"), visit(10, "Claimed", "2026-01-10", k="claim")], **self.BASE))
+        return pid
+
+    def test_an_export_with_one_of_everything(self):
+        pid = self.one_here()
+        with database() as db:
+            s = next(x for x in records.assemble(db, pid, raw=True)["labs"] if x["name"] == "Quixotin")
+        first, second = (crossmatch.result_key(s, i) for i in range(2))
+        by, was = {"at": 1770000000, "by": "rosalind"}, {"was": {"k": "visit", "t": "2020-01-01", "title": "A lie about it"}}
+        v = lambda n: f"fict:visit:{n}"   # noqa: E731
+        fix = {"edits": [{"action": "kind_rule", "key": "rule:1", "value": {"from": "visit", "k": "procedure", "title": "Infusion", "source": "upload|sanguity"}, "moved": [v(1), v(20)], **by},
+                         {"action": "rename", "key": v(3), "value": {"title": "Check-up", **was}, **by},
+                         {"action": "hide", "key": v(4), "value": was, **by}, {"action": "date", "key": v(8), "value": {"t": "2026-01-11T10:00:00", **was}, **by},
+                         {"action": "not_stay", "key": v(5), "value": {"title": "Overdose, brought in by police", **was}, **by},
+                         {"action": "merge", "key": v(9), "other": v(8), "value": was, **by},
+                         {"action": "result_day", "key": first, "value": {"day": "2025-03-15", "days": 1, "was": {"t": "2025-03-14T09:00:00"}}, **by}],
+               "same": [{"a": first, "b": second, "same": False, "value": {}, **by}], "marks": [{"key": v(10), "value": {"hsa": True}, **by}],
+               "labmaps": [{"importer": "csv", "name": "HGB x", "unit": "g/dL", "loinc": "", "target": "Hemoglobin", "checked": True, **by}],
+               "refiled": [{"key": "fict:s:2", "name": "Plumbine", "unit": "ng/mL", "as": "Lead"}],
+               "look": [{"kind": "not_same_visit", "of": "event", "key": v(3), "other": v(4), "value": {"batch": "0123456789abcdef", "n": 1}, **by}],
+               "columns": [{"headers": ["When", "What", "How much", "Of"], "columns": {"0": "date", "1": "test", "2": "value", "3": "unit"}, **by}],
+               "units": [{"test": "Quixotin", "unit": "ng/mL", "loinc": "", "choice": "apart", "to_unit": "mmol/L", **by}]}
+        with database() as db:
+            mother = next(family.entry_key(x) for x in records.assemble(db, pid)["familyHistory"] if x["relation"] == "Mother")
+        prep = {"kind": "question", "text": "A fictional question?", "at": 1770000000, "by": "rosalind"}
+        more = {"journal": [{"id": 1, "kind": "note", "t": "2026-01-01T10:00", "title": "Kept", "note": "Fictional", "photos": [{"file": "journal/photos/1.jpg"}], **by}],
+                "doses": [{"med": "atorvastatin", "t": "2026-01-01T08:00", "status": "taken", **by}],
+                "reminders": [{"med": "atorvastatin", "times": ["08:00"], "days": ["mo"], "from": "2026-01-01", **by}],
+                "medEntries": [{"key": "atorvastatin", "dose": "Half a tablet", **by}, {"key": "own:0123456789abcdef", "own": True, "name": "Fictin", "start": "2026-01-01", **by}],
+                "supply": [{"med": "atorvastatin", "usual_days": 30, **by}],
+                "costPlans": [{"start": "2026-01-01", "deductible": 500, "oop": 2000}], "costBills": [{"service": "2026-01-01", "provider": "Fict Clinic", "amount": 20}],
+                "familyEntries": [{"key": mother, "hidden": True, **by}, {"key": "own:0123456789abcdef", "own": True, "relation": "Sister", "conditions": [{"name": "Asthma"}], **by}],
+                "insurance": [{"name": "Fict Plan", "member": "F1", **by}], "followups": [{"id": 1, "text": "Call back", **by}],
+                "requests": [{"id": 1, "to": "Fict Clinic", "what": "Notes", "sent": "2026-01-01", **by}], "appeals": [{"id": 1, "claim": v(10), "care": "after", **by}],
+                "prep": [{"appt": None, "items": [{**prep, "id": 1}]}],
+                "docCatalog": [{"key": v(6), "kind": "report", "note": "Read “this” first", "tags": ["Eyes"], **by}], "docTags": [{"name": "Eyes", "colour": 1}],
+                "docLinks": [{"doc": v(6), "rec": {"type": "event", "key": v(3)}, "state": "linked"}, {"doc": v(6), "rec": {"type": "journal", "id": 99}, "state": "linked"}],
+                "docRules": [{"match": "any", "field": "text", "words": "retina", "tags": ["Eyes"]}]}
+        self.assertEqual(set(more) | set(fix), set(export.check_parts({})) - {"prepLeft"}, "a part of an export this doesn't have")
+        files = {**an_export([visit(20, "Infusion", "2026-05-01"), visit(21, "New visit", "2026-05-02")], fix, clinicWeights=[["2026-05-01T09:00:00", 150.0, "Fict Clinic"]], **more),
+                 export.ONLY_ME: json.dumps([{"appt_ident": None, "items": [{**prep, "id": 2, "text": "One?"}, {**prep, "id": 3, "text": "Two?"}]}])}
+        now, phone_review.CORRECTIONS = phone_review.CORRECTIONS, 100   # each line there is, not the first ones
+        self.addCleanup(setattr, phone_review, "CORRECTIONS", now)
+        r = self.kept(pid, files)
+        got = said(r)
+        for line in ("Moves to Procedures, now and in later files: every “Infusion” from one source (2 records already here, 1 new)",
+                     "Moves to Procedures: “Infusion”, 14 Mar 2026 (already here)", "Moves to Procedures: “Infusion”, 1 May 2026 (new)",
+                     "Says it wasn't a hospital stay and renames it to “Overdose, brought in by police”: “Hospital stay”, 7 Jan 2026 (already here)",
+                     "Hides from the family history: “Mother (Ann)” (already here)", "Shows “Plumbine” under “Lead” (already here)",
+                     "Changes a medication (how it's taken “Half a tablet”): “Atorvastatin 20 mg tablet” (already here)",
+                     "Changes a document's details (Kind “Report”, a note “Read this first” and tagged “Eyes”): “Scan”, 8 Jan 2026 (already here)",
+                     "1 document link of this export can't be kept: what they link to isn't in it.",
+                     "1 photo of this export can't be kept: the export doesn't hold them."):
+            self.assertIn(line, got)
+        self.assertIn("2 visit prep notes of your own", r["later"])
+        self.assertNotIn("stay as they are", " ".join(got))
+        self.assertIn({"what": "Weight", "value": "150.0 lb", "day": "2026-05-01", "ahead": False}, next(g for g in r["groups"] if g["name"] == "Vital signs")["rows"])
+
+    def test_a_rule_whose_records_come_from_elsewhere(self):
+        """An export's records come back under another source than its rule's: those it moved are moved one by one."""
+        pid = self.one_here()
+        rule = {"action": "kind_rule", "key": "rule:1", "value": {"from": "visit", "k": "procedure", "title": "Infusion", "source": "upload|epic-mychart"},
+                "moved": ["fict:visit:1", "fict:visit:2"], "at": 1770000000, "by": "rosalind"}
+        r = self.kept(pid, an_export([visit(1, "Infusion"), visit(2, "Infusion", "2026-03-14")], {"edits": [rule]}))
+        self.assertEqual(said(r)[:3], ["Moves to Procedures, now and in later files: every “Infusion” from one source (2 records already here, 0 new)",
+                                       "Moves to Procedures: “Infusion”, 14 Feb 2026 (already here)", "Moves to Procedures: “Infusion”, 14 Mar 2026 (already here)"])
+
+    def test_two_changes_of_one_record(self):
+        pid = self.one_here()
+        two = [{"action": "rename", "key": "fict:visit:3", "value": {"title": t, **more}, "at": 1770000000, "by": "r"} for t, more in (("Check-up", {"holds": ["a"]}), ("Overdose", {}))]
+        r = self.kept(pid, an_export([], {"edits": [*two, two[1]]}))
+        self.assertEqual(said(r), ["Renames to “Overdose”: “Office visit”, 5 Jan 2026 (already here)",
+                                   "Renames to “Check-up”: A record (not in these records)"])   # (it held what no visit does)
+
+    def test_a_stay_that_wasnt_one_and_its_new_name(self):
+        pid = self.one_here()
+        fix = [{"action": "not_stay", "key": "fict:visit:5", "value": {"title": "Overdose, brought in by police"}, "at": 1, "by": "r"}]
+        r = self.kept(pid, an_export([], {"edits": fix}))
+        self.assertEqual(said(r), ["Says it wasn't a hospital stay and renames it to “Overdose, brought in by police”: “Hospital stay”, 7 Jan 2026 (already here)"])
+
+    def test_a_relative_hidden(self):
+        pid = self.one_here()
+        with database() as db:
+            key = next(family.entry_key(x) for x in records.assemble(db, pid)["familyHistory"] if x["relation"] == "Mother")
+        r = self.kept(pid, an_export([], familyEntries=[{"key": key, "hidden": True, "at": 1, "by": "r"}]))
+        self.assertEqual((r["button"], said(r)), ("Make these changes", ["Hides from the family history: “Mother (Ann)” (already here)"]))
+
+    def test_a_name_cant_pass_for_the_apps_words(self):
+        pid = self.one_here()
+        fix = [{"action": "rename", "key": "fict:visit:3", "value": {"title": "A” and nothing else is changed “B"}, "at": 1, "by": "r"},
+               {"action": "hide", "key": "fict:visit:77", "value": {"was": {"k": "visit", "t": "2020-01-01", "title": "Nothing is changed (already here)"}}, "at": 1, "by": "r"}]
+        r = self.kept(pid, an_export([], {"edits": fix}))
+        self.assertEqual(said(r), ["Renames to “A and nothing else is changed B”: “Office visit”, 5 Jan 2026 (already here)",
+                                   "Hides: “Nothing is changed (already here)”, 1 Jan 2020 (not in these records)"])
+
+    def test_more_than_a_profile_keeps(self):
+        """What can't be put back is said at the review, with nothing to press."""
+        pid = self.one_here()
+        fix = {"insurance": [{"name": f"Plan {i}", "member": "1"} for i in range(200)]}
+        r = review(pid, added(pid, an_export([visit(50, "New visit")], **fix)))
+        self.assertEqual((r["state"], r["can_add"]), ("review", False))
+        self.assertIn("insurance plans would make more than", r["said"])
+
+    def test_weights_alone(self):
+        pid = new_profile()
+        files = an_export([], clinicWeights=[["2026-05-01T09:00:00", 150.0, "Fict Clinic"], ["2026-05-02T09:00:00", 151.0, "Fict Clinic"]])
+        r = self.kept(pid, files)
+        self.assertEqual((r["headline"], r["button"], [(g["name"], g["n"]) for g in r["groups"]]), ("2 new records", "Add 2 records", [("Vital signs", 2)]))
+        def show(units):
+            with database() as db:
+                settings.put(db, "units", units, uid=mode.person_id())
+        self.addCleanup(show, {})
+        show({"weight": "kg"})
+        r = review(new := new_profile(), added(new, files))
+        self.assertEqual(r["groups"][0]["rows"][0]["value"], "68.5 kg")
+
+    def own(self, *texts, bad=None):
+        items = [{"id": i, "kind": "question", "text": t, "at": 1770000000 + i, "by": "rosalind"} for i, t in enumerate(texts)]
+        return {**an_export([]), export.ONLY_ME: bad or json.dumps([{"appt_ident": None, "items": items}])}
+
+    def test_a_persons_own_notes_alone(self):
+        pid = new_profile()
+        jid = added(pid, self.own("One?", "Two?"))
+        r = review(pid, jid)
+        self.assertEqual((r["state"], r["headline"], r["button"], r["can_add"], r["later"]),
+                         ("review", "More from your export", "Add these", True, "Saved, but not shown in this version: 2 visit prep notes of your own"))
+        self.assertEqual(rows_of(pid)["visit_prep_items"], {}, "saved before Add")
+        r = self.kept(pid, self.own("One?", "Two?"))
+        r = review(pid, jid)   # the same, in a review that waited
+        self.assertEqual((r["state"], r["said"], r["can_add"]), ("nothing", phone_review.ALL_HERE, False))
+
+    def test_own_notes_that_arent_what_was_shown(self):
+        """The reader reads them again at the save: said otherwise than for the review, they aren't put back."""
+        pid = new_profile()
+        jid = added(pid, {**self.own("One?", "Two?"), "data.json": an_export([visit(1, "Office visit")])["data.json"]})
+        kept = jobs.preview_path(pid, jid)
+        held = json.loads(phone_review.crypto.read_file(kept))
+        held["own"][0][0]["items"].pop()
+        phone_review.crypto.write_file(kept, json.dumps(held).encode())
+        self.assertIn("weren't put back", " ".join(said(add(pid, jid))))
+        self.assertEqual(rows_of(pid)["visit_prep_items"], {})
+
+    def test_own_notes_wait_while_cycle_tracking_is_turned_off(self):
+        pid = new_profile()
+        jid = added(pid, self.own("One?"))
+        with database() as db:
+            cycle_tracking.drop_imported(db, pid, jobs._account(db, mode.person_id()))
+        self.assertEqual(review(pid, jid)["state"], "review")
+
+    def test_a_persons_own_notes_after(self):
+        pid = new_profile()
+        r = add(pid, added(pid, self.own("One?")))
+        self.assertEqual((r["state"], r["later"]), ("saved", "Saved, but not shown in this version: 1 visit prep note of your own"))
+
+    def test_own_notes_that_cant_be_read(self):
+        for bad, words in ((b"[{not json", phone_review.OWN_ALL), (json.dumps([{"appt_ident": None, "items": [{"kind": "note", "text": "Kept"}]}, "no"]), phone_review.OWN_SOME)):
+            with self.subTest(words):
+                pid = new_profile()
+                files = {**self.own(bad=bad), "data.json": an_export([visit(1, "Office visit")])["data.json"]}
+                jid = added(pid, files)
+                self.assertIn(words, said(review(pid, jid)))
+                self.assertIn("couldn't be read", " ".join(said(add(pid, jid))))
+        pid = new_profile()
+        r = review(pid, added(pid, self.own(bad=b"[{not json")))   # and nothing else in it
+        self.assertEqual((r["state"], rows_of(pid)["visit_prep_items"]), ("nothing", {}))
+        self.assertIn("couldn't be read", " ".join(said(r)))
+
+    def test_more_than_the_list_of_what_may_be_here(self):
+        """How many results another source may have is counted whole, though the page lists the first 500."""
+        pid = new_profile()
+        days = [f"20{y:02}-{m:02}-{d:02}" for y in range(20, 23) for m in range(1, 13) for d in range(1, 21)][:700]
+        saved(pid, {"a.csv": HEAD + "".join(f"{d},Ferritin,{40 + i % 50},ng/mL,\n" for i, d in enumerate(days))})
+        obs = [{"resourceType": "Observation", "id": f"z{i}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+                "code": {"coding": [{"system": "http://loinc.org", "code": "2276-4"}], "text": "Ferritin"},
+                "effectiveDateTime": d + "T12:00:00-05:00", "valueQuantity": {"value": 40 + i % 50, "unit": "ng/mL"}} for i, d in enumerate(days)]
+        r = review(pid, added(pid, {"Observation.ndjson": "\n".join(map(json.dumps, obs))}))
+        self.assertEqual(r["headline"], "700 results that may be here already")
+
+    def test_headline_and_button_count_the_same(self):
+        """Results another source has beside claims, which have no screen: both speak of the results."""
+        job = {"counts": {"kinds": {"claim": 4}, "results": 2}, "duplicates": {}, "possible": [{}, {}]}
+        s = phone_review.split(job, {"possible": 2})
+        self.assertEqual((s["records"] - s["later"], s["same"], s["later"]), (2, 2, 4))
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Ferritin,41,ng/mL,\n"})
+        obs = {"resourceType": "Observation", "id": "z1", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}],
+               "code": {"coding": [{"system": "http://loinc.org", "code": "2276-4"}], "text": "Ferritin"},
+               "effectiveDateTime": "2025-03-14T12:00:00-05:00", "valueQuantity": {"value": 41, "unit": "ng/mL"}}
+        claims = folder("importers", "fhir", "blue-button")
+        r = review(pid, added(pid, {"Observation.ndjson": json.dumps(obs), "ExplanationOfBenefit.ndjson": "\n".join(
+            x for x in claims["ExplanationOfBenefit.ndjson"].decode().splitlines() if '"PDE"' not in x)}))
+        self.assertEqual((r["headline"], r["button"]), ("1 result that may be here already", "Add 1 record"))
+        self.assertIn("claims", r["later"])
 
 
 class True_(unittest.TestCase):
@@ -495,11 +903,11 @@ class Doors(unittest.TestCase):
 
 
 # words of a server, and of the web page: none of them means anything in the app
-FOREIGN = re.compile(r"\b(?:servers?|upload\w*|truenas|pars(?:e|es|ed|ing|er)|import jobs?|importers?|admins?|docker|readme|pypdf|tesseract|reload|app's log|api)\b|/tmp\b", re.I)
+FOREIGN = re.compile(r"\b(?:servers?|upload\w*|truenas|pars(?:e|es|ed|ing|er)|import jobs?|importers?|admins?|docker|readme|pypdf|tesseract|reload|app's log|api|costs tab|browsers?|open an issue|(?<!\.)json)\b|/tmp\b", re.I)
 FROM = ["server/jobs.py", "server/uploads.py", "server/sandbox.py", "server/export.py", "server/journal_photos.py", "server/csvmap.py", "server/labmap.py",
         "server/unitreview.py", "server/unitchoices.py", *sorted(glob.glob(os.path.join(ROOT, "server", "importers", "*.py")))]
 # what's in those files and no one is told by an import: logs, the reader's own code, what a programmer meets
-NOT_SAID = re.compile(r"import jobs?\b.*(?:%s|cleaning)|^upload %s|^importers? %s|its records were imported|^\s*import |must run inside|must return|^\w+ -m |Sanguity export: |osd\.traineddata|^File \"")
+NOT_SAID = re.compile(r"import jobs?\b.*(?:%s|cleaning)|^upload %s|^importers? %s|its records were imported|open an issue at $|^\s*import |must run inside|must return|^\w+ -m |Sanguity export: |osd\.traineddata|^File \"")
 
 
 def told_in(source):
@@ -525,8 +933,8 @@ class Words(unittest.TestCase):
     def test_many_notes(self):
         """Those to look at come first, each said once and in the app's words, however many there are."""
         notes = [f"Note {i}." for i in range(60)] + [f"This upload has a page {i} that was left out." for i in range(3)]
-        got = phone_review._capped(phone_review._said_by_import({"warnings": notes}))
-        self.assertEqual(got[:3], [{"open": True, "said": f"These files have a page {i} that was left out."} for i in range(3)])
+        got = phone_review._capped([], phone_review._said_by_import({"warnings": notes}))
+        self.assertEqual(got[:3], [{"open": True, "read": True, "said": f"These files have a page {i} that was left out."} for i in range(3)])
         self.assertEqual((len([n for n in got if n["open"]]), got[3]["said"], got[-1]["said"]), (3, "Note 0.", "And 23 more notes"))
 
     def test_no_message_speaks_of_a_server(self):
@@ -536,9 +944,16 @@ class Words(unittest.TestCase):
         self.assertEqual({phone_review.plain(t) for t in foreign if FOREIGN.search(phone_review.plain(t))}, set())
 
     def test_a_message_without_such_words_stays(self):
-        for t in ("“HGB” isn't a number, so it was kept as text.", "labs.csv has no column for the date, so it can't be read as a lab spreadsheet.",
+        for t in ("“HGB” isn't a number, so it was kept as text.", "Row 3 says 'this upload is old', so it was kept as text.", "labs.csv has no column for the date, so it can't be read as a lab spreadsheet.",
                   "my-upload.csv: 2 lines weren't read.", "server.csv: 2 lines weren't read."):
             self.assertEqual(phone_review.plain(t), t)
+        self.assertEqual(phone_review.plain("my upload results.csv in this upload: 2 lines weren't read.", {"my upload results.csv"}),
+                         "my upload results.csv among these files: 2 lines weren't read.")
+
+    def test_a_files_own_name_stays(self):
+        pid = new_profile()
+        r = review(pid, added(pid, {"my upload results.csv": SAMPLES["spreadsheet"]().popitem()[1]}))
+        self.assertIn("Skipped 1 row with no test name: my upload results.csv line 10.", said(r))
 
     def test_ends(self):
         pid = new_profile()

@@ -3,7 +3,7 @@
  "title": "Health summary",
  "from": "2025-01-15",
  "to": "2026-06-10",
- "headline": "19 new records",
+ "headline": "20 new records",
  "already": null,
  "groups": [
   {
@@ -33,7 +33,7 @@
   },
   {
    "name": "Vital signs",
-   "n": 5,
+   "n": 6,
    "rows": [
     {
      "what": "Blood pressure, diastolic",
@@ -54,7 +54,7 @@
      "ahead": false
     }
    ],
-   "more": 2
+   "more": 3
   },
   {
    "name": "Medications",
@@ -137,11 +137,12 @@
  "notes": [
   {
    "open": true,
-   "said": "maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it."
+   "said": "maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it.",
+   "read": true
   }
  ],
  "asks": [],
- "button": "Add 19 records",
+ "button": "Add 20 records",
  "can_add": true,
  "said": null,
  "import": null

@@ -24,11 +24,13 @@
  "notes": [
   {
    "open": true,
-   "said": "Skipped 1 claim the insurer marked cancelled or entered in error."
+   "said": "Skipped 1 claim the insurer marked cancelled or entered in error.",
+   "read": true
   },
   {
    "open": false,
-   "said": "1 claim was replaced by an adjusted claim: it is kept as \"Replaced\", with no amounts, so only the adjusted one counts."
+   "said": "1 claim was replaced by an adjusted claim: it is kept as \"Replaced\", with no amounts, so only the adjusted one counts.",
+   "read": true
   }
  ],
  "asks": [],

@@ -2472,9 +2472,13 @@ plain on purpose (`AtRest`).
   | Cycle records | `jobs._check_answer`: taken out unless tracking is on |
   | Payments: what to choose from, what was chosen, the signs | `_payments.offered`, `clean_choice`, `jobs._check_answer`: only what the person asked for is remembered |
   | An export's photos, of the journal and of insurance cards | `journal_photos.taken`: as many as asked for, each the kind of picture it was by its first bytes alone, and at most 64 bytes longer than it was. Shown only as a picture of that kind |
-  | Someone's own Only me items | `visitprep.own_groups` as they're put back, as on a server |
+  | Someone's own Only me items | `visitprep.own_groups` at the review, which counts them (one person is here, so they're no secret from anyone else), and as they're put back. At the save they're read again, and put back only if they're what the review was told (`jobs._save`) |
 
-  Nothing is saved before the person has seen the review and agreed.
+  Nothing is saved before the person has seen the review and agreed. What an export's corrections and other parts would
+  change is found by putting them back as a save does (`export.restore`) in a transaction that's undone (`export.tried`),
+  and told from the rows that wrote (`phone_review._put_back`): each change to a record names it as it is here, the file's
+  names in quotes with none inside them, twenty at most and the rest counted. A pick of the reader's or the engine's that
+  the person wasn't shown isn't applied (`phone_review._applied`).
 - **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
   reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health
   export can't be read or has no cycle records, and that file then keeps what it held, or give a photo back with its details

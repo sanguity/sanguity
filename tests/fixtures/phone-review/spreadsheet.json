@@ -36,19 +36,23 @@
  "notes": [
   {
    "open": true,
-   "said": "Skipped 1 row with no test name: us_comma.csv line 10."
+   "said": "Skipped 1 row with no test name: us_comma.csv line 10.",
+   "read": true
   },
   {
    "open": true,
-   "said": "Skipped 1 row with a date that couldn't be read: us_comma.csv line 11 ('04/31/2025')."
+   "said": "Skipped 1 row with a date that couldn't be read: us_comma.csv line 11 ('04/31/2025').",
+   "read": true
   },
   {
    "open": true,
-   "said": "Skipped 1 row with no value: us_comma.csv line 12."
+   "said": "Skipped 1 row with no value: us_comma.csv line 12.",
+   "read": true
   },
   {
    "open": false,
-   "said": "1 value isn't a number, so it was kept as a text result, not charted: us_comma.csv line 6 ('Negative')."
+   "said": "1 value isn't a number, so it was kept as a text result, not charted: us_comma.csv line 6 ('Negative').",
+   "read": true
   }
  ],
  "asks": [],
