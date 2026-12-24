@@ -2484,13 +2484,15 @@ plain on purpose (`AtRest`).
   | A frame: its kind, its length, and all it may send in all | `sandbox._Answer._next`, `heard`: each kind only where it may come, its length before any of it is read, 64 MB for an answer, 64 KB for words |
   | JSON | `reader.decode`: its size in memory estimated first, only the values `encode` writes, no `NaN`, never a span of a file |
   | Its time | `sandbox._Answer._wait`: 10 minutes of the app's own running time (longer only for an export being downloaded). A wait counts as 2 s at most, so a phone that pauses the app doesn't use it up |
-  | A refusal's words | `sandbox.told`: 4,000 characters at most, without control characters and direction controls, a tab as a space; shown as text. The same for a review's notes, a zip's refusal and a job's message (`jobs._explain`) |
+  | A refusal's words | `sandbox.told`: 4,000 characters at most, without control characters and direction controls, a tab as a space; shown as text. The same for a review's notes, a zip's refusal and a job's message (`jobs._explain`). Only what the app's own code said: an error of Python's or of a parser's is a general sentence (`tracebacks.said_by_the_app`) |
   | Where it crashed | `sandbox._places`: only the engine's own file names and line numbers reach the log |
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
+  | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
+  | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
   | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
   | Cycle records | `jobs._check_answer`: taken out unless tracking is on |
   | Payments: what to choose from, what was chosen, the signs | `_payments.offered`, `clean_choice`, `jobs._check_answer`: only what the person asked for is remembered |
@@ -2500,10 +2502,20 @@ plain on purpose (`AtRest`).
   Nothing is saved before the person has seen the review and agreed. What an export's corrections and other parts would
   change is found by putting them back as a save does (`export.restore`) in a transaction that's undone (`export.tried`),
   and told from the rows that wrote (`phone_review._put_back`): each change to a record names it as it is here, the file's
-  names in quotes with none inside them, twenty at most and the rest counted. Only what's gone after the try is fetched in
+  names in quotes with none inside them, twenty at most and the rest counted. What changes a medication already here comes
+  first and is never only counted (`phone_review._Meds`): its own changes, and each schedule line and the doses the file adds
+  to it, with their amounts and times; an export with more of them than can be shown can't be added. A dose later than now is
+  left out, and said (`med_log.ahead`). A dose or a schedule line that came from a file says so where it's shown, whoever the
+  file says wrote it (`med_log.filed`). Only what's gone after the try is fetched in
   it, and the words are worked out once it's undone, so a file of many corrections doesn't keep other writes waiting. Of what
   fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of the reader's or the engine's that
-  the person wasn't shown isn't applied (`phone_review._applied`).
+  the person wasn't shown isn't applied (`phone_review._applied`). A file's names and words stand in quotes in the app's
+  sentences and among the choices, and each choice says whether it's the app's own (`"own"`).
+- **Agreed to as it was seen:** each review has a mark, a digest of what it shows and asks and of what's picked
+  (`phone_review._marked`). `add` has to send it back: without it, or with one that isn't the review's any more, it answers 409
+  with the review as it is, and saves nothing. So a second tap never saves what a first one had read again. It's looked at once
+  more when the import's turn to be saved comes (`jobs._save_agreed`).
+- **A body's JSON:** NaN, a number past any float's and more than 32 levels are a 400 for every route (`main._json_kept`).
 - **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
   reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health
   export can't be read or has no cycle records, and that file then keeps what it held, or give a photo back with its details
@@ -2520,13 +2532,13 @@ plain on purpose (`AtRest`).
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. Its route isn't open on a phone, and a later change moves it to the reader. An export's photos
   are read by the reader (`journal_photos.stripping`).
-- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and seven that every import has: its jobs, their
-  `reread` and `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
+- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
+  `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
   `POST /api/phone/reading/stop` ends the reading there is. An import is saved by its review's `add` alone, which refuses
-  while something is still asked; `confirm`, the web page's, isn't open. `add` has a file read again with the
-  answers too; `reread` stays open for what the review doesn't ask, to match again the columns remembered from an earlier
-  spreadsheet. It saves nothing.
+  while something is still asked; `confirm` and `reread`, the web page's, aren't open. `add` has a file read again with the
+  answers too, which saves nothing. Where a spreadsheet was read with columns remembered from an earlier one, the review says
+  which, and picking them again is one of its answers.
 - **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
   named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
   files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
@@ -2566,7 +2578,7 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
   `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
-  `tests/test_phone_review.py`.
+  `tests/test_phone_review.py`, `tests/test_phone_file.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a
