@@ -2477,7 +2477,9 @@ plain on purpose (`AtRest`).
   Nothing is saved before the person has seen the review and agreed. What an export's corrections and other parts would
   change is found by putting them back as a save does (`export.restore`) in a transaction that's undone (`export.tried`),
   and told from the rows that wrote (`phone_review._put_back`): each change to a record names it as it is here, the file's
-  names in quotes with none inside them, twenty at most and the rest counted. A pick of the reader's or the engine's that
+  names in quotes with none inside them, twenty at most and the rest counted. Only what's gone after the try is fetched in
+  it, and the words are worked out once it's undone, so a file of many corrections doesn't keep other writes waiting. Of what
+  fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of the reader's or the engine's that
   the person wasn't shown isn't applied (`phone_review._applied`).
 - **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
   reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health

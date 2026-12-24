@@ -403,7 +403,7 @@ def restore(db, pid, plans, photo, written, who_of):
             n["here"] += 1
             continue
         if len(have) >= MAX_PLANS:
-            raise ValueError(f"The export's insurance plans would make more than {MAX_PLANS} for this profile.")
+            raise InsuranceError(f"The export's insurance plans would make more than {MAX_PLANS} for this profile.")
         have.add((body["name"], body["member"]))
         by, at, changed, changed_by = who_of(x)
         cols = {}

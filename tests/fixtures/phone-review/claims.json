@@ -26,5 +26,6 @@
  "button": "Add 1 record",
  "can_add": true,
  "said": null,
+ "stays": null,
  "import": null
 }

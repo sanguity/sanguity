@@ -669,11 +669,12 @@ def _rd_entry(r, value, hits, found):
             "was": (value or {}).get("was"), "by": r["username"] or (value or {}).get("by"), "at": r["at"]}
 
 
-def apply(db, pid, data):
+def apply(db, pid, data, rows=None):
     """Apply the profile's edits to its assembled records (the page's shape, see records.py) and list them under
     data["edits"]: [{id, action, found, ids (events it changed), value, was, by, at}]. Returns data, unchanged (no
-    "edits" either) when the profile has none, so records nobody corrected are served exactly as imported."""
-    rows = _rows(db, pid)
+    "edits" either) when the profile has none, so records nobody corrected are served exactly as imported. rows: the
+    edits to apply, as _rows gives them, for who has them already (phone_review.py)."""
+    rows = _rows(db, pid) if rows is None else rows
     listed = []
     data.pop("edits", None)   # never one an import brought along (an export's data.json)
     data.pop(HIDDEN, None)   # (#1905) nor its hidden keys: only this apply sets them
@@ -760,11 +761,15 @@ def apply(db, pid, data):
             listed.append(entry(r, value, [], False))
 
     sources = {str(i): source_of(x) for i, x in (data.get("imports") or {}).items() if isinstance(x, dict)}
+    alike = {}   # the events a rule can move by their source and title, so many rules don't each look at every event
+    for e in events if rules else ():
+        if e["id"] not in hidden and e["id"] not in folded and e["id"] not in kind_set:
+            alike.setdefault((sources.get(str(e.get("imp"))), str(e.get("title") or "").strip().casefold()), []).append(e)
     for r, value in rules:   # after the entries' own edits, so they match what the page shows
         title = str(value.get("title") or "").strip().casefold()
-        hits = [e for e in events if e["id"] not in hidden and e["id"] not in folded and e["id"] not in kind_set
-                and e.get("k") == value.get("from") and str(e.get("title") or "").strip().casefold() == title
-                and sources.get(str(e.get("imp"))) == value.get("source") and value.get("k") in MOVABLE]
+        source = value.get("source")
+        hits = [e for e in (alike.get((source, title), ()) if source is None or isinstance(source, str) else ())
+                if e.get("k") == value.get("from") and value.get("k") in MOVABLE]
         for e in hits:
             e["k"] = value["k"]
         listed.append({**entry(r, value, hits, bool(hits)), "was": {"k": value.get("from"), "title": value.get("title")}})

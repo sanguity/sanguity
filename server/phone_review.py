@@ -10,8 +10,9 @@ work: this puts its job in words, keeps the answers and hands them over.
   {"state": "reading" | "review" | "nothing" | "saving" | "saved" | "failed", "title", "from", "to" (days), "headline",
    "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "notes": [{"open",
    "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said"}], "picked"}], "button", "can_add",
-   "said", "import"}
+   "said", "stays", "import"}
 
+"stays": what undoing it would leave, once there are words for that (null until then).
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. Nothing is saved while one with "must" has nothing picked. An answer is kept
 with what its question said (_mark) and counts only while it still says that: records saved meanwhile can change it.
@@ -32,8 +33,8 @@ person's (their time zone, else the phone's).
 import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
-from . import (calendar, clock, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, jobs, keydocs, labmap,
-               medications, preview, records, settings, unitreview, units, uploads)
+from . import (appeals, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
+               jobs, keydocs, labmap, medications, preview, records, settings, unitreview, units, uploads)
 from .importers import _payments, common, csv_labs
 
 ROWS = 3            # of each group
@@ -83,7 +84,8 @@ BRINGS = {"doses": ("logged dose", "logged doses", True), "reminders": ("medicat
           "costPlans": ("plan year", "plan years", False), "costBills": ("bill", "bills", False), "insurance": ("insurance plan", "insurance plans", False),
           "followups": ("follow-up", "follow-ups", False), "requests": ("records request", "records requests", False),
           "appeals": ("appeal", "appeals", False), "prep": ("visit prep item", "visit prep items", False),
-          "prepOwn": ("visit prep note of your own", "visit prep notes of your own", False)}
+          "prepOwn": ("visit prep note of your own", "visit prep notes of your own", False),
+          "prepBare": ("appointment's visit prep with no items", "appointments' visit preps with no items", False)}   # (never restore's: _found)
 TITLES = {"epic-mychart": "MyChart export", "sanguity": "Sanguity export", "ccda": "Health summary", "fhir": "Health records",
           "apple-health": "Apple Health export", "carespace": "CareSpace export", "csv": "Lab results spreadsheet", "pdf-labs": "Lab report",
           "scan-labs": "Scanned lab report", "bcbs": "Blue Cross Blue Shield claims", "uhc": "UnitedHealthcare claims",
@@ -187,8 +189,9 @@ def plain(text, names=()):
         held.append(m[0])
         return f"\x00{len(held) - 1}\x00"
 
-    names = sorted({n for n in names if n and _NAMES_ONE.search(n)}, key=len, reverse=True)
-    text = re.sub("|".join([*(rf"(?<!\w){re.escape(n)}(?!\w)" for n in names), _IN_QUOTES]), hold, text.replace("\x00", ""))
+    text = text.replace("\x00", "")
+    names = sorted({n for n in names if n and n in text and _NAMES_ONE.search(n)}, key=len, reverse=True)   # (an export can hold thousands)
+    text = re.sub("|".join([*(rf"(?<!\w){re.escape(n)}(?!\w)" for n in names), _IN_QUOTES]), hold, text)
     for rx, words in _WHOLE:
         text = rx.sub(lambda m, w=words: w, text)
     for rx, words in _PARTS:
@@ -277,13 +280,13 @@ def _day(t, zone):
     return d.isoformat() if d else None
 
 
-def prepared(db, pid, data, dups, watch=None, possible=0, own=None, names=()):
+def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=()):
     """What the review shows of a read that its summary hasn't: {"rows": {group: [[what, value, time, its place in labs]]}, the
     latest ROWS of those before today, about today and after, so which is the latest is said right whenever it's asked;
     "vitals": how many of the results are vital signs; "weights", "other": beyond's; "shown_as": [[kind, the one the
     records show it as, n]]; "possible": how many results may be another source's; "from", "to": the first and the last
-    day in the file, none after today; "back": what an export puts back, _put_back's}. data: the records read, their
-    names as matched; dups: preview.find's; watch: the wearable's data that's new; own, names: jobs._report's."""
+    day in the file, none after today; "chosen": _as_chosen's; "back": what an export puts back, _put_back's}. name: the
+    importer's; data: the records read, their names as matched; dups: preview.find's; watch: the wearable's data that's new; own, names: jobs._report's."""
     today = clock.today()
     now, soon = today.isoformat(), (today + timedelta(days=1)).isoformat()
     lots, times, vitals, kilos = collections.defaultdict(lambda: ([], [], [])), set(), 0, _owners(db, pid, "units").get("weight") == "kg"
@@ -356,7 +359,8 @@ def prepared(db, pid, data, dups, watch=None, possible=0, own=None, names=()):
         return line(v if isinstance(v, str) else " ".join(x for x in (preview._sample_value(v[0]), units.said(str(v[1] or "").strip())) if x)) if v else None
     return {"rows": {g: [[line(what), said(v), t[:40], i] for n, lot in enumerate(ls) for t, _, what, v, i in first(g, lot, n > 0)] for g, ls in lots.items()},
             "vitals": vitals, **beyond(data, dups), "shown_as": [[*k, n] for k, n in shown_as.items()], "possible": possible,
-            "from": min(days, default=None), "to": max(days, default=None), "back": _put_back(db, pid, data, dups, own, names)}
+            "from": min(days, default=None), "to": max(days, default=None), "chosen": _as_chosen(db, pid, name, data, dups),
+            "back": _put_back(db, pid, data, dups, own, names)}
 
 
 def _weight(pounds, kilos):
@@ -479,49 +483,125 @@ class _Records:
 _CHANGES = ("edits", "same_results", "look_marks", "cost_marks", "labmaps", "unit_choices", "csv_maps", "med_entries", "med_supply",
             "family_entries", "doc_catalog", "doc_links")
 _ADDED = ("journal", "photos", "doses", "reminders", "ownMeds", "costPlans", "costBills", "ownFamily", "insurance", "followups", "requests",
-          "appeals", "prep", "prepOwn", "docTags", "docRules")   # its counts that are only added to what's here
+          "appeals", "prep", "prepOwn", "prepBare", "docTags", "docRules")   # its counts that are only added to what's here
+
+
+# restore's own refusals, each in words for the person: more than a profile keeps
+_REFUSALS = (insurance.InsuranceError, costplan.PlanError, appeals.AppealError, doccat.CatalogError)
 
 
 def _put_back(db, pid, data, dups, own, names):
     """What an export puts back (None: nothing), found by export.restore itself, undone after (export.tried): {"fix": {"said":
     [the first CORRECTIONS changes in words, those to records already here first], "more", "more_here"}, "adds": {_ADDED's:
     n}, "left": what it can't, "here": how many are here as they are, "cant": why none of it can be, or None}.
-    own: jobs._own_shown's; names: the files read."""
+    own: jobs._own_shown's; names: the files read. Never raises a ValueError: jobs._explain would show its text."""
     groups, unread = own or (None, False)
     if not (own or export.brings(data)):
         return None
     out = {"fix": {"said": [], "more": 0, "more_here": 0}, "adds": {}, "left": {"own": "all"} if unread else {}, "here": 0, "cant": None}
     if not (groups or export.brings(data)):
         return out
+    try:
+        return _found(db, pid, data, dups, groups, names, out)
+    except _REFUSALS as e:
+        return {**out, "cant": line(str(e), 1000)}
+    except ValueError as e:   # (its text could be the file's)
+        raise RuntimeError(f"what an export puts back can't be found: {type(e).__name__}") from None
+
+
+def _found(db, pid, data, dups, groups, names, out):
+    """_put_back's. Nothing else can write while it's tried, so only what's gone after that is fetched then, and it's all
+    put in words once it's undone."""
     rec, had = _Records(db, pid, data), []
-    last = {t: db.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in _CHANGES}
+    last = {t: db.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in (*_CHANGES, "visit_preps")}
     refiled = labmap.refiled_as(db, pid)
 
     def photo(name):   # whether it came along; nothing of it is read
         had.extend([name] if name in names else [])
 
-    try:
-        with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid)) as n:
-            rows = {t: db.execute(f"SELECT * FROM {t} WHERE profile_id=? AND id>? ORDER BY id", (pid, last[t])).fetchall() for t in _CHANGES}
-            hits = {e["id"]: e["ids"] for e in (records.assemble(db, pid) or {}).get("edits") or []} if rows["edits"] else {}
-            found = _changes(rec, data, dups, rows, hits)
-            found += _refiled(db, pid, data, dups, {i: to for i, to in labmap.refiled_as(db, pid).items() if refiled.get(i) != to})
-    except ValueError as e:   # (every refusal of restore's is one: more than a profile keeps)
-        return {**out, "cant": line(str(e), 1000)}
-    found.sort(key=lambda x: not x[0])
-    rest = found[CORRECTIONS:]
+    with export.tried(db, pid, data, photo, own=groups, owner=_owner(db, pid)) as n:
+        rows = {t: db.execute(f"SELECT * FROM {t} WHERE profile_id=? AND id>? ORDER BY id", (pid, last[t])).fetchall() for t in _CHANGES}
+        every = edits._rows(db, pid) if rows["edits"] else []
+        shown_as = labmap.refiled_as(db, pid)
+        bare = db.execute("""SELECT COUNT(*) FROM visit_preps WHERE profile_id=? AND id>?
+                             AND id NOT IN (SELECT prep_id FROM visit_prep_items WHERE prep_id IS NOT NULL)""", (pid, last["visit_preps"])).fetchone()[0]
+    lines = _Lines()
+    _changes(lines, rec, data, rows, *([_hits(_corrected(every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
+    _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
     mine = {t: sum(bool(_open_row(r["body"]).get("own")) for r in rows[t]) for t in ("med_entries", "family_entries")}
-    n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had)}
+    n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had), "prepBare": bare}
     left = {"prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
-    return {**out, "fix": {"said": [line(x, NOTE) for _, x in found[:CORRECTIONS]], "more": len(rest), "more_here": sum(here for here, _ in rest)},
-            "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
+    return {**out, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
             "left": {**{k: v for k, v in left.items() if v}, **({"own": "some" if n["prepOwn"] else "all"} if n["prepOwn_left"] else out["left"])}}
 
 
+class _Lines:
+    """The changes in words: only those that can be among the first CORRECTIONS are kept, the rest counted."""
+
+    def __init__(self):
+        self.said, self.n = {True: [], False: []}, {True: 0, False: 0}   # by whether they're of a record already here
+
+    def add(self, here, words):
+        self.each(here, (words,), str)
+
+    def each(self, here, items, words):
+        """One line for each of items (a sequence), which words says."""
+        self.n[here] += len(items)
+        self.said[here] += [words(x) for x in items[:max(0, CORRECTIONS - len(self.said[here]))]]
+
+    def told(self):
+        said, here = [line(x, NOTE) for x in (self.said[True] + self.said[False])[:CORRECTIONS]], self.n[True]
+        return {"said": said, "more": here + self.n[False] - len(said), "more_here": max(0, here - CORRECTIONS)}
+
+
+# ---------------------------------------------------------------- corrections, by the engine's own hand
+
+def _brought(data, dups, source=None):
+    """The events a file adds, as they'll be among the records: of an import of its own, from source (edits.source_of's parts)."""
+    return {"events": [{**e, "imp": "new"} for e in data.get("events") or [] if isinstance(e, dict) and str(e.get("id")) not in dups["events"]],
+            "details": data.get("details"), "imports": {"new": source or {"origin": "upload", "format": "sanguity"}}}
+
+
+def _corrected(rows, data):
+    """({id: its kind before} of data's events, data with the corrections rows (edits._rows') applied to them: edits.apply). Copies."""
+    events = [dict(e) for e in data.get("events") or []]
+    details = {i: dict(d) if isinstance(d, dict) else d for i, d in (data.get("details") or {}).items()}
+    encounters.tidy(events, details)
+    return {e["id"]: e.get("k") for e in events}, edits.apply(None, None, {"events": events, "details": details, "imports": data.get("imports")}, rows)
+
+
+def _hits(data):
+    """{a correction's id: the ids of the events it changes}, of _corrected's."""
+    return {x["id"]: x["ids"] for x in data.get("edits") or []}
+
+
+def _as_chosen(db, pid, name, data, dups):
+    """[[kind, where it goes (None: hidden), n]]: the file's new events that corrections and rules the profile has already
+    hide or move once they're saved. name: the importer's."""
+    rows = edits._rows(db, pid)
+    if not (rows and data.get("events")):
+        return []
+    was, out = _corrected(rows, _brought(data, dups, {"origin": "upload", "format": name}))
+    hidden = {i for x in out["edits"] if x["action"] == "hide" for i in x["ids"]}
+    n = collections.Counter((was[i], None) for i in hidden)
+    n.update((was[e["id"]], e["k"]) for e in out["events"] if e["id"] in was and _GROUP.get(e.get("k")) != _GROUP.get(was[e["id"]]))
+    return [[*k, v] for k, v in n.items()]
+
+
+def _said_as_chosen(chosen, counts):
+    """[(open, words)] of _as_chosen's, of the kinds the review counts."""
+    n = collections.Counter()
+    for k, to, v in chosen:
+        n[to and KIND.get(to, "another kind")] += v if k in counts else 0
+    return [(True, f"{v:,} of these " + ("will be hidden" if to is None else f"{'goes' if v == 1 else 'go'} to {to}") + ", as you chose before.")
+            for to, v in n.items() if v]
+
+
 def brings(phone_):
-    """Whether an export's own parts (prepared's) change or add anything, or say why they can't."""
+    """Whether an export's own parts (prepared's) change or add anything, or say why they can't. (A visit prep with no
+    items is put back only beside something else: export.brings.)"""
     back = phone_["back"] or {}
-    return bool(back and (back["adds"] or back["fix"]["said"] or back["cant"]))
+    return bool(back and (set(back["adds"]) - {"prepBare"} or back["fix"]["said"] or back["cant"]))
 
 
 def _open_row(sealed):
@@ -529,27 +609,25 @@ def _open_row(sealed):
     return v if isinstance(v, dict) else {}
 
 
-def _changes(rec, data, dups, rows, hits):
-    """[(whether it's of a record already here, words)]: each row an export wrote that changes a record. hits: the ids of the
-    records here each correction changes, as the records have them with it (edits.apply)."""
-    out = []
-
+def _changes(lines, rec, data, rows, hits, new):
+    """Into lines (_Lines): each row an export wrote that changes a record. hits, new: _hits' of the records here and of the
+    file's, with every correction there would be."""
     def put(words, *found):
-        out.append((any(here for _, here in found), f"{words}: {' and '.join(x for x, _ in found)}"))
+        lines.add(any(here for _, here in found), f"{words}: {' and '.join(x for x, _ in found)}")
 
     made = [(r, crypto.dec(r["target_key"]), _open_row(r["value"])) for r in rows["edits"]]
-    batches, alone = collections.Counter(), {k for r, k, _ in made if r["action"] == "kind"}
+    batches = [collections.Counter(), collections.Counter()]   # of the records a rule's export moves one by one: here, the file's
     for r, _, v in made:
         if r["action"] == "kind" and v.get("batch"):
-            batches[v["batch"]] += len(hits.get(r["id"], ()))
+            for n, by in zip(batches, (hits, new)):
+                n[v["batch"]] += len(by.get(r["id"], ()))
     for r, key, v in made:
         action, held = r["action"], edits._held(v)
         if action == edits.RULE:
-            ids, own = hits.get(r["id"], ()), _ruled(data, dups, v, alone)
-            here, new = len(ids) + batches[v.get("batch")], len(own) + _moved_new(rec, made, v)
-            out.append((here > 0, f"Moves to {KIND[v['k']]}, now and in later files: every {quoted(v.get('title'))} from one source "
-                                  f"({_n(here, 'record', 'records')} already here, {new:,} new)"))
-            out.extend((True, f"Moves to {KIND[v['k']]}: {rec.event(i)}") for i in ids)
+            here, more = (len(by.get(r["id"], ())) + n[v.get("batch")] for n, by in zip(batches, (hits, new)))
+            lines.add(here > 0, f"Moves to {KIND[v['k']]}, now and in later files: every {quoted(v.get('title'))} from one source "
+                                f"({_n(here, 'record', 'records')} already here, {more:,} new)")
+            lines.each(True, hits.get(r["id"], ()), lambda i, to=KIND[v["k"]]: f"Moves to {to}: {rec.event(i)}")
         elif action == "result_day":
             words, here, to = rec.result(key, edits.result_shift(v))
             put(f"Moves to {to or rec.moved((v.get('was') or {}).get('t'), edits.result_shift(v))}", (words, here))
@@ -578,17 +656,17 @@ def _changes(rec, data, dups, rows, hits):
         put(f"Marks {_and(acts)}", rec.paid(crypto.dec(r["target_key"])))
     for r in rows["labmaps"]:
         x = labmap._row(r)
-        out.append((False, (f"Files {quoted(x['name'])} under {quoted(x['target'])}" if x["target"] else f"Keeps {quoted(x['name'])} as a test of its own")
-                    + " (for later imports)"))
+        lines.add(False, (f"Files {quoted(x['name'])} under {quoted(x['target'])}" if x["target"] else f"Keeps {quoted(x['name'])} as a test of its own")
+                  + " (for later imports)")
     for r in rows["unit_choices"]:
         v = _open_row(r["value"])
         here = (v["test"].casefold(), common.unit_key(v["unit"])) in rec.tests
         unit, to = (units.said(line(v.get(k), 40)) for k in ("unit", "to_unit"))
-        out.append((here, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}")
-                    + (" (already here)" if here else " (new)")))
+        lines.add(here, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}")
+                  + (" (already here)" if here else " (new)"))
     for r in rows["csv_maps"]:
         v = _open_row(r["mapping"])
-        out.append((False, f"Remembers what the columns are of spreadsheets with {_first([quoted(v['headers'][int(i)], 30) for i in v['columns']])} (for later imports)"))
+        lines.add(False, f"Remembers what the columns are of spreadsheets with {_first([quoted(v['headers'][int(i)], 30) for i in v['columns']])} (for later imports)")
     for r in rows["med_entries"]:
         if not (v := _open_row(r["body"])).get("own"):
             what = [f"{w} {quoted(v[k], 40) if v[k] else 'left empty'}" for k, w in _MED.items() if k in v] + (["when it was started again"] if v.get("again") else [])
@@ -612,7 +690,6 @@ def _changes(rec, data, dups, rows, hits):
         v = _open_row(r["body"])
         to = rec.record(v["rec"]["key"]) if v["rec"]["type"] == "event" else ("something you added yourself", False)
         put("Links a document" if r["state"] == "linked" else "Keeps a document apart from a record", rec.record(v["doc"]), to)
-    return out
 
 
 _MED = {"name": "its name", "strength": "its strength", "dose": "how it's taken", "route": "its route", "start": "its start", "stop": "its stop",
@@ -624,33 +701,17 @@ def _first(items, most=3):
     return _and(items if len(items) <= most else [*items[:most], f"{len(items) - most:,} more"])
 
 
-def _ruled(data, dups, v, alone):
-    """The file's new records a rule for one source moves by itself: those of that source, of its kind and title, and none
-    moved on its own (alone: the keys of those), as edits.apply finds them once they're saved."""
-    if v.get("source") != edits.source_of({"origin": "upload", "format": "sanguity"}):
-        return []
-    events = [dict(e) for e in data.get("events") or [] if isinstance(e, dict) and str(e.get("id")) not in dups["events"]]
-    encounters.tidy(events, {})
-    title = str(v.get("title") or "").strip().casefold()
-    return [e for e in events if e.get("k") == v.get("from") and str(e.get("title") or "").strip().casefold() == title and not alone & set(edits.keys_of(e))]
-
-
-def _moved_new(rec, made, v):
-    """How many of the file's new records move with a rule, one by one."""
-    return sum(len(new) for r, key, x in made if r["action"] == "kind" and x.get("batch") == v.get("batch")
-               for here, new in [rec.find(key, edits._held(x))] if not here)
-
-
-def _refiled(db, pid, data, dups, here):
-    """_changes', for the lab tests an export shows under another name: here, {series id: name} of those here, and the
+def _refiled(lines, db, pid, data, dups, here):
+    """_changes, for the lab tests an export shows under another name: here, {series id: name} of those here, and the
     file's own, which are found once they're saved (jobs._save)."""
-    out = [(True, f"Shows {quoted(b['name'])} under {quoted(here[i])} (already here)") for i, _, _, b in labmap._series(db, pid) if i in here]
+    for i, _, _, b in labmap._series(db, pid) if here else ():
+        if i in here:
+            lines.add(True, f"Shows {quoted(b['name'])} under {quoted(here[i])} (already here)")
     want = {(key, name, unit): to for key, name, unit, to in labmap.check_export(data)[1]}
     for i, s in enumerate(data.get("labs") or []) if want else ():
         if isinstance(s, dict) and i not in dups.get("series", ()) \
                 and (to := want.get((s.get("key") if isinstance(s.get("key"), str) else None, s.get("name"), str(s.get("unit") or "")))):
-            out.append((False, f"Shows {quoted(s['name'])} under {quoted(to)} (new)"))
-    return out
+            lines.add(False, f"Shows {quoted(s['name'])} under {quoted(to)} (new)")
 
 
 # ---------------------------------------------------------------- what's asked
@@ -872,7 +933,7 @@ def _worded(db, pid, r, summary, job):
     """(the answer, its questions, whether adding has the file read again)."""
     mod = jobs.registry.get(r["importer"]) if r["importer"] else None
     out = {"state": "reading", "title": TITLES.get(r["importer"], "Your files"), "from": None, "to": None, "headline": None, "already": None,
-           "groups": [], "later": None, "notes": [], "asks": [], "button": None, "can_add": False, "said": None, "import": None}
+           "groups": [], "later": None, "notes": [], "asks": [], "button": None, "can_add": False, "said": None, "stays": None, "import": None}
     names, phone_ = _file_names(db, pid, r["upload_id"]), summary.get("phone") or {}
     message = plain(line(job["message"], 2000), names) if job["message"] else None
     if r["state"] == "failed":
@@ -921,7 +982,7 @@ def _worded(db, pid, r, summary, job):
     if fix.get("more"):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
-    out["notes"] = _capped(unseen + notes + _said_by_counts(job, s) + _said_of_export(back) + _set_aside(job), _said_by_import(job, names))
+    out["notes"] = _capped(unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + _set_aside(job), _said_by_import(job, names))
     if back.get("cant"):
         return {**out, "said": line(plain(back["cant"]), 1000)}, asks, False
     if state == "review" and not job["new"]:

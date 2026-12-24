@@ -540,7 +540,7 @@ def _report(db, pid, name, data, watch, labs, units=None, own=None, names=()):
         report["new"] = report["new"] or any(fresh.values())
     if config.PHONE:   # what the phone app's review shows besides, an export's parts as they'd be put back
         from . import phone_review
-        report["phone"] = phone_review.prepared(db, pid, named, dups, _watch_split(db, pid, watch)[2] if watch else None,
+        report["phone"] = phone_review.prepared(db, pid, name, named, dups, _watch_split(db, pid, watch)[2] if watch else None,
                                                 len(possible), own, names)
         report["new"] = report["new"] or phone_review.brings(report["phone"])
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)

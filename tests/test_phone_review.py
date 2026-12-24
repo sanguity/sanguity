@@ -15,11 +15,12 @@ Fictional data only.
 
   python3 tests/test_phone_review.py
 """
-import ast, collections, glob, io, json, os, re, time, unittest
+import ast, collections, glob, io, json, os, re, sqlite3, threading, time, unittest
+from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, crossmatch, cycle_tracking, edits, encounters, export, family, jobs, phone_review, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, cycle_tracking, edits, encounters, export, family, jobs, phone_review, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 ROOT, inside, database = mode.ROOT, mode.inside, mode.database
@@ -507,9 +508,10 @@ LATER = {"claim": ("claim", "claims"), "milestones": ("other record", "other rec
          "claim_appeals": ("appeal", "appeals"), "doc_tags": ("document tag", "document tags"), "doc_rules": ("document rule", "document rules"),
          "journal_photos": ("photo", "photos"), "outOfPocket.payments": ("payment", "payments"),
          "own med": ("medication of your own", "medications of your own"), "own relative": ("family history entry of your own", "family history entries of your own"),
-         "shared prep": ("visit prep item", "visit prep items"), "own prep": ("visit prep note of your own", "visit prep notes of your own")}
+         "shared prep": ("visit prep item", "visit prep items"), "own prep": ("visit prep note of your own", "visit prep notes of your own"),
+         "visit_preps": ("appointment's visit prep with no items", "appointments' visit preps with no items")}
 CHANGES = ("edits", "same_results", "look_marks", "cost_marks", "labmaps", "unit_choices", "csv_maps", "med_supply", "doc_catalog", "doc_links")
-ELSEWHERE = {"events", "series", "results", "imports", "jobs", "uploads", "activity", "documents", "labmap_changes", "visit_preps", "settings"}   # looked at another way, or its book-keeping
+ELSEWHERE = {"events", "series", "results", "imports", "jobs", "uploads", "activity", "documents", "labmap_changes", "settings"}   # looked at another way, or its book-keeping
 
 
 def rows_of(pid):
@@ -598,6 +600,8 @@ class Promise(unittest.TestCase):
             elif t == "visit_prep_items":
                 later["own prep"] += sum(x["private_to"] is not None for x in rows)
                 later["shared prep"] += sum(x["private_to"] is None for x in rows)
+            elif t == "visit_preps":   # (one with items is told by them)
+                later[t] += sum(x["rowid_"] not in {i["prep_id"] for i in new["visit_prep_items"]} for x in rows)
             elif t in LATER:
                 later[t] += len(rows)
             elif rows and t not in ELSEWHERE:
@@ -751,6 +755,83 @@ class Promise(unittest.TestCase):
         self.assertEqual((r["state"], r["can_add"]), ("review", False))
         self.assertIn("insurance plans would make more than", r["said"])
 
+    def test_a_prep_with_no_items(self):
+        """An appointment's visit prep is put back beside the rest, though nothing was written in it."""
+        pid = new_profile()
+        appt = {"ident": "k:fict:appt:1", "title": "Eye exam", "t": "2026-12-30T10:00:00"}
+        more = {"prep": [{"appt": appt, "items": []}], "followups": [{"id": 1, "text": "Call back", "at": 1770000000, "by": "rosalind"}]}
+        r = self.kept(pid, an_export([visit(1, "Office visit")], **more))
+        self.assertEqual(len(rows_of(pid)["visit_preps"]), 1)
+        self.assertEqual(r["later"], "Saved, but not shown in this version: 1 follow-up and 1 appointment's visit prep with no items")
+        r = self.kept(new := new_profile(), an_export([visit(1, "Office visit")], prep=more["prep"]))   # nothing beside it: not put back, nor said
+        self.assertEqual((r["later"], rows_of(new)["visit_preps"]), (None, {}))
+
+    def test_only_a_refusal_of_restores_own_is_said(self):
+        # weakened: no file is known to make restore fail otherwise than by a refusal, so the failure is put there by hand
+        for error, state, words in ((ValueError("invalid literal for int(): 'Ann Fictional'"), "failed", "Something went wrong while reading these files. Nothing was saved."),
+                                    (costplan.PlanError("A profile keeps at most 40 plan years."), "review", "A profile keeps at most 40 plan years.")):
+            with self.subTest(state), mock.patch.object(export, "restore", side_effect=error):
+                pid = new_profile()
+                r = review(pid, added(pid, an_export([visit(1, "Office visit")], followups=[{"id": 1, "text": "Call back"}])))
+                self.assertEqual((r["state"], r["said"], r["can_add"]), (state, words, False))
+
+    def test_what_was_chosen_before_is_said_of_whats_new(self):
+        """A correction or a rule the profile has already changes what a file adds, as the engine applies it once it's saved."""
+        pid = self.one_here()
+        rule = {"action": "kind_rule", "key": "rule:1", "value": {"from": "visit", "k": "procedure", "title": "Infusion", "source": "upload|sanguity"}, "moved": [], "at": 1, "by": "r"}
+        fix = [rule, *({"action": a, "key": f"fict:visit:{n}", "value": v, "at": 1, "by": "r"}
+                       for a, n, v in (("hide", 30, {}), ("rename", 31, {"title": "Infusion"}), ("kind", 32, {"k": "letter"}), ("hide", 99, {})))]
+        saved(pid, an_export([], {"edits": fix}))
+        events = [visit(30, "Office visit", "2026-05-01"), visit(31, "Drip", "2026-05-02"), visit(32, "Infusion", "2026-05-03"), visit(33, "Infusion", "2026-05-04"), visit(34, "Eye exam", "2026-05-05")]
+        jid = added(pid, an_export(events))
+        r = review(pid, jid)
+        self.assertEqual((r["headline"], sorted(said(r))), ("5 new records", [
+            "1 of these goes to Letters, as you chose before.", "1 of these will be hidden, as you chose before.", "2 of these go to Procedures, as you chose before."]))
+        with database() as db:
+            before = {e["id"] for e in records.assemble(db, pid)["events"]}
+        add(pid, jid)
+        with database() as db:
+            new = [e["k"] for e in records.assemble(db, pid)["events"] if e["id"] not in before]
+        self.assertEqual(sorted(new), ["letter", "procedure", "procedure", "visit"])
+        r = review(pid, added(pid, {"a.csv": HEAD + "2025-03-14,Ferritin,41,ng/mL,\n"}))
+        self.assertNotIn("as you chose", " ".join(said(r)))
+
+    def test_many_rules_dont_hold_up_whats_saved(self):
+        """While a review is worked out other writes wait no longer than for putting the export back: the words come after."""
+        pid = new_profile()
+        rules = [{"action": "kind_rule", "key": f"rule:{i}", "value": {"from": "visit", "k": "procedure", "title": f"Visit {i}", "source": "upload|sanguity"}, "moved": [f"fict:visit:{i}"],
+                  "at": 1, "by": "r"} for i in range(3000)]
+        files = an_export([visit(i, f"Visit {i % 4000}") for i in range(5000)], {"edits": rules})
+        with database() as db:
+            t = time.monotonic()
+            with export.tried(db, pid, json.loads(files["data.json"]), lambda name: None):
+                pass
+            alone = time.monotonic() - t
+        waits, over = [], threading.Event()
+
+        def write():   # what another write waits, again and again
+            with database() as db:
+                while not over.is_set():
+                    t = time.monotonic()
+                    try:
+                        db.execute("BEGIN IMMEDIATE")
+                        db.execute("ROLLBACK")
+                    except sqlite3.OperationalError:   # it gave up
+                        pass
+                    waits.append(time.monotonic() - t)
+                    time.sleep(0.01)
+        other, t = threading.Thread(target=write), time.monotonic()
+        other.start()
+        try:
+            r = review(pid, added(pid, files))
+        finally:
+            over.set()
+            other.join()
+        took = time.monotonic() - t
+        self.assertIn("And 5,980 more changes, none to records already here", said(r))
+        self.assertLess(max(waits), 3 * alone + 4)   # (a slow machine is slow at both)
+        self.assertLess(took, 60)
+
     def test_weights_alone(self):
         pid = new_profile()
         files = an_export([], clinicWeights=[["2026-05-01T09:00:00", 150.0, "Fict Clinic"], ["2026-05-02T09:00:00", 151.0, "Fict Clinic"]])
@@ -876,7 +957,7 @@ class True_(unittest.TestCase):
     def test_no_key_of_the_job_goes_along(self):
         pid = new_profile()
         r = review(pid, added(pid, SAMPLES["mychart"]()))
-        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "notes", "asks", "button", "can_add", "said", "import"})
+        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "notes", "asks", "button", "can_add", "said", "stays", "import"})
         self.assertTrue(all(set(g) == {"name", "n", "rows", "more"} and all(set(x) == {"what", "value", "day", "ahead"} for x in g["rows"]) for g in r["groups"]))
 
 
@@ -949,6 +1030,14 @@ class Words(unittest.TestCase):
             self.assertEqual(phone_review.plain(t), t)
         self.assertEqual(phone_review.plain("my upload results.csv in this upload: 2 lines weren't read.", {"my upload results.csv"}),
                          "my upload results.csv among these files: 2 lines weren't read.")
+
+    def test_thousands_of_names(self):
+        """An export of many files: only those a message names are looked for in it."""
+        names, t = {f"document-{i}.json" for i in range(20_000)}, time.monotonic()
+        for i in range(40):
+            self.assertEqual(phone_review.plain(f"document-{i}.json: 2 lines of this upload weren't read.", names),
+                             f"document-{i}.json: 2 lines of these files weren't read.")
+        self.assertLess(time.monotonic() - t, 1)
 
     def test_a_files_own_name_stays(self):
         pid = new_profile()

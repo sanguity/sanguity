@@ -122,5 +122,6 @@
  "button": "Add 10 records",
  "can_add": true,
  "said": null,
+ "stays": null,
  "import": null
 }

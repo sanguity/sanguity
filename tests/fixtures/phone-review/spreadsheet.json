@@ -59,5 +59,6 @@
  "button": "Add 7 records",
  "can_add": true,
  "said": null,
+ "stays": null,
  "import": null
 }

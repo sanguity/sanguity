@@ -1086,7 +1086,7 @@ class _Undone(Exception):
 def tried(db, pid, data, photo, own=None, owner=None):
     """(phone mode) What restore() would write now, there for what's inside to read and undone after it, whatever happens,
     so a review says what an export changes by its rows and never by a second reading of its rules. Yields restore()'s
-    counts. photo(file) gives None for each, so no picture is written."""
+    counts. photo(file) gives None for each, so no picture is written. No one else can write meanwhile: only fetch inside."""
     with contextlib.suppress(_Undone), dbm.transaction(db):
         yield restore(db, pid, data, photo, [], own=own, owner=owner)
         raise _Undone
