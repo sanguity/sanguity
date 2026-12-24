@@ -21,7 +21,7 @@ It says what a schedule gives and what was logged; never that a dose should be t
 import decimal, hashlib, json, os, re
 from datetime import date, datetime, timedelta, timezone
 
-from . import activity, clock, db as dbm, household, med_log, med_reminders, medications, phone, records, settings, summary, supply, watch_store
+from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, records, settings, summary, supply, watch_store
 
 PAGE = 50   # logged doses, fills, listings or dose changes in one answer of a medication's page
 MEDS = 100  # medications taken now, or ended, in one answer
@@ -464,7 +464,7 @@ def _line(b, m, r):
     else:
         state, said = ("remind", "Remind me on") if r["on"] else ("quiet", "Remind me off")
     return {"id": r["id"], "said": f"{_line_said(r)}, from {d(r['from'])}" + (f" until {d(r['until'])}" if r.get("until") else ", no end date"),
-            "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None}
+            "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None, "from_said": _filed(r) if r.get("filed") else None}
 
 
 def _schedule_said(b, m):
@@ -561,6 +561,12 @@ def listing(db, pid, uid, now=0, ended=0):
         "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next}
 
 
+def _filed(x):
+    """Where a dose or a schedule line that came in a file is from: whom the file names isn't said to be the person."""
+    by = x.get("by")
+    return "From a file" + (f", by {bidi.quoted(by)}" if by and by != phone.PERSON else "")
+
+
 def _log_rows(b, m, after):
     """PAGE of its logged doses, newest first, those before the time after; all of one minute on one page, so none is lost
     or shown twice."""
@@ -571,7 +577,7 @@ def _log_rows(b, m, after):
     rows = []
     for d in all_[:n]:
         slot = f"scheduled at {_hm_said(d['slot'])}" if d.get("slot") else ""
-        by = f"From {d['app']}" if d.get("phone") else "" if d.get("by") == phone.PERSON else f"Logged by {d.get('by') or 'someone'}"
+        by = f"From {d['app']}" if d.get("phone") else _filed(d) if d.get("filed") else "" if d.get("by") == phone.PERSON else f"Logged by {d.get('by') or 'someone'}"
         said = _dots(by, slot)
         rows.append({"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": _dots(med_log.LABEL[d["status"]], b.dates.both(b.dates.instant(d["t"])), _amount(d)),
                      "from_said": said[:1].upper() + said[1:] or None, "note": d.get("note") or None})
@@ -588,9 +594,20 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
     each of those, for the ones that follow."""
     b = _Book(db, pid, uid)
     m = b.med(name)
-    if m is None:
-        return None
-    est = supply.estimate(db, pid, b.today).get(m["key"]) if _current(m) else None
+    return None if m is None else _one(b, m, supply.estimate(db, pid, b.today) if _current(m) else {}, after, listings, changes, fills)
+
+
+def sound(db, pid, uid):
+    """Builds every medication's page: raises what one can't be built for (phone_try.py)."""
+    b = _Book(db, pid, uid)
+    left = supply.estimate(db, pid, b.today) if any(map(_current, b.meds)) else {}
+    for m in b.meds:
+        _one(b, m, left)
+
+
+def _one(b, m, left, after=None, listings=0, changes=0, fills=0):
+    """one()'s, of the medication m of the book b. left: supply.estimate's."""
+    est = left.get(m["key"]) if _current(m) else None
     row = next((r for r in b.data.get("supply") or [] if r.get("med") == m["key"]), None) or {}
     lines, of_it = b.lines_of(m, paused=True), b.doses.get(m["key"], [])
     log = {"week_said": _week(b, [m]) if of_it or any(not r["asneeded"] and not r["paused"] for r in lines) else None, **_log_rows(b, m, after)}
@@ -599,7 +616,7 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
         if household.started(m, before):
             log["yesterday"] = {**_to_log(b, m, before), "open": [{k: r[k] for k in ("id", "at", "at_said", "amount_said", "what", "seen")}
                                                                   for r in _scheduled(b, m, before, True)[0] if not r["state"]]}
-    return {"key": name, "name": m["name"], "kind_said": "Your own entry" if m.get("own") else "Medication history", "current": _current(m),
+    return {"key": ref(m["key"]), "name": m["name"], "kind_said": "Your own entry" if m.get("own") else "Medication history", "current": _current(m),
             "dose_said": _listed(m) or None, "since_said": _since_said(b, m) if _current(m) else None, "found": _found(b, m),
             "facts": _facts(b, m), "change": _change(b, m), "again": _again(b, m), "listings": _paged(_listings(b, m), listings),
             "changes": _paged([{"day": c["t"], "said": f"{c['from']} → {c['to']}", "when": b.dates.on(c["t"])} for c in m.get("changes") or []], changes),

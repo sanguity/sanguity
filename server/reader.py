@@ -11,6 +11,7 @@ A file crafted to take over what reads it can make the reader say anything, so n
 app checks each frame, and what's in it (docs/security-review.md, Phone mode, has the list)."""
 import base64, contextlib, ctypes, functools, importlib, json, math, os, re, struct, threading
 
+from .tracebacks import said_by_the_app
 from .importers.common import Handed, Unreadable, json_cost_bytes, JSON_MEMORY
 
 HEAD = struct.Struct("<Qc")   # a frame's length, which counts its kind, and the kind
@@ -142,6 +143,8 @@ def _serve(job_fd, files_fd, out_fd, alone):
             except Unreadable:
                 return write(WORDS, encode(UNREADABLE_SAID))
             except ValueError as e:
+                if not said_by_the_app(e):   # Python's own words, about the code: nothing to tell a person
+                    raise
                 return write(WORDS, encode(str(e)))
             write(RESULT, encode(said))
         except BrokenPipeError:

@@ -157,6 +157,16 @@ def _doses(db, uid, pids, now, failed):
     return out, any([more for _, more in each(lambda x: x.goes_on(day))])
 
 
+def sound(db, pid, uid):
+    """Works out the profile's reminders for today: raises what they can't be worked out for (phone_try.py)."""
+    def failed(what, pid, e):
+        raise e
+    day = clock.today()
+    for x in _lines(db, pid, uid, failed):
+        x.due(day)
+        x.goes_on(day)
+
+
 def _backup(db, now):
     """The moment of the backup's reminder, or None."""
     asks = phone_backup.asks_from(db)

@@ -104,9 +104,15 @@ def ended(pid, jid, *states):
     return j
 
 
+def pressed(pid, jid):
+    """Add pressed at the review there is now: the answer."""
+    at = f"/api/profiles/{pid}/jobs/{jid}"
+    return inside("POST", at + "/add", {"mark": inside("GET", at + "/review").json()["mark"]})
+
+
 def saved(pid, jid):
     """Add pressed at the review, with no question open."""
-    r = inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add")
+    r = pressed(pid, jid)
     assert r.status_code == 200, r.body
     return ended(pid, jid)
 
@@ -318,7 +324,7 @@ class Add(Adding):
             before = records.served(db, pid)
         j = self.reviewed(pid, {"labs again.csv": CSV})
         self.assertEqual((j["new"], j["duplicates"]["results"]), (False, 2), j)
-        self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/add").status_code, 409)   # nothing to add: only turned down
+        self.assertEqual(pressed(pid, j["id"]).status_code, 409)   # nothing to add: only turned down
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
         j = job(pid, j["id"])
         self.assertEqual((j["state"], j["import_id"], "title" in j), ("discarded", None, False), j)
@@ -348,7 +354,7 @@ class Add(Adding):
         at = f"/api/profiles/{pid}/jobs/{j['id']}"
         r = inside("POST", f"{at}/review", {"answers": {f"column:0:{field}": str(i) for i, field in enumerate(("date", "test", "value", "unit"))}})
         self.assertEqual((r.status_code, r.json().get("can_add")), (200, True), r.body)
-        self.assertEqual(inside("POST", f"{at}/add").status_code, 200)   # read again with them
+        self.assertEqual(pressed(pid, j["id"]).status_code, 200)   # read again with them
         j = ended(pid, j["id"], "preview")
         self.assertEqual((j["state"], j["title"], j["counts"]["results"]), ("preview", "odd.csv", 1), j)
 
@@ -602,7 +608,8 @@ class Stopped(unittest.TestCase):
 {point}
     jid = add(pid, "MyChart.zip")
     until(pid, jid, "preview")
-    inside("POST", f"/api/profiles/{{pid}}/jobs/{{jid}}/add")
+    at = f"/api/profiles/{{pid}}/jobs/{{jid}}"
+    inside("POST", at + "/add", {{"mark": inside("GET", at + "/review").json()["mark"]}})
     return until(pid, jid)""")
         self.assertIsNone(got, "the process wasn't ended where it was meant to be")
         return tmp, plain
@@ -632,7 +639,7 @@ class Stopped(unittest.TestCase):
                                  [("failed", "MyChart.zip", jobs.INTERRUPTED)] if job_left else [])
 
     def test_a_stop_while_saving(self):
-        tmp, plain = self.ended_at("    records.store = ended")
+        tmp, plain = self.ended_at("    from server import labmap\n    labmap.remember = ended")   # (called by the save alone, its records written)
         now = app(tmp, NEXT)
         self.assertEqual([(j["state"], j["title"]) for j in now["jobs"]], [("preview", "MyChart.zip")])
         self.assertEqual((os.listdir(plain), now["records"], self.on_disk(tmp)[0]), ([], 0, ["ready"]))
@@ -987,20 +994,21 @@ class Undo(Adding):
         with mode.database() as db:
             return {t: sorted(phone_undo._of(t, r) for r in rows.values()) for t, rows in phone_undo.rows(db, pid).items() if t in MARKS}
 
-    COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value", "panel"), ("date", "test", "value", "lab"))]
+    COLUMNS = [dict(zip("0123", x)) for x in (("date", "test", "value", "unit"), ("date", "test", "value"), ("date", "unit", "value", "test"))]
 
     def matched(self, pid, n, columns=None):
         """A spreadsheet of the same headers, its nth, added through the routes: its columns matched as COLUMNS[columns] at
-        its review, or read as they were matched before (None). -> its import. By /reread: the phone's review asks nothing of
-        columns matched before, and only of what a file can't be read without."""
-        at = lambda j: f"/api/profiles/{pid}/jobs/{j['id']}/reread"   # noqa: E731
+        its review, or read as they were matched before (None). -> its import."""
+        def answered(j, answers):
+            r = inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/review", {"answers": answers})
+            self.assertEqual((r.status_code, r.json().get("can_add")), (200, True), r.body)
+            self.assertEqual(pressed(pid, j["id"]).status_code, 200)   # read again with them
+            return ended(pid, j["id"], "preview")
         j = self.reviewed(pid, {"odd.csv": f"When,What,How much,Of\n2025-0{n + 1}-01,Ferritin,4{n},ng/mL\n".encode()})
         if columns is not None:
             if not j["columns"]:
-                self.assertEqual(inside("POST", at(j), {"match_again": True}).status_code, 202)
-                j = ended(pid, j["id"], "preview")
-            self.assertEqual(inside("POST", at(j), {"columns": {"odd.csv": self.COLUMNS[columns]}}).status_code, 202)
-            j = ended(pid, j["id"], "preview")
+                j = answered(j, {"columns": "yes"})
+            j = answered(j, {"column:0:unit": "none", **{f"column:0:{f}": i for i, f in self.COLUMNS[columns].items()}})
         self.assertFalse(j["columns"], j)
         j = saved(pid, j["id"])
         self.assertEqual(j["state"], "done", j)

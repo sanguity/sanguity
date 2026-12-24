@@ -1203,6 +1203,20 @@ def _dumps(obj):
     return crypto.utf8(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))   # (#1892)
 
 
+_held = {}   # {id(connection): {profile id: its entry}} while once() lasts
+
+
+@contextmanager
+def once(db):
+    """Inside, a profile's records are put together once for this connection however often they're asked for, though they're
+    those of its open transaction, which _entry doesn't keep (phone_try.py)."""
+    _held[id(db)] = {}
+    try:
+        yield
+    finally:
+        del _held[id(db)]
+
+
 def _entry(db, pid):
     """What's kept for the profile: {key, rev, body, page, details: {event id: its details as JSON}}, or None when
     there's no such profile; body and page are None when nothing was ever imported into it."""
@@ -1211,6 +1225,9 @@ def _entry(db, pid):
         if not r:
             return None
         key = (r["records_rev"], r["created"])   # created: a new profile may be given a deleted one's id
+        held = _held.get(id(db))
+        if held and pid in held and held[pid]["key"] == key:
+            return held[pid]
         with _cache_lock:
             hit = _cache.get(pid)
             if hit and hit["key"] == key:
@@ -1242,6 +1259,8 @@ def _entry(db, pid):
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
         entry["bill_events"] = frozenset(documents._bills(data))   # (documents 2) whatever Kind a document is shown as
+    if held is not None:
+        held[pid] = entry
     from . import db as dbm
     moved = dbm._bumped.get(id(db))
     if moved is not None:   # (#1909) read after this connection's open transaction moved the rev: served, not kept

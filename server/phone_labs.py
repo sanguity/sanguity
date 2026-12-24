@@ -674,13 +674,23 @@ def lab(db, pid, uid, key, span="", after=0, texts_after=0):
     today = settings.local_now(db, uid).date()
     ss = series.ready(db, pid, today, uid)
     s = series.find(ss, key)
-    if s is None:
-        return None
-    clock = series.zone(db, uid)
+    return None if s is None else _lab(ss, s, today, series.zone(db, uid), settings.merged(db, pid, uid).get("milestones"), span, after, texts_after)
+
+
+def sound(db, pid, uid):
+    """Builds every lab's page: raises what one can't be built for (phone_try.py)."""
+    today, clock, milestones = settings.local_now(db, uid).date(), series.zone(db, uid), settings.merged(db, pid, uid).get("milestones")
+    ss = series.ready(db, pid, today, uid)
+    for s in ss:
+        _lab(ss, s, today, clock, milestones, "all", 0, 0)
+
+
+def _lab(ss, s, today, clock, milestones, span, after, texts_after):
+    """lab()'s, of s, one of the series ss."""
     r, = _rows([s], clock, today)
     lead, beside = [x and {**_head(s, x, clock, today, LONG), "from_said": _cut(x[0].source, NAME) or None}
                     for x in ([r.words] if r.words else r.last, _beside(r))]
-    span, chart = _chart(ss, s, span, today, clock, settings.merged(db, pid, uid).get("milestones"))
+    span, chart = _chart(ss, s, span, today, clock, milestones)
     about, page = _about(ss, s)
 
     row = lambda most: lambda p: {"value": _value(s, p, today, most), "from_said": _cut(p.source, NAME) or None, "new": p.new}   # noqa: E731

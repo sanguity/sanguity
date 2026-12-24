@@ -417,6 +417,8 @@ class Same(Reading):
         with the_same_database(), phone(start):
             for i, (u, there) in enumerate(zip(uploads_, server)):
                 with self.subTest(i=i, files=list(u)[:5]):
+                    if there == ["bad.zip can't be unpacked (File is not a zip file)."]:   # the one a phone says otherwise: the name in quotes, none of Python's words
+                        there = ["“bad.zip” can't be unpacked."]
                     self.assertEqual(as_seen(life(u)), as_seen(there))
         return server
 
@@ -912,7 +914,7 @@ class Hostile(Reading):
             for ctx in (contextlib.nullcontext(), phone(), phone(in_process)):
                 with ctx, self.assertRaises(uploads.UploadError) as e:
                     sent(new_profile(), files)
-                words.append((str(e.exception), e.exception.status))
+                words.append((re.sub("[“”]", "", str(e.exception)), e.exception.status))   # (a phone has a file's name in quotes)
             self.assertIn(said, words[0][0])
             self.assertEqual(words, words[:1] * 3)
 
