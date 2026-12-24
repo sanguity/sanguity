@@ -140,6 +140,7 @@ python tests/test_handed.py            # a file handed over open, as the phone a
 python tests/test_phone_reader.py      # the phone app's file reader: the same records as the self-hosted app's, nothing of the app's given to it, and nothing it says taken as it is
 python tests/test_phone_timeline.py    # the phone app's Timeline and one record in words: the same as the page's own code gives; its search, and the corrections made there
 python tests/test_phone_labs.py        # the phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives
+python tests/test_phone_documents.py   # the phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with
 python tests/test_phone_add.py         # files added in the phone app: one import, nothing left of it whatever stops it, one read at a time; its undo takes back its records and corrections, and says what stays
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)

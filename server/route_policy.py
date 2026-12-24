@@ -400,6 +400,11 @@ PHONE: dict[Route, Verdict] = {
     # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
     ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
     ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
+    # Documents, one in words, a page of it as a picture, and a plain copy for the save sheet (phone_documents.py). Deleting
+    # one isn't open: it goes with its import's undo
+    ("GET", "/api/profiles/{pid}/phone/documents"): ALLOW, ("GET", "/api/profiles/{pid}/phone/documents/{doc}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy"): ALLOW, ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy/done"): ALLOW,
     # files picked, as an import (phone_add.py), then its review, save and undo as any import's
     ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
     ("GET", "/api/uploads/limits"): ALLOW,

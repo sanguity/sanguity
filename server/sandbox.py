@@ -31,6 +31,7 @@ REFUSED = "This file needs more time or memory to read than this server allows."
 PHONE_REFUSED_SAID = "This file needs more time or memory to read than this phone allows."
 NO_READER_SAID = "Sanguity couldn't open its file reader on this phone, so nothing was read."
 STOPPED_SAID = "You stopped it."
+BUSY_SAID = "A file is being read. Try again when it's done."
 # Set by the phone app: given the job and the person's files, both open, it starts a reader and returns the pipe to read
 # (closed here) and what stops the reader (called once done with it, whatever came of it). It keeps copies of its own of the
 # files, so both are closed at once. OSError when it can't start.
@@ -74,6 +75,13 @@ class Stopped(ValueError):
 
     def __init__(self):
         super().__init__(STOPPED_SAID)
+
+
+class Busy(ValueError):
+    """(phone mode) Another file is being read, and went on being so for as long as this one would wait."""
+
+    def __init__(self):
+        super().__init__(BUSY_SAID)
 
 
 class Crashed(RuntimeError):
@@ -157,16 +165,17 @@ except BaseException as e:
 """
 
 
-def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESULT):
+def run(target, *args, on_message=None, seconds=None, memory=None, most=MAX_RESULT, wait=None):
     """The function named by target ("package.module:name"), called as fn(send, *args) in a child process: what it
     returns, or the ValueError it raised (its message), here. send(message) calls on_message(message) here, in the
     caller's thread, while fn goes on. Raises Refused when it needs more than `memory` bytes (MEMORY) or `seconds`
     (SECONDS), or the child dies, and Crashed for any other exception. args go to it pickled; what comes back is plain
     values only. In phone mode through `reader`, which has a memory limit of its own: fn's bytes come as they are,
-    `most` is the most bytes its messages may take in all, and NoReader and Stopped are raised too."""
+    `most` is the most bytes its messages may take in all, and NoReader and Stopped are raised too,
+    and Busy when others are read for `wait` seconds first (None: it waits its turn however long that takes)."""
     seconds, memory = seconds or SECONDS, memory or MEMORY
     if config.PHONE:
-        return _by_reader(target, args, on_message or (lambda message: None), seconds, most)
+        return _by_reader(target, args, on_message or (lambda message: None), seconds, most, wait)
     if os.name == "nt":
         module, name = target.split(":")
         return getattr(importlib.import_module(module), name)(on_message or (lambda message: None), *args)
@@ -278,13 +287,23 @@ def _files_of(value):
 _GIVEN = ("UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO")
 
 
-def _by_reader(target, args, on_message, seconds, most):
+@contextlib.contextmanager
+def _in_turn(wait):
+    if not _turn.acquire(timeout=-1 if wait is None else wait):
+        raise Busy()
+    try:
+        yield
+    finally:
+        _turn.release()
+
+
+def _by_reader(target, args, on_message, seconds, most, wait):
     from . import reader as frames
     if reader is None:
         raise NoReader()
     job = frames.encode({"target": target, "args": args, "settings": {k: config.setting(k) for k in _GIVEN},
                          "clock": clock.OFFSET})
-    with _turn, _Answer() as answer:
+    with _in_turn(wait), _Answer() as answer:
         with nameless() as (f, job_fd), nameless() as (_, none):
             f.write(job)
             f.close()
