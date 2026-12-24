@@ -20669,8 +20669,8 @@ def sources_documents_1862_check(check, browser, base, cookies):
         side = js("""[[...document.querySelectorAll('#srcNav a[data-group]')].map(a => a.dataset.group),
             document.querySelector('#srcNav a[aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
             document.querySelector('#srcNav a[data-group=documents]').textContent.trim(), sgIcon('sources/documents')]""")
-        check("Sources → Documents (#1862): an owner's sidebar lists Documents after Upload files, its address opening it, titled Documents, its icon its own (file-up)",
-              side[0][side[0].index("upload") + 1] == "documents" and side[1:] == ["documents", "Documents", "Documents", "file-up"], side)
+        check("Sources → Add documents (#1862): an owner's sidebar lists it after Upload files, its address opening it, titled Add documents, its icon its own (file-up)",
+              side[0][side[0].index("upload") + 1] == "documents" and side[1:] == ["documents", "Add documents", "Add documents", "file-up"], side)   # (owner OK pending)
         page.click("#srcDocAdd")
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         dlg = js("[document.querySelector('#docAddDlg h2').textContent, document.getElementById('docScan').checkVisibility(), document.activeElement.id]")
@@ -26163,7 +26163,7 @@ def main():
             check("under the CSP: the Sources page's scripts run, import.html opening Upload files",
                   strict.evaluate("document.querySelectorAll('#profile option').length") == 2 and strict.evaluate(
                       "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Waiting for you", "Portals and health plans", "Phone and watch",
-                      "Upload files", "Documents", "Type records in", "Paste a Health Link", "Import history"])   # #1862: Sources' Documents group (owner OK 2026-12-14)
+                      "Upload files", "Add documents", "Type records in", "Paste a Health Link", "Import history"])   # #1862: Sources' Documents group (owner OK 2026-12-14); its name (owner OK pending)
             for sel in ("#srcList .src-in", "#historyList li", "#watch .w-addr", "#connList p"):
                 strict.wait_for_selector(sel, state="attached", timeout=10000)
             check("…every section drawn, only the group's shown", strict.evaluate(
