@@ -140,7 +140,7 @@ class Built(unittest.TestCase):
         """The records and the pages are built with the file's in them before anything is kept: that alone refuses it too."""
         files, tidy = Shapes().one(), phone_try.tidy
         data = json.loads(files["data.json"])
-        data["events"][1]["folded"] = 3.7
+        data["details"]["1"]["same"] = [5]
         pid = new_profile()
         saved(pid, an_export([visit(1, "Office visit")]))
         before = rows(pid)
