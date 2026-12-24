@@ -27799,7 +27799,7 @@ def main():
               .querySelector('.share-printed th')?.textContent)""")
             check("…a share link's test whose name ends with its unit in brackets (Band neutrophils (%), in %) heads its printed history with its "
                   "unit once; one without it has its unit after its name (#1695)", sh1695 == ["Band neutrophils (%): every result"] * 2, sh1695)
-            # #1236: a share link's Lab results with only results given in words said "No lab results in this range": each
+            # #1236: a share link's Lab results with only results given in words said there were none in its dates: each
             # is listed, test, date and words; a test with numbers keeps its row in Latest results
             sh1236 = hp.evaluate("""() => { const text = [{name: 'Fictional culture', label: 'Fictional culture', panel: '', unit: '', results: [],
                 texts: [{t: '2026-11-16T08:00:00', value: 'No growth'}, {t: '2026-10-02T08:00:00', value: 'Light growth'}]}];
@@ -27807,10 +27807,10 @@ def main():
               return {rows: [...a.querySelectorAll('table:not(.share-latest) tbody tr')].map(r => [...r.cells].map(c => c.textContent.replace(/\\s+/g, ' ').trim())),
                       latest: a.querySelectorAll('table.share-latest').length, text: a.textContent, none: b.textContent,
                       days: ['2026-11-16T08:00:00', '2026-10-02T08:00:00'].map(t => shDay(t).replace(/\\s+/g, ' '))}; }""")
-            check("…a share link's Lab results lists results given in words (test, date, the words), not “No lab results in this range”; "
+            check("…a share link's Lab results lists results given in words (test, date, the words), not “No lab results in this period”; "
                   "with none of either it still says so (#1236)",
                   sh1236["rows"] == [["Fictional culture", sh1236["days"][0], "No growth"], ["Fictional culture", sh1236["days"][1], "Light growth"]]
-                  and sh1236["latest"] == 0 and "No lab results in this range" not in sh1236["text"] and sh1236["none"] == "No lab results in this range.", sh1236)
+                  and sh1236["latest"] == 0 and "No lab results in this period" not in sh1236["text"] and sh1236["none"] == "No lab results in this period.", sh1236)   # (owner OK pending)
             l289 = hp.evaluate("""() => { const t = document.querySelectorAll('#share-results table.share-latest'), rows = [...t[0].tBodies].flatMap(b => [...b.rows]);
           const tests = rows.filter(r => r.querySelector(':scope>th>.share-open'));
           return {tables: t.length, h3: document.querySelectorAll('#share-results h3').length, tests: tests.map(r => r.querySelector('.share-open').textContent),
