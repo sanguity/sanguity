@@ -1634,6 +1634,26 @@ class InTheRecords(unittest.TestCase):
             (m,) = medications.history({"events": events, "details": details})
             self.assertEqual(medications.lead(m["spans"])["dose"], "Take 2 daily", first)
 
+    def test_hundreds_of_listings_current_at_once(self):
+        """A file with hundreds of same-day listings of one medicine, all current, doesn't hold up its profile (or a save, or
+        the reminders), and one of two sets of directions among them is still listed."""
+        import time
+
+        def of(*rows):   # (its title, instructions, status, end, source)
+            return records_of(*[med(n, "2026-05-01", title, instructions=dose, status=status, src=src, **({"end": end} if end else {}))
+                                for n, (title, dose, status, end, src) in enumerate(rows, 1)])
+        kinds = [(f"Fictorin 5 mg {n} {unit}", f"take {n}", "Active", None, src) for unit, src, first in (("meq", "Maple Grove Clinic", 1), ("units", "Hospital B", 5001)) for n in range(first, first + 200)]
+        ended = [(f"Fictorin {n} mg", f"take {n}", status, end, "Maple Grove Clinic") for n, status, end in
+                 [(n, "Last on a visit's list 2026-05-05", None) for n in range(1, 251)] + [(n, "Stopped", "2026-05-06") for n in range(5001, 5251)]]
+        two = [("Fictorin 7 mg", dose, "Active", None, "Maple Grove Clinic") for dose in ("1 in the morning", "2 at bedtime")]
+        for what, rows in (("two kinds of strengths", kinds + two), ("no longer listed, and stopped", ended)):
+            with self.subTest(what):
+                began = time.monotonic()
+                (m,) = medications.history(of(*rows))
+                self.assertLess(time.monotonic() - began, 3)
+                if rows[-1] is two[-1]:
+                    self.assertEqual(sorted(s["dose"] for s in m["spans"] if s["title"] == "Fictorin 7 mg" and not s.get("twin")), ["1 in the morning", "2 at bedtime"])
+
     def test_directions_from_real_files_are_never_joined(self):
         """Through the importers: one C-CDA document with a morning and a bedtime entry; two documents of one clinic in one upload,
         the dose changed between them; an order and its statement in one FHIR file; and two uploads' directions after Export
