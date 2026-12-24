@@ -256,7 +256,7 @@ def offered(card, found):
         words.update((i, x["text"].lower()) for x in s["lines"])
     words.update((f"details.{k}", v.lower()) for k, v in card["details"].items() if v)
     seen, keys = set(card["seen"]), {f["key"] for f in found}
-    named = [re.compile(re.escape(f["called"]) + r"\s*(?![\w\s])", re.I) for f in found if f.get("called")]   # (never "Penicillin V" for "Penicillin")
+    named = [re.compile(re.escape(f["called"]) + r"\s*(?:$|[(,:])", re.I) for f in found if f.get("called")]   # (never "Penicillin V" or "Penicillin-x" for "Penicillin")
     keys.update(x["from"] for x in card["sections"]["allergies"]["lines"] if x["from"] and any(n.match(x["text"]) for n in named))
     out = [{**{k: v for k, v in f.items() if k != "called"}, "new": bool(card["saved"]) and f["key"] not in seen} for f in found
            if f["key"] not in taken and (f"details.{f['field']}" if "field" in f else f["section"], f["text"].lower()) not in words
