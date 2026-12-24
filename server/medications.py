@@ -49,7 +49,7 @@ left out. records._assemble adds the result as "medications", only when the prof
 """
 import json, math, re
 
-from . import bidi
+from . import bidi, config
 
 MED_KINDS = ("med", "rx")
 STOPPED = {"stopped", "completed", "discontinued", "inactive", "ended", "cancelled", "canceled", "aborted",
@@ -255,10 +255,10 @@ def of_records(db, pid, hidden=True):
     hand among them (#1191: what hangs on one follows it through a rename too), unless hidden is False (DATA's). Inside
     a transaction they're put together afresh (records.assemble), never kept: served() keeps what it puts together by
     the records' revision, and a transaction rolled back gives that revision to the next change, which would be
-    served what was rolled back."""
+    served what was rolled back. On a phone without what only hangs on them, a damaged one of which stops no rename (_kept)."""
     from . import records
     if db.in_transaction:
-        data = records.assemble(db, pid) or {}
+        data = records.assemble(db, pid, marks=not config.PHONE) or {}
     else:
         body = records.served(db, pid)
         data = json.loads(body) if body else {}
@@ -303,6 +303,24 @@ def follow(db, pid, before, gone_only=False, leave=None):
     return _move(db, pid, to, leave=leave) if to else {}
 
 
+def _kept(rows, field="med"):
+    """[(row, its body)] of rows that hang on a medication by field. On a phone one that can't be read, or that isn't one, is
+    passed over and stays as it is: it's no reason to refuse a rename (med_reminders.listing)."""
+    from . import crypto, med_reminders
+    out = []
+    for r in rows:
+        try:
+            b = json.loads(crypto.dec(r["body"]))
+            if config.PHONE and not isinstance(b.get(field), (str, type(None))):
+                raise ValueError("no medication's key")
+        except med_reminders.UNREAD:
+            if not config.PHONE:
+                raise
+            continue
+        out.append((r, b))
+    return out
+
+
 def _plan(rows, field, targets):
     """(#1942) Plan simultaneous key moves keeping at most one row per key: rows [(r, b)], field "key" or "med",
     targets {row id: new key} for rows eligible to move. A row whose destination is taken (by a non-moving row, an
@@ -326,24 +344,22 @@ def _plan(rows, field, targets):
 
 def _move(db, pid, to, names=True, leave=None):
     """What hangs on each key of to goes to to[key]["key"]; names: the side effects linked by name too; leave: follow's."""
-    from . import crypto, journal, med_log, med_reminders, med_supply, records
+    from . import journal, med_log, med_reminders, med_supply, records
     out = {"reminders": [], "doses": [], "journal": []}
     stay = {t: set(ids) for t, ids in (leave or {}).items()}.get
     for table, field, enc in (("med_reminders", "reminders", med_reminders._enc), ("med_doses", "doses", med_log._enc)):
-        for r in db.execute(f"SELECT id, body FROM {table} WHERE profile_id=?", (pid,)).fetchall():
-            b = json.loads(crypto.dec(r["body"]))
+        for r, b in _kept(db.execute(f"SELECT id, body FROM {table} WHERE profile_id=?", (pid,)).fetchall()):
             if b.get("med") in to and r["id"] not in stay(table, ()):
                 out[field].append([r["id"], b["med"], to[b["med"]]["key"]])
                 db.execute(f"UPDATE {table} SET body=? WHERE id=?", (enc({**b, "med": to[b["med"]]["key"]}), r["id"]))
-    for r in db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall() if names else ():
-        b = json.loads(crypto.dec(r["body"]))
+    for r, b in _kept(db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall()) if names else ():
         k = med_key(b["med"]) if b.get("med") else None
         if k in to and b["med"] != to[k]["name"] and r["id"] not in stay("journal", ()):
             out["journal"].append([r["id"], b["med"], to[k]["name"]])
             db.execute("UPDATE journal SET body=? WHERE id=?", (journal._enc({**b, "med": to[k]["name"]}), r["id"]))
     # (#1191, #1942) the person's changes to it (Stopped taking, Started again, Edit's, Hide): with it, unless the one
     # it goes to has changes of its own (or its mover is blocked), which are kept
-    rows = [(r, b) for r, b in _rows(db, pid) if not b.get("own")]
+    rows = [(r, b) for r, b in _rows(db, pid, _kept) if not b.get("own")]
     out["entries"] = []
     want = {r["id"]: to[b["key"]]["key"] for r, b in rows if b.get("key") in to and to[b["key"]]["key"] != b["key"]
             and r["id"] not in stay("med_entries", ())}
@@ -352,7 +368,7 @@ def _move(db, pid, to, names=True, leave=None):
         db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": dst}), r["id"]))
     # (refill 3, #1667, #1942) its supply settings (med_supply.py), as the person's changes: with it, unless the one it
     # goes to has its own (or its mover is blocked), which are kept
-    sup = med_supply._rows(db, pid)
+    sup = med_supply._rows(db, pid, _kept)
     out["supply"] = []
     want = {r["id"]: to[b["med"]]["key"] for r, b in sup if b.get("med") in to and to[b["med"]]["key"] != b["med"]
             and r["id"] not in stay("med_supply", ())}
@@ -422,17 +438,16 @@ def merged(a, b):
 
 def back(db, pid, moved):
     """(#954) Undoing a rename: what follow() moved goes back, each where it was, if it's still where it went."""
-    from . import crypto, journal, med_log, med_reminders, med_supply, records
+    from . import journal, med_log, med_reminders, med_supply, records
     n = 0
     for table, field, enc in (("med_reminders", "reminders", med_reminders._enc), ("med_doses", "doses", med_log._enc),
                               ("journal", "journal", journal._enc)):
         for i, frm, t in (moved or {}).get(field) or []:
-            r = db.execute(f"SELECT body FROM {table} WHERE id=? AND profile_id=?", (i, pid)).fetchone()
-            b = json.loads(crypto.dec(r["body"])) if r else None
+            _, b = next(iter(_kept(db.execute(f"SELECT body FROM {table} WHERE id=? AND profile_id=?", (i, pid)).fetchall())), (None, None))
             if b and b.get("med") == t:
                 db.execute(f"UPDATE {table} SET body=? WHERE id=?", (enc({**b, "med": frm}), i))
                 n += 1
-    rows = _rows(db, pid)
+    rows = _rows(db, pid, _kept)
     by_id, want = {r["id"]: b for r, b in rows}, {}
     for i, frm, t in (moved or {}).get("entries") or []:   # (#1191, #1942) unless another change has its key now
         b = by_id.get(i)
@@ -441,7 +456,7 @@ def back(db, pid, moved):
     for r, b, _, frm in _plan(rows, "key", want):
         db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": frm}), r["id"]))
         n += 1
-    sup = med_supply._rows(db, pid)
+    sup = med_supply._rows(db, pid, _kept)
     by_id, want = {r["id"]: b for r, b in sup}, {}
     for i, frm, t in (moved or {}).get("supply") or []:   # (refill 3, #1942) unless another row has its key now
         b = by_id.get(i)
@@ -556,11 +571,12 @@ def differs(was, fields):
     return {k: v for k, v in fields.items() if v != was.get(k, "") and (v or k not in ("name", "start"))}
 
 
-def _rows(db, pid):
+def _rows(db, pid, read=None):
+    """[(row, its body)]; read: _kept, which can pass one over."""
     from . import crypto
-    return [(r, json.loads(crypto.dec(r["body"])))
-            for r in db.execute("""SELECT id, body, created_name, created, changed_name, changed FROM med_entries
-                                   WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()]
+    rows = db.execute("""SELECT id, body, created_name, created, changed_name, changed FROM med_entries
+                         WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()
+    return read(rows, "key") if read else [(r, json.loads(crypto.dec(r["body"]))) for r in rows]
 
 
 def listing(db, pid):
@@ -760,8 +776,7 @@ def change_own(db, pid, who, eid, fields):
         check_stop(fields.get("stop", ""), was["again"])
     _save(db, pid, who, {"key": was["key"], "own": True, **fields, **({"again": was["again"]} if was.get("again") else {})}, eid)
     if was.get("name") and was["name"] != fields.get("name"):
-        for r in db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall():
-            b = json.loads(crypto.dec(r["body"]))
+        for r, b in _kept(db.execute("SELECT id, body FROM journal WHERE profile_id=?", (pid,)).fetchall()):
             if b.get("med") == was["name"]:
                 db.execute("UPDATE journal SET body=? WHERE id=?", (journal._enc({**b, "med": fields["name"]}), r["id"]))
     return was

@@ -5,21 +5,21 @@ import re, traceback
 _OWN = re.compile(r"(?:^|/)(server/(?:[a-z_]+/)*[a-z0-9_]+\.py)$")   # one of the engine's files, wherever a phone has it
 
 
-def _chain(exc):
+def chain(exc):
     """exc and what each was raised while handling, the first one raised first, as Python prints them."""
-    chain, seen = [], set()
+    out, seen = [], set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
-        chain.append(exc)
+        out.append(exc)
         exc = exc.__cause__ or (None if exc.__suppress_context__ else exc.__context__)
-    return chain[::-1]
+    return out[::-1]
 
 
 def places(exc):
     """What a phone logs of an error: each exception's type and the engine's own files and lines it went through, as
     "KeyError at server/jobs.py:233", with no path of the phone's, no other code and no message."""
     out = []
-    for e in _chain(exc):
+    for e in chain(exc):
         at = [f"{m[1]}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__) if (m := _OWN.search(f.filename))]
         out.append(type(e).__name__ + (" at " + ", ".join(at) if at else ""))
         if isinstance(getattr(e, "child_traceback", None), str):   # (sandbox._places: such places alone)
@@ -33,7 +33,7 @@ def quiet_traceback(exc):
     KeyError or ValueError can quote a record's text (#203). For an importer that failed in the child process an upload
     is read in (sandbox.Crashed, #1186), the child's own, as it sent it, follows: where in the importer it failed."""
     parts = []
-    for e in _chain(exc):
+    for e in chain(exc):
         frames = "".join(traceback.format_list(traceback.extract_tb(e.__traceback__)))
         parts.append(f"Traceback (most recent call last):\n{frames}{type(e).__module__}.{type(e).__qualname__}"
                      " (its message isn't logged: it may quote records)")

@@ -75,7 +75,10 @@ class _Here(_dt.tzinfo):
         return None if at is None else at.replace(tzinfo=None).astimezone().tzname()
 
     def fromutc(self, at):
-        there = _dt.datetime.fromtimestamp(at.replace(tzinfo=_dt.timezone.utc).timestamp())   # (with its fold)
+        try:
+            there = _dt.datetime.fromtimestamp(at.replace(tzinfo=_dt.timezone.utc).timestamp())   # (with its fold)
+        except ValueError:   # before the first year there is, or after the last: said as any zone says it
+            raise OverflowError("date value out of range") from None
         return there.replace(microsecond=at.microsecond, tzinfo=self)
 
 

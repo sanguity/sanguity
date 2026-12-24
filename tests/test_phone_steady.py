@@ -20,13 +20,14 @@ Fictional data only.
 """
 import datetime, json, logging, os, shutil, sqlite3, sys, tempfile, time, unittest
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_add as adding
 import test_phone_key as key
 import test_phone_meds as made
 
-from server import clock, config, crypto, db as dbm, history, jobs, journal_photos, main, manual_items, measures, med_reminders   # noqa: E402
+from server import clock, config, crypto, db as dbm, history, jobs, journal, journal_photos, main, manual_items, measures, med_log, med_reminders, med_supply, preview   # noqa: E402
 from server import phone, phone_add, phone_backup, phone_meds, records, routes_meds, series, server_settings, settings, supply, uploads, watch_store   # noqa: E402
 
 inside, database = mode.inside, mode.database
@@ -148,6 +149,76 @@ class Start(unittest.TestCase):
         self.assertEqual(start(tmp), {"stopped": None})
         self.assertFalse(os.path.exists(os.path.join(tmp, phone_backup.READY)))
 
+    def test_a_restore_opens_though_its_check_failed_once(self):
+        """A check that couldn't be made is made again before the start says anything: a passing error stops nothing, and one
+        that lasts isn't called damage. What was replaced stays until a check says it may go."""
+        for lasts in (False, True):
+            with self.subTest(lasts=lasts):
+                tmp = self.phone("unchecked-")
+                replaced = tmp + ".replaced"
+                os.makedirs(replaced)
+                self.addCleanup(shutil.rmtree, replaced, True)
+                with open(os.path.join(tmp, phone_backup.READY), "w") as f:
+                    f.write("{}")
+                broken = "real, asked = phone._wrong_indexes, []\ndef check(*a):\n    asked.append(1)\n" \
+                         f"    if {lasts} or len(asked) < 2:\n        raise sqlite3.OperationalError('out of memory')\n    return real(*a)\n" \
+                         "phone._wrong_indexes = check\n"
+                said = start(tmp, first="import sqlite3\n" + broken)
+                self.assertEqual((said["stopped"], said.get("words")), ("OperationalError", phone.UNCHECKED_SAID) if lasts else (None, None))
+                self.assertEqual((os.path.isdir(replaced), os.path.exists(os.path.join(tmp, phone_backup.READY))), (lasts, lasts))
+
+    def test_an_import_that_cant_be_ended_holds_no_other(self):
+        """SQLite changes no row that an index it must change lacks. The others end, and that one is said to have."""
+        tmp = self.phone("one-")
+        with opened(path(tmp)) as db:
+            db.execute("INSERT INTO uploads(id, profile_id, created, state) VALUES(1, 1, 0, 'ready')")
+            for n in (1, 2, 3):
+                db.execute("INSERT INTO jobs(id, profile_id, upload_id, created, state) VALUES(?, 1, 1, 0, 'queued')", (n,))
+            root = db.execute("SELECT rootpage FROM sqlite_master WHERE name='jobs_state'").fetchone()[0]
+            sql = db.execute("SELECT sql FROM sqlite_master WHERE name='jobs_state'").fetchone()[0]
+            db.execute("PRAGMA writable_schema=ON")
+            db.execute("UPDATE sqlite_master SET sql=? WHERE name='jobs_state'", (sql + " WHERE id<>2",))
+            db.execute("PRAGMA writable_schema=RESET")
+            db.execute("REINDEX jobs_state")
+            db.execute("PRAGMA writable_schema=ON")
+            db.execute("UPDATE sqlite_master SET sql=? WHERE name='jobs_state'", (sql,))
+            db.execute("PRAGMA writable_schema=RESET")
+            self.assertTrue(root)
+            unsound(db)
+        note = os.path.join(tmp, "jobs.json")
+        then = f"from server import jobs; open({note!r}, 'w').write(json.dumps([jobs.get(db, 1, n)['state'] for n in (1, 2, 3)]))"
+        self.assertEqual(start(tmp, then=then), {"stopped": None})
+        self.assertEqual([r[0] for r in self.rows(tmp, "SELECT state FROM jobs NOT INDEXED ORDER BY id")], ["failed", "queued", "failed"])
+        with open(note) as f:
+            self.assertEqual(json.load(f), ["failed"] * 3)
+
+    def test_a_copy_of_todays_before_an_update_of_a_damaged_one(self):
+        """Beside the older one, under another name; a sound start clears it by the older one's rule."""
+        tmp = key.folder("second-")
+        key.older(tmp)
+        copy, second = path(tmp, "before-update.db"), path(tmp, "before-update-2.db")
+        shutil.copy(path(tmp), copy)
+        with opened(path(tmp)) as db:
+            unsound(db)
+            db.execute("CREATE TABLE todays(x)")
+            was = db.execute("PRAGMA user_version").fetchone()[0]
+        self.assertEqual(start(tmp), {"stopped": None})
+        have = "SELECT name FROM sqlite_master WHERE name='todays'"
+        with opened(copy) as old, opened(second) as new:
+            self.assertEqual((old.execute(have).fetchall(), new.execute(have).fetchall()), ([], [("todays",)]))
+            self.assertEqual(new.execute("PRAGMA user_version").fetchone()[0], was)
+        self.assertEqual(os.stat(second).st_mode & 0o777, 0o600)
+        old = time.time() - 31 * 86400
+        os.utime(second, (old, old))
+        self.assertEqual(start(tmp), {"stopped": None})
+        self.assertTrue(os.path.exists(second))   # not while it isn't sound
+        with opened(path(tmp)) as db:
+            db.execute("PRAGMA writable_schema=ON")
+            db.execute("UPDATE sqlite_master SET sql=replace(sql, ?, '') WHERE name='profiles'", (" CHECK(name<>'Olive')",))
+            db.execute("PRAGMA writable_schema=RESET")
+        self.assertEqual(start(tmp), {"stopped": None})
+        self.assertEqual((os.path.exists(second), os.path.exists(copy)), (False, True))
+
     def test_the_copy_from_before_an_update_stays(self):
         """Whatever its age, and no copy of a damaged database takes its place."""
         for due in (False, True):
@@ -266,20 +337,129 @@ class Running(unittest.TestCase):
     def test_a_job_whose_failure_couldnt_be_kept(self):
         real, tries = jobs._failed, []
 
-        def failed(*a):
+        def failed(*a, **k):
             tries.append(1)
             if len(tries) == 1:
                 raise sqlite3.OperationalError("database or disk is full")
-            return real(*a)
+            return real(*a, **k)
         with mock.patch.object(jobs, "AGAIN", 0.05), mock.patch.object(jobs, "_failed", failed):   # weakened: the real one from its second call on
             jid = adding.sent(self.pid, {"notes.xyz": b"nothing it reads"}).json()["id"]
-            got = adding.ended(self.pid, jid)
-        self.assertEqual((got["state"], got["message"]), ("failed", jobs.INTERRUPTED))
+            self.until(lambda: self.row(jid)[0] == "failed")
+        self.assertEqual(self.row(jid)[1], adding.job(self.pid, jid)["message"])
+        self.assertNotIn(self.row(jid)[1], (None, jobs.INTERRUPTED, phone_add.FULL_SAID))   # that it reads no such file
         self.assertEqual(adding.sealed_files(self.pid), [])
 
+    def row(self, jid):
+        """(its state, its words) as they're kept."""
+        with database() as db:
+            r = db.execute("SELECT state, message FROM jobs WHERE id=?", (jid,)).fetchone()
+            return r[0], crypto.dec(r[1]) if r[1] else None
+
+    def until(self, done):
+        end = time.monotonic() + 20
+        while not done():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.02)
+
+    def full(self):
+        e = sqlite3.OperationalError("database or disk is full")
+        e.sqlite_errorcode = sqlite3.SQLITE_FULL
+        return e
+
+    def test_a_phone_too_full_to_keep_that_its_full(self):
+        """The reason is said while it waits, as for one that failed, ends it once there's room, and is logged once."""
+        for whole in (False, True):   # nothing can be written of the job, not even that it began
+            with self.subTest(nothing_written=whole):
+                self.setUp()
+                real, room, tries = dbm.connect, [], []
+                self.addCleanup(room.append, 1)
+
+                class Full:
+                    """A connection to a database that takes no more."""
+                    def __init__(self, db):
+                        self.db = db
+
+                    def __getattr__(self, name):
+                        return getattr(self.db, name)
+
+                    def execute(self, sql, *a):
+                        if not room and "UPDATE jobs SET" in sql and (whole or "failed" in sql):
+                            tries.append(time.monotonic())
+                            raise Running.full(None)
+                        return self.db.execute(sql, *a)
+
+                def connect():
+                    return Full(real()) if jobs.threading.current_thread() is jobs._thread else real()
+
+                def no(*a, **k):
+                    raise self.full()
+                with mock.patch.object(jobs, "AGAIN", 0.05), mock.patch.object(dbm, "connect", connect), \
+                        mock.patch.object(jobs, "_read", no), self.assertLogs("sanguity.jobs", logging.ERROR) as log:   # weakened: SQLite's own error on a full phone
+                    jid = adding.sent(self.pid, {"labs.csv": adding.CSV}).json()["id"]
+                    self.until(lambda: len(tries) > (3 if whole else 6))
+                    self.assertEqual(self.row(jid), ("queued" if whole else "running", None))
+                    got = adding.job(self.pid, jid)
+                    self.assertEqual((got["state"], got["stage"], got["message"]), ("failed", None, phone_add.FULL_SAID))
+                    self.assertEqual([(j["state"], j["message"]) for j in inside("GET", f"/api/profiles/{self.pid}/jobs").json()], [("failed", phone_add.FULL_SAID)])
+                    r = inside("POST", f"/api/profiles/{self.pid}/jobs/{jid}/discard")
+                    self.assertEqual((r.status_code, r.json()["detail"]), (409, "This import failed; start it again."))
+                    room.append(1)
+                    self.until(lambda: self.row(jid)[0] == "failed")
+                    self.assertEqual(self.row(jid)[1], phone_add.FULL_SAID)
+                    self.until(lambda: not jobs._held)
+                self.assertEqual(len(log.output), 1, log.output)
+                self.assertEqual(adding.sealed_files(self.pid), [])
+
+    def test_the_wait_between_tries_grows(self):
+        waits, wait = [], 0
+        for _ in range(9):
+            wait = jobs._longer(wait)
+            waits.append(wait)
+        self.assertEqual(waits, [5, 10, 20, 40, 80, 160, 300, 300, 300])
+
+    def test_a_database_that_couldnt_be_checked(self):
+        """Nothing is deleted by it, but nobody is told of damage. It's checked again when next asked, once a minute at most."""
+        jid = adding.sent(self.pid, {"labs.csv": adding.CSV}).json()["id"]
+        adding.ended(self.pid, jid, "preview")
+        iid = adding.saved(self.pid, jid)["import_id"]
+        asked, real = [], phone._wrong_indexes
+
+        def check(db, *a):
+            asked.append(1)
+            if len(asked) < 4:
+                raise sqlite3.OperationalError("out of memory")
+            return real(db, *a)
+        self.addCleanup(setattr, phone, "_sound", True)
+        with mock.patch.object(phone, "_wrong_indexes", check), mock.patch.object(phone.log, "error"):   # weakened: a passing error of the check, then the real one
+            self.assertFalse(phone.mend_indexes())
+            for _ in range(3):
+                self.assertFalse(phone.sound())
+                self.assertIsNone(inside("GET", "/api/me").json()["damaged"])
+            self.assertEqual(len(asked), 1)
+            self.assertEqual(adding.undone(self.pid, iid).status_code, 200)
+            self.assertEqual(len(adding.sealed_files(self.pid)), 1)   # its files wait for a sound start
+            phone._asked -= phone.CHECK_AGAIN
+            self.assertFalse(phone.sound())
+            self.assertEqual(len(asked), 2)
+            phone._asked -= phone.CHECK_AGAIN
+            phone.sound()
+            phone._asked -= phone.CHECK_AGAIN
+            self.assertTrue(phone.sound())
+        with database() as db:
+            uploads.cleanup(db)
+        self.assertEqual(adding.sealed_files(self.pid), [])
+
+    def test_a_check_that_meets_a_fault_found_one(self):
+        self.addCleanup(setattr, phone, "_sound", True)
+        for code, said in ((sqlite3.SQLITE_CORRUPT, phone.TOLD_SAID), (sqlite3.SQLITE_NOTADB, phone.TOLD_SAID), (sqlite3.SQLITE_NOMEM, None), (sqlite3.SQLITE_BUSY, None)):
+            e = sqlite3.DatabaseError("no")
+            e.sqlite_errorcode = code
+            with self.subTest(code), mock.patch.object(phone, "_wrong_indexes", side_effect=e), mock.patch.object(phone.log, "error"):   # weakened: SQLite's own errors
+                self.assertFalse(phone.mend_indexes())
+                self.assertEqual(inside("GET", "/api/me").json()["damaged"], said)
+
     def test_a_full_phone_is_said(self):
-        full = sqlite3.OperationalError("database or disk is full")
-        full.sqlite_errorcode = sqlite3.SQLITE_FULL
+        full = self.full()
         for stage in ("_read", "_plans"):
             for e in (adding.FULL, full):
                 def no(*a, e=e, **k):
@@ -326,6 +506,16 @@ class Zone(unittest.TestCase):
             at = datetime.datetime(2026, 11, 1, 1, 30, tzinfo=clock.HERE, fold=fold)
             self.assertEqual(at.astimezone(datetime.timezone.utc).hour, utc)
             self.assertEqual(at.astimezone(datetime.timezone.utc).astimezone(clock.HERE).fold, fold)
+
+    def test_the_ends_of_the_calendar(self):
+        """As any other zone: what asks for a day passes such a time over."""
+        utc = datetime.timezone.utc
+        for zone, at in ((NY, datetime.datetime(1, 1, 1, tzinfo=utc)), (TOKYO, datetime.datetime(9999, 12, 31, 23, tzinfo=utc))):
+            self.carried(zone)
+            for tz in (clock.HERE, ZoneInfo(zone)):
+                with self.subTest(zone=zone, tz=type(tz).__name__), self.assertRaises(OverflowError):
+                    at.astimezone(tz)
+            self.assertEqual(med_log.phone_doses({"med_doses": [[at.isoformat(), "Fictionamide", "taken"], ["2026-12-01T12:00:00Z", "Fictionamide", "taken"]]}, clock.HERE)[0]["t"][:10], "2026-12-01")
 
     def test_one_chosen_wins(self):
         self.carried(TOKYO)
@@ -465,6 +655,76 @@ class OneRow(unittest.TestCase):
         self.assertIsNone(self.got(base)["damaged"])
         self.got(f"{base}/unknown/schedule", code=404)
 
+    def test_a_row_that_only_has_a_damaged_line_says_so(self):
+        self.assertNotIn("damaged", self.got(self.list)["now"][0]["schedule_said"])
+        self.spoil(self.bad, {"times": 5})
+        self.assertTrue(self.got(self.list)["now"][0]["schedule_said"].endswith("; a line is damaged and can't be read"))
+        with database() as db:
+            db.execute("DELETE FROM med_reminders WHERE profile_id=? AND id<>?", (self.pid, self.bad))
+            records._bump(db, self.pid)
+        self.assertEqual(self.got(self.list)["now"][0]["schedule_said"], "A line is damaged and can't be read")
+
+    def beside(self):
+        """A damaged line, dose, journal entry and supply row beside sound ones of the medication; the sound ones' ids."""
+        with database() as db, dbm.transaction(db):
+            who = phone.session(db)
+            med_supply.put(db, self.pid, who, med_supply.with_settings(None, self.KEY, "Fictionamide", {"usual_days": 30, "remind": False, "off": False}))
+        made.dose(self.pid, self.KEY, "2026-12-10T08:00")
+        with database() as db, dbm.transaction(db):
+            def journal_row(body):
+                return db.execute("INSERT INTO journal(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'x', 1)",
+                                  (self.pid, body, who["id"])).lastrowid
+            entry = journal_row(journal._enc({"kind": "effect", "t": "2026-12-01", "title": "Made up", "med": "Fictionamide 10 mg tablet"}))
+            for body in (SCRAP, crypto.enc("[]"), crypto.enc('{"med": ["x"]}')):
+                journal_row(body)
+                for table in ("med_doses", "med_reminders"):
+                    cols = ", ".join(r[1] for r in db.execute(f"PRAGMA table_info({table})") if r[1] not in ("id", "body"))
+                    db.execute(f"INSERT INTO {table}(body, {cols}) SELECT ?, {cols} FROM {table} WHERE profile_id=? LIMIT 1", (body, self.pid))
+            db.execute("INSERT INTO med_supply(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'x', 1)", (self.pid, SCRAP, who["id"]))
+            records._bump(db, self.pid)
+        return entry
+
+    def hangs(self, entry):
+        """What the sound rows hang on: (each line's, dose's and supply row's medication, the journal entry's)."""
+        def of(db, table):
+            out = set()
+            for r in db.execute(f"SELECT body FROM {table} WHERE profile_id=?", (self.pid,)):
+                try:
+                    b = json.loads(crypto.dec(r[0]))
+                    out |= {b["med"]} if isinstance(b["med"], str) else set()
+                except (crypto.KeyError_, TypeError):
+                    pass
+            return out
+        with database() as db:
+            return [of(db, t) for t in ("med_reminders", "med_doses", "med_supply")], \
+                json.loads(crypto.dec(db.execute("SELECT body FROM journal WHERE id=?", (entry,)).fetchone()[0]))["med"]
+
+    def test_a_medication_is_renamed_beside_damaged_rows(self):
+        """What can be read goes with it, and comes back with the undo; what can't stays as it is."""
+        entry = self.beside()
+        with database() as db:
+            event = db.execute("SELECT id FROM events WHERE profile_id=?", (self.pid,)).fetchone()[0]
+        was = self.hangs(entry)
+        eid = self.got(f"/api/profiles/{self.pid}/edits", "POST", 201, {"event": event, "action": "rename", "title": "Otherol 5 mg"})["id"]
+        self.assertEqual(self.hangs(entry), ([{"otherol"}] * 3, "Otherol 5 mg"))
+        self.got(f"/api/profiles/{self.pid}/edits/{eid}", "DELETE")
+        self.assertEqual(self.hangs(entry), was)
+
+    def test_an_import_renames_one_beside_damaged_rows(self):
+        """preview.change's, by the records it sends again; and its undo."""
+        entry = self.beside()
+        was = self.hangs(entry)
+        with database() as db, dbm.transaction(db):
+            row = db.execute("SELECT id, body, detail FROM events WHERE profile_id=?", (self.pid,)).fetchone()
+            iid = db.execute("INSERT INTO imports(profile_id, at, origin, format) VALUES(?, 2, 'upload', 'csv-labs')", (self.pid,)).lastrowid
+            body = {**records._dec(row["body"]), "title": "Otherol 5 mg"}
+            n = preview.change(db, self.pid, iid, {}, {"changed": {"events": [1], "rows": {1: [(row["id"], body, records._dec(row["detail"]), None, None)]}}}, {})
+            self.assertEqual(n, 1)
+        self.assertEqual(self.hangs(entry), ([{"otherol"}] * 3, "Otherol 5 mg"))
+        with database() as db:
+            self.assertEqual(history.undo(db, self.pid, iid, phone.session(db))["state"], "undone")
+        self.assertEqual(self.hangs(entry), was)
+
     def test_two_are_said_as_two(self):
         self.spoil(self.bad)
         self.spoil(made.line(self.pid, self.KEY, ["21:00"]))
@@ -514,6 +774,55 @@ class OneRow(unittest.TestCase):
             self.assertEqual(settings.whole_of(db, kept, mode.person_id()), {})
 
 
+class LostSettings(unittest.TestCase):
+    """A damaged setting that changes how results read is said, with whose it is; any other is at its default unsaid."""
+
+    def keep(self, key_, value, pid=None):
+        with database() as db, dbm.transaction(db):
+            db.execute("DELETE FROM settings WHERE key=? AND profile_id IS ?", (key_, pid))
+            if value is not None:
+                db.execute("INSERT INTO settings(key, profile_id, user_id, sealed, changed) VALUES(?, ?, ?, ?, 1)",
+                           (key_, pid, None if pid else mode.person_id(), value))
+        self.addCleanup(self.drop, key_, pid)
+
+    def drop(self, key_, pid):
+        with database() as db:
+            db.execute("DELETE FROM settings WHERE key=? AND profile_id IS ?", (key_, pid))
+
+    def damaged(self):
+        return inside("GET", "/api/me").json()["damaged"]
+
+    def test_which(self):
+        pid = made.profile("Maya")
+        self.assertIsNone(self.damaged())
+        for k, whose, what in (("units", None, "the units"), ("dates.timeZone", None, "the time zone"), ("ranges.overrides", pid, "your own ranges (Maya)"),
+                               ("person.birthDate", pid, "the birth date (Maya)"), ("person.sex", pid, "the sex used for ranges (Maya)")):
+            for value in (SCRAP, crypto.enc("{"), crypto.enc("5")):
+                with self.subTest(k, value=value[:12]):
+                    self.keep(k, value, whose)
+                    self.assertEqual(self.damaged(), settings.LOST_SAID[0].format(what))
+                    self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/labs").status_code, 200)
+            self.drop(k, whose)
+        self.assertIsNone(self.damaged())
+
+    def test_two_beside_a_damaged_database(self):
+        pid = made.profile("Maya")
+        self.keep("units", SCRAP)
+        self.keep("person.sex", SCRAP, pid)
+        two = settings.LOST_SAID[1].format("the units and the sex used for ranges (Maya)")
+        self.assertEqual(self.damaged(), two)
+        with mock.patch.object(phone, "_sound", False):   # weakened: the start's own answer, which Start's tests make a real one give
+            self.assertEqual(self.damaged(), f"{phone.TOLD_SAID} {two}")
+
+    def test_others_and_sound_ones(self):
+        pid = made.profile("Maya")
+        self.keep("person.bloodType", SCRAP, pid)
+        self.keep("dates.format", SCRAP)
+        self.keep("person.birthDate", crypto.enc('"1980-05-06"'), pid)
+        self.keep("dates.timeZone", crypto.enc(json.dumps(NY)))
+        self.assertIsNone(self.damaged())
+
+
 class Who(unittest.TestCase):
     def marks(self):
         return {p["id"]: p["made"] for p in inside("GET", "/api/me").json()["profiles"]}
@@ -550,6 +859,9 @@ class Logged(unittest.TestCase):
         self.assertTrue(main.QuietTracebacks().filter(record))
         said = logging.Formatter("%(message)s").format(record)
         self.assertRegex(said, r"^import job 7\n")
+        a, b = ValueError(), KeyError()
+        a.__context__, b.__context__ = b, a   # a loop, which ends
+        self.assertFalse(jobs._full(a))
         for part in ("TypeError", "ValueError", "server/uploads.py:"):
             self.assertIn(part, said)
         for part in ("Maya", "/data/", os.path.dirname(os.path.dirname(os.path.abspath(uploads.__file__))), "/lib/", "tests/", "return ", "def "):

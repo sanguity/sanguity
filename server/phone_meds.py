@@ -467,13 +467,13 @@ def _line(b, m, r):
             "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None}
 
 
-def _schedule_said(b, m):
-    """medications.js medReminds; None where it says "None"."""
+def _schedule_said(b, m, damaged=False):
+    """medications.js medReminds; None where it says "None". damaged: one of its lines can't be read, which is said with them."""
     lines = [(r, _line(b, m, r)["state"]) for r in b.lines_of(m, paused=True)]
     lines = [(r, state) for r, state in lines if state != "ended"]
     if not lines:
-        return None
-    return "; ".join(_line_said(r) + (" (paused)" if r["paused"] else "") for r, _ in lines) + ("" if any(s == "remind" for _, s in lines) else " · no reminders")
+        return LINE_DAMAGED[0].upper() + LINE_DAMAGED[1:] if damaged else None
+    return "; ".join(_line_said(r) + (" (paused)" if r["paused"] else "") for r, _ in lines) + ("" if any(s == "remind" for _, s in lines) else " · no reminders") + (f"; {LINE_DAMAGED}" if damaged else "")
 
 
 # ---------------------------------------------------------------- its supply (supply.js)
@@ -548,6 +548,7 @@ def _paged(rows, start):
     return {"rows": rows, "next": after}
 
 
+LINE_DAMAGED = "a line is damaged and can't be read"
 DAMAGED = ("One line of a medication's schedule is damaged and can't be read. Its doses aren't on Today, nothing reminds you of them, "
            "and no supply counts them. Remove it, then set it again.",
            "{n} lines of your medications' schedules are damaged and can't be read. Their doses aren't on Today, nothing reminds you of them, "
@@ -572,12 +573,14 @@ def listing(db, pid, uid, now=0, ended=0):
     b = _Book(db, pid, uid)
     est = supply.estimate(db, pid, b.today) if any(_current(m) for m in b.meds) else {}
     current, now_next = _part([m for m in b.meds if _current(m)], now, MEDS)
+    lost = damaged(db, pid, b)
+    of = {x["key"] for x in lost}
     over, ended_next = _part(sorted((m for m in b.meds if not _current(m)), key=lambda m: -_until(b, m)), ended, MEDS)
     return {**_today(b), "now": [
-        {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m),
+        {"key": ref(m["key"]), "name": m["name"], "under": _dots(_listed(m), _since_said(b, m)), "schedule_said": _schedule_said(b, m, ref(m["key"]) in of),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None} for m in current],
         "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["name"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
-        "damaged": _damaged_said(damaged(db, pid, b))}
+        "damaged": _damaged_said(lost)}
 
 
 def _log_rows(b, m, after):

@@ -2368,6 +2368,7 @@ plain on purpose (`AtRest`).
   `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
   user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
   it until then. While its update hasn't finished, it's neither replaced nor deleted.
+  A database that isn't sound is copied beside one that's there, to `before-update-2.db`, by the same rules.
 - **A folder that moves:** on a new phone, and at each app update on an iPhone, the data folder has another path. The
   database keeps where it was (`phone_folder`), and a start rewrites the full paths into the folder (`documents.path`,
   `profiles.watch_file`) before anything reads or clears those files (`phone.follow_folder`). A path outside it stays.
@@ -2381,10 +2382,17 @@ plain on purpose (`AtRest`).
   unused. Whose the data is, the person, the profiles and the notes in `meta` are read from their tables, so a wrong index never
   makes a second person; if the person can't be found the start stops, as it does when a restored database is damaged and what
   it replaced is still there. `GET /api/me` says it (`damaged`), in words that name nothing.
+- **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
+  (`phone.faulty`), but nothing is cleared by it either: an undone import's files stay until a sound start. It's checked
+  again when next asked, once a minute at most, and at the start before a restored one may delete what it replaced; that start
+  stops where the second check couldn't be made either.
+- **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
+  after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
 - **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
   (`med_reminders.listing`), said on Medications by its number alone, and can only be removed, by an editor of its own profile.
-  SQLite's own errors aren't passed over so. A setting that can't be read is at its default. A phone doesn't start with
-  another key than its records', so neither hides that all of them are sealed with one that's missing.
+  SQLite's own errors aren't passed over so. A renamed medication takes along what can be read (`medications._kept`). A setting
+  that can't be read is at its default, and one that changes how results read (`settings.LOST`) is said in `/api/me`'s
+  `damaged`: which, and the name of its profile. A phone doesn't start with another key than its records', so neither hides that all of them are sealed with one that's missing.
 - **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
   `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
   `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.

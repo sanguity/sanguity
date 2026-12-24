@@ -1447,7 +1447,7 @@ def me(s=Depends(any_user), db=Depends(get_db)):
                            and (backup_jobs.late(db) or offsite_jobs.late(db)),
            "offsite_kept": _offsite_kept(db, s) if mine else None}   # (#156) deleting a profile says how long copies keep it
     if config.PHONE:
-        out["damaged"] = None if phone.sound() else phone.TOLD_SAID   # for the app to say once each time it's opened
+        out["damaged"] = phone.told(db, s["id"])   # for the app to say once each time it's opened
     if config.DEMO:
         out["demo"] = True   # (#1176) the pages' banner and the You page read it (slice 6)
     return out
