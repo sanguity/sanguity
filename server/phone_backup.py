@@ -463,10 +463,10 @@ class _Damaged(Exception):
 
 
 def _refuse_damaged(db):
-    """Raises _Damaged where SQLite finds fault with the database. Its quick check leaves out whether indexes match their
-    tables, which _check puts right in a copy as a restore does."""
+    """Raises _Damaged where SQLite's quick check finds fault with the database, but for an index that doesn't match its
+    table: _check puts that right in a copy, as a restore does."""
     try:
-        fine = [tuple(r) for r in db.execute("PRAGMA quick_check(1)")] == [("ok",)]
+        fine = phone._wrong_indexes(db, "quick_check") is not None
     except sqlite3.DatabaseError as e:
         if not _corrupt(e):
             raise

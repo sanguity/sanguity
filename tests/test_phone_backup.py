@@ -23,7 +23,7 @@ from unittest import mock
 import argon2
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
-from test_phone_key import unmatched
+from test_phone_key import faulty, unmatched
 
 from server import atrest, backup, clock, config, crypto, db as dbm, doc_add, offsite, phone, phone_backup, profiles as prof, records, uploads   # noqa: E402
 from server import (appeals, calendar, costplan, crossmatch, csvmap, doccat, docrules, edits, family, followups, history, insurance,   # noqa: E402
@@ -649,12 +649,21 @@ class Making(Case):
         self.make()
 
     def test_an_index_that_doesnt_match_stops_no_backup(self):   # a restore makes it again, as it holds nothing of its own
-        self.fill()
+        def put_right(sql):   # whatever fails here, or every test after it would meet the damage
+            with database() as db:
+                db.execute("PRAGMA writable_schema=ON")
+                db.execute("UPDATE sqlite_master SET sql=? WHERE name='profiles'", (sql,))
+                db.execute("PRAGMA writable_schema=RESET")
+                db.execute("REINDEX")
+        self.fill("Olive")
         with database() as db:
+            self.addCleanup(put_right, db.execute("SELECT sql FROM sqlite_master WHERE name='profiles'").fetchone()[0])
             unmatched(db)
+            unmatched(db, "events_profile")
         self.make()
-        with database() as db:
-            db.execute("REINDEX")
+        with database() as db:   # another fault does, though a newer SQLite names the indexes before it
+            faulty(db)
+        self.refused(409, "Some of the records on this phone are damaged, so a backup wasn't made.")
 
     def test_a_refusal_keeps_no_error_behind_it(self):   # its words can hold a path
         for code, status in ((errno.EIO, 500), (errno.ENOSPC, 507)):

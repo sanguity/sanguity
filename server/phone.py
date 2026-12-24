@@ -346,16 +346,17 @@ def clean_up(do, sound=True):
 
 
 _INDEX_FAULT = re.compile(r"(?:row \d+ (?:missing|values differ) from|wrong # of entries in|non-unique entry in|"
-                          r"rowid not at end-of-record for row \d+ of) index (.+)")   # integrity_check's words
+                          r"rowid not at end-of-record for row \d+ of) index (.+)")   # the words of SQLite's checks
 
 
 _EVERY_FAULT = 2**31 - 1   # SQLite's own limit to what integrity_check says is 100
 
 
-def _wrong_indexes(db):
-    """The names of the indexes that don't match their tables; None where SQLite finds any other fault."""
+def _wrong_indexes(db, check="integrity_check"):
+    """The names of the indexes that don't match their tables; None where SQLite finds any other fault. Every line is read:
+    which comes first differs between its versions, as does whether quick_check counts an index's entries."""
     names = set()
-    for said, in db.execute(f"PRAGMA integrity_check({_EVERY_FAULT})"):   # a row at a time: a wrong index has one for each entry
+    for said, in db.execute(f"PRAGMA {check}({_EVERY_FAULT})"):   # a row at a time: a wrong index has one for each entry
         if said == "ok":
             break
         if not (m := _INDEX_FAULT.fullmatch(said)):

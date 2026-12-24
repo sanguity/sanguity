@@ -106,10 +106,10 @@ def unmatched(db, name="documents_profile"):
             db.execute(f"REINDEX {name}")
 
 
-def faulty(db):
-    """A fault that's no index's: a rule the profiles' own rows break."""
+def faulty(db, table="profiles", column="name TEXT NOT NULL", rule="name<>'Olive'"):
+    """A fault that's no index's: a rule the table's own rows break."""
     db.execute("PRAGMA writable_schema=ON")
-    db.execute("UPDATE sqlite_master SET sql=replace(sql, 'name TEXT NOT NULL', 'name TEXT NOT NULL CHECK(name<>''Olive'')') WHERE name='profiles'")
+    db.execute("UPDATE sqlite_master SET sql=replace(sql, ?, ?) WHERE name=?", (column, f"{column} CHECK({rule})", table))
     db.execute("PRAGMA writable_schema=RESET")
 
 
@@ -188,9 +188,9 @@ class HandedOver(unittest.TestCase):
             unmatched(db)
             db.executemany("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, 1, 'x', 'txt')", [(f"more {n}",) for n in range(150)])
             unmatched(db)
-            faulty(db)
-        self.assertNotIn("CHECK constraint failed in profiles", said())   # it's past the hundred SQLite says unasked
-        self.assertIn("CHECK constraint failed in profiles", said("integrity_check(1000)"))
+            faulty(db, "documents", "id TEXT PRIMARY KEY", "id<>'more 149'")   # its last row: which table comes first is SQLite's to say
+        self.assertNotIn("CHECK constraint failed in documents", said())   # it's past the hundred SQLite says unasked
+        self.assertIn("CHECK constraint failed in documents", said("integrity_check(1000)"))
         self.assertEqual(ran(), [])
 
     def cleared(self, *wrong, more=None, first="", keys=(A,)):
