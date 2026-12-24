@@ -23,9 +23,10 @@ id: a row's own, no other row's in the list. key opens its page; two rows can ha
 value: the latest up to today, in numbers or words (phone_labs.py says which of one day). beside: another of that day, the
 flagged one where value isn't, else words beside a number and a number beside words, else the next latest, null where it's
 in "also"; with nothing else that day, the earlier number beside words; show both. In the list, words that lead have a row of
-their own.
+their own, and flagged words beside a flagged number.
 ahead_said: "Dated ahead" for a result dated after today.
-also: the other results at the same time as value. change_since: the day of the result that change is from.
+also: the other results at the same time as value. change_since: the day of the result that change is from, one of the same
+day only where it's known to be before.
 count: the results in the span; drawn_said: "Shows 180 of its 700 results." where points has fewer, else null.
 span: the one asked for; with none, 2y, or all where 2y doesn't hold the latest number.
 from, to, t: ms since 1970, as on the web page's axis. low, high: the ends of the value axis; levels its round numbers.

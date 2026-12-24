@@ -23,12 +23,15 @@ latest day up to today has, numbers and words together:
 - else the latest flagged one leads, but for a number known to be within its range and known to be later than all of them.
   So words nobody judged, words not flagged and a number with no range never lead over a flagged result of that day
 
-One of two is known to be later where both have a time. A result with its day alone is read as that day's noon, so one at
-exactly 12:00 counts as having no time either. Beside the one that leads is the latest flagged one where it isn't flagged
-itself, else the latest of the other kind (words beside a number, a number beside words), else the next latest. That's on
-purpose unlike the web page, which goes by the time alone: hiding a flagged result is worse than a wrong order. Words that
-lead have a row of their own in Labs, flagged or not, after that of the lab's latest number. A lab counts as outside where
-what leads is flagged, and where it's words that aren't, after an earlier day's flagged number.
+One of two is known to be later where both have a time. A result with its day alone is read as that day's noon, and some
+sources write one as midnight, so one at exactly 12:00 or 00:00 counts as having no time. A value that isn't printed as a
+plain number ("<8") isn't known to be within its range. Beside the one that leads is the latest flagged one where it isn't
+flagged itself, else the latest of the other kind (words beside a number, a number beside words), else the next latest.
+That's on purpose unlike the web page, which goes by the time alone: hiding a flagged result is worse than a wrong order.
+Words that lead have a row of their own in Labs, flagged or not, after that of the lab's latest number, and so have flagged
+words beside a flagged number. A lab counts as outside where what leads is flagged, and where it's words that aren't, after
+an earlier day's flagged number. Of flagged ones at one time, High and Low go before one its report flags and says neither
+way.
 
 Times on the chart are ms since 1970, as on the page's axis.
 """
@@ -106,9 +109,15 @@ def _page(items, start, most, make, room):
     return out, following if out and following < len(items) else None
 
 
+def _red(p):
+    """How far a result goes before others at its time: High or Low, then flagged and neither way, then not flagged."""
+    return 2 if p.flag in ("low", "high") else 1 if p.flag else 0
+
+
 def _latest(points):
-    """chartkit.js ckLast: every result at the latest time, a flagged one first. What's drawn last, not what leads (_leads)."""
-    return sorted((p for p in points if p.t == points[-1].t), key=lambda p: not p.flag) if points else []
+    """chartkit.js ckLast: every result at the latest time, a flagged one first (High or Low before one its report flags and
+    says neither way, which the page leaves as they came). What's drawn last, not what leads (_leads)."""
+    return sorted((p for p in points if p.t == points[-1].t), key=_red, reverse=True) if points else []
 
 
 def _change(a, b):
@@ -120,9 +129,12 @@ def _change(a, b):
     return "no change" if not re.search("[1-9]", amount) else f"{'↑' if d > 0 else '↓'} {amount}"
 
 
-def _changes(points, last):
-    """latest.js ltChange: (the change to each of last from the result before their time, that one's day), or Nones."""
+def _changes(points, last, clock):
+    """latest.js ltChange: (the change to each of last from the result before their time, that one's day), or Nones. One of
+    the same day not known to be before them is passed over with that day: the latest of an earlier day is it, if any."""
     prev = next((p for p in reversed(points) if p.t < last[0].t), None)
+    if prev and prev.day == last[0].day and not _after(last[:1], [prev], clock):
+        prev = next((p for p in reversed(points) if p.day < last[0].day), None)
     return ("; ".join(_change(prev, q) for q in last), prev.day) if prev else (None, None)
 
 
@@ -165,10 +177,11 @@ def _left_out(bare, plain, ahead, new=False):
 
 
 def _out_said(n, out, odd, unsure, new=False, bare=0, ahead=0, rated=True, plain=0, unranged=False, earlier=0,
-              latest="with a range"):
+              latest="with a range", beside=False):
     """lab-ledger.js labsOutWords: of n labs, out outside their range and odd flagged on their report alone at their latest
     result; unsure: the names of those whose latest day has words that can't be told flagged or not. earlier: how many of out and
-    odd are so by an earlier day's number, words not flagged leading: the latest result there is that latest says of.
+    odd are so by a result known not to be their latest (_latest_of): their latest there is that latest says of. beside: some
+    number that isn't outside has one of its own day that is.
     Then the labs n leaves out, which nothing here judges: bare have no reference range, plain are in words their report
     didn't flag, ahead have only results dated ahead. unranged: some number of the n has no range.
     rated: False where there are numbers, but none with a range or a flag, so nothing's said of those."""
@@ -180,6 +193,9 @@ def _out_said(n, out, odd, unsure, new=False, bare=0, ahead=0, rated=True, plain
     one = "One lab" if others else "The one lab"
     if n and not k and not rated:
         said.append(f"{_not_judged(unsure)}.")
+    elif n and not k and unsure and beside:
+        ranged = " with a range" if others or unranged else ""
+        said.append(f"No lab's latest{' new' if new else ''} number{ranged} is outside its reference range{more}.")
     elif n and not k:
         who = f"No result {'with a range' if others or unranged else 'given in numbers'} is" if unsure else \
             f"{one} isn't" if n == 1 else f"None of the {n:,} labs is"
@@ -197,13 +213,22 @@ def _out_said(n, out, odd, unsure, new=False, bare=0, ahead=0, rated=True, plain
 
 # last: its latest results in numbers ([] with none), the first the one that leads or is beside, or an earlier day's; words: the
 # one that leads, where that's words; ahead: whether nothing it could be judged by is dated up to today; beside: what _leads has
-# beside; unsure: words of that day nobody judged, whether they lead or not
-Row = collections.namedtuple("Row", "s last words ahead beside unsure", defaults=(False, None, None))
+# beside; unsure: words of that day nobody judged, whether they lead or not; later: those of that day known to be later than
+# what leads; outside: whether a number of that day is flagged
+Row = collections.namedtuple("Row", "s last words ahead beside unsure later outside", defaults=(False, None, None, (), False))
 
 
 def _timed(p, clock):
-    """Whether a result has a time, not its day alone, which is read as that day's noon (so noon itself counts as none)."""
-    return p.t != clock.from_wall((datetime.date.fromisoformat(p.day).toordinal() - series._EPOCH) * DAY_MS + DAY_MS // 2)
+    """Whether a result has a time, not its day alone, which is read as that day's noon and written by some as its midnight
+    (so noon and midnight themselves count as none)."""
+    day = (datetime.date.fromisoformat(p.day).toordinal() - series._EPOCH) * DAY_MS
+    return p.t not in (clock.from_wall(day), clock.from_wall(day + DAY_MS // 2))
+
+
+def _after(results, ps, clock):
+    """Those of results known to be later than every one of ps."""
+    end = max(p.t for p in ps) if all(_timed(p, clock) for p in ps) else math.inf
+    return [p for p in results if p.t > end and _timed(p, clock)]
 
 
 def _in_words(p):
@@ -211,28 +236,21 @@ def _in_words(p):
 
 
 def _within(p):
-    """Whether a result is a number known to be within its range: not "<5" where the range has a low."""
-    if _in_words(p) or p.flag or p.value is None or p.low is None and p.high is None:
-        return False
-    bound = common.comparator(p.said) or ""
-    return (p.low is None or p.low <= p.value and ("<" not in bound or p.low == 0)) and \
-        (p.high is None or p.value <= p.high and ">" not in bound)
+    """Whether a result is a number known to be within its range, so printed as a plain one: not "<8", nor "less than 8"."""
+    return not (_in_words(p) or p.flag or p.value is None or p.low is None and p.high is None) and \
+        series._shaped(p.said) and not common.comparator(p.said) and \
+        (p.low is None or p.low <= p.value) and (p.high is None or p.value <= p.high)
 
 
 def _leads(day, clock):
     """(the one of a day's results that leads, the one beside it or None), as the module says. day: every result a lab has
     that day, its numbers first, each kind oldest first."""
-    latest = lambda ps: max(ps, key=lambda p: (p.t, bool(p.flag)), default=None)   # noqa: E731  (of two at one time, a flagged one)
-
-    def later(which, ps):
-        """Those of the day which says so of, and known to be later than every one of ps."""
-        end = max(p.t for p in ps) if all(_timed(p, clock) for p in ps) else math.inf
-        return [p for p in day if p.t > end and which(p) and _timed(p, clock)]
+    latest = lambda ps: max(ps, key=lambda p: (p.t, _red(p)), default=None)   # noqa: E731
     flagged, numbers = [p for p in day if p.flag], [p for p in day if not _in_words(p)]
     if flagged:
-        lead = latest(later(_within, flagged) or flagged)
+        lead = latest([p for p in _after(day, flagged, clock) if _within(p)] or flagged)
     else:
-        lead = latest(numbers and later(_in_words, numbers) or numbers or day)
+        lead = latest(numbers and [p for p in _after(day, numbers, clock) if _in_words(p)] or numbers or day)
     rest = [p for p in day if p is not lead]
     return lead, latest(not lead.flag and flagged or [p for p in rest if _in_words(p) != _in_words(lead)] or rest)
 
@@ -244,7 +262,7 @@ def _of_last_day(results):
 
 def _at_once(points, p):
     """A number and the others at its time, flagged ones first."""
-    return [p, *sorted((x for x in points if x.t == p.t and x is not p), key=lambda x: not x.flag)]
+    return [p, *sorted((x for x in points if x.t == p.t and x is not p), key=_red, reverse=True)]
 
 
 def _rows(ss, clock, today, since=False):
@@ -264,7 +282,8 @@ def _rows(ss, clock, today, since=False):
         if points and not number:   # (words alone that day: its number is an earlier day's)
             number, _ = _leads(_of_last_day(points), clock)
         out.append(Row(s, _at_once(points, number) if number else [], lead if _in_words(lead) else None, not any(now), beside,
-                       next((p for p in reversed(day) if _in_words(p) and p.unknown), None)))
+                       next((p for p in reversed(day) if _in_words(p) and p.unknown), None), _after(day, [lead], clock),
+                       any(p.flag and not _in_words(p) for p in day)))
     return out
 
 
@@ -293,9 +312,22 @@ def _plain(r):
     return not r.ahead and not _flagged(r) and bool(r.words) and not r.unsure
 
 
-def _earlier(r):
-    """Whether it counts by a flagged number of an earlier day than the words that lead."""
-    return _flagged(r) and bool(r.words) and not r.words.flag
+def _worded(r):
+    """The words a lab has a row for in Labs: those that lead, or flagged ones beside a flagged number; None for none."""
+    return r.words or (r.beside if r.beside and _in_words(r.beside) and r.beside.flag and r.last[0].flag else None)
+
+
+def _latest_of(r):
+    """Of a lab that counts as outside or flagged by a result known not to be its latest, what that's the latest of. ""
+    where none is known to be later. What's later is never judged, or it would lead."""
+    lead = r.words or r.last[0]
+    by, later = (lead, r.later) if lead.flag else (r.last[0], [lead])
+    numbers = [p for p in later if not _in_words(p)]
+    if not later:
+        return ""
+    if _in_words(by) or numbers and not by.range_said or any(p.range_said for p in numbers):
+        return "that can be judged"
+    return "with a range" if by.range_said else "in numbers"
 
 
 def _grouped(rows):
@@ -307,8 +339,8 @@ def _grouped(rows):
     if series.OTHER in by:
         by[series.OTHER] = by.pop(series.OTHER)
     out = [(name if len(by) > 1 else None, labs) for name, labs in by.items()]
-    words = sorted((r for r in rows if r.words), key=lambda r: _order(r.s.name))
-    return out + ([(IN_WORDS, [(r, [r.words]) for r in words])] if words else [])
+    words = sorted((r for r in rows if _worded(r)), key=lambda r: _order(r.s.name))
+    return out + ([(IN_WORDS, [(r, [_worded(r)]) for r in words])] if words else [])
 
 
 def _ids(ss):
@@ -321,19 +353,45 @@ def _ids(ss):
     return out
 
 
-def _head(s, last, today, most=SHORT):
+def _head(s, last, clock, today, most=SHORT):
     """What leads a row and a lab's page: the latest results, how they changed and how old they are."""
     alone = _in_words(last[0]) or _ahead(last[0], today)
-    change, day = (None, None) if alone else _changes(s.points, last[:AT_ONCE])
+    change, day = (None, None) if alone else _changes(s.points, last[:AT_ONCE], clock)
     age, old = _age(last[0].day, today)
     return {"value": _value(s, last[0], today, most), "also": [_value(s, p, today) for p in last[1:AT_ONCE]],
             "change_said": change, "change_since": day, "age_said": age, "old": old}
 
 
-def _said_row(r, last, rid, today, since):
+def _said_row(r, last, rid, clock, today, since):
     in_words = _in_words(last[0])
-    return {"id": f"{rid}-words" if in_words else rid, "key": r.s.key, "name": _cut(r.s.name, NAME), **_head(r.s, last, today),
+    return {"id": f"{rid}-words" if in_words else rid, "key": r.s.key, "name": _cut(r.s.name, NAME), **_head(r.s, last, clock, today),
             "new": since or (last[0].new if in_words else any(p.new for p in r.s.points))}
+
+
+def _sentences(listed, since=False):
+    """(how many of the labs of these rows (_rows) are outside their range at their latest result, or None for no labs; the
+    sentence for when none is flagged)"""
+    # the sentence is over those with something to judge by, and names how many haven't
+    ahead = sum(r.ahead for r in listed)
+    plain = sum(_plain(r) for r in listed)
+    judged = [r for r in listed if not r.ahead and not _plain(r) and (r.words or r.unsure or _ranged(r))]
+    bare = len(listed) - ahead - plain - len(judged)
+    out = sum(any(p.flag in ("low", "high") for p in r.last) and not (_worded(r) and _worded(r).flag) for r in judged)
+    unsure = [r.s.name for r in sorted((r for r in judged if r.unsure), key=lambda r: (not r.unsure.other, bool(r.last)))]
+    earlier = [of for r in judged if _flagged(r) and (of := _latest_of(r))]
+    rated = any(map(_ranged, judged)) or not (bare or plain or ahead or any(r.last for r in judged))
+    unranged = any(not p.range_said for r in judged for p in r.last)
+    said = _out_said(len(judged), out, sum(map(_flagged, judged)) - out, unsure, since, bare, ahead, rated, plain, unranged,
+                     len(earlier), earlier[0] if len(set(earlier)) == 1 else "that can be judged", any(r.outside for r in judged))
+    return said, " ".join([
+        f"No lab's latest result {f'given in numbers is flagged; {_not_judged(unsure)}' if unsure else 'is flagged'}.",
+        *(f"{m:,} {has}." for m, has in _left_out(bare, plain, ahead))])
+
+
+def labs_said(ss, clock, today, since=False):
+    """Labs' sentence alone, as labs() has it, over the series ss (series.ready) as of the day today, or None for no labs.
+    clock: the person's (series.zone)."""
+    return _sentences(_rows(ss, clock, today, since), since)[0]
 
 
 def labs(db, pid, uid, show="all", after=0):
@@ -347,30 +405,17 @@ def labs(db, pid, uid, show="all", after=0):
     clock = series.zone(db, uid)
     ids, every, fresh = _ids(ss), _rows(ss, clock, today), _rows(ss, clock, today, True)
     listed, flagged = fresh if since else every, [r for r in every if _flagged(r)]
-    # the sentence is over those with something to judge by, and names how many haven't
-    ahead = sum(r.ahead for r in listed)
-    plain = sum(_plain(r) for r in listed)
-    judged = [r for r in listed if not r.ahead and not _plain(r) and (r.words or r.unsure or _ranged(r))]
-    bare = len(listed) - ahead - plain - len(judged)
-    out = sum(any(p.flag in ("low", "high") for p in r.last) and not (r.words and r.words.flag) for r in judged)
-    unsure = [r.s.name for r in sorted((r for r in judged if r.unsure), key=lambda r: (not r.unsure.other, bool(r.last)))]
-    earlier = [r for r in judged if _earlier(r)]
+    said, none_flagged = _sentences(listed, since)
     rows = [(panel, r, last) for panel, rs in _grouped(flagged if show == "outside" else listed) for r, last in rs]
-    said, following = _page(rows, after, ROWS, lambda x: _said_row(x[1], x[2], ids[id(x[1].s)], today, since), ROOM)
+    shown, following = _page(rows, after, ROWS, lambda x: _said_row(x[1], x[2], ids[id(x[1].s)], clock, today, since), ROOM)
     groups = []
-    for (panel, _, _), row in zip(rows[after:], said):
+    for (panel, _, _), row in zip(rows[after:], shown):
         if not groups or groups[-1]["name"] != panel:
             groups.append({"name": panel, "labs": []})
         groups[-1]["labs"].append(row)
-    none = None if rows else NO_LABS if not every else (NOTHING_NEW if seen else FIRST_LOOK) if since else " ".join([
-        f"No lab's latest result {f'given in numbers is flagged; {_not_judged(unsure)}' if unsure else 'is flagged'}.",
-        *(f"{m:,} {has}." for m, has in _left_out(bare, plain, ahead))])
-    rated = any(map(_ranged, judged)) or not (bare or plain or ahead or any(r.last for r in judged))
-    unranged = any(not p.range_said for r in judged for p in r.last)
+    none = None if rows else NO_LABS if not every else (NOTHING_NEW if seen else FIRST_LOOK) if since else none_flagged
     return {"counts": {"all": len(every), "outside": len(flagged), "since": len(fresh)},
-            "said": _out_said(len(judged), out, sum(map(_flagged, judged)) - out, unsure, since, bare, ahead, rated, plain, unranged,
-                              len(earlier), "with a range" if all(p.range_said for r in earlier for p in r.last if p.flag) else "in numbers"),
-            "none_said": none, "looked": seen and clock.day(int(seen["at"] * 1000)), "newest": newest,
+            "said": said, "none_said": none, "looked": seen and clock.day(int(seen["at"] * 1000)), "newest": newest,
             "groups": groups, "next": following}
 
 
@@ -497,16 +542,24 @@ def _marks(clock, milestones, start, end):
     return sorted(out, key=lambda m: m["day"])
 
 
-def _chart_said(s, points, today):
+def _chart_said(s, points, today, clock):
     """trends.js labSays, the chart in words, without its days: how many results, the latest, how many are dated ahead, how
-    many are flagged, and the ranges where they differ."""
+    many are flagged, and the ranges where they differ. Where the number that leads its latest day (_leads) isn't known to be
+    the latest, up to three of that day, it first and flagged ones before others, in no order of time."""
     upto = [p for p in points if not _ahead(p, today)]
     n, last, flags = len(points), _latest(upto), [p.flag for p in points if p.flag]
     words = lambda p: (p.range_said or "").removesuffix(series.FROM_SETTINGS)   # noqa: E731
     one = lambda p: f"{_cut(p.said, SHORT)} {s.unit}".strip()   # noqa: E731
     each = [" ".join(x for x in (one(p), FLAG_SAID[p.flag], words(p) and f"({words(p)})") if x) for p in last[:AT_ONCE]]
     out = f"{_cut(s.name, NAME)}: {n:,} result{'' if n == 1 else 's'}"
-    if last:
+    day = _of_last_day(upto) if upto else []
+    lead = _leads(day, clock)[0] if day else None
+    rest = [p for p in day if p.t != lead.t]
+    if rest and not _after([lead], rest, clock):
+        rest = sorted((p for p in day if p is not lead), key=lambda p: (-_red(p), -p.t))
+        each = [f"{one(p)} {FLAG_SAID[p.flag] or ''}".strip() for p in [lead, *rest][:3]] + ([f"{len(day) - 3:,} more"] if len(day) > 3 else [])
+        out += f", on the latest day {', '.join(each[:-1])} and {each[-1]}"
+    elif last:
         out += f", latest {f'{len(last)} results: ' + '; '.join(each) if len(last) > 1 else one(last[0])}"
     if n > len(upto):
         out += f", {n - len(upto):,} dated ahead"
@@ -538,7 +591,7 @@ def _chart(ss, s, span, today, clock, milestones):
     bands = _bands(points, start, end)
     low, high = _axis([p.value for p in points], bands)
     drawn = _thinned(points, start, end)
-    return name, {"said": _chart_said(s, points, today), "count": len(points), "from": start, "to": end,
+    return name, {"said": _chart_said(s, points, today, clock), "count": len(points), "from": start, "to": end,
                   "drawn_said": f"Shows {len(drawn):,} of its {len(points):,} results." if len(drawn) < len(points) else None,
                   "points": [{"t": p.t, "y": p.value, "flag": p.flag, "said": _cut(p.said, SHORT), "day": p.day,
                               "ahead_said": AHEAD if _ahead(p, today) else None} for p in drawn],
@@ -602,7 +655,7 @@ def lab(db, pid, uid, key, span="", after=0, texts_after=0):
         return None
     clock = series.zone(db, uid)
     r, = _rows([s], clock, today)
-    lead, beside = [x and {**_head(s, x, today, LONG), "from_said": _cut(x[0].source, NAME) or None}
+    lead, beside = [x and {**_head(s, x, clock, today, LONG), "from_said": _cut(x[0].source, NAME) or None}
                     for x in ([r.words] if r.words else r.last, _beside(r))]
     span, chart = _chart(ss, s, span, today, clock, settings.merged(db, pid, uid).get("milestones"))
     about, page = _about(ss, s)
