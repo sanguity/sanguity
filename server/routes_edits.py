@@ -188,6 +188,8 @@ def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=De
         gone = edits.remove(db, pid, edit_id)
         if gone is None:
             raise HTTPException(404, "No such edit.")
+        if config.PHONE and r["action"] == "hide":
+            phone_undo.shown(db, pid)
         if meds is not None:   # (#954) what the rename moved goes back; what hangs on a medication gone with it follows
             medications.back(db, pid, phone_undo.still(db, pid, gone["moved"]) if config.PHONE else gone["moved"])
             medications.follow(db, pid, meds, gone_only=True)

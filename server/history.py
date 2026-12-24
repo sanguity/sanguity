@@ -288,6 +288,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             from . import medications, sync
             meds = had = None
             if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
+                phone_undo.note_set(db, pid)
                 had = phone_undo.readable(lambda: phone_undo.medicines(db, pid))   # None: its records can't be put together
                 try:
                     noted = phone_undo.noted(db, iid)
@@ -322,7 +323,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
                 medications.follow(db, pid, meds, gone_only=True)
             if config.PHONE:   # the same, each the way it came; a schedule or a dose left without its medication, by name
-                entry["note"] = " ".join(x for x in (entry["note"], phone_undo.settle(db, pid, noted, had or (), mid)) if x) or None
+                entry["note"] = " ".join(x for x in (entry["note"], phone_undo.settle(db, pid, iid, noted, had or (), mid)) if x) or None
             if imp["origin"] == "dataset":   # what it was loaded from, kept in the profile's folder (#934)
                 from . import profiles as prof
                 sources = prof.forget_dataset(db, pid, iid)
