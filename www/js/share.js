@@ -117,10 +117,11 @@ const SH_DRAW = {
   visits: shList("visits", ["Date", "What", "Details"], v => [shDated(v.t, v.end, v.offset), shKindOf(v) + v.title, v.sub],
     "No visits or stays in this period.", "visits and stays", "share-dated"),
   procedures: shList("procedures", ["Date", "Kind", "Title"], v => [shDay(v.t), SH_KIND[v.kind] || "", v.title], "None in this period.", "records"),
-  // (more than one strength listed as current: the day each one's record is from, and a sentence saying so, the server's)
+  // (more than one strength listed as current: the day each one's record is from, and a sentence saying so, the server's;
+  // one started again after a stop: the days it wasn't taken, beside its first)
   medications: list => (t => list.some(m => m.note) ? el("div", {}, t, el("p", {class: "muted", text: [...new Set(list.map(m => m.note).filter(Boolean))].join(" ")})) : t)(
     shTable(["Medication", "Instructions", "From", "Until"], list.map(m => [m.name + (m.strength ? ` ${m.strength}` : "") + (m.status ? ` (${m.status})` : "") + (m.listed ? ` (listed ${shDay(m.listed)})` : ""),
-      m.instructions, shDay(m.since), m.until ? shDay(m.until) : "—"]), "No medications in this period.")),
+      m.instructions, shDay(m.since) + (m.gaps || []).map(g => `; stopped ${shDay(g.stopped)}, started again ${shDay(g.again)}`).join(""), m.until ? shDay(m.until) : "—"]), "No medications in this period.")),
   results: list => shResults(list),
   appointments: list => shTable(["When", "What", "With", "Where"], list.map(a => [shDated(a.t, null, a.offset), a.title, a.who, a.where]), "No upcoming appointments.", "share-dated"),
   journal: list => list.length ? el("div", {}, ...list.map(j => el("div", {class: "share-entry"},
