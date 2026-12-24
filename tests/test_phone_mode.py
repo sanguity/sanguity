@@ -287,6 +287,13 @@ class Person(unittest.TestCase):
             finally:
                 other.execute("UPDATE users SET disabled=0 WHERE id=?", (uid,))
 
+    def test_whats_saved_is_on_the_drive(self):   # not only in its cache, where an iPhone's plain sync stops
+        asks = ("fullfsync", "checkpoint_fullfsync")
+        with database() as db, phone._opened("rw") as other:
+            self.assertEqual([x.execute(f"PRAGMA {p}").fetchone()[0] for x in (db, other) for p in asks], [1] * 4)
+        with mock.patch.object(config, "PHONE", False), database() as db:   # weakened: a server
+            self.assertEqual([db.execute(f"PRAGMA {p}").fetchone()[0] for p in asks], [0, 0])
+
     def test_session_only_in_phone_mode(self):
         with (database() as db,
               mock.patch.object(config, "PHONE", False),   # weakened: config.PHONE is the switch under test, read at call time

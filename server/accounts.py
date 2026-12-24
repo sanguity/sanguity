@@ -26,10 +26,11 @@ def temp_password():
     return "-".join("".join(secrets.choice(TEMP_ALPHABET) for _ in range(4)) for _ in range(4))
 
 
-def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None):
+def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None, uid=None):
     """New account. With no password, it gets a one-time one (returned) that its owner replaces at first sign-in: temp,
     when the caller made it, with pw_hash its hash made before the caller's transaction (the slow hash outside the
-    write lock, as set_temp_password's). Returns (user id, one-time password or None)."""
+    write lock, as set_temp_password's). uid: the id it had, for one whose row was lost (phone.on_start); else the next.
+    Returns (user id, one-time password or None)."""
     name = username.strip()
     if (p := sec.username_problem(name)):
         raise AccountError(p, field="username")
@@ -39,9 +40,9 @@ def create(db, username, is_admin=False, password=None, temp=None, pw_hash=None)
         raise AccountError("That username is taken.", 409, "username")
     temp = None if password is not None else temp if temp is not None else temp_password()
     try:
-        uid = db.execute("""INSERT INTO users(username, pw_hash, is_admin, must_change_pw, temp_pw_expires, created)
-                            VALUES(?, ?, ?, ?, ?, ?)""",
-                         (name, pw_hash or sec.hash_password(password if password is not None else temp), int(is_admin),
+        uid = db.execute("""INSERT INTO users(id, username, pw_hash, is_admin, must_change_pw, temp_pw_expires, created)
+                            VALUES(?, ?, ?, ?, ?, ?, ?)""",
+                         (uid, name, pw_hash or sec.hash_password(password if password is not None else temp), int(is_admin),
                           int(temp is not None), temp_expiry() if temp is not None else None, dbm.now())).lastrowid
     except sqlite3.IntegrityError:   # created by someone else since the check above (the UNIQUE index decides)
         raise AccountError("That username is taken.", 409, "username")

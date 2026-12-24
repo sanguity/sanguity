@@ -27,10 +27,11 @@ SAID = "Some of {}'s records can't be read, so they can't be shown. Save what ca
 SOME_SAID = "Some of the records on this phone can't be read, so these can't be shown. Save what can be read, or bring back a backup."   # whose isn't known
 NOT_REMOVED_SAID = "Some of {}'s records can't be read, so nothing was removed. Save what can be read, or bring back a backup."
 NOT_REMOVED_SOME = "Some of the records on this phone can't be read, so nothing was removed. Save what can be read, or bring back a backup."
+DAMAGED_SAID = "Some of the records on this phone are damaged. Save what can still be read."
 PERSON_SAID = ("A person may be missing from this phone, as part of what it keeps is damaged. Their files are still here. To see "
-               "them again, bring back a backup.")
-COPY_SAID = ("{} is removed from this phone. A copy from before the last update still has their records, until the app has been "
-             "brought back from a backup.")
+               "them again, bring back a backup that has them, in place of what's on this phone.")
+COPY_SAID = ("{} is removed from this phone. A copy from before the last update still has their records, until a backup is brought "
+             "back in place of what's on this phone.")
 NAME_MOST = 80
 WATCH = "watch"   # said as if it were a table: the watch summary and the cycle records, which are files
 # read whole for any profile: what its rows are found or named by
@@ -38,8 +39,8 @@ WHOLE = ("meta", "users")
 # passed over by their readers on a phone, and said where they belong: Medications (its "damaged"), phone.told and the fields
 PASSED_OVER = frozenset(("med_reminders", "settings"))
 # meta, plain: what tables lost, as the indexes had it before they were made again (note): {"tables": {profile id: [tables]}, "unsure":
-# [profile ids], "person": "new" or "said" where one may be missing, "others": [tables that are no profile's]}. While it's there
-# nothing is deleted by what the database says (phone.may_clear)
+# [profile ids], "person": "new" or "said" where one may be missing, "others": [tables that are no profile's], "told": whether that was
+# said}. While it's there nothing is deleted by what the database says (phone.may_clear)
 LOST_META = "phone.lost"
 COPIES_META = "phone.copies"   # meta, plain: the copies made before an update still have a removed profile (clear_copies)
 # a row without this field is still of use
@@ -54,6 +55,7 @@ log = logging.getLogger("sanguity")
 _met = set()   # the profiles whose record that can't be read has been met since the app opened
 _gone = set()   # those that this opening's check found to have lost some (note)
 _person = False   # whether this opening is the one to say that a person may be missing (opened)
+_others = False   # and that something was lost that's no profile's
 Left = collections.namedtuple("Left", "tables unsure person others")   # left_out's
 
 
@@ -74,11 +76,14 @@ def of_damage(e):
 
 def is_damage(db, pid, e):
     """Whether the error e is one of damage: SQLite says so, something of the profile can't be read, or the database has a fault,
-    such as a row that an index has and its table lost. Never one that's passing."""
+    such as a row that an index has and its table lost. Once a loss was noted a value that can't be used is too: a table may
+    have rows that aren't its own, and with its indexes made again nothing else tells. Never one that's passing."""
     if passing(e):
         return False
     if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in chain(e)) or any_unread(db, pid) or _faulty(db):
         _met.add(pid)
+        return True
+    if isinstance(e, VALUES) and any_lost(db):
         return True
     return any(isinstance(x, crypto.KeyError_) for x in chain(e)) and bool(unread(db, pid, PASSED_OVER))
 
@@ -98,23 +103,41 @@ class Stopped(Exception):
 
 def begins():
     """As the engine starts, before its check of the database."""
-    global _person
+    global _person, _others
     _met.clear()
     _gone.clear()
-    _person = False
+    _person = _others = False
 
 
 def opened(db):
-    """The start has worked, so whoever opens the app is told now if a person may be missing, once: it's noted that it was."""
-    global _person
+    """The start has worked, so whoever opens the app is told now if a person may be missing, or something was lost that's no
+    profile's, once: it's noted that they were."""
+    global _person, _others
     kept = _kept(db)
-    if kept.get("person") == "new":
-        _person = True
-        dbm.meta_set(db, LOST_META, json.dumps({**kept, "person": "said"}))
+    _person, _others = kept.get("person") == "new", bool(kept.get("others")) and not kept.get("told")
+    if _person or _others:
+        dbm.meta_set(db, LOST_META, json.dumps({**kept, **({"person": "said"} if _person else {}), **({"told": True} if _others else {})}))
 
 
 def person_said():
     return PERSON_SAID if _person else None
+
+
+def others_said():
+    return DAMAGED_SAID if _others else None
+
+
+def people(db):
+    """Every profile on a phone: ([(id, name, uid)], whether some of the table couldn't be read). Read from their own table
+    alone, past what's damaged in it: a phone has one person, and each profile is theirs, whatever has become of the table of
+    memberships that says so (main.role_of)."""
+    read, out = Reader(db), []
+    for pid, name, uid in read.rows("profiles", "id, name, uid"):
+        if isinstance(name, str) and isinstance(uid, (str, type(None))):
+            out.append((pid, name, uid))
+        else:   # not what such a row is
+            read.hurt.add("profiles")
+    return out, bool(read.hurt)
 
 
 class Gone(Exception):
@@ -446,11 +469,28 @@ def nobodys(db):
     return any(r[2] == "profiles" for r in db.execute("PRAGMA foreign_key_check(memberships)"))
 
 
+def no_person(db):
+    """Whether the one person the phone's records are (phone.PERSON_META) has no row: it was lost, as nothing removes it."""
+    there = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('meta', 'users')")}
+    uid = phone.person_id(db) if len(there) == 2 else None
+    return uid is not None and not db.execute("SELECT 1 FROM users NOT INDEXED WHERE id=?", (uid,)).fetchone()
+
+
+def named(db):
+    """The ids of the people whom any table's rows name."""
+    out = set()
+    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+        for col in {r[3] for r in db.execute(f'PRAGMA foreign_key_list("{table}")') if r[2] == "users"}:
+            out |= {r[0] for r in db.execute(f'SELECT DISTINCT "{col}" FROM "{table}" NOT INDEXED WHERE "{col}" IS NOT NULL')}
+    return out
+
+
 def left_out(db, wrong):
     """What a table lost that its indexes, some of them wrong, still have: Left({profile id: {table}}, unsure: whether there may be
     more, person: whether a profile itself may be lost, others: those of the tables that are no profile's). A row that no
     longer has the values an index has for it is lost too."""
-    out, unsure, read, person, others = {}, False, Reader(db), nobodys(db) and not _kept(db).get("person"), set()
+    out, unsure, read, person = {}, False, Reader(db), nobodys(db) and not _kept(db).get("person")
+    others = {"users"} if no_person(db) else set()
     for table in sorted({t for t, name in db.execute("SELECT tbl_name, name FROM sqlite_master WHERE type='index'") if name in wrong}):
         gone, found, whose = None, set(), {}
         try:
@@ -498,12 +538,14 @@ def note(db, lost):
             (was, before), kept = noted(db), _kept(db)
             others = kept.get("others")
             person = "new" if lost.person else kept.get("person")
-            others = sorted(lost.others | {t for t in (others if isinstance(others, list) else ()) if isinstance(t, str)})
+            others = {t for t in (others if isinstance(others, list) else ()) if isinstance(t, str)}
+            told, others = kept.get("told") is True and lost.others <= others, sorted(others | lost.others)
             here = {r[0] for r in db.execute("SELECT id FROM profiles NOT INDEXED")}
             _gone.update(here if unsure else tables)
             every = {str(p): sorted(was.get(p, set()) | tables.get(p, set())) for p in sorted(was.keys() | tables.keys())}
             dbm.meta_set(db, LOST_META, json.dumps({"tables": every, "unsure": sorted(before | (here if unsure else set())),
-                                                    **({"person": person} if person else {}), **({"others": others} if others else {})}))
+                                                    **({"person": person} if person else {}), **({"others": others} if others else {}),
+                                                    **({"told": True} if told else {})}))
             db.commit()
         return True
     except sqlite3.Error as e:

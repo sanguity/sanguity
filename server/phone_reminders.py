@@ -22,7 +22,7 @@ A profile, or a line, that can't be read costs only its own reminders, and the a
 import hashlib, hmac, logging, sqlite3
 from datetime import date, datetime, timedelta, timezone
 
-from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_meds, records
+from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_damage, phone_meds, records
 
 MOST = 64
 DAYS_MOST = 400   # so a weekly line has its year
@@ -168,8 +168,7 @@ def coming(db, uid):
     worked out, in words}. id: a keyed hash of what it's for and its moment, the same each time and nothing to read. profile: the
     number of the profile whose dose it is, so that a tap opens that one's Today; None for a backup's."""
     now, secret, failed = clock.time(), calendar._uid_secret(db), _Failed()
-    names = {p["id"]: p["name"] for p in db.execute("""SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
-                                                       WHERE m.user_id=? ORDER BY p.id""", (uid,))}
+    names = {pid: name for pid, name, _ in phone_damage.people(db)[0]}
 
     def one(what, at, said, pid=None):
         tag = hmac.new(secret, f"phone reminder:{what}:{at}".encode(), hashlib.sha256).hexdigest()[:16]

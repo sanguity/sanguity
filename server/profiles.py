@@ -399,6 +399,8 @@ def delete_profile(db, pid, noted=None):
             watch_keys.forget(db, pid)
             from . import labmap   # the lab-name matches its reviews made (#591), while its imports are there
             matches = labmap.forget_profile(db, pid)
+            for t in profile_tables(db) if config.PHONE else ():   # (the cascade goes by indexes, and a phone's may lack a row)
+                db.execute(f'DELETE FROM "{t}" NOT INDEXED WHERE profile_id=?', (pid,))
             db.execute("DELETE FROM profiles WHERE id=?", (pid,))   # cascades: records, memberships, documents, activity
             from . import docviews   # the members' saved Documents views of it
             docviews.drop_without_access(db, p["uid"])

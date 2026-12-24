@@ -2393,9 +2393,12 @@ plain on purpose (`AtRest`).
   error's kind, and not marked as done; the database counts as not sound until the next start. Any other error stops the start,
   and so does damage in what says whose the phone is, or in a step of the schema. Whose the data is, the person, the profiles and
   the notes in `meta` are read from their tables, so a wrong index never
-  makes a second person; if the person can't be found the start stops, as it does when a restored database is damaged and what
+  makes a second person. If the person's own row was lost, they're made again with the id `meta` has (`phone_person`), which their
+  settings and private questions go by, and that's noted first as a loss (`phone.on_start`). Where nothing says who they were and
+  a row names someone, the start stops, as it does when a restored database is damaged and what
   it replaced is still there. Each profile there is belongs to that one person, so their access goes by the table of profiles
-  alone (`main.role_of`), not by the table of memberships, which damage could close. `GET /api/me` gives every profile that
+  alone (`main.role_of`), not by the table of memberships, which damage could close. So do their dose reminders, the time zone's
+  notice and which settings are said to be damaged (`phone_damage.people`). `GET /api/me` gives every profile that
   can be read, a default for what else of it can't, and says that something is damaged (`damaged`), in words that name nothing.
 - **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
   (`phone.faulty`), but no clean-up deletes anything by it either. Such an undo deletes the import's records and its watch
@@ -2455,6 +2458,8 @@ plain on purpose (`AtRest`).
   kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
   a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they
   ever get at the phone's data or an update's copy of it.
+- **What's saved on an iPhone** is on the drive and not only in its cache (`fullfsync` and `checkpoint_fullfsync` on each
+  connection that writes, `db.whole_drive`), so a power cut doesn't lose a write that was said to be saved.
 - **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere, and the password as typed where the
   file has one, with the engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before anything is
   decrypted, the archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/`
@@ -2477,7 +2482,13 @@ plain on purpose (`AtRest`).
   have opened. Damage further in, or in what the archive holds, is found after that: the waiting restore is gone then, and
   the data in use still isn't touched. The restored data keeps the password that opened the file, or none, whatever its
   database says. If the file's keys open the records already here (only the key was lost), nothing is unpacked and those
-  stay, as they may be newer.
+  stay, as they may be newer. The file stays then until the next start, for the app to ask about.
+- **A backup in place of records that open:** only where the host passes on that the person chose it (`replace`). The engine
+  never decides it, not from damage either. The file is checked in full first, as any is, so one that's refused changes nothing,
+  and the records here are moved aside and deleted only once the backup has opened. As the phone has its key already, no new key
+  says that the app got as far as keeping it: the restore is settled once it's said to be whole. It's put in place only with
+  every key it needs, not its first alone, since what it replaces goes once it has opened. If it never opens, bringing a backup
+  back without that choice makes the old records the data again, where the file's keys open them.
 - **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
   (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
   has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until
@@ -2595,7 +2606,8 @@ plain on purpose (`AtRest`).
   backup's own digest. The activity log's entry for it has no name, and the database's write-ahead log is emptied after it, or at
   the next start if something was reading it. The copies made before an update go too, once the removal has worked and only
   where anything may be cleared; else they stay, noted in the removal's own transaction (`phone.copies`, in `meta`), the first
-  start that may delete them does, and the answer says so (`said`). A removal that damage stops has removed nothing, and says that.
+  start that may delete them does, and the answer says so (`said`). The rows of each of its tables are found without an index,
+  as one that lacks a row would leave it behind; where SQLite then finds the index wrong, that's damage. A removal that damage stops has removed nothing, and says that.
 - **The export** (`phone_export.py`) is plain on purpose, and the app says so first. It's in `export/` of the temporary folder, for
   this user alone, from the asking until the app is done with it, its profile is removed, the next is made or the engine starts,
   whichever is first. One that's stopped or fails leaves nothing. The answer's path ends in the name it's saved under, which has the
@@ -2610,7 +2622,8 @@ plain on purpose (`AtRest`).
   can't make it go on for ever or fill the memory.
 - **A record that can't be read** (`phone_damage.py`): a route that names a profile answers an unexpected error with 409 and
   `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
-  damaged; without a name where that's in the rows that say whose the profile is. It's looked for only then, in one place
+  damaged; without a name where that's in the rows that say whose the profile is. Once a loss was noted, a value that can't be
+  used counts too, as a table may have another's rows by then. It's looked for only then, in one place
   (`main.guard`); the answer has the profile's name and nothing of the record, and the log the route's pattern and the error's
   kind. A profile whose own row is lost, though the access to it is there, answers the same without a name; a number no profile
   has is 404. A full disk, a lock, too little memory and any other error stay a 500. The profile's own page, its export and its

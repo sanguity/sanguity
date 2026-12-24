@@ -1435,18 +1435,14 @@ def _profiles_for(db, uid):
 def _phones_profiles(db, met=None):
     """_profiles_for's on a phone: (them, whether some of the table couldn't be read). met: told of what else is damaged."""
     from . import phone_damage
-    read, out = phone_damage.Reader(db), []
-    for pid, name, uid in read.rows("profiles", "id, name, uid"):
-        if not isinstance(name, str) or not isinstance(uid, (str, type(None))):   # not what such a row is
-            read.hurt.add("profiles")
-            continue
-
+    (there, hurt), out = phone_damage.people(db), []
+    for pid, name, uid in there:
         def labs(pid=pid):
             return db.execute("SELECT EXISTS(SELECT 1 FROM series WHERE profile_id=?)", (pid,)).fetchone()[0]
-        there = (("health", phone.past(watch_store.has, db, pid, default=True, met=met)), ("labs", phone.past(labs, default=True, met=met)))
+        has = (("health", phone.past(watch_store.has, db, pid, default=True, met=met)), ("labs", phone.past(labs, default=True, met=met)))
         out.append({"id": pid, "name": name, "role": "owner", "made": hashlib.sha256(b"sanguity profile\x00" + (uid or "").encode()).hexdigest()[:16],
-                    "members": 1, "demo": False, "empty": [t for t, some in there if not some]})
-    return sorted(out, key=lambda p: (p["name"].encode().lower(), p["id"])), bool(read.hurt)
+                    "members": 1, "demo": False, "empty": [t for t, some in has if not some]})
+    return sorted(out, key=lambda p: (p["name"].encode().lower(), p["id"])), hurt
 
 
 @app.get("/api/me")

@@ -1805,7 +1805,15 @@ def connect():
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA busy_timeout=10000")
     db.execute("PRAGMA secure_delete=ON")   # (#1546) what's freed is zeroed: a deleted or re-labelled row leaves no plain bytes
+    if config.PHONE:
+        whole_drive(db)
     return db
+
+
+def whole_drive(db):
+    """What's saved is on the drive, not only in its cache, where an iPhone's plain sync stops. Elsewhere it changes nothing."""
+    db.execute("PRAGMA fullfsync=ON")
+    db.execute("PRAGMA checkpoint_fullfsync=ON")
 
 
 def init():

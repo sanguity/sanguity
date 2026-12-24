@@ -6,7 +6,10 @@
   once, on whichever screen the app opens.
 - Damaged pages of the records stop no start (phone.step), and the way out is open after it: /api/me with every profile there
   is, and each one's export. What stops a start for another reason still does.
-- Removing a profile deletes nothing before it has worked, and says it where a copy of the database stays.
+- The person whose row is lost is the same one after it, with all that's theirs, and never a second one; it's said once.
+- A profile whose membership is lost has its reminders, its schedules and its damaged settings said, as any other.
+- Removing a profile deletes nothing before it has worked, and says it where a copy of the database stays. It leaves no row of
+  theirs, whatever an index lacks.
 
 Phone mode, asked as the app does. Fictional data only.
 
@@ -17,11 +20,12 @@ from unittest import mock
 
 import test_phone_more as more   # (first: it points the app at a folder of its own, in phone mode)
 import test_phone_mode as mode
+from test_phone_key import unmatched
 from test_phone_mode import TMP, database, inside
 
 from fastapi.testclient import TestClient   # noqa: E402
-from server import (atrest, config, crypto, db as dbm, docviews, main, phone, phone_backup, phone_damage, phone_more, profiles as prof, records,   # noqa: E402
-                    settings, watch_store)
+from server import (accounts, atrest, config, crypto, db as dbm, docviews, main, med_reminders, phone, phone_backup, phone_damage, phone_meds, phone_more,   # noqa: E402
+                    profiles as prof, records, settings, visitprep, watch_store)
 
 NAMES = ("Robin Fairweather", "Olive Marchetti", "Ben Ashgrove")   # fictional
 WORDS = ("Robinia", "Marchetti", "Ashgrove")
@@ -348,6 +352,121 @@ class Opens(Whole):
             self.assertEqual((r.status_code, r.json()), (409, {"detail": phone_damage.SAID.format(NAMES[1]), "damaged": True}))
 
 
+    def test_a_value_that_cant_be_used_once_a_loss_was_noted(self):   # a table may have rows that aren't its own by then
+        self.quiet()
+        for name in (None, "journal_photos"):
+            self.back(self.lost_write(name) if name else None)
+            with self.started(), mock.patch.object(phone_more, "profile", side_effect=ValueError("made up")):   # weakened: a route that reads such a row
+                r = inside("GET", f"/api/profiles/{IDS[0]}/phone/profile")
+                self.assertEqual(r.status_code, 409 if name else 500)
+                if name:
+                    self.assertEqual(r.json(), {"detail": phone_damage.SAID.format(NAMES[0]), "damaged": True})
+
+
+class Person(Whole):
+    """The row of the one person the records are is lost."""
+    def nobody(self, index_too=True):
+        """The pages with an empty table of accounts, and its index as well or as it was."""
+        empty = b"\x0d\0\0\0\0" + self.size.to_bytes(2, "big") + bytes(self.size - 7)
+        gone = {self.roots()["users"][1]: empty, **({self.roots()["sqlite_autoindex_users_1"][1]: b"\x0a" + empty[1:]} if index_too else {})}
+        return [gone.get(n, page) for n, page in enumerate(self.now, 1)]
+
+    def theirs(self):
+        """What's the person's own: their settings, and a question only they see."""
+        with database() as db:
+            uid = mode.person_id()
+            return (uid, [tuple(r) for r in db.execute("SELECT id, username, is_admin, disabled FROM users NOT INDEXED")],
+                    settings.stored(db, "user", uid=uid).get("dates.format"),
+                    db.execute("SELECT COUNT(*) FROM visit_prep_items WHERE private_to=?", (uid,)).fetchone()[0])
+
+    def own(self):
+        """The database, with something of the person's own in it, kept as the one there is now."""
+        with self.started(), database() as db:
+            uid = mode.person_id()
+            with dbm.transaction(db):
+                settings.put(db, "dates.format", "dmy", uid=uid, by=uid)
+                who = phone.session(db)
+                visitprep.add_item(db, IDS[0], who, None, visitprep.check_item(db, IDS[0], uid, {"kind": "question", "text": "A made-up question"}), True)
+        with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        with open(config.DB_PATH, "rb") as f:
+            self.now = self.paged(f.read())
+
+    def test_theyre_the_same_one_after_it(self):
+        self.quiet()
+        self.own()
+        self.back()
+        with self.started():
+            whole = self.theirs()
+        self.assertEqual(whole[2:], ("dmy", 1), "the control")
+        for index_too in (True, False):
+            with self.subTest(index_too=index_too):
+                self.back(self.nobody(index_too))
+                with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db:
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM users NOT INDEXED").fetchone()[0], 0)
+                before = files()
+                for opening in range(3):
+                    with self.started():
+                        me, notices = self.me(), self.notices()
+                        self.assertEqual((self.theirs(), before - files(), self.clears()), (whole, set(), False))
+                        self.assertEqual([p["id"] for p in sorted(me["profiles"], key=lambda p: p["id"])], IDS)
+                        self.assertEqual((me["user"]["id"], me["damaged"], notices), (whole[0], *(((None, "") if opening else (phone_damage.DAMAGED_SAID,) * 2))))
+                        for pid in IDS:
+                            self.assertEqual(self.exported(pid)[0], collections.Counter())
+
+    def test_its_said_though_the_start_that_found_it_was_stopped(self):
+        self.quiet()
+        self.back(self.nobody())
+        with mock.patch.object(accounts, "create", side_effect=RuntimeError("stopped")), self.assertRaises(RuntimeError), self.started():   # weakened: a stop before they're back
+            pass
+        with self.started():
+            self.assertEqual((self.me()["damaged"], self.clears()), (phone_damage.DAMAGED_SAID, False))
+
+    def test_a_loss_that_cant_be_noted_makes_nobody(self):   # with them back, nothing would say that anything was lost
+        self.quiet()
+        self.back(self.nobody())
+        with mock.patch.object(phone_damage, "note", return_value=False), self.assertRaises(sqlite3.DatabaseError), self.started():   # weakened: a note there's no room for
+            pass
+        with database() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM users NOT INDEXED").fetchone()[0], 0)
+
+    def test_nobody_is_made_where_records_name_someone_unknown(self):
+        self.quiet()
+        for named in (True, False):
+            with self.subTest(named=named):
+                self.back(self.nobody())
+                with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db:   # no profile, and no note of who the person is
+                    db.execute("DELETE FROM meta WHERE k=?", (phone.PERSON_META,))
+                    db.execute("DELETE FROM profiles")
+                    for table in {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} - {"meta", "profiles", "users"}:
+                        if not table.startswith("sqlite_") and not (named and table == "memberships"):
+                            db.execute(f'DELETE FROM "{table}"')
+                    db.commit()
+                with (self.assertRaises(sqlite3.DatabaseError) if named else contextlib.nullcontext()), self.started():
+                    self.assertFalse(named)
+                with database() as db:
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM users NOT INDEXED").fetchone()[0], 0 if named else 1)
+
+
+class NoMembership(Whole):
+    def test_they_have_what_any_other_has(self):
+        def said():
+            with database() as db:
+                r = inside("GET", "/api/phone/reminders").json()
+                return {x["profile"] for x in r["reminders"]} - {None}, phone_more._doses_go_on(db, mode.person_id()), settings.lost_said(db, mode.person_id())
+        self.quiet()
+        with self.started():
+            with database() as db:   # the one whose doses go on, and with a setting that can't be read
+                own = next(m["key"] for m in phone_meds._Book(db, IDS[1], mode.person_id()).meds if m["key"].startswith("own:"))
+                med_reminders.add(db, IDS[1], phone.session(db), {"text": "made up", "med": own, "from": "2026-01-05", "times": ["08:00"]})
+                db.execute("UPDATE settings SET sealed='enc:made up' WHERE key='person.sex' AND profile_id=?", (IDS[1],))
+            whole = said()
+            self.assertEqual((whole[:2], NAMES[1] in whole[2]), (({IDS[1]}, True), True), "the control")
+            with database() as db:
+                db.execute("DELETE FROM memberships WHERE profile_id=?", (IDS[1],))
+            self.assertEqual(said(), whole)
+
+
 class Removing(Whole):
     def copies(self):
         return [os.path.exists(os.path.join(TMP, n)) for n in COPIES]
@@ -411,6 +530,27 @@ class Removing(Whole):
             self.assertEqual((r.status_code, r.json()), (409, {"detail": phone_damage.NOT_REMOVED_SAID.format(NAMES[1]), "damaged": True}))
             self.assertEqual((self.copies(), before - files(), self.marked()), ([True, True], set(), None))
             self.assertEqual(sorted(p["id"] for p in self.me()["profiles"]), IDS)
+
+    def test_no_row_stays_where_an_index_lacks_it(self):   # one that went wrong since the start, which makes them again
+        self.quiet()
+        rows = "SELECT COUNT(*) FROM journal NOT INDEXED WHERE profile_id=?"
+        for lacks in (False, True):
+            self.back()
+            with self.started():
+                with database() as db:
+                    self.assertGreater(db.execute(rows, (IDS[1],)).fetchone()[0], 0)
+                    if lacks:
+                        unmatched(db, "journal_profile")
+                        self.assertEqual(db.execute("SELECT COUNT(*) FROM journal INDEXED BY journal_profile WHERE profile_id=?", (IDS[1],)).fetchone()[0], 0)
+                r = self.remove(1)
+                with database() as db:
+                    there = db.execute(rows, (IDS[1],)).fetchone()[0], len(self.me()["profiles"])
+                if r.status_code == 200:
+                    self.assertEqual(there, (0, 2))
+                else:   # SQLite may say itself that the index is wrong: then nothing went, and it's said
+                    self.assertTrue(lacks)
+                    self.assertEqual((r.status_code, r.json()["detail"], there[1]), (409, phone_damage.NOT_REMOVED_SAID.format(NAMES[1]), 3))
+                    self.assertGreater(there[0], 0)
 
     def test_what_fails_after_it_doesnt_deny_it(self):
         self.with_copies()

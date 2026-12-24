@@ -77,7 +77,7 @@ LABS_MOST = 500   # labs offered for a range of the person's own
 CONFIRM_SAID = "Type the profile's name to remove it."
 EXPORT_SAID = "Anyone with this file can read these records."
 
-DAMAGED_SAID = "Some of the records on this phone are damaged. Save what can still be read."
+DAMAGED_SAID = phone_damage.DAMAGED_SAID
 ZONE_SAID = "Your phone is on another time zone now. Doses stay at the same clock times."
 ZONE_META = "phone.zone"   # meta, plain: {"year", "offsets"}: the phone's clock against UTC over a year, as of the last opening
 
@@ -524,7 +524,7 @@ def _clock(year):
 
 def _doses_go_on(db, uid):
     """Whether a schedule on this phone has a dose today or later."""
-    for pid, in db.execute("SELECT profile_id FROM memberships WHERE user_id=? ORDER BY profile_id", (uid,)).fetchall():
+    for pid, *_ in phone_damage.people(db)[0]:
         lines = [r for r in med_reminders.listing(db, pid) if r["times"] and r["from"] and not r["paused"] and not r["asneeded"]]
         if lines:
             b = phone_meds._Book(db, pid, uid)
@@ -563,10 +563,10 @@ def notices(db, uid):
     their defaults as they can't be read, which leads to the profile; then "zone". The first two are in /api/me's "damaged" in the
     same words (phone.told), for the screens without these: only one of the two is shown. Damaged is a fault found in the database,
     never a check that couldn't be made; without one, a record that couldn't be read since the app opened and still can't be, or
-    that the start found lost; a person who may be missing is said there too. Never inside a transaction, as it may note the zone."""
+    that the start found lost, a profile's or not; a person who may be missing is said there too. Never inside a transaction, as it may note the zone."""
     said, lost = None, ""
     try:
-        said = phone.TOLD_SAID if phone.faulty() else DAMAGED_SAID if phone_damage.met(db) else None
+        said = phone.TOLD_SAID if phone.faulty() else DAMAGED_SAID if phone_damage.met(db) else phone_damage.others_said()
         lost = settings.lost_said(db, uid)
     except phone_damage.ERRORS as e:
         said = said or (None if phone_damage.passing(e) else DAMAGED_SAID)

@@ -123,14 +123,22 @@ class Start(unittest.TestCase):
         self.assertEqual(self.rows(tmp, "SELECT id, username FROM users NOT INDEXED"), before)
         self.assertEqual(self.rows(tmp, "SELECT 1 FROM meta NOT INDEXED WHERE k='setup_code'"), [])
 
-    def test_accounts_that_cant_be_seen_stop_the_start(self):
-        tmp = self.phone("nobody-")
-        with opened(path(tmp)) as db:
-            unsound(db)
-            db.execute("DELETE FROM users")
-        said = start(tmp)
-        self.assertEqual((said["stopped"], said["words"]), ("DatabaseError", phone.DAMAGED_SAID))
-        self.assertEqual(self.rows(tmp, "SELECT 1 FROM users"), [])
+    def test_accounts_that_cant_be_seen_make_no_second_person(self):
+        """With a note of who the person was they're made again as that one; without it the start stops."""
+        for noted in (True, False):
+            tmp = self.phone(f"nobody-{noted}-")
+            before = self.rows(tmp, "SELECT id, username FROM users")
+            with opened(path(tmp)) as db:
+                unsound(db)
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) SELECT id, 1, 'owner' FROM users")
+                db.execute("UPDATE sqlite_sequence SET seq=seq+7 WHERE name='users'")   # the id the next would get
+                db.execute("DELETE FROM users")
+                if not noted:
+                    db.execute("DELETE FROM profiles")   # (else it's taken for someone else's data)
+                    db.execute("DELETE FROM meta WHERE k='phone_person'")
+            said = start(tmp)
+            self.assertEqual((said["stopped"], said.get("words")), (None, None) if noted else ("DatabaseError", phone.DAMAGED_SAID))
+            self.assertEqual(self.rows(tmp, "SELECT id, username FROM users"), before if noted else [])
 
     def test_what_a_restore_replaced_stays(self):
         """Until a sound database has opened in its place: that start stops, and the mark stays too."""

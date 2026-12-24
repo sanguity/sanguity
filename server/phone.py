@@ -81,6 +81,8 @@ def _opened(mode, path=None):
     never makes one)."""
     db = sqlite3.connect(f"file:{urllib.parse.quote(path or config.DB_PATH)}?mode={mode}", uri=True, timeout=10)
     db.row_factory = sqlite3.Row
+    if mode == "rw":
+        dbm.whole_drive(db)
     return contextlib.closing(db)
 
 
@@ -473,7 +475,7 @@ def told(db, uid, hurt=False):
     from . import phone_damage, settings
     met = [True] * hurt
     lost = past(settings.lost_said, db, uid, met=met.append)
-    return " ".join(x for x in (TOLD_SAID if met or faulty() else "", phone_damage.person_said(), lost) if x) or None
+    return " ".join(x for x in (TOLD_SAID if met or faulty() else phone_damage.others_said(), phone_damage.person_said(), lost) if x) or None
 
 
 def _wrong_indexes(db, check="integrity_check"):
@@ -516,9 +518,9 @@ def _mended(mend=True):
     that don't match their tables are made again. A wrong one hides rows, so what goes by it would take a file that's someone's
     for nobody's. A phone has nobody to do this by hand. What a table lost and its indexes still have is noted first
     (phone_damage.note), for the export to say and for may_clear; where that can't be, the indexes stay as they are, as nothing
-    else tells. So is a person whose access names a profile there isn't. None: it couldn't be checked, for want of memory, say.
-    Without mend no index is made again. The check reads the whole database at each start, a few hundredths of a second for ten
-    years of records; nothing is written unless it finds an index wrong or a person missing, and no other fault, and the key is
+    else tells. So is a profile that access names and that isn't there, and the person's own row (on_start makes it again).
+    None: it couldn't be checked, for want of memory, say. Without mend no index is made again. The check reads the whole database at each start, a few hundredths of a second for ten
+    years of records; nothing is written unless it finds an index wrong or such a row missing, and no other fault, and the key is
     the records' own."""
     global _asked
     try:
@@ -529,7 +531,7 @@ def _mended(mend=True):
             if mend:
                 db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's
             wrong = _wrong_indexes(db)
-            if mend and wrong is not None and (wrong or phone_damage.nobodys(db)) and _right_key(db):
+            if mend and wrong is not None and (wrong or phone_damage.nobodys(db) or phone_damage.no_person(db)) and _right_key(db):
                 lost = phone_damage.left_out(db, wrong)   # (what a table lost, only its indexes still tell)
                 if not phone_damage.note(db, lost):   # the index of meta may be a wrong one itself
                     _made_again(db, wrong & {"sqlite_autoindex_meta_1"})
@@ -587,21 +589,27 @@ def follow_folder(db):
 
 def on_start(db):
     """The lifespan's call: in phone mode, the built-in person made if they aren't there yet, their password random and
-    never kept or shown. Checked again in the same transaction that the data is nobody else's. Last of all, with the
+    never kept or shown. One whose row was lost is made again with the id they had, which their records go by, and that's noted
+    as a loss first: said, and nothing cleared (may_clear). A second one is never made over records: while nothing says who the
+    person was, a database that isn't sound, or whose rows name anyone, stops the start (DAMAGED_SAID), and one that couldn't
+    be checked is checked again first (sound). Checked again in the same transaction that the data is nobody else's. Last of all, with the
     data open, what the start itself changed is told from what's new since the last backup (phone_backup.start_ends), and
-    what a restore replaced is deleted (phone_backup.opened). A database that isn't sound and shows no account stops the start
-    (DAMAGED_SAID): no second person is ever made over records. One that couldn't be checked is checked again first (sound)."""
+    what a restore replaced is deleted (phone_backup.opened)."""
     if not config.PHONE:
         return
+    from . import phone_backup, phone_damage
     sound(mend=True)
+    if phone_damage.no_person(db) and not phone_damage.note(db, phone_damage.Left({}, False, False, {"users"})):
+        raise sqlite3.DatabaseError(DAMAGED_SAID)   # (with them back, nothing would say later that anything was lost)
     with dbm.transaction(db):
         if _not_own(db):
             raise SystemExit(NOT_OWN_SAID)
         if not db.execute("SELECT 1 FROM users NOT INDEXED").fetchone():
-            stop_unless_sound()
-            dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32))[0]))
-    from . import phone_backup
-    from . import phone_damage
+            if (uid := person_id(db)) is None:
+                stop_unless_sound()
+                if phone_damage.named(db):
+                    raise sqlite3.DatabaseError(DAMAGED_SAID)
+            dbm.meta_set(db, PERSON_META, str(accounts.create(db, PERSON, password=secrets.token_urlsafe(32), uid=uid)[0]))
     clean_up(lambda: phone_backup.start_ends(db))
     phone_backup.opened()
     clean_up(lambda: phone_damage.opened(db))
