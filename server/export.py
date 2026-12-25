@@ -285,7 +285,8 @@ def _uploads_part(stored, part):
 
 def stream(p, exported_by, now=None, uid=None):
     """uid: the account exporting, whose uploaded Apple Health exports are read one at a time (cycle_tracking.handed_out), on a
-    lock of their own (uploads.account_handouts): a slow download never holds up the account's upload finishes."""
+    lock of their own (uploads.account_handouts): a slow download never holds up the account's upload finishes. A phone's
+    writes its own README.txt (p["readme"], phone_export.readme)."""
     now = now or clock.now()   # the exporting person's wall-clock time (settings.local_now)
     stamp = now.timetuple()[:6]
     sink = _Sink()
@@ -376,6 +377,11 @@ def stream(p, exported_by, now=None, uid=None):
         yield from add_file(name, path, False)
     if p["activity"] is not None:   # an owner's export only (#589)
         yield add_bytes("activity.json", json.dumps(p["activity"], indent=1).encode())
+    if p.get("readme"):
+        yield add_bytes("README.txt", p["readme"](now, zf.namelist(), len(missing) + sum(gone.values())).encode())
+        zf.close()
+        yield sink.take()
+        return
     got = p["data"] or {}
     fixes = got.get("corrections") or {}
     readme = f"""Sanguity export: {p['name']}

@@ -792,6 +792,36 @@ class Export(Made):
         self.assertEqual(self.ok("DELETE", f"/api/profiles/{pid}/phone/export"), {"ok": True})
         self.assertEqual(left(), [])
 
+    def test_its_readme_is_for_a_phone(self):
+        """Whoever gets it reads how to open it on a phone and what can be read without the app: nothing of the web app's."""
+        pid = profile(NAME, CLINIC)
+        said = self.opened(self.make(pid)[1])["README.txt"].decode()
+        self.assertTrue(said.startswith(f"Sanguity export: {NAME}\n"))   # (what reads an export back goes by it)
+        for x in ("Install Sanguity, make a person, tap Add records and choose this file.", "Without the app",
+                  "There are no documents or photos in this file"):
+            self.assertIn(x, said)
+        for x in ("documents/ ", "journal/photos/", "insurance/", "cycle/", "watch/"):
+            self.assertNotIn(x, said, "it isn't in this one")
+        for x in ("python", "docker", "server", "Costs", "Waiting for you", "import page", "profile", "install)", " by phone", "corrections"):
+            self.assertNotIn(x, said)
+        said = self.opened(self.make(rich(OTHER, "Robinia"))[1])["README.txt"].decode()
+        for x in ("documents/ ", "journal/photos/ ", "insurance/ ", "watch/ "):
+            self.assertIn(f"\n  {x}", said)
+
+    def test_the_present_name_alone(self):
+        """A person renamed since is named in it as now, also in the log of what was done."""
+        pid = self.ok("POST", "/api/profiles", {"name": "Theobald"})["id"]
+        with dbm.transaction(DB):
+            journal.add(DB, pid, WHO, {"kind": "note", "t": "2026-03-03T10:00", "note": "Slept well"})
+        for name in ("Miranda", "Mia Fairweather"):
+            self.ok("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "name", "value": name})
+        got, path = self.make(pid)
+        files = self.opened(path)
+        for old in ("Theobald", "Miranda"):
+            self.assertEqual([n for n, b in files.items() if old.encode() in b or old.lower() in n.lower()] + [got["name"]] * (old.lower() in got["name"]), [])
+        self.assertEqual([e["detail"] for e in json.loads(files["activity.json"]) if e["action"] == "rename"], [{}, {}])
+        self.assertIn("mia-fairweather", got["name"])
+
     def test_another_profiles_isnt_cleared_and_a_start_clears_all(self):
         pid, other = profile(NAME, CLINIC), profile(OTHER)
         self.make(pid)

@@ -12,6 +12,9 @@ database of its own in FOLDER (phone_damage.Rescue), its fields sealed as they a
 that can't be read is left out. Whatever is missing is said, in the answer and in the zip's README: which kinds of thing,
 and, where the damage doesn't show what was lost, that something may be.
 
+The zip's README is for whoever gets the file: how to open it on a phone of their own, and what in it can be read without the
+app (readme). A person renamed since is named in it as now, also in the log of what was done.
+
 Nothing here logs or answers a name of the records, a value or a path, but for the export's own name.
 """
 import contextlib, logging, os, shutil, sqlite3, tempfile, threading, zipfile
@@ -219,6 +222,10 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
     _without_unread(db, pid, p, lost, mine, damaged)
     lost.may = lost.may or again and lost.said() is None
     p["incomplete"] = lost.said()
+    p["readme"] = lambda now, names, gone: readme(p, now, names, gone)
+    for e in p["activity"]:
+        if e["action"] == "rename":   # (its detail is the names the person had)
+            e["detail"] = {}
     part, name = os.path.join(folder, PART), export.filename(p["name"], now)
     with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
         with contextlib.closing(export.stream(p, s["username"], now, uid=s["id"])) as pieces:
@@ -236,6 +243,37 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
                             raise Stopped
         crypto.replace_synced(f, part, os.path.join(folder, name))
     return name
+
+
+# what opens without the app, by its folder in the zip
+READABLE = (("documents/", "the documents: letters, reports and photos, each in a folder of its own"),
+            ("journal/photos/", "the photos in the journal"),
+            ("insurance/", "the photos of the insurance cards"),
+            ("uploads/", "the files that were added, as they came"))
+FOR_THE_APP = (("data.json", "the records, doses, reminders and notes"), ("settings.json", "the settings"),
+               ("watch/", "watch and phone data"), ("cycle/", "cycle records"), ("activity.json", "what was done in the app, and when"))
+
+
+def readme(p, now, names, gone):
+    """The zip's README.txt, for a person with a phone. names: what's in the zip; gone: how many files its records name that
+    weren't there. Its first line is what reads an export back (importers/sanguity.py _whose)."""
+    def listed(parts):
+        return "\n".join(f"  {at:<18} {what}" for at, what in parts if any(n.startswith(at) for n in names))
+    files, left = listed(READABLE), p.get("left") or 0
+    missing = [f"This export isn't complete. {p['incomplete']}"] if p.get("incomplete") else []
+    missing += [f"{gone:,} file{' that belongs' if gone == 1 else 's that belong'} to these records couldn't be found, so {'it isn' if gone == 1 else 'they aren'}'t in it."] * bool(gone and not missing)   # (told there already)
+    missing += [f"{left:,} value{'' if left == 1 else 's'} couldn't be read, so {'it isn' if left == 1 else 'they aren'}'t in it."] * bool(left)
+    return "\n\n".join(x for x in (
+        f"Sanguity export: {p['name']}\nMade on a phone on {now:%Y-%m-%d} at {now:%H:%M}.",
+        "This file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\n"
+        "and delete copies you no longer need.",
+        *missing,
+        "To open it on another phone\n\n"
+        "  Install Sanguity, make a person, tap Add records and choose this file.\n"
+        "  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.",
+        "Without the app\n\n" + (f"  Open the zip file on a computer or in your phone's files. These can be read there:\n\n{files}" if files else
+                                  "  There are no documents or photos in this file, so there's little in it to read without Sanguity."),
+        f"The rest is for Sanguity to read:\n\n{listed(FOR_THE_APP)}") if x) + "\n"
 
 
 # ---------------------------------------------------------------- what can still be read
