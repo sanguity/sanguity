@@ -39,7 +39,6 @@ WORDS = {   # what's counted there: (one, many), in this order
     "readings": ("reading taken at home", "readings taken at home"), "ecgs": ("ECG", "ECGs"),
     "rhythm": ("irregular rhythm notification", "irregular rhythm notifications"), "cycle": ("cycle record", "cycle records"),
     "allergies": ("allergy", "allergies"), "no_allergies": ("record of no known allergies", "records of no known allergies"),
-    "allergy_notes": ("note about allergies", "notes about allergies"),
     "conditions": ("condition", "conditions"),
     "taken_back": ("allergy or condition taken back or without a name", "allergies and conditions taken back or without a name"), "family": ("family history entry", "family history entries"),
     "weights": ("weight measured at a visit", "weights measured at visits"), "heights": ("height", "heights"),
@@ -295,40 +294,39 @@ def _in_page(data):
 
 def _allergy_rows(data):
     """(the records' rows with a condition that only says none is known ("No known allergies") as the allergy record it is, the rest as
-    they are; those of them that wholly say none is known, not one that says more: "No known drug allergies except penicillin"). One whose
-    name is such a record's code ("716186003", of a file that has no words for it) has that as its code too."""
+    they are; those of them, not taken back, that say none is known and nothing more, by problems.py's rule, with their words: one that says
+    more, "No known drug allergies except penicillin", is an allergy's). One whose name is such a record's code ("716186003", of a file that
+    has no words for it) has the code's words."""
     rows, none = [], []
     for p in _list(data.get("problems")):
         if isinstance(p, dict) and p.get("type") != "Allergy" and problems.none_code({"name": p.get("name"), "status": p.get("status")}):
             p = {**p, "type": "Allergy", "substance": ""}
         elif isinstance(p, dict) and p.get("type") == "Allergy" and (name := problems._allergy_name(p)) in problems.NKA_CODES:
-            p = {**p, "code": name}
+            p = {**p, "code": name, "substance": problems.NKA_CODES[name]}
         rows.append(p)
-        if isinstance(p, dict) and p.get("type") == "Allergy" and problems.none_code(p):
-            none.append(p)
+        if isinstance(p, dict) and p.get("type") == "Allergy" and not problems._WRONG.match(problems._text(p.get("status"))):
+            words = problems._says_none(p) or (problems._allergy_name(p) if problems.none_code(p) and not problems._reacted(p) else "")
+            if words:
+                none.append((p, words))
     return rows, none
 
 
 def problem_counts(data):
-    """The records' allergies and conditions counted, {one of WORDS: how many}: each once whatever says it, the ended ones too; how many say
-    that there's no allergy and nothing more, and how many say it with more or in words of their own ("No known drug allergies except penicillin",
-    "No Known Active Allergies"): notes, as neither can be told of them; a substance that carries such a code is an allergy. And how many rows are
-    none of these, as they were taken back or have no name."""
-    known, n = {"allergies": set(), "conditions": set()}, {"no_allergies": 0, "allergy_notes": 0, "taken_back": 0}
+    """The records' allergies and conditions counted, {one of WORDS: how many}: each once whatever says it, the ended ones too, an allergy
+    being what the list of them has (_problems); how many say that there's no allergy and nothing more; and how many rows are none of these,
+    as they were taken back or have no name."""
+    known, n = {"allergies": set(), "conditions": set()}, {"no_allergies": 0, "taken_back": 0}
     rows, none = _allergy_rows(data)
-    alone = {id(p) for p in none}
+    alone = {id(p) for p, _ in none}
     for p in rows:
-        n["no_allergies"] += id(p) in alone
         if id(p) in alone:
+            n["no_allergies"] += 1
             continue
         p = _dict(p)
         kind = "allergies" if p.get("type") == "Allergy" else "conditions"
         name = line(problems._allergy_name(p) if kind == "allergies" else problems._text(p.get("name"))).casefold()
-        note = kind == "allergies" and (problems._NKA.match(name) if name not in ("", *problems.NKA_CODES) else str(p.get("code") or "") in problems.NKA_CODES)
-        if problems._WRONG.match(problems._text(p.get("status"))) or not (name or note):
+        if problems._WRONG.match(problems._text(p.get("status"))) or not name:
             n["taken_back"] += 1
-        elif note:
-            n["allergy_notes"] += 1
         else:
             known[kind].add(name)
     return {**{k: len(x) for k, x in known.items()}, **n}
@@ -400,41 +398,40 @@ def _also_ended(name, said):
 def _problems(data, metas):
     """What a profile's records say of its allergies and conditions, by the rules of the emergency card and the doctor summary (problems.py), but that no allergy
     record that wasn't taken back goes unsaid: {"allergies", "conditions": [[name, date]], "none": the records that wholly say none is known, each in its words
-    with those who recorded these; "more": the words of those that say so and more; "ended", "past": those not current; "allergies_ended", "conditions_ended":
+    with those who recorded these; "ended", "past": those not current; "allergies_ended", "conditions_ended":
     of those listed, what other records say ended; "only_none": whether none known is all they say of allergies, "unread": whether a row can't be read}. metas: the imports' own."""
     left, isnt = [], lambda p: bool(problems._WRONG.match(problems._text(p.get("status"))))   # taken back
     for m in metas:
         records.meta_of(m, left)
     every, none = _allergy_rows(data)
-    alone, over = {id(p) for p in none}, lambda p: bool(problems._ENDED.match(problems._text(p.get("status"))))
+    alone, over = {id(p) for p, _ in none}, lambda p: bool(problems._ENDED.match(problems._text(p.get("status"))))
     rows = [p for p in every if isinstance(p, dict) and id(p) not in alone]
     allergies, conditions = problems.allergies({"problems": rows})[0], problems.conditions({"problems": rows})
     listed = {a["name"].lower() for a in allergies}
-    ended, more = {}, {}
+    ended = {}
     for p in rows:
         name = problems._allergy_name(p)
         if p.get("type") != "Allergy" or isnt(p) or not name:
             continue
-        if problems._says_none(p):   # "No known drug allergies except penicillin"
-            name = problems.NKA_CODES.get(name, name)
-            (ended if over(p) else more).setdefault(f"“{name.lower()}”", f"“{name}”")
-        elif name.lower() not in listed:
-            ended.setdefault(name.lower(), name)
-    for p in filter(over, none):
-        ended.setdefault(f"“{problems._allergy_name(p).lower()}”", f"“{problems._allergy_name(p)}”")
-    current = [p for p in none if not over(p)]
+        if name.lower() not in listed:
+            ended.setdefault(name.lower(), f"“{name}”" if problems._NKA.match(name) else name)   # ("No known drug allergies except penicillin")
+    for p, words in none:
+        if over(p):
+            ended.setdefault(words.lower(), f"“{words}”")
+    said = {id(p): words for p, words in none}
+    current = [p for p, _ in none if not over(p)]
     was = {}   # {a current condition: the rows that say it isn't}
     for p in rows:
         if p.get("type") != "Allergy" and problems._status(p) not in problems._CURRENT + problems._LEFT_OUT:
             was.setdefault(problems._text(p.get("name")).casefold(), []).append(p)
     return {"allergies": [[a["name"], a["date"]] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
-            "none": "; ".join(w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for w, srcs in _by_words(current, problems._allergy_name)),
-            "more": list(more.values()), "ended": sorted(ended.values(), key=lambda w: w.strip("“").lower()),
+            "none": "; ".join(w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for w, srcs in _by_words(current, lambda p: said[id(p)])),
+            "ended": sorted(ended.values(), key=lambda w: w.strip("“").lower()),
             "past": [f"{c['name']} ({c['status']})" for c in conditions if not c["active"]],
             "allergies_ended": [_also_ended(a["name"], a["ended"]) for a in allergies if a.get("ended")],
             "conditions_ended": [_also_ended(c["name"], _by_words(was[c["name"].casefold()], lambda p: problems._text(p.get("status"))))
                                  for c in conditions if c["active"] and c["name"].casefold() in was],
-            "only_none": bool(current) and not (allergies or ended or more or any(_ALLERGIC.search(problems._text(p.get("name"))) for p in rows if not isnt(p))),
+            "only_none": bool(current) and not (allergies or ended or any(_ALLERGIC.search(problems._text(p.get("name"))) for p in rows if not isnt(p))),
             "unread": any(x[:2] == ("meta", "problems") for x in left)
             or any(not isnt(p) and not line(problems._allergy_name(p) if p.get("type") == "Allergy" else problems._text(p.get("name"))) for p in rows)}
 
@@ -454,7 +451,7 @@ def _named(db, pid, uid):
         return line(" ".join(x for x in parts if x)) or None
     return {"allergies": [{"name": line(name), **_since(dates, "Noted", d)} for name, d in got["allergies"] if line(name)],
             "allergies_said": said(f"{got['none']}." if got["none"] and not unread else "",   # (one that can't be read may be an allergy)
-                                   f"In the record's own words: {'; '.join(got['more'])}." if got["more"] else "", *got["allergies_ended"],
+                                   *got["allergies_ended"],
                                    f"Recorded as resolved or inactive: {', '.join(got['ended'])}." if got["ended"] else ""),
             "allergies_none": got["only_none"] and not unread,
             "conditions": [{"name": line(name), **_since(dates, "Since", d)} for name, d in got["conditions"] if line(name)],
@@ -472,7 +469,7 @@ def also(db, pid, uid):
     watched = phone_damage.watch_opens(db, pid)
     n, unread = _seen(db, pid, IN_ALSO, lambda there: _also(there, pid, watched))
     named, some = _named(db, pid, uid)
-    n = {k: x for k, x in (n or {}).items() if named.get("allergies" if k in ("no_allergies", "allergy_notes") else k) is None}   # (those with a list aren't counted beside it)
+    n = {k: x for k, x in (n or {}).items() if named.get("allergies" if k == "no_allergies" else k) is None}   # (those with a list aren't counted beside it)
     unread = unread or (UNREAD_SAID if some or not watched or shut(db, pid) & set(SETTINGS_ALSO) else None)
     return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()], **named, "unread": unread}
 
