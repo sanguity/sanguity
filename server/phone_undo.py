@@ -363,11 +363,11 @@ def _called(db, pid, but=(), more=()):
 
 
 def lost_names(was, now):
-    """{the key: the name} of what a change (was, now: _State's) has taken away: what corrections gave, or records came in under, or were called till a
-    correction that's new; none that a correction gives by now."""
+    """{the key: the name} of what a change (was, now: _State's) has taken away, that couldn't be seen: what corrections gave, or records came in under
+    (but one that was seen with its medication), or were called till a correction that's new; none that a correction gives by now."""
     from . import medications
     gave = [x[0] for i, x in was.called.items() if i not in now.called] + [x[1] for i, x in now.called.items() if i not in was.called]
-    names = [x for x in gave if isinstance(x, str)] + [x for i, x in was.titles.items() if was.came[i] != now.came.get(i)]
+    names = [x for x in gave if isinstance(x, str)] + [x for i, x in was.titles.items() if was.came[i] != now.came.get(i) and (i in was.lost or i not in was.where)]
     gives = {medications.med_key(x[0]) for i, x in now.called.items() if i not in was.called and x[0]}
     return {k: x for x in names if (k := medications.med_key(x)) not in gives}
 
