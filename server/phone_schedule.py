@@ -188,13 +188,13 @@ def _times(times):
 def _on_today(sch):
     """(the times today's rows have, those of the ones still open, the doses taken today that have a row there, those taken
     today that have none on any day, those whose row is on a line that ends today), each a Counter, a dose as (id, when, the
-    time it was logged for or None)."""
+    time of this clock it was logged for or None, its time where it was logged, in words)."""
     b, m = sch.b, sch.m
     if m is None or not phone_meds.on_today(b, m):   # none of it is on Today
         return Counter(), Counter(), Counter(), Counter(), Counter()
     sched, got, other = phone_meds._matched(b, m, b.iso)
     rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
-    taken = lambda ds: Counter((d["id"], d["t"], d.get("slot")) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
+    taken = lambda ds: Counter((d["id"], d["t"], None if "moment" in d else d.get("slot"), d.get("there", "")) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
     gives = lambda r: med_log.scheduled([r], b.today, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))   # noqa: E731
     over = Counter(at for r in phone_meds._todays(b, m) if r["until"] == b.iso for at, _ in gives(r))
     last = [d for at, n in over.items() for d in [d for x, d in rows if x == at and d][:n]]
@@ -212,9 +212,9 @@ def _asks_again(before, after):
     more, had = (rows - was) & still, list(((rowed - there) | loose | last).elements())
     if not more or not had:
         return ""
-    timed, extra, at = [slot for _, _, slot in had if slot], [t[11:16] for _, t, slot in had if not slot], _times(more)
+    timed, extra, at = [slot for _, _, slot, _ in had if slot], sorted((t[11:16], there) for _, t, slot, there in had if not slot), _times(more)
     said = [f"the {_times(timed)} {'dose' if len(timed) == 1 else 'doses'}"] if timed else []
-    said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {_times(extra)}"] if extra else []
+    said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {phone_meds._and([phone_meds._hm_said(t) + there for t, there in dict.fromkeys(extra)])}"] if extra else []
     one, n, here = more.total() == 1, len(had), sum(still[t] for t in more)   # (here: all open at those times, the ones there before too)
     if one and (n == 1 or here == 1):
         do = f"If that's {'the same dose' if n == 1 else 'one of the same doses'} at a new time, mark {at if here == 1 else f'only one of the {at} doses'} Skipped. " \

@@ -188,11 +188,9 @@ class _Book:
     def read(self, typed):
         """med_log.listing's doses, one logged in another time zone at its moment on the phone's clock, with what it counts for."""
         typed, of = phone_zones.read(typed, self.dates.zone, self.zone_name), {}
-        if any("moment" in d for d in typed):
-            for d in (*typed, *self.sent):
-                of.setdefault(d["med"], []).append(d)
-            for m in self.meds:
-                phone_zones.stand(of.get(m["key"], []), self.lines_of(m), lambda lines, day, m=m: _gives(m, lines, day), self.today, self.dates.zone)
+        for d in (*typed, *self.sent):
+            of.setdefault(d["med"], []).append(d)
+        phone_zones.stand([(of[m["key"]], self.lines_of(m), m) for m in self.meds if m["key"] in of], _gives, self.today, self.dates.zone)
         return typed
 
     def match(self, sched, doses):
@@ -268,7 +266,7 @@ def _before(b, far, times, at):
     if d is None:
         return None
     day = d["t"][:10]
-    on = "" if day == b.iso else " yesterday" if day == _shift(b.iso, -1) else f" on {b.dates.on(day)}"
+    on = "" if day == b.iso == at[:10] else " today" if day == b.iso else " yesterday" if day == _shift(b.iso, -1) else f" on {b.dates.on(day)}"
     return f"You {'marked one skipped' if d['status'] == 'skipped' else 'logged one'}{on} at {_hm_said(d['t'][11:16])}{d['there']}."
 
 
@@ -359,7 +357,7 @@ def _week(b, meds):
         return "This week: " + med_log.said(med_log.counts(others))
     n = {}
     for m in with_times:
-        for k, v in med_log.schedule_counts(b.lines_of(m), b.doses.get(m["key"], []), days, b.now, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"), b.match).items():
+        for k, v in med_log.schedule_counts(b.lines_of(m), [{**d, "t": d["stands"]} if d.get("stands") else d for d in b.doses.get(m["key"], [])], days, b.now, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"), b.match).items():
             n[k] = n.get(k, 0) + v
     n["other"] += len(others)
     said = med_log.said_scheduled(n)
@@ -712,7 +710,7 @@ def _log_rows(b, m, after):
         n += 1
     rows = []
     for d in all_[:n]:
-        slot = f"scheduled at {_hm_said(d['slot'])}" if d.get("slot") else ""
+        slot = f"scheduled at {_hm_said(d['slot'])}" + (f" {phone_zones.place(d['tz'])}" if "moment" in d else "") if d.get("slot") else ""
         by = f"From {d['app']}" if d.get("phone") else _filed(d) if d.get("filed") else "" if d.get("by") == phone.PERSON else f"Logged by {d.get('by') or 'someone'}"
         said = _dots(by, slot)
         rows.append({"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": _dots(med_log.LABEL[d["status"]], b.dates.both(b.dates.instant(d["t"])) + d.get("there", ""), _amount(d)),

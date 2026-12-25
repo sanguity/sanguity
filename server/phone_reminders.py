@@ -82,7 +82,9 @@ class _Line:
     """A schedule line that reminds, with its profile's book and its medication as Today (m) and as the records (listed) have it."""
     def __init__(self, pid, b, r, m, listed):
         self.pid, self.b, self.r, self.m, self.listed = pid, b, r, m, listed
-        self.far = [d for d in b.doses.get(m["key"], []) if "moment" in d]
+        self.far = [d for d in b.doses.get(m["key"], []) if d.get("stands")]
+        self.last = max((d["moment"] for d in self.far), default=0)
+        self.rows = {}   # Today's of each day near a dose, worked out once
         self.logged = {x[:10] for d in b.doses.get(m["key"], []) for x in (d["t"], d.get("stands")) if x}
 
     def on(self, day):
@@ -93,7 +95,8 @@ class _Line:
         """The moments of its doses on the day that aren't logged; none that had passed when a dose was taken in another time zone
         (phone_zones.after: the one place where Today's row, still open, and its reminder differ)."""
         zone = self.b.dates.zone
-        due = {_moment(day, hm, zone) for hm in self.on(day) if self._open(day, hm) and not phone_zones.after(self.far, f"{day.isoformat()}T{hm}", zone)}
+        due = {x for hm in self.on(day) if self._open(day, hm)
+               and ((x := _moment(day, hm, zone)) >= self.last or not phone_zones.after(self.far, f"{day.isoformat()}T{hm}", zone))}
         pressed = med_reminders.stopped_at(self.listed)   # Stopped taking pressed earlier that day: none after it
         return due if pressed is None else {at for at in due if at <= pressed}
 
@@ -102,7 +105,9 @@ class _Line:
         it, or has the day it counts for (phone_zones.stand), so any other day's are all open."""
         if not self.logged & {(day + timedelta(days=n)).isoformat() for n in (-1, 0, 1)}:
             return True
-        rows = [r for r in phone_meds._scheduled(self.b, self.m, day.isoformat())[0] if r["at"] == hm]
+        if day not in self.rows:
+            self.rows[day] = phone_meds._scheduled(self.b, self.m, day.isoformat())[0]
+        rows = [r for r in self.rows[day] if r["at"] == hm]
         return not rows or any(not r["state"] for r in rows)
 
     def goes_on(self, day):
