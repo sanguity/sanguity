@@ -77,8 +77,9 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
     """told()'s of how things were and are (phone_undo._State), or will be (will), with nothing changed: (its notes, the lines to pause, those to run
     again). but: the keys of the medications whose lines that go are said elsewhere (phone_undo._Plan._bared)."""
     from . import medications
-    asit = {**was.came, **now.came}
-    unread = phone_undo._unread(db, was.sets.values(), {**was.where, **now.where}, now.lost)
+    asit = {**now.came, **was.came} if how == "import" else {**was.came, **now.came}   # (the name each came in under, but by this import's own word)
+    names = {**was.came, **was.where, **now.where}
+    unread = phone_undo._unread(db, was.sets.values(), names, now.lost) | {x for x in was.lost if x not in names}   # (one that couldn't be read, and goes)
     seen, back = _Seen(was, now, unread), how != "own" or memory is not None   # (back: a file's, or what's taken back, can bring what can't be seen)
     says, pause, again, gone = _Says(will), [], [], {}
     due = {at for at, r in now.rows.items() if _ran(now, at, r)}
@@ -113,7 +114,8 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             continue
         ids, left = {*medications.ids_of(m)}, {x for x in (medications.ids_of(m0) if m0 else ()) if x in now.where}
         whole = not was.ok or how != "import" and left and left == ids and all((named or {}).get(x, m["key"]) == m["key"] for x in left)   # (all of it went along)
-        why, why0 = _whose(now, m, of, came, unread, moved and not whole), _whose(was, m0, of, came, unread)
+        why, why0 = (_whose(*x, came, unread, y) and _whose(*x, asit, unread, y)   # (by either name)
+                     for x, y in (((now, m, of), moved and not whole), ((was, m0, of), False)))
         exact = held and not why and ids == {*held[0]} and (not moved or bool(held[0])) or m["key"] in own and runs and not ran
         stop = runs and not exact and bool(why or not ran)
         if stop:
@@ -135,7 +137,8 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             says.goes(at, r, name, m["name"], off, had=m["key"] in was.by, away=name0)
         elif stop or held and off:
             says.line("held" if held or r0 and r0["paused"] else "had", at, r, m["name"], True)
-        elif not exact and not moved and (went := [now.where[x]["name"] for x in records_ if x in now.where and x in was.where and was.where[x]["key"] == r["key"] != now.where[x]["key"]]):
+        elif not exact and not moved and not (how == "import" and any(x in ids for x in records_)) and (went := [
+                now.where[x]["name"] for x in records_ if x in now.where and x in was.where and was.where[x]["key"] == r["key"] != now.where[x]["key"]]):
             says.stays(at, r, m["name"], went, off)
         elif not exact and not moved and its.keys() & {*records_} and not {*ids, *m.get("within", ())} & {*records_} and medications.med_key(name) != m["key"]:
             says.goes(at, r, name, m["name"], off)   # (none is left of what it was set on: the person had made that one with this)

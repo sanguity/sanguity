@@ -150,15 +150,14 @@ def _of(table, row):
 
 def before(db, pid):
     """For keep(): how things are, as an import's transaction starts."""
-    was = rows(db, pid)
-    return was, hanging(db, pid, note=False) if any(was[t] for t in BY_MED) else None
+    return rows(db, pid), hanging(db, pid, note=False)
 
 
 def keep(db, pid, iid, marks, used=None):
     """In import iid's own transaction, once all of it is saved: what's set on a medication is paused where the import leaves it in doubt (phone_lines.told);
     then note what the import changed since marks (before()), and the choices made before it that it was read with (used: {table: ids})."""
     was, then = marks
-    stopped = phone_lines.told(db, pid, then, "import")[1] if then else []
+    stopped = phone_lines.told(db, pid, then, "import")[1]
     note, renamed = {"brought": {}, "made": {}, "used": {}, "replaced": [], "removed": [], "moved": {}}, set()
     for t, now in rows(db, pid).items():
         had, one = was[t], _one(db, t)
@@ -180,13 +179,33 @@ def keep(db, pid, iid, marks, used=None):
         note["removed"] += [[t, rowprint.opened(t, r)] for r in gone.values()]
     others, of = _others(db, pid, iid), {}
     said = {(t, i) for n in others.values() for t, x in (n["of"] or {}).items() for i in x}
-    for (t, i), m in then.sets.items() if then else ():   # (what each was set on, as no earlier import's note says)
+    for (t, i), m in then.sets.items():   # (what each was set on, as no earlier import's note says)
         if (t, i) not in said:
             of.setdefault(t, {})[i] = m
     _all_say(db, others)
-    now = readable(lambda: _where(medicines(db, pid))) if then else None
+    now = readable(lambda: _where(medicines(db, pid))) if then.where else None
+    if now:
+        _left_with(db, pid, then, now, others, of)
     named = {i: m["key"] for i, m in then.where.items() if i in now and now[i]["key"] != m["key"]} if now else {}
     _note(db, iid, {**note, "hung": _hung(was, renamed) if renamed else None, "of": of, "stopped": stopped, "named": named})
+
+
+def _left_with(db, pid, then, now, notes, of):
+    """An import has given a record another name in place, and it's another medication's by that: it isn't of what was set on it any more where that has
+    stayed with one it was set on too (then: hanging()'s before it; now: _where's; notes, of: the earlier imports' and this one's)."""
+    came, at = _came_as(db, now, more=_ids(then.sets))[1], lambda x: x in now and now[x]["key"]
+    went = {i for i, k in then.came.items() if came.get(i, k) != k}
+    rows = _hanging(_rows_kept(db, pid)) if went else {}
+    for (t, i), its in then.sets.items() if went else ():
+        key = then.rows.get((t, i), {}).get("key")
+        left = [*its[:2], *(x for x in its[2:] if x not in went or at(x) == key)]
+        if left != its and rows.get((t, i), {}).get("key") == key and any(at(x) == key for x in its[2:]):
+            for k, n in notes.items():
+                if i in (n["of"] or {}).get(t, {}):
+                    n["of"][t][i] = left
+                    _note(db, k, n)
+            if i in of.get(t, {}):
+                of[t][i] = left
 
 
 def _all_say(db, notes):
@@ -400,11 +419,31 @@ def _its(of, ids, came):
     return any(i in of[2:] or came.get(i) in names for i in ids)
 
 
-def parted(db, pid, before, after, fixes, last, moved, own=False, lost=(), doubted=()):
+def without(db, pid, iid):
+    """The medications (medications.whole's) without the records that import iid has just brought."""
+    from . import medications
+    raw, *more = medications.kept(db, pid)
+    return medications.whole(db, pid, given=({**raw, "events": [e for e in raw["events"] if e["imp"] != iid]}, *more))[0]
+
+
+def followed(db, pid, iid, before):
+    """What hangs on the medications (before: without's) that import iid has given another name in place goes along (medications.follow), but as
+    parted has it. -> what moved"""
+    from . import medications
+    after, fixes, _ = medications.whole(db, pid)
+    theirs = {i for n in _others(db, pid, None).values() for i in n["brought"].get("edits", {})}
+    new = [i for (i,) in db.execute("SELECT id FROM edits WHERE profile_id=? AND created_by IS NULL", (pid,)) if i not in theirs]   # (this file's, just saved)
+    return parted(db, pid, before, after, fixes, min(new, default=1 << 62) - 1, medications.follow(db, pid, before, after=after),
+                  first={i: medications.med_key(b["body"].get("title")) for i, b in _put_back(db, iid).items()})[0]
+
+
+def parted(db, pid, before, after, fixes, last, moved, own=False, lost=(), doubted=(), first=None):
     """An export's corrections (those with ids after last, of fixes) have renamed medications (before, after: medications.whole's), and
     medications.follow has moved what hangs on each (moved: its answer). Where one that imports had made of two is parted by that, each
     row goes by what it was set on (_place), and one that none of the medication's records are of stays by its name. So does what hangs on a hidden
-    one, till it's shown (shown). own: by the person's own rename, or its undoing. lost: the records in doubt by now (in_doubt), and doubted: those
+    one, till it's shown (shown); and what a file would take along with a newer record alone, where one it was set on is still listed under the old name.
+    first: {a record's id: the key of the name it came in under, where that's another by now}. own: by the person's
+    own rename, or its undoing. lost: the records in doubt by now (in_doubt), and doubted: those
     before, where what hangs on each goes by what it was set on whatever could be read of the medications. Whether a line may remind where it goes,
     and what's said, is phone_lines.told()'s. -> (moved as it is then, {(its table, id): a record of the medication it went to})."""
     from . import medications
@@ -426,11 +465,12 @@ def parted(db, pid, before, after, fixes, last, moved, own=False, lost=(), doubt
                 on[now[0] if now else _key(t, was.get((t, i), of[0]))].append((t, i, of))
     for m in before:
         to, ids = where.get(medications._newest(m)), medications.ids_of(m)
-        whole = len({where[i]["key"] for i in ids if i in where}) < 2 or len({came[1].get(i) for i in ids}) < 2
+        whole = len({where[i]["key"] for i in ids if i in where}) < 2 or len({(first or {}).get(i, came[1].get(i)) for i in ids}) < 2
+        listed = {i for i in ids if not own and where.get(i, {}).get("key") == m["key"] and i not in where[i].get("away", ())}
         away = to and m.get("hidden") == "records" and to["key"] != m["key"] and there.get(m["key"], m).get("hidden") == "records" and not (own and to.get("hidden"))   # (a record that comes in now can show the name it has then)
         for t, i, of in on[m["key"]]:
             if away or whole and not lost and not doubted:
-                if (t, i) in was and (away or 0 not in of and not _its(of, ids, came[1])):
+                if (t, i) in was and (away or listed & {*of[2:]} or 0 not in of and not _its(of, ids, came[1])):
                     homes.setdefault(t, {})[i] = (ways[t, i][1], was[t, i])
                 continue
             if not (goes := _place(m["key"], of, where, there, hidden, given, lambda: came, unread)):
@@ -815,7 +855,8 @@ class _Plan:
         """Whether it can change what medications there are, or what's set on them; else nothing's to be said of them."""
         from . import medications
         return self.note["hung"] is not None or any(self.gone.get(t) for t in ("edits", "med_entries", "med_reminders")) or any(t in BY_MED or t == "edits" for t, *_ in self.back) \
-            or any(readable(lambda b=b: records._dec(b).get("k")) in (None, *medications.MED_KINDS) for (b,) in self.db.execute("SELECT body FROM events WHERE import_id=?", (self.iid,)))
+            or any(readable(lambda b=b: records._dec(b).get("k")) in (None, *medications.MED_KINDS) for (b,) in self.db.execute(
+                "SELECT body FROM events WHERE import_id=? OR id IN (SELECT event_id FROM sync_changes WHERE import_id=?)", (self.iid, self.iid)))
 
     def said(self, goes=False):
         """What stays, in words, or None, with what goes of it (_bared); goes: as it will be, and what goes with it as it can't be read."""
@@ -1168,7 +1209,8 @@ def _home(db, pid, note, was, now, mid, but=(), others=None):
     """({record's id: the medication it's of, by the name it came in under where it's gone}, _homes') as an import is undone."""
     names = {**{i: {"key": k, "name": was.titles[i]} for i, k in was.came.items()}, **now.where}
     to = {k: now.by.get(m["key"], m) for k, m in {**mid, **_newest_in(was.meds, now.where)}.items()}
-    if not (any(note["brought"].get(t) for t in ("med_entries", "edits")) or note["hung"] is not None or was.where.keys() - now.where.keys()):   # (else it changed none)
+    if not (any(note["brought"].get(t) for t in ("med_entries", "edits")) or note["hung"] is not None or was.where.keys() - now.where.keys()
+            or any(now.came.get(i, k) != k for i, k in was.came.items())):   # (else it changed none)
         return names, {}
     return names, _homes(db, pid, note, was, now, to, names, _own_names(db, pid, [note, *(_others(db, pid, None) if others is None else others).values()]), but)
 
@@ -1219,6 +1261,39 @@ def _shown(db, pid):
         return db.rest[1]
 
 
+def _put_back(db, iid):
+    """{a record's id: what it was} of those that import iid changed in place and its undo puts back: none that a later import has changed since
+    (sync._unapply)."""
+    return {i: records._dec(was) for i, was in db.execute("""SELECT event_id, previous FROM sync_changes c WHERE import_id=? AND event_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM sync_changes x WHERE x.event_id=c.event_id AND x.id>c.id)""", (iid,))}
+
+
+def _with(raw, back):
+    """medications.raw's with these records as they were (back: _put_back's)."""
+    from . import medications
+    events, details = {e["id"]: e for e in raw["events"]}, {**raw["details"]}
+    for i, was in back.items():
+        if i in events or was["body"].get("k") in medications.MED_KINDS:
+            events[i] = {"id": i, **was["body"], "imp": events.get(i, {}).get("imp")}
+            details.pop(str(i), None)
+            details.update({str(i): was["detail"]} if was["detail"] is not None else {})
+    return {"events": sorted(events.values(), key=lambda e: (str(e.get("t") or ""), e["id"])), "details": details}
+
+
+def _go_back(rows, moved):
+    """rows (_hanging's) as medications.back leaves them of what moved. -> {(table, id): what each that goes is kept by then}"""
+    from . import medications
+    out = {}
+    for k, t in MOVED.items():
+        want = {i: frm for i, frm, to in medications.sound(moved).get(k, ()) if (t, i) in rows and rows[t, i]["at"] == to != frm}
+        if t in ("med_entries", "med_supply"):   # (one of each)
+            want = {r["id"]: frm for r, *_, frm in medications._plan([({"id": i}, {"at": r["at"]}) for (t_, i), r in sorted(rows.items()) if t_ == t], "at", want)}
+        out.update({(t, i): frm for i, frm in want.items()})
+    for (t, i), frm in out.items():
+        rows[t, i].update(at=frm, key=_key(t, frm))
+    return out
+
+
 def _then(db, pid, iid, plan):
     """What phone_lines.told() is to say of an import that isn't undone yet."""
     from . import medications
@@ -1243,21 +1318,28 @@ def _then(db, pid, iid, plan):
             sets.update({(t, i): of for i, of in x.items()})
         was = _State(db, had, doubted, _hanging(now_kept), sets, _mine(fixes, others))
         gone = {t: {*plan.gone.get(t, {}), *(i for t_, _, i in back if t_ == t)} for t in ("edits", "med_entries")}
+        back_ = _put_back(db, iid)   # (it's undone in this order: history.undo)
+        came, bodies = _with(given[0], back_), {i: x["body"] for i, x in back_.items()}
         rows_ = [*given[1], *({**row, "id": -n, "username": None} for n, (t, row, _) in enumerate(back, 1) if t == "edits")]
         entries = [*(x for x in given[2] if x["id"] not in gone["med_entries"]), *({"id": row["id"], **records._dec(row["body"])} for t, row, _ in back if t == "med_entries")]
-        mid = medications.whole(db, pid, gone["edits"], (given[0], rows_, entries, given[3]))[0]   # without the names it gives
-        raw = {**given[0], "events": [e for e in given[0]["events"] if e["id"] not in records_]}
+        hung = _hanging(kept)
+        for x in back_.values():
+            went = _go_back(hung, x.get("moved"))
+            entries = [{**e, "key": went.get(("med_entries", e["id"]), e["key"])} for e in entries]
+        mid = medications.whole(db, pid, gone["edits"], (came, rows_, entries, given[3]))[0]   # without the names it gives
+        raw = {**came, "events": [e for e in came["events"] if e["id"] not in records_]}
         its = {i for (i,) in db.execute("SELECT id FROM events WHERE import_id=?", (iid,))}
-        blur, lost = {k: x - its for k, x in given[3].items() if not x or x - its}, set()   # (what of the import can't be read goes as well)
+        blur = {k: left for k, x in given[3].items() if (left := x - its - (set() if k else back_.keys())) or not x}   # (what of the import can't be read goes as well)
+        lost = set()
         meds = medications.whole(db, pid, gone["edits"], (raw, rows_, entries, blur), lost)[0]
-        now = _State(db, meds, lost, _hanging(kept))
+        now = _State(db, meds, lost, hung, bodies=bodies, more=_ids(sets) - its)
         _, homes = _home(db, pid, plan.note, was, now, _newest_in(had, _where(mid)), gone["edits"], plan.others)
         for t, x in homes.items():
             for i, (_, home, _) in x.items():
                 now.rows[t, i].update(at=home, key=_key(t, home))
         if to := {i: home for i, (_, home, _) in homes.get("med_entries", {}).items()}:   # (a change of a medication ends or hides the one it's of by then)
             entries = [{**x, "key": to.get(x["id"], x["key"])} for x in entries]
-            now = _State(db, medications.whole(db, pid, gone["edits"], (raw, rows_, entries, blur))[0], lost, now.rows)
+            now = _State(db, medications.whole(db, pid, gone["edits"], (raw, rows_, entries, blur))[0], lost, now.rows, bodies=bodies, more=_ids(sets) - its)
         memory = {}
         for i, ids, left in plan.note["stopped"]:
             memory.setdefault(i, []).append((ids, left))

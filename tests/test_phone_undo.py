@@ -27,7 +27,7 @@ import test_phone_add as adding   # noqa: E402  (first: it points the app at a d
 from test_phone_add import CSV, PDF, TMP, inside, job, mode, new_profile, sealed_files, undone, zipped   # noqa: E402,F401
 
 from server import activity, atrest, crossmatch, crypto, db as dbm, doccat, edits, export, family, history, jobs, journal_photos, med_reminders, medications   # noqa: E402
-from server import med_log, phone_add, phone_backup, phone_damage, phone_lines, phone_meds, phone_undo, records, sandbox, settings, uploads, visitprep, watch_store   # noqa: E402
+from server import med_log, phone_add, phone_backup, phone_damage, phone_lines, phone_meds, phone_undo, preview, records, sandbox, settings, uploads, visitprep, watch_store   # noqa: E402
 
 atexit.register(shutil.rmtree, TMP, True)
 OLD, NEW, SOON, YESTERDAY, TODAY = ((date.today() + timedelta(days=n)).isoformat() for n in (-60, -5, 30, -1, 0))
@@ -1929,6 +1929,81 @@ class Rings(Undo):
                     self.assertEqual((then, done(then)), (note, said))
                     self.assertEqual(((said or "").count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictinol", 1), 0), said)
 
+    ACTIVE, ENDED = {"type": "med", "status": "Active"}, {"type": "med", "status": "Completed", "end": NEW}
+
+    def sent_again(self, *of, more=()):
+        """An export with records here again, as it has them by now: (record, its details)."""
+        return an_export([*(x for x, _ in of), *more], {str(x["id"]): d for x, d in of})
+
+    def kept_line(self, pid):
+        """A schedule line of Fictionamide as one that's kept: on one that has ended the app sets none."""
+        body = {"med": "fictionamide", "name": "Fictionamide 5 mg", "times": ["23:58"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [], "asneeded": False}
+        with mode.database() as db, dbm.transaction(db):
+            return db.execute("INSERT INTO med_reminders(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, records._enc(body))).lastrowid
+
+    def test_an_import_that_changed_records_here(self):
+        """A newer export has another status, strength, day or name for a record here: what its undo does with what's set on it is what's said beforehand."""
+        F, G, renamed = self.F, self.G, {**self.F, "title": "Newinol 5 mg"}
+        fresh, line, back = record(7, "Fictionamide 5 mg", NEW, "med"), "The schedule of “Fictionamide 5 mg”", ("fictionamide", 0)
+        for name, sent, more, before, since, want in (
+                ("ended", (F, self.ENDED), (), True, False, (back, True, line + " runs again: 1 tablets at 11:58 PM every day.")),
+                ("ended, set since", (F, self.ENDED), (), False, True, (("fictionamide", 1), False, self.ONCE)),
+                ("strength", ({**F, "title": "Fictionamide 10 mg"}, self.ACTIVE), (), True, False, (back, True, None)),
+                ("strength, set since", ({**F, "title": "Fictionamide 10 mg"}, self.ACTIVE), (), False, True, (back, True, None)),
+                ("day", ({**F, "t": NEW + "T10:00:00"}, self.ACTIVE), (), True, False, (back, True, None)),
+                ("renamed", (renamed, self.ACTIVE), (), True, False, (back, True, None)),
+                ("renamed, set since", (renamed, self.ACTIVE), (), False, True, (back, True, None)),
+                ("one with another", ({**F, "title": G["title"]}, self.ACTIVE), (), True, False, (back, True, "What was set for “Fictionamide 5 mg” is now under it again, and no longer under “Fictinol 5 mg”: ")),
+                ("one with another, set since", ({**F, "title": G["title"]}, self.ACTIVE), (), False, True, (("fictinol", 1), False, self.ONCE)),
+                ("another has its name", (renamed, self.ACTIVE), (fresh,), False, True, (back, True, None))):
+            with self.subTest(name):
+                pid = new_profile()
+                self.added(pid, self.sent_again((F, self.ACTIVE), (G, self.ACTIVE)))
+                i = self.line(pid, F["title"]) if before else None
+                iid = self.added(pid, self.sent_again(sent, (G, self.ACTIVE), more=more))
+                if since:
+                    i = self.line(pid, (fresh if more else sent[0])["title"]) if sent[1] is self.ACTIVE else self.kept_line(pid)
+                then, note = self.told(pid, iid)
+                said = self.undo(pid, iid)
+                self.assertEqual((then, done(then)), (note, said))
+                self.assertEqual((self.lines(pid)[i], bool(self.reminders(pid))), want[:2], said)
+                self.assertIn(want[2] or "", said or "")
+                self.assertTrue(want[2] or said is None, said)
+
+    def test_a_file_renames_only_a_newer_listing(self):
+        """By a correction or in place: what was set on one that's still listed under the old name stays with it and goes on, and nothing's said, nor at
+        its undo. What was set on the newer one alone goes along, and that's said. (The person's own: test_the_newest_listing_renamed.)"""
+        for how in ("correction", "in place"):
+            for title in ("Newinol 5 mg", "Fictinol 5 mg"):
+                for on in ("older", "both", "newer"):
+                    with self.subTest(how=how, title=title, on=on):
+                        pid = new_profile()
+                        self.added(pid, self.sent_again((self.F, self.ACTIVE), (self.G, self.ACTIVE)))
+                        i = self.line(pid, "Fictionamide 5 mg") if on == "older" else None
+                        hidden = self.hide(pid, "Fictionamide 5 mg") if on == "newer" else ()
+                        self.added(pid, self.sent_again((self.NEWER, self.ACTIVE)))
+                        i = i or self.line(pid, "Fictionamide 5 mg")
+                        for x in hidden:
+                            self.back(pid, x)
+                        n = self.reminders(pid)
+                        notes, iid = self.reviewed_notes(pid, self.named((self.NEWER, title)) if how == "correction" else self.sent_again(({**self.NEWER, "title": title}, self.ACTIVE)))
+                        said = [x for x in notes if "What was set" in x or "chedule" in x]
+                        if on == "newer":
+                            self.assertEqual((self.lines(pid)[i][0], len(said)), (medications.med_key(title), 1), notes)
+                        else:
+                            self.assertEqual((self.lines(pid)[i], self.reminders(pid), said), (("fictionamide", 0), n, []))
+                        self.undone_so(pid, iid, *([(title, "Fictionamide 5 mg")] if on == "newer" else []))
+                        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
+
+    def test_a_file_renames_a_newer_listing_and_the_older_has_ended(self):
+        """What stays there stops with it, and that's said."""
+        pid = new_profile()
+        self.added(pid, self.sent_again((self.F, self.ENDED), (self.NEWER, self.ACTIVE)))
+        i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+        notes, _ = self.reviewed_notes(pid, self.named((self.NEWER, "Newinol 5 mg")))
+        self.assertEqual((self.lines(pid)[i][0], self.reminders(pid), bool(n)), ("fictionamide", 0, True))
+        self.assertIn("The schedule of “Fictionamide 5 mg” and its reminders stop", notes)
+
     def test_the_list(self):
         """Its form, the paused ones first, at most so many and the rest counted, each whole however long the names are."""
         long = lambda n: f"{chr(65 + n)}{chr(97 + n) * 150}ol"   # noqa: E731
@@ -1965,16 +2040,22 @@ class Walk(unittest.TestCase):
     SEEDS=0-400 python3 tests/test_phone_undo.py Walk walks more of them."""   # weakened: written anew, by the rules of phone_lines; an earlier build's imports have tests of their own
     WENT_WRONG = (54, 61, 62, 64, 74, 80, 91, 121, 128, 218, 220, 225, 517, 6142)   # as this was written, and with a damaged row
     HURT = (44, 106, 121, 148, 161, 217, 292, 420, 489, 498, 657, 700, 930, 966, 1120)
+    AGAIN = (95, 129, 147, 197, 388, 1028, 1039)   # a name that one that's gone had alone, or beside a damaged correction
     NAMES = ["Fictionamide 5 mg", "Fictinol 5 mg", "Otheramide 5 mg", "Newinol 5 mg"]
     ALL = {medications.med_key(n): n for n in (*NAMES, "Mine 57")}
 
-    def store(self, pid, events, edits_=(), tell=False, details=None, **more):
-        """An export saved as jobs._save does. -> (the import, what its review says of what's set on medications)"""
+    def store(self, pid, events, edits_=(), tell=False, details=None, again=False, **more):
+        """An export saved as jobs._save does; again: with records here, as it has them by now. -> (the import, what its review says of what's set on
+        medications)"""
         data = {"events": events, "details": details or {}, "labs": [], "costs": [], "corrections": {"edits": list(edits_)}, **more}
 
         def save(db):
             export.restore(db, pid, data, lambda n: None, [])
-            return records.store(db, pid, data, "upload", fmt="sanguity")
+            if not again:
+                return records.store(db, pid, data, "upload", fmt="sanguity")
+            iid = records.store(db, pid, preview.trim(data, dups := preview.find(db, pid, "sanguity", data)), "upload", fmt="sanguity")
+            preview.change(db, pid, iid, data, dups, lambda url: None)
+            return iid
         said = []
         with mode.database() as db:
             if tell:
@@ -2013,12 +2094,14 @@ class Walk(unittest.TestCase):
             med_log.scheduled([r], day, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by")) for day in days)}
 
     def state(self, pid):
-        """({a medication's key: (its name, its records' source keys, those of them shown)}, {what's set: (that key, whether it reminds, whether it's paused)})"""
+        """({a medication's key: (its name, its records' source keys, those of them shown, whether it's taken, those joined into one)}, {what's set: (that key, whether it reminds, whether it's paused)})"""
         with mode.database() as db:
             of = {e["id"]: e["key"] for e in medications.raw(db, pid)["events"]}
             seen = json.loads(records.served(db, pid) or b"{}").get("medications") or []   # (as the phone has them)
             shown, rings = {i for m in seen for i in phone_undo._where([m])}, self.rings(db, pid, seen)
-            meds = {m["key"]: (m["name"], frozenset(of[i] for i in phone_undo._where([m])), frozenset(of[i] for i in phone_undo._where([m]) if i in shown), (m.get("hidden"), m.get("held"), m.get("stop"), m.get("ended"))) for m in phone_undo.medicines(db, pid)}
+            self.assertEqual({m["key"]: {i for i in phone_undo._where([m]) if i in shown} for m in phone_undo.medicines(db, pid) if not m.get("hidden")},
+                             {m["key"]: {*phone_undo._where([m])} for m in seen}, "the medications that lines are asked of are those the phone shows")
+            meds = {m["key"]: (m["name"], frozenset(of[i] for i in phone_undo._where([m])), frozenset(of[i] for i in phone_undo._where([m]) if i in shown), (m.get("hidden"), m.get("held"), m.get("stop"), m.get("ended")), frozenset(of.get(i) for i in m.get("within", ()))) for m in phone_undo.medicines(db, pid)}
         named, out = {medications.med_key(m[0]): k for k, m in meds.items() if k.startswith("own:")}, {}
         for t in ("med_reminders", "med_doses", "journal"):
             for i, r in rows_of(pid, t).items():
@@ -2033,13 +2116,17 @@ class Walk(unittest.TestCase):
         with mode.database() as db:
             return {("med_reminders", i) for i in self.rings(db, pid, [m for m in phone_undo.medicines(db, pid) if not m.get("hidden")])}
 
-    def walk(self, seed, hurt=False, wide=False):
-        R, H, W, pid = random.Random(seed), random.Random(f"hurt {seed}"), random.Random(f"wide {seed}"), new_profile()
+    def walk(self, seed, hurt=False, wide=False, again=False):
+        R, H, W, A, pid = random.Random(seed), random.Random(f"hurt {seed}"), random.Random(f"wide {seed}"), random.Random(f"again {seed}"), new_profile()
         quoted = lambda y: {medications.med_key(n) for n in re.findall("“([^”]*)”", y)}   # noqa: E731
         base = [record(i + 1, self.NAMES[i % 3], day, "med") for i, day in enumerate(R.sample([(date.today() - timedelta(days=n)).isoformat() for n in range(20, 60)], R.choice((2, 3, 3, 4))))]
         self.store(pid, base, details={str(x["id"]): {"type": "med", "status": "Active", "instructions": f"{x['id']} a day"} for x in base} if wide else None)
-        title = {x["key"]: x["title"] for x in base}   # the name each record came in under
+        if again:
+            self.store(pid, [record(90, "Office visit")])
+        plain = lambda name: self.ALL.get(medications.med_key(name), name)   # noqa: E731  (one medication, whatever the strength)
+        title = {x["key"]: x["title"] for x in base}   # the name each record came in under, or a file has given it in place
         mine_ = {}   # {a record the person has given a name: it}
+        gone_as = {}   # {a record that's gone, and that the person had made one with another by its name: that name}
         lines, under, stopped, dim, trace = {}, {}, {}, set(), []   # what's set: {it: the records it was set on}; {it: the names they had then}; {a line: [(the change that stopped or paused it, its medication's records then)]}
         imports, hidden, own, named, mine = [], {}, {}, {}, None   # named: {an import: {a record: the medication's key before it}}
 
@@ -2063,11 +2150,24 @@ class Walk(unittest.TestCase):
                 due = self.due(pid)
             mend()
             after, now = self.state(pid)
-            for x in [x for x in lines if bad and x[0] == "med_reminders" and x in now and now[x][1] and x not in due]:
+            for x in [x for x in lines if bad and x[0] == "med_reminders" and x in now and now[x][1] != (x in due)]:   # (or is due only while it's there: what it was joined with can't be read)
                 lines.pop(x)
             with mode.database() as db:
-                ids = {e["id"]: e["key"] for e in medications.raw(db, pid)["events"]}
+                raw = medications.raw(db, pid)["events"]
+            ids, names_ = {e["id"]: e["key"] for e in raw}, {e["key"]: plain(e["title"]) for e in raw if e["k"] in medications.MED_KINDS}
             why = (seed, trace)
+            whole_ = dict(lines)
+            for x in lines if change[0] == "import" else ():   # (one that gets another name in place isn't of what stays with those set on with it)
+                if x in now and (here := lines[x] & after.get(now[x][0], ((), frozenset()))[1]) and now[x][0] == was.get(x, now[x])[0]:
+                    lines[x] = frozenset(k for k in lines[x] if k in here or names_.get(k, title[k]) == title[k])
+            title.update({**names_, **title} if change[0] == "import" else names_)   # (the import's own word for one here counts from the next change on)
+            there = {k for m in after.values() for k in m[1]}
+            for key, m in meds.items():
+                for k in m[1] - there:   # (or it's joined into another's)
+                    if medications.med_key(mine_.get(k)) == key and (key not in after or m[1] & after[key][1]):
+                        gone_as[k] = plain(mine_[k])
+            for k in there:
+                gone_as.pop(k, None)
             if bad and bad[0] in phone_undo.BY_MED:   # (one that can't be read itself stays where it is, unsaid)
                 lines.pop(bad[:2], None)
             self.assertEqual([done(x) for x in then] if then is not None else said, said, why)
@@ -2077,15 +2177,19 @@ class Walk(unittest.TestCase):
                 at0, rang, held = was[x]
                 of, m, m0 = lines[x], after.get(at), meds.get(at0)
                 unseen = bad and (bad[0] == "edits" or bad[0] == "events" and ids.get(bad[1]) in {*of, *(m[1] if m else ()), *(m0[1] if m0 else ())})   # (nor say what becomes of it: whether it may remind counts)
-                called = {k: mine_[k] if medications.med_key(mine_.get(k)) == at and not any(k in y[1] for y in after.values()) else title[k] for k in of}   # (one that's gone, and the person had made one with this)
+                called = {k: gone_as[k] if k in gone_as and (medications.med_key(gone_as[k]) == at or gone_as[k] in {title[y] for y in of - {k}}) else title[k] for k in of}
                 names = {*called.values()}
                 records_, shown = (m[1], m[2] or m[1]) if m else (frozenset(), frozenset())
-                its = at.startswith("own:") or bool({title[k] for k in shown} & names)
-                here = {k: next((key for key, y in after.items() if k in y[1]), medications.med_key(called[k])) for k in of}
-                two = len(set(here.values())) > 1 and len(names) > 1
+                its = at.startswith("own:") or bool(m and of & m[4] or {title.get(k) for k in (shown | m[4] if m else shown)} & {*names, *(title[k] for k in of)})
+                at_ = lambda k: next((key for key, y in after.items() if k in y[1] | y[4]), medications.med_key(title[k]))   # noqa: E731
+                here = {k: next((key for key, y in after.items() if k in y[1] | y[4]), medications.med_key(called[k])) for k in of}
+                two = len(set(here.values())) > 1 and len(names) > 1 and len({title[k] for k in of}) > 1
+                sure = its and (at.startswith("own:") or not m or bool(of & m[4] or {title.get(k) for k in shown | m[4]} & names)) and len({gone_as.get(k, title[k]) for k in of}) < 2   # (of the one name it has, whichever is asked)
                 mine_said = {medications.med_key(n) for n in (*(y[0] for y in (m, m0) if y), *names, *under[x], *(title[k] for k in of))}
                 came = [y for y in said if quoted(y) & mine_said]   # what's said that names it, in whichever strength
-                if rings:
+                if change[0] == "import" and not hurt and m0 and m0[2] and at0 in after and of & after[at0][2]:
+                    self.assertEqual(at, at0, ("a file took it from a record that's still listed there", x, why))
+                if rings and not (rang and at == at0 and m0 and m[1:3] == m0[1:3]):   # (what goes on as it was is none of the change's)
                     self.assertTrue(its and (not two or at.startswith("own:")), ("it reminds under another", x, at, sorted(of), why))
                 again = False
                 if rings and not rang:
@@ -2097,7 +2201,7 @@ class Walk(unittest.TestCase):
                     self.assertTrue(any("paused until" in y if paused else "stop" in y or "isn't among" in y for y in came), ("it stopped, unsaid", x, was[x], now[x], after.get(at), why))
                 if paused and not held and rang and m and not bad:
                     lost = at != at0 and not any(k in y[1] for y in after.values() for k in of)   # (nothing's left of what it was set on, and it's under another name)
-                    self.assertTrue(not its or two or lost or any(DOUBT.split(",")[0] in y for y in came), ("paused for nothing", x, at, why))
+                    self.assertTrue(not sure or two or len({at_(k) for k in whole_[x]}) > 1 and len({title[k] for k in whole_[x]}) > 1 or lost or any(DOUBT.split(",")[0] in y for y in came), ("paused for nothing", x, at, why))
                 left = {k for k in (m0[1] if m0 else ()) if any(k in y[1] for y in after.values())}
                 whole = change[0] != "import" and left and left == records_ and all(named.get(change, {}).get(k, at) == at for k in left)
                 if at != at0 and m and not whole and not unseen and not (not m[2] and records_ and (not m0 or not m0[2])):
@@ -2106,9 +2210,10 @@ class Walk(unittest.TestCase):
                     stopped.setdefault(x, []).append((change, m0[1] if m0 else frozenset()))
                     if bad:   # (what its medication was of couldn't all be seen)
                         dim.add(x)
+            title.update(names_)
             kept = {n for n in self.ALL.values() if (k := medications.med_key(n)) in meds and meds[k] == after.get(k) and not any(k in (was[x][0], now[x][0]) and (was[x] != now[x] or any(c == change for c, _ in stopped.get(x, ()))) for x in now if x in was)
                     and not any(k == at0 and rang for x, (at0, rang, _) in was.items() if x not in now)}   # (a line of its own went)
-            for y in said if not bad else ():   # (a name that's in none of what changed; one noted beside damage before is still in doubt)
+            for y in (y for y in said if not bad and not (hurt and "paused" in y)):   # (a name that's in none of what changed; one noted or stopped beside damage before is still in doubt)
                 self.assertFalse(DOUBT.split(",")[0] not in y and set(re.findall("“([^”]*)”", y)) and set(re.findall("“([^”]*)”", y)) <= kept, ("nothing of it changed", y, why))
             self.assertTrue("paused until" not in " ".join(said) or any(paused for *_, paused in now.values()), why)
 
@@ -2155,7 +2260,11 @@ class Walk(unittest.TestCase):
         for x in ("strength", "strength", "entry", "entry", "change", "change", "twice", "lines") if wide else ():
             if W.random() < .6:
                 todo.insert(W.randrange(1, len(todo) + 1), x)
-        for n, what in enumerate([*todo, *(["resume"] if R.random() < .5 else [])]):
+        for x in ("amend", "amend", "amend", "join", "join", "apart", "apart", "loose", "taken", "taken", "resume", "visit", "show") if again else ():
+            if A.random() < .6:
+                todo.insert(A.randrange(1, len(todo) + 1), x)
+        steps, aim = [*todo, *(["resume"] if R.random() < .5 else [])], None
+        for n, what in enumerate(steps):
             if what == "import":
                 new = [record(10 + n, R.choice(self.NAMES), (date.today() - timedelta(days=R.randrange(1, 60))).isoformat(), "med")] if R.random() < .3 else []
                 title.update({x["key"]: x["title"] for x in new})
@@ -2173,6 +2282,58 @@ class Walk(unittest.TestCase):
                 named["undo", got[0]] = {k: key for k, key in before.items() if since.get(k) != key}
                 if len(imports) > 1 and R.random() < .2:
                     undo()
+            elif what in ("amend", "join"):   # (again: records here that a file has otherwise by now, or has as one)
+                with mode.database() as db:
+                    raw = medications.raw(db, pid)
+                here, changed, details = [e for e in raw["events"] if e["k"] in medications.MED_KINDS], [], {}
+                new = [record(10 + n, A.choice(self.NAMES), (date.today() - timedelta(days=A.randrange(1, 60))).isoformat(), "med")] if A.random() < .3 else []
+                if what == "join":
+                    pairs = [*here, record(90, "Office visit")]
+                    x, y = A.sample(pairs, 2) if len(pairs) > 1 else (None, None)
+                    fixes = [{**edit("merge", 0, x, other=y["key"]), "key": x["key"]}] if x else []
+                else:
+                    fixes = [edit("rename", x["id"], x, title=to) for x in A.sample(base, 1) if (to := A.choice(self.NAMES)) != x["title"]] if A.random() < .3 else []
+                    for e in A.sample(here, min(len(here), A.choice((1, 1, 2)))):
+                        x = {**{k: e[k] for k in ("t", "k", "title", "sub", "key")}, "id": 1000 + e["id"]}
+                        d = {**(raw["details"].get(str(e["id"])) or {"type": "med"}), "status": "Active"}
+                        how = A.choice(("name", "name", "strength", "ended", "active", "day"))
+                        x.update({"title": A.choice(self.NAMES)} if how == "name" else {"title": x["title"].replace("5 mg", "10 mg")} if how == "strength" else
+                                 {"t": (date.today() - timedelta(days=A.randrange(1, 60))).isoformat() + "T10:00:00"} if how == "day" else {})
+                        d.update({"status": "Completed", "end": (date.today() - timedelta(days=A.randrange(0, 9))).isoformat()} if how == "ended" else {})
+                        changed.append(x)
+                        details[str(x["id"])] = d
+                    changed.append(record(200 + n, "Check-up", TODAY))   # (so it's the newer file)
+                title.update({x["key"]: x["title"] for x in new})
+                got = []
+
+                def send():
+                    iid, then = self.store(pid, [*new, *changed], fixes, True, details, again=bool(changed))
+                    got.append(iid)
+                    return None, [done(x) for x in then]
+                was = self.state(pid)[0]
+                step(f"{what} " + str([(x["key"], x["title"], x["t"][:10], (details.get(str(x["id"])) or {}).get("status")) for x in (*new, *changed)] + [(f["key"], f["value"].get("title") or f["other"]) for f in fixes]), ("import", n), send)
+                imports.append(got[0])
+                stopped = {x: [(("undo", got[0]) if c == ("import", n) else c, had) for c, had in cs] for x, cs in stopped.items()}
+                before, since = ({k: key for key, m in y.items() for k in m[1]} for y in (was, self.state(pid)[0]))
+                named["undo", got[0]] = {k: key for k, key in before.items() if since.get(k) != key}
+            elif what in ("apart", "loose"):   # (a file's correction taken back by itself)
+                mine_too = {*own.values(), *hidden.values()}
+                if eids := [i for i, r in rows_of(pid, "edits").items() if i not in mine_too and r["action"] in (("merge",) if what == "apart" else ("rename",))]:
+                    back(what, "", A.choice(eids))
+            elif what == "visit":   # (hidden, it isn't joined with a medication's record any more, till it's shown)
+                with mode.database() as db:
+                    here = any(e["key"] == "f:90" for e in medications.raw(db, pid)["events"])
+                if here and "f:90" not in hidden:
+                    hidden["f:90"] = edited("f:90", "hide")
+            elif what == "taken":   # (the person gives a record a name that another has, had or gets, and sets a line on it)
+                called = {k: m[0] for m in self.state(pid)[0].values() for k in m[1]}
+                brought, away = [k for k in shown() if k not in {x["key"] for x in base}], [x["title"] for x in base if x["key"] in called and called[x["key"]] != x["title"]]
+                often = brought and away and A.random() < .7   # (an import's record, and what one that has another name by now came in as)
+                if (k := A.choice(brought if often else shown() or [None])) and k not in own:
+                    mine_[k] = A.choice(away if often else self.NAMES).replace("5 mg", A.choice(("5 mg", "10 mg")))
+                    own[k] = edited(k, "rename", title=mine_[k])
+                    aim = medications.med_key(mine_[k])
+                    steps.insert(n + 1, "line")
             elif what in ("strength", "entry", "twice", "lines"):   # (wide: what else a file can bring that ends a schedule, or starts it)
                 meds = self.state(pid)[0]
                 if not (at := W.choice(sorted(k for k, m in meds.items() if m[2] and not k.startswith("own:")) or [None])):
@@ -2225,8 +2386,8 @@ class Walk(unittest.TestCase):
                     was = asked("GET", f"/api/profiles/{pid}/phone/medications/{phone_meds.ref(mine)}")["own"]
                     step(f"stop {stop}", ("own stop", mine), lambda: (None, [x["said"] for x in asked("PUT", f"/api/profiles/{pid}/medications/own/{at}", {**was["fields"], "stop": stop, "was": was["was"]}).get("notes", ())]))
             elif what == "line" and (meds := {k: m for k, m in self.state(pid)[0].items() if m[2] or k == mine}):
-                key = R.choice(sorted(meds))
-                name = meds[key][0]
+                key = R.choice(sorted(meds)) if aim not in meds else aim
+                aim, name = None, meds[key][0]
                 body = {"med": key, "name": name, "times": ["08:00"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [], "asneeded": False}
                 with mode.database() as db, dbm.transaction(db):
                     ids = [db.execute(f"INSERT INTO {t}(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)", (pid, records._enc(b))).lastrowid for t, b in (
@@ -2275,6 +2436,14 @@ class Walk(unittest.TestCase):
             with self.subTest(seed=seed):
                 self.walk(seed, wide=True)
                 self.walk(seed, wide=True, hurt=True)
+
+    def test_nor_by_records_that_a_file_changes_or_joins(self):
+        """Records here that a newer file has under another name, day or strength, or as ended, or joined with another's or a visit's; a file's correction
+        taken back by itself; a name of another's that the person gives. Without damage and beside a damaged row."""
+        for seed in self.seeds(*self.AGAIN):
+            with self.subTest(seed=seed):
+                self.walk(seed, again=True)
+                self.walk(seed, again=True, hurt=True)
 
     def test_nor_beside_a_damaged_row(self):
         for seed in self.seeds(*self.HURT):
