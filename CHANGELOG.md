@@ -478,6 +478,7 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - PDF of this day's results lists its spans in the order of the other pages' periods: Everything, 5 years, 2 years, 1 year, 6 months.
 
 ### Fixed
+- Loading an export with many logged doses is faster.
 - Many copies of one result no longer slow an import's review and the page (#96).
 - Off-site copies: **Bring back** and `recover-offsite` now work where the backups or key folder can't hold hard links
   (exFAT, some network shares) (#156).
