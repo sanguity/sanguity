@@ -293,7 +293,7 @@ class Set(Case):
     # one dose logged: one new time, one where Today has another open at that time, several, and several with more than one open at one of them
     ONE_NEW = "You logged the 8:00 AM dose today, and Today now also has one at 9:00 PM. If that's the same dose at its new time, mark it Skipped on Today, so that it isn't counted twice. " \
         "If it's another dose, there's nothing to change. This is about the log, not about what to take."
-    ONE_BESIDE = ONE_NEW.replace("mark it Skipped", "mark only one of them Skipped")
+    ONE_BESIDE = ONE_NEW.replace("mark it Skipped", "mark only one of the 9:00 PM doses Skipped")
     SOME_NEW = "You logged the 8:00 AM dose today, and Today now also has some at 1:00 PM and 9:00 PM. If one of them is the same dose at its new time, mark only that one Skipped on Today, " \
         "so that it isn't counted twice. The others stay as they are in the log. This is about the log, not about what to take."
     SOME_BESIDE = SOME_NEW.replace("only that one", "only one dose at that time")

@@ -231,7 +231,7 @@ def _asks_again(before, after):
     said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {phone_meds._and([phone_meds._hm_said(t) + there for t, there in dict.fromkeys(extra)])}"] if extra else []
     one, n, here = more.total() == 1, len(had), sum(still[t] for t in more)   # (here: all open at those times, the ones there before too)
     if one and (n == 1 or here == 1):
-        do = f"If that's {'the same dose' if n == 1 else 'one of those same doses'} at its new time, mark {'it' if here == 1 else 'only one of them'} Skipped on Today, so that it isn't counted twice. " \
+        do = f"If that's {'the same dose' if n == 1 else 'one of those same doses'} at its new time, mark {'it' if here == 1 else f'only one of the {at} doses'} Skipped on Today, so that it isn't counted twice. " \
             "If it's another dose, there's nothing to change."
     elif n == 1:
         do = f"If one of them is the same dose at its new time, mark {'only that one' if here == len(more) else 'only one dose at that time'} Skipped on Today, so that it isn't counted twice. {OTHERS}"
