@@ -2505,8 +2505,8 @@ plain on purpose (`AtRest`).
   without still opens without.
 - **Who made a file:** a file without a password doesn't show it. Anyone can make one that's whole and opens, with records
   of their choosing, and a restore takes those as they are: it checks that they're laid out as the engine's own, not that
-  they're true. Its tables and indexes have to be what the schema steps up to its version make (`backup.layout`: the words of
-  each, without comments and spaces), so a released step's statements can't change: `tests/test_phone_restore.py` `Layout` holds
+  they're true. Its tables, indexes and triggers have to be what the schema steps up to its version make, each of them and no other
+  (`backup.layout`: the words of each, without comments and spaces), so a released step's statements can't change: `tests/test_phone_restore.py` `Layout` holds
   them. An update that it says is under way holds nothing on a phone, which has none (`updater.at_start`). A password shows only that whoever made the file knew it. So whoever can write where a file without one is
   kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
   a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they

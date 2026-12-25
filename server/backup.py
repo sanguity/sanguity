@@ -953,7 +953,8 @@ def foreign_objects(con, version):
     """Names of what the database has that a fresh one at that schema version lacks or has with other words: tables,
     indexes, triggers and views Sanguity doesn't make, triggers and views of its names whose text differs, and columns that
     fill themselves (a default, a computed column) in another way. Such an object would run or answer inside the restored
-    data. SQLite's statistics tables (sqlite_stat1 and 4, left by ANALYZE) don't count."""
+    data. SQLite's statistics tables (sqlite_stat1 and 4, left by ANALYZE) don't count. In phone mode what it lacks of a fresh
+    one's is named too: a table, an index or a trigger."""
     fresh = sqlite3.connect(":memory:")
     try:
         for sql in dbm.SCHEMA[:version]:
@@ -962,8 +963,10 @@ def foreign_objects(con, version):
         filled = _filled(fresh)
     finally:
         fresh.close()
-    out = {f"{t} {n}" for t, n, q in con.execute("SELECT type, name, sql FROM sqlite_master")
-           if (t, n, _body(t, q)) not in known and (t, n) not in (("table", "sqlite_stat1"), ("table", "sqlite_stat4"))}
+    have = {(t, n, _body(t, q)) for t, n, q in con.execute("SELECT type, name, sql FROM sqlite_master")}
+    out = {f"{t} {n}" for t, n, b in have - known if (t, n) not in (("table", "sqlite_stat1"), ("table", "sqlite_stat4"))}
+    if config.PHONE:
+        out |= {f"{t} {n}" for t, n, _ in known - have}
     return sorted(out | {f"column {t}.{c}" for t, c, *_ in _filled(con) - filled if f"table {t}" not in out})
 
 
@@ -973,8 +976,10 @@ def _filled(con):
                                              pragma_table_xinfo(m.name) x WHERE m.type='table' AND (x.dflt_value IS NOT NULL OR x.hidden)""")}
 
 
-# (phone mode) of a CREATE statement: a comment or space, or (kept) a text or name in quotes, a word or a sign
-_WORDS = re.compile(r"""--[^\n]*|/\*.*?(?:\*/|\Z)|\s+|('(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\w+|.)""", re.S)
+# (phone mode) of a CREATE statement: a comment or space, or (kept) a text or name in quotes, a word or a sign, as SQLite tells them
+# apart: a character that isn't ASCII is one of a word
+_WORDS = re.compile(r"""--[^\n]*|/\*.*?(?:\*/|\Z)|[ \t\n\f\r]+|('(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[\w$\x80-\U0010ffff]+|.)""", re.S | re.A)
+LAYOUT_MOST = 1 << 16   # characters of a CREATE statement at most: the longest of the engine's own has some 2,000
 
 
 def layout(sql):
@@ -985,16 +990,16 @@ def layout(sql):
     for w in filter(None, _WORDS.findall(sql or "")):
         if out and out[-1] in ("table", "index", "references", "on") and re.fullmatch(r'"\w+"', w):
             w = w[1:-1]
-        out.append(w.lower() if w.isascii() and w[0] != "'" else w)
+        out.append(w.lower() if w.isascii() and w[0] not in "'\"`[" else w)
     return " ".join(out)
 
 
 def _body(kind, sql):
     """What a trigger or view does, spacing and quotes aside, so one of Sanguity's names with other words isn't Sanguity's;
-    None for a table or index (an upgrade may write its words another way), but in phone mode theirs too (layout), as one that drops or
-    replaces rows, or isn't tied to its profile, would go on harming what's added after the restore."""
-    if config.PHONE and kind in ("table", "index"):
-        return layout(sql)
+    None for a table or index (an upgrade may write its words another way). In phone mode what each of them makes (layout), as one
+    that drops or replaces rows, or isn't tied to its profile, would go on harming what's added after the restore."""
+    if config.PHONE:
+        return layout(sql) if len(sql or "") <= LAYOUT_MOST else ""
     return re.sub(r"""[\s"'`\[\]]+""", "", sql or "").lower() if kind in ("trigger", "view") else None
 
 

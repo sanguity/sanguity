@@ -904,7 +904,7 @@ out["heard"] = heard.getvalue()
         asks = "out['made'] = inside('POST', '/api/profiles', {'name': 'Ann'}).status_code in (200, 201)\nout['note'] = dbm.meta_get(db, 'update.freeze')"
         said = run(home, restoring(home, file, then="phone_backup.before_start(keys)\n" + opening([A], asks)))
         self.assertEqual((said["stopped"], said["made"], said["note"]), (None, True, None), said)
-        said = run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A], asks))
+        said = run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A], asks.replace("Ann", "Bea")))
         self.assertEqual((said["stopped"], said["made"]), (None, True), said)
 
     def test_a_table_laid_out_another_way(self):
@@ -913,13 +913,22 @@ out["heard"] = heard.getvalue()
             return ("PRAGMA writable_schema=ON", f"UPDATE sqlite_master SET sql=replace(sql, '{old}', '{new}') WHERE name='{name}'")
         with contextlib.closing(sqlite3.connect(os.path.join(data(OLD), "sanguity.db"))) as db:
             (doses,), = db.execute("SELECT sql FROM sqlite_master WHERE name='med_doses'")
+            (made,), = db.execute("SELECT sql FROM sqlite_master WHERE name='profiles_uid_made'")
         tied = "NOT NULL REFERENCES profiles(id) ON DELETE CASCADE"
         self.assertIn(f"profile_id INTEGER {tied}", doses)
+        when = "id = NEW.id"
+        self.assertIn(f"WHERE {when};", made)
         loose = written(tied, "NOT NULL", "med_doses")
         self.damaged("layout", [
             in_database(*loose), of_version(71, *loose),
             in_database(*written("ext TEXT NOT NULL", "ext TEXT NOT NULL ON CONFLICT IGNORE")),   # a row without one is dropped, not refused
             in_database(*written(f"INTEGER {tied}", 'INTEGER "NOT" "NULL" REFERENCES profiles(id) ON DELETE CASCADE', "med_doses")),   # (a kind's name, not a rule)
+            # what's a letter to SQLite, not a space; a rule of a trigger in quotes; a table, an index or a trigger that's missing
+            in_database(*written(f"INTEGER {tied}", f"INTEGER {tied.replace(' ', chr(0xa0), 1)}", "med_doses")),
+            in_database("DROP TRIGGER profiles_uid_made", made.replace(when, f"'{when}'")),
+            in_database("DROP TRIGGER profiles_uid_made"), in_database("DROP INDEX settings_key"), in_database("DROP TABLE visit_prep_items"),
+            of_version(71, "DROP INDEX settings_key"),
+            in_database(*written("ext TEXT NOT NULL", "ext TEXT NOT NULL /*" + "x" * 200_000 + "*/")),   # longer than any of the engine's
             in_database("DROP INDEX documents_sha", "CREATE UNIQUE INDEX documents_sha ON documents(profile_id, sha)"),
             in_database("DROP INDEX documents_sha", "CREATE INDEX documents_sha ON documents(profile_id, sha) WHERE profile_id > 1")])
 
@@ -1129,9 +1138,9 @@ out["heard"] = heard.getvalue()
 
 
 class Layout(unittest.TestCase):
-    """What every schema step makes stays as it was released: a restore on a phone holds a backup's tables and indexes against it
+    """What every schema step makes stays as it was released: a restore on a phone holds a backup's tables, indexes and triggers against it
     (backup.foreign_objects), so a phone would refuse each backup made before a change to an old step."""
-    WHY = ("Schema step {0} {1}. A restore on a phone takes a backup only where its tables and indexes are laid out as the steps up to its version make them, so "
+    WHY = ("Schema step {0} {1}. A restore on a phone takes a backup only where its tables, indexes and triggers are laid out as the steps up to its version make them, so "
            "once a step is released its CREATE and ALTER statements can't change, or every backup made with it is refused: make the change in a new step (a "
            "comment or its spacing may be edited). If no release has this step yet, put {2!r} at its place in tests/fixtures/schema-layout.json.")
 
@@ -1141,26 +1150,30 @@ class Layout(unittest.TestCase):
         with contextlib.closing(sqlite3.connect(":memory:")) as db:
             for n, step in enumerate(dbm.SCHEMA, 1):
                 db.executescript(step)
-                made = sorted((t, name, backup.layout(sql)) for t, name, sql in db.execute("SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'index')"))
+                made = sorted((t, name, backup.layout(sql)) for t, name, sql in db.execute("SELECT type, name, sql FROM sqlite_master"))
                 now = backup.hashlib.sha256(json.dumps(made).encode()).hexdigest()[:12]
                 self.assertEqual(held[n - 1:n], [now], self.WHY.format(n, "is another than it was" if n <= len(held) else "is new", now))
         self.assertEqual(len(held), len(dbm.SCHEMA), "a schema step is gone, and with it every backup from then on")
 
     def test_a_database_of_any_age_is_the_engines_own(self):
         """Made by an older version, and brought up to date as a start does it: as laid out as a new one, at each."""
-        for old in (1, 2, *range(10, len(dbm.SCHEMA), 10), len(dbm.SCHEMA) - 1, len(dbm.SCHEMA)):
+        for old in range(1, len(dbm.SCHEMA) + 1):
             with self.subTest(old), contextlib.closing(sqlite3.connect(":memory:", isolation_level=None)) as db:
                 with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:old]):   # weakened: the older version's steps, to make its database
                     dbm.upgrade(db)
                 self.assertEqual(backup.foreign_objects(db, old), [])
                 dbm.upgrade(db)
+                db.execute("INSERT INTO meta(k, v) VALUES('x', 'y')")
+                for q in ("ANALYZE", "REINDEX", "PRAGMA optimize", "VACUUM"):   # what SQLite itself does to one
+                    db.execute(q)
                 self.assertEqual(backup.foreign_objects(db, len(dbm.SCHEMA)), [])
 
     def test_what_counts_of_a_statement(self):
         same = """CREATE TABLE "a"(b TEXT, -- it's (one\n c TEXT DEFAULT 'x -- y' /* or ' two */)"""
         self.assertEqual(backup.layout(same), backup.layout("create  table a ( b text,c TEXT default 'x -- y')"))
         for other in ("CREATE TABLE a(b TEXT, c TEXT DEFAULT 'x')", "CREATE TABLE a(b TEXT, c TEXT DEFAULT 'X -- y')", """CREATE TABLE a(b TEXT, c TEXT "DEFAULT" 'x -- y')""",
-                      "CREATE TABLE a(b TEXT, c TEXT DEFAULT 'x --  y')", "CREATE TABLE a(bTEXT, c TEXT DEFAULT 'x -- y')", """CREATE TABLE a("b TEXT", c TEXT DEFAULT 'x -- y')"""):
+                      "CREATE TABLE a(b TEXT, c TEXT DEFAULT 'x --  y')", "CREATE TABLE a(bTEXT, c TEXT DEFAULT 'x -- y')", "CREATE TABLE a(b\u00a0TEXT, c TEXT DEFAULT 'x -- y')",
+                      "CREATE TABLE a(b\x0bTEXT, c TEXT DEFAULT 'x -- y')", """CREATE TABLE a("b TEXT", c TEXT DEFAULT 'x -- y')"""):
             self.assertNotEqual(backup.layout(same), backup.layout(other), other)
 
 
