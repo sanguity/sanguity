@@ -1,5 +1,5 @@
 /* Sanguity · What does this word mean? (#1520): Help's section #words, a plain-language glossary built from the same
-   explanations index the ? popovers use (GET explanations, server/explanations.py, loaded by explain.js). A search box
+   explanations index the ? popovers use (GET explanations, server/explanations.py, loaded by explain-data.js). A search box
    first: a word typed shows what it means, the entry named by it first and in full, the others closed under it. Below it the same
    entries by kind (result words, groups of tests, labs, units, U.S. insurance words, kinds of record), each kind closed
    and each entry closed in it, so nothing is listed until it's asked for.
@@ -99,7 +99,7 @@ function wordsFilter(sections, q) {
   for (const sec of sections) {
     const items = sec.items.filter(it => {
       const hay = [it.title, ...(it.aliases || []), it.text, it.measures, it.why].filter(Boolean).join(" ").toLowerCase();
-      // a unit by the way it's written too: "10³/µL" is the index's "k/ul" (explain.js explainUnitKey)
+      // a unit by the way it's written too: "10³/µL" is the index's "k/ul" (explain-data.js explainUnitKey)
       const unit = w => { const k = sec.id === "units" && w.includes("/") ? explainUnitKey(w) : ""; return k && it.aliases.some(a => a.includes(k)); };
       return words.every(w => hay.includes(w) || unit(w));
     });
