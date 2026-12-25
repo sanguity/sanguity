@@ -491,6 +491,24 @@ class Set(Case):
             self.assertEqual((got["done_said"], got["lines"][0]["state_said"]), (paused, paused))
             self.assertEqual(ask("PATCH", pid, {"paused": False}, rid).json()["done_said"], resumed)
 
+    def test_resumed_where_today_has_none_of_it(self):
+        """On Today only where that has it today, and reminding only where a reminder is still to come. (Dec 11 is a Friday, and it's noon.)"""
+        on, off, need = "Resumed, and it reminds you.", "Resumed. Remind me is off.", "Resumed: it's on Today again."
+        for how, said, at_ in (({"start": "2026-12-20"}, on, []), ({"days": ["mo"]}, on, []), ({"days": ["mo"], "on": False}, off, []), ({"since": "2027-01-03"}, on, []),
+                               ({"until": "2026-12-11"}, "Resumed: its doses are on Today again.", ["08:00"]), ({"days": ["mo"], "until": "2026-12-12"}, "Resumed.", []),
+                               ({"times": ("20:00",), "until": "2026-12-11"}, "Resumed: its doses are on Today again, and it reminds you.", ["20:00"]),
+                               ({"until": "2026-12-12"}, "Resumed: its doses are on Today again, and it reminds you.", ["08:00"]),
+                               ({"times": (), "start": "2026-12-20"}, "Resumed.", []), ({"times": (), "since": "2027-01-03"}, "Resumed.", []), ({"times": ()}, need, [])):
+            with self.subTest(**how):
+                self.alone()
+                pid = made.simple(**{"times": ("08:00",), **how})
+                rid = of(pid)["lines"][0]["id"]
+                ask("PATCH", pid, {"paused": True}, rid)
+                got = ask("PATCH", pid, {"paused": False}, rid).json()
+                self.assertEqual((got["done_said"], [t["at"] for t in got["today"]]), (said, at_))
+                self.assertEqual("reminds you" in said, bool(due("2027-02-01")))
+                self.assertEqual(said == need, any(x["do_said"] for x in got["any_time"] if how.get("times") == ()))
+
     def test_only_the_dose_with_no_row_and_the_new_times(self):
         eight = "the 8:00 AM dose"
         for times, logged, to, *said in (

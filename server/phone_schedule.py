@@ -32,7 +32,7 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from . import activity, calendar, db as dbm, med_log, med_reminders as mr, phone_lines, phone_meds, phone_type, phone_zones, stale
+from . import activity, calendar, db as dbm, household, med_reminders as mr, phone_lines, phone_meds, phone_reminders, phone_type, phone_zones, stale
 from .importers.common import number_text
 from .plainwords import no_day, no_end, no_start
 
@@ -199,6 +199,11 @@ def _times(times):
     return phone_meds._and([phone_meds._hm_said(t) for t in sorted(set(times))])
 
 
+def _gives(b, m, r):
+    """The doses line r of medication m gives today."""
+    return phone_zones.gives(m, [r], b.today)
+
+
 def _on_today(sch):
     """(the times today's rows have, those of the ones still open, the doses taken today that have a row there, those taken
     today that have none on any day, those whose row is on a line that ends today), each a Counter, a dose as (id, when, the
@@ -209,8 +214,7 @@ def _on_today(sch):
     sched, got, other = phone_meds._matched(b, m, b.iso)
     rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
     taken = lambda ds: Counter((d["id"], d["t"], None if "moment" in d else d.get("slot"), d.get("there", "")) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
-    gives = lambda r: med_log.scheduled([r], b.today, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))   # noqa: E731
-    over = Counter(at for r in phone_meds._todays(b, m) if r["until"] == b.iso for at, _ in gives(r))
+    over = Counter(at for r in phone_meds._todays(b, m) if r["until"] == b.iso for at, _ in _gives(b, m, r))
     last = [d for at, n in over.items() for d in [d for x, d in rows if x == at and d][:n]]
     return Counter(at for at, _ in rows), Counter(at for at, d in rows if d is None), taken(d for _, d in rows), taken(other), taken(last)
 
@@ -414,11 +418,14 @@ def change(db, pid, s, ip, name, rid, sent):
     return out
 
 
-def _resumed(r, later):
-    """What's said of line r once it's resumed. later: what's said where it counts from another day than today: its doses aren't on Today then."""
+def _resumed(sch, r):
+    """What's said of line r of the schedule once it's resumed: that it's on Today only where that lists its doses today, or it can be logged there as needed, and that
+    it reminds only where a reminder is still to come."""
+    b, m = sch.b, sch.m
     if r["asneeded"]:
-        return "Resumed: it's on Today again."
-    return ("Resumed" if later else "Resumed: its doses are on Today again") + (", and it reminds you." if r["on"] else ". Remind me is off.")
+        return "Resumed: it's on Today again." if household.started(m, b.iso) and household._as_needed(m, [r], b.iso) else "Resumed."
+    here = any(x["id"] == r["id"] for x in phone_meds._todays(b, m)) and _gives(b, m, r)
+    return ("Resumed: its doses are on Today again" if here else "Resumed") + (". Remind me is off." if not r["on"] else ", and it reminds you." if phone_reminders.to_come(b, r, m) else ".")
 
 
 def switch(db, pid, s, ip, name, rid, on, paused):
@@ -451,7 +458,7 @@ def switch(db, pid, s, ip, name, rid, on, paused):
             return f"{done}. {NOT_CURRENT}"
         if r is None or now._line(r)["state"] == "ended":
             return f"{done}. {OVER}"
-        return (f"{done}." if paused is None else phone_meds._paused(r) if paused else _resumed(r, elsewhere)) + elsewhere + _asks_again(sch, now)
+        return (f"{done}." if paused is None else phone_meds._paused(r) if paused else _resumed(now, r)) + elsewhere + _asks_again(sch, now)
     return _done(db, pid, s, name, said, sch)
 
 

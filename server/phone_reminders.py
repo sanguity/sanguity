@@ -121,6 +121,19 @@ class _Line:
                    for n in range(s.toordinal(), min(s.toordinal() + 7, date.max.toordinal())))
 
 
+def to_come(b, r, m):
+    """Whether schedule line r of medication m in the book b (phone_meds._Book) has a reminder still to come."""
+    try:
+        _check(r)
+    except ValueError:
+        return False
+    if not notify.reminds(r):
+        return False
+    x = _Line(None, b, r, m, next(y for y in b.data["medications"] if y.get("key") == m["key"]))
+    day = b.today
+    return any(at > b.instant for n in (0, 1) for at in x.due(day + timedelta(days=n))) or x.goes_on(day + timedelta(days=2))
+
+
 def lines_unread(db, pid):
     """The ids of the profile's schedule lines that can't be read, or that no reminders can be worked out of (phone_try.py)."""
     out = set()
