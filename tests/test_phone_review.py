@@ -2001,6 +2001,23 @@ class LeftOut(unittest.TestCase):
                 add(pid, jid)
         self.assertEqual(r["said"], phone_review.ALL_BUT_LEFT)
 
+    def test_nothing_but_what_cant_be_read(self):
+        """An export that ends at once, as it has nothing to add, still says what of it was lost; and nothing where nothing was."""
+        health = {"export.xml": '<?xml version="1.0"?><!DOCTYPE HealthData><HealthData locale="en_US"></HealthData>'}
+        broken = {**health, "clinical-records/AllergyIntolerance-1.json": '{"resourceType": "Allergy'}
+        lost = "The Health Records in this export can't be read, so they can't be added."
+        for files, want in ((health, []), (broken, [lost]), ({**broken, "other/bank.csv": HEAD}, [lost])):   # (the last's other file is named in what's said)
+            r = review(pid := new_profile(), jid := added(pid, files))
+            self.assertEqual((r["state"], r["said"].startswith(phone_review.EMPTY), [(n["said"], n["open"], n["read"]) for n in r["notes"]]), ("nothing", True, [(x, True, True) for x in want]))
+            self.assertEqual("bank.csv" in r["said"], "other/bank.csv" in files, r["said"])
+            self.assertEqual(review(pid, jid), r)
+        steps = '><Record type="HKQuantityTypeIdentifierStepCount" unit="count" value="900" sourceName="Test Phone" startDate="2026-05-01 08:00:00 -0500" endDate="2026-05-01 08:10:00 -0500"/></HealthData>'
+        jid = added(pid, {**broken, "export.xml": health["export.xml"].replace("></HealthData>", steps)})
+        self.assertIn(lost, [n["said"] for n in review(pid, jid)["notes"]])
+        with database() as db:
+            self.assertTrue(jobs._cancel(db, pid, jid, None))
+        self.assertEqual(review(pid, jid)["notes"], [], "one turned down says nothing more")
+
     def test_a_job_is_named_as_its_review(self):
         """GET jobs: the kind of the files by the review's title, while it waits and once it's saved."""
         for name in ("spreadsheet", "mychart"):

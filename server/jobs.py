@@ -481,6 +481,9 @@ def _import(db, j, options=None):
                 with dbm.transaction(db):   # the job cancelled and its files set aside, at once
                     dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
                     if _cancelled(db, pid, jid, who, None, "running", _with_unread(NOTHING, extra)):
+                        if config.PHONE:   # (its review says what was lost: phone_review.lost)
+                            from . import phone_review
+                            db.execute("UPDATE jobs SET warnings=? WHERE id=?", (crypto.enc(json.dumps(phone_review.lost(warnings))), jid))
                         if own and own[1] and (told := _restore_own(db, pid, upload_id, own[0], own[2])):
                             _keep_own(db, jid, told)
                         _set_aside(db, pid, jid, upload_id, made, copied)

@@ -1276,8 +1276,10 @@ def _worded(db, pid, r, summary, job):
     if r["state"] == "failed":
         return {**out, "state": "failed", "said": line(message or "These files couldn't be read. Nothing was saved.", 1000)}, [], False
     if r["state"] == "discarded":
+        told = job["message"] or ""   # (one that held nothing to add says what was lost, but for what its message names; one turned down says nothing more)
+        left = [w for w in lost(job["warnings"], names) if w not in told] if told.startswith(jobs.NOTHING) else []
         return {**out, "state": "nothing", "said": line(message or "This wasn't added. Nothing was saved.", 1000),
-                "notes": _capped(_said_after(job))}, [], False
+                "notes": _capped(_said_after(job), _said_by_import({"warnings": left}, names))}, [], False
     if r["state"] in ("queued", "running") and r["stage"] != "saving":
         return out, [], False
     s, state = split(job, phone_), {"preview": "review", "done": "saved"}.get(r["state"], "saving")
@@ -1550,6 +1552,11 @@ def _said_of(note, names=()):
     if got[:2] != ("lost", None) and (held := sorted((n for n in names if n in text and not re.fullmatch(r"\w+", n)), key=len, reverse=True)):   # (an export can hold thousands)
         return of(re.sub("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in held), "\0", text))
     return got
+
+
+def lost(notes, names=()):
+    """Those of an import's notes that say what of the files can't be added."""
+    return [w for w in notes if isinstance(w, str) and w and _said_of(w, names)[0] == "lost"]
 
 
 def _left(notes, job, back, told=0):
