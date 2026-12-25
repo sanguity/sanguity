@@ -15260,9 +15260,15 @@ def explain_check(check, browser, base, cookies):
         open11 = wj("(d => [d.querySelector('p').textContent, d.querySelectorAll('details.words-one').length, d.querySelectorAll('details.words-one[open]').length])(document.querySelector('#wordsKinds > details[open]'))")
         # words typed: the entry of that name first; a unit; one nothing has; Show all; Clear
         typed11 = {}
-        for q11 in ("hemoglobin", "deductible", "mg/dL", "cbc", "zzznomatch1520", "blood"):
+        for q11 in ("hemoglobin", "deductible", "mg/dL", "cbc", "zzznomatch1520", "x" * 60, "blood"):
             wp.fill("#wordsQ", q11)
             wp.wait_for_function("q => document.getElementById('wordsCount').textContent.includes(q)", arg=q11, timeout=5000)
+            if q11.startswith("xx"):   # one long word, said back in the count: the page no wider for it, at 320 px and 200% text
+                wp.set_viewport_size({"width": 320, "height": 700})
+                wj("document.documentElement.style.fontSize = '200%'")
+                long11 = wj("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                wj("document.documentElement.style.fontSize = ''")
+                wp.set_viewport_size({"width": 1400, "height": 900})
             typed11[q11] = [wj("document.getElementById('wordsCount').textContent"), wj(MATCHES), wj("[document.querySelectorAll('#wordsFound > article').length, document.querySelectorAll('#wordsFound > details[open]').length]")]
         n_blood = wj("wordsHits(wordsSections(), 'blood').length")
         wp.click("#wordsAll")
@@ -15292,7 +15298,7 @@ def explain_check(check, browser, base, cookies):
               and len(all11[0]) == n_blood and all11[1] == all11[0][8] and not all11[2]
               and all(typed11[q][2] == [1, 0] for q in ("hemoglobin", "deductible", "mg/dL", "cbc", "blood")) and clear11 == [[], ""], [{k: [v[0], v[1][:9]] for k, v in typed11.items()}, n_blood, len(all11[0]), all11[1:], clear11])
         check("…it asks for nothing of the records, skips no heading level, fits at 390 and 320 px, and axe finds nothing serious, light or dark",
-              not records11 and not skips11 and not axe11, [records11, asked11, outline11, skips11, axe11[:6]])
+              not records11 and not skips11 and not axe11 and long11 <= 0, [long11, records11, asked11, outline11, skips11, axe11[:6]])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -15358,7 +15364,7 @@ def explain_check(check, browser, base, cookies):
         failed_load = [c for c in cons2 if "/api/explanations" in c[1]]
         pg.goto(base + "/help.html?profile=1#words")   # Help's glossary has nothing to show, and says so
         pg.wait_for_selector("#wordsKinds .words-empty", timeout=10000)
-        seen["words-fallback"] = j2("[document.querySelector('#wordsKinds').innerText, document.getElementById('wordsTools').checkVisibility()]")
+        seen["words-fallback"] = j2("[document.querySelector('#wordsKinds').innerText, document.getElementById('wordsTools').checkVisibility() || document.getElementById('wordsAsk').checkVisibility()]")
         check("…with GET explanations failing, Labs, Latest, the heatmap, the Overview, Costs, Timeline and the drawer draw today's links and no ? or panel/terms ⓘ button (keeping the denied-claim note fallback), with no script error and no message shown; Help's glossary says its words aren't available",
               all(v[0] == 0 and v[1] >= 5 and v[2] == 0 and v[3] == 0 for v in (seen["Labs"], seen["heatmap"]))
               and seen["Latest"][3] == 0 and seen["Overview"][0] == 0 and seen["Overview"][1] >= 1 and seen["Overview"][3] == 0
@@ -38350,7 +38356,7 @@ def main():
             # the tab's h1, all in one style, a card title's look (the h3 card titles' font, size and weight elsewhere)
             scheme = []
             for t, view in (("overview", None), ("health", None), ("medications", None), ("timeline", "timeline"), ("timeline", "journal"),
-                            ("words", None), ("labs", "chart"), ("labs", "heatmap"), ("costs", "claims"), ("costs", "paid")):
+                            ("labs", "chart"), ("labs", "heatmap"), ("costs", "claims"), ("costs", "paid")):
                 js("([t, v]) => switchTab(t, v)", [t, view])
                 settle(300)
                 scheme.append([t, view, js("""(() => { const v = document.getElementById('view-' + state.tab), seen = x => x.checkVisibility();
@@ -38358,7 +38364,7 @@ def main():
                     const hs = [...v.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(seen);
                     const cards = [...v.querySelectorAll('.card')].filter(c => seen(c) && !c.parentElement.closest('.card'));
                     return {h2: [...new Set(hs.filter(h => h.tagName === 'H2').map(st))], cards: cards.map(c => {
-                      const h = c.querySelector(':scope > :is(h2, h3), :scope > :is(.set-hd, .list-hd, .words-sec-hd, summary) > :is(h2, h3), :scope:is(#view-costs *, #view-overview *) > :is(.ov-card-h, .ov-h) :is(h2, h3)');   // Costs' card heads (#1301), the Overview's (#1316), Words' (#1520)
+                      const h = c.querySelector(':scope > :is(h2, h3), :scope > :is(.set-hd, .list-hd, summary) > :is(h2, h3), :scope:is(#view-costs *, #view-overview *) > :is(.ov-card-h, .ov-h) :is(h2, h3)');   // Costs' card heads (#1301), the Overview's (#1316)
                       if (!h) return null;
                       const over = hs.filter(x => !x.closest('.card') && x.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
                       return [h.textContent.trim().slice(0, 32), over ? +over.tagName[1] : 1, +h.tagName[1], st(h)]; }).filter(Boolean)}; })()""")])
@@ -43019,7 +43025,7 @@ def main():
                 .then(() => { localStorage.removeItem('ht-theme'); localStorage.removeItem('ht-theme-default'); })""")
             pick_profile(page, label="Second person (owner)")
             page.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.name === 'Second person'", timeout=10000)
-            check("an empty profile's tab layout is applied on the records page, Costs first and Body and activity hidden, as the other pages show it (#425), Medications, Documents and Words in their places (#275, documents 1, #1520)",
+            check("an empty profile's tab layout is applied on the records page, Costs first and Body and activity hidden, as the other pages show it (#425), Medications and Documents in their places (#275, documents 1)",
                   js(tabs425) == "costs,overview,medications,timeline,documents,labs", js(tabs425))
             check("…and the account's theme, dark, as a profile with records shows it (#430)",
                   js("[document.documentElement.dataset.theme, localStorage.getItem('ht-theme-default')]") == ["dark", "dark"],
@@ -49176,7 +49182,7 @@ def main():
             page.goto(base + "/sharing.html?profile=1#sec-tabs")
             page.wait_for_selector("#sec-tabs input[data-tab=costs]", timeout=10000)
             check("…and Settings lists the seven tabs, Labs shown", js("[...document.querySelectorAll('#sec-tabs input[data-tab]')].map(i => [i.dataset.tab, i.checked])")
-                  == [["overview", True], ["labs", True], ["health", True], ["medications", True], ["timeline", True], ["documents", True], ["words", True], ["costs", False]],
+                  == [["overview", True], ["labs", True], ["health", True], ["medications", True], ["timeline", True], ["documents", True], ["costs", False]],
                   js("[...document.querySelectorAll('#sec-tabs input[data-tab]')].map(i => [i.dataset.tab, i.checked])"))
             page.click("#sec-tabs button:text-is('Reset to defaults')")
             page.wait_for_function("document.querySelector('#sec-tabs .set-msg').textContent.includes('back to their defaults')", timeout=10000)

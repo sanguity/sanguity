@@ -1358,9 +1358,11 @@ class WordsPage(unittest.TestCase):
         first = lambda q: self.words(f"wordsHits(wordsSections(), {json.dumps(q)}).slice(0, 1).map(h => [h.sec, h.it.title])")   # noqa: E731
         for q, want in (("hemoglobin", ["labs", "Hemoglobin"]), ("Hemoglobin ", ["labs", "Hemoglobin"]), ("DEDUCTIBLE", ["costs", "Deductible"]),
                         ("mg/dL", ["units", "Milligrams per decilitre"]), ("a1c", ["labs", "Hemoglobin A1c"]), ("platelets", ["labs", "Platelets"]),
-                        ("10³/µL", ["units", "Thousands per microlitre"])):
+                        ("10³/µL", ["units", "Thousands per microlitre"]), ("white blood cells", ["labs", "WBC"]), ("red blood cells", ["labs", "RBC"]),
+                        ("mL/min/1.73 m2", ["units", "Millilitres per minute for an average adult body size"]), ("hemoglobin?", ["labs", "Hemoglobin"]),
+                        ("“Hemoglobin”", ["labs", "Hemoglobin"]), ("mg/dl.", ["units", "Milligrams per decilitre"])):
             self.assertEqual(first(q), [want], q)
-        for q in ("", "   ", "zzznomatch1520"):
+        for q in ("", "   ", "?", "zzznomatch1520"):
             self.assertEqual(first(q), [], q)
         # every match of the filter is there, once, those named by the word before those that only mention it
         got = self.words("(s => [wordsHits(s, 'blood').map(h => [h.sec, h.it.id, h.n]), wordsFilter(s, 'blood').flatMap(x => x.items.map(i => [x.id, i.id]))])(wordsSections())")

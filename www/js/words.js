@@ -90,10 +90,15 @@ function wordsSections() {
   return WORDS_ORDER.map(id => ({id, title: WORDS_HEADINGS[id], note: WORDS_NOTES[id], items: map[id]}));
 }
 
+/* what was typed, as it's looked for: small letters, single spaces, and none of the quotes, brackets, commas or question
+   mark around a word; and a word's singular ("cells" finds "cell") */
+const wordsTyped = q => String(q || "").toLowerCase().split(/\s+/).map(w => w.replace(/^["'“”‘’«(\[]+|["'“”‘’»)\].,;:!?]+$/g, "")).filter(Boolean);
+const wordsSingular = w => w.length < 4 ? w : /ies$/.test(w) ? w.slice(0, -3) + "y" : w.replace(/(ch|sh|x|ss)es$/, "$1").replace(/([^s])s$/, "$1");
+
 /* case-insensitive multi-word filter across title, aliases, text, measures and why; not the credit nor the review line,
    which most entries share */
 function wordsFilter(sections, q) {
-  const words = String(q || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = wordsTyped(q), whole = words.join(" ");
   if (!words.length) return sections;
   const out = [];
   for (const sec of sections) {
@@ -101,7 +106,7 @@ function wordsFilter(sections, q) {
       const hay = [it.title, ...(it.aliases || []), it.text, it.measures, it.why].filter(Boolean).join(" ").toLowerCase();
       // a unit by the way it's written too: "10³/µL" is the index's "k/ul" (explain-data.js explainUnitKey)
       const unit = w => { const k = sec.id === "units" && w.includes("/") ? explainUnitKey(w) : ""; return k && it.aliases.some(a => a.includes(k)); };
-      return words.every(w => hay.includes(w) || unit(w));
+      return unit(whole) || words.every(w => hay.includes(w) || hay.includes(wordsSingular(w)) || unit(w));
     });
     if (items.length) out.push({...sec, items});
   }
@@ -111,19 +116,20 @@ function wordsFilter(sections, q) {
 /* the entries a search finds, best first: named just so, named beginning so, a word of a name beginning so, in a name,
    then those that only mention it; [{it, sec}] */
 function wordsHits(sections, q) {
-  const w = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
-  if (!w) return [];
-  const rank = it => {
+  const words = wordsTyped(q), asked = [...new Set([words.join(" "), words.map(wordsSingular).join(" ")])];
+  if (!words.length) return [];
+  const rank = it => Math.min(...asked.map(w => rankAs(it, w)));
+  const rankAs = (it, w) => {
     const names = [it.title, ...(it.aliases || [])].map(n => n.toLowerCase());
     return names.includes(w) ? 0 : names[0].startsWith(w) ? 1 : names.some(n => n.split(/[\s(]+/).some((_, k, a) => a.slice(k).join(" ").startsWith(w))) ? 2 : names.some(n => n.includes(w)) ? 3 : 4;
   };
-  return wordsFilter(sections, w).flatMap(sec => sec.items.map(it => ({it, sec: sec.id, n: rank(it)}))).sort((a, b) => a.n - b.n);
+  return wordsFilter(sections, q).flatMap(sec => sec.items.map(it => ({it, sec: sec.id, n: rank(it)}))).sort((a, b) => a.n - b.n);
 }
 
 /* what an entry says, under its name */
 function wordsSays(it, secId) {
   const link = it.page && /^https:\/\//.test(it.page.url || "")
-    ? el("p", {class: "words-more"}, el("a", {class: "ex-more", href: it.page.url, target: "_blank", rel: "noopener noreferrer",
+    ? el("p", {class: "words-more"}, el("a", {href: it.page.url, target: "_blank", rel: "noopener noreferrer",
       "aria-label": `${EXPLAIN_SAYS.more} ${it.page.site}: “${it.page.title}”, opens in a new tab`},
       el("span", {text: `${EXPLAIN_SAYS.more} ${it.page.site}`}), icon("external-link")))
     : null;
@@ -138,7 +144,7 @@ function wordsSays(it, secId) {
 }
 
 /* an entry closed under its name (and its kind, where they're mixed) */
-const wordsOne = (it, secId, kind) => el("details", {class: "words-one"}, el("summary", {}, el("span", {text: it.title}), kind ? el("span", {class: "words-n", text: kind}) : null),
+const wordsOne = (it, secId, kind) => el("details", {class: "words-one"}, el("summary", {}, el("span", {text: it.title}), ...(kind ? [" ", el("span", {class: "words-n", text: kind})] : [])),
   el("div", {class: "words-item"}, ...wordsSays(it, secId)));
 
 /* the matches, under the search box: the best one in full, the others closed; how many is said (role=status) */
@@ -154,7 +160,7 @@ function wordsDraw() {
 
 /* one kind, closed; its entries are made as it's first opened, each closed too */
 function wordsKind(sec) {
-  const d = el("details", {class: "words-kind"}, el("summary", {}, el("span", {text: sec.title}), el("span", {class: "words-n", text: String(sec.items.length)})));
+  const d = el("details", {class: "words-kind"}, el("summary", {}, el("span", {text: sec.title}), " ", el("span", {class: "words-n", text: String(sec.items.length)})));
   d.addEventListener("toggle", () => {
     if (!d.open || d.childElementCount > 1) return;
     if (sec.note) d.append(el("p", {class: "hint", text: sec.note}));
@@ -166,7 +172,7 @@ function wordsKind(sec) {
 /* Help's section, once the explanations are in (help.js) */
 function wordsStart() {
   if (!EXPLAIN) {
-    $("#wordsTools").hidden = true;
+    $("#wordsAsk").hidden = $("#wordsTools").hidden = true;
     $("#wordsKinds").replaceChildren(el("p", {class: "words-empty", text: "The list of words isn't available right now. Your records still work as usual."}));
     return;
   }
