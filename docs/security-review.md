@@ -2422,6 +2422,10 @@ plain on purpose (`AtRest`).
   data, as asked; its uploaded files stay until a sound start. It's checked again when next asked, on a thread of its own,
   one check at a time and once a minute at most, and a fault found stays found. It's also checked again at the start before a
   restored one may delete what it replaced; that start stops where the second check couldn't be made either.
+- **A phone with no room at all** (`phone_backup._is_full`): SQLite then can't make the files it needs only to read, and says that the
+  disk or the database fails. Whether there's room is asked by writing 64 KB of zeros beside the records, deleted at once, so nothing
+  of anyone's is in it; every place then says that the phone is full, a start too, and none says that records are damaged. Damage is
+  said once there's room.
 - **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
   after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
 - **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
