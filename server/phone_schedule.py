@@ -4,7 +4,7 @@ app's (routes_meds.py). What only the page's form has (meds.js mrFields) is here
 before it sends, in its words. tests/test_phone_schedule.py runs that form beside it.
 
 A line starts at 08:00 with no amount, every day, from today or from the medication's own start when that's later, with Remind
-me off. Nothing is read from the medication's directions: what to put is the person's.
+me on, though the page's has it off. Nothing is read from the medication's directions: what to put is the person's.
 
 A line set or changed on a phone is saved with the phone's own zone, or with none where the app doesn't know it by name: its
 times are the phone's clock whichever (phone_reminders.py).
@@ -118,7 +118,7 @@ def _new(b, m):
     except ValueError:
         start = None
     return {"times": [{"at": "08:00", "amount": None, "unit": ""}], "days": list(mr.DAYS), "from": start, "until": None, "asneeded": False,
-            "usual": None, "on": False, "paused": False}
+            "usual": None, "on": True, "paused": False}
 
 
 def lines(db, pid, uid, name):

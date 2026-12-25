@@ -134,24 +134,24 @@ class Page(Case):
     def run_(self, typed=None, r=None, start="2026-06-01"):
         return {"zone": made.NY, "now": int(clock.time() * 1000), "r": r, "start": start, "typed": typed or {}}
 
-    def filled(self, x, page):
+    def filled(self, x, page, on=None):
         text = lambda n: "" if n is None else str(n)   # noqa: E731
         usual = x["usual"] or {"amount": None, "unit": ""}
         times = [[t["at"], text(t["amount"]), t["unit"]] for t in x["times"]] or [["08:00", "", ""]]   # (an As needed line's, hidden)
-        self.assertEqual({"times": times, "days": x["days"], "from": x["from"] or "", "until": x["until"] or "", "asneeded": x["asneeded"], "on": x["on"],
+        self.assertEqual({"times": times, "days": x["days"], "from": x["from"] or "", "until": x["until"] or "", "asneeded": x["asneeded"], "on": x["on"] if on is None else on,
                           "usual": [text(usual["amount"]), usual["unit"]]}, page["before"])
 
     def test_a_new_line_starts_as_the_forms(self):
-        """Today, or the medication's own start when that's later. Nothing from its directions."""
+        """Today, or the medication's own start when that's later. Nothing from its directions. Remind me alone is on, where the page has it off."""
         for start in ("2026-06-01", "2026-12-11", "2027-01-03"):
             pid = made.profile()
             bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-01-01", "Take 2 tablets three times daily")))
             with database() as db:
                 b = phone_meds._Book(db, pid, mode.person_id())
-            self.filled(phone_schedule._new(b, {**b.med(phone_meds.ref(KEY)), "start": start}), on_the_page("RUNS.map(form)", [self.run_(start=start)])[0])
+            self.filled(phone_schedule._new(b, {**b.med(phone_meds.ref(KEY)), "start": start}), on_the_page("RUNS.map(form)", [self.run_(start=start)])[0], on=False)
         self.assertIsNone(phone_schedule._new(b, {"start": "2031-02-30"})["from"], "a date field takes no such day")
         got = of(pid)
-        self.assertEqual((got["lines"], got["new"]["from"], got["new"]["times"], got["new"]["on"]), ([], "2026-12-11", at("08:00"), False))
+        self.assertEqual((got["lines"], got["new"]["from"], got["new"]["times"], got["new"]["on"]), ([], "2026-12-11", at("08:00"), True))
         self.assertEqual((got["units"], got["days"][0], [d["id"] for d in got["days"]]), (["tablets", "capsules", "puffs", "ml"], {"id": "mo", "said": "Mon"}, DAILY))
 
     def test_what_it_refuses_and_sends(self):
@@ -164,7 +164,7 @@ class Page(Case):
                       {"asneeded": True, "usual": ["two", "puffs"]}, {"asneeded": True, "usual": ["0", ""], "days": []}):
             with self.subTest(typed):
                 pid = made.simple(None)
-                body = of(pid)["new"]
+                body = {**of(pid)["new"], "on": False}   # (as the page's form begins)
                 body.update({k: v for k, v in typed.items() if k not in ("times", "usual")})
                 if "times" in typed:
                     body["times"] = at(*map(tuple, typed["times"]))
@@ -209,7 +209,7 @@ class Set(Case):
     def test_two_lines_and_what_follows(self):
         """Today and the phone's reminders, after each change."""
         pid = made.simple(None)
-        r = ask("POST", pid, {**of(pid)["new"], "times": at(("08:00", 1, "tablet"), ("20:00", "1.5", "tablets"))})
+        r = ask("POST", pid, {**of(pid)["new"], "on": False, "times": at(("08:00", 1, "tablet"), ("20:00", "1.5", "tablets"))})
         got = r.json()
         self.assertEqual((r.status_code, got["done_said"], [(t["at"], t["amount_said"]) for t in got["today"]]), (201, "Schedule saved.", [("08:00", "1 tablet"), ("20:00", "1.5 tablets")]))
         self.assertEqual({k: got[k] for k in TODAY}, {k: v for k, v in meds_of(pid).items() if k in TODAY})
