@@ -1075,7 +1075,8 @@ _WHETHER = {"all": "Is every payment in this file for care?", "deposits": "Count
 
 
 _DATES = re.compile(r"Dates such as [\d/.' -]+ mean")   # (payments_qif's own words for one date of the file, read both ways)
-_READS = re.compile(r"\d{1,2} [A-Z][a-z]+ \d{4}, (?:month|day) first")
+_READS = re.compile(r"^(\d{1,2}) ([A-Z][a-z]+) (\d{4}), (month|day) first$")   # (and for each way: "1 April 2026, month first")
+_READ = re.compile(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, (?:month|day) first")   # (as it's said here, like every date: "Apr 1, 2026, month first")
 
 
 def _payment_asks(summary, mod):
@@ -1095,10 +1096,10 @@ def _payment_asks(summary, mod):
         names, mine = [it["name"] for it in x["items"]], had.get(x["key"]) or []
         send = dict(zip(_values([x["key"]], names), names))
         if x["key"] == "dates":   # (a QIF file's: month or day first, which nothing in it tells)
-            words = [it.get("label") or it["name"] for it in x["items"]]
+            words = [_READS.sub(lambda m: f"{m[2][:3]} {m[1]}, {m[3]}, {m[4]} first", it.get("label") or it["name"]) for it in x["items"]]
             put(f"pay:{i}", "dates", (line(x["label"], 100) if _DATES.fullmatch(x["label"]) else quoted(x["label"], 100)) + ":",
-                [(v, w if _READS.fullmatch(w) else quoted(w)) for v, w in zip(send, words)], send,
-                next((n for n, name in send.items() if name in mine), None), theirs={v for v, w in zip(send, words) if not _READS.fullmatch(w)}, why="The file doesn't say, and a wrong guess would change the days.")
+                [(v, w if _READ.fullmatch(w) else quoted(w)) for v, w in zip(send, words)], send,
+                next((n for n, name in send.items() if name in mine), None), theirs={v for v, w in zip(send, words) if not _READ.fullmatch(w)}, why="The file doesn't say, and a wrong guess would change the days.")
             continue
         put(f"pay:{i}", x["key"], _WHICH.get(x["key"]) or quoted(x["label"], 100) + ": which are for care?",
             [(v, f"{quoted(it.get('label') or it['name'])} ({it['n']:,})") for v, it in zip(send, x["items"])], send,

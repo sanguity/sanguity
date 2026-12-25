@@ -562,7 +562,7 @@ class Asks(unittest.TestCase):
         r = review(pid, jid)
         dates = r["asks"][0]
         self.assertEqual((dates["many"], dates["must"], dates["picked"], [o["said"] for o in dates["options"]]),
-                         (False, True, None, ["1 April 2026, month first", "4 January 2026, day first"]))
+                         (False, True, None, ["Apr 1, 2026, month first", "Jan 4, 2026, day first"]))
         self.assertTrue(answer(pid, jid, {dates["id"]: dates["options"][1]["value"], **{a["id"]: [a["options"][0]["value"]] for a in r["asks"][1:]}}).json()["can_add"])
         self.assertEqual(add(pid, jid)["from"][5:7], "01")
 
