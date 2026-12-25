@@ -60,6 +60,7 @@ SPAN_TURNED, SPAN_LONG = "The first number is above the second. Write the lower 
 TURNED = "The low end of the range is above its high end."
 NO_VISIT = "Write what the visit was for, or who it was with."
 NEW_LAB = "A new name: check that it's written right."
+NEW_CHART = "It starts another chart of this lab."
 IN_WORDS = "given in words, so not judged"
 NOT_COMPARED = "kept as words, so not compared with the range"
 START_FAR, START_OLD = "That start is more than a year away. Check the year.", "That start is before 1900. Check the year."
@@ -422,10 +423,12 @@ class _Labs:
         only in its name's first."""
         forms = lambda s: {common.unit_key(self.raw[i].get("unit")) for i in s.labs}   # noqa: E731
         key = common.unit_key(unit)
-        if not key or key in forms(s):
+        if key in forms(s):
             return True
         if there := [o for o in self.recorded[s.recorded] if key in forms(o)]:
             return all(self.code(o) == self.code(s) for o in there)
+        if not key:
+            return True
         return next((i for i, x in enumerate(self.raw) if isinstance(x, dict) and x.get("name") == s.recorded and not x.get("watch") and x.get("pts")), None) in s.labs
 
     def units(self, recorded, chart=None):
@@ -711,6 +714,17 @@ def _point(r):
     return [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]]
 
 
+def _charts(labs, prefs):
+    """The chart each of labs (named by units.name_apart) is on, as Labs puts them together (series._in_units, _joined): its name and the unit it's shown in."""
+    units.annotate({"labs": labs})
+    chosen, first = [units.choose(s.get("conv"), prefs) for s in labs], {}
+    for s, uc in zip(labs, chosen, strict=True):
+        if s.get("pts") and not s.get("watch"):
+            first.setdefault(s.get("name"), uc)
+    in_ = lambda s, uc: uc[0] if uc else s["join"][0] if s.get("join") and not first.get(s.get("name")) else s.get("unit")   # noqa: E731
+    return [(s.get("name"), common.unit_key(units.said(in_(s, uc)) or "")) for s, uc in zip(labs, chosen, strict=True)]
+
+
 def _another_said(chart, named):
     """What to do where two results alike are meant for two tests of one name: the question of which it is (_chart_ask) is one for both. chart: the one picked, if
     any; named: those with a whole name of their own (_Results._chart), which is typed for one of the two."""
@@ -836,7 +850,7 @@ class _Results(_Typed):
             stuck = not found and chart and got["x"] is not None and not self.labs.lands(chart, r["unit"])
             if stuck:
                 its, typed_in = (_unit_said(str(u or "")) for u in (self.labs.raw[chart.labs[0]].get("unit"), r["unit"]))
-                found = [("unit", f"That {phone_review.line(chart.name, 80)} {f'is in {its}' if its else 'has no unit'} here, and in {typed_in} it would be another lab's. "
+                found = [("unit", f"That {phone_review.line(chart.name, 80)} {f'is in {its}' if its else 'has no unit'} here, and {f'in {typed_in}' if typed_in else 'without a unit'} it would be another lab's. "
                                   + (f"Type it in {its}." if its else "Leave the unit out."))]
             if several and (stuck or not found):
                 self.chart[n] = chart
@@ -871,10 +885,15 @@ class _Results(_Typed):
 
     def _own(self, rows):
         """({row number: the lab it goes in} for those typed by a name Labs has, the rows, that lab's name in place of theirs
-        where they'd go elsewhere by it, {row number: (the code, the name) of the chart picked for it},
-        {row number: its test} for those whose test has a chart in their unit). Asks which where two labs have it."""
+        where they'd go elsewhere by it, {row number: (the code, the name) of the chart it goes to},
+        {row number: its test} for those whose test has a chart). Asks which where two labs have it, or two charts of one test in one unit,
+        where one's records give a code and the other's don't."""
         own, out, asked, codes, charted = {}, [], {}, {}, {}
-        here = {(units.test_of(s), common.unit_key(s.get("unit"))) for s in self.labs.raw if isinstance(s, dict) and s.get("unit") and not s.get("watch")}
+        here = collections.defaultdict(lambda: collections.defaultdict(list))   # {test: {unit: its labs in the records}}
+        for i, s in enumerate(self.labs.raw):
+            if isinstance(s, dict) and not s.get("watch"):
+                here[units.test_of(s)][common.unit_key(s.get("unit"))].append(i)
+        self.unsure = set()   # the rows it's asked of which chart they're for
         for k, (n, row) in enumerate(rows, start=1):
             some, name = [chart] if (chart := self.chart.get(n)) else self.labs.find(row.test), _fold(row.test)
             if len({s.recorded for s in some}) > 1 and n not in self.chart:
@@ -882,13 +901,32 @@ class _Results(_Typed):
                     asked[name] = _picked(_lab_ask(row.test, some, self.labs), self.answers)
                     self.asks.append(asked[name])
                 some = [s for s in some if s.key == asked[name]["ask"]["picked"]] or some
-            if some and (code := self.labs.code(chart) if chart else n not in self.chart and self.labs.own_code(some[0])):
-                codes[k] = code, self.labs.test(some[0])
+            if chart and (code := self.labs.code(chart)):
+                codes[k] = code, self.labs.test(chart)
             if some:
-                own[k] = self.labs.test(chart) if chart else some[0].recorded
-            to = own.get(k) or self._lands(row.test)
-            if k not in codes and (to, common.unit_key(row.unit)) in here:
+                own[k] = self.labs.test(some[0])
+            to, unit = own.get(k) or self._lands(row.test), common.unit_key(row.unit)
+            if to in here:
                 charted[k] = to
+            if n not in self.chart and to in here:
+                there = here[to].get(unit)
+                if there:
+                    on = [s for s in self.labs.ready if not {*there}.isdisjoint(s.labs)]
+                    if len(on) > 1:
+                        q = _lab_ask(to, on, self.labs)
+                        q["ask"]["id"] = "lab:" + _hash(_fold(to), unit)
+                        q = _picked(q, self.answers)
+                        if q["ask"]["id"] not in {x["ask"]["id"] for x in self.asks}:
+                            self.asks.append(q)
+                        if q["ask"]["picked"] is None:
+                            self.unsure.add(k)
+                        there = [i for s in on if s.key == q["ask"]["picked"] for i in s.labs if i in there]
+                # (the records' code: without it a result is another test's, with a chart of its own)
+                its = {units._loinc(self.labs.raw[i]) for i in there or [i for x in here[to].values() for i in x]}
+                if None not in its and (there or len(its) == 1):
+                    codes[k] = units._loinc(self.labs.raw[there[0]]) if there else next(iter(its)), to
+                elif not there and (code := self.labs.own_code(some[0]) if some else None):
+                    codes[k] = code, to
             out.append(row if (common.canonical_lab(row.test) or row.test) == to else row.model_copy(update={"test": to}))
         return own, out, codes, charted
 
@@ -965,6 +1003,10 @@ class _Results(_Typed):
         asked = {i for e in c.unit_plan["asked"] if e["ref"] not in picked for i in e["of"]}
         mine = every[len(every) - len(new):]
         self.tests = [units.test_of(s) for s in mine]
+        keys = _charts(every, self.labs.cfg.get("units"))
+        old, tests = {*keys[:-len(new)]}, {units.test_of(s) for s in every[:-len(new)] if not s.get("watch")}
+        told = {i for e in c.unit_plan["asked"] for i in e["of"]}   # (its question says so)
+        self.starts = {i for i, key in enumerate(keys[-len(new):]) if key not in old and self.tests[i] in tests and i not in told}
         return [self.tests[i] if i in asked else s["name"] for i, s in enumerate(mine)]
 
     def _at(self, k):
@@ -979,9 +1021,10 @@ class _Results(_Typed):
         head, tail, flag = _result(name, r, {"name": self.tests[i], "unit": unit}, self.labs)
         place = self.places[k - 1]
         chart = self.chart.get(place)
-        if place in self.chart and not chart:
+        if place in self.chart and not chart or k in self.unsure:
             return head, tail, [], flag
-        return head, tail, _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"])), chart if chart and chart.recorded == to else None), flag
+        starts = [NEW_CHART] if i in self.starts and r["x"] is not None else []
+        return head, tail, _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"])), chart if chart and chart.recorded == to else None) + starts, flag
 
 
 # ---------------------------------------------------------------- a visit

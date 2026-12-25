@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_type.py
 """
-import datetime, itertools, json, logging, os, re, shutil, sys, time, unittest, uuid
+import datetime, itertools, json, logging, os, random, re, shutil, sys, time, unittest, uuid
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -583,7 +583,7 @@ class Slips(unittest.TestCase):
         self.assertEqual(line(value="114", unit="g/L", low="117", high="155"), "Hemoglobin 114 g/L, below 117–155")   # (the same in another unit)
         self.assertIn("Last time it was 11.2 g/dL", line(unit="g/L"))
         self.assertIn("Last time it was 11.2 g/dL", line(value="0"))
-        self.assertEqual(line(unit=""), "Hemoglobin 11.4, below 11.7–15.5. No unit: last time it was in g/dL.")
+        self.assertEqual(line(unit=""), "Hemoglobin 11.4, below 11.7–15.5. No unit: last time it was in g/dL. It starts another chart of this lab.")
 
     def test_two_values_for_one_time(self):
         two = [HB, HB | {"value": "11.5"}, {"test": "Culture", "value": "Negative"}, {"test": "Culture", "value": "Positive"}]
@@ -844,6 +844,90 @@ class Yours(unittest.TestCase):
                 self.assertEqual({(s.recorded, s.unit): len(s.points) for s in ready(pid)}, {(was[u], u): 2 for u in units_})
         pid = profile("One chart (fictional)", {"labs": two[:1]})
         self.assertEqual(len(ask(pid, [{"test": "Neutrophils", "value": "4.3", "unit": "K/µL"}])["asks"]), 1, "a new chart is said first")
+
+    def on(self, pid):
+        return sorted((s.recorded, s.unit, len(s.points)) for s in ready(pid))
+
+    def test_a_chart_with_a_code_the_list_has_not(self):
+        """The records' code goes with what's typed for that chart, so it's on it and no other's begun beside it."""
+        t, name = "2026-02-01T08:00:00", "Lipoprotein (a)"
+        of = lambda unit, code=None: lab(name, unit, [[t, 9, None, None, "", "9"]], **({"loinc": code, "key": f"loinc:{code}|{unit}"} if code else {"key": f"csv:{name}|{unit}"}))   # noqa: E731
+        row = {"test": name, "value": "52", "unit": "nmol/L"}
+        for a in ("30522-7", None):
+            with self.subTest(a):
+                pid = profile("Coded (fictional)", {"labs": [of("mg/dL", a), of("nmol/L", "30522-7")]})
+                was = {s.unit: s.recorded for s in ready(pid)}
+                got = ask(pid, [row])
+                self.assertEqual((got["asks"], got["said"][1].split(",")[0]), ([], f"{was['nmol/L']} 52 nmol/L"))
+                save(pid, [row])
+                self.assertEqual(self.on(pid), sorted([(was["mg/dL"], "mg/dL", 1), (was["nmol/L"], "nmol/L", 2)]))
+
+        labs = {"labs": [of("mg/dL", "30522-7"), of("nmol/L", "30522-7"), {**of("nmol/L"), "key": "csv:beside"}]}   # (one with it and one without, in one unit: two charts)
+        for n in (0, 1):
+            pid = profile("One of the two (fictional)", labs)
+            a, = ask(pid, [row])["asks"]
+            self.assertEqual([a["said"], a["picked"], [o["said"].split(":")[0] for o in a["options"]]], [f"You have more than one lab called “{name}”. Which one is it?", None, [f"{name} (nmol/L)", name]])
+            save(pid, [row], answers={a["id"]: a["options"][n]["value"]})
+            self.assertEqual(self.on(pid), sorted([(name, "mg/dL", 1), (f"{name} (nmol/L)", "nmol/L", 2 - n), (name, "nmol/L", 1 + n)]))
+
+    def test_one_chart_by_its_name_and_by_its_tests(self):
+        name, t = "Creatinine (LOINC 2161-8)", "2026-02-01T08:00:00"
+        pid = profile("Named for its unit (fictional)", {"labs": [lab(name, u, [[t, 9, None, None, "", "9"]], loinc="2161-8", key=f"loinc:2161-8|{u}") for u in ("g/L", "umol/L")]})
+        save(pid, [{"test": name, "value": "71.5", "unit": "umol/L"}, {"test": f"{name} (umol/L)", "value": "44", "unit": "umol/L"}])
+        self.assertEqual(self.on(pid), [(name, "g/L", 1), (f"{name} (umol/L)", "µmol/L", 3)])
+
+    def test_a_chart_without_a_unit(self):
+        t = "2026-02-01T08:00:00"
+        rows = [{"test": "Neutrophils", "value": "61", "unit": "%"}, {"test": "Neutrophils", "value": "2.2", "unit": ""}]
+        for typed in (rows, rows[::-1]):
+            pid = profile("No unit (fictional)", {"labs": [lab("Neutrophils", u, [[t, 9, None, None, "", "9"]], key=f"csv:neutrophils|{u}") for u in ("%", "")]})
+            save(pid, typed, answers=unit_of(ask(pid, typed), "No unit"))
+            self.assertEqual(self.on(pid), [("Neutrophils", "", 2), ("Neutrophils", "%", 2)])
+
+    def test_wherever_it_goes_is_said(self):
+        """Random records of one test, with a code, another or none, in two units and none, and what's typed for them: each result is on the chart it's said to be on,
+        of the test that was picked; a chart is begun only where that's said, and none in a unit that has one but where it's said."""
+        tests = (("Lipoprotein (a)", ("mg/dL", "nmol/L"), "30522-7"), ("Neutrophils", ("K/µL", "%"), "770-8"), ("Creatinine (LOINC 2161-8)", ("g/L", "µmol/L"), "2161-8"),
+                 ("Fictin", ("mg/L", "U"), "99999-1"), ("Hemoglobin", ("g/dL", "%"), "718-7"))
+        for seed in range(int(os.environ.get("TYPE_WALK", 24))):
+            r = random.Random(seed)
+            name, its, code = r.choice(tests)
+            other = r.random() < .3
+
+            def an_import(n, month):
+                out = []
+                for i, unit in enumerate(r.sample((*its, ""), n)):
+                    c, v = r.choice((None, code, "88888-8" if other else code)), r.choice((3, 5, 7))
+                    out.append(lab(name, unit, [[f"2026-0{month}-0{i + 1}T08:00:00", v, None, None, "", str(v)]], key=f"loinc:{c}|{unit}|{i}" if c else f"csv:{name}|{unit}|{i}", **({"loinc": c} if c else {})))
+                return {"labs": out}
+            pid = profile("Walk (fictional)", an_import(r.choice((1, 2, 2, 3)), 1))
+            for step in range(2):
+                before = {s.key: s for s in ready(pid)}
+                rows = [{"test": r.choice([name, *(s.recorded for s in before.values())]), "value": f"{r.randint(2, 9)}.{step}{n}1", "unit": r.choice((*its, "")).replace("µ", r.choice("µu"))}
+                        for n in range(r.randint(1, 3))]
+                answers = {}
+                while (left := [q for q in ask(pid, rows, answers=answers)["asks"] if q["must"] and q["picked"] is None]):
+                    answers[left[0]["id"]] = r.choice(left[0]["options"])["value"]
+                got = ask(pid, rows, answers=answers)
+                with self.subTest(seed=seed, step=step, rows=rows, said=got["said"]):
+                    if got["can_save"]:
+                        save(pid, rows, answers=answers)
+                        after = {s.key: s for s in ready(pid)}
+                        where = [next(s for s in after.values() if x["value"] in [p.said for p in s.points]) for x in rows]
+                        self.assertEqual([w.startswith(f"{s.name} {x['value']}") for w, s, x in zip(got["said"][1:], where, rows, strict=True)], [True] * len(rows))
+                        was = {(s.recorded, s.unit) for s in before.values()}
+                        begun = [(s.recorded, s.unit) not in was for s in where]
+                        asked = any("own chart" in o["said"] for q in got["asks"] for o in q["options"] if o["value"] == q["picked"])
+                        for new, w in zip(begun, got["said"][1:], strict=True):
+                            self.assertTrue(phone_type.NEW_CHART in w or asked if new else phone_type.NEW_CHART not in w, w)
+                        self.assertFalse(any(new and s.unit in {u for _, u in was} and phone_type.NEW_CHART not in w for new, s, w in zip(begun, where, got["said"][1:], strict=True)))
+                        picked = [before[q["picked"]] for q in got["asks"] if q["picked"] in before]
+                        if len(rows) == len(picked) == 1:
+                            self.assertEqual(*((s.code or common.loinc_of(name) or "") for s in (where[0], picked[0])))
+                    else:
+                        self.assertTrue(got["problems"])
+                if not step and r.random() < .5:
+                    bring(pid, an_import(1, 2))
 
     def test_two_alike_of_one_name_in_one_form(self):
         """Meant for two tests: typed by its whole name, the other is told from the first. Where neither has a name of its own there's none to type."""

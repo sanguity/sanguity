@@ -463,7 +463,7 @@ def checked(db, pid, body, attached, own=None, codes=None, charted=None):
     """What body's rows and items became, as save() takes it, "answer" the readback; nothing is saved. own: {row number: the
     series its results go in whatever the list or a remembered match says of its test's name, which is that series' own}.
     codes: {row number: (that series' code, its name)} where it's one of several of its name, told apart by their codes.
-    charted: {row number: its test's name} where the test has a chart in its unit already, whatever other unit is typed beside it."""
+    charted: {row number: its test's name} where the test has a chart already, whatever other unit is typed beside it."""
     own = own or {}
     records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
     if any(len(k) > 20 for k in body.units):
