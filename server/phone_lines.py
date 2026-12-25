@@ -293,7 +293,7 @@ class _Says:
     def stops(self, name, r, part):
         rings = bool(r["remind"]) and not r["body"].get("asneeded")
         be = "stop" if self.will and rings else "stops" if self.will else "have stopped" if rings else "has stopped"
-        self.all.setdefault((("Part of the schedule of " if part else "The schedule of ", (name,), f"{' and its reminders' if rings else ''} {be}"), None), None)
+        self.all.setdefault((("Part of the schedule of " if part else "The schedule of ", (name,), f"{' and its reminders' if rings else ''} {be}."), None), None)
 
     def gone(self, name, what):
         """what: {the table of what stays: whether the person made all of it}."""
@@ -338,7 +338,7 @@ def listed(notes, stays=None):
 
 def joined(notes):
     """listed()'s as one text, or None."""
-    return " ".join(x["said"] if x["said"].endswith(".") else x["said"] + "." for x in notes) or None
+    return " ".join(x["said"] for x in notes) or None
 
 
 def _switched(db, pid, i, paused, body=None, changed=None):

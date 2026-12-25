@@ -1059,7 +1059,7 @@ class Meds(unittest.TestCase):
         """It stays with the name that goes, and that's said, unless it has ended; one renamed takes it along."""
         joins = {"action": "merge", "key": "fict:visit:2", "other": "fict:visit:1", "value": {}, **self.BY}
         renames = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Newmed 5 mg"}, **self.BY}
-        for fix, how, want in ((joins, {}, "The schedule of “Fictipril 5 mg” and its reminders stop"), (joins, {"on": False}, "The schedule of “Fictipril 5 mg” stops"),
+        for fix, how, want in ((joins, {}, "The schedule of “Fictipril 5 mg” and its reminders stop."), (joins, {"on": False}, "The schedule of “Fictipril 5 mg” stops."),
                                (joins, {"until": "2026-10-03"}, None), (renames, {}, "What was set for “Fictipril 5 mg” will then be under “Newmed 5 mg”, which you already have: 1 tablet at 12:07 PM every day.")):
             with self.subTest(fix["action"], **how):
                 pid = self.here(visit(2, "Newmed 5 mg", "2026-10-02", k="med"))

@@ -1510,7 +1510,7 @@ class Rings(Undo):
                 r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": event}).json()
                 said = " ".join(x["said"] for x in r.get("notes", ()))
                 self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (int(ended is self.NEWER), 0), said)
-                self.assertIn(self.ONCE if ended is self.NEWER else "The schedule of “Fictionamide 5 mg” and its reminders have stopped", said)
+                self.assertIn(self.ONCE if ended is self.NEWER else "The schedule of “Fictionamide 5 mg” and its reminders have stopped.", said)
                 said = self.back(pid, r["id"])
                 self.assertEqual(bool(self.reminders(pid)), ended is self.F, said)
                 self.assertEqual("runs again" in (said or ""), ended is self.F)
@@ -1661,7 +1661,7 @@ class Rings(Undo):
                     with mode.database() as db:
                         ids = [x["id"] for x in medications.raw(db, pid)["events"] if x["key"] in ("f:1", "f:2")]
                     got = [inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": x}).json() for x in ids]
-                    self.assertEqual([[x["said"] for x in r.get("notes", [])] for r in got], [[], ["The schedule of “Fictionamide 5 mg” and its reminders have stopped"]])
+                    self.assertEqual([[x["said"] for x in r.get("notes", [])] for r in got], [[], ["The schedule of “Fictionamide 5 mg” and its reminders have stopped."]])
                     if joined:
                         self.added(pid, self.named((self.G, "Fictionamide 5 mg")))
                     self.assertEqual(self.lines(pid)[i][1], int(joined))
@@ -1697,7 +1697,7 @@ class Rings(Undo):
             self.assertEqual(r.status_code, 200, r.body)
             said.append([x["said"] for x in r.json()["notes"]])
             self.assertEqual(self.reminders(pid), 0 if stop else n)
-        self.assertEqual(said, [[f"The schedule of “{name}” and its reminders have stopped"], [f"The schedule of “{name}” runs again: 1 tablet at 11:58 PM every day."]])
+        self.assertEqual(said, [[f"The schedule of “{name}” and its reminders have stopped."], [f"The schedule of “{name}” runs again: 1 tablet at 11:58 PM every day."]])
         self.assertEqual(list(self.lines(pid)[i])[1], 0)
 
     def test_a_whole_profile_brought_over(self):
@@ -1819,7 +1819,7 @@ class Rings(Undo):
                 i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
                 notes, iid = self.reviewed_notes(pid, an_export(medEntries=[{"key": "fictionamide", **change}]))
                 self.assertEqual((self.reminders(pid), self.lines(pid)[i][1], bool(n)), (0, 0, True))
-                self.assertEqual([x for x in notes if "schedule" in x], ["The schedule of “Fictionamide 5 mg” and its reminders stop"], notes)
+                self.assertEqual([x for x in notes if "schedule" in x], ["The schedule of “Fictionamide 5 mg” and its reminders stop."], notes)
                 self.assertIn("runs again", self.undo(pid, iid))
                 self.assertEqual(self.reminders(pid), n)
 
@@ -1829,7 +1829,7 @@ class Rings(Undo):
         self.line(pid, "Fictizole")
         own = inside("GET", f"/api/profiles/{pid}/phone/medications/{self.medications(pid)[0]['key']}").json()["own"]
         r = inside("PUT", f"/api/profiles/{pid}/medications/own/{own['id']}", {**own["fields"], "stop": YESTERDAY, "was": own["was"]})
-        self.assertEqual((self.noted(r), self.reminders(pid)), ("The schedule of “Fictizole” and its reminders have stopped", 0))
+        self.assertEqual((self.noted(r), self.reminders(pid)), ("The schedule of “Fictizole” and its reminders have stopped.", 0))
 
     def changed(self, pid, name, i, **more):
         """Line i changed as the app does it. -> the answer"""
@@ -1901,7 +1901,7 @@ class Rings(Undo):
                     continue
                 self.assertEqual((self.lines(pid)[other][1], "Otheramide" in said), (0, False))
                 if what == "hide":   # (none is there that can be read)
-                    self.assertEqual((said, self.lines(pid)[i][1]), ("The schedule of “Fictionamide 5 mg” and its reminders have stopped", 0))
+                    self.assertEqual((said, self.lines(pid)[i][1]), ("The schedule of “Fictionamide 5 mg” and its reminders have stopped.", 0))
                     continue
                 self.assertTrue(said.startswith(doubt + "“Fictionamide 5 mg” belongs under “Newinol 5 mg”: "), said)
                 self.assertEqual((self.lines(pid)[i], said.count(self.ONCE)), (("newinol", 1), 1))
@@ -2095,7 +2095,7 @@ class Rings(Undo):
         i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
         notes, _ = self.reviewed_notes(pid, self.named((self.NEWER, "Newinol 5 mg")))
         self.assertEqual((self.lines(pid)[i][0], self.reminders(pid), bool(n)), ("fictionamide", 0, True))
-        self.assertIn("The schedule of “Fictionamide 5 mg” and its reminders stop", notes)
+        self.assertIn("The schedule of “Fictionamide 5 mg” and its reminders stop.", notes)
 
     def test_a_medication_that_goes_while_it_cant_be_read(self):
         """Its record is damaged, or the correction that names it, and it has its old name again as that's undone: that what was set under the other name
