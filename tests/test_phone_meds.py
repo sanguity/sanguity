@@ -606,8 +606,10 @@ class Page(Same):
 
     def test_an_end_in_the_year_1_of_one_thats_taken(self):
         """It's no end where the status doesn't say that it ended: the lists, the schedule, and the reminders have it as taken now. A server's records are as they were."""
-        first, taken = "0001-01-01", {"Activol": ("2026-01-01", "Active"), "Plainol": ("2026-01-01", ""), "Nonol": ("0001-01-01", "Active"), "Oddol": ("2026-01-01", "Unknown")}
-        over = {"Stopol": "Stopped", "Donol": "Completed", "Holdol": "On hold"}
+        first, taken = "0001-01-01", {"Activol": ("2026-01-01", "Active"), "Plainol": ("2026-01-01", ""), "Nonol": ("0001-01-01", "Active"), "Oddol": ("2026-01-01", "Unknown"), "Notyetol": ("2026-01-01", "Not yet finished"),
+                                        "Stillol": ("2026-01-01", "Expired, still taking"), "Wordol": ("2026-01-01", "Zzyzx"), "Startol": ("2026-01-01", "Not started")}
+        over = {"Stopol": "Stopped", "Donol": "Completed", "Holdol": "On hold", "Expirol": "Expired", "Longerol": "No longer taking", "Notol": "Not taking", "Nowol": "not currently taking", "Finol": "Finished",
+                "Pastol": "Past", "Inactol": "Inactive", "Discol": "Discontinued by the clinic", "Prescol": "Prescription expired"}
         settle()
         pid, data = profile(), listed(*(med(n, start, "One", status, end=first) for n, (start, status) in taken.items()), *(med(n, "2026-01-01", "One", status, end=first) for n, status in over.items()))
         bring(pid, data)
@@ -623,10 +625,23 @@ class Page(Same):
         self.assertEqual({r["name"] for r in got["today"]}, {*taken})
         said = json.dumps([got, pages])
         self.assertFalse(re.search(r"Jan 1, 1\b", said), said)
+        self.assertEqual({m["name"]: m["under"] for m in got["ended"]}, {n: f"Jan 1, 2026 – listed as {status.lower()}" for n, status in over.items()})
+        self.assertFalse([p["found"] for p in pages.values() if p["name"] in over and "no end" in p["found"]])
         then = medications.as_on({**data, "medications": medications.history(data)}, "2026-06-01")
         self.assertEqual({m["name"] for m in then if m["stop"] is None}, {*taken}, "as they were on a day, too")
         with mock.patch.object(config, "PHONE", False):   # weakened: a server's answer for the same records
             self.assertEqual({m["name"]: m["stop"] for m in medications.history(data) if m["name"] in taken}, {n: start for n, (start, _) in taken.items()})
+
+    def test_a_real_end_behind_one_of_the_year_1(self):
+        """Of the places a record can give its end in, one with a day of the year 1 says nothing: another's counts. A server takes the first."""
+        first, real = "0001-01-01", "2026-03-01"
+        for d, e, want in (({"end": first, "stop": real}, {}, real), ({"end": first}, {"end": real}, real), ({"stop": first}, {"end": real}, real), ({"end": first, "stop": first}, {"end": first}, None),
+                           ({"end": real, "stop": first}, {}, real), ({}, {}, None)):
+            for status in ("Active", "", "Stopped"):
+                with self.subTest(d, e=e, status=status):
+                    self.assertEqual(medications._end_of({**d, "status": status}, e), want or (first if d and status == "Stopped" else None))
+                    with mock.patch.object(config, "PHONE", False):   # weakened: a server's answer for the same record
+                        self.assertEqual(medications._end_of({**d, "status": status}, e), d.get("end") or d.get("stop") or e.get("end"))
 
     def test_a_schedule_of_the_first_and_the_last_day(self):
         """Only a start in the year 1 is none, and only an end in 9999: a line that never begins, or that ended then, says its day."""

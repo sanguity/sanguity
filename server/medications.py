@@ -203,11 +203,26 @@ def _void(d):
     return "denied" if VOID_STATUS.search(status) else None
 
 
+# (phone mode) a status that says in other words than STOPPED's that a medication is over, and one that says it's taken all the same
+_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed|discontinued|stopped|inactive|cancell?ed|suspended|on hold)\b|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)"
+                   r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed)\b", re.I)
+_TAKEN = re.compile(r"^(?:active|current|taking|ongoing)|\b(?:still|until|not yet|never (?:stopped|ended))\b", re.I)
+
+
+def says_over(status):
+    """(phone mode) Whether a listing's status says that it's over, in STOPPED's words or others: "Expired", "No longer taking". Not one with no status, nor
+    with words nobody knows."""
+    return _stopped(status) or bool(_OVER.search(status[:200])) and not _TAKEN.search(status[:200])
+
+
 def _end_of(d, e):
-    """The day a listing's record gives as its end, None with none: (phone mode) nor with a day of the year 1, which stands for none, where its status
-    doesn't say that it ended."""
-    end = _day(d.get("end") or d.get("stop") or e.get("end"))
-    return None if config.PHONE and (end or "").startswith("0001-") and not _stopped(_text(d.get("status"))) else end
+    """The day a listing's record gives as its end, None with none. (phone mode) A day of the year 1 stands for none: another that's given counts before
+    it, and with it alone there's an end only where the status says it's over."""
+    given = [x for x in (d.get("end"), d.get("stop"), e.get("end")) if x]
+    if config.PHONE and given:
+        real = [x for x in given if not str(x).startswith("0001-")]
+        given = real or (given if says_over(_text(d.get("status"))) else [])
+    return _day(given[0]) if given else None
 
 
 def history(data, keyed=None, ends=()):

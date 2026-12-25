@@ -463,7 +463,7 @@ def _found(b, m):
 
 def _endless(s):
     """Whether a listing gives no end."""
-    return bool(s.get("open") or s.get("still") and not s.get("until") or no_day(s.get("until") or s.get("to")) and not medications._stopped(s.get("status") or ""))
+    return bool(s.get("open") or s.get("still") and not s.get("until") or no_day(s.get("until") or s.get("to")) and not medications.says_over(s.get("status") or ""))
 
 
 def _real_end(s):
