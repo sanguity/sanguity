@@ -915,6 +915,28 @@ class MovedBack(Case):
         self.refused(ask("PUT", pid, {**now_, "from": None}, rid), 400, "Pick the date it starts from.", "from")
         self.refused(ask("POST", pid, {**now_, "from": None}), 400, "Pick the date it starts from.", "from")
 
+    def test_one_with_no_start_sent_again(self):
+        """Its answer lost, it's answered as saved, today and later; changed meanwhile, it's the lines as they are, as for any other line."""
+        pid = made.simple(("08:00",))
+        rid = of(pid)["lines"][0]["id"]
+        with database() as db, dbm.transaction(db):
+            med_reminders.change(db, pid, rid, phone.session(db), {**med_reminders.body(db, pid, rid), "from": "0001-01-01"})
+        sent = {**of(pid)["lines"][0], "times": at("09:30")}
+        self.assertIsNone(sent["from"])
+        first = ask("PUT", pid, sent, rid)
+        for none in (None, ""):
+            r = ask("PUT", pid, {**sent, "from": none}, rid)
+            self.assertEqual((r.status_code, r.json()["done_said"], r.json()["lines"]), (200, "Schedule saved.", first.json()["lines"]))
+        with mock.patch.object(phone_schedule, "_last", None):   # weakened: the app closed and opened between
+            self.assertEqual(ask("PUT", pid, sent, rid).json()["done_said"], "Schedule saved.")
+        self.refused(ask("PUT", pid, {**sent, "days": ["mo"]}, rid), 409, phone_schedule.CHANGED)
+        self.refused(ask("PUT", pid, {**sent, "was": of(pid)["lines"][0]["was"]}, rid), 400, "Pick the date it starts from.", "from")
+        self.assertEqual(ask("PUT", pid, {**of(pid)["lines"][0], "times": at("10:00")}, rid).status_code, 200)
+        r = ask("PUT", pid, sent, rid)
+        self.refused(r, 409, phone_schedule.CHANGED)
+        self.assertEqual(r.json()["lines"], of(pid)["lines"])
+        self.assertEqual(len(stored(pid)), 2)
+
     def test_two_with_an_end_that_means_none(self):
         """Neither has an end: none is said."""
         pid = made.simple(("08:00",))

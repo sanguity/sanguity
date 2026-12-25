@@ -372,7 +372,10 @@ def change(db, pid, s, ip, name, rid, sent):
     global _last
     sch = _found(db, pid, s, name, rid)
     was, meds = next(x for x in sch.lines if x["id"] == rid), mr.current(db, pid)
-    r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None, was)
+    none = was   # (one with no start, changed since it was shown: read as then, to tell the same sent again from a line changed meanwhile)
+    if sent.start in (None, "") and not no_start(was["from"]) and sent.was != was["rev"]:
+        none = {**was, "from": next((x["from"] for x in sch.lines if no_start(x["from"]) and x["until"] and _after(x["until"]) == was["from"]), "0001-01-01")}
+    r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None, none)
     asked = {**r, "on": on}
     first = _kept(sch, was)
     held = r["from"] < first
