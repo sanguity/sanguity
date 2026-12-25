@@ -296,10 +296,11 @@ const SgPalette = (() => {
           go: card && onRecords ? () => tabThen("costs", () => { pickTab(t, view); requestAnimationFrame(() => costJump(card)); }) : open(a, t, view, hash)})) : [])];   // (#1321: Costs' scripts first)
     });
   }
-  /* (#1689) Help's sections: [its id, its heading, what else it's found by] */
+  /* (#1689) Help's sections: [its id, its heading, what else it's found by, whether the heading's words are everyday
+     ones, which count as what else it's found by: “Words” is Document rules' on the profile's page, #1520] */
   const HELP_PARTS = [["about", "What is Sanguity?", "about how it works self-hosted own server"],
     ["records", "Getting your records in", "patient portal portals mychart epic export download apple health blue button medicare va claims upload import records in"],
-    ["words", "What does this word mean?", "words glossary dictionary definition definitions meaning meanings explain explanation term terms lab labs units panels insurance abbreviation look up"],
+    ["words", "What does this word mean?", "words glossary dictionary definition definitions meaning meanings explain explanation term terms lab labs units panels insurance abbreviation look up", true],
     ["safe", "Is my data safe?", "safety privacy private secure security encrypted encryption key who can see share links tracking outside connections"],
     ["ask", "Who can I ask?", "contact support admin question questions report a problem github issue"]];
   /* the pages (not the one you're on) and, when something's typed, their groups and named parts; at: what else a
@@ -328,7 +329,7 @@ const SgPalette = (() => {
     // (#1689) Help, and once something's typed its sections, each opened on its heading (help.js)
     const help = {page: "help.html", profile: true};
     if (page !== "help.html") out.push({icon: sgIcon("help"), title: "Help", ctx: "Page", words: "questions how does it work support faq", go: () => goTo(help, "")});
-    if (all) for (const [id, title, words] of HELP_PARTS) out.push({icon: sgIcon("help"), title, ctx: "Help", words, here: page === "help.html", go: () => goTo(help, id, true)});
+    if (all) for (const [id, title, words, everyday] of HELP_PARTS) out.push({icon: sgIcon("help"), title, ctx: "Help", words, everyday, here: page === "help.html", go: () => goTo(help, id, true)});
     return out;
   }
   /* the labs: null while another page's are still on their way */
@@ -420,7 +421,7 @@ const SgPalette = (() => {
      Neutrophil Cnt); never for Sanguity's name alone, nor a name that reads as it but for letter case (util-app.js looseSame) */
   const recordSaid = (s, words) => !looseSame(s.shown, s.name) && (s.renamed || kept(words).some(w => at(flat(s.name), w) && !at(flat(s.shown), w)));
   function scored(x, words) {
-    const s = score(x.title, x.words || "", words, where(x)), n = s >= 0 && x.later ? s + 1.5 : s, g = x.up, own = flat(x.title) + flat(x.words || "");
+    const as = score(x.title, x.words || "", words, where(x)), s = x.everyday && as >= 1 ? Math.max(as, 3) : as, n = s >= 0 && x.later ? s + 1.5 : s, g = x.up, own = flat(x.title) + flat(x.words || "");
     if (n < 0 || !g || !kept(words).some(w => !at(own, w) && at(flat(g.title) + flat(g.words || ""), w))) return n;
     const above = score(g.title, g.words || "", words, where(g));
     return above < 0 ? n : Math.max(n, above + .25);
