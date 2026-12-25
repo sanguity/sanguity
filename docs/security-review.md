@@ -2854,7 +2854,7 @@ plain on purpose (`AtRest`).
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
   `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`,
-  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_keep.py`, `tests/test_phone_move.py`.
+  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_keep.py`, `tests/test_phone_left.py`, `tests/test_phone_move.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

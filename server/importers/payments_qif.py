@@ -56,7 +56,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
-from .common import file_size, MAX_MONEY, NotRead, opened, says_impossible_dates, too_much_money, ymd
+from .common import file_size, MAX_MONEY, NotRead, opened, says_impossible_dates, too_much_money, took, ymd
 
 NAME = "payments-qif"
 LABEL = "QIF"
@@ -328,6 +328,7 @@ def _files(files):
                     raise ValueError(TOO_MANY_CATEGORIES.format(n=MAX_CATEGORIES))
         n, parts = n + len(records), parts + split
         found.append((rel, records))
+        took(rel)
     if not found:
         raise ValueError(NO_QIF)
     if not n:

@@ -27,7 +27,7 @@ from datetime import datetime
 
 from . import pdf_layouts
 from .common import (Check, Handed, NotRead, canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, opened, range_part, range_text, series_name,
-                     value_number, whose)
+                     took, value_number, whose)
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -543,6 +543,7 @@ def parse(files):
         digest = _sha16(path)
         if digest in seen:
             warnings.append(f"{rel} is the same file as {seen[digest]} and was read once.")
+            took(rel)
             continue
         seen[digest] = rel
         owns = []
@@ -562,6 +563,7 @@ def parse(files):
             continue
         _whose(pages)
         reports.append({"rel": rel, "layout": lay, "results": results, "meta": meta, "digest": digest})
+        took(rel)
     if not reports:
         raise ValueError(" ".join(r for _, r in refused))
     # (on a phone one that just holds no results is told what can be done with it instead: importers.left_over)

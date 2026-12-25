@@ -62,6 +62,8 @@ def read(files, base, data, spent, exported=True):
                 notes.append(_odd(left, "file"))
         if parts := _beside(files, at):
             notes.append(f"This export's {parts} are left out: Sanguity's README.txt isn't with them.")
+            for rel in [at("settings.json")] * ("settings" in parts) + [at("watch", "daily.json")] * ("watch" in parts):
+                common.told(rel, notes[-1])
         return [common.Check(n) for n in notes]
     data.pop("watch", None)
     if (rel := at("settings.json")) in files:

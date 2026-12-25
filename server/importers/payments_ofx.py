@@ -40,7 +40,7 @@ from . import _ofx
 from . import _payments as pay
 from . import csv_labs as _csv
 from ._claims import currency_said, hkey
-from .common import MAX_MONEY, NotRead, opened, says_a_date, says_impossible_dates, too_much_money, ymd
+from .common import MAX_MONEY, NotRead, opened, says_a_date, says_impossible_dates, too_much_money, took, ymd
 
 NAME = "payments-ofx"
 LABEL = "OFX or QFX"
@@ -193,6 +193,7 @@ def _files(files):
             raise ValueError(TOO_MANY.format(rel=rel, n=pay.MAX_ROWS)) from None
         n += sum(len(s["rows"]) for s in stmts)
         found.append((rel, stmts))
+        took(rel)
     if not found:
         raise ValueError(NO_OFX)
     return found, warn

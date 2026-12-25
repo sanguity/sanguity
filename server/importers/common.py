@@ -149,6 +149,59 @@ def whose(name="", born=""):
         out.append((name, born))
 
 
+# What an importer says of an upload's files as parse() reads them: which it took something from, which its notes say it
+# couldn't read, and the rest of what it knows. The phone app names the files that weren't read, and leaves pictures and
+# papers among them out of an export, by this alone (importers._left_by), never by looking at the files again.
+
+class Reading:
+    """read: the files something was taken from, or whose place in the upload was; told: {a file its notes say wasn't read:
+    those words, or None where they say it of several}; own: the files around one that was read which it knows and needs none of, so there's
+    nothing to say of them; unsure: those that may be one a record names, or not."""
+
+    def __init__(self):
+        self.read, self.told, self.own, self.unsure = set(), {}, set(), set()
+
+
+_reading = contextvars.ContextVar("reading", default=None)   # the Reading of the parse that runs, or None: nobody asks
+
+
+@contextlib.contextmanager
+def reading_heard():
+    """While an upload is parsed: the Reading its importer notes (took, told, passed_over, unsure)."""
+    out = Reading()
+    at = _reading.set(out)
+    try:
+        yield out
+    finally:
+        _reading.reset(at)
+
+
+def took(*rels):
+    """An importer's note that it read these files of the upload (Reading.read)."""
+    if (of := _reading.get()) is not None:
+        of.read.update(rels)
+
+
+def told(rel, words=None):
+    """An importer's note that words, one of its warnings, say why it didn't read this file (Reading.told). -> words. A
+    common.NotRead with why says the same by itself."""
+    if (of := _reading.get()) is not None:
+        of.told[rel] = words
+    return words
+
+
+def passed_over(*rels):
+    """An importer's note that these files are around the ones it read, and hold nothing it reads (Reading.own)."""
+    if (of := _reading.get()) is not None:
+        of.own.update(rels)
+
+
+def unsure(*rels):
+    """An importer's note that one of these files may be the one a record names (Reading.unsure)."""
+    if (of := _reading.get()) is not None:
+        of.unsure.update(rels)
+
+
 def withdrawn_said(results, reports=0):
     """The note on the results, and the reports with none, that a file marks cancelled or entered in error: [] or [one]."""
     parts = [f"{n} {what}{'s' if n != 1 else ''}" for n, what in ((results, "result"), (reports, "report")) if n]
@@ -584,12 +637,13 @@ class LeftOut:
             return
         if each := [x if isinstance(x, str) else "" for x in each]:
             names = [" ".join(re.sub("[“”]", '"', x).split()) for x in each]
-        kind = self.kinds.setdefault((one, many, so), [0, [], bool(each)])   # (whether the names are the things' own)
+        kind = self.kinds.setdefault((one, many, so), [0, [], bool(each), []])   # (whether the names are the things' own; the files')
         kind[0] += n or 0
+        kind[3].extend(() if each else names)
         kind[1].extend(names if each else (re.sub("[“”]", '"', x.rsplit("/", 1)[-1]) for x in names))
 
     def say(self):
-        for (one, many, so), (n, names, called) in self.kinds.items():
+        for (one, many, so), (n, names, called, files) in self.kinds.items():
             if not n:
                 self.warnings.append(one)
                 continue
@@ -599,6 +653,8 @@ class LeftOut:
                 some = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names]
                 self.warnings.append(" and ".join(x for x in (", ".join(some[:-1]), some[-1]) if x) + f" {'has' if n == 1 else 'have'}{(one if n == 1 else many).split('has' if n == 1 else 'have', 1)[1]}, so {so[n != 1]}.")
                 continue
+            for x in files[:3]:
+                told(x)
             named = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names[:3]] + ([f"{len(names) - 3:,} more"] if len(names) > 3 else [])
             self.warnings.append(f"{n:,} {one if n == 1 else many}, so {so[n != 1]}"
                                  + (": " + " and ".join(x for x in (", ".join(named[:-1]), named[-1]) if x) if named else "."))

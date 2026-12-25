@@ -184,7 +184,7 @@ class Reports(Keeping):
         return [n["said"] for n in notes], r["headline"], inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], waiting
 
     def test_whoever_read_the_zip(self):
-        """What's in a zip and wasn't read is named, once each, with what can be done with it; what wasn't read isn't exported."""
+        """What's in a zip and wasn't read is named, once each, with what can be done with it; what's no data of it isn't exported."""
         by_itself = "Not read in this import: {}, from a zip. Add it by itself to {}."
         read, keep_ = "have it read", "keep it as a document"
         strange = "Not read in this import: {}. Sanguity couldn't tell what it is."
@@ -199,7 +199,7 @@ class Reports(Keeping):
                 ([("quest.pdf", LABS["quest"]), ("labs.csv", CSV), ("in.zip", zipped([("a.csv", CSV)]))], "labs.csv", [by_itself.format("“quest.pdf”", read), "in.zip is a zip inside a zip, so it wasn't opened: add it by itself if it holds records."])):
             with self.subTest([n for n, _ in files]):
                 got, _, title, out = self.unread([("v.zip", zipped(files))])
-                self.assertEqual((sorted(got), title, out), (sorted(want), "v.zip", [own]))
+                self.assertEqual((sorted(got), title, out), (sorted(want), "v.zip", sorted({own, *(n for n, _ in files if n.endswith((".csv", ".xml", ".zip", ".DS_Store")))})))
         many = [("labs.csv", CSV), *((f"photo {i}.jpg", page(300 + i)) for i in range(8)), *((f"letter {i}.docx", b"PK") for i in range(7))]
         got = self.unread([("v.zip", zipped(many))])[0]
         self.assertEqual([(len([n for n, _ in many if f"“{n}”" in x]), " and 3 more" in x, " and 2 more" in x) for x in got], [(5, True, False), (5, False, True)], got)

@@ -12,6 +12,7 @@ The contract (docs/importers.md has the full version, with an example):
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
         ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
+        common.took(rel)             called in parse for each file it took something from (told, passed_over and unsure: the others)
         common.whose(name, born)     called in parse, optional: whose records the files say they are, for the review alone (_people.py)
         ("withdrawn": [{"key", "server"?, "at"?}] beside "data", optional: the records its source takes back, preview.withdrawn)
         IMPORTS = True               optional (#2041), Sanguity's own alone: its records say which of an export's imports each came
@@ -334,12 +335,12 @@ def _beside(rel):
     return name.startswith(".") or name in _BESIDE
 
 
-def _items(files, mod, zips, mods, never=None):
+def _items(files, mod, zips, mods):
     """What was chosen, as [(name, the folder it was in, {rel: path})]: each export's own files (an importer's
     exports(), one by one; Sanguity's first, which holds other formats' uploads), then each zip and each other file.
     zips: {rel: the zip it was unpacked from}; a zip with no folder in its name, or that is the whole upload, was
     chosen itself, and is one thing whatever it holds, while one found in a dropped folder is part of the export around
-    it. never: a list, given the files of the things no importer reads, by their names (_NEVER), which aren't among these."""
+    it."""
     whole = len(zips) == len(files) and len(set(zips.values())) == 1
     chosen = {r for r, z in zips.items() if whole or "/" not in z}
     pool = {r: p for r, p in files.items() if r not in chosen and not _beside(r)}
@@ -361,10 +362,7 @@ def _items(files, mod, zips, mods, never=None):
             loose.append((rel, rel[:rel.rfind("/") + 1], {rel: path}))
     items += [(z, z[:-4] + "/", held) for z, held in zipped.items()]
     # a zip left inside a zip is loose here too, for unread() to say
-    known = [x for x in items + loose if not all(r.lower().endswith(_NEVER) for r in x[2])]
-    if never is not None:
-        never += [r for x in items + loose if x not in known for r in x[2]]
-    return known
+    return [x for x in items + loose if not all(r.lower().endswith(_NEVER) for r in x[2])]
 
 
 def _alone(at, its):
@@ -388,14 +386,14 @@ def _hit(alone, mods, pdf):
     return None, None
 
 
-def unread(files, mod, zips=None, done=(), offered=(), refused=(), nobodys=None):
+def unread(files, mod, zips=None, done=(), offered=(), refused=()):
     """([(name, its paths, how, told)] not read, by name, paths not checked): what was chosen that `mod` read nothing of
     and that some importer would take by itself. how: ALONE, COLUMNS, UNFIT or ZIP; told: `mod` is the importer that would
     take it, and says itself what the file lacks. A thing is read when mod.reads(files) names a file of it, or, for an
     importer without reads(), when mod.detect finds it to be its kind; an upload of one thing is never said to be another
     kind of file. done: files read some other way (a spreadsheet's matched columns); offered: those offered as documents
     already (jobs.aside_candidates); refused: those parse() left out with a note of why (common.NotRead), though reads()
-    or done named them. nobodys: a list, given what no importer would take. A zip left inside a zip, which nothing opens, is told apart, but not one in an export
+    or done named them. A zip left inside a zip, which nothing opens, is told apart, but not one in an export
     that was read."""
     if getattr(mod, "READS_SCAN", False):
         return [], []
@@ -411,10 +409,7 @@ def unread(files, mod, zips=None, done=(), offered=(), refused=(), nobodys=None)
         out.extend((r.rsplit("/", 1)[-1], [r], ZIP, False) for r in its
                    if r.lower().endswith(".zip") and r not in ours and r not in offered and len(files) > 1)
 
-    never = []
-    items = _items(files, mod, zips or {}, mods, never)
-    if nobodys is not None:
-        nobodys += [r for r in never if r not in ours and r not in offered]
+    items = _items(files, mod, zips or {}, mods)
     for name, at, its in items:
         if set(its) <= offered:
             continue
@@ -442,16 +437,20 @@ def unread(files, mod, zips=None, done=(), offered=(), refused=(), nobodys=None)
             how = UNFIT
         if hit is not None:
             out.append((name, sorted(its), how, hit is mod and how != ALONE))
-        elif (pdf or nobodys is not None) and sum(r.lower().endswith(".pdf") for r in its) > pdf_labs.DETECT_PDFS:   # not all of them were looked at
+        elif pdf and len(its) > pdf_labs.DETECT_PDFS:   # not all of them were looked at
             unchecked += its
         else:
             zips_in(its)
-            if nobodys is not None:
-                nobodys += [r for r in its if not r.lower().endswith(".zip")]
     return sorted(out), sorted(unchecked)
 
 
-_PAPERS = _NEVER + (".pdf", ".doc", ".docx", ".odt", ".rtf", ".txt", ".htm", ".html", ".pages", ".xls", ".xlsx")
+# what's a picture or a paper by its name, not data (an Apple Health export's routes are)
+_PAPERS = tuple(x for x in _NEVER if x != ".gpx") + (".pdf", ".txt", ".pages")
+
+
+def paper(rel):
+    """Whether a file is a picture or a paper by its name, and holds no table or measurement of its own (a scan's own format)."""
+    return rel.lower().endswith(_PAPERS) and not rel.lower().endswith((".xls", ".xlsx", ".ods", ".dcm"))
 
 
 # what a health summary's zip has around it by the standard portals write it to (IHE XDM): how to open it, its list and its looks
@@ -465,45 +464,76 @@ def _wrapping(files):
     return {r for r, i in at.items() if r[:i] in roots and _XDM.fullmatch(r[i:])}
 
 
-def _read_of(files, mod, data, done, notes):
-    """(phone mode) (the files parse() read, those its notes say it didn't): those `mod` reads (reads(), done), or knows by
-    themselves where it has no reads(), and those the records link. Of a portal's export its papers only where a record or a note
-    names them; its data files, and all of Sanguity's own, are taken as read."""
-    linked = {d["url"].split("#", 1)[0] for d in data["details"].values()
-              if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str)}
-    if hasattr(mod, "own"):   # the photos its journal and its insurance cards name, whatever they're called
-        def strings(x):
-            for y in x.values() if isinstance(x, dict) else x if isinstance(x, list) else ():
-                yield from [y] if isinstance(y, str) else strings(y)
-        named = {*strings(data.get("journal")), *strings(data.get("insurance"))}
-        linked |= {r for r in files if (m := re.search(r"(?:^|/)((?:journal|insurance)/.+)$", r)) and m[1] in named}
-    reads = getattr(mod, "reads", None)
-    ours = set(done) | (set(reads(files)) if reads else {r for r, p in files.items() if scores({r: p}, [mod])[0][0] >= THRESHOLD})
-    told = {w.file for w in notes if isinstance(w, NotRead) and w.why}
-    if hasattr(mod, "exports") and not hasattr(mod, "own"):
-        papers, said = {r for r in ours if r.lower().endswith(_PAPERS)} - linked, " ".join(map(str, notes))
-        ours -= papers
-        shown = lambda r: re.sub("[“”]", '"', r.rsplit("/", 1)[-1])   # noqa: E731  (as common.LeftOut has a name)
-        told |= {r for r in papers if (n if len(n := shown(r)) <= 60 else n[:59]) in said}
-    return (ours | linked) - {w.file for w in notes if isinstance(w, NotRead)}, told
+def _left_by(files, mod, reading, data, notes, zips):
+    """(phone mode) What `mod` left of an upload, by what it said as it read (reading: common.Reading; its notes: its warnings) and
+    what its records link; never by looking at its files again. Only what would become of a file that wasn't read, added by itself, is looked at:
+    {"unread": [[name, its paths, how, told]], what was picked that nothing was read of and that some importer would take
+    (unread()'s); "left": {path: ALONE, "none", or "late" where that wasn't looked into}, every other file that wasn't read; "told": those of which a note
+    of mod's says so; "unsure": those of all these that may be one a record names; "reasons": mod's notes that each
+    say why one file wasn't read}, and the warnings that are left. One that said nothing of its reading leaves nothing: it isn't known."""
+    from . import pdf_labs
+    why = {w.file: w for w in notes if isinstance(w, NotRead) and w.why}
+    told = {**reading.told, **why}.keys() & files.keys()
+    read = (reading.read | {d["url"].split("#", 1)[0] for d in data["details"].values()
+                            if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str)}) - told
+    if not read:
+        return {"unread": [], "left": {}, "told": [], "unsure": [], "reasons": []}, notes
+    around = {r for r in reading.own if not r.lower().endswith(_PAPERS)} | _wrapping(files)
+    # a PDF its reader looked at and took nothing from holds no lab report, and nothing else reads one
+    empty = {r for r in files if r not in read and r.lower().endswith(".pdf")} if mod is pdf_labs else set()
+    mods, picked, probed = importers(), {}, {True: 0, False: 0}
+    things, left, taken = [], {}, set()   # taken: those a note is of that another importer would take
 
+    def becomes(at, its):
+        """(the importer that would take these by themselves, how), or (None, "none") or (None, "late")."""
+        its = {r: p for r, p in its.items() if r not in empty}
+        if all(_beside(r) or r.lower().endswith((*_NEVER, ".zip")) for r in its):
+            return None, "none"
+        pdf = all(r.lower().endswith(".pdf") for r in its)
+        if probed[pdf] >= (PDF_PROBE_MAX if pdf else PROBE_MAX):
+            return None, "late"
+        probed[pdf] += 1
+        alone, pdfs = _alone(at, its), {r for r in its if r.lower().endswith(".pdf")}
+        hit, how = _hit(alone, mods, False) if not pdf else (pdf_labs, ALONE) if pdf_labs.any_known(alone, pdf_labs.DETECT_PDFS) else (None, None)
+        if hit is None and len(pdfs) > pdf_labs.DETECT_PDFS:   # not all of them were looked at
+            return None, "late"
+        if hit is None:
+            empty.update(pdfs)
+        return hit, how or "none"
 
-def left_over(files, named, missed, unchecked):
-    """(phone mode) {path: what becomes of it by itself} of every file that's neither among named, those read or told of, nor named by unread(): ALONE where it would be read (or its
-    columns asked for), "late" where that wasn't looked into, else "none"."""
-    told, out, probes, pdfs = {r for x in missed for r in x[1]}.union(named, unchecked), {}, 0, 0
-    for rel, path in sorted(files.items()):
-        if rel in told:
-            continue
-        name, pdf = rel.rsplit("/", 1)[-1], rel.lower().endswith(".pdf")
-        if _beside(rel) or rel.lower().endswith((*_NEVER, ".zip")):
-            out[rel] = "none"
-        elif (pdfs >= PDF_PROBE_MAX) if pdf else (probes >= PROBE_MAX):
-            out[rel] = "late"
-        else:
-            pdfs, probes = pdfs + pdf, probes + (not pdf)
-            out[rel] = ALONE if _hit({name: path}, importers(), pdf)[1] in (ALONE, COLUMNS) else "none"
-    return out
+    for rel in files:
+        picked.setdefault((zips or {}).get(rel) or rel, {})[rel] = files[rel]
+    # plain text last: what a cap leaves unchecked is then the least likely to be records
+    for name, its in sorted(picked.items(), key=lambda x: (all(r.lower().endswith(".txt") for r in x[1]), x[0])):
+        some = not read.isdisjoint(its)
+        if not some and told.isdisjoint(its):   # nothing of it was read, nor said
+            hit, how = becomes(name[:-4] + "/" if name not in its else name[:name.rfind("/") + 1], its)
+            if hit is not None:
+                things.append([name, sorted(its), how, hit is mod and how != ALONE])
+                continue
+            if name in its or how == "late" or len(its) == 1 and not min(its).lower().endswith(".zip"):
+                left.update(dict.fromkeys(its, how))
+                continue
+        for rel in sorted(its):
+            if rel in read or some and rel in around:
+                continue
+            if rel in told and rel not in why:   # (what's said of it stands)
+                continue
+            if rel.lower().endswith(".zip"):
+                things.append([rel.rsplit("/", 1)[-1], [rel], ZIP, False])
+                continue
+            hit, how = becomes(rel[:rel.rfind("/") + 1], {rel: its[rel]})
+            if rel in told and (hit in (None, mod) or how == UNFIT):
+                continue
+            taken.add(rel)
+            if rel == name and hit is not None:
+                things.append([name, [rel], how, False])
+            else:
+                left[rel] = ALONE if how in (ALONE, COLUMNS) else "none" if how == UNFIT else how
+    notes = [w for w in notes if not isinstance(w, NotRead) or w.why and w.file not in taken]
+    said = [str(w) for w in notes if isinstance(w, NotRead) or w in reading.told.values()]
+    left_ = set(left).union(told - taken, *(x[1] for x in things))
+    return {"unread": sorted(things), "left": left, "told": sorted(told - taken), "unsure": sorted(reading.unsure & left_), "reasons": said}, notes
 
 
 def unread_said(things, unchecked=False):
@@ -544,14 +574,13 @@ def _notes(mod, things, warnings):
     importer would take: it offers to match its columns, which that file wouldn't get. The first SAID_UNREAD are shown
     open where the note says it all (told): the importer that left it is the one that would take the file, or none can
     read it as it is. The others stay among the closed notes, their files named by unread_said()."""
-    from .. import config
     of, kept, shown, noted = {r: x for x in things for r in x[1]}, [], [], set()
     for w in warnings:
         thing = of.get(getattr(w, "file", None))
         if thing and (thing[2] == ALONE or not w.why or mod.NAME == "csv" and not thing[3]):
             continue
         kept.append(w)
-        if thing and (thing[3] or thing[2] == UNFIT) and (config.PHONE or len(shown) < SAID_UNREAD):   # (jobs has a phone's first few)
+        if thing and (thing[3] or thing[2] == UNFIT) and len(shown) < SAID_UNREAD:
             shown.append(w)
             noted.add(thing[0])
     return [(n, its, how, n in noted) for n, its, how, _ in things], kept, shown
@@ -654,8 +683,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
     from . import _people
-    from .common import Check, as_reported, whose_heard
-    with as_reported((reported or {}).get(mod.NAME)), whose_heard() as whom:
+    from .common import Check, as_reported, reading_heard, whose_heard
+    with as_reported((reported or {}).get(mod.NAME)), whose_heard() as whom, reading_heard() as reading:
         kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
               else {"money_out": money} if money else {})
         if mod.NAME == "csv" and csv_columns:
@@ -687,17 +716,16 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     refused = [w.file for w in out.get("warnings") or [] if getattr(w, "why", False)]
-    nobodys = [] if config.PHONE else None
-    missed, unchecked = unread(files, mod, zips, csv_columns or (its if its is not files else ()), offered, refused, nobodys)
-    if config.PHONE:   # each file that wasn't read is named: with its importer's reason where it has one, else by what can be done with it
-        done = csv_columns or (its if its is not files else ())
-        was, told = _read_of(files, mod, out["data"], done, out["warnings"])
-        left = {**dict.fromkeys(nobodys, "none"), **left_over(files, was.union(told, nobodys, _wrapping(files)), missed, unchecked)}
-        out["warnings"] = [w for w in out["warnings"] if not (isinstance(w, NotRead) and not w.why)]
-    missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
+    if config.PHONE:
+        left, notes = _left_by(files, mod, reading, out["data"], out.get("warnings") or [], zips)
+        unchecked, shown = [], ()   # (the job has "reasons" open)
+    else:
+        missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
+        missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
+        left = {"unread": [list(x) for x in missed]}
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "withdrawn": out.get("withdrawn") or [],
-            "unread": [list(x) for x in missed], "unchecked": unchecked, **({"left": left, "told": sorted(told), "reasons": [str(w) for w in notes if isinstance(w, NotRead)]} if config.PHONE else {}),
+            **left, "unchecked": unchecked,
             "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
             "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,

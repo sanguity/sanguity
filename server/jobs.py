@@ -371,6 +371,10 @@ def _plans(db, pid, importer, data, keep=()):
     return unitreview.plan(db, pid, importer, data, labmap.plan(db, pid, importer, data, keep=keep))
 
 
+# what a read, its preview and its summary hold of the files that weren't read (#1671); the last four on a phone alone: _left_of, not_read
+OF_UNREAD = ("unread", "unread_how", "unread_files", "unchecked", "keepable", "unread_notes", "left_out")
+
+
 def _sealed(name, data, watch, names, labs, units, extra):
     """A read's preview file's text (ValueError for a number no JSON reads: NaN, Infinity)."""
     return steady.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
@@ -378,7 +382,7 @@ def _sealed(name, data, watch, names, labs, units, extra):
                          **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
                          **({"about": extra["about"]} if extra.get("about") else {}),   # (phone mode: phone_move.cleaned)
                          **({"reported": extra["reported"]} if extra.get("reported") else {}),
-                         **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked", "keepable", "unread_notes") if extra.get(k)},
+                         **{k: extra[k] for k in OF_UNREAD if extra.get(k)},
                          **({"people": extra["people"]} if extra.get("people") else {}),
                          **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
                          **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
@@ -448,8 +452,7 @@ def _import(db, j, options=None):
             missed = [x for x in extra.pop("unread", []) if not set(x[1]) <= gone]
             late = [p for p in extra.pop("unchecked", []) if p not in gone]
             if config.PHONE:
-                late, left_, noted, unread_ = _left_of(files, uploads.picked_files(db, pid, upload_id), keeps, missed, late,
-                                                       {p: how for p, how in (extra.pop("left", None) or {}).items() if p not in gone}, extra.pop("told", None) or [], extra)
+                left_, noted, unread_ = _left_of(files, uploads.ready_entries(db, pid, upload_id), keeps, missed, read_in, extra)
             said = None
             if missed or late:
                 extra.update(unread=[x[0] for x in missed], unread_how=[x[2] for x in missed], unchecked=bool(late),
@@ -459,7 +462,7 @@ def _import(db, j, options=None):
                     warnings.append(said)
                     extra["check"] = [*extra.get("check", []), said]
             if config.PHONE:   # what isn't read is said first, and the import isn't called by it (phone_review._unread)
-                extra["unread_files"] = sorted(unread_)   # (none of them is exported: not_read)
+                extra["unread_files"] = sorted(unread_)
                 reasons = list(dict.fromkeys(w for w in extra.pop("reasons", None) or [] if w in warnings))   # (its importer's own, for each a file)
                 more = ()
                 if len(reasons) > NAMED:
@@ -535,7 +538,7 @@ def _import(db, j, options=None):
             report = {**_report(db, pid, mod.NAME, data, watch, labs, units, extra.get("people"), extra.get("own"), names, extra.get("about")), **_titled(j), **title}
             if own_file and not config.PHONE:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
-            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked", "keepable", "unread_notes"):   # how a payments spreadsheet's signs were read, which the review
+            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", *OF_UNREAD):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
             if config.PHONE and options and (options.get("by") or options.get("by_hand")):   # chosen for this file, not kept whole
@@ -599,44 +602,57 @@ OF_A_ZIP = ("Not read in this import: {}, from a zip. Add it by itself to have i
 NAMED = 5   # files in one note of those that weren't read, and notes of one each; the rest are counted
 
 
-def _left_of(files, picked, keeps, missed, late, left, told, extra):
-    """(phone mode) What a read left of the files picked (uploads.picked_files): ([the paths not looked into that no name here is of], [the
-    names of those that were read], [the notes of the others, but for unread_said's and the importer's own], {every path that wasn't read}). keeps: _keepable's,
-    given "cant"; missed, late: importers.unread's; left, told: importers.read's, {path: what becomes of it by itself} of those no note names yet, and the paths
-    its importer's notes are of. extra gets "keepable": those of the ones picked that can be kept, each by itself."""
+def _left_of(files, entries, keeps, missed, linked_, extra):
+    """(phone mode) What a read left of the files picked (entries: uploads.ready_entries): ([the names of those that were read], [the notes of the
+    others, but for unread_said's and the importer's own], {every path that wasn't read}). keeps: _keepable's, given "cant"; missed:
+    importers.read's "unread"; linked_: linked()'s. Of extra, "left", "told" and "unsure" (importers._left_by) are taken; it gets "keepable", those of the ones
+    picked that can be kept, each by itself, and "left_out": the sealed names of those an export leaves out (not_read)."""
     from . import phone_keep
     from .phone_review import _first, quoted
+    left, told, unsure = extra.pop("left", None) or {}, extra.pop("told", None) or [], extra.pop("unsure", None) or []
+    left = {p: how for p, how in left.items() if p not in linked_}   # (whatever its reader says)
     junk = lambda n: registry._beside(n) or n.lower().endswith(".ds_store") or "__MACOSX/" in n   # noqa: E731  (what a computer leaves beside files)
-    unread = {*(p for x in missed for p in x[1]), *late, *left, *told}
-    its = {n: [p for p in sorted(of) if p in left and not junk(p)] for n, of in picked.items()}
-    can = {p for ps in its.values() for p in ps if left[p] == "none" and phone_keep._kind(files[p])}
+    picked = {}
+    for e in entries:
+        picked.setdefault(e.get("z") or e["p"], set()).add(e["p"])
+    unread = {*(p for x in missed for p in x[1]), *left, *told}
+    images = {p for p in unread if phone_keep._kind(files[p])}
+    extra["left_out"] = [e["f"] for e in entries if e["p"] in unread.difference(unsure, linked_) and (e["p"] in images or left.get(e["p"]) == "none" and registry.paper(e["p"]))]
+    can = {p for p in images if left.get(p) == "none" and not junk(p)}
     keeps["cant"] = phone_keep.refused({p: f for p, f in files.items() if p in can or keeps["offer"]}, pdfs=True)
     cant, can = {p: w for p, w in keeps["cant"].items() if p in can}, can - set(keeps["cant"])
-    unlooked, whole, strange, inner, read_ = [n for n, of in picked.items() if of <= unread and of & set(late)], [], [], [], []
-    for n, ps in its.items():
-        if n in picked[n]:   # (picked by itself)
-            strange += [p for p in ps if p not in can and p not in cant and left[p] == "none"]
-            read_ += [p for p in ps if left[p] != "none"]
-        elif ps and len(ps) == len(picked[n]) and can.issuperset(ps):
+    whole, inner = [], []   # the zips that would be kept whole; what's named by itself of the others
+    said = {"late": [], "none": [], registry.ALONE: []}   # by what becomes of them: names of files, and of zips of which nothing is known
+    for n, of in picked.items():
+        ps = [p for p in sorted(of) if p in left and not junk(p)]
+        hows = {left[p] for p in ps}
+        if n in of:   # (picked by itself)
+            if ps and n not in can and n not in cant:
+                said[left[n]].append(n)
+        elif ps and len(ps) == len(of) and can.issuperset(ps):
             whole.append(n)
-        elif len(ps) == sum(not junk(p) for p in picked[n]) and not any(p in can or p in cant for p in ps):   # (nothing in it is known)
-            strange += [n] if ps else []
+        elif ps and len(ps) == sum(not junk(p) for p in of) and len(hows) == 1 and hows <= {"late", "none"} and not any(p in can or p in cant for p in ps):
+            said[left[ps[0]]].append(n)   # (all of it is one: nothing in it is known, or looked into)
         else:
-            inner += ps
-    unsure = {p for p in inner if left[p] == "late" and not p.lower().endswith(".pdf")}
-    unlooked += sorted(unsure)
-    strange += [p for p in inner if left[p] == "none" and p not in can and p not in cant]
-    read_ += [p for p in inner if p not in unsure and left[p] != "none"]
+            inner += [p for p in ps if p in can]
+            for p in ps:
+                if p not in can and p not in cant:
+                    said[left[p]].append(p)
     extra["keepable"] = [n for n in picked if n in can]
+    names = collections.Counter(posixpath.basename(p) for p in files)
 
-    def note(said, names):
-        return [said[len(names) > 1].format(_first([quoted(posixpath.basename(n), 60) for n in names], NAMED))] if names else []
-    notes = [*note(NOT_LOOKED, unlooked), *note(OF_A_ZIP, read_), *note(IN_A_ZIP, [p for p in inner if p in can]), *note(KEEP_ZIP, whole), *note(NOT_TOLD, strange),
+    def called(p):   # with its zip where another has the name
+        z = next((n for n, of in picked.items() if p in of and p != n), None)
+        name = posixpath.basename(p)
+        return quoted(f"{posixpath.splitext(posixpath.basename(z))[0]}/{name}" if z and names[name] > 1 else name, 60)
+
+    def note(words, of):
+        return [words[len(of) > 1].format(_first([called(p) for p in of], NAMED))] if of else []
+    notes = [*note(NOT_LOOKED, said["late"]), *note(OF_A_ZIP, said[registry.ALONE]), *note(IN_A_ZIP, inner), *note(KEEP_ZIP, whole), *note(NOT_TOLD, said["none"]),
              *(f"Not read in this import: {x}" for x in list(cant.values())[:NAMED])]
     if len(cant) > NAMED:
         notes.append(f"Not read in this import: {len(cant) - NAMED:,} more that can't be kept as documents.")
-    named = set().union(*(picked.get(n, ()) for n in unlooked))
-    return [p for p in late if p not in named], [n for n, of in picked.items() if not of <= unread and not junk(n)], notes, unread
+    return [n for n, of in picked.items() if not of <= unread and not junk(n)], notes, unread
 
 
 class NoMatch(Failed):
@@ -954,7 +970,7 @@ def _freshen(db, pid, jid, state="preview"):
         held = steady.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked", "keepable", "unread_notes",
+        report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", *OF_UNREAD,
                                           "answers", "by_hand") if old.get(k)},   # (#1672, #1383; the last two the phone app's, phone_review.py)
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("people"), held.get("own"),
                             held.get("paths") or (), held.get("about"))}
@@ -1133,7 +1149,7 @@ def _save(db, j, stamp=None, rev=None, tried=False):
         summary["counts"]["documents"] = 0
         if config.PHONE:
             summary["phone"] = phone_review.beyond(new)
-        for k in ("unread", "unread_how", "unread_files", "unchecked", "keepable", "unread_notes"):   # (#1671) for Import history and the saved card
+        for k in OF_UNREAD:   # (#1671) for Import history and the saved card
             if held.get(k):
                 summary[k] = held[k]
         summary["skipped"] = {k: skipped[k] for k in ("events", "kinds", "results", "other")}
@@ -2261,15 +2277,16 @@ def _waits_to_be_kept(summary):
 
 
 def not_read(db, pid):
-    """(phone mode) {(upload, path)} of the files that no import of their upload read, waiting or saved, though each said so of them: they were
-    neither added nor kept, so Export everything leaves them out."""
-    of, masked = {}, _payments.masked_filename
+    """(phone mode) {(upload, sealed file's name)} of the pictures, PDFs and papers that every import of their upload, waiting or saved, was sure it didn't
+    read or link (_left_of): they were neither added nor kept, so Export everything leaves them out. Nothing else is: not data, and not
+    a file of an import that says nothing of it, as those made before this was noted."""
+    of = {}
     for r in db.execute("SELECT upload_id, summary FROM jobs WHERE profile_id=? AND state IN ('preview','done')", (pid,)) if config.PHONE else ():
         its = set()
         with contextlib.suppress(crypto.KeyError_, ValueError):   # (what can't be read says nothing against a file)
-            its = set((json.loads(crypto.dec(r["summary"])) if r["summary"] else {}).get("unread_files") or [])
+            its = set((json.loads(crypto.dec(r["summary"])) if r["summary"] else {}).get("left_out") or [])
         of[r["upload_id"]] = of[r["upload_id"]] & its if r["upload_id"] in of else its
-    return {(i, p) for i, its in of.items() if its for p in (e["p"] for e in uploads.ready_entries(db, pid, i)) if p in its or masked(p) in its}
+    return {(i, f) for i, its in of.items() for f in its}
 
 
 FIRST_PULL_CANCELLED = "Its source was disconnected before this first pull was saved, so nothing from it was kept."
@@ -2601,7 +2618,8 @@ def _check_answer(out, name, found, files, cycle, scan, choose):
     sure(len(out["tied"]) <= len(known) and len(warnings) <= MOST_NOTES)
     sure(isinstance(out.get("cycle"), bool) and not (out["cycle"] and not (cycle and getattr(mod, "READS_CYCLE", False))))
     sure(all(isinstance(out.get(k) or [], list) and len(out.get(k) or []) <= MOST_NOTES for k in ("unread", "unchecked", "check")))
-    sure(words(out.get("check") or []) and words(out.get("unchecked") or []) and words(out.get("told") or [], len(files)) and words(out.get("reasons") or [], len(warnings)))
+    sure(words(out.get("check") or []) and words(out.get("unchecked") or []) and words(out.get("reasons") or [], len(warnings)))
+    sure(all(words(out.get(k) or [], len(files)) and set(out.get(k) or []) <= set(files) for k in ("told", "unsure")))
     sure(isinstance(out.get("left") or {}, dict) and all(p in files and how in (registry.ALONE, "late", "none") for p, how in (out.get("left") or {}).items()))
     out["reasons"] = [sandbox.told(w) for w in out.get("reasons") or []]
     who, gone = out.get("people") or [], out.get("withdrawn") or []
@@ -2793,7 +2811,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                         and isinstance(x[0], str) and isinstance(x[1], list) and all(p in files for p in x[1])
                         and isinstance(x[2], str)],
              "unchecked": [p for p in out.get("unchecked") or [] if p in files],
-             **({"left": out.get("left"), "told": [p for p in out.get("told") or [] if p in files], "reasons": out.get("reasons")} if config.PHONE else {}),
+             **({k: out.get(k) for k in ("left", "told", "unsure", "reasons")} if config.PHONE else {}),
              "withdrawn": preview.withdrawn(db, pid, out.get("withdrawn")) if pid else None,   # (names records here: for the review, never kept)
              "people": _people.distinct(out.get("people")),   # (whose records it says they are: for the review, never kept)
              "check": [w for w in out.get("check") or [] if isinstance(w, str) and w in said]}   # (#1383) warnings the review shows open

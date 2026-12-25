@@ -22,6 +22,7 @@ Standard library only, like every importer.
 import bisect, collections, datetime, re
 
 from . import pdf_labs, pdf_layouts, scan_read
+from .common import took
 
 NAME = "scan-labs"
 LABEL = "Lab results read from a scanned report"
@@ -78,6 +79,7 @@ def parse(files, scan=None):
     if len(files) != 1 or len(found) != 1:
         raise ValueError("A document's results are read from that document alone.")
     rel, path = found[0]
+    took(rel)
     m = FILE.match(rel)
     doc, ext = m.group(1), m.group(2).lower()
     warnings, sources, marks = [], [], []

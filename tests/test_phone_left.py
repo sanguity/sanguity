@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""What an import on a phone says of the files that weren't read, and which of them an export leaves out: both by what the importer
+said as it read (common.Reading, importers._left_by, jobs._left_of), never worked out a second time.
+
+- Every importer's fixtures, alone and with a second file, a photo and a letter beside them, loose and in a zip, and two of one kind: the records are the same
+  without each file that's said not to have been read, and every file whose removal changes them is in the export, whole.
+- The mixes that went wrong: files a look at their beginning doesn't know, two exports, a link into another zip, many letters.
+- An export leaves out no data, nothing of an import made before this was noted, and nothing that may be linked.
+
+Fictional data only.
+
+  python3 tests/test_phone_left.py
+"""
+import contextlib, io, itertools, json, os, tempfile, unittest, zipfile
+
+import test_phone_keep as keeping   # (first: it points the app at a folder of its own, in phone mode)
+from test_phone_keep import CCD, CSV, JPEG, LABS, LETTER, Keeping, inside, layered, new_profile, review, sent, until, zipped
+
+from server import crypto, db as dbm, export, handed, importers, jobs, uploads   # noqa: E402
+from server.importers import common   # noqa: E402
+
+setUpModule, tearDownModule = keeping.setUpModule, keeping.tearDownModule
+FIXTURES = os.path.join(keeping.mode.ROOT, "tests", "fixtures", "importers")
+A_B = b"A,B\n1,2\n"
+BUNDLE = ("resourceType", "Bundle")
+
+
+def tree(at):
+    """[(path, bytes)] of a folder of the fixtures."""
+    out = []
+    for d, _, names in os.walk(os.path.join(FIXTURES, at)):
+        for n in names:
+            with open(os.path.join(d, n), "rb") as f:
+                out.append((os.path.relpath(os.path.join(d, n), os.path.join(FIXTURES, at)), f.read()))
+    return sorted(out)
+
+
+def seen(n, name):
+    return {"resourceType": "Observation", "id": f"o{n}", "status": "final", "category": [{"coding": [{"code": "laboratory"}]}], "code": {"text": name},
+            "effectiveDateTime": "2026-01-05T09:00:00Z", "valueQuantity": {"value": 5 + n, "unit": "mg/dL"}}
+
+
+def linking(url):
+    return {"resourceType": "DocumentReference", "id": "d1", "status": "current", "date": "2026-01-05T09:00:00Z", "type": {"text": "Letter"},
+            "content": [{"attachment": {"contentType": "application/pdf", "url": url, "title": "Letter"}}]}
+
+
+def bundle(*resources, last=False):
+    parts = [BUNDLE, ("type", "collection"), ("entry", [{"resource": r} for r in resources])]
+    return json.dumps(dict(parts[1:] + parts[:1] if last else parts)).encode()
+
+
+def lines(*those):
+    return b"\n".join(x if isinstance(x, bytes) else json.dumps(x).encode() for x in those)
+
+
+def letters(n, start=""):
+    return [(f"{start}letter {i:02}.pdf", layered(f"Dear Rosalind, {start}letter number {i} went well.")) for i in range(1, n + 1)]
+
+
+def uploaded(pid):
+    """{name as picked: bytes} of the added files in its export."""
+    with contextlib.closing(dbm.connect()) as db, zipfile.ZipFile(io.BytesIO(b"".join(export.stream(export.plan(db, pid), "phone")))) as z:
+        return {n.split("/", 2)[2]: z.read(n) for n in z.namelist() if n.startswith("uploads/")}
+
+
+def summary(jid):
+    with contextlib.closing(dbm.connect()) as db:
+        return json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()[0]))
+
+
+class Left(Keeping):
+    def added(self, files):
+        """(its profile, its import, the notes of what wasn't read) of files, as they wait at their review."""
+        pid = new_profile()
+        jid = sent(pid, files)
+        r = review(pid, jid)
+        self.assertEqual(r["state"], "review", r)
+        return pid, jid, [n["said"] for n in r["notes"] if n.get("unread")]
+
+
+class Mixes(Left):
+    def told(self, files, want, out=None):
+        """The notes of what wasn't read are want; an export has all of the files but those not in out, now and once they're saved."""
+        pid, jid, notes = self.added(files)
+        self.assertEqual(notes, want)
+        if out is None:
+            out = [n for name, raw in files for n in (zipfile.ZipFile(io.BytesIO(raw)).namelist() if name.endswith(".zip") else [name])]
+        self.assertEqual(sorted(map(os.path.basename, uploaded(pid))), sorted(map(os.path.basename, out)))
+        r = review(pid, jid)
+        if r["can_add"]:
+            waiting = uploaded(pid)
+            self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": r["mark"]}).status_code, 200)
+            until(lambda: review(pid, jid)["state"] == "saved")
+            self.assertEqual(uploaded(pid), waiting)
+        return pid, jid
+
+    def test_records_a_first_look_doesnt_know(self):
+        labs = ("labs.json", bundle(seen(1, "Ferritin")))
+        long = {"text": {"div": "a" * 70_000}, **seen(2, "Glucose")}
+        for name, raw in (("all.json", bundle(*(seen(i, f"Test {i}") for i in range(2, 300)), last=True)), ("x.ndjson", lines(b"", seen(2, "Glucose"))),
+                          ("x.ndjson", lines(b"odd", seen(2, "Glucose"))), ("x.ndjson", lines(long, seen(3, "Iron")))):
+            with self.subTest(raw[:20]):
+                self.told([labs, (name, raw)], [])
+
+    def test_two_apple_health_zips(self):
+        """The second's Health Records are read, its own data isn't."""
+        _, jid = self.told([("ecg.zip", zipped(tree("apple-health/ecg"))), ("hr.zip", zipped(tree("apple-health/health-records")))],
+                           ["Not read in this import: “hr/export.xml”, from a zip. Add it by itself to have it read."])
+        self.assertEqual([os.path.basename(x) for x in summary(jid)["unread_files"]], ["export.xml"])
+
+    def test_an_exports_routes(self):
+        """What an export always has around it isn't something left unread."""
+        its = [*tree("apple-health/ecg"), ("apple_health_export/workout-routes/route_1.gpx", b"<gpx/>"), ("apple_health_export/export_cda.xml", CCD)]
+        self.told([("export.zip", zipped(its))], [])
+
+    def test_a_summary_by_another_name(self):
+        self.told([("v.zip", zipped([("a.xml", CCD), ("CCD_2.html", tree("ccda/harbor-view-ccd")[0][1])]))], [])
+
+    def test_a_link_into_a_zip(self):
+        """A letter one file links and another zip holds is read; the report beside it isn't."""
+        files = [("a.json", bundle(linking("docs/l.pdf"), seen(1, "Iron"))), ("docs.zip", zipped([("l.pdf", LETTER), ("quest.pdf", LABS["quest"])]))]
+        self.told(files, ["Not read in this import: “quest.pdf”, from a zip. Add it by itself to have it read."], {"a.json", "l.pdf"})
+
+    def test_a_link_that_may_be_either(self):
+        """Two files have the name a record links: which it is can't be told, so both are in an export."""
+        for url in ("l.pdf", "https://portal.example/Binary/l.pdf"):
+            with self.subTest(url):
+                files = [("a.json", bundle(linking(url), seen(1, "Iron"))), *((f"{z}.zip", zipped([("l.pdf", LETTER + z.encode())])) for z in "xy")]
+                pid, _, notes = self.added(files)
+                self.assertEqual(notes, ["Not read in this import: “x.zip” and “y.zip”. Add each again by itself to keep what's in it as documents."])
+                self.assertEqual(sorted(uploaded(pid)), ["a.json", "x/l.pdf", "y/l.pdf"])
+
+    def test_many_letters(self):
+        """Each was looked at, and is told so: loose, in a zip, and in a zip beside them."""
+        five = "“letter 01.pdf”, “letter 02.pdf”, “letter 03.pdf”, “letter 04.pdf”, “letter 05.pdf” and"
+        quest, keep_ = ("quest.pdf", LABS["quest"]), "Add each again by itself to keep it as a document."
+        self.told([quest, *letters(7)], [f"Not read in this import: {five} 2 more. {keep_}"], {"quest.pdf"})
+        self.told([("v.zip", zipped([quest, *letters(7)]))], [f"Not read in this import: {five} 2 more, from a zip. {keep_.replace('again ', '')}"], {"quest.pdf"})
+        self.told([quest, *letters(12), ("x.zip", zipped(letters(8, "other ")))],
+                  [f"Not read in this import: {five} 7 more. {keep_}", "Not read in this import: “x.zip”. Add it again by itself to keep what's in it as documents."], {"quest.pdf"})
+
+    def test_letters_not_looked_into(self):
+        """Beside a spreadsheet only the first few are: of the others only that is said."""
+        got = self.told([("labs.csv", CSV), ("v.zip", zipped(letters(8))), *letters(7, "a ")], [
+            "Not read in this import: “a letter 01.pdf”, “a letter 02.pdf”, “a letter 03.pdf”, “a letter 04.pdf” and “a letter 05.pdf”. Add each again by itself to keep it as a document.",
+            "Not read in this import: “a letter 06.pdf”, “a letter 07.pdf” and “v.zip”. Sanguity didn't look into them: add them again by themselves."], {"labs.csv"})
+        self.assertEqual(len(summary(got[1])["unread_files"]), 15)
+
+    def test_its_own_reason_once(self):
+        """A spreadsheet that lacks its columns, and a file that's cut short, have one note each."""
+        for files in ([("labs.csv", CSV), ("other.csv", A_B)], [("v.zip", zipped([("labs.csv", CSV), ("other.csv", A_B)]))]):
+            pid, _, notes = self.added(files)
+            self.assertEqual((len(notes), "other.csv has no column for" in notes[0], sorted(uploaded(pid))), (1, True, ["labs.csv", "other.csv"]), notes)
+        self.told([("labs.json", bundle(seen(1, "Ferritin"))), ("cut.json", bundle(seen(2, "Glucose"))[:-20])], ["cut.json couldn't be read and was skipped."])
+        self.told([("labs.json", bundle(seen(1, "Ferritin"))), ("cut.ndjson", b"{\n{")], ["cut.ndjson: skipped 2 lines that couldn't be read."])
+
+    def test_another_importers_file(self):
+        """A file that lacks what this importer asks for, but that another one reads, is told to be added by itself, and has no other note."""
+        claims = tree("claims-csv/eob")[0][1]
+        self.told([("labs.csv", CSV), ("claims.csv", claims)], ["Not read in this import: labs.csv. Sanguity reads one kind of file at a time: add it again by itself."])
+
+    def test_numbers_in_names(self):
+        """Two names that are one once their long numbers are masked."""
+        pid, _, _ = self.added([("Bank 123456789012.csv", CSV), ("Bank 999956789012.csv", A_B), ("Scan 999956789012.jpg", JPEG)])
+        self.assertEqual(sorted(uploaded(pid)), ["Bank 123456789012.csv", "Bank 999956789012.csv"])
+
+
+class Exported(Left):
+    def test_only_what_is_surely_no_data(self):
+        """A picture, a PDF or a paper is left out, whatever it's called; a table, a file nobody knows and one never looked into aren't."""
+        gone = [("photo.jpg", JPEG), ("photo", JPEG + b"x"), ("letter.pdf", LETTER), ("a.docx", b"PK"), ("page.html", b"<p>x</p>"), ("notes.md.txt", b"hello")]
+        here = [("labs.json", bundle(seen(1, "Iron"))), ("odd.bin", b"\0"), ("table.xlsx", b"PK"), ("labs.csv", CSV), ("labs.txt", CSV), ("in.zip", zipped([("a.csv", CSV)])), ("ccd.xml", CCD)]
+        pid, _, _ = self.added([("v.zip", zipped(gone + here))])
+        self.assertEqual(sorted(uploaded(pid)), sorted(n for n, _ in here))
+
+    def test_an_import_made_before(self):
+        """What an earlier version noted of files that weren't read leaves nothing out."""
+        pid, jid, _ = self.added([("labs.csv", CSV), ("photo.jpg", JPEG)])
+        self.assertEqual(sorted(uploaded(pid)), ["labs.csv"])
+        with contextlib.closing(dbm.connect()) as db, db:
+            old = {k: v for k, v in summary(jid).items() if k != "left_out"}
+            db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(old)), jid))
+        self.assertIn("photo.jpg", old["unread_files"])
+        self.assertEqual(sorted(uploaded(pid)), ["labs.csv", "photo.jpg"])
+
+    def test_an_importer_that_says_nothing(self):
+        """Where nothing is known of what was read, nothing is said or left out."""
+        files = {n: n for n in ("a.x", "photo.jpg")}
+        data = {"events": [], "details": {}, "labs": [], "costs": []}
+        self.assertEqual(importers._left_by(files, importers.get("csv"), common.Reading(), data, ["A note."], {}),
+                         ({"unread": [], "left": {}, "told": [], "unsure": [], "reasons": []}, ["A note."]))
+
+
+SECOND = {"csv": ("second.csv", CSV), "ccda": ("second.xml", CCD), "pdf-labs": ("second.pdf", LABS["quest"]), "fhir": ("second.json", bundle(seen(1, "Second"), last=True))}
+
+
+HOLD_A_NOTE = ("carespace/full", "epic-mychart/willowbrook-export")   # exports with a text of their own that no record has
+
+
+class EveryImporter(Left):
+    """Each fixture of each importer, by the promise itself."""
+
+    def records(self, files):
+        """What's read of files ([(rel, bytes)] and the zip each was in), recordings and all; None where they can't be read."""
+        waves = []
+        with tempfile.TemporaryFile() as f:
+            spans, at = {}, 0
+            for rel, raw in files:
+                f.write(raw)
+                spans[rel] = handed.Handed(f.fileno(), at, len(raw), os.path.basename(rel))
+                at += len(raw)
+            f.flush()
+            try:
+                out = importers.read(waves.append, None, spans, False)
+            except ValueError:
+                return None
+        if out:
+            (out["data"].get("watch") or {}).pop("updated", None)   # (when it was read)
+        return out and json.dumps([out.get("importer"), out.get("data"), out.get("choices"), sorted(map(repr, waves))], sort_keys=True, default=str)
+
+    def held(self, files):
+        """Of files, added: the promise kept. -> whether any was said not to be read."""
+        pid, jid, _ = self.added(files)
+        with contextlib.closing(dbm.connect()) as db:
+            up = db.execute("SELECT upload_id FROM jobs WHERE id=?", (jid,)).fetchone()[0]
+            its = [(e["p"], e["f"]) for e in uploads.ready_entries(db, pid, up)]
+            raw = {p: crypto.read_file(os.path.join(uploads.folder(pid, up), f)) for p, f in its}
+            out, waits = {f for _, f in jobs.not_read(db, pid)}, up in jobs.held_back(db, pid)
+        unread, base = summary(jid).get("unread_files") or [], self.records(list(raw.items()))
+        self.assertIsNotNone(base)
+        without = lambda gone: self.records([(p, b) for p, b in raw.items() if p not in gone])   # noqa: E731
+        self.assertEqual(without(unread), base, unread)
+        exported = None if waits else uploaded(pid)   # (a payments file waits for its choice, and is deleted once it's saved)
+        for p, f in its:
+            if len(its) == 1 or without([p]) != base:
+                self.assertNotIn(p, unread)
+                self.assertNotIn(f, out, p)
+                if exported is not None:
+                    self.assertEqual(exported.get(p), raw[p], p)
+        return bool(unread)
+
+    def test_each(self):
+        found = set()
+        for name in sorted(os.listdir(FIXTURES)):
+            for case in sorted(os.listdir(os.path.join(FIXTURES, name))):
+                if not os.path.isdir(os.path.join(FIXTURES, name, case)):
+                    continue
+                its = tree(f"{name}/{case}")
+                loose = its if not any("/" in p for p, _ in its) else [("its.zip", zipped(its))]
+                beside = [("photo.jpg", JPEG), ("letter.pdf", LETTER)]
+                for second in (None, *SECOND):
+                    more = [SECOND[second], *beside] if second else []
+                    for way, files in (("loose", [*loose, *more]), ("zipped", [("all.zip", zipped([*its, *more]))])):
+                        with self.subTest(importer=name, case=case, second=second, way=way):
+                            self.assertEqual(self.held(files), bool(second) or f"{name}/{case}" in HOLD_A_NOTE)
+                found.add(name)
+        self.assertEqual(found, {m.NAME for m in importers.importers()} - {"scan-labs"})
+
+    def test_two_of_one_kind(self):
+        """Two uploads of one importer at once, each in a zip of its own."""
+        for name in sorted(os.listdir(FIXTURES)):
+            cases = [c for c in sorted(os.listdir(os.path.join(FIXTURES, name))) if os.path.isdir(os.path.join(FIXTURES, name, c))]
+            for one, two in itertools.combinations(cases, 2):
+                with self.subTest(importer=name, one=one, two=two):
+                    self.held([("one.zip", zipped(tree(f"{name}/{one}"))), ("two.zip", zipped([*tree(f"{name}/{two}"), ("photo.jpg", JPEG)]))])
+
+
+if __name__ == "__main__":
+    unittest.main()

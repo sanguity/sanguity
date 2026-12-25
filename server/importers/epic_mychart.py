@@ -46,7 +46,7 @@ import zipfile
 from datetime import datetime, timezone
 
 from . import ccda, common
-from .common import file_size, opened, text_results, under
+from .common import file_size, opened, passed_over, text_results, took, under
 from .common import (TooDeep, TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, pounds, range_edge, range_text, read_member, report_flag, resolve_name,
                      series_name, specimen_base, stay, strip_html, unit_split, units_not_known)
@@ -201,6 +201,7 @@ def _load_json(files, rel, out):
     if not isinstance(doc, dict):
         out.left.add(f"{rel} isn't the JSON object an Epic export writes, so it was left out.", 1, *UNREAD, names=[rel])
         return None
+    took(rel)
     return doc
 
 
@@ -422,7 +423,7 @@ def _too_many(out, pre):
 
 
 def _cda_files(out, files, root):
-    """(name, bytes) of each C-CDA document under visit-records/, loose or inside a zip, one at a time. A zip's are
+    """(its file in the upload, name, bytes) of each C-CDA document under visit-records/, loose or inside a zip, one at a time. A zip's are
     held to the zip-bomb rule a zip that was sent is held to (common.read_member, #1186: they weren't, so a 40 KB
     export unpacked 40 MB of XML here), MAX_ZIP_MEMBERS and MAX_ZIP_BYTES, counted by what is unpacked."""
     pre, members, total = root + "visit-records/", 0, 0
@@ -434,7 +435,7 @@ def _cda_files(out, files, root):
             if len(raw) > MAX_VISIT_BYTES:
                 _too_large(out, rel)
                 continue
-            yield rel, raw
+            yield rel, rel, raw
         elif low.endswith(".zip"):
             try:
                 with opened(files[rel]) as f, zipfile.ZipFile(f) as z:
@@ -463,7 +464,7 @@ def _cda_files(out, files, root):
                         if total > MAX_ZIP_BYTES:
                             _too_many(out, pre)
                             return
-                        yield name, raw
+                        yield rel, name, raw
             except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, EOFError, OSError, RuntimeError) as e:
                 cause = e.__context__ if isinstance(e, zipfile.BadZipFile) else e   # (zipfile says a disk's error at its end so)
                 if isinstance(cause, OSError) and cause.errno not in (None, errno.EINVAL):
@@ -475,7 +476,7 @@ def _cda_docs(out, files, root):
     """Each C-CDA visit record as a ccda.Doc, parsed as it's reached and let go once it's been read: an export's visit
     records take the memory of the largest of them, not of them all (#1186: every tree was kept, about 25 times its
     XML)."""
-    for name, raw in _cda_files(out, files, root):
+    for rel, name, raw in _cda_files(out, files, root):
         if ccda._score(raw[:ccda.HEAD_BYTES]) == 0:     # not a C-CDA (an XDM METADATA.XML, a stylesheet...): not a record
             continue
         try:
@@ -484,6 +485,7 @@ def _cda_docs(out, files, root):
             out.left.add(str(e), 1, *UNREAD_VISIT, names=[name])
             continue
         del raw
+        took(rel)
         yield doc
         del doc   # before the next is parsed
 
@@ -491,7 +493,7 @@ def _cda_docs(out, files, root):
 def _cda_orgs(files, root):
     """The health system each visit record names (ccda.header_org: its header alone, parsed up to its body)."""
     sink = types.SimpleNamespace(warnings=[], left=common.LeftOut([]))   # what reading them says is said when they're read for their records
-    for name, raw in _cda_files(sink, files, root):
+    for _, name, raw in _cda_files(sink, files, root):
         if ccda._score(raw[:ccda.HEAD_BYTES]):
             yield ccda.header_org(raw)
 
@@ -857,6 +859,7 @@ def parse(files, org=None, tag=None):
         raise ValueError("This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or "
                          "letters/ folder with the JSON files the export tool writes.")
     out = _Out()
+    passed_over(*reads(files))
     for root, parts in roots.items():
         _export(out, files, root, parts, org, tag)
     out.left.say()

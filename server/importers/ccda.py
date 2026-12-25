@@ -981,9 +981,10 @@ def parse(files):
             except ValueError as e:
                 if len(picked) == 1:
                     raise
-                errors.append(str(e))
+                errors.append(common.told(rel, str(e)))
                 continue
             read += 1
+            common.took(rel)
             yield doc
             del doc
 

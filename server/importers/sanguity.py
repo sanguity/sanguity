@@ -16,7 +16,7 @@ In phone mode an export's settings, watch data and home readings come with its r
 import json, posixpath
 
 from .. import config
-from .common import Check, NOT_FINITE, finite_json, load_json, opened, under, whose
+from .common import Check, NOT_FINITE, finite_json, load_json, opened, took, under, whose
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -229,4 +229,7 @@ def parse(files):
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
     _whose(files, base)
+    # an export whole, its uploads of other formats among it, which went out with it so as not to be lost; else what the records name
+    took(rel, *own(files), *(ph["file"] for e in data.get("journal") or [] for ph in e.get("photos") or [] if isinstance(ph, dict) and isinstance(ph.get("file"), str)),
+         *(c[side] for c in data.get("insurance") or [] if isinstance(c, dict) for side in ("front", "back") if isinstance(c.get(side), str)))
     return {"data": data, "warnings": warnings}

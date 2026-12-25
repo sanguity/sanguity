@@ -155,6 +155,7 @@ python tests/test_phone_losses.py      # the phone app's whole starts on a datab
 python tests/test_phone_move.py        # a whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked
 python tests/test_phone_words.py       # scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked
 python tests/test_phone_keep.py        # a photo or a PDF that holds no records in the phone app: waits to be kept as a document, kept whole or not at all, and undone
+python tests/test_phone_left.py        # what an import in the phone app leaves unread: every importer's fixtures, alone and mixed; named only where nothing was read of it, and no data left out of an export
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures

@@ -33,7 +33,7 @@ import re
 import unicodedata
 from datetime import datetime
 
-from .common import column, file_name, is_file, opened, text_results
+from .common import column, file_name, is_file, opened, text_results, took
 from .common import (BOUNDS, NUMBER, Check, NotRead, canonical_lab, comparator, flag_known, flag_word, kept_flag, lab_day_sub, lab_day_title,
                      loinc_of, number_text, range_edge, range_part, range_text, report_flag, series_name, specimen_said)
 
@@ -1100,6 +1100,7 @@ def parse(files, mapping=None, header_rows=None):
         except ValueError as e:
             errors.append((rel, str(e)))
             continue
+        took(rel)
         # every column of a file matched by hand was chosen or left out there
         found.append((rel, set(FIELDS) if per_file and file_map else set(file_map or ()), *read))
     if not found:

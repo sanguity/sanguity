@@ -409,6 +409,7 @@ def load_all(files, rels, right, wrong):
             if not right(raw):
                 raise ValueError(f"{rel} {wrong}")
             out.append((rel, raw))
+            common.took(rel)
         except common.TooLarge:   # the whole upload's refusal
             raise
         except ValueError as e:

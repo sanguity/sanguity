@@ -220,7 +220,7 @@ def _load(files, warnings):
             raise json_too_large(rel)
         if rel.lower().endswith((".ndjson", ".jsonl")):
             with common.opened(path, "r", "utf-8-sig") as f:
-                skipped = deep = 0
+                skipped = deep = held = 0
                 for ln, line in enumerate(f, 1):
                     if not line.strip():
                         continue
@@ -234,10 +234,15 @@ def _load(files, warnings):
                         continue
                     if isinstance(r, dict) and r.get("resourceType"):
                         out += [(x, rel) for x in _unbundle(r)]
+                        held += 1
                 if skipped:
                     warnings.append(f"{rel}: skipped {skipped} line{'s' if skipped != 1 else ''} that weren't valid JSON.")
                 if deep:
                     warnings.append(f"{rel}: skipped {deep} line{'s' if deep != 1 else ''} nested more than {common.MAX_DEPTH} levels deep.")
+                if held:
+                    common.took(rel)
+                elif skipped or deep:
+                    common.told(rel, warnings[-1])
             continue
         try:
             with common.opened(path, "r", "utf-8-sig") as f:
@@ -252,6 +257,7 @@ def _load(files, warnings):
             continue
         if isinstance(r, dict) and r.get("resourceType"):
             out += [(x, rel) for x in _unbundle(r)]
+            common.took(rel)
     if bad and not out:
         rel, e = bad[0]
         if isinstance(e, common.TooDeep):
@@ -260,7 +266,7 @@ def _load(files, warnings):
         raise ValueError(f"{rel} couldn't be read: it isn't valid JSON{where}. The file may be cut off or damaged; "
                          "try downloading the export again.")
     for rel, e in bad:
-        warnings.append(str(e) if isinstance(e, common.TooDeep) else f"{rel} isn't valid JSON and was skipped.")
+        warnings.append(common.told(rel, str(e) if isinstance(e, common.TooDeep) else f"{rel} isn't valid JSON and was skipped."))
     if left[0]:
         warnings.append(not_finite_left_out(left[0]))
     return out
@@ -1329,6 +1335,7 @@ def parse(files):
             hits = sorted(k for k in files if posixpath.basename(k) == url.rstrip("/").rsplit("/", 1)[-1])
             target = hits[0] if len(hits) == 1 else None
             if not target:
+                common.unsure(*hits)
                 remote += 1
         else:
             target = _find(files, url, rel)
@@ -1885,4 +1892,6 @@ def _find(files, url, rel):
                 return cand + frag
     base = posixpath.basename(urllib.parse.unquote(url))
     hits = [k for k in files if posixpath.basename(k) == base]
+    if len(hits) > 1:
+        common.unsure(*hits)
     return hits[0] + frag if len(hits) == 1 else None
