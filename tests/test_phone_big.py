@@ -88,9 +88,9 @@ class Doses(unittest.TestCase):
 
     def test_a_piece_at_a_time(self):
         read, written = [], []
-        with mock.patch.object(steady, "loads", side_effect=lambda t: read.append(len(t)) or json.loads(t)), \
-                mock.patch.object(steady, "dumps", side_effect=lambda o, **how: written.append(1) or json.dumps(o, **how)):   # weakened: only to hear that it's asked, for these texts
-            entry, _ = self.kept()
+        with mock.patch.object(steady, "loads", side_effect=lambda t: read.append(len(t)) or json.loads(t)):   # weakened: only to hear that it's asked, for these texts
+            with mock.patch.object(steady, "dumps", side_effect=lambda o, **how: written.append(1) or json.dumps(o, **how)):   # weakened: the same
+                entry, _ = self.kept()
         self.assertIn(len(entry["body"]), read)
         self.assertGreaterEqual(len(read), 2)
         self.assertGreaterEqual(len(written), 4, "body and page, worked out and then with the doses")

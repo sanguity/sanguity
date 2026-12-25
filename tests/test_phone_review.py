@@ -1901,7 +1901,7 @@ def notes_of_lines():
             "gone": [("Aa", dict.fromkeys(x, mine)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses")) for mine in (True, False)]}
     if set(ways) != {k for k in vars(phone_lines._Says) if not k.startswith("_")} - {"notes"}:
         raise AssertionError("another sentence: say it here")
-    with mock.patch.object(phone_review, "_scheduled", lambda body: "1 logged dose"):
+    with mock.patch.object(phone_review, "_scheduled", lambda body: "1 logged dose"):   # weakened: a stand-in for a count, as only the sentences round it are gathered
         for how, calls in ways.items():
             for args in calls:
                 says = phone_lines._Says(True)

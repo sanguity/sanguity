@@ -485,9 +485,9 @@ class Allergies(Case):
 
     def test_nothing_known_isnt_none(self):
         pid = profile(NAME, {"events": [], "problems": [allergy("Penicillin")]})
-        with mock.patch.object(phone_damage, "readable", side_effect=sqlite3.DatabaseError("made up")), \
-                mock.patch.object(phone_damage, "unread", lambda *a: {"imports"}):   # weakened: a database nothing can be made of
-            got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
+        with mock.patch.object(phone_damage, "readable", side_effect=sqlite3.DatabaseError("made up")):   # weakened: a database nothing can be made of
+            with mock.patch.object(phone_damage, "unread", lambda *a: {"imports"}):   # weakened: the same
+                got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
         self.assertEqual((got["allergies"], got["conditions"], got["allergies_none"], got["unread"]), (None, None, False, phone_more.UNREAD_SAID))
 
     def test_a_count_thats_known_stays_where_the_names_arent(self):
