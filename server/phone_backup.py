@@ -885,10 +885,11 @@ def _make_ready(text, at):
         except SystemExit:
             raise CannotRestore("file", DAMAGED_SAID) from None
     backup._ready(path, None)
-    lacks = _lacks_said(backup._missing(path, backup._data_files(RESTORING)))
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's: the password it had is zeroed, not only let go
+        here = backup._data_files(RESTORING)
+        lacks = _lacks_said({n: kind for n, kind in backup.named_files(db).items() if n not in here})
         with dbm.transaction(db):
             dbm.meta_set(db, PASSWORD_META, None if text is None else crypto.enc(text))
             dbm.meta_set(db, SAVED_META, json.dumps({"at": at, "revs": _revs(db), "held": _held(db), "lacks": lacks}))

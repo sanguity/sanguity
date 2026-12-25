@@ -973,9 +973,28 @@ def _filled(con):
                                              pragma_table_xinfo(m.name) x WHERE m.type='table' AND (x.dflt_value IS NOT NULL OR x.hidden)""")}
 
 
+# (phone mode) of a CREATE statement: a comment or space, or (kept) a text or name in quotes, a word or a sign
+_WORDS = re.compile(r"""--[^\n]*|/\*.*?(?:\*/|\Z)|\s+|('(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\w+|.)""", re.S)
+
+
+def layout(sql):
+    """What a CREATE statement makes, however it's written: its words, signs and texts without the comments and spaces, which SQLite
+    keeps as they were typed. So a comment edited in a schema step refuses no backup made before that. Quotes stay, but for those
+    round a table's or an index's name, which SQLite writes itself as it renames one: elsewhere they make a rule no more than a word."""
+    out = []
+    for w in filter(None, _WORDS.findall(sql or "")):
+        if out and out[-1] in ("table", "index", "references", "on") and re.fullmatch(r'"\w+"', w):
+            w = w[1:-1]
+        out.append(w.lower() if w.isascii() and w[0] != "'" else w)
+    return " ".join(out)
+
+
 def _body(kind, sql):
     """What a trigger or view does, spacing and quotes aside, so one of Sanguity's names with other words isn't Sanguity's;
-    None for a table or index (an upgrade may write its words another way)."""
+    None for a table or index (an upgrade may write its words another way), but in phone mode theirs too (layout), as one that drops or
+    replaces rows, or isn't tied to its profile, would go on harming what's added after the restore."""
+    if config.PHONE and kind in ("table", "index"):
+        return layout(sql)
     return re.sub(r"""[\s"'`\[\]]+""", "", sql or "").lower() if kind in ("trigger", "view") else None
 
 
