@@ -876,17 +876,18 @@ define("milestones", "milestones", "Milestones", [], milestone_list(), kind="mil
 
 # ---------------------------------------------------------------- tabs (#40) and theme (#45)
 
-TABS = ("overview", "health", "medications", "timeline", "documents", "words", "labs", "costs")   # the main tabs' ids ("health" is Body and activity)
+TABS = ("overview", "health", "medications", "timeline", "documents", "labs", "costs")   # the main tabs' ids ("health" is Body and activity)
 TAB_NAMES = {"overview": "Overview", "health": "Body and activity", "medications": "Medications", "timeline": "Timeline",
-             "documents": "Documents", "words": "Words in your records", "labs": "Labs", "costs": "Costs"}
+             "documents": "Documents", "labs": "Labs", "costs": "Costs"}
 OLD_TABS = {"heatmap": "labs", "trends": "labs"}   # #172: Trends ("labs") and Lab heatmap are the one Labs tab
-NEW_TABS = {"medications": "health", "documents": "timeline", "words": "documents"}   # #275, documents 1, #1520: a tab added since layouts were saved, and the tab it goes after in one
+NEW_TABS = {"medications": "health", "documents": "timeline"}   # #275, documents 1: a tab added since layouts were saved, and the tab it goes after in one
+GONE_TABS = {"words"}   # (#1520) a tab only 0.4.0's own development had, now a section of Help: left out of a layout that names it
 
 
 def tab_layout(v):
     """{"order": [tab ids], "hidden": [tab ids]}: every tab in order (one left out goes at the end, in the default
     order, so a tab added later shows up; Medications, added later still, goes after Body and activity wherever that
-    is, NEW_TABS: #275, Documents after the Timeline: documents 1, and Words after Documents: #1520), the hidden ones in that order. At least one tab stays shown.
+    is, NEW_TABS: #275, and Documents after the Timeline: documents 1), the hidden ones in that order. At least one tab stays shown.
 
     A layout from before #172 names Trends ("labs") and Lab heatmap ("heatmap"): Labs takes the place of the first of
     them, and is hidden only if both were (stored values are read through this too: reread)."""
@@ -898,9 +899,9 @@ def tab_layout(v):
         if not isinstance(x, list) or not all(isinstance(t, str) for t in x):
             raise SettingError("The tabs must be a list of tab names.")
         for t in x:
-            if t not in TABS and t not in OLD_TABS:
+            if t not in TABS and t not in OLD_TABS and t not in GONE_TABS:
                 raise SettingError(f"There's no tab called “{t[:40]}”.")
-        lists[part] = x
+        lists[part] = [t for t in x if t not in GONE_TABS]
     hidden = set(lists["hidden"])
     if (set(lists["order"]) | hidden) & set(OLD_TABS):   # from before #172: Labs hidden only if Trends and Lab heatmap were
         labs = "heatmap" in hidden and bool(hidden & {"labs", "trends"})
