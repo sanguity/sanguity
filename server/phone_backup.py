@@ -94,7 +94,7 @@ READY = "ready.json"   # {"keys": the ids of the keys the restored data opens wi
 NEEDS_SAID = "This backup has a password."
 WRONG_SAID = "That password doesn't open this backup. Capital letters and spaces count."
 TEST_SAID = "This backup is from an early test version of Sanguity, and can't be opened any more."
-NOT_OURS_SAID = "This file isn't a Sanguity backup from a phone."
+NOT_OURS_SAID = "This file isn't a Sanguity backup from a phone. If it holds health records, tap Start, then Add records, to add it."
 DAMAGED_SAID = ("This backup is damaged or isn't all there, so it can't be used. Nothing on this phone was changed. Try "
                 "another copy of it.")
 NEWER_SAID = "This backup was made by a newer version of Sanguity. Update the app, then try again."
