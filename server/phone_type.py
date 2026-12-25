@@ -15,7 +15,8 @@ from what was sent, and by the engine's own rules (series._judged: the person's 
 name is the one the records will have it under, worked out as they do, answers remembered from before with it (_Results._names).
 "asks": as the review's (phone_review.py), an id made from what's asked and an option's value from what it names, so an answer
 never counts for another question or as another answer. One to a question that isn't asked any more, or that isn't among what
-it offers now, is passed over, and the question's asked again.
+it offers now, is passed over, and the question's asked again. A number typed without a unit, of a lab whose latest number with
+one had it in %, is asked about ("no-unit:..."): yes, and it's as if it had been typed with it.
 "already": which of them are here already. They're left out unless their ask, "already:...", is answered "again".
 "mark": what this answer is, sent back to save it.
 
@@ -377,6 +378,11 @@ class _Labs:
         i, n = p.copies[0]
         return p, self.raw[i], self.raw[i]["pts"][n]
 
+    def last_unit(self, recorded):
+        """The unit, as its report has it, of the latest number with one of the lab recorded so; "" for none."""
+        had = [(p.t, str(x.get("unit") or "").strip()) for s in self.recorded.get(recorded) or () if s.unit for p, x, _ in [self.last(s)] if p]
+        return max(had, default=(0, ""))[1]
+
     def on(self, day):
         """[(lab in the records, its result there, whether it's in words)] of the person's day (as series.ready has it), a time kept in
         another zone put in theirs."""
@@ -455,7 +461,7 @@ def form(db, pid, uid):
         unit = str((lab or labs.raw[s.labs[0]]).get("unit") or "").strip()
         of = series._range_words(series._judged(lab, p, {})) if p else None
         what = " ".join(x for x in (of, units.said(phone_review.line(unit, 40)) if unit else "") if x)
-        yours.append({"name": name, "unit": unit, "hint": f"Last time: {', '.join(x for x in (what, by.get(s.key)) if x)}" if what else None})
+        yours.append({"name": name, "unit": unit, "hint": f"{'Range' if of else 'Unit'} last time: {', '.join(x for x in (what, by.get(s.key)) if x)}" if what else None})
     recorded = {n for n in labs.recorded}
     known = [common.lab_display(n) or n for n in common.lab_defs() if n not in recorded]
     return {"today": labs.today.isoformat(), "yours": yours, "labs": sorted((n for n in known if _fold(n) not in had), key=str.casefold), "units": list(UNITS)}
@@ -577,6 +583,13 @@ def _unit_asks(c):
     return out
 
 
+def _no_unit_ask(recorded, name, unit, value, several):
+    """Whether a number typed without a unit is in the one its lab had last time. value: as it was typed, so that an answer is for it alone."""
+    said = units.said(phone_review.line(unit, 40))
+    return phone_review._ask("no-unit:" + _hash(recorded, unit, value), f"Last time {phone_review.line(name, 80)} was in {said}. Is {value if several else 'this one'} too?",
+                             [("yes", f"Yes, in {said}"), ("no", "No unit")], True, kind="no-unit")
+
+
 def _already_ask(those, one):
     return phone_review._ask("already:" + _hash(sorted(those)), f"Save {'it' if one else 'them'} again?",
                              [("leave", f"No, leave {'it' if one else 'them'} out"), ("again", "Yes, keep both" if one else "Yes, save them again")], False, "leave", kind="already")
@@ -675,10 +688,18 @@ class _Results(_Typed):
 
     def _good(self, typed_, at, lab):
         """[(place, routes_manual's row)] of the rows with nothing wrong."""
-        out, had = [], {}
-        for n, r in typed_:
+        out, had, self.no_unit = [], {}, []
+        bare = collections.Counter(_fold(self._lands(r["test"])) for _, r in typed_ if not r["unit"])
+
+        def read(r):
             row = routes_manual.Row.model_construct(date=at[0], time=at[1], lab=lab, **r)
             (_, got, _, _), = routes_manual.read([row])
+            return row, got
+        for n, r in typed_:
+            row, got = read(r)
+            if got and got["x"] is not None and not r["unit"] and (unit := self._unit(r, bare)):
+                r = {**r, "unit": unit}
+                row, got = read(r)
             found = _row_problems(r, got, self.labs.numbers(self._lands(r["test"])), self.maybe.get(n), self.sent[n])
             if not found and got is None:
                 found = [("value", UNREAD)]
@@ -692,6 +713,23 @@ class _Results(_Typed):
             if not self.bad(n, found):
                 out.append((n, row))
         return out
+
+    def _unit(self, r, bare):
+        """The unit of a number typed without one, where it's said to be in the one its lab had last time: asked (self.no_unit), once it's known which
+        lab it is. bare: how many rows of each lab have no unit."""
+        some = self.labs.find(r["test"])
+        if len({s.recorded for s in some}) > 1:
+            q = _picked(_lab_ask(r["test"], some, self.labs), self.answers)
+            some = [s for s in some if s.key == q["ask"]["picked"]]
+            if not some:
+                return ""
+        to = some[0].recorded if some else self._lands(r["test"])
+        if not (unit := self.labs.last_unit(to)):
+            return ""
+        q = _picked(_no_unit_ask(to, self.labs.recorded[to][0].name, unit, r["value"], bare[_fold(to)] > 1), self.answers)
+        if q["ask"]["id"] not in {x["ask"]["id"] for x in self.no_unit}:
+            self.no_unit.append(q)
+        return unit if q["ask"]["picked"] == "yes" else ""
 
     def _lands(self, name):
         some = self.labs.find(name)
@@ -718,6 +756,7 @@ class _Results(_Typed):
         """routes_manual.checked's of the rows, as body and c. Whether nothing's wrong with them."""
         self.asks = []
         own, named = self._own(rows)
+        self.asks += self.no_unit
         self.body = routes_manual.Rows.model_construct(rows=named, items=[], units={}, save=True, keep_duplicates=False)
         self.c = routes_manual.checked(self.db, self.pid, self.body, self.files, own)
         self.names = self._names()   # (with nothing asked yet: as what's here already is said)
@@ -735,7 +774,7 @@ class _Results(_Typed):
             if out:
                 rows, here = [r for k, r in enumerate(rows, start=1) if k not in here], []
                 if not rows or not self._check(rows):
-                    self.asks, self.c = [q], None
+                    self.asks, self.c = [*self.no_unit, q], None
                     return
         if not phone_review._open(self.asks):   # (which lab it is comes first: its unit is what's asked next)
             self.asks += [_picked(x, self.answers) for x in _unit_asks(self.c)]
@@ -825,7 +864,7 @@ class _Visit(_Typed):
 # ---------------------------------------------------------------- the answer
 
 KINDS = {"labs": _Results, "visit": _Visit}
-ASKED = ("lab:", "unit:", "already:")   # how every question's id starts
+ASKED = ("lab:", "no-unit:", "unit:", "already:")   # how every question's id starts
 
 
 def _answer(t):
