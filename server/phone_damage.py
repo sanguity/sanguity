@@ -7,7 +7,7 @@ backup.
 - answer: what a route that names a profile answers instead of an unexpected error, where that profile has such a record.
 - left_out and note: what a table lost, kept in the database before its indexes are made again: the export says it, and
   nothing is deleted by what such a database says (phone.may_clear). A person who may be missing is said once (person_said), that records are damaged
-  at each opening while the note is there.
+  at each opening while the note is there, unless what was lost is no record of theirs (_theirs).
 - clear_copies: a removed profile's records in the copies from before an update, gone once the removal has worked.
 
 A damaged page can give the same rows for ever, or another's, without an error of SQLite's. So a table is read in the order
@@ -76,7 +76,7 @@ log = logging.getLogger("sanguity")
 _met = set()   # the profiles whose record that can't be read has been met since the app opened
 _gone = set()   # those noted to have lost some, or to have some of another's (note, opened)
 _person = False   # whether this opening is the one to say that a person may be missing (opened)
-_others = False   # whether something is noted as lost that's no profile's, or a person, once that was said
+_others = False   # whether something is noted as lost that's no profile's (_others_lost), or a person, once that was said
 Left = collections.namedtuple("Left", "tables unsure person others")   # left_out's
 
 
@@ -141,13 +141,29 @@ def begins():
 
 def opened(db):
     """The start has worked, so whoever opens the app is told now if a person may be missing, once: it's noted that they were. That
-    records are damaged is said at each opening, for as long as the note of it is there."""
+    records are damaged is said at each opening, for as long as the note of it is there (_theirs)."""
     global _person, _others
     kept, (tables, unsure) = _kept(db), noted(db)
-    _gone.update(tables, unsure)
-    _person, _others = kept.get("person") == "new", bool(kept.get("others")) or kept.get("person") == "said"
+    _gone.update((pid for pid, lost in tables.items() if _theirs(lost)), unsure)
+    _person, _others = kept.get("person") == "new", _others_lost(kept) or kept.get("person") == "said"
     if _person:
         dbm.meta_set(db, LOST_META, json.dumps({**kept, "person": "said"}))
+
+
+def _theirs(tables):
+    """Whether a loss in any of these tables may be of what the person has: not of the list of what was added, nor of a table with none
+    of their records (phone_more.NO_RECORDS) that the export has no word for. With the people, who may see what, or meta, where this
+    is noted, more may be gone than shows. So is one of a name unknown. That's what's said: whichever it is, the note of it stays, and
+    nothing is deleted (phone.may_clear)."""
+    from . import phone_export, phone_more
+    none = {"jobs", *phone_more.NO_RECORDS} - {"users", "memberships", "meta", *phone_export.KINDS}
+    return any(not isinstance(t, str) or t not in none for t in tables)
+
+
+def _others_lost(kept):
+    """Whether what's noted as lost of no profile's is to be said (_theirs)."""
+    others = kept.get("others")
+    return _theirs(others) if isinstance(others, list) else bool(others)
 
 
 def person_said():
@@ -701,7 +717,7 @@ def note(db, lost):
             others = {t for t in (others if isinstance(others, list) else ()) if isinstance(t, str)}
             others = sorted(others | lost.others)
             here = {r[0] for r in db.execute("SELECT id FROM profiles NOT INDEXED")}
-            _gone.update(here if unsure else tables)
+            _gone.update(here if unsure else [pid for pid, lost in tables.items() if _theirs(lost)])
             every = {str(p): sorted(was.get(p, set()) | tables.get(p, set())) for p in sorted(was.keys() | tables.keys())}
             dbm.meta_set(db, LOST_META, json.dumps({"tables": every, "unsure": sorted(before | (here if unsure else set())),
                                                     **({"person": person} if person else {}), **({"others": others} if others else {})}))
