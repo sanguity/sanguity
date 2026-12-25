@@ -742,6 +742,15 @@ class Record(unittest.TestCase):
         self.assertEqual((said(fill, "Pharmacy"), said(fill, "Days' supply"), said(fill, "Filled")), (["Corner Pharmacy"], ["30"], ["2026-03-06"]))
         self.assertEqual((said(med, "Started"), said(med, "Stopped"), said(med, "Note")), (["2026-03-05"], ["2026-06-01"], []))
 
+    def test_no_start_and_no_end_written_as_a_day(self):
+        """The first and the last day there is, where a record has none: neither is said."""
+        pid = profile("Undated", {"events": [{"id": 1, "t": "2026-03-05", "k": "med", "title": "Endnone", "sub": ""}, {"id": 2, "t": "2026-03-06", "end": "9999-12-31", "k": "stay", "title": "A stay", "sub": ""},
+                                             {"id": 3, "t": "0001-01-01", "k": "med", "title": "Startnone", "sub": ""}],
+                                  "details": {"1": {"type": "med", "end": "9999-12-31"}, "2": {"type": "stay", "discharge": True}, "3": {"type": "med", "end": "2026-01-02"}}})
+        end, stay, start = (opened(pid, t) for t in ("Endnone", "A stay", "Startnone"))
+        self.assertEqual((said(end, "Listed since"), said(end, "Stopped"), said(start, "Listed since"), said(start, "Stopped")), (["2026-03-05"], [], [], ["2026-01-02"]))
+        self.assertEqual((said(stay, "Admitted"), said(stay, "Discharged"), stay["end"]), (["2026-03-06"], [], None))
+
     def test_only_what_is_listed(self):
         other = made_up()
         by = {(e["k"], e["title"]): e["id"] for e in json.loads(records.page(DB, self.pid)[0])["events"]}

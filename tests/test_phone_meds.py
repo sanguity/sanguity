@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(mode.ROOT, "tools"))
 import make_samples   # noqa: E402
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
 
-from server import clock, importers, med_log, med_reminders, med_supply, medications, once, phone, phone_meds, profiles as prof   # noqa: E402
+from server import calendar, clock, importers, med_log, med_reminders, med_supply, medications, once, phone, phone_meds, profiles as prof   # noqa: E402
 from server import db as dbm, records, routes_meds, settings, supply, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -567,6 +567,39 @@ class Page(Same):
             by = {m["name"]: page_of(pid, m["key"]) for m in meds_of(pid)["now"]}
             self.assertEqual([by[n]["since_said"] for n in ("Listedol 5 mg", "Laterol 5 mg")], [None, "Starts Jan 3, 2027"])
             self.assertTrue(by["Listedol 5 mg"]["found"].startswith("Listed since Jan 1, 2026 "))
+
+    def test_no_start_and_no_end_written_as_a_day(self):
+        """Records write a start or an end they don't have as the first or the last day there is: said as none, and kept as it is."""
+        first, last = "0001-01-01", "9999-12-31"
+        settle()
+        pid = profile()
+        bring(pid, listed(med("Bothnone", first, "One", end=last), med("Endnone", "2026-01-01", "One", end=last), med("Startnone", first, "One"), med("Overol", first, "One", "Stopped", end="2026-03-01"),
+                          med("Changol", first, "One"), med("Changol", "2026-02-01", "Two", end=last), med("Sometime", first, "One", "Completed"), med("Planol", first, "One", end="2027-01-01"),
+                          med("Stopnone", "2026-01-01", "One", "Stopped", end=last)))
+        with calendar.any_day():   # (as an export brings them)
+            for key, start, until in (("bothnone", first, "2027-03-01"), ("endnone", first, last), ("startnone", "2026-12-01", last)):
+                line(pid, key, ["08:00"], [ONE], start=start, until=until)
+        with now(NOON):
+            got = meds_of(pid)
+            pages = {m["name"]: page_of(pid, m["key"]) for m in got["now"] + got["ended"]}
+        self.assertEqual({m["name"]: (m["under"], m["schedule_said"]) for m in got["now"]},
+                         {"Bothnone": ("One", "1 tablet at 8:00\u00a0AM every day until Mar 1, 2027"), "Endnone": ("One · Since Jan 1, 2026", "1 tablet at 8:00\u00a0AM every day"),
+                          "Startnone": ("One", "1 tablet at 8:00\u00a0AM every day"), "Changol": ("Two", None), "Planol": ("One", None)})
+        self.assertEqual({m["name"]: m["under"] for m in got["ended"]}, {"Stopnone": "Jan 1, 2026 – listed as stopped", "Overol": "until Mar 1, 2026", "Sometime": "listed as completed"})
+        neither, fills = "Listed with no start or end in the records", "; no pharmacy fill in the records."
+        self.assertEqual({n: (p["since_said"], p["found"].removesuffix(fills), [x["when"] for x in p["listings"]["rows"]]) for n, p in pages.items()}, {
+            "Bothnone": (None, neither, ["no start or end in the records"]), "Startnone": (None, neither, ["no start or end in the records"]),
+            "Endnone": (None, "Listed since Jan 1, 2026 with no end in the records", ["Jan 1, 2026 – no end in the records"]),
+            "Changol": (None, neither + "; 1 dose change", ["until Feb 1, 2026", "Feb 1, 2026 – no end in the records"]),
+            "Planol": (None, "Listed with no start in the records; stops Jan 1, 2027", ["until Jan 1, 2027"]),
+            "Overol": (None, "Listed with no start in the records; stopped Mar 1, 2026", ["until Mar 1, 2026"]),
+            "Sometime": (None, "Listed with no start in the records; stopped, with no date given", ["listed as completed, no start or end date"]),
+            "Stopnone": (None, "Listed from Jan 1, 2026; stopped Jan 1, 2026", ["Jan 1, 2026 · listed as stopped, no end date"])})
+        self.assertEqual({n: pages[n]["schedule"][0]["said"] for n in ("Bothnone", "Endnone", "Startnone")}, {
+            "Bothnone": "1 tablet at 8:00\u00a0AM every day until Mar 1, 2027", "Endnone": "1 tablet at 8:00\u00a0AM every day, no end date",
+            "Startnone": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date"})
+        with database() as db:
+            self.assertEqual({(r["from"], r["until"]) for r in med_reminders.listing(db, pid)}, {(first, "2027-03-01"), (first, last), ("2026-12-01", last)})
 
     def test_every_sample(self):
         pids, held = {}, 0

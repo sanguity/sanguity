@@ -703,8 +703,7 @@ class _Meds:
             if name := whose("med_reminders", x["med"]):
                 n["med_reminders"] += 1
                 state = "paused" if r["paused"] else "reminders off" if not r["remind"] else None if x["asneeded"] else "reminders on"
-                until = f" until {_date(x['until'])}" if x.get("until") else ""
-                self.adds.append(f"Adds to your {name}: {_scheduled(x)}, from {_date(x['from'])}{until}" + (f" ({state})" if state else ""))
+                self.adds.append(f"Adds to your {name}: {_scheduled(x)}{phone_meds._days_counted(x, _date)}" + (f" ({state})" if state else ""))
         for name, ds in doses.items():
             n["med_doses"] += len(ds)
             ds.sort(key=lambda d: d["t"])

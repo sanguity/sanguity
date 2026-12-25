@@ -89,6 +89,11 @@ def day_said(day):
     return f"{_MONTHS[d.month - 1]} {d.day}, {d.year}"
 
 
+def no_day(day):
+    """Whether a day (its ISO text, whole or in part) is one that means there's none: records write a start or an end they don't have as a day of the year 1 or 9999."""
+    return isinstance(day, str) and day[:4] in ("0001", "9999") and day[4:5] in ("", "-")
+
+
 def time_said(hm):
     """"8:30 AM" of "08:30", its space one no line breaks at."""
     h = int(hm[:2])

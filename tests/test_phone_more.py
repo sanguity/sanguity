@@ -347,6 +347,8 @@ class Allergies(Case):
                          ([("Bee venom", None, "Noted Jun 2017"), ("Latex", None, None), ("Peanut", None, "Noted 2018"), ("Penicillin", "2019-04-02", "Noted Apr 2, 2019")], None,
                           [("Asthma", "2010-05-01", "Since May 1, 2010"), ("Migraine", None, None)], None))
         self.assertEqual(self.named(), ([], None, [], None))
+        self.assertEqual(self.named([allergy("Latex", "0001-01-01")], [condition("Asthma", "0001-01-01"), condition("Migraine", "9999")]),
+                         ([("Latex", None, None)], None, [("Asthma", None, None), ("Migraine", None, None)], None), "the first day there is means none")
         self.assertEqual(self.named([allergy("Latex", "31 June"), allergy("Zinc", "2019-02-31")])[0], [("Latex", None, None), ("Zinc", None, None)], "no day it can't tell")
 
     def test_one_that_was_taken_back_is_none(self):

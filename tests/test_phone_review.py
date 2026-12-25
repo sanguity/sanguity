@@ -1121,6 +1121,9 @@ class Meds(unittest.TestCase):
                                      "Adds to your “Fictipril 5 mg”: 10 logged doses (2 tablets), Dec 1, 2026 to Dec 24, 2026, 1 of them today at 9:30 AM"])
         self.assertIn("1 logged dose of this export can't be kept: it is dated later than now.", notes)
         self.assertNotIn("also adds", " ".join(notes))
+        ever = [{**lines[0], "from": "0001-01-01", "until": "9999-12-31"}, {**lines[0], "at": 3, "times": ["13:00"], "from": "0001-01-01", "until": "2026-12-31"}]
+        notes, _ = self.after(self.here(), an_export([visit(900, "Flu shot")], reminders=ever))
+        self.assertEqual(notes[:2], ["Adds to your “Fictipril 5 mg”: 9 tablets at 12:00 PM every day (reminders on)", "Adds to your “Fictipril 5 mg”: 9 tablets at 1:00 PM every day until Dec 31, 2026 (reminders on)"])
         notes, _ = self.after(self.here(), an_export([], doses=[dose("2026-12-23T21:05"), {**dose("2026-12-23T21:05"), "med": "elsewhere"}]))
         self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, Dec 23, 2026 at 9:05 PM", "This export also adds 1 logged dose.", "The logged doses it also adds are for “elsewhere”."])
 

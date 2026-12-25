@@ -19,7 +19,7 @@ from fastapi import HTTPException
 from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone, phone_backup,
                phone_damage, phone_meds, phone_reminders, phone_timeline as pt, problems, records, series, settings, steady, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
-from .plainwords import cut, line
+from .plainwords import cut, line, no_day
 
 log = logging.getLogger("sanguity")
 
@@ -369,6 +369,8 @@ _PARTLY = re.compile(r"(\d{4})(?:-(\d\d))?")   # a date with no day, or no month
 
 def _since(dates, word, d):
     """{"day", "day_said"} of a problem's date as recorded: "Noted Apr 2, 2019", "Noted Apr 2019" or "Noted 2019"; null where it names none."""
+    if no_day(d):
+        return {"day": None, "day_said": None}
     with contextlib.suppress(ValueError):
         return {"day": datetime.date.fromisoformat(d).isoformat(), "day_said": f"{word} {dates.on(d)}"}
     part = _PARTLY.fullmatch(d)
