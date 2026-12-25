@@ -1240,25 +1240,24 @@ class PageTerms(unittest.TestCase):
 
 
 class WordsPage(unittest.TestCase):
-    """(#1520 slice 11) Words in your records page (#words): registered as a tab after Documents, lazy-loaded with its
-    tab, builds the six sections in spec order from EXPLAIN (never leaking values, dates, flags or ranges), defaults
-    Labs to this profile's labs A-Z with a toggle for all labs, filters across sections, and falls back when EXPLAIN is null."""
+    """(#1520 slice 11; a section of Help since 2026-12-25, the owner's) What does this word mean? (help.html #words, words.js):
+    its six kinds in order from EXPLAIN alone, never from the records, a search over all of them with the entry of that
+    name first, and nothing listed when EXPLAIN is null."""
 
-    def test_words_tab_registered_and_lazy_loaded(self):
+    def test_the_glossary_is_a_section_of_help_and_no_tab(self):
         from server import settings
-        self.assertIn("words", settings.TABS)
-        self.assertEqual(settings.TABS.index("words"), settings.TABS.index("documents") + 1)
-        self.assertEqual(settings.TAB_NAMES["words"], "Words in your records")
-        self.assertEqual(settings.NEW_TABS["words"], "documents")
-        self.assertTrue(os.path.isfile(os.path.join(ROOT, "www", "js", "words.js")))
-        with open(os.path.join(ROOT, "www", "js", "app.js"), encoding="utf-8") as f:
-            app_src = f.read()
-        self.assertIn('"words": ["words"]', app_src)
-        with open(os.path.join(ROOT, "www", "sw.js"), encoding="utf-8") as f:
-            sw_src = f.read()
-        self.assertIn('"js/words.js"', sw_src)
+        self.assertNotIn("words", settings.TABS)
+        def www(*path):
+            with open(os.path.join(ROOT, "www", *path), encoding="utf-8") as f:
+                return f.read()
+        page = www("help.html")
+        self.assertIn('<section class="card" id="words"', page)
+        at = [page.index(f'<script src="js/{f}.js" defer>') for f in ("util", "explain", "words", "help")]
+        self.assertEqual(at, sorted(at))   # words.js needs explain.js, and help.js starts it
+        self.assertNotIn("words.js", www("index.html") + www("js", "app.js"))
+        self.assertIn('"js/words.js"', www("sw.js"))
 
-    def test_words_sections_order_profile_labs_and_no_personal_data(self):
+    def test_words_kinds_in_order_and_nothing_of_the_records(self):
         from pagejs import page_js
         ix = explanations.index()
         pages = lab_pages.index()
@@ -1268,37 +1267,27 @@ class WordsPage(unittest.TestCase):
             {"name": "Platelet Count", "loinc": "777-3", "unit": "K/uL", "pts": [["2026-08-03T08:00:00", 442.19, 111, 555, "L", "442.19"]]},
             {"name": "Heart Rate (watch)", "watch": True, "loinc": "8867-4", "unit": "bpm", "pts": [["2026-10-01T08:00:00", 77, 60, 100, "", "77"]]},
         ]
-        # Give Hemoglobin a custom shown name via nice() to verify A-Z sort uses the name the person sees
-        stub = (
-            f"var SERIES = {json.dumps(series)};"
-            "var nice = n => n === 'Hemoglobin' ? 'Zebra hemoglobin' : n === 'Platelet Count' ? 'Alpha platelets' : n;"
-        )
-        got = page_js(
-            f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = {json.dumps(pages, ensure_ascii=False)}, "
-            "{mine: wordsSections({allLabs: false}), all: wordsSections({allLabs: true})})",
-            ["explain.js", "words.js"],
-            stub,
-        )
-        self.assertEqual([s["title"] for s in got["mine"]], ["Results", "Panels", "Labs", "Units", "Costs", "Record kinds"])
-        self.assertEqual([s["id"] for s in got["mine"]], ["results", "panels", "labs", "units", "costs", "records"])
-        mine_labs = next(s["items"] for s in got["mine"] if s["id"] == "labs")
-        all_labs = next(s["items"] for s in got["all"] if s["id"] == "labs")
-        self.assertEqual([it["title"] for it in mine_labs], ["Alpha platelets", "Zebra hemoglobin"])
-        self.assertEqual(len(all_labs), len(ix["labs"]))
+        stub = f"var SERIES = {json.dumps(series)};"
+        secs = page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = {json.dumps(pages, ensure_ascii=False)}, wordsSections())",
+                       ["explain.js", "words.js"], stub)
+        self.assertEqual([s["title"] for s in secs], ["Words beside results", "Groups of tests", "Lab tests", "Units", "Insurance and bills", "Kinds of record"])
+        self.assertEqual([s["id"] for s in secs], ["results", "panels", "labs", "units", "costs", "records"])
+        labs = next(s["items"] for s in secs if s["id"] == "labs")
+        self.assertEqual(len(labs), len(ix["labs"]))   # every lab, whoever is reading
         # Every lab item carries measures, why, credit, and boolean reviewed
-        for it in mine_labs:
+        for it in labs:
             self.assertTrue(it["measures"] and it["why"] and it["credit"])
             self.assertIsInstance(it["reviewed"], bool)
         # Personal values, dates, ranges, flags must never appear anywhere in wordsSections output
-        blob = json.dumps(got["mine"])
+        blob = json.dumps(secs)
         for secret in ("991.73", "442.19", "2026-09-14", "2026-08-03", "2026-10-01", "888", "999", "Heart Rate (watch)"):
             self.assertNotIn(secret, blob, secret)
         # Units are deduplicated (28 entries) and non-empty
-        units_sec = next(s["items"] for s in got["mine"] if s["id"] == "units")
+        units_sec = next(s["items"] for s in secs if s["id"] == "units")
         self.assertEqual(len(units_sec), len(explanations.load()["units"]))
-        # Results, Costs, Record kinds match terms in explanations.json
+        # Words beside results, Insurance and bills, Kinds of record match terms in explanations.json
         for grp in ("results", "costs", "records"):
-            got_ids = [it["id"] for it in next(s["items"] for s in got["mine"] if s["id"] == grp)]
+            got_ids = [it["id"] for it in next(s["items"] for s in secs if s["id"] == grp)]
             want_ids = [tid for tid, t in ix["terms"].items() if t["group"] == grp]
             self.assertEqual(got_ids, want_ids, grp)
         # Fallback when EXPLAIN is null
@@ -1318,10 +1307,10 @@ class WordsPage(unittest.TestCase):
             finally:
                 explanations.EXPLANATIONS_FILE = was
                 explanations.load.cache_clear(), explanations.index.cache_clear()
-        stub = "var SERIES = [], nice = n => n;"
+        stub = ""
         res = page_js(
             f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = null, (() => {{ "
-            "const secs = wordsSections({allLabs: true}); "
+            "const secs = wordsSections(); "
             "const filtered = wordsFilter(secs, 'auto diff'); "
             "const multi = wordsFilter(secs, 'red blood'); "
             "const none = wordsFilter(secs, 'zzznonexistent'); "
@@ -1341,7 +1330,7 @@ class WordsPage(unittest.TestCase):
         self.assertEqual([s["id"] for s in res["empty"]], ["results", "panels", "labs", "units", "costs", "records"])
 
     def test_words_labs_are_named_as_the_app_names_them(self):   # (slice 11 review) by the server, never guessed on the page
-        titles = self.words("Object.fromEntries(wordsSections({allLabs: true}).find(s => s.id === 'labs').items.map(x => [x.id, x.title]))")
+        titles = self.words("Object.fromEntries(wordsSections().find(s => s.id === 'labs').items.map(x => [x.id, x.title]))")
         want = {}
         for n, e in enumerate(explanations.load()["labs"]):   # lab-aliases.json's display or name, else the condition preset's, else aka's
             sp = lab_keys.spellings(e["labs"][0])
@@ -1359,15 +1348,27 @@ class WordsPage(unittest.TestCase):
         self.assertEqual(self.words("wordsSections().find(s => s.id === 'panels').items.map(x => x.title)"),
                          sorted((e["names"][0] for e in explanations.load()["panels"]), key=str.lower))
 
-    def words(self, expr, series=()):
-        """expr on the shipped file's index, with words.js loaded as the page has it"""
+    def words(self, expr):
+        """expr on the shipped file's index, with words.js loaded as Help has it: no records, so no SERIES and no nice()"""
         from pagejs import page_js
-        return page_js(f"(EXPLAIN = {json.dumps(explanations.index(), ensure_ascii=False)}, TEST_PAGES = null, {expr})", ["explain.js", "words.js"],
-                       f"var SERIES = {json.dumps(list(series))}, nice = n => n;")
+        return page_js(f"(EXPLAIN = {json.dumps(explanations.index(), ensure_ascii=False)}, TEST_PAGES = null, {expr})", ["explain.js", "words.js"])
+
+    def test_a_search_puts_the_entry_of_that_name_first(self):
+        first = lambda q: self.words(f"wordsHits(wordsSections(), {json.dumps(q)}).slice(0, 1).map(h => [h.sec, h.it.title])")   # noqa: E731
+        for q, want in (("hemoglobin", ["labs", "Hemoglobin"]), ("Hemoglobin ", ["labs", "Hemoglobin"]), ("DEDUCTIBLE", ["costs", "Deductible"]),
+                        ("mg/dL", ["units", "Milligrams per decilitre"]), ("a1c", ["labs", "Hemoglobin A1c"]), ("platelets", ["labs", "Platelets"]),
+                        ("10³/µL", ["units", "Thousands per microlitre"])):
+            self.assertEqual(first(q), [want], q)
+        for q in ("", "   ", "zzznomatch1520"):
+            self.assertEqual(first(q), [], q)
+        # every match of the filter is there, once, those named by the word before those that only mention it
+        got = self.words("(s => [wordsHits(s, 'blood').map(h => [h.sec, h.it.id, h.n]), wordsFilter(s, 'blood').flatMap(x => x.items.map(i => [x.id, i.id]))])(wordsSections())")
+        self.assertEqual(sorted(h[:2] for h in got[0]), sorted(got[1]))
+        self.assertEqual([h[2] for h in got[0]], sorted(h[2] for h in got[0]))
 
     def test_words_search_reads_no_credit_or_review_line(self):   # (slice 11 review) else "medicine" is every MedlinePlus lab
         found = lambda q: self.words(  # noqa: E731
-            f"wordsFilter(wordsSections({{allLabs: true}}), {json.dumps(q)}).flatMap(s => s.items.map(i => [i.title, JSON.stringify([i.title, i.aliases, i.text, i.measures, i.why]).toLowerCase()]))")
+            f"wordsFilter(wordsSections(), {json.dumps(q)}).flatMap(s => s.items.map(i => [i.title, JSON.stringify([i.title, i.aliases, i.text, i.measures, i.why]).toLowerCase()]))")
         self.assertEqual(found("National Library of Medicine"), [])
         for q in ("medicine", "clinician"):
             got = found(q)
@@ -1384,7 +1385,7 @@ class WordsPage(unittest.TestCase):
             self.assertIn(title, got[q], q)
         self.assertEqual(got["10³/µL"], ["Thousands per microlitre"])
         # only a unit is found by a unit's spelling
-        self.assertEqual(self.words("wordsFilter(wordsSections({allLabs: true}), '10³/µL').map(s => s.id)"), ["units"])
+        self.assertEqual(self.words("wordsFilter(wordsSections(), '10³/µL').map(s => s.id)"), ["units"])
 
     def test_words_units_are_spelled_as_people_write_them(self):   # (slice 11 review) never the index's lower-case key
         said = self.words("Object.fromEntries(wordsSections().find(s => s.id === 'units').items.map(i => [i.title, i.said]))")

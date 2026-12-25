@@ -266,7 +266,6 @@ const SgPalette = (() => {
   }
   const TAB_WORDS = {overview: "home dashboard summary tiles next upcoming appointment appointments", health: "body vitals steps sleep heart weight blood pressure bp pulse rate temperature oxygen glucose ecg growth chart mass index workouts", timeline: "events history",
     documents: "papers letters scans files reports pdf download text found",
-    words: "glossary dictionary meanings explain terms definitions units panels",
     labs: "tests results charts blood work", costs: "money bills claims payments insurance", medications: "meds medicine prescriptions pills doses taking reminders"};
   /* the views with an address of their own (#452, app.js HASH_TABS), each listed as well, once something's typed: [tab,
      view, its # after the tab's, title, words]; a tab itself opens its first view, as its address does */
@@ -290,8 +289,7 @@ const SgPalette = (() => {
       if (onRecords) pickTab(t, view);
       else { const u = new URL(a.href); u.hash = t + hash; location.href = u.href; }
     };
-    const no = offline() && !(typeof EXPLAIN !== "undefined" && EXPLAIN) ? "tab-words" : null;   // (#1520) Words' explanations come from the server
-    return SgNav.TABS.map(t => document.getElementById("tab-" + t)).filter(a => a && !a.hidden && a.id !== no).flatMap(a => {
+    return SgNav.TABS.map(t => document.getElementById("tab-" + t)).filter(a => a && !a.hidden).flatMap(a => {
       const t = a.id.slice(4), title = a.textContent.trim();
       return [{icon: sgIcon(t), title, ctx: "Records tab", words: TAB_WORDS[t], go: open(a, t, FIRST_VIEW[t] || null, "")},   // (not a.click(): a View Transition draws the tab later, focus left behind, #1198)
         ...(all ? TAB_VIEWS.filter(v => v[0] === t).map(([, view, hash, vt, words, card]) => ({icon: sgIcon(t), title: vt, ctx: `Records tab › ${title}`, words,
@@ -301,6 +299,7 @@ const SgPalette = (() => {
   /* (#1689) Help's sections: [its id, its heading, what else it's found by] */
   const HELP_PARTS = [["about", "What is Sanguity?", "about how it works self-hosted own server"],
     ["records", "Getting your records in", "patient portal portals mychart epic export download apple health blue button medicare va claims upload import records in"],
+    ["words", "What does this word mean?", "words glossary dictionary definition definitions meaning meanings explain explanation term terms lab labs units panels insurance abbreviation look up"],
     ["safe", "Is my data safe?", "safety privacy private secure security encrypted encryption key who can see share links tracking outside connections"],
     ["ask", "Who can I ask?", "contact support admin question questions report a problem github issue"]];
   /* the pages (not the one you're on) and, when something's typed, their groups and named parts; at: what else a
