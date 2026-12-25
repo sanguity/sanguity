@@ -711,6 +711,14 @@ def _point(r):
     return [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]]
 
 
+def _another_said(chart, named):
+    """What to do where two results alike are meant for two tests of one name: the question of which it is (_chart_ask) is one for both. chart: the one picked, if
+    any; named: those with a whole name of their own (_Results._chart), which is typed for one of the two."""
+    if other := next((s for s in named if s is not chart), None):
+        return f" If it's another test, type its whole name, like “{phone_review.line(other.recorded, 80)}”."
+    return f" If one of them is another test, pick that one above, and type “{phone_review.line(chart.recorded, 80)}” for the other." if named else ""
+
+
 def _here(c, on):
     """The numbers of the rows whose result is here already: found as an import's are, or the same value or words of the same
     test at that time from anywhere (crossmatch's rules), which the web page leaves for Labs to ask about. on: _Labs.on's."""
@@ -738,6 +746,7 @@ class _Typed:
         self.db, self.pid, self.uid, self.answers = db, pid, uid, answers
         self.now, self.files = settings.local_now(db, uid), routes_manual._Files(db, pid)   # (none is ever named here)
         self.flags = []
+        self.settled = []   # the unit questions with one answer, which is a chart that's here: given, and never asked
         self.problems, self.asks, self.said, self.already, self.button, self.body, self.c = [], [], [], None, None, None, None
         self.read(sent, uid)
 
@@ -760,7 +769,7 @@ class _Typed:
     def picks(self):
         """The unit questions' answers, as routes_manual.save takes them."""
         return {q["ref"]: routes_manual.UnitPick.model_construct(**{"target": None, **q["send"][q["ask"]["picked"]], "key": self.c.unit_keys[q["ref"]]})
-                for q in self.asks if q["kind"] == "unit"}
+                for q in [*self.asks, *self.settled] if q["kind"] == "unit"}
 
 
 class _Results(_Typed):
@@ -788,15 +797,15 @@ class _Results(_Typed):
 
     def _chart(self, n, r, several):
         """(whether result n's name is of several tests (_Labs.coded, told_apart), the chart picked for it, or None while that's asked, the question,
-        the whole name of one that has its own, "Glucose (urine)", or None)."""
+        those of them with a whole name of their own, "Glucose (urine)")."""
         some = self.labs.find(r["test"])
         apart = self.labs.told_apart(self.labs.test(some[0])) if some else {}
         some = some + [s for s in self.labs.ready if s.key in apart and s not in some]
         if not apart and not self.labs.coded(some):
-            return False, None, None, None
+            return False, None, None, []
         lasts = [(s.key, self.labs.raw[i], self.labs.raw[i]["pts"][m]) for s in some for p in s.points[-20:] for i, m in p.copies[:1]]   # (the latest to say it: one typed in doesn't)
         q = _picked(_chart_ask(r["test"], some, self.labs, apart, _performed(self.db, self.pid, self.labs, lasts, "specimen"), self.sent[n], several), self.answers)
-        return True, next((s for s in some if s.key == q["ask"]["picked"]), None), q, next((s.recorded for s in some if s.key in apart), None)
+        return True, next((s for s in some if s.key == q["ask"]["picked"]), None), q, [s for s in some if s.key in apart]
 
     def _good(self, typed_, at, lab):
         """[(place, routes_manual's row)] of the rows with nothing wrong."""
@@ -810,7 +819,7 @@ class _Results(_Typed):
             return row, got
         for n, r in typed_:
             row, got = read(r)
-            several, chart, q, whole = self._chart(n, r, names[_fold(r["test"])] > 1) if got else (False, None, None, None)
+            several, chart, q, named = self._chart(n, r, names[_fold(r["test"])] > 1) if got else (False, None, None, [])
             if got and got["x"] is not None and not r["unit"] and (chart or not several) and (unit := self._unit(r, bare, chart)):
                 r = {**r, "unit": unit}
                 row, got = read(r)
@@ -822,7 +831,7 @@ class _Results(_Typed):
             if not found:
                 same = (chart.key if chart else _fold(self._lands(r["test"])), got["cmp"], _fold(got["reported"]) if got["x"] is None else got["x"], common.unit_key(got["unit"]))
                 if same in had:
-                    found = [("test", f"This is the same as result {had[same] + 1}." + (f" If it's another test, type its whole name, like “{phone_review.line(whole, 80)}”." if whole else ""))]
+                    found = [("test", f"This is the same as result {had[same] + 1}." + _another_said(chart, named))]
                 had.setdefault(same, n)
             stuck = not found and chart and got["x"] is not None and not self.labs.lands(chart, r["unit"])
             if stuck:
@@ -862,8 +871,10 @@ class _Results(_Typed):
 
     def _own(self, rows):
         """({row number: the lab it goes in} for those typed by a name Labs has, the rows, that lab's name in place of theirs
-        where they'd go elsewhere by it, {row number: (the code, the name) of the chart picked for it}). Asks which where two labs have it."""
-        own, out, asked, codes = {}, [], {}, {}
+        where they'd go elsewhere by it, {row number: (the code, the name) of the chart picked for it},
+        {row number: its test} for those whose test has a chart in their unit). Asks which where two labs have it."""
+        own, out, asked, codes, charted = {}, [], {}, {}, {}
+        here = {(units.test_of(s), common.unit_key(s.get("unit"))) for s in self.labs.raw if isinstance(s, dict) and s.get("unit") and not s.get("watch")}
         for k, (n, row) in enumerate(rows, start=1):
             some, name = [chart] if (chart := self.chart.get(n)) else self.labs.find(row.test), _fold(row.test)
             if len({s.recorded for s in some}) > 1 and n not in self.chart:
@@ -876,16 +887,18 @@ class _Results(_Typed):
             if some:
                 own[k] = self.labs.test(chart) if chart else some[0].recorded
             to = own.get(k) or self._lands(row.test)
+            if k not in codes and (to, common.unit_key(row.unit)) in here:
+                charted[k] = to
             out.append(row if (common.canonical_lab(row.test) or row.test) == to else row.model_copy(update={"test": to}))
-        return own, out, codes
+        return own, out, codes, charted
 
     def _check(self, rows):
         """routes_manual.checked's of the rows, as body and c. Whether nothing's wrong with them."""
-        self.asks, self.places = [*self.charts], [n for n, _ in rows]
-        own, named, codes = self._own(rows)
+        self.asks, self.settled, self.places = [*self.charts], [], [n for n, _ in rows]
+        own, named, codes, charted = self._own(rows)
         self.asks += self.no_unit
         self.body = routes_manual.Rows.model_construct(rows=named, items=[], units={}, save=True, keep_duplicates=False)
-        self.c = routes_manual.checked(self.db, self.pid, self.body, self.files, own, codes)
+        self.c = routes_manual.checked(self.db, self.pid, self.body, self.files, own, codes, charted)
         self.names = self._names()   # (with nothing asked yet: as what's here already is said)
         # (what's let through here and isn't there: said, never passed over)
         return not any([self.bad(rows[k - 1][0], [("value", f"This result {'; '.join(why)}.")] if why else []) for k, _, why, _ in self.c.got])
@@ -904,7 +917,12 @@ class _Results(_Typed):
                     self.asks, self.c = [*self.charts, *self.no_unit, q], None
                     return
         if not phone_review._open(self.asks):   # (which lab it is comes first: its unit is what's asked next)
-            self.asks += [_picked(x, self.answers) for x in _unit_asks(self.c)]
+            for q_, e in zip(_unit_asks(self.c), self.c.unit_plan["asked"], strict=True):
+                if len(q_["ask"]["options"]) == 1 and self._charted(e):
+                    q_["ask"]["picked"] = q_["ask"]["options"][0]["value"]
+                    self.settled.append(q_)
+                else:
+                    self.asks.append(_picked(q_, self.answers))
         self.names = self._names()
         self.asks += [q] if q else []
         first, had = self.c.got[0][1], {}
@@ -927,11 +945,17 @@ class _Results(_Typed):
             self.flags.append(flag and {"flag": flag, "flag_said": phone_labs.FLAG_SAID[flag]})
         self.button = f"Save {phone_review._n(len(rows), 'result', 'results')}"
 
+    def _charted(self, e):
+        """Whether results kept as their own chart, the one answer to unit question e, go to one that's here: of that test, in that unit, by no other code."""
+        codes = {self.c.lab["labs"][i].get("loinc") for i in e["of"]} - {None}
+        return any(isinstance(s, dict) and s.get("name") == e["apart"] and units.test_of(s) == e["test"] and common.unit_key(s.get("unit")) == common.unit_key(e["unit"])
+                   and codes <= {units._code(s)} for s in self.labs.raw)
+
     def _names(self):
         """The name each of c.lab's labs has in the records once it's saved, by the answers given now and those remembered: as
         routes_manual.save names it, then as the records do as they're put together (units.name_apart). The one place a name to
         be said is worked out, and each lab's test (self.tests), which its range is found by. A lab still asked about has its test's name."""
-        c, picked = self.c, {q["ref"]: q for q in self.asks if q["kind"] == "unit" and q["ask"]["picked"] is not None}
+        c, picked = self.c, {q["ref"]: q for q in [*self.asks, *self.settled] if q["kind"] == "unit" and q["ask"]["picked"] is not None}
         picks = unitreview.choices(c.unit_plan, {ref: q["send"][q["ask"]["picked"]] for ref, q in picked.items()})
         new = labmap.apply(c.lab, picks["rename"])["labs"]
         chosen = unitchoices.chosen(self.db, self.pid)

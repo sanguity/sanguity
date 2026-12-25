@@ -427,6 +427,15 @@ def _counted(kinds, results=0, documents=0, watch_days=0, workouts=0, readings=0
     return [_n(*x) for x in of if x[0]]
 
 
+def _attached(db, pid, b, shown, imports=None):
+    """How many files the profile (imports: those they brought) has beside its records: one that's the own file of a record that's counted (shown: whether an
+    event is) is that record, a letter, not another thing."""
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    mine = {e.get("id") for e in b.data.get("events") or [] if isinstance(e, dict) and not e.get("hidden") and shown(e)}
+    return sum(1 for doc, imp in db.execute("SELECT id, import_id FROM documents WHERE profile_id=?", (pid,))
+               if (imports is None or imp in imports) and mine.isdisjoint((listed.get(doc) or {}).get("events") or ()))
+
+
 def _new(db, pid, uid, b):
     """What came since the person last said they'd seen it here (whats_new's marker, PUT …/news/seen), but what they typed in
     themselves, as latest_seen has it: on a phone nobody else brings any. An import of kinds with no screen alone isn't said."""
@@ -438,16 +447,17 @@ def _new(db, pid, uid, b):
     if not ids:
         return None
     rows, got = whats_new._rows(db, pid, ids), whats_new._brought(b.data, set(ids), b.today)
-    newest, known, names, kinds, results, documents = None, b.data.get("imports") or {}, [], collections.Counter(), 0, 0
+    newest, known, names, kinds, results = None, b.data.get("imports") or {}, [], collections.Counter(), 0
     for i in sorted(ids, reverse=True):
         mine = {k: n for k, n in got[i]["kinds"].items() if k not in NO_SCREEN}
         if mine or got[i]["results"] or rows[i]["documents"]:
             newest, x = newest or i, known.get(str(i)) or {}
             names.append(_text(x.get("name")) or _text(rows[i]["label"]) or _text(x.get("label")) or records.source_label(rows[i]["origin"], rows[i]["format"]))
             kinds.update(mine)
-            results, documents = results + got[i]["results"], documents + rows[i]["documents"]
+            results += got[i]["results"]
     if not names:
         return None
+    documents = _attached(db, pid, b, lambda e: e.get("imp") in got and e.get("k") not in (*NO_SCREEN, *whats_new.NOT_COUNTED), set(ids))
     more = len(names) - NAMED
     return {"said": "New: " + ", ".join(phone_labs._cut(n, NAME) for n in names[:NAMED]) + (f", and {more:,} more" if more > 0 else ""),
             "under": ", ".join(_counted(kinds, results, documents)), "import": newest}
@@ -498,7 +508,7 @@ def _held(db, pid, b):
     watch, own = collections.Counter(), lambda k: len(_list(b.data.get(k)))
     for i in b.data.get("imports") or {}:
         watch.update(import_counts(pid, int(i)))
-    files = db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0]
+    files = _attached(db, pid, b, lambda e: e.get("k") not in whats_new.NOT_COUNTED)
     more = [(draws, "set of lab results", "sets of lab results"), *((n, *phone_more.WORDS[k]) for k, n in phone_more.problem_counts(b.data).items()),
             (own("familyHistory"), "relative in the family history", "relatives in the family history"), (entries, "journal entry", "journal entries")]
     return _and([*_counted(kinds, documents=files, **watch), *(_n(*x) for x in more if x[0])])

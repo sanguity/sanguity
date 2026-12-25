@@ -1286,6 +1286,21 @@ class Beside(Same):
         bring(pid, {"events": [{"id": 1, "t": t, "k": "claim", "title": "Claim"}], "details": {}, "labs": []})
         self.assertEqual(ask(pid)["new"]["import"], said, "the newest that was said")
 
+    def test_a_letter_and_its_file_are_one(self):
+        """What came, and what there is: a file is counted only where no record that's counted is it."""
+        seen_as()
+        pid, t = profile("Letters"), "2026-11-19T08:00:00"
+        files = {i: f"/api/profiles/{pid}/documents/{i:032x}" for i in (1, 2, 3)}
+        kinds = {1: ("letter", {}), 2: ("claim", {}), 3: ("letter", {"hidden": 1})}
+        iid = bring(pid, {"events": [{"id": i, "t": t, "k": k, "title": k, **more} for i, (k, more) in kinds.items()],
+                          "details": {str(i): {"type": "file", "url": url} for i, url in files.items()}, "labs": []})
+        with dbm.transaction(made.DB):
+            for i in (1, 2, 3, 4):
+                made.DB.execute("INSERT INTO documents(id, profile_id, import_id, path, ext) VALUES(?, ?, ?, ?, 'pdf')", (f"{i:032x}", pid, iid, crypto.enc(os.path.join(made.TMP, "none.pdf"))))
+        self.assertEqual(len(records.document_list(made.DB, pid)[1]), 3)
+        got = ask(pid)
+        self.assertEqual((got["headline"], got["new"]["under"]), ("1 letter, 1 claim and 2 attached files so far", "1 letter, 3 attached files"), "a claim has no screen: its file is told of")
+
     def test_records_counted_in_the_pages_words(self):
         cases = [{"results": 1, "kinds": {"visit": 1, "zzz": 2, "exercise": 3}, "documents": 1, "watch_days": 2, "workouts": 1, "readings": 1},
                  {"results": 27, "kinds": {k: 2 for k in phone_overview.KINDS}}, *({"results": 0, "kinds": {k: 1}} for k in (*phone_overview.KINDS, "contact"))]

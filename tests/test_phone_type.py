@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_type.py
 """
-import datetime, json, logging, os, re, shutil, sys, time, unittest, uuid
+import datetime, itertools, json, logging, os, re, shutil, sys, time, unittest, uuid
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -820,6 +820,31 @@ class Yours(unittest.TestCase):
             got = ask(pid, [{"test": typed, "value": "1.2"}], answers={a["id"]: a["options"][1]["value"]})
             self.assertIn("was in g/L. Is this one too?", got["asks"][1]["said"])
 
+    def test_a_unit_that_has_a_chart_here(self):
+        """A test with a chart for each of two units that can't be converted: the unit, typed or picked, says which, and nothing more is asked."""
+        t = "2026-02-01T08:00:00"
+        for first, (unit, other) in itertools.product(("K/µL", "%"), (("K/µL", "%"), ("%", "K/µL"))):
+            two = sorted([lab("Neutrophils", "K/µL", [[t, 4.1, None, None, "", "4.1"]]), lab("Neutrophils", "%", [[t, 60, None, None, "", "60"]])], key=lambda s: s["unit"] != first)
+            for typed in ("", unit):
+                with self.subTest(first=first, unit=unit, typed=typed):
+                    pid, rows, answers = profile("Two charts (fictional)", {"labs": two}), [{"test": "Neutrophils", "value": "4.3", "unit": typed}], {}
+                    if not typed:
+                        a, = ask(pid, rows)["asks"]
+                        answers = {a["id"]: next(o["value"] for o in a["options"] if o["said"] == f"In {unit}")}
+                    got, was = ask(pid, rows, answers=answers), {s.unit: s.recorded for s in ready(pid)}
+                    self.assertEqual((len(got["asks"]), got["can_save"]), (len(answers), True))
+                    self.assertTrue(got["said"][1].startswith(f"{was[unit]} 4.3 {unit}"), got["said"])
+                    save(pid, rows, answers=answers)
+                    self.assertEqual({(s.recorded, s.unit): len(s.points) for s in ready(pid)}, {(was[unit], unit): 2, (was[other], other): 1})
+            for units_ in ((unit, other), (other, unit)):   # (both in one form, as a differential has them)
+                pid, was = profile("Both (fictional)", {"labs": two}), {"K/µL": "Neutrophils (K/µL)", "%": "Neutrophils (%)", first: "Neutrophils"}
+                rows = [{"test": "Neutrophils", "value": "4.3" if u == "K/µL" else "61", "unit": u} for u in units_]
+                self.assertEqual(ask(pid, rows)["asks"], [])
+                save(pid, rows)
+                self.assertEqual({(s.recorded, s.unit): len(s.points) for s in ready(pid)}, {(was[u], u): 2 for u in units_})
+        pid = profile("One chart (fictional)", {"labs": two[:1]})
+        self.assertEqual(len(ask(pid, [{"test": "Neutrophils", "value": "4.3", "unit": "K/µL"}])["asks"]), 1, "a new chart is said first")
+
     def test_two_alike_of_one_name_in_one_form(self):
         """Meant for two tests: typed by its whole name, the other is told from the first. Where neither has a name of its own there's none to type."""
         for other, code in (("Glucose (urine)", {}), (common.series_name("Creatinine", "2161-8"), {"loinc": "2161-8", "key": "loinc:2161-8"})):
@@ -827,10 +852,16 @@ class Yours(unittest.TestCase):
             row = {"test": "Creatinine" if code else "Glucose", "value": "1.4", "unit": "g/L"}
             pid = self.told_apart(name, other, **code)
             a, = ask(pid, [row, row])["asks"]
+            urine = {a["id"]: a["options"][1]["value"]}
+            self.assertEqual(ask(pid, [row, row], answers=urine)["problems"],
+                             [{"row": 1, "field": "test", "said": f"This is the same as result 1. If one of them is another test, pick that one above, and type “{other}” for the other."}])
+            self.assertEqual(ask(pid, [row, row | {"test": other}], answers=urine)["can_save"], False, "both are that one still")
             for picked in ({}, {a["id"]: a["options"][0]["value"]}):
                 self.assertEqual(ask(pid, [row, row], answers=picked)["problems"],
                                  [{"row": 1, "field": "test", "said": f"This is the same as result 1. If it's another test, type its whole name, like “{other}”."}])
             self.assertEqual(ask(pid, [row, row | {"test": other}], answers=picked)["problems"], [])
+            save(pid, [row, row | {"test": other}], answers=picked)
+            self.assertEqual([len(said) for _, _, said in self.points(pid)], [2, 2], "one on each")
         row = {"test": "Creatinine", "value": "1.4", "unit": "g/L"}
         self.assertEqual(ask(self.creatinines(), [row, row])["problems"], [{"row": 1, "field": "test", "said": "This is the same as result 1."}])
 

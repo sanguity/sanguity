@@ -459,10 +459,11 @@ def _manual(pid, body, request, s, db, attached):
     return save(db, pid, body, s, c, attached, request, _client_ip(request)) if body.save else c.answer
 
 
-def checked(db, pid, body, attached, own=None, codes=None):
+def checked(db, pid, body, attached, own=None, codes=None, charted=None):
     """What body's rows and items became, as save() takes it, "answer" the readback; nothing is saved. own: {row number: the
     series its results go in whatever the list or a remembered match says of its test's name, which is that series' own}.
-    codes: {row number: (that series' code, its name)} where it's one of several of its name, told apart by their codes."""
+    codes: {row number: (that series' code, its name)} where it's one of several of its name, told apart by their codes.
+    charted: {row number: its test's name} where the test has a chart in its unit already, whatever other unit is typed beside it."""
     own = own or {}
     records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
     if any(len(k) > 20 for k in body.units):
@@ -477,6 +478,8 @@ def checked(db, pid, body, attached, own=None, codes=None):
         lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, raw_lab) if results else ({}, {}, [])
         row_series = _row_series(got, raw_lab, results)
         lab = _as_own(lab, raw_lab, row_series, own)
+        if charted:   # (under its test's name the records put it on that chart; by its unit's too, "Neutrophils (k/ul)", it'd have another)
+            lab = labmap.apply(lab, {f"s:{i}": charted[ns[0]] for i, ns in row_series.items() if len({charted.get(n) for n in ns}) == 1 and ns[0] in charted})
         if codes:
             lab = _with_codes(lab, row_series, codes)
     unit_plan = _unit_plan(db, pid, lab)

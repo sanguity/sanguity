@@ -226,8 +226,6 @@ class _Ready:
             if e.get("k") == "lab":
                 ids = _list(_dict(details.get(str(i))).get("ids"))
                 self.listed[i] = [(self.events[x], at[x]) for x in ids if isinstance(x, int) and at.get(x) is not None]
-        self.tests = [[ocr._flat(x) for x in (name, self.nice(name), panel, common.panel_name(panel))] if panel != "Vitals" else []
-                      for name, panel, _ in joined]   # what a search names a test by (timeline.js tlTestsHit)
         self.brought = {}   # {a lab's key: the imports it's from}
         for s in ready:
             self.brought.setdefault(s.key, set()).update(_list(data.get("labs"))[i].get("imp") for i in s.labs)
@@ -326,16 +324,16 @@ class _Ready:
             words += [*titles, *names, *map(self.nice, names), *(name for name, _, _, at in self.labs if at & times)]
             sub = _panels(sub, titles)
         return {"id": e["id"], "k": k, "kind": KIND_OF[k], "title": title or LABEL[k], "sub": sub, "imps": imps, "at": at, "day": self.times.day(at),
-                "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [(n, p.flag) for n, _, p in res if p.flag],
+                "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [p.flag for *_, p in res if p.flag],
                 "abn": e["abn"] if isinstance(e.get("abn"), int) and not isinstance(e.get("abn"), bool) else 0}
 
-    def flagged(self, r, tests=None):
+    def flagged(self, r):
         """{"flag", "flag_said"}: how many of a draw's results are outside their range, "2 outside range", or "2 outside range or flagged"
-        where one is only flagged by its report or that can't be told, "2 flagged" where all are (of the tests a search names, where it
-        names any); both null with none."""
+        where one is only flagged by its report or that can't be told, "2 flagged" where all are: of the whole
+        day, whatever is searched for, as its title counts; both null with none."""
         flags, n = None, r["abn"]
-        if r["k"] == "lab" and (tests or r["drawn"]):
-            flags = [f for i, f in r["flags"] if not tests or i in tests]
+        if r["k"] == "lab" and r["drawn"]:
+            flags = r["flags"]
             n = len(flags)
         # (None: a record of another kind, or a day whose results aren't here, has the number alone)
         odd = None if flags is None else sum(map(ranges.says_neither, flags))
@@ -445,7 +443,6 @@ def timeline(db, pid, uid, kind="", q="", after="", added=None):
     q = ocr._flat(q[:QUERY_MOST])
     if got is None:
         return {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}, "tests": [], "none": _none(db, pid, q, 0, 0, added) if q else None, "added": about}
-    tests = {n for n, words in enumerate(got.tests) if any(q in w for w in words)} if q else set()
     found, texts = (_found(db, pid, q), got.texts(db, pid)) if len(q) >= ocr.MIN_QUERY else (frozenset(), {})
     rows, n = [r for r in mine if not q or q in r["words"] or r["id"] in found or q in texts.get(r["id"], "")], {}
     for r in rows:
@@ -461,7 +458,7 @@ def timeline(db, pid, uid, kind="", q="", after="", added=None):
     rows = [r for r in rows if (not kind or r["kind"] == kind) and (after is None or _place(r) > after)]
     groups, size, last = [], 0, None
     for r in rows[:PAGE]:
-        row = {"id": r["id"], "kind": r["kind"], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), **got.flagged(r, tests),
+        row = {"id": r["id"], "kind": r["kind"], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), **got.flagged(r),
                "day": r["day"], "docs": docs.get(r["id"], [])}
         size += len(records._dumps(row))
         if last and size > PAGE_BYTES:

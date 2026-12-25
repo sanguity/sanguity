@@ -303,9 +303,10 @@ class Agrees(unittest.TestCase):
                                      for i, lines in panels.items()}
                 mine.append(((name, units, zone), lists, draws))
         for (at, lists, draws), wrote, page in zip(mine, said_there, on_the_page(pages, runs), strict=True):
+            whole = {r["id"]: r["abn"] for r in page["lists"][queries.index("")]}   # (a search there counts the tests it names alone, beside the day's title)
             for q, a, words, b in zip(queries, lists, wrote, page["lists"], strict=True):
                 a = [r for r in a if r["id"] not in words or r["id"] in {x["id"] for x in b}]   # weakened: what's found by a message, a comment or a report alone, the page doesn't find
-                b = [{**r, **{k: CALLED.get(r[k], r[k]) for k in ("title", "under")}} for r in in_order(b)]
+                b = [{**r, **{k: CALLED.get(r[k], r[k]) for k in ("title", "under")}, "abn": whole[r["id"]]} for r in in_order(b)]
                 self.assertEqual([{**{k: v for k, v in r.items() if k not in ("docs", "flag", "flag_said")}, "abn": as_there(r)} for r in a], b, (at, q))
                 n += len(a)
             for i, want in page["draws"]:
@@ -356,7 +357,7 @@ class Agrees(unittest.TestCase):
         self.assertEqual((under["4 lab results"], flags["4 lab results"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", ("flagged", "2 outside range or flagged")))
         self.assertEqual((under["2 lab results"], flags["2 lab results"]), ("Outside panel", ("flagged", "2 outside range")), "her own range judges the magnesium")
         found, = (r for r in every(pid, q="hemoglobin") if r["title"] == "4 lab results")
-        self.assertEqual((found["under"], found["flag"], found["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "1 outside range"))
+        self.assertEqual((found["under"], found["flag"], found["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "2 outside range or flagged"), "the day's own, as in the list")
         page = pt.record(DB, pid, UID, found["id"])
         self.assertEqual((page["under"], page["flag"], page["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "2 outside range or flagged"))
         self.assertEqual({r["id"] for r in every(pid, q="lab draw")}, {r["id"] for r in every(pid) if r["kind"] == "lab"}, "found by what the page calls it too")
@@ -376,7 +377,7 @@ class Agrees(unittest.TestCase):
         said = {r["title"]: r["flag_said"] for r in every(pid)}
         self.assertEqual(said, {"2 lab results": "2 outside range or flagged", "Chest X-ray": "2 outside range or flagged", "Pap smear": "1 outside range or flagged",
                                 "1 lab result": "1 outside range or flagged"})
-        for q, want in (("zinc", "1 flagged"), ("copper", "1 outside range")):
+        for q, want in (("zinc", "2 outside range or flagged"), ("copper", "2 outside range or flagged")):
             self.assertEqual([r["flag_said"] for r in every(pid, q=q)], [want], q)
 
     def test_a_unit_written_two_ways(self):

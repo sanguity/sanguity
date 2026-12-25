@@ -166,6 +166,16 @@ class Kept(Keeping):
                 self.assertEqual(kept(pid), {**NOTHING, "doc_catalog": kept(pid)["doc_catalog"], "edits": kept(pid)["edits"]})
                 self.assertEqual(listed(pid), [])
 
+    def test_the_overview_counts_it_once(self):
+        pid = new_profile()
+        said = lambda: inside("GET", f"/api/profiles/{pid}/phone/overview").json()["headline"]   # noqa: E731
+        jid = sent(pid, [("letter.pdf", LETTER)])
+        keep(pid, jid)
+        self.assertEqual((said(), review(pid, jid)["headline"]), ("1 document so far", "1 document kept"))
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/timeline").json()["counts"]["all"], 1)
+        keep(pid, sent(pid, [("letter.png", PNG)]))
+        self.assertEqual(said(), "2 documents so far")
+
     def test_as_its_file_is_called_and_today(self):
         pid = new_profile()
         got = keep(pid, sent(pid, [("Letter from the clinic.jpg", JPEG)])).json()
