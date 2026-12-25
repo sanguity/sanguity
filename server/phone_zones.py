@@ -15,7 +15,7 @@ removed, it's for none, as it is at home. One logged from the medication's page 
 
 What it counts for here is worked out each time from the schedule as it is, so nothing is kept that could be out of date. A line that was
 paused, or whose days were moved, since the dose was logged still has its place (_Schedule.times), and so has one just begun, added or
-changed on the evening before its first day: the dose isn't pushed on to another time, which nobody took. And a line changed, added or
+changed on the days before its first: the dose isn't pushed on to another time, which nobody took. And a line changed, added or
 resumed counts from the day on which no dose is asked for twice by it (counted, added, resumed; unopened, where the app itself changed it):
 one changed from the day after the one a dose here counts for, one added beside a line that goes on at once, but neither before half
 the time between two is over.
@@ -145,7 +145,7 @@ def _nearest(doses, times, far_, near_):
                 t, words, given, whose = times[k - 1]
                 if (abs(t - x) <= REACH or abs(t - y) <= REACH) and (whose is ANY or whose[0] and words[11:] == slot or logged is not None and whose[1] <= logged <= whose[2]
                                                                      or (y + clock[1]) // DAY <= whose[3]
-                                                                     or whose[4] and near_[i] > whose[5] and (y + clock[1]) // DAY >= whose[4] and (logged is None or logged >= whose[1])):
+                                                                     or whose[4] and near_[i] > whose[5] and (logged is None or logged >= whose[1])):
                     cost = best[k - 1] + int(abs(t - x)) ** 2 * OTHER + (0 if given else PLACE) + (0 if words[11:] == slot else LATE) + int(t - first)
                     if cost < least:
                         least = cost
@@ -194,10 +194,9 @@ class _Schedule:
         self.lines = [r for r in lines if r.get("times") and not r.get("asneeded")]
         self.gives, self._runs, self._stood, self._later, self._same = gives, {}, {}, {}, {}
         self._week = {x for r in self.lines for x in _week(r)}
-        # of a line that a change left its days before as a line of their own: when that was, and the last of them (0 and "": not so); and which are such days
+        # when a line became what it is by a change that kept its days before as a line of their own (0: not so), and whether it's such days
         mine = [[x for x in self.lines if x is not r and (x.get("at"), x.get("by")) == (r.get("at"), r.get("by"))] for r in self.lines]
         self.made = [max((x.get("changed") or 0 for x in some if x.get("until") and x["until"] < r["from"]), default=0) for r, some in zip(self.lines, mine)]
-        self.past = [max((x["until"] for x in some if x.get("until") and x["until"] < r["from"]), default="") for r, some in zip(self.lines, mine)]
         self.over = [bool(r.get("until")) and any(x["from"] > r["until"] for x in some) for r, some in zip(self.lines, mine)]
         self._as = [{**r, "times": ["00:00"], "amounts": [], "days": med_reminders.DAYS, "paused": False} for r in self.lines]
 
@@ -220,19 +219,17 @@ class _Schedule:
         A place takes a dose, and then it counts for no time here. It's where a line would have a time if it went on, so that a dose
         taken before a line's first day or after its last silences none that's nearer to no dose. Whose it is, in _nearest's words: (whether one's
         that was for that very time, where no line gives that now; two moments, any one's logged between them; a last day or 0, any one's of a day
-        there up to it; a first day or 0, and how far at least: any one's of a day there from it on, logged since the first of the moments,
-        that's further from each time the schedule gives).
-        Before a line's first day: the first and the last of these. The days before a change were kept as a line of their own, with other times:
-        the first isn't so on those, and the last alone for one logged since the change. While it's paused: one's for that very time, and any
-        one's logged before it was, so a pause moves none. After its last day: any one's of a day up to that, and one's logged after the line was
-        set and before it was last changed, as it still had the time then; the days before a change have none after them, as the line goes on,
-        and nor have days it was turned off on beside another (med_reminders.off)."""
+        there up to it; whether any one's logged since the first of the moments that's further from each time the schedule gives than, last, this).
+        Before a line's first day: the first and the last of these, that by half of what's between two times on that day. After a change that kept
+        the days before as a line of their own, with other times: the last alone, for one logged since. While it's paused: one's for that very time, and
+        any one's logged before it was, so a pause moves none. After its last day: any one's of a day up to that, and one's logged after the line was
+        set and before it was last changed, as it still had the time then; the days before a change have none after them, as the line goes on, and nor
+        have days it was turned off on beside another (med_reminders.off)."""
         days = [self.days(today, n) for n in range(-BACK - MORE, ON + MORE + 1)]
         real, places, some, until = collections.Counter(), collections.Counter(), [], {}
         ran = [{i for i in range(len(self.lines)) if self.runs(i, d)} for d in days]
         # each line's day that is the nearest to each of days
         near_ = [[min(mine, key=lambda k: abs(k - n)) for n in range(len(days))] if (mine := [n for n in range(len(days)) if i in ran[n]]) else [] for i in range(len(self.lines))]
-        number = lambda n: (days[n] - date(1970, 1, 1)).days   # noqa: E731
         for i, r in enumerate(self.lines):
             for n, d in enumerate(days):
                 if med_reminders.DAYS[d.weekday()] not in (r.get("days") or ()):
@@ -242,13 +239,13 @@ class _Schedule:
                     real.update(at)
                 elif i in ran[n]:
                     until.update((t, max(had, until.get(t, 0))) for t in at)
-                    some.append((at, (True, 0, had, 0, 0, 0)))
+                    some.append((at, (True, 0, had, 0, False, 0)))
                 elif near_[i] and n < near_[i][n]:
                     off, first = med_reminders.off(r, d.isoformat()), near_[i][n]
                     lo = max(r.get("at") or 0, had) if off and _shut_on(r, d.isoformat()) else self.made[i]
-                    some.append((at, (not off and d.isoformat() > self.past[i], lo, 0, 0, number(first), _gap([self.lines[j] for j in ran[first]]) / 2)))
+                    some.append((at, (not self.made[i] and (not off or _shut_on(r, d.isoformat())), lo, 0, 0, True, _gap([self.lines[j] for j in ran[first]]) / 2)))
                 elif near_[i] and not self.over[i] and not (ran[n] and med_reminders.off(r, d.isoformat())):
-                    some.append((at, (False, r.get("at") or 0, had, number(near_[i][n]), 0, 0)))
+                    some.append((at, (False, r.get("at") or 0, had, (days[near_[i][n]] - date(1970, 1, 1)).days, False, 0)))
         places.update((t, (whose[0] and t not in real, *whose[1:])) for at, whose in some for t in at)
         return real, places, {**until, **dict.fromkeys(real, NOW)}
 
@@ -530,23 +527,18 @@ class _Change:
                 out = _day(last[:10], 1), d
         return out if out[0] > self.b.iso else ("", None)
 
-    def given(self, lines, t):
-        """Whether these lines give t ("YYYY-MM-DDTHH:MM")."""
-        return t[11:] in [hm for hm, _ in gives(self.m, lines, date.fromisoformat(t[:10]))]
-
     def settled(self, made, days, by=None):
-        """(made(day)'s first for the first of days with which no time that a dose counts for opens again, and none still to come of a line that
-        goes on is passed over for a dose that counted for another; that dose where it isn't the first one, else None). made(day): (what's kept, the lines it gives), day None as it was sent. by: the doses that may ask for another day (all). Where none
-        of the days does it, the line isn't what opens the time: made(days[0])'s."""
+        """(made(day)'s first for the first of days with which no time that a dose counts for opens again, nor one of today's goes; that dose where it
+        isn't the first one, else None). made(day): (what's kept, the lines it gives), day None as it was sent. by: the doses that may ask for another
+        day (all). Where none of the days does it, the line isn't what opens the time: made(days[0])'s."""
         was, dose = self.counts(self.lines), None
         had = collections.Counter(was.values())
         for n, day in enumerate(days):
             kept, lines = made(day)
             now = self.counts(lines)
             has = collections.Counter(now.values())
-            opened = [d for d in (by if by is not None and not n else self.far) if (t := was[d["id"]]) and (to := now[d["id"]]) != t
-                      and (t[:10] >= _day(self.b.iso, -1) and has[t] < had[t] and self.given(lines, t)
-                           or to and to > f"{self.b.iso}T{self.b.hm}" and has[to] > had[to] and self.given(self.on.lines, to))]
+            opened = [d for d in (by if by is not None and not n else self.far) if (t := was[d["id"]]) and now[d["id"]] != t
+                      and has[t] < had[t] and (t[:10] == self.b.iso or t[:10] >= _day(self.b.iso, -1) and t[11:] in [hm for hm, _ in gives(self.m, lines, date.fromisoformat(t[:10]))])]
             if not opened:
                 return kept, dose
             dose = opened[0]
@@ -603,11 +595,11 @@ def counted(b, m, was, r, logged, lines):
     def made(to):   # ((the day, whether it's turned off for the days before it began: a dose logged before now is for none of its then))
         (day, shut), (before, new) = to, now
         if day and over:   # the days since it ended stay without it, as those it was turned off on
-            new = {**new, "resumed": [*(new.get("resumed") or []), [was["until"], day]][-med_reminders.RESUMED_MAX:]}
+            new = _shut(new, was["until"], day)
         elif day and moved and r["from"] < was["from"]:   # it isn't begun earlier
             new = {**new, "from": was["from"]}
-        elif day and moved:   # the days it had stay, as a line of their own: until yesterday, or, where that isn't enough, today
-            before = {**{k: v for k, v in was.items() if k not in ("on", "paused")}, "until": min(b.iso if day > b.iso else _day(b.iso, -1), _day(r["from"], -1))}
+        elif day and moved:   # the days it had until today stay, as a line of their own
+            before = {**{k: v for k, v in was.items() if k not in ("on", "paused")}, "until": min(b.iso, _day(r["from"], -1))}
         elif day and day > new["from"]:
             if same or was.get("paused") and not was.get("asneeded"):
                 if was.get("paused") or was["from"] > b.iso:
@@ -629,9 +621,8 @@ def counted(b, m, was, r, logged, lines):
     if not same and med_reminders._gives(new) != med_reminders._gives(r):
         said = c.whose(dose)
         return before, new, f" {said[0].upper()}{said[1:]}, so its times, amounts and days stay as they were."
-    if not over and (new["from"] == r["from"] if moved else new["from"] <= b.iso):
-        return before, new, ""
-    return before, new, c.said(dose, new)
+    start = new["resumed"][-1][1] if over else new["from"]
+    return before, new, "" if (start == r["from"] if moved else start <= b.iso) else c.said(dose, {**new, "from": start})
 
 
 def still_off(db, b, was):
