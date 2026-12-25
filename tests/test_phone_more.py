@@ -138,13 +138,24 @@ class Changes(Case):
             "Marked as the same result: Hemoglobin 11.4 g/dL and Hemoglobin 114 g/L"})
         hid = next(r for r in got if r["said"].startswith("Hid"))
         self.assertEqual({k: v for k, v in hid.items() if k not in ("id", "said", "undo")},
-                         {"under": "Messages", "day": clock.today().isoformat(), "again": "Undo shows the record again."})
+                         {"under": "Messages", "day": settings.local_now(DB, UID).date().isoformat(), "again": "Undo shows the record again."})
         self.assertEqual(set(got[0]), {"id", "said", "under", "day", "undo", "again"})
         for r in got:
             self.undo(pid, r)
         self.assertEqual(self.changes(pid), {"rows": [], "next": None, "said": "You haven't changed anything here.", "unread": None})
         now = json.loads(records.served(DB, pid))
         self.assertEqual({k: v for k, v in now.items() if k != "rev"}, {k: v for k, v in was.items() if k != "rev"}, "all as it was")
+
+    def test_the_day_of_a_change_is_the_persons(self):
+        """Not UTC's, nor this machine's: at half past midnight in UTC it's still the day before in New York."""
+        self.addCleanup(tl.seen_as)
+        pid = profile(NAME, CLINIC)
+        self.edit(pid, "hide", self.ids(pid)["message", "Iron"])
+        for at, zone, day in (("2026-12-25T00:30", "America/New_York", "2026-12-24"), ("2026-12-25T00:30", "Asia/Tokyo", "2026-12-25"),
+                              ("2026-12-24T23:30", "America/New_York", "2026-12-24"), ("2026-12-24T23:30", "Asia/Tokyo", "2026-12-25")):
+            tl.seen_as(zone=zone)
+            DB.execute("UPDATE edits SET at=? WHERE profile_id=?", (int(datetime.datetime.fromisoformat(at + "+00:00").timestamp()), pid))
+            self.assertEqual([r["day"] for r in self.rows(pid)], [day], (at, zone))
 
     def test_a_hidden_record_by_the_name_it_had(self):
         pid = profile(NAME, CLINIC)
