@@ -490,9 +490,9 @@ class _Records:
     def whose(self, key):
         """(the medication here that something is kept for under key, in words, as it's called now and by then; its key), or None."""
         if key in self.mine:
-            return quoted(self.mine[key]["name"]), key
+            return quoted(self.mine[key]["called"]), key
         if key in self.as_:
-            return f"{quoted(self.mine[self.as_[key]]['name'])}, as {quoted((self.then.get(key) or {}).get('name') or key)}", self.as_[key]
+            return f"{quoted(self.mine[self.as_[key]]['called'])}, as {quoted((self.then.get(key) or {}).get('called') or key)}", self.as_[key]
         return None
 
     def key_of(self, name):
@@ -502,7 +502,7 @@ class _Records:
 
     def unmet(self, key):
         """The name of a medication that isn't here, that something is kept for under key."""
-        return quoted(self.then[key]["name"]) if key in self.then else self.medication(key)[0].rsplit(" (", 1)[0]
+        return quoted(self.then[key]["called"]) if key in self.then else self.medication(key)[0].rsplit(" (", 1)[0]
 
     def medication(self, key):
         """record(), for the medication something is kept for under key (medications.med_key, or one of the person's own)."""
@@ -657,14 +657,14 @@ class _Lines:
 # ---------------------------------------------------------------- what changes about the medications here
 
 def _medications(data, day):
-    """{key: {"name", "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "also": and each
+    """{key: {"name", "called": its name as its page has it, "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "also": and each
     listed together with it (medications.each_directions), "hidden"}} of the medications in the records as they're seen, those hidden by hand too."""
     out = {}
     for m in data.get("medications") or []:
         spans = m.get("spans") or []
         dose, *also = medications.each_directions(spans, day) if spans else [""]
-        out[m["key"]] = {"name": m.get("name"), "now": medications.current(m, day), "dose": dose, "also": also, "hidden": False}
-    return {**{m["key"]: {"name": m.get("name"), "now": False, "dose": "", "also": [], "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
+        out[m["key"]] = {"name": m.get("name"), "called": phone_meds.called(m), "now": medications.current(m, day), "dose": dose, "also": also, "hidden": False}
+    return {**{m["key"]: {"name": m.get("name"), "called": phone_meds.called(m), "now": False, "dose": "", "also": [], "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
 
 
 class _Meds:
@@ -716,7 +716,7 @@ class _Meds:
     def compare(self, was, now):
         """What the file's own records make of the medications: was, now: _medications'."""
         for key, m in was.items():
-            x, name = now.get(key), quoted(m["name"])
+            x, name = now.get(key), quoted(m["called"])
             told = self.told_of.get(key, {})
             if x is None or x["hidden"] and not m["hidden"]:
                 if not told.get("hidden"):   # (that it's hidden says so)
@@ -727,7 +727,7 @@ class _Meds:
             also = x.get("also") or []
             be = "will be" if x["now"] else "won't be"
             for field, words in (("now", f"{name} {be} among the medications you take now"),
-                                 ("name", f"{name} will be called {quoted(x['name'])}"),
+                                 ("name", f"{name} will be called {quoted(x['called'])}"),
                                  ("dose", f"{name} will say to take it so: {'; also listed: '.join(map(quoted, [x['dose'], *also]))}" if x["dose"] else f"{name} won't say how it's taken any more")):
                 # said by the person's own change (_MED) where that's what it comes to, but for whether it's taken now, which the
                 # file's records decide with it

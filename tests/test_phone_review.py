@@ -1065,6 +1065,19 @@ class Meds(unittest.TestCase):
                 notes, _ = self.after(pid, an_export([], {"edits": [fix]}))
                 self.assertEqual([n for n in notes if "chedule of" in n or "was set for" in n], [want] if want else [], notes)
 
+    def test_one_of_ones_own_by_its_strength(self):
+        """Named as its page names it; the file's own of that name beside it as the file has it."""
+        own = lambda n, strength: {"key": f"own:{n * 16}", "own": True, "name": "Vitamin Q", "strength": strength, "start": "2026-01-01", **self.BY}   # noqa: E731
+        line_ = lambda n: {"med": f"own:{n * 16}", "name": "Vitamin Q", "times": ["12:00"], "days": list(med_reminders.DAYS), "from": "2026-11-01", "tz": "America/New_York", **self.BY}   # noqa: E731
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Checkup")], medEntries=[own("a", "1000 IU")]))
+        self.assertEqual([m["name"] for m in self.page(pid)["now"]], ["Vitamin Q 1000 IU"])
+        jid = added(pid, an_export([], medEntries=[own("b", "50 mcg")], reminders=[line_("a"), line_("b")]))
+        notes = [n["said"] for n in review(pid, jid)["notes"]]
+        self.assertIn("Adds to your “Vitamin Q 1000 IU”: 12:00 PM every day, from Nov 1, 2026 (reminders on)", notes)
+        self.assertIn("The medication reminders it also adds are for “Vitamin Q 50 mcg”.", notes)
+        self.assertFalse([n for n in notes if "“Vitamin Q”" in n], notes)
+
     def test_corrections_of_its_records(self):
         """Its listing hidden or renamed is a change of the medication too, and a year's fills of one name are one line."""
         fills = [visit(200 + i, "Fictipril 5 mg", f"2026-0{i}-03", k="rx") for i in range(1, 9)]

@@ -188,7 +188,7 @@ class _Book:
         for f in m.get("fills") or []:
             at = self.dates.instant((self.events.get(f.get("id")) or {}).get("t"))   # the fill's own time, else its day
             fills.append({**f, "ts": self.dates.instant(f.get("t")) if at is None else at})
-        return {**m, "called": _called(m), "spans": [s for s in spans if s["ts"] is not None], "fills": [f for f in fills if f["ts"] is not None],
+        return {**m, "called": called(m), "spans": [s for s in spans if s["ts"] is not None], "fills": [f for f in fills if f["ts"] is not None],
                 "gaps": medications.gaps(m), "unlisted": bool(m.get("spans")) and medications.unlisted(medications.lead(m["spans"]))}
 
     def take(self, typed):
@@ -206,7 +206,7 @@ class _Book:
         return [r for r in self.lines if r.get("med") == m["key"] and (paused or not r.get("paused"))]
 
 
-def _called(m):
+def called(m):
     """Its name on the screens: the person's own entry's with the strength they typed in, unless the name has that or a strength of its own."""
     name, typed = m.get("name") or "", medications.typed_strength(m) if m.get("own") else ""
     close = lambda t: "".join(t.split()).casefold()   # noqa: E731

@@ -53,7 +53,7 @@ NOT_NOTED = {
 }
 # a noted table's rows in words, one and more, those that act by themselves first: how what stays is said
 WORDS = {
-    "med_reminders": ("schedule line", "schedule lines"), "journal": ("journal entry", "journal entries"), "journal_photos": ("photo", "photos"),
+    "med_reminders": ("schedule", "schedules"), "journal": ("journal entry", "journal entries"), "journal_photos": ("photo", "photos"),
     "journal_spots": ("place of a photo", "places of photos"), "med_doses": ("logged dose", "logged doses"),
     "med_entries": ("medication you added or changed", "medications you added or changed"),
     "med_supply": ("medication's supply settings", "medications' supply settings"), "cost_plans": ("plan year", "plan years"), "cost_bills": ("bill", "bills"),
@@ -85,9 +85,9 @@ LINKED = {"journal": "journal", "med_entries": "med", "cost_plans": "plan", "cos
 BROKEN = (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError, crypto.KeyError_)   # what reading a row nobody checked can raise
 
 UNREADABLE = ("What this import changed can't be read any more, so undoing it now could leave your records half changed. Nothing was "
-              "changed. If you made a backup before this import, you can restore that instead.")
-CANT_SAID = ("What this import changed can't be read any more, so it can't be undone. If you made a backup before this import, you can restore "
-             "that instead.")   # (beforehand)
+              "changed. If you made a backup before this import, you can bring that back instead.")
+CANT_SAID = ("What this import changed can't be read any more, so it can't be undone. If you made a backup before this import, you can bring "
+             "that back instead.")   # (beforehand)
 UNREAD_SAID = "Some of what this import brought can't be read, so what undoing it would leave can't be said."
 
 
@@ -318,14 +318,14 @@ class _State:
 
 
 def _hanging(kept):
-    """{(table, id): {"at": the medication's key or name it's kept by, "key", "body", "paused", "remind", "print"}} of the rows (kept: _rows_kept's) that
-    hang on a medication and can be read; the last three of a schedule line."""
+    """{(table, id): {"at": the medication's key or name it's kept by, "key", "body", "paused", "remind", "print", "mine": whether the person made it, no file}} of the rows (kept: _rows_kept's) that
+    hang on a medication and can be read; the last four of a schedule line."""
     out = {}
     for t, x in kept.items():
         for i, r in x.items():
             b = readable(lambda r=r: records._dec(r["body"]))
             if isinstance(b, dict) and not b.get("own") and isinstance(at := b.get(BY_MED[t]), str) and at:
-                out[t, i] = {"at": at, "key": _key(t, at), "body": b, **({"paused": r["paused"], "remind": r["remind"], "print": _of(t, r)} if t == "med_reminders" else {})}
+                out[t, i] = {"at": at, "key": _key(t, at), "body": b, **({"paused": r["paused"], "remind": r["remind"], "print": _of(t, r), "mine": r["created_by"] is not None} if t == "med_reminders" else {})}
     return out
 
 
@@ -896,9 +896,9 @@ class _Plan:
             lines, doses = went["med_reminders"], len(went["med_doses"])
             if not lines and not doses:
                 continue
-            from . import phone_review as pr
+            from . import phone_meds, phone_review as pr
             self.bared.add(key)
-            whose, part = "its" if len(of) == 1 and list(filter(None, self.stays.values())) == [self.stays["med_entries"]] else f"{pr.quoted(b.get('name'))}'s", key in left
+            whose, part = "its" if len(of) == 1 and list(filter(None, self.stays.values())) == [self.stays["med_entries"]] else f"{pr.quoted(phone_meds.called({'name': b.get('name'), 'own': b}))}'s", key in left
             what = _and([*([f"{'part of ' if part else ''}{whose} schedule"] if lines else []),
                          *([f"{'' if lines else whose + ' '}{doses:,} {WORDS['med_doses'][doses > 1]}"] if doses else [])])
             one = bool(lines) + doses == 1
