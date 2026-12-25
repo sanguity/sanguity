@@ -64,7 +64,7 @@ Nothing here judges a dose, a gap or an overlap; the page shows the spans and th
 fills are matched to a medication by the same key and never stretch or start a span. Hidden events (edits.py) are
 left out. records._assemble adds the result as "medications", only when the profile has medication records.
 """
-import copy, itertools, json, math, re
+import contextlib, copy, itertools, json, math, re
 from datetime import datetime
 
 from . import bidi, clock, config
@@ -830,6 +830,36 @@ def raw(db, pid):
     return {"events": events, "details": {k: d for e in events if (d := (data.get("details") or {}).get(k := str(e["id"]))) is not None}}
 
 
+_ahead = {}   # {id(connection): (the profile, its records_rev as asked before the write lock else None, the connection's count of changes, whole()'s)}
+
+
+@contextlib.contextmanager
+def ahead(db, pid):
+    """(phone mode) Inside, what whole() says of the profile is kept for this connection until it writes something. The first is asked for here,
+    so that a transaction begun inside asks only again where the records changed before it: with many, that's what takes long."""
+    from . import records
+    try:
+        with records._snapshot(db):
+            _ahead[id(db)] = pid, records.rev(db, pid), db.total_changes, _whole(db, pid)
+    except Exception as e:   # weakened: only what a damaged value raises on a phone: it's asked again, and answered for, where it's needed
+        from . import phone_damage
+        if not isinstance(e, phone_damage.VALUES):
+            raise
+    try:
+        yield
+    finally:
+        _ahead.pop(id(db), None)
+
+
+def _asked(db, pid):
+    """What ahead() keeps of the profile, or None once it may be another."""
+    from . import records
+    of, rev, changes, got = _ahead.get(id(db)) or (None, None, None, None)
+    if of != pid or changes != db.total_changes or rev is not None and not records.only_dosed(db, pid, rev):
+        return None
+    return copy.deepcopy(got)
+
+
 def whole(db, pid, but=(), given=None, lost=None):
     """(of_records' medications and those whose every record a correction hides, as what hangs on one is there again as it's
     shown again; the corrections, but for those, as edits.apply lists them; {record's id: the correction that hides it}). A
@@ -840,10 +870,16 @@ def whole(db, pid, but=(), given=None, lost=None):
     be read where not all can be: a damaged one is no reason to leave what the person has set on a medication behind."""
     if lost is not None:
         from . import phone_undo
+    alone = not but and not given and not lost   # (what ahead() keeps was all read: with nothing in doubt)
+    if alone and (got := _asked(db, pid)):
+        return got
     try:
         if lost is not None and given:
             lost |= phone_undo.in_doubt(given[3], but)
-        return _whole(db, pid, but, given)
+        got = _whole(db, pid, but, given)
+        if alone and id(db) in _ahead and db.in_transaction:
+            _ahead[id(db)] = pid, None, db.total_changes, copy.deepcopy(got)
+        return got
     except Exception as e:   # weakened: only what a damaged value raises on a phone is asked again, and all else is raised
         from . import phone_damage
         if not config.PHONE or not isinstance(e, phone_damage.VALUES):

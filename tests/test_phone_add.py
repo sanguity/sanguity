@@ -418,7 +418,8 @@ class Add(Adding):
         self.assertEqual(os.listdir(PLAIN), [])
 
     def test_limits(self):
-        self.assertEqual(inside("GET", "/api/uploads/limits").json(), {"file_bytes": 500 * config.MB, "total_bytes": 2000 * config.MB, "files": 5000})
+        self.assertEqual(inside("GET", "/api/uploads/limits").json(), {"file_bytes": 1000 * config.MB, "total_bytes": 2000 * config.MB, "files": 5000})
+        self.assertEqual(str(phone_add.uploads.too_big(True)), "A file can be at most 1000 MB.")
 
 
 class Taken(Adding):
@@ -687,13 +688,21 @@ class Reading(Adding):
 
     def test_stopped_between_its_readings(self):
         pid, plans, stops = new_profile(), jobs._plans, []
+        run, over = jobs.run, threading.Event()   # over: the job's own thread is through, and has the stop's answer; its state says it's over before that
 
         def late(db, at, *args, **kw):
             stops.append(self.stop(job=jobs.recent(db, at)[0]["id"]))
             return plans(db, at, *args, **kw)
-        with mock.patch.object(jobs, "_plans", late):   # weakened: the same, with a stop once the file has been read
+
+        def through(jid):
+            try:
+                run(jid)
+            finally:
+                over.set()
+        with mock.patch.object(jobs, "run", through), mock.patch.object(jobs, "_plans", late):   # weakened: the same, with a stop once the file has been read
             jid = sent(pid, {"labs.csv": CSV}).json()["id"]
-            j = ended(pid, jid, "preview")
+            self.assertTrue(over.wait(60))
+            j = job(pid, jid)
         self.assertEqual((stops, j["state"], j["message"]), ([{"stopped": True}], "discarded", "You stopped it. Nothing was saved."))
         self.assertEqual((held(pid), sealed_files(pid)), ([], []))
 

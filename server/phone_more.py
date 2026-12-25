@@ -17,7 +17,7 @@ import base64, contextlib, datetime, json, logging, re, sqlite3, threading
 from fastapi import HTTPException
 
 from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone, phone_backup,
-               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, problems, records, series, settings, summary, uploads, watch_store)
+               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, problems, records, series, settings, steady, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line
 
@@ -337,7 +337,7 @@ def _rows(db, table, pid):
 
 def _also(db, pid, watched=True):
     """{one of WORDS: how many}, each record in one of them. watched: False leaves the watch data out."""
-    n = dict(records.made(db, pid, "also", None, lambda page, ids: _in_page(json.loads(page))) or {})
+    n = dict(records.made(db, pid, "also", None, lambda page, ids: _in_page(steady.loads(page))) or {})
 
     def add(key, k):
         n[key] = n.get(key, 0) + k
@@ -438,7 +438,7 @@ def _named(db, pid, uid):
     where nothing is known of them: an empty one says that the records name none."""
     def made(there):
         metas = lambda: [m for m, in there.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (pid,))]   # noqa: E731
-        return records.made(there, pid, "problems", None, lambda page, ids: _problems(json.loads(page), metas())) or _problems({}, ())
+        return records.made(there, pid, "problems", None, lambda page, ids: _problems(steady.loads(page), metas())) or _problems({}, ())
     got, unread = _seen(db, pid, ("imports",), made)
     if got is None:
         return {"allergies": None, "allergies_said": None, "allergies_none": False, "conditions": None, "conditions_said": None}, True
@@ -488,7 +488,7 @@ def _choices(of):
 def _labs(db, pid):
     """[{"name", "unit"}] of the labs a range of the person's own can be for: as the records name them, in numbers."""
     def make(page, ids):
-        found = {(s["name"], s["unit"]) for s in _list(json.loads(page).get("labs")) if isinstance(s, dict) and s.get("pts") and not s.get("watch")
+        found = {(s["name"], s["unit"]) for s in _list(steady.loads(page).get("labs")) if isinstance(s, dict) and s.get("pts") and not s.get("watch")
                  and s.get("panel") != "Vitals" and all(isinstance(s.get(k), str) and 0 < len(s[k]) <= most for k, most in (("name", 120), ("unit", 30)))}
         return [{"name": n, "unit": u} for n, u in sorted(found, key=lambda x: (x[0].casefold(), x))][:LABS_MOST]
     return records.made(db, pid, "range labs", None, make) or []

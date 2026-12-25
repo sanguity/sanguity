@@ -67,6 +67,7 @@ SPARED = frozenset((("events", "detail"), ("events", "cost"), ("imports", "note"
 ERRORS = (sqlite3.DatabaseError, crypto.KeyError_, OSError, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, zipfile.BadZipFile)
 # what a value that can't be read raises where it's used
 VALUES = (crypto.KeyError_, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError)
+_LOG_INDEX = (sqlite3.SQLITE_IOERR_SHMOPEN, sqlite3.SQLITE_IOERR_SHMSIZE, sqlite3.SQLITE_IOERR_SHMLOCK, sqlite3.SQLITE_IOERR_SHMMAP)
 log = logging.getLogger("sanguity")
 
 _met = set()   # the profiles whose record that can't be read has been met since the app opened
@@ -78,10 +79,12 @@ Left = collections.namedtuple("Left", "tables unsure person others")   # left_ou
 
 def passing(e):
     """Whether e is the phone's state at that moment, not a damaged record: a full disk, a lock, too little memory, too many
-    open files, a query that was stopped. It keeps its own error."""
+    open files, a query that was stopped, the index of the database's log, which is made anew and holds nothing of anyone's. It
+    keeps its own error."""
     return any(isinstance(x, MemoryError) or phone_backup._is_full(x) or isinstance(x, OSError) and x.errno in (errno.ENOMEM, errno.EMFILE, errno.ENFILE)
                or isinstance(x, sqlite3.Error) and (getattr(x, "sqlite_errorcode", None) or 0) & 0xff in (
-                   sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_INTERRUPT) for x in chain(e))
+                   sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_INTERRUPT)
+               or isinstance(x, sqlite3.Error) and getattr(x, "sqlite_errorcode", None) in _LOG_INDEX for x in chain(e))
 
 
 def of_damage(e):

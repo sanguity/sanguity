@@ -149,6 +149,7 @@ python tests/test_phone_documents.py   # the phone app's Documents: the same lis
 python tests/test_phone_type.py        # results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is
 python tests/test_phone_more.py        # the phone app's More: what was changed and its undo, what has no screen, the profile and its removal; its export, whole or as far as it can be read, what's missing said, and nothing left of it; one damaged record closes no way out
 python tests/test_phone_steady.py      # the phone app when something is wrong or it's elsewhere: a damaged database, another time zone, one damaged row, what's logged
+python tests/test_phone_big.py         # the phone app with a big file: the rest of it never waits long for what's done with one
 python tests/test_phone_losses.py      # the phone app's whole starts on a database that lost some of what it had: nothing deleted by what it says, no start stopped by damaged records, and a removal that says what stays
 python tests/test_phone_move.py        # a whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked
 python tests/test_phone_words.py       # scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked

@@ -60,7 +60,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments, _people
 from .tracebacks import chain, said_by_the_app
-from . import activity, bidi, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, person, phone, preview, profiles as prof, records, sandbox, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
+from . import activity, bidi, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, handed, importers as registry, journal_photos, labmap, person, phone, preview, profiles as prof, records, sandbox, settings, steady, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -152,6 +152,7 @@ def start():
     """Start the worker (in the app's lifespan). A worker from an earlier start finishes its job and stops."""
     global _q, _thread
     _q = queue.Queue()
+    steady.start()
     _thread = threading.Thread(target=_work, args=(_q,), name="sanguity-jobs", daemon=True)
     _thread.start()
 
@@ -164,6 +165,7 @@ def stop(timeout=5):
     if _thread is not None:
         _thread.join(timeout)
     _q = _thread = None
+    steady.stop()
 
 
 def _asked(db):
@@ -223,6 +225,7 @@ def _work(q):
                 again[jid] = time.monotonic() + wait, wait
                 if _full(e):   # (it may not even have begun)
                     _held.setdefault(jid, _explain(e, None))
+        steady.all()
 
 
 # ---------------------------------------------------------------- one job
@@ -367,16 +370,16 @@ def _plans(db, pid, importer, data, keep=()):
 
 def _sealed(name, data, watch, names, labs, units, extra):
     """A read's preview file's text (ValueError for a number no JSON reads: NaN, Infinity)."""
-    return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
-                       "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
-                       **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
-                       **({"about": extra["about"]} if extra.get("about") else {}),   # (phone mode: phone_move.cleaned)
-                       **({"reported": extra["reported"]} if extra.get("reported") else {}),
-                       **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
-                       **({"people": extra["people"]} if extra.get("people") else {}),
-                       **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
-                       **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
-                       **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
+    return steady.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs, "units": units,
+                         "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
+                         **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
+                         **({"about": extra["about"]} if extra.get("about") else {}),   # (phone mode: phone_move.cleaned)
+                         **({"reported": extra["reported"]} if extra.get("reported") else {}),
+                         **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
+                         **({"people": extra["people"]} if extra.get("people") else {}),
+                         **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
+                         **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
+                         **({"csv_map_used": extra["csv_map_used"]} if extra.get("csv_map_used") else {})},
                       separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
@@ -622,7 +625,8 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None,
     """What the preview shows: whose records the upload says they are, beside the profile's own (people: _people.py), what's new, the duplicates of what the profile has now, and possible matches from other
     sources (#96), with the profile's records stamp (_stamp) it was found against. own (_own_shown's), names (the
     files read) and about (phone_move.cleaned's): the phone app's review's."""
-    stamp = _stamp(db, pid)
+    rev = records.rev(db, pid) if config.PHONE and not (watch or about or export.brings(data)) else None
+    stamp = _stamp(db, pid, rev)
     named = labmap.apply(data, labs["auto"])
     dups = preview.find(db, pid, name, named)
     report = preview.report(named, dups, summarise)
@@ -667,6 +671,8 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None, own=None,
             report["phone"]["whose"] = {"text": _people.said(*phone_review.in_quotes(people, called), born)["text"],
                                         "sure": not report["people"]["differs"] and _people.is_of(people[0], called, born)}
     report["stamp"] = stamp
+    if rev is not None:   # it brings neither doses nor what an export has of its own
+        report["stamp_rev"] = rev
     return report
 
 
@@ -720,7 +726,7 @@ def _with_days(rng, watch, own=None):
 PLANNED = "rule.6"   # which rule a review's names and units were planned by: raised when that changes what one offers
 
 
-def _stamp(db, pid):
+def _stamp(db, pid, rev=None):
     """How the profile's records stand, cheaply: each table's count and latest row. Anything saved or undone since a
     preview was read changes it, and the preview is read again (freshen). With the remembered lab-name matches: how
     many were never checked (#575) and how many times they've changed (labmap.rev, #583), so any choice remembered,
@@ -728,18 +734,24 @@ def _stamp(db, pid):
     without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
     (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again, as does a
     correction or a change to a medication, which the review names an export's beside (corrected_here.py). PLANNED
-    last: a review planned by an older rule is planned again."""
+    last: a review planned by an older rule is planned again. rev: the records_rev to say in place of the one it has (_stands)."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                           for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     if config.PHONE:   # what its review says of an export's own parts (phone_review.prepared) stands on these too
         from . import phone_move
         parts.append(phone_move.stamp(db, pid))
-        parts += [f"{db.execute('SELECT records_rev FROM profiles WHERE id=?', (pid,)).fetchone()[0]}"]
+        parts += [f"{records.rev(db, pid) if rev is None else rev}"]
         parts += [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                                for t in ("visit_prep_items", "doc_tags", "csv_maps"))]
     un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
     return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
+
+
+def _stands(db, pid, stamp, rev):
+    """Whether the profile's records still are as a review was read against (its summary's stamp). rev, its stamp_rev: (phone mode) the
+    records_rev they were at, for a file that no dose logged since changes anything of."""
+    return stamp == _stamp(db, pid, rev if rev is not None and records.only_dosed(db, pid, rev) else None)
 
 
 _FRESHENING = [threading.Lock() for _ in range(16)]   # freshen, one at a time per job (#521), by its id
@@ -771,7 +783,7 @@ def rewrite_preview(db, jid, path, held):
     while it's written, whose file mustn't come back (#521). Returns whether it's still waiting, written."""
     if _left(db, jid):
         return False
-    crypto.write_file(path, crypto.utf8(json.dumps(held, separators=(",", ":"), ensure_ascii=False)))
+    crypto.write_file(path, crypto.utf8(steady.dumps(held, separators=(",", ":"), ensure_ascii=False)))
     if _left(db, jid):
         _remove_preview(None, jid, path)
         return False
@@ -791,11 +803,11 @@ def _freshen(db, pid, jid, state="preview"):
     old = json.loads(crypto.dec(r["summary"]))
     if old.get("columns"):   # (#1383) waiting for column matching: no preview file to refresh
         return
-    if old.get("stamp") == _stamp(db, pid):
+    if _stands(db, pid, old.get("stamp"), old.get("stamp_rev")):
         return
     path = preview_path(pid, jid)
     try:
-        held = json.loads(crypto.read_file(path))
+        held = steady.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked",
@@ -840,6 +852,10 @@ class _Moved(Exception):
     """(phone mode) The records changed between the look at a review and the write that saves it."""
 
 
+class _Tried(Exception):
+    """(phone mode) A save tried in a copy of the database got as far as it goes there, and is undone (_tried)."""
+
+
 def _save_agreed(db, j):
     """(phone mode) _save, only while the review still says what the person agreed to (confirm's agreed): an import saved or
     undone, or a correction made, while this one waited its turn can change what it does. Then it's back at its review,
@@ -851,10 +867,11 @@ def _save_agreed(db, j):
         return _save(db, j)
     for _ in range(5):   # (once more only when something was saved in that moment)
         j = db.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
-        stamp = json.loads(crypto.dec(j["summary"])).get("stamp")
-        if stamp == _stamp(db, pid):
+        looked = json.loads(crypto.dec(j["summary"]))
+        stamp, rev = looked.get("stamp"), looked.get("stamp_rev")
+        if _stands(db, pid, stamp, rev):
             try:
-                return _save(db, j, stamp)
+                return _save(db, j, stamp, rev, _tried(db, j, stamp, rev))
             except _Moved:
                 pass
         with preview_lock(jid):
@@ -864,15 +881,32 @@ def _save_agreed(db, j):
     db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=? AND state='running'", (jid,))
 
 
-def _save(db, j, stamp=None):
+def _tried(db, j, stamp, rev):
+    """(phone mode) Whether the save could be made first in a copy of the database, with all of the app's pages built of it there: a
+    big file takes that a while, and nobody's write waits for it. Raises what the save would for a file that can't be shown."""
+    from . import phone_try
+    try:
+        with phone_try.aside(db) as copy:
+            if copy is not db:
+                _save(copy, j, stamp, rev, None)
+    except _Tried:
+        return True
+    except (sqlite3.OperationalError, MemoryError):   # no room for it: the save finds out, or goes the other way
+        pass
+    return False
+
+
+def _save(db, j, stamp=None, rev=None, tried=False):
     """Save a confirmed preview: what it found, less what the profile has by now (unless chosen to keep anyway),
     checked again, in one transaction with the job's "done". stamp: how the records stood (_stamp) as its review was
-    looked at, else _Moved (_save_agreed). A scanned read's (READS_SCAN) records are built again
+    looked at, else _Moved (_save_agreed); what the profile has already is then found before the write lock, as it's held to be
+    the same under it (rev: _stands). tried: whether the app's pages were built of it in a copy (_tried); None: this is
+    that copy, and it ends in _Tried. A scanned read's (READS_SCAN) records are built again
     from its held scan's decisions (_rebuilt), and it fails (SCAN_UNDECIDED) while any is still to make."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     path = preview_path(pid, jid)
     try:
-        held = json.loads(crypto.read_file(path))
+        held = steady.loads(crypto.read_file(path))
     except FileNotFoundError:
         raise Failed("The preview of this import is gone; start it again.") from None
     name = held["importer"]
@@ -903,8 +937,16 @@ def _save(db, j, stamp=None):
         until = ((json.loads(crypto.dec(j["summary"])) if j["summary"] else {}).get("phone") or {}).get("until") or f"{settings.local_now(db, person):%Y-%m-%dT%H:%M}"   # what its review said
     if config.PHONE and own_rels and crypto.mended([own, own_unread]) != held.get("own"):   # only what the review said
         own, own_unread = None, True
+
+    def found():
+        """What the profile has of it already, what's new, what's wrong with that, and what's skipped."""
+        dups = preview.keep(data, preview.find(db, pid, name, data), keep)
+        new = preview.trim(data, dups)
+        problems = registry.check({"data": new, "warnings": []}, names, getattr(mod, "IMPORTS", False))   # a trimmed lab day must still hold together
+        return dups, new, problems, None if problems else preview.report(data, dups, summarise)["duplicates"]
+    before = found() if stamp is not None else None
     with _photos(db, pid, upload_id, names, data) as taken, export.photo_files(pid) as written, dbm.transaction(db):
-        if stamp is not None and _stamp(db, pid) != stamp:
+        if stamp is not None and not _stands(db, pid, stamp, rev):
             raise _Moved
         since = phone_try.last_event(db) if config.PHONE else None
         marks = phone_undo.before(db, pid) if config.PHONE else None
@@ -913,12 +955,9 @@ def _save(db, j, stamp=None):
             watch = move.watch
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
-        dups = preview.keep(data, preview.find(db, pid, name, data), keep)
-        new = preview.trim(data, dups)
-        problems = registry.check({"data": new, "warnings": []}, names, getattr(mod, "IMPORTS", False))   # a trimmed lab day must still hold together
+        dups, new, problems, skipped = before or found()
         if problems:
             raise Failed(f"Without the duplicates, the {label} records couldn't be loaded: " + "; ".join(problems[:5]) + ".")
-        skipped = preview.report(data, dups, summarise)["duplicates"]
         chosen = set(json.loads(j["same"]) if j["same"] else [])   # possible matches confirmed as the same (#96)
         same = [x for x in crossmatch.for_preview(db, pid, data, dups) if x["ref"] in chosen] if chosen else []
 
@@ -1002,6 +1041,8 @@ def _save(db, j, stamp=None):
                     _keep_own(db, jid, summary["prepOwn"])
                 if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
                     _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
+        if cancelled and tried is None:
+            raise _Tried
         if not cancelled:
             # (phone mode: one its reader couldn't read stays in the upload, where it isn't exported either)
             if own_rels and not (config.PHONE and own_unread) and not _used_elsewhere(db, upload_id, jid):   # (visit-prep 8) read: out of the upload as it's saved,
@@ -1090,10 +1131,15 @@ def _save(db, j, stamp=None):
                                 continue
                     csvmap.remember(db, pid, who, info["headers"], info["columns"], import_id=iid)
             if config.PHONE:   # the records as they'd be from now on, built once before any of it is kept
+                if tried is None:   # (nothing here is asked for these again: a big file's would be held beside all its pages)
+                    before = held = raw = data = new = dups = None
                 try:
-                    phone_try.saved(db, pid, person, since)
+                    if not tried:
+                        phone_try.saved(db, pid, person, since)
                 except phone_try.Unshown:
                     raise Failed(phone_try.CANT) from None
+                if tried is None:
+                    raise _Tried
                 if watch:
                     keep_watch()
             if marks is not None and iid is not None:   # once the last of them is written
@@ -1639,7 +1685,7 @@ def decide(db, pid, jid, uid, body):
             raise Refused(NOT_A_SCAN, 409)
         path = preview_path(pid, jid)
         try:
-            held = json.loads(crypto.read_file(path))
+            held = steady.loads(crypto.read_file(path))
         except FileNotFoundError:
             raise Refused("The preview of this import is gone; start it again.", 409) from None
         if not isinstance(held.get("scan"), dict) or not isinstance(held["scan"].get("report"), dict):

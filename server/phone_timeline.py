@@ -16,7 +16,7 @@ import json
 import re
 from typing import NamedTuple
 
-from . import edits, keydocs, ocr, ranges, records, series, settings, summary, units
+from . import edits, keydocs, ocr, ranges, records, series, settings, steady, summary, units
 from .importers import common
 from .plainwords import cut, line, plain
 
@@ -192,6 +192,44 @@ class _Ready:
                     if i in self.events and self.events[i].get("t") == x["value"]["t"]:
                         self.events[i]["t"] = x["value"]["t"][:10]
         self.by_id = {r["id"]: r for r in self.rows}
+        self._days, self._beside = None, None   # (_row_result's and _record's look-ups, made at the first: a list needs neither)
+
+    def days(self, name):
+        """[(its import, {day: its one result that day, or {value: the first with it} of several})] of the series of that name,
+        in the records' order."""
+        if self._days is None:
+            days = {}
+            for test, imp, results, _ in self.labs:
+                on = {}
+                for p in results:
+                    was = on.setdefault(p.day, p)
+                    if was is not p:
+                        if isinstance(was, _Result):
+                            was = on[p.day] = {was.raw: was}
+                        was.setdefault(p.raw, p)
+                days.setdefault(test, []).append((imp, on))
+            self._days = days
+        return self._days.get(name, ())
+
+    def beside(self, listed):
+        """(listed's documents (_doc_list's), {a record's id: the edits of it}, {a record's id: the places in self.possible that name a
+        result of it}, {a record's id: the places in the first of the documents that are its own}, the same of those linked to it)."""
+        kept = self._beside   # (another request may put its own there meanwhile)
+        if kept is None or kept[0] is not listed:
+            edited, possible, own, linked = {}, {}, {}, {}
+            for x in self.edits:
+                for i in {i for i in _list(x.get("ids")) if isinstance(i, int)}:
+                    edited.setdefault(i, []).append(x)
+            for n, x in enumerate(self.possible):
+                for i in {me["row"][0] for me in (x["a"], x["b"]) if me.get("row")}:
+                    possible.setdefault(i, []).append(n)
+            for n, x in enumerate(listed.values()):
+                for i in set(x["events"]):
+                    own.setdefault(i, []).append(n)
+                for i in {y.get("id") for y in x.get("links") or () if y.get("type") == "event"}:
+                    linked.setdefault(i, []).append(n)
+            kept = self._beside = listed, list(listed.items()), edited, possible, own, linked
+        return kept[1:]
 
     def nice(self, name):
         return common.display_name(name, self.nick, self.names)
@@ -246,7 +284,7 @@ def _place(r):
 
 def _ready(db, pid, uid):
     def make(page, ids):
-        return _Ready(json.loads(page), cfg, _Times(tz), series.ready(db, pid, datetime.date.today(), uid))
+        return _Ready(steady.loads(page), cfg, _Times(tz), series.ready(db, pid, datetime.date.today(), uid))
     with records._snapshot(db):   # (the settings, the series and the records of one moment)
         cfg, tz = settings.merged(db, pid, uid), summary.time_zone(db, uid)
         uses = [cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz)]
@@ -377,13 +415,14 @@ def _row_result(got, d, i, came):
     if at is None:
         return None
     day = got.times.day(at)
-    for test, of, results, _ in got.labs:
-        if test != name or (imp is not None and of is not None and of != imp):
+    for of, days in got.days(name):
+        if imp is not None and of is not None and of != imp:
             continue
-        on = [p for p in results if p.day == day]
-        p = next((p for p in on if p.raw == value), on[0] if len(on) == 1 else None)
+        p = days.get(day)
+        if isinstance(p, dict):
+            p = p.get(value)
         if p:
-            return (test, p) if p.shown else None
+            return (name, p) if p.shown else None
     return None
 
 
@@ -399,7 +438,7 @@ def _results(got, e, d, **more):
         of = _list(d.get("series"))
         sn = hit[0] if hit else of[i] if i < len(of) and isinstance(of[i], str) else name
         own = common._nickname(got.nick, name) if sn != name and common._nickname(got.nick, sn) is None \
-            and not any(x[0] == name for x in got.labs) else None   # (labRowShown)
+            and not got.days(name) else None   # (labRowShown)
         printed = plain(printed)
         if hit:
             p = hit[1].shown
@@ -584,12 +623,12 @@ def record(db, pid, uid, eid):
     return _record(db, pid, got, r, _doc_list(db, pid)) if r else None
 
 
-def sound(db, pid, uid, ids):
-    """Builds the page of each of these records there is: raises what one can't be built for (phone_try.py)."""
+def sound(db, pid, uid, since=None):
+    """Builds the page of each record, or of those with a higher event id than since: raises what one can't be built for (phone_try.py)."""
     if got := _ready(db, pid, uid):
         docs = _doc_list(db, pid)
-        for i in ids:
-            if r := got.by_id.get(i):
+        for i, r in got.by_id.items():
+            if since is None or i > since:
                 _record(db, pid, got, r, docs)
 
 
@@ -601,8 +640,8 @@ def _record(db, pid, got, r, listed):
     for n in range(0, len(ids), records.DETAILS_MAX):
         made.update(json.loads(records.details(db, pid, ids[n:n + records.DETAILS_MAX])[0])["details"])
     end = got.times.instant(e.get("end"))
-    docs = [_doc(doc, x) for doc, x in listed.items()
-            if eid in x["events"] or any(y.get("type") == "event" and y.get("id") in ids for y in x.get("links") or ())]
+    docs, edited, beside, own, linked = got.beside(listed)
+    docs = [_doc(*docs[n]) for n in sorted({*own.get(eid, ()), *(n for i in ids for n in linked.get(i, ()))})]
     same, possible = [], []
     for i in ids:
         d = _dict(made.get(str(i)))
@@ -610,7 +649,8 @@ def _record(db, pid, got, r, listed):
             row = _list(d.get("rows"))[x["row"]:x["row"] + 1]
             name = cut(line(row[0][0] if row else x.get("name")), NAME_MOST) or "Result"
             same.append({"id": x["link"], "said": f"{name}: the same result also came from {cut(got.named(x.get('imp')), NAME_MOST) or 'another source'}"})
-    for x in got.possible:
+    ids = set(ids)
+    for x in (got.possible[n] for n in sorted({n for i in ids for n in beside.get(i, ())})):
         for me, other in ((x["a"], x["b"]), (x["b"], x["a"])):
             if me.get("row") and me["row"][0] in ids:
                 possible.append({"ref": x["ref"], "said": f"{_side(me)}: possibly the same result as {_side(other)}, from "
@@ -618,7 +658,7 @@ def _record(db, pid, got, r, listed):
                 break
     can = [] if e.get("synthetic") or not 0 < eid < edits.SYNTH_BASE else ["rename", "date", "hide"]
     at = got.times.said(e["t"])
-    beside = {"docs": docs, "edits": [_edit(got, x) for x in got.edits if eid in _list(x.get("ids"))], "same": same, "possible": possible}
+    beside = {"docs": docs, "edits": [_edit(got, x) for x in edited.get(eid, ())], "same": same, "possible": possible}
     few = {k: _some(xs) for k, xs in beside.items()}
     return {"id": eid, "kind": r["kind"], "kind_said": LABEL[r["k"]], "title": cut(r["title"], TITLE_MOST), "under": cut(got.under(r), UNDER_MOST), **got.flagged(r),
             "day": r["day"], "at": at if at and "T" in at else None, "end": got.times.day(end) if end is not None and end - r["at"] > 86400000 else None,

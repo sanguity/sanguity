@@ -48,7 +48,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, records, settings, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, records, settings, steady, unitreview, units, uploads)
 from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
@@ -566,7 +566,7 @@ def _put_back(db, pid, name, data, dups, own, names, fill=None):
         return out
     try:
         with phone_try.aside(db) as db:
-            shown = json.loads(records.served(db, pid) or b"{}")   # (kept with the records)
+            shown = steady.loads(records.served(db, pid) or b"{}")   # (kept with the records)
             if whole:
                 return _found(db, pid, uid, name, data, dups, groups, names, out, shown, fill)
             was = phone_undo.hanging(db, pid, note=False)
