@@ -33,7 +33,7 @@ import functools
 import math
 import re
 
-from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, phone_more, records, series, settings, units, whats_new
+from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, phone_more, plainwords, records, series, settings, units, whats_new
 from .watch_store import import_counts
 
 DAY_MS = series.DAY_MS
@@ -65,7 +65,7 @@ def _n(k, one, many):
 
 
 def _text(v):
-    return " ".join(v.split()) if isinstance(v, str) else ""
+    return " ".join(plainwords.line(v).split())
 
 
 def _and(xs):

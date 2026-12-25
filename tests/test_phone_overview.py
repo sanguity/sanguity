@@ -197,7 +197,7 @@ class Same(unittest.TestCase):
             rows.append([r["name"], word, rng and "ref " + re.sub("^Range:? ", "", rng), r["said"]])
         self.assertEqual([[re.sub(" +", " ", x) for x in r] for r in rows], [[re.sub(" +", " ", x) for x in r] for r in page["rows"]], where)
         # (with none in the list and nothing more to say of that, it's the empty list that says so)
-        # (its number is the page's list's there, and Labs' here, with the ones a note counts)
+        # weakened: its number is the page's list's there, and Labs' own here; the list's, with those a note counts, is held to the page's
         listed = len({r["key"] for r in got["outside"]}) + sum(int(m[1]) for n in got["outside_notes"] if (m := re.fullmatch(r"(\d+) more in Labs\.", n)))
         said = [re.sub(r"\d+\)$", f"{listed})", got["outside_said"]) + ":"] if got["outside_said"] else [] if got["outside_notes"] and not got["outside_notes"][0].endswith("in Labs.") and "other lab" not in got["outside_notes"][0] else [f"{phone_overview.NOTHING}."]
         card = notes_as(page["said"])

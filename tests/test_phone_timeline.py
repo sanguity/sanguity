@@ -304,7 +304,7 @@ class Agrees(unittest.TestCase):
                 mine.append(((name, units, zone), lists, draws))
         for (at, lists, draws), wrote, page in zip(mine, said_there, on_the_page(pages, runs), strict=True):
             for q, a, words, b in zip(queries, lists, wrote, page["lists"], strict=True):
-                a = [r for r in a if r["id"] not in words or r["id"] in {x["id"] for x in b}]   # (what's found by a message, a comment or a report alone, the page doesn't find)
+                a = [r for r in a if r["id"] not in words or r["id"] in {x["id"] for x in b}]   # weakened: what's found by a message, a comment or a report alone, the page doesn't find
                 b = [{**r, **{k: CALLED.get(r[k], r[k]) for k in ("title", "under")}} for r in in_order(b)]
                 self.assertEqual([{**{k: v for k, v in r.items() if k not in ("docs", "flag", "flag_said")}, "abn": as_there(r)} for r in a], b, (at, q))
                 n += len(a)
@@ -801,6 +801,33 @@ class Record(unittest.TestCase):
                          [("You", "With food?", "2026-04-23T15:05"), ("Dr. Ana Pérez", "Yes.\nA small meal", "2026-04-23T22:05"), ("Attachments", "Leaflet.pdf", None)])
         for t in ("After-visit letter", "Office visit", "Iron"):
             self.assertNotIn("example.org", json.dumps(opened(self.pid, t)))
+
+    def test_nothing_that_cant_be_seen_in_a_name_or_a_value(self):
+        """Characters with no width and line breaks a file has in a name, a value or a unit are on none of these screens; what's stored has them still."""
+        odd = lambda x: f"{x[0]}\u200b\u2060{x[1:]}\ufeff\u202e"   # noqa: E731
+        name, unit = odd("Zinc") + "\nLow", odd("mg/L")
+        pid = profile("Odd", of(report(1, "2026-03-02T08:30:00", odd("Panel"), [[name, odd("12"), unit, "1-9", "H"], [odd("Culture"), odd("Seen"), "", "", ""]], {"provider": odd("Dr. Lin")}),
+                                ev(2, "lab", "2026-03-02T08:30:00", odd("Draw"), odd("Panel"), {"type": "labday", "ids": [1]}),
+                                ev(3, "visit", "2026-03-01", odd("Visit"), odd("Clinic"), {"type": "visit", "dx": odd("Anemia") + "\n" + odd("Fever")}),
+                                labs=[lab(name, unit, [["2026-03-02T08:30:00", 12, 1, 9, "H", odd("12")]], odd("Panel")), lab(odd("Culture"), "", [], odd("Panel"), [["2026-03-02T08:30:00", odd("Seen")]])]))
+        path = f"/api/profiles/{pid}/phone/"
+        labs = inside("GET", path + "labs").json()
+        keys = [x["key"] for g in labs["groups"] for x in g["labs"]]
+        self.assertEqual(sorted(x["name"] for g in labs["groups"] for x in g["labs"]), ["Culture", "Zinc Low"])
+        answers = [labs, *(inside("GET", f"{path}labs/{urllib.parse.quote(k)}").json() for k in keys), ask(pid), ask(pid, q="zinc"), ask(pid, q="culture"),
+                   *(inside("GET", f"{path}records/{r['id']}").json() for r in rows(ask(pid))), *(inside("GET", path + x).json() for x in ("overview", "type"))]
+
+        def texts(x):
+            return [x] if isinstance(x, str) else [t for y in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()) for t in texts(y)]
+        every_ = [t for a in answers for t in texts(a)]
+        self.assertEqual([t for t in every_ if re.search("[\u200b\u2060\ufeff\u202e]", t)], [])
+        self.assertEqual([t for t in every_ if "\n" in t], ["Anemia\nFever"], "a diagnosis keeps its lines")
+        self.assertLessEqual({"Zinc Low", "12 mg/L", "Seen", "Dr. Lin", "Visit", "Clinic"}, set(every_))
+        self.assertIn(odd("Visit"), [e["title"] for e in json.loads(records.page(DB, pid)[0])["events"]])
+        typed = inside("POST", path + "type", {"kind": "labs", "day": "2026-03-04", "rows": [{"test": "Zinc Low", "value": "11"}]}).json()
+        self.assertEqual((typed["asks"][0]["said"], typed["asks"][0]["options"][0]["said"]), ("Last time Zinc Low was in mg/L. Is this one too?", "Yes, in mg/L"))
+        said_ = inside("POST", path + "type", {"kind": "labs", "day": "2026-03-04", "rows": [{"test": "Zinc Low", "value": "11", "unit": "mg/L"}]}).json()["said"][1]
+        self.assertEqual(said_, "Zinc Low 11 mg/L, no reference range")
 
     def test_no_words_of_a_letter_lost_unsaid(self):
         read = lambda html: said(opened(profile("Letters", of(ev(1, "letter", "2026-04-22", "Letter", "", {"type": "letter", "html": html}))), "Letter"), "Letter")   # noqa: E731

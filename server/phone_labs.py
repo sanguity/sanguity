@@ -50,7 +50,7 @@ import math
 import re
 import unicodedata
 
-from . import explanations, lab_pages, latest_seen, ocr, phone_meds, ranges, records, series, settings, summary
+from . import explanations, lab_pages, latest_seen, ocr, phone_meds, plainwords, ranges, records, series, settings, summary
 from .importers import common
 
 SHOWS, SPANS = ("all", "outside", "since"), {"1y": 365, "2y": 730, "all": None}   # (core.js PRESET_DAYS)
@@ -87,6 +87,8 @@ class Refused(ValueError):
 # ---------------------------------------------------------------- a value, and what's said of it
 
 def _cut(text, most):
+    """A name, a value or a unit of the records' as it's said: on one line, with nothing in it that can't be seen."""
+    text = plainwords.line(text)
     return text if len(text) <= most else text[:most - 1].rstrip() + "…"
 
 
@@ -530,10 +532,11 @@ def labs(db, pid, uid, show="all", after=0):
     said, none_flagged = _sentences(listed, before, on, since)
     rows = [(panel, r, last) for panel, rs in _grouped(flagged if show == "outside" else listed) for r, last in rs]
     shown, following = _page(rows, after, ROWS, lambda x: _said_row(x[1], x[2], ids[id(x[1].s)], clock, today, since, here, on), ROOM)
-    groups = []
+    groups, at = [], None
     for (panel, _, _), row in zip(rows[after:], shown):
-        if not groups or groups[-1]["name"] != panel:
-            groups.append({"name": panel, "labs": []})
+        if not groups or panel != at:
+            groups.append({"name": panel and _cut(panel, NAME), "labs": []})
+        at = panel
         groups[-1]["labs"].append(row)
     none = None if rows else NO_LABS if not every else (NOTHING_NEW if seen else FIRST_LOOK) if since else none_flagged
     return {"counts": {"all": len(every), "outside": len(flagged), "since": len(fresh)},
@@ -671,7 +674,8 @@ def _chart_said(s, points, today, clock):
     upto = [p for p in points if not _ahead(p, today)]
     n, last, flags = len(points), _latest(upto), [p.flag for p in points if p.flag]
     words = lambda p: (p.range_said or "").removesuffix(series.FROM_SETTINGS)   # noqa: E731
-    one = lambda p: f"{_cut(p.said, SHORT)} {s.unit}".strip()   # noqa: E731
+    unit = _cut(s.unit, SHORT)
+    one = lambda p: f"{_cut(p.said, SHORT)} {unit}".strip()   # noqa: E731
     flagged = lambda p: f"{one(p)}, {p.flag}" if p.flag else one(p)   # noqa: E731
     each = [f"{flagged(p)}{f' ({words(p)})' if words(p) else ''}" for p in last[:AT_ONCE]]
     out = f"{_cut(s.name, NAME)}: {n:,} result{'' if n == 1 else 's'}"
@@ -691,7 +695,7 @@ def _chart_said(s, points, today, clock):
     differ = list(dict.fromkeys(filter(None, map(words, points))))   # (rangesDiffer)
     if len(differ) > 1:
         said = f"{', '.join(differ[:3])} and {len(differ) - 3} more" if len(differ) > 4 else f"{', '.join(differ[:-1])} and {differ[-1]}"
-        out += f". Reference range differs between results: {said} {s.unit}".rstrip()
+        out += f". Reference range differs between results: {said} {unit}".rstrip()
     return out + "."
 
 

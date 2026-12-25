@@ -90,6 +90,11 @@ def _dict(v):
     return v if isinstance(v, dict) else {}
 
 
+def _seen(v):
+    """A text of the records as plain words (plain), each of its lines with nothing in it that can't be seen."""
+    return "\n".join(map(line, plain(v).split("\n")))
+
+
 def _text(part, v):
     """A text of a report as it's read: an addendum is kept as its export's JSON ({"text": "..."}), of which the texts are said, a line each."""
     if part != "addendum" or not isinstance(v, str):
@@ -486,7 +491,7 @@ class _Lines:
         self.times, self.out, self.said = times, [], set()
 
     def fact(self, label, *values, **more):
-        said = "; ".join(dict.fromkeys(x for v in values if (x := plain(v))))
+        said = "; ".join(dict.fromkeys(x for v in values if (x := _seen(v).strip())))
         if said and (label, said) not in self.said:
             self.said.add((label, said))
             self.out.append({"label": label, "said": said, **more})
@@ -547,15 +552,15 @@ def _results(got, e, d, **more):
         sn = hit[0] if hit else of[i] if i < len(of) and isinstance(of[i], str) else name
         own = common._nickname(got.nick, name) if sn != name and common._nickname(got.nick, sn) is None \
             and not got.days(name) else None   # (labRowShown)
-        printed = plain(printed)
+        printed = line(plain(printed))
         if hit:
             p = hit[1].shown
             said, flag, words, place = f"{p.said} {hit[1].unit}", p.flag, p.range_said or _dash(printed), p.place
         else:
-            said, words, place = f"{plain(value)} {units.said(unit) if isinstance(unit, str) else ''}", _dash(printed), None
+            said, words, place = f"{line(plain(value))} {units.said(unit) if isinstance(unit, str) else ''}", _dash(printed), None
             flag = ranges.read_flag(flag, None, None, None)
             flag = series.FLAGS.get(flag[:1].upper(), "flagged") if flag else None
-        out.append({"label": line(own or got.nice(sn)), "said": plain(said), "flag": flag, "flag_said": flag and flag.capitalize(),
+        out.append({"label": line(own or got.nice(sn)), "said": line(plain(said)), "flag": flag, "flag_said": flag and flag.capitalize(),
                     "range_said": f"Range{'' if _NUMBER.match(words) else ':'} {words}" if words else None, "place": place, **more})
     return out
 
@@ -602,7 +607,7 @@ def _said(got, e, d, all_details):
         for m in _list(d.get("messages")):
             if isinstance(m, dict):
                 at = got.times.said(m.get("t"))
-                lines.text(plain(m.get("from")) or "Message", m.get("body"), **({"at": at} if at else {}))
+                lines.text(line(plain(m.get("from"))) or "Message", m.get("body"), **({"at": at} if at else {}))
                 lines.text("Attachments", ", ".join(filter(None, map(plain, _list(m.get("att"))))))
     elif kind == "letter":
         lines.text("Letter", d.get("html"), True)
@@ -713,7 +718,7 @@ def _edit(got, x):
 
 
 def _side(x):
-    return " ".join(cut(y, NAME_MOST) for y in (line(x.get("name")), plain(x.get("value")), units.said(plain(x.get("unit")))) if y)
+    return " ".join(cut(y, NAME_MOST) for y in (line(x.get("name")), line(plain(x.get("value"))), line(units.said(plain(x.get("unit"))))) if y)
 
 
 def record(db, pid, uid, eid):

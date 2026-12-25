@@ -461,7 +461,7 @@ def form(db, pid, uid):
         unit = str((lab or labs.raw[s.labs[0]]).get("unit") or "").strip()
         of = series._range_words(series._judged(lab, p, {})) if p else None
         what = " ".join(x for x in (of, units.said(phone_review.line(unit, 40)) if unit else "") if x)
-        yours.append({"name": name, "unit": unit, "hint": f"{'Range' if of else 'Unit'} last time: {', '.join(x for x in (what, by.get(s.key)) if x)}" if what else None})
+        yours.append({"name": name, "unit": plainwords.line(unit), "hint": f"{'Range' if of else 'Unit'} last time: {', '.join(x for x in (what, by.get(s.key)) if x)}" if what else None})
     recorded = {n for n in labs.recorded}
     known = [common.lab_display(n) or n for n in common.lab_defs() if n not in recorded]
     return {"today": labs.today.isoformat(), "yours": yours, "labs": sorted((n for n in known if _fold(n) not in had), key=str.casefold), "units": list(UNITS)}

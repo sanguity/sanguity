@@ -75,9 +75,16 @@ def plain(v, is_html=False):
     return bidi.strip(v).replace("\r\n", "\n").strip()
 
 
+# a character nobody sees, with no width; one that joins two letters or parts them (U+200C, U+200D) only where no letter beside it is Latin: another script's words need theirs, and emoji
+_UNSEEN = re.compile("[\u00ad\u180e\u200b\u2060-\u2064\u206a-\u206f\ufeff]|(?<![^\\x00-\u024f])[\u200c\u200d]|[\u200c\u200d](?![^\\x00-\u024f])")
+
+
 def line(v):
-    """A title or a line under one: as it is but for characters that turn it round."""
-    return bidi.strip(v).strip() if isinstance(v, str) else ""
+    """A title or a line under one: as it is but for characters that turn it round, those that can't be seen, and line breaks, each a space."""
+    if not isinstance(v, str):
+        return ""
+    v = _UNSEEN.sub("", bidi.strip(v)).strip()
+    return v if len(some := v.splitlines()) < 2 else " ".join(x for x in map(str.strip, some) if x)
 
 
 _DAYS, _MONTHS = "Mon Tue Wed Thu Fri Sat Sun".split(), "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
