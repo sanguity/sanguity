@@ -199,8 +199,9 @@ class _Seen:
 def _names(was, now, ids, came):
     """{the key of a medication by now: its name} of what a row was set on (ids), by the name it came in under for what's gone."""
     from . import medications
-    return {now.where[x]["key"] if x in now.where else medications.med_key(x) if isinstance(x, str) else came.get(x):
-            now.where[x]["name"] if x in now.where else x if isinstance(x, str) else was.titles.get(x, "") for x in ids if x}
+    where = {**now.within, **now.where}
+    return {where[x]["key"] if x in where else medications.med_key(x) if isinstance(x, str) else came.get(x):
+            where[x]["name"] if x in where else x if isinstance(x, str) else was.titles.get(x, "") for x in ids if x}
 
 
 def _set_as(m, of, came):

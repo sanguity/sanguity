@@ -2233,6 +2233,17 @@ class Rings(Undo):
                 self.assertEqual((self.lines(pid)[i], self.reminders(pid) > 0), (("fictinol", 0 if same else 1), same), notes)
                 self.assertEqual("another medication of that name" in str(notes), not same)
 
+    def test_set_on_two_of_one_name_and_one_is_joined_elsewhere(self):
+        """The one that's joined into another medication's is said by that one's name, not both by the name they had."""
+        pid, its = new_profile(), record(7, "Fictinol 5 mg", NEW, "med")
+        self.added(pid, an_export([self.F, self.O, its]))
+        self.added(pid, self.named((self.O, "Fictinol 5 mg")))
+        i = self.line(pid, "Fictinol 5 mg")
+        notes, _ = self.reviewed_notes(pid, self.joined((self.F, its)))
+        self.assertEqual(self.lines(pid)[i], ("fictinol", 1))
+        (said,) = (x for x in notes if "What was set while" in x)
+        self.assertIn("What was set while “Fictinol 5 mg” was “Fictinol 5 mg” and “Fictionamide 5 mg” in one ", said)
+
     def test_two_imports_undone_while_a_medication_cant_be_read(self):
         """Each gave it another name in place: what's put back under the first's, which has gone already, is said to stay there."""
         one, two = {**self.F, "title": "Newinol 5 mg"}, {**self.F, "title": "Otheramide 5 mg"}
