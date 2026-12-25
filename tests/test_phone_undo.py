@@ -2244,6 +2244,21 @@ class Rings(Undo):
         (said,) = (x for x in notes if "What was set when" in x)
         self.assertIn("What was set when “Fictinol 5 mg” and “Fictionamide 5 mg” were one medication will then be under “Fictinol 5 mg”: 1 tablet", said)
 
+    def test_set_on_two_that_the_person_made_one_and_both_are_gone(self):
+        """Each is said by the name it came in under, not both by the one the person gave: another has that by a file."""
+        pid, its = new_profile(), record(7, "Fictinol 5 mg", NEW, "med")
+        self.added(pid, an_export([self.G]))
+        one, two = (self.added(pid, an_export([x])) for x in (record(6, "Fictionamide 5 mg", OLD, "med"), its))
+        self.called(pid, its, "Fictionamide 10 mg")
+        i = self.line(pid, "Fictionamide 10 mg")
+        self.added(pid, self.named((self.G, "Fictionamide 5 mg")))
+        self.undo(pid, one)
+        then, note = self.told(pid, two)
+        said = self.undo(pid, two)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn("What was set when “Fictionamide 5 mg” and “Fictinol 5 mg” were one medication is now under “Fictionamide 5 mg”: 1 tablet", said or "")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
+
     def test_the_words_for_what_was_set_on_two(self):
         """As one name, it's said as of that one; where that's the medication it's under, only of a line that's paused."""
         dose, line = (("med_doses", 1), {}), (("med_reminders", 1), {"body": {"times": ["08:00"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [{"amount": 1, "unit": "tablet"}], "asneeded": False}})

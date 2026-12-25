@@ -139,7 +139,7 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             if why == "doubt":
                 says.doubt(at, r, name, _name(m), off)
             elif why == "two":
-                says.two(at, r, list(_names(was, now, records_, came).values()), _name(m), off)
+                says.two(at, r, list(_names(was, now, records_, asit).values()), _name(m), off)
             else:
                 same = key == m["key"] and not (moved and phone_undo._its(of or ["", ""], ids, came))
                 says.goes(at, r, name, _name(m), off, had=moved and m["key"] in was.by, away=name0, same=same, check=True)
