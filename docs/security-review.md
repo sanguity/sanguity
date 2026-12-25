@@ -2645,8 +2645,9 @@ plain on purpose (`AtRest`).
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. The server's route isn't open on a phone: there it's only the pages the app has just scanned, JPEGs
   it wrote itself, of which nothing is decoded. A photo or a PDF picked to be kept as a document (`phone_keep.py`) is a stranger's, so the
-  reader does it all (`phone_keep.checking`), and the app looks at its size and its first 1,024 bytes alone. An export's photos
-  are read by the reader (`journal_photos.stripping`).
+  reader does it all (`phone_keep.checking`), and the app looks at its size and its first 1,024 bytes alone. Whether a file
+  picked as records is a phone's backup is told by its first 4 and last 8 bytes (`phone_backup.is_one`): it's refused, and nothing of
+  it is opened. An export's photos are read by the reader (`journal_photos.stripping`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
   `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and

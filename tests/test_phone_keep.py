@@ -21,7 +21,7 @@ import pypdf   # noqa: E402
 
 from server import clock, crypto, db as dbm, doc_add, journal_photos, ocr, pdfdoc, phone_add, phone_keep, phone_words, reader, sandbox   # noqa: E402
 import test_phone_words as words   # noqa: E402
-from test_phone_words import JPEG, NOTHING, PNG, kept, layered, listed, page, reading, rows, text, until   # noqa: E402
+from test_phone_words import JPEG, NOTHING, PNG, kept, layered, listed, page, reading, text, until   # noqa: E402
 
 PLAIN = os.path.join(TMP, "temporary")
 ADDING = os.path.join(PLAIN, "adding")
