@@ -2192,6 +2192,24 @@ class Rings(Undo):
         self.assertEqual(self.back(pid, hide), "“Newinol 5 mg” isn't among your medications any more. The schedule you made for it stays.")
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("newinol", 0), 0))
 
+    def test_a_line_that_moves_while_its_name_cant_be_read(self):
+        """A file had named its record, a later one sent it by another name, and the person's own name for it is damaged: undone, the first leaves the line
+        under the name it was set by, where nothing is: that's said, though it was under none that could be seen before either."""
+        pid = new_profile()
+        self.added(pid, self.sent_again((self.O, self.ACTIVE), (self.G, self.ACTIVE)))
+        i = self.line(pid, self.O["title"])
+        iid = self.added(pid, self.named((self.O, "Fictinol 5 mg")))
+        sent = {**self.O, "title": "Newinol 5 mg"}
+        self.added(pid, self.sent_again((sent, self.ACTIVE), (self.G, self.ACTIVE)))
+        eid, _ = self.called(pid, sent, "Mine 57")
+        self.damaged(pid, "edits", eid, "value")
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn("“Otheramide 5 mg” ", said or "")
+        self.assertIn("schedule", said)
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("otheramide", 0), 0))
+
     def test_what_the_person_called_a_joined_record(self):
         """A file takes the record that a line was set on to another medication: what's left under the name are records it was never set on, one of them by
         the person's word alone. That one says nothing of the line, whether it's joined into another or not; one that came in under that name does."""

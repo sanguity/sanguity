@@ -103,7 +103,7 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
         blind = runs and (was.lost or now.lost) and (seen.unsure & {*records_} or _whose(now, m, of, came, unread)) and (back or seen.changed & {*records_, *seen.unsure})
         # one whose medication couldn't be seen before either, for what can't be read, and has gone with the change
         lost = m0 is m is None and r0 is not None and bool(was.lost) and of != [] and (
-            r["key"] in called or parted or was.lost - now.lost and (of is None or {0, *was.lost} & {*records_}))
+            moved or r["key"] in called or parted or was.lost - now.lost and (of is None or {0, *was.lost} & {*records_}))
         if not (moved or ran != runs or held or blind or lost or seen.differ(m0, m)):
             continue
         name0 = _name(m0) if m0 else None
