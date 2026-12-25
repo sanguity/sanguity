@@ -2184,6 +2184,8 @@ def may_create_profiles(db, s):
     """(#1001) Whether account s may create a profile: everyone signed in may, unless Accounts and sign-in → Sign-in rules says admins only."""
     if config.DEMO:
         return False   # (#1176) the visitor never may
+    if config.PHONE:
+        return True   # (one person, no admin: nobody else could)
     return accounts.is_admin(db, s) or settings.install_value("security.profiles") == "everyone"
 
 

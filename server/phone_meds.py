@@ -22,6 +22,7 @@ import decimal, hashlib, json, os, re
 from datetime import date, datetime, timedelta, timezone
 
 from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, plainwords, records, settings, steady, summary, supply, watch_store
+from .plainwords import no_day, no_end, no_start
 
 PAGE = 50   # logged doses, fills, listings or dose changes in one answer of a medication's page
 MEDS = 100  # medications taken now, or ended, in one answer
@@ -55,6 +56,8 @@ NTH = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eight
 FIELDS = (("name", "Name"), ("strength", "Strength"), ("dose", "Dose and instructions"), ("route", "Route"), ("start", "Started"),   # medmine.js MM_FIELDS
           ("stop", "Stopped"), ("reason", "Why it stopped"), ("status", "Status"), ("prescriber", "Prescribed by"), ("note", "Note"))
 UNITS = {"tablet": ("tablet", "tablets"), "capsule": ("capsule", "capsules"), "puff": ("puff", "puffs"), "ml": ("ml", "ml"), "each": ("", "")}   # supply.js
+ONES = {word + end: word for end, words in (("s", "tablet tab capsule cap pill puff spray drop dose unit lozenge sachet injection inhalation teaspoon tablespoon"), ("es", "patch"))
+        for word in words.split()}   # units typed as more than one, {"tablets": "tablet"}
 
 
 class Refused(Exception):
@@ -131,8 +134,11 @@ def _num(n):
 
 
 def _amount(a):
-    """mrAmt, doseAmt: "2 tablets"; "" with none."""
-    return "" if not a or a.get("amount") is None else f"{_num(a['amount'])} {a.get('unit') or ''}".strip()
+    """mrAmt, doseAmt: "2 tablets"; "1 tablet", though its unit was typed as "tablets"; "" with none."""
+    if not a or a.get("amount") is None:
+        return ""
+    unit = a.get("unit") or ""
+    return f"{_num(a['amount'])} {unit[:len(ONES.get(unit.lower(), unit))] if a['amount'] == 1 else unit}".strip()
 
 
 def _n(k, one, many=None):
@@ -182,7 +188,7 @@ class _Book:
         for f in m.get("fills") or []:
             at = self.dates.instant((self.events.get(f.get("id")) or {}).get("t"))   # the fill's own time, else its day
             fills.append({**f, "ts": self.dates.instant(f.get("t")) if at is None else at})
-        return {**m, "called": _called(m), "spans": [s for s in spans if s["ts"] is not None], "fills": [f for f in fills if f["ts"] is not None],
+        return {**m, "called": called(m), "spans": [s for s in spans if s["ts"] is not None], "fills": [f for f in fills if f["ts"] is not None],
                 "gaps": medications.gaps(m), "unlisted": bool(m.get("spans")) and medications.unlisted(medications.lead(m["spans"]))}
 
     def take(self, typed):
@@ -200,7 +206,7 @@ class _Book:
         return [r for r in self.lines if r.get("med") == m["key"] and (paused or not r.get("paused"))]
 
 
-def _called(m):
+def called(m):
     """Its name on the screens: the person's own entry's with the strength they typed in, unless the name has that or a strength of its own."""
     name, typed = m.get("name") or "", medications.typed_strength(m) if m.get("own") else ""
     close = lambda t: "".join(t.split()).casefold()   # noqa: E731
@@ -370,8 +376,9 @@ def _since(b, m):
     return ts
 
 
-def _since_said(b, m):   # medStarts
-    return f"{'Since' if household.started(m, b.iso) else 'Starts'} {b.dates.date(_since(b, m))}"
+def _since_said(b, m):   # medStarts; None with no such day
+    ts = _since(b, m)
+    return None if no_day(b.dates.day(ts)) else f"{'Since' if household.started(m, b.iso) else 'Starts'} {b.dates.date(ts)}"
 
 
 def _listed(b, m):
@@ -380,7 +387,7 @@ def _listed(b, m):
     s, more = _lead(m), _beside(b, m)
     if s is None:
         return ""
-    on = lambda x: f" (listed {b.dates.on(medications.listed_on(x))})"   # noqa: E731
+    on = lambda x: "" if no_day(day := medications.listed_on(x)) else f" (listed {b.dates.on(day)})"   # noqa: E731
     if not more:
         later = m.get("later") and m["ended"] <= b.iso and _current(b, m)   # medLater
         return _dots(_title(m, s), s.get("dose")) + (on(s) if later else "")
@@ -400,9 +407,10 @@ def _ended_said(b, m):   # medPastWhen
     kept = _kept(m)
     if m["spans"]:
         s = _lead(m)
-        end = s.get("until") or s.get("to")
-        end = b.dates.on(end) if end and end != s["from"] else "listed as " + (s.get("status") or "stopped").lower()
-        return f"{b.dates.date(m['spans'][0]['ts'])} – {end}" + (f" · Why it stopped: {s['reason']}" if s.get("reason") else "")
+        dated, first = _real_end(s), m["spans"][0]
+        end = b.dates.on(dated) if dated else "listed as " + (s.get("status") or "stopped").lower()
+        begun = ("until " if dated else "") if no_day(first["from"]) else f"{b.dates.date(first['ts'])} – "
+        return begun + end + (f" · Why it stopped: {s['reason']}" if s.get("reason") else "")
     return f"pharmacy fills, {b.dates.date(kept[0]['ts'])} – {b.dates.date(_last_fill(m)['ts'])}" if kept else "no pharmacy fill in the records"
 
 
@@ -420,10 +428,26 @@ def _found(b, m):
     if not m["spans"]:
         out = ["No listing in the records"]
     else:
-        first, last = d(m["spans"][0]["ts"]), _lead(m)
-        out = [f"{'From' if own else 'Listed since'} {first} with no end {'date' if own else 'in the records'}" if last.get("open") or last.get("still") and not last.get("until")
-               else f"{'From' if own else 'Listed from'} {first}; {'stops' if _current(b, m) else 'stopped'} {b.dates.on(m['stop'])}" if m.get("stop")
-               else f"{'From' if own else 'Listed from'} {first} to {d(last['te'])}" if last["te"] is not None else f"Listed since {first}"]
+        first, last, undated = d(m["spans"][0]["ts"]), _lead(m), no_day(m["spans"][0]["from"])
+        if no_end(last["from"]) and _current(b, m):   # (one that never begins says nothing of now)
+            last = next((s for s in reversed(m["spans"]) if not no_end(s["from"])), last)
+        end = m.get("stop") or last.get("until") or last.get("to")
+        begun = ("No start date" if own else "Listed with no start in the records") if undated else f"{'From' if own else 'Listed from'} {first}"
+        if _endless(last) or no_day(end) and not _real_end(last) and _current(b, m):
+            if not undated:
+                out = [f"{'From' if own else 'Listed since'} {first} with no end {'date' if own else 'in the records'}"]
+            elif len(m["spans"]) > 1:   # (an earlier one may have its end)
+                out = [f"{begun}, and now {'no end date' if own else 'with no end'}"]
+            else:
+                out = ["No start or end date" if own else "Listed with no start or end in the records"]
+        elif no_day(end):   # (a stop is the day of the record that says so, where that one has another end)
+            out = [begun + (f"; until {b.dates.on(real)}" if (real := _real_end(last)) else "; stopped, with no date given")]
+        elif m.get("stop"):
+            out = [f"{begun}; {'stops' if _current(b, m) else 'stopped'} {b.dates.on(m['stop'])}"]
+        elif undated:
+            out = [("Until " if own else "Listed until ") + d(last["te"])]
+        else:
+            out = [f"{begun} to {d(last['te'])}" if last["te"] is not None else f"Listed since {first}"]
     if m.get("changes"):
         out.append(_n(len(m["changes"]), "dose change"))
     if len(kept) == 1:
@@ -437,20 +461,32 @@ def _found(b, m):
     return "; ".join(out) + "."
 
 
+def _endless(s):
+    """Whether a listing gives no end."""
+    return bool(s.get("open") or s.get("still") and not s.get("until") or no_day(s.get("until") or s.get("to")) and not medications.says_over(s.get("status") or ""))
+
+
+def _real_end(s):
+    """The day a listing gives as its end, None with none."""
+    end = s.get("until") or s.get("to")
+    return None if not end or no_day(end) or end == s["from"] else end
+
+
 def _begun(b, m):
     """Whether the day its page says it's taken since is the first day it's listed, which _found says."""
     return bool(m["spans"]) and b.dates.day(m["spans"][0]["ts"]) == b.dates.day(_since(b, m))
 
 
 def _span_when(b, s):   # medSpanWhen
-    d = b.dates.date
-    if s.get("open") or s.get("still") and not s.get("until"):
-        return f"{d(s['ts'])} – no end in the records"
+    d, undated = b.dates.date, no_day(s["from"])
+    start = "until " if undated else f"{d(s['ts'])} – "
+    if _endless(s):
+        return "no start or end in the records" if undated else start + "no end in the records"
     if s.get("still"):
-        return f"{d(s['ts'])} – {b.dates.on(s['until'])}"
-    if s.get("stopped") and s.get("to") == s["from"]:
-        return f"{d(s['ts'])} · listed as {(s.get('status') or 'stopped').lower()}, no end date"
-    return f"{d(s['ts'])} – {d(s['te']) if s['te'] is not None else ''}"
+        return start + b.dates.on(s["until"])
+    if s.get("stopped") and (s.get("to") == s["from"] or no_day(s.get("to"))):
+        return ("" if undated else f"{d(s['ts'])} · ") + f"listed as {(s.get('status') or 'stopped').lower()}, no {'start or ' if undated else ''}end date"
+    return start + (d(s["te"]) if s["te"] is not None else "")
 
 
 def _source(b, event_id):   # sources.js importName
@@ -473,7 +509,7 @@ def _listings(b, m):
 def _again(b, m):
     """medmine.js medMineSection: the times it was started again, each after the time before."""
     d = b.dates.date
-    return [{"day": b.dates.day(s["ts"]), "said": f"{d(s['ts'])} – {'no end date' if s.get('open') or s['te'] is None else d(s['te'])}"
+    return [{"day": b.dates.day(s["ts"]), "said": f"{d(s['ts'])} – {'no end date' if s.get('open') or s['te'] is None or no_day(s['to']) else d(s['te'])}"
              + (f" · Why it stopped: {s['reason']}" if s.get("reason") else "")} for s in m["spans"] if s.get("again")]
 
 
@@ -501,7 +537,7 @@ def _facts(b, m):
 def _change(b, m):
     """medmine.js: the person's change beside what the records list, or None."""
     row, was = m.get("change") or {}, m.get("listed") or {}
-    said = lambda k, v: "None" if not v else b.dates.on(v) if k in ("start", "stop") else v   # noqa: E731
+    said = lambda k, v: "None" if not v or k in ("start", "stop") and no_day(v) else b.dates.on(v) if k in ("start", "stop") else v   # noqa: E731
     return [{"label": label, "said": said(k, row[k]), "listed": said(k, was.get(k))} for k, label in FIELDS if k in row and not _past(b, m, k)] or None
 
 
@@ -557,23 +593,31 @@ def _line(b, m, r):
     """One line, as meds.js mrSays and mrState say it, but for the calendar feed, which a phone hasn't, and for the zone it was
     saved in, which the page names when it's another: here its times are the phone's own clock's."""
     d, (end, why) = b.dates.on, med_reminders.ends(r, m)
-    over = bool(end) and end < b.iso
+    over, on = bool(end) and end < b.iso, "" if why == "stopped" and no_day(end) else f" {d(end)}" if end else ""   # (a stop with no date)
     if m.get("held") and not over:
         state, said = "ended", f"Not on Today while its status is {_lead(m)['status']}"
     elif why == "stopped" and not _current(b, m):
-        state, said = "ended", f"Ended {d(end)}: this medication stopped then"
+        state, said = "ended", f"Ended{on}: this medication stopped{' then' if on else ''}"
     elif asleep(b, m, r):
-        state, said = "ended", f"Ended {d(end)}: one listing of this medication stopped then. It stays off until it’s turned on"
+        state, said = "ended", f"Ended{on}: one listing of this medication stopped{' then' if on else ''}. It stays off until it’s turned on"
     elif over:
-        state, said = "ended", f"Ended {d(end)}"
+        state, said = "ended", f"Ended{on}"
     elif r["paused"]:
         state, said = "paused", _paused(r)
     elif r["asneeded"]:
         state, said = "asneeded", "Logged when taken: no reminders"
     else:
         state, said = ("remind", "Remind me on") if r["on"] else ("quiet", "Remind me off")
-    return {"id": r["id"], "said": f"{_line_said(r)}, from {d(r['from'])}" + (f" until {d(r['until'])}" if r.get("until") else ", no end date"),
+    return {"id": r["id"], "said": _line_said(r) + _days_counted(r, d, ", no end date"),
             "state": state, "state_said": said, "remind": r["on"] if state in ("remind", "quiet") else None, "from_said": _filed(r) if r.get("filed") else None}
+
+
+def _days_counted(r, on, endless=""):
+    """", from Dec 1, 2026 until Mar 1, 2027" of a line, neither where there's none; endless: what's said for no end. A line that starts in 9999
+    never does, and one that ended in the year 1 has: that's said."""
+    start, end = r["from"], r.get("until")
+    end = f" until {on(end)}" if end and not no_end(end) else endless
+    return end if no_start(start) else f", from {on(start)}{end}"
 
 
 def _schedule_said(b, m, damaged=False):
@@ -586,7 +630,7 @@ def _schedule_said(b, m, damaged=False):
         return LINE_DAMAGED[0].upper() + LINE_DAMAGED[1:] if damaged else None
 
     def counts(r):
-        return (f" from {b.dates.on(r['from'])}" if r["from"] > b.iso else "") + (f" until {b.dates.on(r['until'])}" if med_reminders.ends(r, m)[1] == "until" else "")
+        return (f" from {b.dates.on(r['from'])}" if r["from"] > b.iso else "") + (f" until {b.dates.on(r['until'])}" if med_reminders.ends(r, m)[1] == "until" and not no_end(r["until"]) else "")
     return "; ".join(_line_said(r) + counts(r) for r, _ in lines) + ("" if any(s == "remind" for _, s in lines) or all(s == "paused" for _, s in lines) else " · no reminders") + (f"; {LINE_DAMAGED}" if damaged else "")
 
 
@@ -613,7 +657,7 @@ def _supply_from(b, e, row):   # supplyFrom
     if e["basis"] == "units" and f:
         return (f"from {f['quantity']} filled on {on(f['t'])}" if f["quantity"] else f"from the {on(f['t'])} fill and the usual quantity set for it") + by
     c = (row.get("counts") or [None])[-1] if e["basis"] == "count" else None
-    return f"from the count of {_num(c['amount'])} {c['unit']} noted on {on(c['day'])}" + by if c else ""
+    return f"from the count of {_amount(c)} noted on {on(c['day'])}" + by if c else ""
 
 
 def _supply_lines(b, e, row):
@@ -766,7 +810,7 @@ def _one(b, m, left, after=None, listings=0, changes=0, fills=0, lost=()):
             "changes": _paged([{"day": c["t"], "said": f"{c['from']} → {c['to']}", "when": b.dates.on(c["t"])} for c in m.get("changes") or []], changes),
             "fills": _paged(_fills(b, m), fills), "schedule": [_line(b, m, r) for r in lines],
             "supply": None if est is None else {"lines": _supply_lines(b, est, row), "low_said": supply.WORDS["running_low"] if _low(est) else None,
-                                                "counts": [f"{_num(c['amount'])} {c['unit']} left on {b.dates.on(c['day'])}" for c in reversed(row.get("counts") or [])]},
+                                                "counts": [f"{_amount(c)} left on {b.dates.on(c['day'])}" for c in reversed(row.get("counts") or [])]},
             "log": log, "damaged": _damaged_said([x for x in lost if x["key"] in (ref(m["key"]), None)])}
 
 

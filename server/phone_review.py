@@ -48,7 +48,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, records, settings, steady, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, problems, records, settings, steady, unitreview, units, uploads)
 from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
@@ -367,7 +367,7 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
             if not isinstance(x, dict) or n in dups["meta"].get(path, ()):
                 continue
             if path == "problems":
-                put("Allergies" if x.get("type") == "Allergy" else "Conditions", x.get("name"), None, str(x.get("date") or "")[:10])
+                put("Allergies" if x.get("type") == "Allergy" else "Conditions", _problem_name(x), None, str(x.get("date") or "")[:10])
             elif path == "upcoming":
                 put("Appointments", x.get("title"), None, x.get("t"))
             elif path == "familyHistory":
@@ -386,6 +386,12 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
             "vitals": vitals, **beyond(data, dups), "shown_as": [[*k, n] for k, n in shown_as.items()], "possible": possible,
             "from": min(days, default=None), "to": max(days, default=None), "chosen": _as_chosen(db, pid, name, data, dups),
             **_put_back(db, pid, name, data, dups, own, names, fill)}
+
+
+def _problem_name(x):
+    """An allergy's or a condition's name; an allergy record's that's only a code of none known, in that code's words."""
+    name, code = x.get("name"), problems._allergy_name(x) if x.get("type") == "Allergy" else None
+    return name.replace(code, problems.NKA_CODES[code], 1) if code in problems.NKA_CODES and isinstance(name, str) else name
 
 
 def _weight(pounds, kilos):
@@ -490,9 +496,9 @@ class _Records:
     def whose(self, key):
         """(the medication here that something is kept for under key, in words, as it's called now and by then; its key), or None."""
         if key in self.mine:
-            return quoted(self.mine[key]["name"]), key
+            return quoted(self.mine[key]["called"]), key
         if key in self.as_:
-            return f"{quoted(self.mine[self.as_[key]]['name'])}, as {quoted((self.then.get(key) or {}).get('name') or key)}", self.as_[key]
+            return f"{quoted(self.mine[self.as_[key]]['called'])}, as {quoted((self.then.get(key) or {}).get('called') or key)}", self.as_[key]
         return None
 
     def key_of(self, name):
@@ -502,7 +508,7 @@ class _Records:
 
     def unmet(self, key):
         """The name of a medication that isn't here, that something is kept for under key."""
-        return quoted(self.then[key]["name"]) if key in self.then else self.medication(key)[0].rsplit(" (", 1)[0]
+        return quoted(self.then[key]["called"]) if key in self.then else self.medication(key)[0].rsplit(" (", 1)[0]
 
     def medication(self, key):
         """record(), for the medication something is kept for under key (medications.med_key, or one of the person's own)."""
@@ -657,14 +663,14 @@ class _Lines:
 # ---------------------------------------------------------------- what changes about the medications here
 
 def _medications(data, day):
-    """{key: {"name", "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "also": and each
+    """{key: {"name", "called": its name as its page has it, "now": whether it's taken on day, "dose": how the listing it's known by says to take it, "also": and each
     listed together with it (medications.each_directions), "hidden"}} of the medications in the records as they're seen, those hidden by hand too."""
     out = {}
     for m in data.get("medications") or []:
         spans = m.get("spans") or []
         dose, *also = medications.each_directions(spans, day) if spans else [""]
-        out[m["key"]] = {"name": m.get("name"), "now": medications.current(m, day), "dose": dose, "also": also, "hidden": False}
-    return {**{m["key"]: {"name": m.get("name"), "now": False, "dose": "", "also": [], "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
+        out[m["key"]] = {"name": m.get("name"), "called": phone_meds.called(m), "now": medications.current(m, day), "dose": dose, "also": also, "hidden": False}
+    return {**{m["key"]: {"name": m.get("name"), "called": phone_meds.called(m), "now": False, "dose": "", "also": [], "hidden": True} for m in data.get("hiddenMeds") or []}, **out}
 
 
 class _Meds:
@@ -703,8 +709,7 @@ class _Meds:
             if name := whose("med_reminders", x["med"]):
                 n["med_reminders"] += 1
                 state = "paused" if r["paused"] else "reminders off" if not r["remind"] else None if x["asneeded"] else "reminders on"
-                until = f" until {_date(x['until'])}" if x.get("until") else ""
-                self.adds.append(f"Adds to your {name}: {_scheduled(x)}, from {_date(x['from'])}{until}" + (f" ({state})" if state else ""))
+                self.adds.append(f"Adds to your {name}: {_scheduled(x)}{phone_meds._days_counted(x, _date)}" + (f" ({state})" if state else ""))
         for name, ds in doses.items():
             n["med_doses"] += len(ds)
             ds.sort(key=lambda d: d["t"])
@@ -717,7 +722,7 @@ class _Meds:
     def compare(self, was, now):
         """What the file's own records make of the medications: was, now: _medications'."""
         for key, m in was.items():
-            x, name = now.get(key), quoted(m["name"])
+            x, name = now.get(key), quoted(m["called"])
             told = self.told_of.get(key, {})
             if x is None or x["hidden"] and not m["hidden"]:
                 if not told.get("hidden"):   # (that it's hidden says so)
@@ -728,7 +733,7 @@ class _Meds:
             also = x.get("also") or []
             be = "will be" if x["now"] else "won't be"
             for field, words in (("now", f"{name} {be} among the medications you take now"),
-                                 ("name", f"{name} will be called {quoted(x['name'])}"),
+                                 ("name", f"{name} will be called {quoted(x['called'])}"),
                                  ("dose", f"{name} will say to take it so: {'; also listed: '.join(map(quoted, [x['dose'], *also]))}" if x["dose"] else f"{name} won't say how it's taken any more")):
                 # said by the person's own change (_MED) where that's what it comes to, but for whether it's taken now, which the
                 # file's records decide with it
@@ -1075,7 +1080,8 @@ _WHETHER = {"all": "Is every payment in this file for care?", "deposits": "Count
 
 
 _DATES = re.compile(r"Dates such as [\d/.' -]+ mean")   # (payments_qif's own words for one date of the file, read both ways)
-_READS = re.compile(r"\d{1,2} [A-Z][a-z]+ \d{4}, (?:month|day) first")
+_READS = re.compile(r"^(\d{1,2}) ([A-Z][a-z]+) (\d{4}), (month|day) first$")   # (and for each way: "1 April 2026, month first")
+_READ = re.compile(r"[A-Z][a-z]{2} \d{1,2}, \d{4}, (?:month|day) first")   # (as it's said here, like every date: "Apr 1, 2026, month first")
 
 
 def _payment_asks(summary, mod):
@@ -1095,10 +1101,10 @@ def _payment_asks(summary, mod):
         names, mine = [it["name"] for it in x["items"]], had.get(x["key"]) or []
         send = dict(zip(_values([x["key"]], names), names))
         if x["key"] == "dates":   # (a QIF file's: month or day first, which nothing in it tells)
-            words = [it.get("label") or it["name"] for it in x["items"]]
+            words = [_READS.sub(lambda m: f"{m[2][:3]} {m[1]}, {m[3]}, {m[4]} first", it.get("label") or it["name"]) for it in x["items"]]
             put(f"pay:{i}", "dates", (line(x["label"], 100) if _DATES.fullmatch(x["label"]) else quoted(x["label"], 100)) + ":",
-                [(v, w if _READS.fullmatch(w) else quoted(w)) for v, w in zip(send, words)], send,
-                next((n for n, name in send.items() if name in mine), None), theirs={v for v, w in zip(send, words) if not _READS.fullmatch(w)}, why="The file doesn't say, and a wrong guess would change the days.")
+                [(v, w if _READ.fullmatch(w) else quoted(w)) for v, w in zip(send, words)], send,
+                next((n for n, name in send.items() if name in mine), None), theirs={v for v, w in zip(send, words) if not _READ.fullmatch(w)}, why="The file doesn't say, and a wrong guess would change the days.")
             continue
         put(f"pay:{i}", x["key"], _WHICH.get(x["key"]) or quoted(x["label"], 100) + ": which are for care?",
             [(v, f"{quoted(it.get('label') or it['name'])} ({it['n']:,})") for v, it in zip(send, x["items"])], send,
@@ -1276,8 +1282,10 @@ def _worded(db, pid, r, summary, job):
     if r["state"] == "failed":
         return {**out, "state": "failed", "said": line(message or "These files couldn't be read. Nothing was saved.", 1000)}, [], False
     if r["state"] == "discarded":
+        told = job["message"] or ""   # (one that held nothing to add says what was lost, but for what its message names; one turned down says nothing more)
+        left = [w for w in lost(job["warnings"], names) if w not in told] if told.startswith(jobs.NOTHING) else []
         return {**out, "state": "nothing", "said": line(message or "This wasn't added. Nothing was saved.", 1000),
-                "notes": _capped(_said_after(job))}, [], False
+                "notes": _capped(_said_after(job), _said_by_import({"warnings": left}, names))}, [], False
     if r["state"] in ("queued", "running") and r["stage"] != "saving":
         return out, [], False
     s, state = split(job, phone_), {"preview": "review", "done": "saved"}.get(r["state"], "saving")
@@ -1550,6 +1558,11 @@ def _said_of(note, names=()):
     if got[:2] != ("lost", None) and (held := sorted((n for n in names if n in text and not re.fullmatch(r"\w+", n)), key=len, reverse=True)):   # (an export can hold thousands)
         return of(re.sub("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in held), "\0", text))
     return got
+
+
+def lost(notes, names=()):
+    """Those of an import's notes that say what of the files can't be added."""
+    return [w for w in notes if isinstance(w, str) and w and _said_of(w, names)[0] == "lost"]
 
 
 def _left(notes, job, back, told=0):

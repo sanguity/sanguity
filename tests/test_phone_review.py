@@ -562,7 +562,7 @@ class Asks(unittest.TestCase):
         r = review(pid, jid)
         dates = r["asks"][0]
         self.assertEqual((dates["many"], dates["must"], dates["picked"], [o["said"] for o in dates["options"]]),
-                         (False, True, None, ["1 April 2026, month first", "4 January 2026, day first"]))
+                         (False, True, None, ["Apr 1, 2026, month first", "Jan 4, 2026, day first"]))
         self.assertTrue(answer(pid, jid, {dates["id"]: dates["options"][1]["value"], **{a["id"]: [a["options"][0]["value"]] for a in r["asks"][1:]}}).json()["can_add"])
         self.assertEqual(add(pid, jid)["from"][5:7], "01")
 
@@ -1055,7 +1055,7 @@ class Meds(unittest.TestCase):
         joins = {"action": "merge", "key": "fict:visit:2", "other": "fict:visit:1", "value": {}, **self.BY}
         renames = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Newmed 5 mg"}, **self.BY}
         for fix, how, want in ((joins, {}, "The schedule of “Fictipril 5 mg” and its reminders stop"), (joins, {"on": False}, "The schedule of “Fictipril 5 mg” stops"),
-                               (joins, {"until": "2026-10-03"}, None), (renames, {}, "What was set for “Fictipril 5 mg” will then be under “Newmed 5 mg”, which you already have: 1 tablets at 12:07 PM every day.")):
+                               (joins, {"until": "2026-10-03"}, None), (renames, {}, "What was set for “Fictipril 5 mg” will then be under “Newmed 5 mg”, which you already have: 1 tablet at 12:07 PM every day.")):
             with self.subTest(fix["action"], **how):
                 pid = self.here(visit(2, "Newmed 5 mg", "2026-10-02", k="med"))
                 for key in [m["key"] for m in self.page(pid)["now"]]:
@@ -1064,6 +1064,19 @@ class Meds(unittest.TestCase):
                     self.assertEqual(r.status_code, 201, r.body)
                 notes, _ = self.after(pid, an_export([], {"edits": [fix]}))
                 self.assertEqual([n for n in notes if "chedule of" in n or "was set for" in n], [want] if want else [], notes)
+
+    def test_one_of_ones_own_by_its_strength(self):
+        """Named as its page names it; the file's own of that name beside it as the file has it."""
+        own = lambda n, strength: {"key": f"own:{n * 16}", "own": True, "name": "Vitamin Q", "strength": strength, "start": "2026-01-01", **self.BY}   # noqa: E731
+        line_ = lambda n: {"med": f"own:{n * 16}", "name": "Vitamin Q", "times": ["12:00"], "days": list(med_reminders.DAYS), "from": "2026-11-01", "tz": "America/New_York", **self.BY}   # noqa: E731
+        pid = new_profile()
+        saved(pid, an_export([visit(1, "Checkup")], medEntries=[own("a", "1000 IU")]))
+        self.assertEqual([m["name"] for m in self.page(pid)["now"]], ["Vitamin Q 1000 IU"])
+        jid = added(pid, an_export([], medEntries=[own("b", "50 mcg")], reminders=[line_("a"), line_("b")]))
+        notes = [n["said"] for n in review(pid, jid)["notes"]]
+        self.assertIn("Adds to your “Vitamin Q 1000 IU”: 12:00 PM every day, from Nov 1, 2026 (reminders on)", notes)
+        self.assertIn("The medication reminders it also adds are for “Vitamin Q 50 mcg”.", notes)
+        self.assertFalse([n for n in notes if "“Vitamin Q”" in n], notes)
 
     def test_corrections_of_its_records(self):
         """Its listing hidden or renamed is a change of the medication too, and a year's fills of one name are one line."""
@@ -1121,6 +1134,9 @@ class Meds(unittest.TestCase):
                                      "Adds to your “Fictipril 5 mg”: 10 logged doses (2 tablets), Dec 1, 2026 to Dec 24, 2026, 1 of them today at 9:30 AM"])
         self.assertIn("1 logged dose of this export can't be kept: it is dated later than now.", notes)
         self.assertNotIn("also adds", " ".join(notes))
+        ever = [{**lines[0], "from": "0001-01-01", "until": "9999-12-31"}, {**lines[0], "at": 3, "times": ["13:00"], "from": "0001-01-01", "until": "2026-12-31"}]
+        notes, _ = self.after(self.here(), an_export([visit(900, "Flu shot")], reminders=ever))
+        self.assertEqual(notes[:2], ["Adds to your “Fictipril 5 mg”: 9 tablets at 12:00 PM every day (reminders on)", "Adds to your “Fictipril 5 mg”: 9 tablets at 1:00 PM every day until Dec 31, 2026 (reminders on)"])
         notes, _ = self.after(self.here(), an_export([], doses=[dose("2026-12-23T21:05"), {**dose("2026-12-23T21:05"), "med": "elsewhere"}]))
         self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, Dec 23, 2026 at 9:05 PM", "This export also adds 1 logged dose.", "The logged doses it also adds are for “elsewhere”."])
 
@@ -1149,7 +1165,7 @@ class Meds(unittest.TestCase):
     def test_each_amount_is_said(self):
         doses = [{"med": "fictipril", **self.BY, "at": i, "t": f"2026-12-0{i}T08:00", "status": "taken", "amount": i, "unit": "tablets"} for i in range(1, 8)]
         notes, _ = self.after(self.here(), an_export([], doses=doses))
-        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 5 logged doses (1 tablets, 2 tablets, 3 tablets, 4 tablets and 5 tablets), Dec 1, 2026 to Dec 5, 2026",
+        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 5 logged doses (1 tablet, 2 tablets, 3 tablets, 4 tablets and 5 tablets), Dec 1, 2026 to Dec 5, 2026",
                                  "Adds to your “Fictipril 5 mg”: 2 logged doses (6 tablets and 7 tablets), Dec 6, 2026 to Dec 7, 2026"])
 
     def test_those_for_one_that_isnt_here_are_counted_with_its_name(self):
@@ -1183,10 +1199,10 @@ class Meds(unittest.TestCase):
         """A change says a name or a dose, and the records make it another: that's said too."""
         m = phone_review._Meds()
         m.told_of["a"] = {"name": "Other", "dose": "One daily"}
-        was = {"a": {"name": "Mine", "now": True, "dose": "Two daily", "hidden": False}}
-        m.compare(was, {"a": {"name": "Other", "now": True, "dose": "One daily", "hidden": False}})
+        was = {"a": {"name": "Mine", "called": "Mine", "now": True, "dose": "Two daily", "hidden": False}}
+        m.compare(was, {"a": {"name": "Other", "called": "Other", "now": True, "dose": "One daily", "hidden": False}})
         self.assertEqual(m.told(), [])
-        m.compare(was, {"a": {"name": "Another", "now": True, "dose": "Nine daily", "hidden": False}})
+        m.compare(was, {"a": {"name": "Another", "called": "Another", "now": True, "dose": "Nine daily", "hidden": False}})
         self.assertEqual(m.told(), ["“Mine” will be called “Another”", "“Mine” will say to take it so: “Nine daily”"])
 
     def test_doses_later_than_now(self):
@@ -1850,7 +1866,7 @@ def notes_of_lines():
             "two": [(dose, {}, "Aa", ["Bb", "Cc"], "Dd", False)], "doubt": [(dose, {}, "Aa", to, False) for to in ("Aa", "Bb")], "stays": [(dose, {}, "Aa", ["Bb"], False)],
             "line": [(what, dose, {}, "Aa") for what in ("had", "held", "again")] + [("had", ("med_reminders", 1), line_, "Aa", True)],
             "stops": [("Aa", {**line_, "remind": on}, part) for on in (0, 1) for part in (False, True)],
-            "gone": [("Aa", dict.fromkeys(x, True)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses"))]}
+            "gone": [("Aa", dict.fromkeys(x, mine)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses")) for mine in (True, False)]}
     if set(ways) != {k for k in vars(phone_lines._Says) if not k.startswith("_")} - {"notes"}:
         raise AssertionError("another sentence: say it here")
     with mock.patch.object(phone_review, "_scheduled", lambda body: "1 logged dose"):
@@ -1997,6 +2013,66 @@ class LeftOut(unittest.TestCase):
             if state == "review":
                 add(pid, jid)
         self.assertEqual(r["said"], phone_review.ALL_BUT_LEFT)
+
+    def test_nothing_but_what_cant_be_read(self):
+        """An export that ends at once, as it has nothing to add, still says what of it was lost; and nothing where nothing was."""
+        health = {"export.xml": '<?xml version="1.0"?><!DOCTYPE HealthData><HealthData locale="en_US"></HealthData>'}
+        broken = {**health, "clinical-records/AllergyIntolerance-1.json": '{"resourceType": "Allergy'}
+        lost = "The Health Records in this export can't be read, so they can't be added."
+        for files, want in ((health, []), (broken, [lost]), ({**broken, "other/bank.csv": HEAD}, [lost])):   # (the last's other file is named in what's said)
+            r = review(pid := new_profile(), jid := added(pid, files))
+            self.assertEqual((r["state"], r["said"].startswith(phone_review.EMPTY), [(n["said"], n["open"], n["read"]) for n in r["notes"]]), ("nothing", True, [(x, True, True) for x in want]))
+            self.assertEqual("bank.csv" in r["said"], "other/bank.csv" in files, r["said"])
+            self.assertEqual(review(pid, jid), r)
+        steps = '><Record type="HKQuantityTypeIdentifierStepCount" unit="count" value="900" sourceName="Test Phone" startDate="2026-05-01 08:00:00 -0500" endDate="2026-05-01 08:10:00 -0500"/></HealthData>'
+        jid = added(pid, {**broken, "export.xml": health["export.xml"].replace("></HealthData>", steps)})
+        self.assertIn(lost, [n["said"] for n in review(pid, jid)["notes"]])
+        with database() as db:
+            self.assertTrue(jobs._cancel(db, pid, jid, None))
+        self.assertEqual(review(pid, jid)["notes"], [], "one turned down says nothing more")
+
+    def test_an_exports_settings_that_dont_fit(self):
+        """An export of nothing else says them as a review with a visit beside them does."""
+        odd = {"person": {"birthDate": "2019-02-31", "sex": "zzz"}, "made": {"up": 1}}
+        files = lambda *events: {"README.txt": "Sanguity export:\n", "settings.json": json.dumps(odd), "data.json": json.dumps({"events": [*events], "details": {}, "labs": []})}   # noqa: E731
+        says = lambda r: [n["said"] for n in r["notes"] if "settings" in n["said"]]   # noqa: E731
+        beside = review(pid := new_profile(), added(pid, files({"id": 1, "t": "2026-01-02", "k": "visit", "title": "Office visit", "sub": ""})))
+        alone = review(pid := new_profile(), added(pid, files()))
+        self.assertEqual((beside["state"], alone["state"], alone["said"]), ("review", "nothing", phone_review.EMPTY))
+        self.assertEqual(says(alone), ["These of the export's settings aren't as Sanguity has them, so they're left out: birth date and sex.", "1 more of its settings isn't one this app takes, so it's left out."])
+        self.assertEqual((says(alone), all(n["open"] for n in alone["notes"])), (says(beside), True))
+
+    def test_an_allergy_thats_only_a_code(self):
+        """Named by the code's words, never its number."""
+        rows = [{"type": "Allergy", "name": f"Allergy: {x}", "substance": x, "status": "Active", "date": "2026-01-02"} for x in ("716186003", "Latex")]
+        r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
+        self.assertEqual({g["name"]: sorted(x["what"] for x in g["rows"]) for g in r["groups"]}.get("Allergies"), ["Allergy: Latex", "Allergy: No known allergies"], r["groups"])
+
+    def test_two_kinds_of_one_title(self):
+        """A bank's OFX and QIF are both a statement here: nothing says that these files look like what they're read as."""
+        at = os.path.join(ROOT, "tests", "fixtures", "importers")
+        files = {}
+        for name, path in (("a.qfx", ("payments-ofx", "qfx", "statement.qfx")), ("b.qif", ("payments-qif", "quicken-categories", "export.qif"))):
+            with open(os.path.join(at, *path), "rb") as f:
+                files[name] = f.read()
+        jid = added(pid := new_profile(), files)
+        job = inside("GET", f"/api/profiles/{pid}/jobs").json()[0]
+        self.assertEqual((job["id"], job["label"], [w for w in job["warnings"] if "look like" in w]), (jid, "Bank or card statement", []))
+        self.assertTrue([w for w in job["warnings"] if w.startswith("Not read in this import: ")], job["warnings"])
+
+    def test_a_job_is_named_as_its_review(self):
+        """GET jobs: the kind of the files by the review's title, while it waits and once it's saved."""
+        for name in ("spreadsheet", "mychart"):
+            pid = new_profile()
+            jid = added(pid, SAMPLES[name]())
+            title = review(pid, jid)["title"]
+            for saves in (True, False):
+                self.assertEqual([j["label"] for j in inside("GET", f"/api/profiles/{pid}/jobs").json()], [title])
+                if saves:
+                    add(pid, jid)
+        self.assertEqual({jobs._label(m) for m in importers.importers()} - {*phone_review.TITLES.values()}, set())
+        with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
+            self.assertEqual([jobs._label(m) for m in importers.importers()], [m.LABEL for m in importers.importers()])
 
     def test_dated_after_today(self):
         said_ = phone_review.plain("2 lab results are dated after today (2027-12-02, 2028-01-09, …). If a year is wrong, cancel and correct the file: saved, they would be shown as dated ahead of today.")

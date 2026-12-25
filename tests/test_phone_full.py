@@ -21,7 +21,7 @@ import test_phone_mode as mode   # sets phone mode's environment, before the app
 import test_phone_add as adding
 import test_phone_key as key
 
-from server import config, crypto, db as dbm, history, jobs, once, phone, phone_add, phone_backup, phone_damage, phone_timeline   # noqa: E402
+from server import config, crypto, db as dbm, history, jobs, once, phone, phone_add, phone_backup, phone_damage, phone_timeline, profiles, settings   # noqa: E402
 
 inside, database = mode.inside, mode.database
 # what a phone with no room gave: a database to open and one whose log is there, a log to empty, to flush and to write
@@ -220,6 +220,17 @@ class Answers(unittest.TestCase):
             for what, (ask, _) in self.asks().items():
                 with self.subTest(what, code=name), self.fails(name):
                     self.assertEqual(ask().status_code, 500)
+
+    def test_a_new_profile(self):
+        """The one person may make one, also while the settings kept can't be read, or had none make any but an admin; with no room it says that."""
+        new = lambda: inside("POST", "/api/profiles", {"name": "Ben"})   # noqa: E731
+        with (mock.patch.object(settings, "_read_saved", lambda why: None),   # weakened: settings that can't be read, as just after a phone was full
+              mock.patch.dict(settings._saved, {"values": None, "good": None})):
+            self.assertNotEqual(settings.install_value("security.profiles"), "everyone")   # (the strictest there is)
+            self.assertEqual((new().status_code, inside("GET", "/api/me").json()["may_create_profiles"]), (200, True))
+            with mock.patch.object(profiles, "create_profile", side_effect=error("SQLITE_FULL")):   # weakened: SQLite's own error, raised where it is
+                r = new()
+            self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_backup.FULL_SAID}))
 
     def test_the_loop_never_waits_for_the_asking(self):
         """It's written and flushed on a thread, wherever the error is met: in the route, as SQLite's of two kinds, or before it."""

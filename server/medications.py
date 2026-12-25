@@ -203,6 +203,28 @@ def _void(d):
     return "denied" if VOID_STATUS.search(status) else None
 
 
+# (phone mode) a status that says in other words than STOPPED's that a medication is over, and one that says it's taken all the same
+_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed|discontinued|stopped|inactive|cancell?ed|suspended|on hold)\b|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)"
+                   r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed)\b", re.I)
+_TAKEN = re.compile(r"^(?:active|current|taking|ongoing)|\b(?:still|until|not yet|never (?:stopped|ended))\b", re.I)
+
+
+def says_over(status):
+    """(phone mode) Whether a listing's status says that it's over, in STOPPED's words or others: "Expired", "No longer taking". Not one with no status, nor
+    with words nobody knows."""
+    return _stopped(status) or bool(_OVER.search(status[:200])) and not _TAKEN.search(status[:200])
+
+
+def _end_of(d, e):
+    """The day a listing's record gives as its end, None with none. (phone mode) A day of the year 1 stands for none: another that's given counts before
+    it, and with it alone there's an end only where the status says it's over."""
+    given = [x for x in (d.get("end"), d.get("stop"), e.get("end")) if x]
+    if config.PHONE and given:
+        real = [x for x in given if not str(x).startswith("0001-")]
+        given = real or (given if says_over(_text(d.get("status"))) else [])
+    return _day(given[0]) if given else None
+
+
 def history(data, keyed=None, ends=()):
     """The profile's medications as spans, changes and fills (see above), sorted by name. data: the assembled records.
     ends: the ids of the records that give an end data leaves out (as_on())."""
@@ -224,7 +246,7 @@ def history(data, keyed=None, ends=()):
                                "quantity": _text(d.get("quantity"))[:40] or None, "void": _void(d)})
             continue
         g["listings"].append({"t": day, "id": e.get("id"), "title": title, "dose": _text(d.get("instructions")),
-                              "status": _text(d.get("status")), "end": _day(d.get("end") or d.get("stop") or e.get("end")),
+                              "status": _text(d.get("status")), "end": _end_of(d, e),
                               "prescriber": _text(d.get("prescriber")) or None, "source": _text(d.get("src")) or None,
                               "rxnorm": _text(d.get("rxnorm")) or None, "import": e.get("imp")})
     for x in (x for g in groups.values() for x in g["listings"]):
@@ -1480,7 +1502,7 @@ def as_on(data, day, tz=None):
             continue
         if since:
             e = {**e, "t": early[str(e["id"])][0]}
-        end, status = _day(d.get("end") or d.get("stop") or e.get("end")), _text(d.get("status"))
+        end, status = _end_of(d, e), _text(d.get("status"))
         if since or (end or "") > day:
             if not since and not _stopped(status):
                 ahead[str(e.get("id"))] = end

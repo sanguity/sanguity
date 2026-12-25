@@ -18,7 +18,7 @@ from typing import NamedTuple
 
 from . import edits, keydocs, ocr, ranges, records, series, settings, steady, summary, units
 from .importers import common
-from .plainwords import cut, line, plain
+from .plainwords import cut, line, no_day, plain
 
 # The kinds of record this version of the app shows: (kind, its name, the events' kinds in it), util-app.js CATS. The
 # others have no screen there yet: LATER's are kept and only counted.
@@ -386,6 +386,8 @@ class _Lines:
             self.out.append({"label": label, "said": said, **more})
 
     def date(self, label, t, **more):
+        if no_day(t):   # (no start, or no end)
+            return
         at = self.times.said(t) if isinstance(t, str) else None
         if at:
             self.out.append({"label": label, "said": at, "date": True, **more})
@@ -639,7 +641,7 @@ def _record(db, pid, got, r, listed):
     made = {}
     for n in range(0, len(ids), records.DETAILS_MAX):
         made.update(json.loads(records.details(db, pid, ids[n:n + records.DETAILS_MAX])[0])["details"])
-    end = got.times.instant(e.get("end"))
+    end = None if no_day(e.get("end")) else got.times.instant(e.get("end"))
     docs, edited, beside, own, linked = got.beside(listed)
     docs = [_doc(*docs[n]) for n in sorted({*own.get(eid, ()), *(n for i in ids for n in linked.get(i, ()))})]
     same, possible = [], []

@@ -481,6 +481,8 @@ def _import(db, j, options=None):
                 with dbm.transaction(db):   # the job cancelled and its files set aside, at once
                     dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
                     if _cancelled(db, pid, jid, who, None, "running", _with_unread(NOTHING, extra)):
+                        if config.PHONE:
+                            _keep_lost(db, pid, jid, warnings, extra.get("about"), watch)
                         if own and own[1] and (told := _restore_own(db, pid, upload_id, own[0], own[2])):
                             _keep_own(db, jid, told)
                         _set_aside(db, pid, jid, upload_id, made, copied)
@@ -556,6 +558,14 @@ def _with_unread(message, held):
         return message
     things = list(zip(held.get("unread") or [], held.get("unread_how") or []))
     return f"{message} {registry.unread_said(things, held.get('unchecked'))}"
+
+
+def _keep_lost(db, pid, jid, warnings, about, watch):
+    """(phone mode) What was lost of files that hold nothing to add, kept for the review of the job that ended with that: the
+    importer's notes of it, and an export's settings that are left out."""
+    from . import phone_move, phone_review
+    notes = phone_review.lost(warnings) + phone_move.left_out(phone_move.Move(db, pid, about, watch).told())
+    db.execute("UPDATE jobs SET warnings=? WHERE id=?", (crypto.enc(json.dumps(notes)), jid))
 
 
 def _first_pull(db, jid):
@@ -997,6 +1007,8 @@ def _save(db, j, stamp=None, rev=None, tried=False):
             if _holds_nothing({"data": data, "watch": watch, "own": held.get("own"), "about": held.get("about")}) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running",
                                        _with_unread(NOTHING, held))
+                if cancelled and config.PHONE:
+                    _keep_lost(db, pid, jid, json.loads(crypto.dec(j["warnings"])) if j["warnings"] else [], held.get("about"), watch)
         if not cancelled:
             # watch data: what the profile has already is counted as skipped (#497); all of it there, it isn't saved again
             fresh, here, new_watch = _watch_split(db, pid, watch) if watch else ({}, {}, None)
@@ -2582,8 +2594,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         out["warnings"] = read_warnings + built
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
-        warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
-                           f"read them as {mod.LABEL}.")
+        tied = [x for n in out["tied"] if (x := _label(registry.get(n))) != _label(mod)]   # (two kinds can have one title in phone mode)
+        if tied:
+            warnings.insert(0, f"These files also look like {', '.join(dict.fromkeys(tied))}; read them as {_label(mod)}.")
     # (#1383) re-verify any csv_map_used ids returned by the untrusted child against saved_maps
     map_used = None
     if is_csv and isinstance(out.get("csv_map_used"), dict) and saved_maps:
@@ -2655,6 +2668,14 @@ def as_held(r):
     return r
 
 
+def _label(mod):
+    """What an importer's files are called: its LABEL, or in phone mode the title its review has."""
+    if config.PHONE:
+        from . import phone_review
+        return phone_review.TITLES.get(mod.NAME, mod.LABEL)
+    return mod.LABEL
+
+
 def describe(r, stamp=None, uid=None, aside=None):
     """A job for the page; with the profile's records stamp, a preview says whether it was read before they changed
     ("stale"). The cycle records a saved one brought ("cycle") only to uid, who saved it (#534): never to others
@@ -2669,7 +2690,7 @@ def describe(r, stamp=None, uid=None, aside=None):
     out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
             # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
             "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
-            "importer": r["importer"], "label": mod.LABEL if mod else r["importer"],
+            "importer": r["importer"], "label": _label(mod) if mod else r["importer"],
             "counts": summary.get("counts"), "samples": summary.get("samples"), "range": summary.get("range"), "total": summary.get("total"),
             "duplicates": summary.get("duplicates"), "new": summary.get("new"), "skipped": summary.get("skipped"),
             "labs": summary.get("labs"), "lab_targets": summary.get("lab_targets"), "lab_names": summary.get("lab_names"),

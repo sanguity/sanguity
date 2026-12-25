@@ -53,9 +53,9 @@ DAMAGED_SAID = "This document can't be read: its file is damaged or missing on t
 CUT_SAID = "This document is longer than what's shown here."
 NO_WORDS_SAID = "No words could be read in this scan, so search finds it by its title and details only."
 FAILED_SAID = "The words in this document couldn't be read, so search finds it by its title and details only."
-UNREAD_PAGES_SAID = "Not all the words of {} of {} pages could be read, so the search may not find them."
-UNREAD_OF_THOSE_SAID = "Not all the words of {} of those could be read."
-CUT_WORDS_SAID = "Not all the words on this page could be read, so the search may not find it by them."
+UNREAD_PAGES_SAID = "{} of {} pages couldn't be fully read, so search may not find all their words."
+UNREAD_OF_THOSE_SAID = "{} of those couldn't be fully read."
+CUT_WORDS_SAID = "This page couldn't be fully read, so search may not find all its words."
 PARTLY_SAID = "Only the words on its first {} were read, so search doesn't find it by what's on the others."
 NONE_ON_THOSE_SAID = "No words were found on its first {}, and the others weren't read, so search finds it by its title and details only."
 UNREAD_SAID = "The words in this document haven't been read yet, so search finds it by its title and details only."
@@ -148,7 +148,7 @@ def _row_said(r):
     state, n = ocr.text_state(r["ext"], r["state"], r["tries"]), phone_words.unread(r["why"])
     if _lost(state, n, r["read"], r["pages"]):
         return ", its words couldn't be read"
-    return "" if not n else f", not all the words of {n:,} could be read" if (r["pages"] or r["read"] or 1) > 1 else ", not all its words could be read"
+    return "" if not n else f", {n:,} page{'' if n == 1 else 's'} couldn't be fully read" if (r["pages"] or r["read"] or 1) > 1 else ", couldn't be fully read"
 
 
 def _words_said(d):

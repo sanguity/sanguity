@@ -386,12 +386,13 @@ def counted(job, note):
 
 
 def as_phone(v):
-    """What a server says, v, with each import's source under the name the phone has for it."""
+    """What a server says, v, with each import's and each job's kind under the name the phone has for it."""
     if isinstance(v, list):
         return [as_phone(x) for x in v]
     if not isinstance(v, dict):
         return v
-    named = {"label": phone_review.TITLES[v["format"]]} if "origin" in v and "label" in v and v.get("format") in phone_review.TITLES else {}
+    of = v.get("format") if "origin" in v else v.get("importer")
+    named = {"label": phone_review.TITLES[of]} if "label" in v and isinstance(of, str) and of in phone_review.TITLES else {}
     return {k: as_phone(x) for k, x in v.items()} | named
 
 
@@ -729,7 +730,7 @@ class Walled(Reading):
                 self.assertTrue(job["choices"]["lists"], job)
                 self.assertTrue(job["choice"]["kept"], job)
                 self.assertEqual(job["choice"]["applied"], {**job["choice"]["applied"], **before[fmt]})
-                seen.append(as_seen(job))
+                seen.append(as_seen(as_phone(job)))
             self.assertEqual(seen[1:], seen[:1] * 2)
 
     def test_no_reader_reads_nothing(self):

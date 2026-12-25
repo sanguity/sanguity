@@ -16,7 +16,7 @@ missing without a word: so it's decided here alone, whatever moved the line ther
 """
 import collections
 
-from . import phone_undo, records
+from . import phone_undo, plainwords, records
 
 NOTES = 20   # said at once, the rest counted
 MOST = 400   # a sentence's characters (phone_review.NOTE)
@@ -106,13 +106,14 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             r["key"] in called or parted or was.lost - now.lost and (of is None or {0, *was.lost} & {*records_}))
         if not (moved or ran != runs or held or blind or lost or seen.differ(m0, m)):
             continue
-        name0 = m0["name"] if m0 else None
+        name0 = _name(m0) if m0 else None
         if m is None:   # there's no such medication any more
             words = [*called.values(), *(x for x, _ in was.called.values())]
             under, until = _worded(at, r, of, words) or r["at"], (_set_as(m0, of, asit) or name0) if m0 else moved and _worded(at, r0, of, words)
             if lost and not until or how == "undo" and not moved and m0:   # (nothing tells how the one it was under was called, if it was another)
                 if at[0] in ("med_reminders", "med_doses"):
-                    gone.setdefault(name0 or under, {})[at[0]] = True
+                    its_ = gone.setdefault(name0 or under, {})
+                    its_[at[0]] = its_.get(at[0], True) and r.get("mine", False)
             elif moved and until:
                 says.goes(at, r, until, under, none=True)
             if ran and name0 not in gone:
@@ -132,34 +133,41 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             again.append(at[1])
         able = line and now.able(at, r)
         off = able and (stop or not runs and not exact)   # (it's paused, whoever did that)
-        name = _set_as(m0, of, asit) or name0 or (of[1] if of else r["body"].get("name")) or m["name"]
+        name = _set_as(m0, of, asit) or name0 or (of[1] if of else r["body"].get("name")) or _name(m)
+        key = medications.med_key(name if name != name0 else m0["name"])   # (a strength typed in may be any words)
         if why and (stop or held or why != why0 or moved and (why == "doubt" or not whole)):
             if why == "doubt":
-                says.doubt(at, r, name, m["name"], off)
+                says.doubt(at, r, name, _name(m), off)
             elif why == "two":
-                says.two(at, r, of[1], list(_names(was, now, records_, came).values()), m["name"], off)
+                says.two(at, r, of[1], list(_names(was, now, records_, came).values()), _name(m), off)
             else:
-                same = medications.med_key(name) == m["key"] and not (moved and phone_undo._its(of or ["", ""], ids, came))
-                says.goes(at, r, name, m["name"], off, had=moved and m["key"] in was.by, away=name0, same=same, check=True)
+                same = key == m["key"] and not (moved and phone_undo._its(of or ["", ""], ids, came))
+                says.goes(at, r, name, _name(m), off, had=moved and m["key"] in was.by, away=name0, same=same, check=True)
         elif moved and not whole:
-            says.goes(at, r, name, m["name"], off, had=m["key"] in was.by, away=name0)
+            says.goes(at, r, name, _name(m), off, had=m["key"] in was.by, away=name0)
         elif stop or held and off:
-            says.line("held" if held or r0 and r0["paused"] else "had", at, r, m["name"], True)
+            says.line("held" if held or r0 and r0["paused"] else "had", at, r, _name(m), True)
         elif not exact and not moved and not (how == "import" and any(x in ids for x in records_)) and (went := [
                 now.where[x]["name"] for x in records_ if x in now.where and x in was.where and was.where[x]["key"] == r["key"] != now.where[x]["key"]]):
-            says.stays(at, r, m["name"], went, off)
-        elif not exact and not moved and its.keys() & {*records_} and not {*ids, *m.get("within", ())} & {*records_} and medications.med_key(name) != m["key"]:
-            says.goes(at, r, name, m["name"], off)   # (none is left of what it was set on: the person had made that one with this)
+            says.stays(at, r, _name(m), went, off)
+        elif not exact and not moved and its.keys() & {*records_} and not {*ids, *m.get("within", ())} & {*records_} and key != m["key"]:
+            says.goes(at, r, name, _name(m), off)   # (none is left of what it was set on: the person had made that one with this)
         if exact and able and not ran:
-            says.line("again", at, r, m["name"])
+            says.line("again", at, r, _name(m))
         if ran and not runs and not off:
             says.stops(name0 or name, r0, part(r0))
     for at, r in was.rows.items():   # (a line that goes)
         if at not in now.rows and _ran(was, at, r) and (m := now.med(at, r)) and not m.get("hidden") and m["key"] not in but:
-            says.stops(m["name"], r, part(r))
+            says.stops(_name(m), r, part(r))
     for name, what in gone.items():
         says.gone(name, what)
     return says.notes(), pause, again
+
+
+def _name(m):
+    """A medication's name as its page has it: one of the person's own with its strength."""
+    from . import phone_meds
+    return phone_meds.called(m)
 
 
 def _worded(at, r, of, words):
@@ -216,7 +224,7 @@ class _Says:
         if at[0] == "med_reminders":
             from . import phone_review
             until = r["body"].get("until")   # (the days before a change have a line of their own that has ended: med_reminders.keep_before)
-            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"]) + (f" until {phone_review._date(until)}" if until else "")) or "a schedule line")
+            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"]) + (f" until {phone_review._date(until)}" if until and not plainwords.no_end(until) else "")) or "a schedule")
             into["paused"] += bool(off)
         else:
             into["n"][at[0]] += 1
@@ -260,9 +268,15 @@ class _Says:
         self.all.setdefault((("Part of the schedule of " if part else "The schedule of ", (name,), f"{' and its reminders' if rings else ''} {be}"), None), None)
 
     def gone(self, name, what):
-        does = "goes with this import" if self.will else "isn't among your medications any more"
-        kinds = [w for t, w in (("med_reminders", "schedule"), ("med_doses", "logged doses")) if t in what]
-        self.all.setdefault((((name,), f" {does}. Its {phone_undo._and(kinds)} {'stays' if kinds == ['schedule'] else 'stay'}."), None), None)
+        """what: {the table of what stays: whether the person made all of it}."""
+        does = "goes too" if self.will else "isn't among your medications any more"
+        if "med_reminders" not in what:
+            its = "Its logged doses stay"
+        elif "med_doses" in what:
+            its = "The schedule you made for it and its logged doses stay" if what["med_reminders"] else "Its schedule and logged doses stay"
+        else:
+            its = "The schedule you made for it stays" if what["med_reminders"] else "Its schedule stays"
+        self.all.setdefault((((name,), f" {does}. {its}."), None), None)
 
     def notes(self):
         """[(how many paused lines it's of, the sentence)], those with one first, each at most MOST characters: of names and lines too long for that, less
