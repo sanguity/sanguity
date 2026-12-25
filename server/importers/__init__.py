@@ -382,14 +382,14 @@ def _hit(alone, mods, pdf):
     return None, None
 
 
-def unread(files, mod, zips=None, done=(), offered=(), refused=()):
+def unread(files, mod, zips=None, done=(), offered=(), refused=(), nobodys=None):
     """([(name, its paths, how, told)] not read, by name, paths not checked): what was chosen that `mod` read nothing of
     and that some importer would take by itself. how: ALONE, COLUMNS, UNFIT or ZIP; told: `mod` is the importer that would
     take it, and says itself what the file lacks. A thing is read when mod.reads(files) names a file of it, or, for an
     importer without reads(), when mod.detect finds it to be its kind; an upload of one thing is never said to be another
     kind of file. done: files read some other way (a spreadsheet's matched columns); offered: those offered as documents
     already (jobs.aside_candidates); refused: those parse() left out with a note of why (common.NotRead), though reads()
-    or done named them. A zip left inside a zip, which nothing opens, is told apart, but not one in an export
+    or done named them. nobodys: a list, given what no importer would take. A zip left inside a zip, which nothing opens, is told apart, but not one in an export
     that was read."""
     if getattr(mod, "READS_SCAN", False):
         return [], []
@@ -437,6 +437,8 @@ def unread(files, mod, zips=None, done=(), offered=(), refused=()):
             unchecked += its
         else:
             zips_in(its)
+            if nobodys is not None:
+                nobodys += [r for r in its if not r.lower().endswith(".zip")]
     return sorted(out), sorted(unchecked)
 
 
@@ -615,11 +617,13 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     refused = [w.file for w in out.get("warnings") or [] if getattr(w, "why", False)]
-    missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
+    from .. import config
+    nobodys = [] if config.PHONE else None
+    missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused, nobodys)
     missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "withdrawn": out.get("withdrawn") or [],
-            "unread": [list(x) for x in missed], "unchecked": unchecked,
+            "unread": [list(x) for x in missed], "unchecked": unchecked, **({"nobodys": sorted(nobodys)} if nobodys else {}),
             "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
             "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,

@@ -559,9 +559,13 @@ def zip_names(db, pid, upload_id):
     return {e["p"]: e["z"] for e in ready_entries(db, pid, upload_id) if "z" in e}
 
 
-def picked(db, pid, upload_id):
-    """The names of a ready upload's files as the person picked them, in that order: a zip's own, not what was in it."""
-    return list(dict.fromkeys(e.get("z") or e["p"] for e in ready_entries(db, pid, upload_id)))
+def picked_files(db, pid, upload_id):
+    """{the name of each file of a ready upload as the person picked it, in that order: the names of what's of it}: a zip's own, with
+    what was in it."""
+    out = {}
+    for e in ready_entries(db, pid, upload_id):
+        out.setdefault(e.get("z") or e["p"], set()).add(e["p"])
+    return out
 
 
 @contextlib.contextmanager

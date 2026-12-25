@@ -38,7 +38,7 @@ What an export changes is told by the rows export.restore writes, in a transacti
 second reading of its rules, which could say something else than what's then saved. The file's records are stored in it as
 well, and all the app's pages built of them once: a file they can't be built of is refused there (phone_try.py).
 
-Whose records the files say they hold, where they do, is the first of the notes, open unless it's the profile's own person (_whose)
+That a file wasn't read is the first of the notes (_unread), also once the others are saved, and "title" never names it. Then whose records the files say they hold, where they do, open unless it's the profile's own person (_whose)
 or the question of two birth dates was answered with the same person.
 
 What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
@@ -1302,7 +1302,7 @@ def _worded(db, pid, r, summary, job):
         left, stays = phone_undo.left(db, pid, r["import_id"])
         out["headline"] = _n(n, "record", "records") + " added" if n else "This import changed your records" if stays == phone_undo.CANT_SAID else "Your records are updated"
         return {**out, "import": r["import_id"], "stays": stays, **({"stays_notes": left} if left else {}), "later": _later(counts, job.get("restored") or {}),
-                "notes": _capped(_said_after(job, summary.get("about") or []), _said_by_import(job, names))}, [], False
+                "notes": _capped(_said_after(job, summary.get("about") or []), _said_by_import(job, names, summary), _unread(job, summary, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))
     if asks and asks[0]["kind"] == "born" and asks[0]["ask"]["picked"] in (None, "other"):   # whose it is comes before all else of it
@@ -1319,11 +1319,11 @@ def _worded(db, pid, r, summary, job):
                    else "One question first" if n == 1 else f"{n:,} questions first",
                    can_add=not (todo or twice or none), said=TWICE if twice else NONE_TO_CHOOSE[1] if none else None,
                    button=None if none else "Read the spreadsheet" if kind == "columns" else "Read the payments",
-                   notes=_capped(whose + unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(summary), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen + ([] if summary.get("match_again") else _columns_taken(summary)), _said_by_import(job, names, summary), _unread(job, summary, names)))
         return out, asks, True
     if again:   # (what's to be read by other answers isn't known yet)
         out.update(headline="Read again with your changes", button="Pick the columns" if _changed(asks, "columns") else "Read the payments", can_add=not todo,
-                   notes=_capped(whose + unseen + _set_aside(summary), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen, _said_by_import(job, names, summary), _unread(job, summary, names)))
         return out, asks, True
     fix, adds, meds = back.get("fix") or {}, back.get("adds") or {}, phone_.get("meds") or []
     changes, about = bool(fix.get("said") or meds), phone_.get("about") or {}
@@ -1347,7 +1347,7 @@ def _worded(db, pid, r, summary, job):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
     of_move = phone_move.notes(about) if about else []
-    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + of_move + _said_of_today(phone_, about, settings_today(db, pid)) + _set_aside(summary), _said_by_import(job, names))
+    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + of_move + _said_of_today(phone_, about, settings_today(db, pid)), _said_by_import(job, names, summary), _unread(job, summary, names))
     read = [_said_of(w, names) for w in job.get("warnings") or [] if isinstance(w, str) and w]
     out["left"] = _left(read, summary.get("keepable") or [], back, phone_move.lost(about) if about else 0) if state == "review" else None
     whole = not (out["left"] or of_move) and all(kind == "repeat" for kind, *_ in read)   # (nothing at all is said that may be of something not added)
@@ -1611,14 +1611,19 @@ def _whose(phone_, asked=False):
     return [(not whose.get("sure"), x) for x in out]
 
 
-def _said_by_import(job, names=()):
+def _said_by_import(job, names=(), summary=None):
     """[(open, words)]: the notes of who read the files, open those to look at before adding and those that say something was
-    left out (_said_of). names: plain's."""
-    check = set(job.get("check") or [])
-    out = [(w in check or _said_of(w, names)[2], w) for w in job.get("warnings") or [] if isinstance(w, str) and w]
+    left out (_said_of), but for _unread's. names: plain's."""
+    check, first = set(job.get("check") or []), (summary or {}).get("unread_notes") or []
+    out = [(w in check or _said_of(w, names)[2], w) for w in job.get("warnings") or [] if isinstance(w, str) and w and w not in first]
     out.sort(key=lambda x: not x[0])
     out[:NOTES] = [(o, plain(line(w, 2000), names)) for o, w in out[:NOTES]]   # (the rest are only counted: _capped)
     return out
+
+
+def _unread(job, summary, names=()):
+    """What says that a file wasn't read, before all else and always open: _capped's first."""
+    return [(True, w, False) for _, w in _set_aside(summary)] + [(True, plain(line(w, 2000), names), True) for w in summary.get("unread_notes") or [] if w in (job.get("warnings") or [])]
 
 
 def _set_aside(summary):
@@ -1640,10 +1645,12 @@ def _columns_taken(summary):
     return out
 
 
-def _capped(notes, read=()):
-    """The app's own notes, each as it is, and of read (_said_by_import's) the first there's room for, told apart ("read")."""
-    room = max(NOTES - len(notes), NOTES // 4)
-    out = [{"open": o, "said": line(w, NOTE), "read": False} for o, w in notes]
+def _capped(notes, read=(), first=()):
+    """The app's own notes, each as it is, and of read (_said_by_import's) the first there's room for, told apart ("read"); before
+    them all first, [(open, words, "read")]."""
+    room = max(NOTES - len(notes) - len(first), NOTES // 4)
+    out = [{"open": o, "said": line(w, NOTE), "read": r} for o, w, r in first]
+    out += [{"open": o, "said": line(w, NOTE), "read": False} for o, w in notes]
     out += [{"open": o, "said": line(w, NOTE), "read": True} for o, w in read[:room]]
     if len(read) > room:
         out.append({"open": read[room][0], "said": f"And {_n(len(read) - room, 'more note', 'more notes')}", "read": True})

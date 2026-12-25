@@ -1915,7 +1915,7 @@ class LeftOut(unittest.TestCase):
 
     def of(self, warnings, back=None, told=0, aside=(), names=()):
         notes = [phone_review._said_of(w, names) for w in warnings]
-        return phone_review._left(notes, {"aside": {"files": list(aside)}}, back or {}, told)
+        return phone_review._left(notes, list(aside), back or {}, told)
 
     def test_counted_where_each_note_has_a_number(self):
         self.assertEqual(self.of(["1 letter has no date, so it can't be added."]), "1 thing" + self.LEFT)

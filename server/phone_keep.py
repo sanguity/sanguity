@@ -53,8 +53,8 @@ def offer(files):
 
 
 def beside(files, picked):
-    """Those of files that can be kept, of the ones picked as they are (no zip's): {name: ...}'s names, in their order."""
-    return [name for name in files if name in picked and _kind(files[name])]
+    """The names of those of files that can be kept, in their order, of the ones picked by themselves (picked): none of a zip or a folder."""
+    return [name for name in files if name in picked and "/" not in name and _kind(files[name])]
 
 
 # ---------------------------------------------------------------- in the phone app's reader

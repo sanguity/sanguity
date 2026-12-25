@@ -279,6 +279,34 @@ class Named(Keeping):
             self.assertEqual((e["name"], e["file"], e["title"]), (None, None, None) if scanned else ("Kept from a file", "IMG_2041.jpg", None))
 
 
+class NotRead(Keeping):
+    """That a file wasn't read is said before all else, before it's added and after; what was added isn't called by it."""
+
+    def test_two_kinds_and_a_note(self):
+        with open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "ccda", "maple-grove-ccd", "maple-grove-ccd.xml"), "rb") as f:
+            summary_ = f.read()
+        pid = new_profile()
+        jid = sent(pid, [("My labs.csv", CSV), ("A summary.xml", summary_), ("notes.txt", b"a note"), ("letter.jpg", JPEG)])
+        r = review(pid, jid)
+        self.assertEqual((r["state"], r["title"]), ("review", "Health summary"))
+        want = [("Not read in this import: “letter.jpg”. Add it again by itself to keep it as a document.", True),
+                ("Not read in this import: My labs.csv. Sanguity reads one kind of file at a time: add it again by itself.", True),
+                ("Not read in this import: “notes.txt”. Sanguity couldn't tell what it is.", True)]
+        self.assertEqual([(n["said"], n["open"]) for n in r["notes"]][:3], want)
+        self.assertEqual([sum(name in n["said"] for n in r["notes"]) for name in ("letter.jpg", "My labs", "notes.txt")], [1, 1, 1], r["notes"])
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], "A summary.xml")
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": r["mark"]}).status_code, 200)
+        until(lambda: review(pid, jid)["state"] == "saved")
+        self.assertEqual([(n["said"], n["open"]) for n in review(pid, jid)["notes"]][:3], want)
+        e, = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]
+        self.assertEqual(e["file"], "A summary.xml")
+
+    def test_all_of_it_read(self):
+        pid = new_profile()
+        jid = sent(pid, [("b.csv", CSV), ("a.csv", CSV.replace(b"41", b"42").replace(b"04-01", b"04-02"))])
+        self.assertEqual((inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], [n for n in review(pid, jid)["notes"] if "Not read" in n["said"]]), ("b.csv and 1 more", []))
+
+
 class Refused(Keeping):
     def test_what_cant_be_kept(self):
         for name, raw, said in (("locked.pdf", locked(LETTER), "password"), ("cut.pdf", b"%PDF-1.4\nnothing", "Nothing was saved"), ("cut.png", PNG[:40], "Nothing was saved"),
