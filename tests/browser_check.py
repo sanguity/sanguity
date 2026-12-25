@@ -48955,6 +48955,7 @@ def main():
             bar = js("[document.getElementById('setBar').hidden, document.querySelector('#setBar .sg-bar-n').textContent, document.getElementById('sec-trends').dataset.dirty]")
             page.click("#setBar button:text-is('Save')")
             page.wait_for_function(f"{tr_msg}.startsWith('Saved')", timeout=10000)
+            page.wait_for_function(f"{toasts_said}.at(-1)?.startsWith('Saved')", timeout=10000)   # (the toast comes one request after the message)
             saved_dl, bar_after = dl_of(), js("document.getElementById('setBar').hidden")
             check("Settings' group bar (#272): a lab taken out is one change, said in the bar; its Save keeps it, a toast with an Undo saying so, the bar gone",
                   bar == [False, "1 change", "1"] and saved_dl == labs0[1:] and bar_after and js(toasts_said)[-1] == "Saved “Labs selected at first”.", [bar, saved_dl])
