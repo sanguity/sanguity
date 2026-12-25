@@ -31,7 +31,7 @@ import test_phone_review as rev   # noqa: E402
 from test_phone_review import add, added, answer, new_profile, pressed, review, said, visit   # noqa: E402
 from test_phone_undo import SCRAP, everything   # noqa: E402
 
-from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, medications, phone, phone_move,   # noqa: E402
+from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, med_supply, medications, phone, phone_move,   # noqa: E402
                     profiles as prof, records, settings, watch_store)
 
 inside = mode.inside
@@ -899,6 +899,35 @@ class Hostile(unittest.TestCase):
                 r, _ = brought(pid, files_of(watch={**WATCH, "med_doses": doses}))
                 self.assertEqual([x for x in said(r) if "as Sanguity has" in x], [words] if words else [])
                 self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], kept)
+
+    def test_a_small_amount_there_and_back(self):
+        """An amount of 6 decimals is the same on another phone; one with more is never rounded: it alone is left out, and that's said."""
+        kept, over = {"amount": 0.000025, "unit": "mg"}, {"amount": 0.0000255, "unit": "mg"}
+        key = medications.med_key("Fictipril 10 mg")
+        about = {"med": key, "name": "Fictipril 10 mg", "days": list(med_reminders.DAYS), "from": "2026-12-01", "until": None, "tz": "", "on": False}
+
+        def files(a, b):
+            return {**(have := self.typed({"t": "2026-12-20T08:00", "slot": None, "status": "taken", **a}, {"t": "2026-12-20T09:00", "slot": None, "status": "taken", **b})), "data.json": json.dumps(
+                {**json.loads(have["data.json"]), "reminders": [{**about, "times": ["08:00", "20:00"], "amounts": [a, b]}, {**about, "times": [], "asneeded": True, "dose": b}],
+                 "supply": [{"med": key, "name": "Fictipril 10 mg", "usual_qty": b, "counts": [{"day": "2026-12-01", **a}, {"day": "2026-12-02", **b}]}]})}
+
+        def have(pid):
+            return ([(d["amount"], d["unit"]) for d in sorted(med_log.listing(made.DB, pid), key=lambda d: d["t"])], [r["amounts"] + [r["dose"]] for r in med_reminders.listing(made.DB, pid)],
+                    [(s["usual_qty"], [c["amount"] for c in s["counts"]]) for s in med_supply.listing(made.DB, pid)])
+        pid = new_profile()
+        r, _ = brought(pid, files(kept, kept))
+        want = ([(0.000025, "mg")] * 2, [[kept, kept, None], [kept]], [(kept, [0.000025] * 2)])
+        self.assertEqual((have(pid), [x for x in said(r) if "decimals" in x]), (want, []))
+        self.assertTrue([x for x in said(r) if "0.000025 “mg”" in x], said(r))
+        to = new_profile()
+        brought(to, parts(exported(pid)))
+        self.assertEqual(have(to), want)
+        pid, none = new_profile(), {"amount": None, "unit": ""}
+        r, _ = brought(pid, files(kept, over))
+        self.assertEqual(have(pid), ([(0.000025, "mg"), (None, "")], [[kept, none, None], [None]], [(None, [0.000025])]))
+        self.assertEqual([x for x in said(r) if "decimals" in x],
+                         ["5 amounts in this file (of 1 logged dose, 1 schedule time, 1 as-needed dose, 1 usual quantity and 1 supply count) have more decimals than are kept (6), so they're left out."])
+        self.assertEqual([x["open"] for x in r["notes"] if "decimals" in x["said"]], [True])
 
     def test_more_doses_than_are_kept(self):
         """The pages and the reminders go through them each time: at most 100 a day and 50,000 in all, the newest, whoever says how many."""

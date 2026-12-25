@@ -21,7 +21,7 @@ units its person looks at ("_display" in settings.json).
 import collections, functools, hashlib, itertools, json, posixpath, re
 from datetime import datetime, timedelta, timezone
 
-from . import clock, ecg, glucose, kinds, med_log, milestones, person, phone, phone_undo, plainwords, settings, watch_store
+from . import clock, ecg, glucose, kinds, med_log, med_reminders, milestones, person, phone, phone_undo, plainwords, settings, watch_store
 from .importers import _payments, common
 
 SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a settings.json at most
@@ -40,6 +40,8 @@ RANGES = "The export's own ranges don't come, as you have your own here."
 EVERYONE = "The units are for every profile on this phone."
 NOTHING = "With this answer there's nothing to add."
 NOT_THEIRS = "Then this isn't added here. Open the profile it's for, or make one, and add it there."
+FINE = (("dose", "logged dose", "logged doses"), ("time", "schedule time", "schedule times"), ("usual", "as-needed dose", "as-needed doses"),
+        ("quantity", "usual quantity", "usual quantities"), ("count", "supply count", "supply counts"))   # what too_fine's are of
 # what reading a value nobody checked can raise, besides the check's own refusal (a ValueError)
 BROKEN = (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError)
 
@@ -85,6 +87,41 @@ def read(files, base, data, spent, exported=True):
                 notes.append(f"The recording{'' if lost == 1 else 's'} of {lost:,} ECG{'' if lost == 1 else 's'} in this export couldn't be read, so "
                              + ("it's" if lost == 1 else "they're") + " left out.")
     return [common.Check(n) for n in notes]
+
+
+def too_fine(data):
+    """Out of what data.json has of the medications, each amount with more decimals than are kept (med_reminders.over): never
+    rounded, as that would be another dose, and none alone costs the rest of the file. What it was of stays, without one; a
+    count of what was left goes. -> the note that says so, in a list, or none."""
+    of, amounts = collections.Counter(), lambda what, x: _fine(of, what, x)
+    rows = lambda k: [x for x in data.get(k) or () if isinstance(x, dict)] if isinstance(data.get(k), list) else []   # noqa: E731
+    for d in rows("doses"):
+        if amounts("dose", d):
+            d.update(amount=None, unit="")
+    for r in rows("reminders"):
+        if isinstance(r.get("amounts"), list):
+            r["amounts"] = [None if amounts("time", x) else x for x in r["amounts"]]
+        if amounts("usual", r.get("dose")):
+            r["dose"] = None
+    for s in rows("supply"):
+        if amounts("quantity", s.get("usual_qty")):
+            s["usual_qty"] = None
+        if isinstance(s.get("counts"), list):
+            s["counts"] = [c for c in s["counts"] if not amounts("count", c)]
+    if not (n := of.total()):
+        return []
+    kinds_ = [f"{of[k]:,} {one if of[k] == 1 else many}" for k, one, many in FINE if of[k]]
+    whose = " and ".join(filter(None, (", ".join(kinds_[:-1]), kinds_[-1])))
+    return [common.Check(f"{n:,} amounts in this file (of {whose}) have more decimals than are kept ({med_reminders.KEPT}), so they're left out." if n > 1
+                         else f"1 amount in this file (of {whose}) has more decimals than are kept ({med_reminders.KEPT}), so it's left out.")]
+
+
+def _fine(of, what, x):
+    """Whether x ({amount, unit}) has such an amount, counted in of under what. One that's no amount at all is the export's own check's to refuse."""
+    v = x.get("amount") if isinstance(x, dict) else None
+    found = _number(v) and 0 < v <= med_reminders.AMOUNT_MAX and med_reminders.over(v)
+    of[what] += found
+    return found
 
 
 def _beside(files, at):
