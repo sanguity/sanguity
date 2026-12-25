@@ -2743,13 +2743,18 @@ plain on purpose (`AtRest`).
   (`phone_undo._set_on`): where one is made of two, or two of one, each goes with its own (`phone_undo.parted`). What hangs on a
   hidden medication stays with it, and goes along as it's shown again (`phone_undo.shown`). A note from before the notes said it
   is completed from where that import moved things from (`phone_undo._known`). Beside a record or a correction that can't be read
-  (`phone_undo.unsure`), what was set on it stays by the name it was set on.
+  (`phone_undo.unsure`), what was set on it stays by the name it was set on. Where a file gives only a newer record another name
+  and one it was set on is still listed under the old, it stays there and goes on (the person's own rename takes it along). What
+  a file says a correction took along is kept of none, and one that's here reads only as far as it has its form (`medications.sound`).
 - **Whether a schedule line may remind there** is decided in one place (`phone_lines.told`), after a file's import, its undo, a
-  correction of the person's and its taking back, and a stop of their own medication: how things are is compared with how they
+  correction of the person's, the taking back of any that can change what medications there are (a file's that joined two records
+  too, whatever kind it says they are: `routes_edits.MED_EDITS`), and a stop of their own medication: how things are is compared with how they
   were, whatever moved the line. Whether it reminds is asked as the phone's reminders ask it: by the listings shown, a strength that has
   stopped among them, a medication on hold, and the person's own day. It's paused until the person resumes it where it reminds and didn't before, where none of the
   medication's records is one it was set on, where those are two medications by now, and where that can't be read; so a rename of
-  the person's own beside a damaged record pauses it too. Records that came in under one name are one medication. Only what
+  the person's own beside a damaged record pauses it too. Records that came in under one name are one medication, and one that's joined
+  into another is still of what was set on it. What's said of an undo beforehand counts the records the import changed in place as they'll be put back
+  (`phone_undo._then`). Only what
   a change had itself stopped or paused runs again as that change is taken back, with the medication made of the same records as
   before. Each line that's paused, stops or runs again is said, and so is what's under another name than it was, before (in the review and the
   history) and after; not where the person renamed all of a medication, or an undo gives it its name back. The answers have it as a list

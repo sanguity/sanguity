@@ -17,6 +17,8 @@ from .route_policy import NOT_FOUND_SAID
 
 router = APIRouter()
 PHONE_EDITS = ("rename", "date", "hide")   # the corrections the phone app's screens make; any other is no route there
+MED_EDITS = {*PHONE_EDITS, "merge"}   # those that can change what medications there are. No other can: "kind" and its rule go from one of edits.MOVABLE to
+# another, "not_stay" is of a hospital stay, and "result_day" of a lab result. Whatever kind one says its record is of (its "was", a file's own word)
 
 
 def with_records(db, pid, reply, status=200):
@@ -83,7 +85,8 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
     try:
         with dbm.transaction(db):
             was, meds, notes = None, None, []
-            if config.PHONE and _is_med(db, pid, [body.event]):
+            if config.PHONE and (_is_med(db, pid, [body.event])   # (or it can be joined with one's)
+                                 or db.execute("SELECT 1 FROM edits WHERE profile_id=? AND action='merge'", (pid,)).fetchone()):
                 was = phone_undo.hanging(db, pid)
             # (#954) a medication renamed: what hangs on it by its key follows it (medications.follow)
             elif body.action == "rename" and not config.PHONE and _is_med(db, pid, [body.event, *(body.also or ())]):
@@ -100,7 +103,7 @@ def add_edit(pid: int, body: NewEdit, request: Request, s=Depends(user), db=Depe
             if meds is not None:
                 edits.moved(db, pid, ids[0] if ids else eid, medications.follow(db, pid, meds))
             if was is not None:
-                notes = phone_undo.corrected(db, pid, was, body.action, eid)
+                notes = phone_undo.corrected(db, pid, was, {body.action}, eid)
             activity.log(db, "edit", s, pid, {"action": body.action, "title": e.get("title"),
                                               **({"to": body.title.strip()} if body.action == "rename" else {}),
                                               **({"to": body.k} if body.action == "kind" else {}),
@@ -196,15 +199,15 @@ def remove_edit(pid: int, edit_id: int, request: Request, s=Depends(user), db=De
     with dbm.transaction(db):
         r = db.execute("SELECT action FROM edits WHERE id=? AND profile_id=?", (edit_id, pid)).fetchone()
         meds = medications.of_records(db, pid) if r and r["action"] == "rename" and not config.PHONE else None
-        was, notes = phone_undo.hanging(db, pid) if config.PHONE and r and r["action"] in PHONE_EDITS else None, []
+        was, notes = phone_undo.hanging(db, pid) if config.PHONE and r else None, []
         gone = edits.remove(db, pid, edit_id)
         if gone is None:
             raise HTTPException(404, "No such edit.")
         if meds is not None:   # (#954) what the rename moved goes back; what hangs on a medication gone with it follows
             medications.back(db, pid, gone["moved"])
             medications.follow(db, pid, meds, gone_only=True)
-        if was is not None and ((gone["was"] or {}).get("k") or "med") in medications.MED_KINDS:
-            notes = phone_undo.corrected(db, pid, was, r["action"], gone=gone["moved"])
+        if was is not None and MED_EDITS & gone["actions"]:   # (of all that go with it)
+            notes = phone_undo.corrected(db, pid, was, gone["actions"], gone=gone["moved"])
         if gone["action"] == "result_day":
             activity.log(db, "edit", s, pid, {"action": "result_day", "undone": True, "n": gone["n"]}, _client_ip(request))
         else:

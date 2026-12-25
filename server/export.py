@@ -917,7 +917,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
         newest.append(db.execute("SELECT MAX(id) FROM edits").fetchone()[0] or -1)
         if "first" in value:   # (corrections())
             value = {**value, "first": newest[min(_stamp(value["first"]) or 0, len(newest) - 1)]}
-        if action in ("rename", "hide", "date") and config.PHONE:   # (what it took along, or stopped, there: rows of the other install)
+        if config.PHONE:   # (what it took along, or stopped, there: rows of the other install; no other kind has any)
             value = {k: v for k, v in value.items() if k != "moved"}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
