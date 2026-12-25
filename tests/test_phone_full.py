@@ -25,6 +25,8 @@ import test_phone_meds as meds
 
 from server import config, crypto, db as dbm, history, jobs, latest_seen, once, phone, phone_add, phone_backup, phone_damage, phone_meds, phone_timeline, profiles, settings   # noqa: E402
 
+from fastapi import HTTPException   # noqa: E402
+
 inside, database = mode.inside, mode.database
 # what a phone with no room gave: a database to open and one whose log is there, a log to empty, to flush and to write
 SEEN = ("SQLITE_CANTOPEN", "SQLITE_IOERR_SHMOPEN", "SQLITE_IOERR_TRUNCATE", "SQLITE_IOERR_FSYNC", "SQLITE_IOERR_WRITE")
@@ -382,14 +384,16 @@ class Saved(unittest.TestCase):
             return [tuple(r) for r in db.execute(f"SELECT * FROM {table} WHERE profile_id=? ORDER BY id", (pid,))]
 
     def test_once_it_is_saved(self):
-        for name in ("SQLITE_FULL", "SQLITE_IOERR_SHMOPEN"):
+        self.addCleanup(phone_damage.begins)
+        for name, room, said in (("SQLITE_FULL", no_room, phone_backup.LOOK_SAID), ("SQLITE_IOERR_SHMOPEN", no_room, phone_backup.LOOK_SAID),
+                                 ("SQLITE_CORRUPT", contextlib.nullcontext, once.MAYBE_SAID), ("SQLITE_BUSY", contextlib.nullcontext, once.MAYBE_SAID)):
             for what in self.WHAT:
                 with self.subTest(what, code=name):
                     ask, kept, more = self.asked(what)
                     was = kept()
-                    with self.full(True, name), no_room():
+                    with self.full(True, name), room():
                         r = ask()
-                    self.assertEqual((r.status_code, r.json()), (500, {"detail": phone_backup.LOOK_SAID}))
+                    self.assertEqual((r.status_code, r.json()), (500, {"detail": said}))
                     self.assertEqual(len(kept()), len(was) + more)
                     self.assertNotEqual(kept(), was)
 
@@ -421,28 +425,59 @@ class Saved(unittest.TestCase):
                 raise e()
             return mock.patch.object(dbm, "transaction", then)   # weakened: the real one, then an error as an answer is made
         for what in ("a new medication", "a new schedule", "a new person"):
-            for n, (fails, status) in enumerate(((lambda: error("SQLITE_FULL"), 500), (lambda: error("SQLITE_BUSY"), 503), (lambda: ValueError("no"), 500))):
+            for n, (fails, said) in enumerate(((lambda: error("SQLITE_FULL"), phone_backup.LOOK_SAID), (lambda: error("SQLITE_BUSY"), once.MAYBE_SAID),
+                                               (lambda: error("SQLITE_CORRUPT"), once.MAYBE_SAID), (lambda: ValueError("no"), once.MAYBE_SAID))):
                 with self.subTest(what, fails=n):
                     send, many = self.again(what)
                     was, key = many(), f"{what} {n}"
                     with self.full(False):
                         self.assertEqual((send(key).status_code, many()), (507, was))
                     with after(fails):
-                        self.assertEqual((send(key).status_code, many()), (status, was + 1))
-                    for _ in range(2):
                         r = send(key)
-                        self.assertEqual((r.status_code, r.json(), many()), (500, {"detail": phone_backup.LOOK_SAID}, was + 1))
+                    for r in (r, send(key), send(key)):
+                        self.assertEqual((r.status_code, r.json(), many()), (500, {"detail": said}, was + 1))
                     self.assertIn(send(key + " another").status_code, (200, 201))
                     self.assertEqual(many(), was + 2)
 
     def test_as_it_is_saved(self):
-        for what in self.WHAT:
-            with self.subTest(what):
-                ask, kept, _ = self.asked(what)
-                was = kept()
-                with self.full(False):
-                    r = ask()
-                self.assertEqual((r.status_code, r.json(), kept()), (507, {"detail": phone_backup.FULL_SAID}, was))
+        self.addCleanup(phone_damage.begins)
+        for name, status, flag in (("SQLITE_FULL", 507, None), ("SQLITE_CORRUPT", 409, "damaged"), ("SQLITE_BUSY", 503, "busy")):
+            for what in self.WHAT:
+                with self.subTest(what, code=name):
+                    ask, kept, _ = self.asked(what)
+                    was = kept()
+                    with self.full(False, name):
+                        r = ask()
+                    self.assertEqual((r.status_code, {k for k in r.json() if k != "detail"}, kept()), (status, {flag} - {None}, was))
+                    if not flag:
+                        self.assertEqual(r.json()["detail"], phone_backup.FULL_SAID)
+
+    def test_a_no_of_a_routes_own(self):
+        """It stays, whatever was saved before it; and a bug is raised to the caller once it's answered, as any."""
+        pid = adding.new_profile()
+
+        def then(e):
+            def fails(db, *a, **k):
+                with dbm.transaction(db):
+                    dbm.meta_set(db, "a.note", str(e))
+                raise e
+            return mock.patch.object(latest_seen, "leave", fails)   # weakened: something saved, then what's raised
+        path = f"/api/profiles/{pid}/latest/seen"
+        with then(HTTPException(409, "No.")):
+            r = inside("PUT", path, {"import": 0})
+        self.assertEqual((r.status_code, r.json()), (409, {"detail": "No."}))
+        raised, app = [], mode.main.app
+
+        async def heard(*a):
+            try:
+                await app(*a)
+            except ValueError as e:
+                raised.append(e)
+                raise
+        with then(ValueError("a bug")):
+            r = mode.Inside(heard)("PUT", path, {"import": 0})
+        self.assertEqual((r.status_code, r.json(), [(str(e), e.sanguity_route) for e in raised]),
+                         (500, {"detail": once.MAYBE_SAID}, [("a bug", "PUT /api/profiles/{pid}/latest/seen")]))
 
     def test_what_a_route_says_itself(self):
         """A scan is saved in steps. Its pages stay until it's a document, so before that nothing was; the last one saves it."""
