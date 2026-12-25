@@ -177,7 +177,7 @@ def earlier(pid):
             db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({k: v for k, v in records._dec(note).items() if k != "of"}), i))
 
 
-TENSES = {"will then be": "is now", "will be paused": "is paused", "you already have:": "you already had:", "won't start again by itself": "isn't started again by itself", "will run again": "runs again",
+TENSES = {"will then be": "is now", "will be paused": "is paused", "Check then that": "Check that", "you already have:": "you already had:", "won't start again by itself": "isn't started again by itself", "will run again": "runs again",
         "will stay paused": "stays paused", "” goes too. ": "” isn't among your medications any more. ", "and its reminders stop": "and its reminders have stopped", "” stops": "” has stopped"}
 
 
@@ -889,7 +889,7 @@ class Medications(Undo):
                     then, note = self.told(pid, iid)
                     said.append(self.undo(pid, iid))
                     self.assertEqual((then, done(then)), (note, said[-1]))
-                self.assertIn(" in one is now under “Thirdol 5 mg”: ", said[0], "set on both: the name is still there, and it's paused")
+                self.assertIn(" were one medication is now under “Thirdol 5 mg”: ", said[0], "set on both: the name is still there, and it's paused")
                 for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg”" if older_first else "“Fictinol 5 mg”", "1 logged dose", "is paused until you resume it"):
                     self.assertIn(x, " ".join(filter(None, said)))
                 got = self.lines(pid)
@@ -991,7 +991,7 @@ class Medications(Undo):
                 notes, iid = self.reviewed_notes(pid, self.named((two, "Thirdol 5 mg")))
                 self.assertEqual(self.lines(pid), {a: ("fictinol", 0), b: ("thirdol", 0), c: ("fictinol", 1)})
                 self.assertTrue([x for x in notes if x.startswith("What was set for “Fictinol 5 mg” will then be under “Thirdol 5 mg”: 1 tablet")], notes)
-                self.assertTrue([x for x in notes if x.startswith("What was set while “Fictinol 5 mg” was “") and x.endswith("The schedule will be paused until you resume it.")], notes)
+                self.assertTrue([x for x in notes if x.startswith("What was set when “") and " were one medication will then be under “Fictinol 5 mg”: 1 tablet" in x and x.endswith("Check then that it belongs there. The schedule will be paused until you resume it.")], notes)
                 self.undo(pid, iid)
                 self.assertEqual(self.lines(pid), before)
 
@@ -1044,8 +1044,8 @@ class Medications(Undo):
                         mine, stays = (["mine"], 0), (["fictinol"], 0)
                         self.assertEqual((self.under(pid, a), self.under(pid, b)), (mine, stays) if first else (stays, mine))
                         self.assertEqual(self.under(pid, both), (["fictinol"], 1))
-                        self.assertIn("What was set while “Fictinol 5 mg” was “", note)
-                        self.assertIn(" in one is now under “Fictinol 5 mg”: ", note)
+                        self.assertIn("What was set when “", note)
+                        self.assertIn(" were one medication is now under “Fictinol 5 mg”: ", note)
                         self.assertIn(f"What was set for “{(one if first else two)['title']}” is now under “Mine 7 mg”: ", note)
                         self.assertIn("1 logged dose; 1 journal entry. Check that it belongs there. The schedule is paused until you resume it.", note)
                         if order == "import":
@@ -1055,7 +1055,7 @@ class Medications(Undo):
                         else:
                             since = self.hung(pid, "Mine 7 mg") if "since" in order else None
                             said = self.back(pid, eid)   # (the record that the import had renamed is by itself then: what was set on both is paused as it was)
-                            self.assertEqual((" in one is now under “Fictinol 5 mg”: " in said, "The schedule of “Fictinol 5 mg” runs again: " in said), (first, not first))
+                            self.assertEqual((" were one medication is now under “Fictinol 5 mg”: " in said, "The schedule of “Fictinol 5 mg” runs again: " in said), (first, not first))
                             alone = (["fictionamide"], 0)
                             self.assertEqual([self.under(pid, x) for x in (a, b, both)], [alone, stays, (["fictinol"], 1)] if first else [stays] * 3)
                             if since:
@@ -1106,7 +1106,7 @@ class Medications(Undo):
         eid, note = self.called(pid, self.ONE, "Fictinol 5 mg")
         self.assertEqual(note, "What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had: 1 tablet at 11:58 PM every day; 1 logged dose; 1 journal entry.")
         both = self.hung(pid, "Fictinol 5 mg")
-        self.assertIn(" in one is now under “Fictinol 5 mg”: ", self.back(pid, eid))
+        self.assertIn(" were one medication is now under “Fictinol 5 mg”: ", self.back(pid, eid))
         self.assertEqual([self.under(pid, x) for x in (a, b, both)], [(["fictionamide"], 0), (["fictinol"], 0), (["fictinol"], 1)])
         eid, note = self.called(pid, self.TWO, "Mine 7 mg")
         self.assertIsNone(note)
@@ -2234,15 +2234,30 @@ class Rings(Undo):
                 self.assertEqual("another medication of that name" in str(notes), not same)
 
     def test_set_on_two_of_one_name_and_one_is_joined_elsewhere(self):
-        """The one that's joined into another medication's is said by that one's name, not both by the name they had."""
+        """The one that's joined into another medication's is said by that one's name."""
         pid, its = new_profile(), record(7, "Fictinol 5 mg", NEW, "med")
         self.added(pid, an_export([self.F, self.O, its]))
         self.added(pid, self.named((self.O, "Fictinol 5 mg")))
         i = self.line(pid, "Fictinol 5 mg")
         notes, _ = self.reviewed_notes(pid, self.joined((self.F, its)))
         self.assertEqual(self.lines(pid)[i], ("fictinol", 1))
-        (said,) = (x for x in notes if "What was set while" in x)
-        self.assertIn("What was set while “Fictinol 5 mg” was “Fictinol 5 mg” and “Fictionamide 5 mg” in one ", said)
+        (said,) = (x for x in notes if "What was set when" in x)
+        self.assertIn("What was set when “Fictinol 5 mg” and “Fictionamide 5 mg” were one medication will then be under “Fictinol 5 mg”: 1 tablet", said)
+
+    def test_the_words_for_what_was_set_on_two(self):
+        """As one name, it's said as of that one; where that's the medication it's under, only of a line that's paused."""
+        dose, line = (("med_doses", 1), {}), (("med_reminders", 1), {"body": {"times": ["08:00"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [{"amount": 1, "unit": "tablet"}], "asneeded": False}})
+        many = [f"{x}ol" for x in ("Fictin", "Second", "Third", "Fourth", "Fifth")]
+        for will, x, parts, off, want in (
+                (True, dose, many[:2], False, "What was set when “Fictinol” and “Secondol” were one medication will then be under “Fictinol”: 1 logged dose. Check then that it belongs there."),
+                (False, dose, many, False, "What was set when “Fictinol”, “Secondol”, “Thirdol” and 2 more were one medication is now under “Fictinol”: 1 logged dose. Check that it belongs there."),
+                (False, dose, ["Secondol"] * 2, False, "What was set for “Secondol” is now under “Fictinol”: 1 logged dose. Check that it belongs there."),
+                (False, dose, ["Fictinol"] * 2, False, None),
+                (False, line, ["Fictinol"], True, "The schedule of “Fictinol”: 1 tablet at 8:00 AM every day. The schedule is paused until you resume it.")):
+            with self.subTest(want):
+                says = phone_lines._Says(will)
+                says.two(*x, parts, "Fictinol", off)
+                self.assertEqual([said for _, said in says.notes()], [want] if want else [])
 
     def test_two_imports_undone_while_a_medication_cant_be_read(self):
         """Each gave it another name in place: what's put back under the first's, which has gone already, is said to stay there."""

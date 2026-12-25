@@ -139,7 +139,7 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             if why == "doubt":
                 says.doubt(at, r, name, _name(m), off)
             elif why == "two":
-                says.two(at, r, of[1], list(_names(was, now, records_, came).values()), _name(m), off)
+                says.two(at, r, list(_names(was, now, records_, came).values()), _name(m), off)
             else:
                 same = key == m["key"] and not (moved and phone_undo._its(of or ["", ""], ids, came))
                 says.goes(at, r, name, _name(m), off, had=moved and m["key"] in was.by, away=name0, same=same, check=True)
@@ -197,7 +197,8 @@ class _Seen:
 
 
 def _names(was, now, ids, came):
-    """{the key of a medication by now: its name} of what a row was set on (ids), by the name it came in under for what's gone."""
+    """{the key of a medication by now: its name} of what a row was set on (ids), also of one that's joined into another; by the name it came in under for
+    what's gone."""
     from . import medications
     where = {**now.within, **now.where}
     return {where[x]["key"] if x in where else medications.med_key(x) if isinstance(x, str) else came.get(x):
@@ -248,8 +249,15 @@ class _Says:
             where = [f" {be} under ", (to,), ", which isn't among your medications" if none else (", which you already have" if self.will else ", which you already had") if had else ""]
         self._add(at, r, ["What was set for ", (name,), *where], off, "Check that it belongs there." if check else "")
 
-    def two(self, at, r, name, parts, to, off):
-        self._add(at, r, ["What was set while ", (name,), " was ", *self._each(parts), f" in one {'will then be' if self.will else 'is now'} under ", (to,)], off, "Check that it belongs there.")
+    def two(self, at, r, parts, to, off):
+        """parts: the names of the medications by now that it was set on as one. (With one name among them it's as for that one, and nothing where it's still under it.)"""
+        names, be = list(dict.fromkeys(parts)), "will then be" if self.will else "is now"
+        if names == [to]:
+            if off:
+                self._add(at, r, ["The schedule of ", (to,)], off)
+            return
+        head = ["What was set for ", (names[0],)] if len(names) == 1 else ["What was set when ", *self._each(names), " were one medication"]
+        self._add(at, r, [*head, f" {be} under ", (to,)], off, "Check then that it belongs there." if self.will else "Check that it belongs there.")
 
     def doubt(self, at, r, name, to, off):
         from . import medications
