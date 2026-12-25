@@ -434,7 +434,7 @@ class Allergies(Case):
 
     def test_the_overviews_line_has_no_disease_from_the_problem_list(self):
         """An allergy that's listed is never put out of the line by a condition, and a condition that names nothing it's to is none."""
-        ill = [condition(x) for x in ("Allergic asthma", "Allergic conjunctivitis", "Allergic rhinitis due to pollen", "Allergic contact dermatitis due to nickel", "Hypersensitivity pneumonitis due to bird dust",
+        ill = [condition(x) for x in ("Allergic asthma", "Allergic conjunctivitis", "Allergic rhinitis due to pollen", "Allergic contact dermatitis", "Hypersensitivity pneumonitis due to bird dust",
                                       "Dentin hypersensitivity", "Encounter for allergy testing", "Family history of allergy to penicillin", "History of penicillin allergy testing", "Allergy to penicillin ruled out",
                                       "Multiple allergies", "Allergic reaction", "Anaphylaxis", "Seasonal allergies", "Allergy to substance (finding)")]
         self.assertEqual(self.line(*ill, allergy("Penicillin")), "Penicillin")
@@ -443,9 +443,35 @@ class Allergies(Case):
         for name in ("Allergic reaction to bee venom", "Anaphylaxis due to peanut", "Hypersensitivity to latex", "Hypersensitivity reaction due to latex", "Allergy status to penicillin", "Personal history of allergy to penicillin", "Shellfish allergy", "Food allergies"):
             self.assertEqual(self.line(condition(name)), f"“{name}”")
 
+    def test_the_overviews_line_names_a_condition_in_doubt(self):
+        """However a record words it: left out is only one that's wholly a disease, a test, somebody else's, ruled out, or names nothing."""
+        for name in ("Anaphylactic reaction due to peanuts, initial encounter", "Anaphylactic shock due to shellfish, subsequent encounter", "Anaphylaxis caused by hymenoptera venom",
+                     "Allergic reaction caused by penicillin", "Latex allergy, unspecified", "Allergies: penicillin", "Allergy, penicillin", "Penicillin allergic", "Penicillin hypersensitivity",
+                     "Penicillin allergy with rash", "Penicillin allergy, childhood", "Peanut anaphylaxis, severe", "Anaphylaxis after bee sting", "Egg allergy with asthma",
+                     "Allergy to penicillin, confirmed by testing", "Penicillin allergy (skin test positive)", "Penicillin allergy documented by family", "Allergy to nickel (contact dermatitis)",
+                     "Allergic rhinitis and penicillin allergy", "Asthma due to aspirin allergy", "Allergic rhinitis due to pollen, allergy to peanut", "Allergic contact dermatitis due to nickel",
+                     "Penicillin allergy; allergy testing", "Family history of asthma, penicillin allergy", "Anaphylaxis to peanut, cardiac cause ruled out", "Allergy to penicillin, sequela (disorder)"):
+            with self.subTest(name):
+                self.assertEqual(self.line(condition(name)), f"“{name}”")
+        for name in ("Allergic rhinitis", "Allergic rhinitis due to pollen", "Rhinitis, allergic", "Seasonal allergic rhinitis, unspecified", "Nonallergic rhinitis", "Allergic conjunctivitis", "Allergic asthma",
+                     "Asthma with allergies", "Allergic contact dermatitis", "Allergic contact dermatitis, unspecified", "Encounter for allergy testing", "Allergy test", "Allergy testing, initial encounter",
+                     "Penicillin allergy skin test", "Family history of allergy to penicillin", "Penicillin allergy ruled out", "Penicillin allergy, ruled out", "Dentin hypersensitivity", "Hypersensitivity pneumonitis",
+                     "Allergy", "Allergies", "Multiple allergies", "Allergy, unspecified, initial encounter", "Allergic reaction, subsequent encounter", "No allergies", "Denies allergies", "No known drug allergies"):
+            with self.subTest(name):
+                self.assertIsNone(self.line(condition(name)))
+        for name in ("Anaphylactic reaction due to peanuts, initial encounter", "Peanut allergy, unspecified", "Allergic reaction caused by peanut", "Peanut allergic"):
+            self.assertEqual(self.line(condition(name), allergy("Peanut")), "Peanut", name)
+        for long in ("a" * 100_000 + " allergy", "asthma due to " * 8000 + "allergy", "Allergy" + ", unspecified" * 8000 + " to latex"):   # (a file's: named, and in no time)
+            self.assertEqual(self.line(condition(long)), f"“{phone_more.cut(long, 60)}”")
+        self.assertEqual(self.line(condition("No allergy to penicillin"), condition("Penicillin allergy")), "“No allergy to penicillin”, “Penicillin allergy”", "one that says no takes none away")
+
     def test_the_overviews_line_takes_anaphylaxis_as_severe(self):
         self.assertEqual(self.line(allergy("Bee venom"), allergy("Latex", severity="Severe"), allergy("Peanut", reactions=["Anaphylactic shock"]), allergy("Ant", reactions=["No anaphylaxis"])), "Latex, Peanut, Ant and 1 more")
-        self.assertEqual(self.line(condition("Allergy to ants"), condition("Anaphylaxis due to peanut"), allergy("Zinc")), "Zinc, “Anaphylaxis due to peanut”, “Allergy to ants”")
+        self.assertEqual(self.line(condition("Allergy to ants"), condition("Anaphylaxis due to peanut"), allergy("Zinc")), "“Anaphylaxis due to peanut”, Zinc, “Allergy to ants”")
+        many = [allergy(x) for x in ("Bee venom", "Latex", "Mango")]
+        self.assertEqual(self.line(*many, allergy("Zinc", severity="Severe"), condition("Peanut anaphylaxis")), "Zinc, “Peanut anaphylaxis”, Bee venom and 2 more")
+        self.assertEqual(self.line(*many, allergy("Peanut"), condition("Peanut anaphylaxis")), "Peanut, Bee venom, Latex and 1 more", "one that's listed is as severe as the condition says")
+        self.assertEqual(self.line(*many, condition("Allergy to peanut"), condition("Peanut anaphylaxis")), "“Peanut anaphylaxis”, Bee venom, Latex and 1 more", "of two to the same, the severe one")
 
     def test_the_overviews_line_has_the_severe_ones_first(self):
         rows = [allergy("Bee venom"), allergy("Latex"), allergy("Mango", severity="Mild"), allergy("Peanut", criticality="High"), allergy("Zinc", severity="Severe")]

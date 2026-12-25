@@ -432,6 +432,12 @@ class Set(Case):
                     with now(today):
                         state = of(pid, key)["lines"][0]["state_said"]
                     self.assertEqual(state, {"2026-12-20T12:00": "Ends today: this medication stops today", "2026-12-21T12:00": f"Ended {stop}: this medication stopped then"}.get(today, state))
+        for ahead, want in ((False, "Ended Dec 11, 2026: this medication stopped then"), (True, "Ends today: this medication stops today")):   # (pressed today, its doses are off Today already; or given before for today)
+            self.alone()
+            pid = made.simple(("08:00",))
+            with database() as db:
+                medications.mark_stopped(db, pid, phone.session(db), KEY, "2026-12-11", "", ahead)
+            self.assertEqual((of(pid)["lines"][0]["state_said"], bool(meds_of(pid)["today"])), (want, ahead))
         for end, want in (("2027-02", "no end date"), ("2027-02-30", "until Mar 2, 2027, when the medicine stops"), ("9999-12-31", "no end date")):   # (a file's: a month alone ends nothing here, so the doses go on)
             with self.subTest(end):
                 self.alone()

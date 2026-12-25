@@ -653,7 +653,7 @@ def _line(b, m, r):
     over, on = bool(end) and end < b.iso, "" if why == "stopped" and no_day(end) else f" {d(end)}" if end else ""   # (a stop with no date)
     if m.get("held") and not over:
         state, said = "ended", f"Not on Today while its status is {line(_lead(m)['status'])}"
-    elif why == "stopped" and end == b.iso and not _current(b, m):   # (its doses of today are on Today still)
+    elif why == "stopped" and end == b.iso and med_reminders.stopped_at(m) is None and not _current(b, m):   # (its doses of today are on Today still)
         state, said = "ended", "Ends today: this medication stops today"
     elif why == "stopped" and not _current(b, m):
         state, said = "ended", f"Ended{on}: this medication stopped{' then' if on else ''}"

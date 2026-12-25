@@ -310,7 +310,7 @@ def ends_with_it(said, state, found, today=""):
 
 
 def ends_today(state, today):
-    """What's under a line on the day its medication stops: the page says already that it has."""
+    """What's under a line on the day its medication stops, where its doses are on Today still: the page says already that it has."""
     d = datetime.date.fromisoformat(today)
     return "Ends today: this medication stops today" if state in [f"Ended {x}: this medication stopped then" for x in (f"{d:%b} {d.day}, {d.year}", f"{d.day} {d:%b %Y}", today)] else state
 
@@ -329,14 +329,14 @@ def as_phone(page, today):
         t = re.sub(r"^Counted to (.*), (?:about )?(\d+ days?|today)( from today| ago)?\.$", lambda m: f"By this count, enough until about {m[1]}, {m[2]}{(m[3] or '').replace('from today', 'from now')}.", t)
         return t.replace("Not counted: no fill in the records.", phone_meds.NO_FILL)
 
-    def page_(p):
+    def page_(key, p):
         only = p["kind"] == "Your own entry" and not p["again"] and re.fullmatch(r"From [^;]* with no end date\.", p["found"])
         supply_said = p["supply"] and [supply_(t) for t in p["supply"]]
         if p["kind"] == "Your own entry" and not p["fills"] and supply_said == [phone_meds.NO_FILL]:   # (the phone has nothing to say of it)
             supply_said = None
-        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
+        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
     return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
-            "ended": [named(m) for m in page["ended"]], "pages": {k: page_(p) for k, p in page["pages"].items()}}
+            "ended": [named(m) for m in page["ended"]], "pages": {k: page_(k, p) for k, p in page["pages"].items()}}
 
 
 class Same(unittest.TestCase):

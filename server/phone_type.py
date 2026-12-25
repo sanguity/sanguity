@@ -787,15 +787,16 @@ class _Results(_Typed):
             self.asks = self.charts   # (one picked by mistake can be picked again)
 
     def _chart(self, n, r, several):
-        """(whether result n's name is of several tests (_Labs.coded, told_apart), the chart picked for it, or None while that's asked, the question)."""
+        """(whether result n's name is of several tests (_Labs.coded, told_apart), the chart picked for it, or None while that's asked, the question,
+        the whole name of one that has its own, "Glucose (urine)", or None)."""
         some = self.labs.find(r["test"])
         apart = self.labs.told_apart(self.labs.test(some[0])) if some else {}
         some = some + [s for s in self.labs.ready if s.key in apart and s not in some]
         if not apart and not self.labs.coded(some):
-            return False, None, None
+            return False, None, None, None
         lasts = [(s.key, self.labs.raw[i], self.labs.raw[i]["pts"][m]) for s in some for p in s.points[-20:] for i, m in p.copies[:1]]   # (the latest to say it: one typed in doesn't)
         q = _picked(_chart_ask(r["test"], some, self.labs, apart, _performed(self.db, self.pid, self.labs, lasts, "specimen"), self.sent[n], several), self.answers)
-        return True, next((s for s in some if s.key == q["ask"]["picked"]), None), q
+        return True, next((s for s in some if s.key == q["ask"]["picked"]), None), q, next((s.recorded for s in some if s.key in apart), None)
 
     def _good(self, typed_, at, lab):
         """[(place, routes_manual's row)] of the rows with nothing wrong."""
@@ -809,7 +810,7 @@ class _Results(_Typed):
             return row, got
         for n, r in typed_:
             row, got = read(r)
-            several, chart, q = self._chart(n, r, names[_fold(r["test"])] > 1) if got else (False, None, None)
+            several, chart, q, whole = self._chart(n, r, names[_fold(r["test"])] > 1) if got else (False, None, None, None)
             if got and got["x"] is not None and not r["unit"] and (chart or not several) and (unit := self._unit(r, bare, chart)):
                 r = {**r, "unit": unit}
                 row, got = read(r)
@@ -821,7 +822,7 @@ class _Results(_Typed):
             if not found:
                 same = (chart.key if chart else _fold(self._lands(r["test"])), got["cmp"], _fold(got["reported"]) if got["x"] is None else got["x"], common.unit_key(got["unit"]))
                 if same in had:
-                    found = [("test", f"This is the same as result {had[same] + 1}.")]
+                    found = [("test", f"This is the same as result {had[same] + 1}." + (f" If it's another test, type its whole name, like “{phone_review.line(whole, 80)}”." if whole else ""))]
                 had.setdefault(same, n)
             stuck = not found and chart and got["x"] is not None and not self.labs.lands(chart, r["unit"])
             if stuck:

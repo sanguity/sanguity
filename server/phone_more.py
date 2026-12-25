@@ -416,11 +416,18 @@ def _allergy_said(a):
 
 _SAYS_NO = re.compile(r"\W*(?:no|none|not|den(?:y|ies|ied)|patient)\b", re.I)   # a name that begins so is the record's sentence, not a substance
 _TAGS = re.compile(r"\((?:disorder|finding|situation)\)", re.I)
-# a condition that names what an allergy is to: "Allergy to penicillin", "Anaphylaxis due to peanut", "Drug allergy: latex", "Penicillin allergy" …
-_NAMES_IT = re.compile(r"\b(?:allerg(?:y|ies|ic)|anaphyla(?:xis|ctic)|hypersensitivity)(?: (?:reaction|status|shock))? (?:due )?to \w|\ballergy ?[:(] ?\w|\w \W*(?:allerg(?:y|ies)|anaphylaxis)\W*$", re.I)
-# … and those that are a disease, a test or somebody else's
-_NO_ALLERGY = re.compile(r"\b(?:test\w*|encounter|family|ruled out|rhinitis|asthma\w*|\w*conjunctivitis|dermatitis|pneumonitis|dentine?)\b", re.I)
-_ABOUT = re.compile(r"\b(?:allerg\w*|anaphyla\w*|hypersensitiv\w*|to|of|due|reactions?|shock|status|personal|history|substances?|seasonal|multiple|severe|mild|moderate|known|other|unspecified|unknown|"
+# what's no more of a condition's name than how it was coded: "Latex allergy, unspecified", "…, initial encounter"
+_CODED = re.compile(r"(?:,\s*(?:(?:initial|subsequent) encounter|sequela|unspecified)\s*)+$", re.I)
+_AN_ALLERGY = re.compile(r"(?<!non)allerg(?!ist|olog)|anaphyla|hypersensitiv", re.I)
+# a condition that's wholly somebody else's, a visit for it, a test, or none after all …
+_NOT_ONE = re.compile(r"\W*(?:(?:encounter for|family history)\b[^;,]*|ruled out\b.*|(?:(?!allerg|anaphyla|hypersens).)*allerg\w* (?:(?:skin|blood|patch|prick) )?test(?:s|ing)?\W*|"
+                      r"(?:(?!\b(?:with|but)\b)[^;,(])*[,(]?\s*(?:was |has been )?ruled out\W*)", re.I)
+# … and the diseases that are called allergic, with what brings one on ("due to pollen"): what's left of the name may be an allergy still
+_DISEASE = re.compile(r"(?:\b(?:non-?)?(?:allergic|hypersensitivity) )?(?:\w{0,20}(?:rhinitis|sinusitis|conjunctivitis)|pneumonitis|alveolitis|asthma)\b(?:, (?:non-?)?allergic\b)?"
+                      r"(?: due to (?![^,;(]*(?:allerg|anaphyla|hypersens))[^,;(]*)?|"
+                      r"(?:\ballergic )?(?:contact )?\bdermatitis\b(?:, allergic\b)?(?! (?:due to|caused by|from|to)\b)|\bdentine? hypersensitivity\b", re.I)
+_SAY_NO = frozenset(("no", "not", "none", "deny", "denie", "denied", "patient"))   # (as _to has them)
+_ABOUT = re.compile(r"\b(?:allerg\w*|anaphyla\w*|hypersensitiv\w*|to|of|due|caused|by|after|from|with|and|reactions?|disorders?|conditions?|shock|status|personal|history|substances?|seasonal|multiple|severe|mild|moderate|known|other|unspecified|unknown|"
                     r"active|current|possible|suspected|acute|chronic)\b|[^\w\s]", re.I)   # of a condition's name, all but what it's to
 
 
@@ -430,33 +437,50 @@ def _plain_or_quoted(name):
     return f"“{name}”" if _SAYS_NO.match(name) or problems._NKA.match(name) else name
 
 
+def _told_by(name):
+    """A name without what its code list adds."""
+    name = _TAGS.sub(" ", name).strip()
+    return name[:-200] + _CODED.sub("", name[-200:])
+
+
 def _to(name):
     """The words of what an allergy is to, for telling one substance named twice: "Allergy to Penicillins (disorder)" is "Penicillin"'s."""
-    return frozenset(w.removesuffix("s") for w in _ABOUT.sub(" ", _TAGS.sub(" ", name)).casefold().split())
+    return frozenset(w.removesuffix("s") for w in _ABOUT.sub(" ", _told_by(name)).casefold().split())
 
 
 def _anaphylaxis(words):
     return "anaphyla" in words.casefold() and not problems._NOT.search(words)
 
 
+def _names_one(name):
+    """Whether a condition is an allergy to something: any that speaks of one and has more in its name than that, but those that are wholly something else.
+    One too many is a nuisance, one too few is harm: what isn't known to be none is named."""
+    name = _told_by(name)
+    if len(name) > 500:   # (no list's name: not worth the rules' time)
+        return bool(_AN_ALLERGY.search(name))
+    if _NOT_ONE.fullmatch(name) or problems._only_none(name):
+        return False
+    left = _DISEASE.sub(" ", name)
+    return bool(_AN_ALLERGY.search(left) and _to(left) - _SAY_NO)
+
+
 def _in_a_line(allergies, conditions, unread):
-    """[each allergy as the Overview's line names it]: those listed (problems.allergies'), but one that names nothing and gives no reaction; after them all
-    the conditions that name what an allergy is to, "Allergy to penicillin", in quotes as they're recorded, where no other is to the same. Of each the
-    severe ones first, by the record's words for it or an anaphylaxis. unread: whether an allergy can't be read."""
-    out, had = [], set()
+    """[each allergy as the Overview's line names it]: those listed (problems.allergies'), but one that names nothing and gives no reaction; and
+    the conditions that name what an allergy is to (_names_one), "Allergy to penicillin", in quotes as they're recorded, where no other is to the same. First the
+    severe ones, by the record's words for it or an anaphylaxis; of these and of the rest, those listed before the conditions. unread: whether an allergy can't be read."""
+    named = sorted(((not _anaphylaxis(name), name, _to(name)) for c in conditions if c["active"] and _names_one(name := line(c["name"]))), key=lambda x: x[0])
+    out, had, worst = [], set(), {to for mild, _, to in named if not mild}
     for a in allergies:
         name, reactions = line(a["name"]), _reactions(a)
         nameless = nothing(name)
         if name and (reactions or not nameless):
             said = f"one without a name ({', '.join(reactions)})" if nameless else _allergy_said(a)
-            severe = problems.grave(a["severity"]) or problems.high(a["criticality"]) or any(map(_anaphylaxis, reactions))
-            out.append((False, not severe, nameless, name.casefold(), _plain_or_quoted(said)))
+            severe = problems.grave(a["severity"]) or problems.high(a["criticality"]) or any(map(_anaphylaxis, reactions)) or _to(name) in worst
+            out.append((not severe, False, nameless, name.casefold(), _plain_or_quoted(said)))
             had.add(_to(name))
-    for c in conditions:
-        name = line(c["name"])
-        to = _to(name)
-        if c["active"] and to and to not in had and _NAMES_IT.search(_TAGS.sub("", name).strip()) and not _NO_ALLERGY.search(name):
-            out.append((True, not _anaphylaxis(name), False, name.casefold(), f"“{cut(name, 60)}”"))
+    for mild, name, to in named:
+        if to not in had:
+            out.append((mild, True, False, name.casefold(), f"“{cut(name, 60)}”"))
             had.add(to)
     return [said for *_, said in sorted(out)] + ([LINE_UNREAD] if unread and (out or unread != "maybe") else [])
 

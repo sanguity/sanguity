@@ -820,6 +820,20 @@ class Yours(unittest.TestCase):
             got = ask(pid, [{"test": typed, "value": "1.2"}], answers={a["id"]: a["options"][1]["value"]})
             self.assertIn("was in g/L. Is this one too?", got["asks"][1]["said"])
 
+    def test_two_alike_of_one_name_in_one_form(self):
+        """Meant for two tests: typed by its whole name, the other is told from the first. Where neither has a name of its own there's none to type."""
+        for other, code in (("Glucose (urine)", {}), (common.series_name("Creatinine", "2161-8"), {"loinc": "2161-8", "key": "loinc:2161-8"})):
+            name = "Creatinine" if code else common.canonical_lab("Glucose")
+            row = {"test": "Creatinine" if code else "Glucose", "value": "1.4", "unit": "g/L"}
+            pid = self.told_apart(name, other, **code)
+            a, = ask(pid, [row, row])["asks"]
+            for picked in ({}, {a["id"]: a["options"][0]["value"]}):
+                self.assertEqual(ask(pid, [row, row], answers=picked)["problems"],
+                                 [{"row": 1, "field": "test", "said": f"This is the same as result 1. If it's another test, type its whole name, like “{other}”."}])
+            self.assertEqual(ask(pid, [row, row | {"test": other}], answers=picked)["problems"], [])
+        row = {"test": "Creatinine", "value": "1.4", "unit": "g/L"}
+        self.assertEqual(ask(self.creatinines(), [row, row])["problems"], [{"row": 1, "field": "test", "said": "This is the same as result 1."}])
+
     def test_both_of_one_name_in_one_form(self):
         pid = self.creatinines()
         rows = [{"test": "Creatinine", "value": "1.1", "unit": "g/L"}, {"test": "Creatinine", "value": "1.2", "unit": "mg/dL"}]
