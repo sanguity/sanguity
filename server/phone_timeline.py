@@ -48,7 +48,7 @@ TITLE_MOST, UNDER_MOST = 300, 300   # characters of a row, and of a line's label
 NAME_MOST = 100               # and of a name in a sentence
 QUERY_MOST = 200
 CUT_SAID = "This record is longer than what's shown here."
-NOT_FOUND = "{} has this as you typed it. Searched: the names of records and tests, messages, comments, reports, letters, notes, and the documents Sanguity can read."
+NOT_FOUND = "{} has this as you typed it. Searched: the names of records, tests, allergies, conditions, medications and appointments, messages, comments, reports, letters, notes, and the documents Sanguity can read."
 TOO_SHORT = "No record or test has this in its name. Type three letters or more to search messages, comments, reports, letters, notes and documents too."
 STILL_READING = "Some documents are still being read, so there may be more later."
 
@@ -444,7 +444,7 @@ def timeline(db, pid, uid, kind="", q="", after="", added=None):
     about = None if added is None else _import(db, pid, uid, added, len(mine))
     q = ocr._flat(q[:QUERY_MOST])
     if got is None:
-        return {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}, "tests": [], "none": _none(db, pid, q, 0, added) if q else None, "added": about}
+        return {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}, "tests": [], "none": _none(db, pid, q, 0, 0, added) if q else None, "added": about}
     tests = {n for n, words in enumerate(got.tests) if any(q in w for w in words)} if q else set()
     found, texts = (_found(db, pid, q), got.texts(db, pid)) if len(q) >= ocr.MIN_QUERY else (frozenset(), {})
     rows, n = [r for r in mine if not q or q in r["words"] or r["id"] in found or q in texts.get(r["id"], "")], {}
@@ -456,8 +456,8 @@ def timeline(db, pid, uid, kind="", q="", after="", added=None):
     for doc, x in listed.items():
         for i in x["events"]:
             docs.setdefault(i, []).append(_doc(doc, x))
-    labs = [] if not q or after or kind not in ("", "lab") else \
-        phone_labs.search(db, pid, uid, q, None if added is None else {k for k, imps in got.brought.items() if added in imps})
+    only = None if added is None else {k for k, imps in got.brought.items() if added in imps}
+    labs = [] if not q or after or kind not in ("", "lab") else phone_labs.search(db, pid, uid, q, only)
     rows = [r for r in rows if (not kind or r["kind"] == kind) and (after is None or _place(r) > after)]
     groups, size, last = [], 0, None
     for r in rows[:PAGE]:
@@ -471,16 +471,22 @@ def timeline(db, pid, uid, kind="", q="", after="", added=None):
         groups[-1]["rows"].append(row)
         last = r
     return {"groups": groups, "next": _cursor(last) if last and last is not rows[-1] else None, "counts": counts, "tests": labs,
-            "none": _none(db, pid, q, counts["all"], added) if q and not (rows or labs or after) else None, "added": about}
+            "none": _none(db, pid, q, counts["all"], 0 if kind in ("", "lab") else len(phone_labs.search(db, pid, uid, q, only)), added)
+            if q and not (rows or labs or after) else None, "added": about}
 
 
-def _none(db, pid, q, others, added):
-    """What's said of a search that found nothing. others: how many records of another kind than the one chosen it did find."""
+def _none(db, pid, q, others, tests, added):
+    """What's said of a search that found nothing: what has it all the same and is no record, with where that is (phone_more.elsewhere). others, tests:
+    how many records of another kind than the one chosen, or tests, it did find."""
+    from . import phone_more
     if others:
         return f"Nothing of this kind has it. {others:,} other record{' does' if others == 1 else 's do'}."
-    if len(q) < ocr.MIN_QUERY:
-        return TOO_SHORT
-    return NOT_FOUND.format("Nothing" if added is None else "Nothing from this import") + (f" {STILL_READING}" if ocr.still_reading(db, pid) else "")
+    if tests:
+        return f"Nothing of this kind has it. {tests:,} test{' does' if tests == 1 else 's do'}."
+    beside, unread = phone_more.elsewhere(db, pid, q)
+    whose = "" if added is None else " from this import"
+    said = TOO_SHORT if len(q) < ocr.MIN_QUERY else f"No record or document{whose} has it." if beside else NOT_FOUND.format(f"Nothing{whose}")
+    return " ".join([*beside, said, *([unread] if unread else []), *([STILL_READING] if len(q) >= ocr.MIN_QUERY and ocr.still_reading(db, pid) else [])])
 
 
 # ---------------------------------------------------------------- one record in words

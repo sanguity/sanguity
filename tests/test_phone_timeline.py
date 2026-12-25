@@ -23,7 +23,7 @@ sys.path[:0] = [os.path.join(ROOT, "tools")]
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
 from server.importers import common   # noqa: E402
-from server import crypto, db as dbm, edits, importers, journal, labmap, ocr, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, series, settings   # noqa: E402
+from server import crypto, db as dbm, edits, importers, journal, labmap, medications, ocr, phone, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, series, settings   # noqa: E402
 
 END = "2026-11-15"   # the ten-year fixture's last day, as tests/test_performance.py has it
 WAYS = [("reported", "America/New_York"), ("conventional", "Europe/London"), ("si", "Asia/Tokyo")]
@@ -668,6 +668,32 @@ class Search(unittest.TestCase):
         self.assertEqual(ask(pid, q="recheck", kind="letter")["none"], "Nothing of this kind has it. 2 other records do.")
         self.assertIsNone(ask(pid)["none"])
         self.assertEqual(ask(profile("Empty"), q="recheck")["none"], NOTHING)
+
+    def test_whats_kept_beside_the_records_is_named_where_it_is(self):
+        """An allergy, a condition, a medication typed in or an appointment is no record of the Timeline's: where nothing there has the words, what does is said."""
+        problems = [{"type": "Allergy", "name": f"Allergy: {x}", "substance": x, "status": s} for x, s in (("Penicillin G", "Active"), ("Latex", "Resolved"), ("Sulfa", "Refuted"))]
+        pid = profile("Beside (fictional)", {**of(ev(1, "visit", "2026-02-12", "Office visit")), "problems": [*problems, {"type": "Diagnosis", "name": "Asthma", "status": "Active"}, {"type": "Diagnosis", "name": "Latex eczema", "status": "Resolved"}],
+                                             "upcoming": [{"t": "2027-02-01T10:00", "title": "Eye exam"}]})
+        with dbm.transaction(DB):
+            medications.add_own(DB, pid, phone.session(DB), medications.check({"name": "Mineol", "start": "2026-01-01"}, True))
+        none = "No record or document has it."
+        more = "under More, Also saved"
+        for q, said in (("penicillin", f"Penicillin G is among the allergies, {more}. {none}"), ("ASTHMA", f"Asthma is among the conditions, {more}. {none}"),
+                        ("latex", f"Latex is among the allergies, {more}. Latex eczema is among the conditions, {more}. {none}"),
+                        ("mineol", f"Mineol is among your medications, under Medications. {none}"), ("eye exam", f"Eye exam is among the appointments, which this version can't list. {none}"),
+                        ("sulfa", NOTHING), ("walrus", NOTHING), ("gl", pt.TOO_SHORT), ("eye", f"Eye exam is among the appointments, which this version can't list. {none}"), ("ey", f"Eye exam is among the appointments, which this version can't list. {pt.TOO_SHORT}")):
+            got = ask(pid, q=q)
+            self.assertEqual((rows(got), got["none"]), ([], said), q)
+        self.assertIsNone(ask(pid, q="visit")["none"])
+        imp = DB.execute("SELECT id FROM imports WHERE profile_id=?", (pid,)).fetchone()[0]
+        self.assertEqual(ask(pid, q="mineol", added=imp)["none"], "Mineol is among your medications, under Medications. No record or document from this import has it.")
+        many = profile("Many (fictional)", {"events": [], "problems": [{"type": "Allergy", "name": f"Allergy: Pollen {i}", "substance": f"Pollen {i}", "status": "Active"} for i in range(5)]})
+        self.assertEqual(ask(many, q="pollen")["none"], f"Pollen 0, Pollen 1, Pollen 2 and 2 more are among the allergies, {more}. {none}")
+        self.assertIn("allergies, conditions, medications and appointments", NOTHING)
+
+    def test_a_kind_without_it_where_a_test_has_it(self):
+        pid = profile("Kinds (fictional)", {**of(ev(1, "visit", "2026-02-12", "Office visit")), "labs": [lab("Glucose", "mg/dL", [["2024-03-30T08:00:00", 99, 70, 99, "", "99"]])]})
+        self.assertEqual(ask(pid, q="sugar", kind="visit")["none"], "Nothing of this kind has it. 1 test does.")
 
     def test_the_tests_themselves(self):
         """Walter's "sugar": his A1c and his glucose, by what Sanguity's own texts say they are; "a1c": the test, not only the days it's in."""

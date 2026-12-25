@@ -406,6 +406,48 @@ class Allergies(Case):
             self.assertIsNone(line(*none), "nothing's said: not that there's none")
         self.assertEqual(line(allergy("No known drug allergies except penicillin")), {"said": "Allergies: “No known drug allergies except penicillin”"})
 
+    def line(self, *rows):
+        got = self.ok("GET", f"/api/profiles/{profile(NAME, {'events': [], 'problems': list(rows)})}/phone/overview")["allergies"]
+        return got and got["said"].removeprefix("Allergies: ")
+
+    def test_the_overviews_line_names_no_nothing(self):
+        for name in ("None", "None known", "Not on file", "Unknown", "n/a", "Allergies"):
+            self.assertIsNone(self.line(allergy(name)), name)
+            self.assertEqual(self.line(allergy(name), allergy("Latex")), "Latex", name)
+            self.assertEqual(self.line(allergy(name, reactions=["Hives"]), allergy("Latex")), "Latex, one without a name (Hives)", name)
+        for name in ("No active allergies", "Denies allergies", "Not allergic to latex", "None to latex", "Patient denies any"):
+            self.assertEqual(self.line(allergy(name)), f"“{name}”")
+        self.assertEqual(self.line(allergy("Nonoxynol"), allergy("Nopal")), "Nonoxynol, Nopal")
+
+    def test_the_overviews_line_has_an_allergy_from_the_problem_list(self):
+        self.assertEqual(self.line(condition("Allergy to penicillin")), "“Allergy to penicillin”")
+        self.assertEqual(self.line(condition("Allergy to penicillin"), allergy("Latex")), "“Allergy to penicillin”, Latex")
+        self.assertEqual(self.line(condition("Peanut anaphylaxis")), "“Peanut anaphylaxis”")
+        for name in ("Allergy to penicillin", "Penicillin allergy", "Allergy to Penicillins (disorder)", "Anaphylaxis due to penicillin"):
+            self.assertEqual(self.line(condition(name), allergy("Penicillin")), "Penicillin", name)
+        self.assertEqual(self.line(condition("Allergy to penicillin"), condition("Penicillin allergy")), "“Allergy to penicillin”", "one of the two")
+        self.assertEqual(self.line(condition("Drug allergy (penicillin)"), condition("Drug allergy (latex)"), allergy("Drug")), "Drug, “Drug allergy (latex)”, “Drug allergy (penicillin)”")
+        self.assertEqual(self.line(condition("No longer allergic to penicillin"), allergy("Penicillin")), "“No longer allergic to penicillin”, Penicillin")
+        self.assertEqual(self.line(condition("Allergy to penicillin"), allergy("Penicillin", status="Resolved")), "“Allergy to penicillin”")
+        for none in (condition("Allergy to penicillin", status="Resolved"), condition("Allergy to penicillin", status="Refuted"), condition("Allergies"), condition("No known allergies")):
+            self.assertIsNone(self.line(none), none)
+
+    def test_the_overviews_line_has_the_severe_ones_first(self):
+        rows = [allergy("Bee venom"), allergy("Latex"), allergy("Mango", severity="Mild"), allergy("Peanut", criticality="High"), allergy("Zinc", severity="Severe")]
+        self.assertEqual(self.line(*rows), "Peanut, Zinc, Bee venom and 2 more")
+
+    def test_the_overviews_line_says_that_some_cant_be_read(self):
+        for bad in ({"type": "Allergy"}, allergy("\u200b")):
+            self.assertEqual(self.line(allergy("Latex"), bad), "Latex and some that can't be read")
+            self.assertEqual(self.line(bad), "some that can't be read")
+        self.assertEqual(self.line(*map(allergy, ("A1", "A2", "A3", "A4")), 5), "A1, A2, A3, 1 more and some that can't be read")
+        self.assertEqual(self.line(allergy("Latex"), {"type": "Problem", "name": " "}), "Latex", "a condition that can't be is none of these")
+        self.assertIsNone(self.line({"type": "Problem", "name": " "}))
+
+    def test_a_reaction_of_none_is_none(self):
+        pid = profile(NAME, {"events": [], "problems": [allergy("Latex", reactions=["None"]), allergy("Zinc", reactions=["None", "Hives"]), allergy("None", reactions=["None known"])]})
+        self.assertEqual([(x["name"], x["reactions_said"]) for x in self.ok("GET", f"/api/profiles/{pid}/phone/also")["allergies"]], [("Latex", None), ("None", None), ("Zinc", "Hives")])
+
     def test_one_that_was_taken_back_is_none(self):
         for status in ("Refuted", "refuted", "Entered in Error", "entered-in-error"):
             with self.subTest(status):
