@@ -32,8 +32,9 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from . import activity, db as dbm, med_log, med_reminders as mr, phone_lines, phone_meds, phone_zones, stale
+from . import activity, calendar, db as dbm, med_log, med_reminders as mr, phone_lines, phone_meds, phone_zones, stale
 from .importers.common import number_text
+from .plainwords import no_day, no_end, no_start
 
 NO_LINE = "No such reminder."   # as routes_meds
 GONE = "This medication isn't listed now: no doses on Today and no reminders until it is"
@@ -99,8 +100,8 @@ class _Schedule:
             if not ended:
                 out.update(state="unlisted", state_said=GONE)
         return {"id": r["id"], "said": out["said"], "state": out["state"], "state_said": out["state_said"], "from_said": out["from_said"], "can": [*can, "remove"],
-                "times": [{"at": at, **_amount(a)} for at, a in zip(r["times"], r["amounts"])], "days": r["days"], "from": r["from"],
-                "until": r["until"], "asneeded": r["asneeded"], "usual": _amount(r["dose"]) if r["dose"] else None, "on": r["on"], "paused": r["paused"],
+                "times": [{"at": at, **_amount(a)} for at, a in zip(r["times"], r["amounts"])], "days": r["days"],
+                "from": None if no_start(r["from"]) else r["from"], "until": None if no_end(r["until"]) else r["until"], "asneeded": r["asneeded"], "usual": _amount(r["dose"]) if r["dose"] else None, "on": r["on"], "paused": r["paused"],
                 "was": r["rev"]}
 
 
@@ -110,9 +111,10 @@ def _amount(a):
 
 
 def _new(b, m):
-    """A new line's fields as mrFields fills them in; from is None where the medication's start is a day there isn't, as the
-    page's date field is then empty."""
-    start = max(m.get("start") or "", b.iso)
+    """A new line's fields as mrFields fills them in, but for Remind me; from is None where the medication's start is a day there isn't, as the
+    page's date field is then empty. A start in 9999 is none."""
+    start = m.get("start") or ""
+    start = max("" if no_day(start) else start, b.iso)
     try:
         date.fromisoformat(start)
     except ValueError:
@@ -150,9 +152,10 @@ def _flag(v):
     return bool(v)
 
 
-def _checked(db, pid, sch, sent, keep=None):
+def _checked(db, pid, sch, sent, keep=None, was=None):
     """(the line as med_reminders.check gives it, its Remind me) of what the form sent: first what the page's form refuses
-    itself (mrFields' read), then the engine's rules."""
+    itself (mrFields' read), then the engine's rules. was: the line changed, which keeps the start it has where that means none
+    and the form, which shows none, sends none."""
     need, on = _flag(sent.asneeded), _flag(sent.on)
     times, amounts, usual = [], [], None
     if need:
@@ -169,15 +172,16 @@ def _checked(db, pid, sch, sent, keep=None):
             amounts.append({"amount": _number(t.get("amount"), f"Amount at time {i}"), "unit": t.get("unit")})
     if not sent.days:
         raise _refuse("Pick at least one day.", "days")
-    if not (isinstance(sent.start, str) and _DAY.fullmatch(sent.start)):
+    none = was is not None and no_start(was["from"]) and sent.start in (None, "")
+    if not none and not (isinstance(sent.start, str) and _DAY.fullmatch(sent.start)):
         raise _refuse("Pick the date it starts from.", "from")
     try:
         if sent.until is not None and not isinstance(sent.until, str):   # (check takes 0 or false for none)
             mr._date(sent.until, "until")
-        r = mr.check(db, pid, sch.key, times, sent.days, sent.start, sent.until, phone_meds._zone(sch.b), keep, amounts, need, usual)
+        r = mr.check(db, pid, sch.key, times, sent.days, calendar.FIRST_DAY.isoformat() if none else sent.start, sent.until, phone_meds._zone(sch.b), keep, amounts, need, usual)
     except mr.ReminderError as e:
         raise _refuse(str(e), e.field) from None
-    return r, on and not need
+    return {**r, "from": was["from"]} if none else r, on and not need
 
 
 # ---------------------------------------------------------------- a change
@@ -239,11 +243,11 @@ def _on(b, day):
 
 
 def _shared(sch, a, x):
-    """(the first day two lines both give doses, the last one, "9999" for no end), or None for none."""
+    """(the first day two lines both give doses, the last one, in 9999 for no end), or None for none."""
     if any(r["asneeded"] or r["paused"] for r in (a, x)):
         return None
     start = max(mr.begins(r, sch.m) for r in (a, x))
-    end, days = min(mr.ends(r, sch.m)[0] or "9999" for r in (a, x)), {*a["days"]} & {*x["days"]}
+    end, days = min(mr.ends(r, sch.m)[0] or "9999-12-31" for r in (a, x)), {*a["days"]} & {*x["days"]}
     try:
         week = [phone_meds._shift(start, n) for n in range(7)]
     except (ValueError, OverflowError):   # (a day there isn't, as an imported file may have)
@@ -273,7 +277,7 @@ def _beside(before, after, rid):
         return ""
     first, last = min(d for d, _ in days), max(d for _, d in days)
     on = _on(b, first)
-    when = f"from {on}" + ("" if last == "9999" else f" to {_on(b, last)}") if first != last else on if on in ("today", "tomorrow") else f"on {on}"
+    when = f"from {on}" + ("" if no_end(last) else f" to {_on(b, last)}") if first != last else on if on in ("today", "tomorrow") else f"on {on}"
     others = f"the one at {_times(at[0])} both give doses" if len(at) == 1 else f"the ones at {_times(sum(at, []))} give doses on the same days"
     return f" {when[0].upper()}{when[1:]}, this line and {others}."
 
@@ -359,9 +363,9 @@ def change(db, pid, s, ip, name, rid, sent):
     already stay as they were too (_kept)."""
     global _last
     sch = _found(db, pid, s, name, rid)
-    r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None)
-    asked = {**r, "on": on}
     was, meds = next(x for x in sch.lines if x["id"] == rid), mr.current(db, pid)
+    r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None, was)
+    asked = {**r, "on": on}
     first = _kept(sch, was)
     held = r["from"] < first
     if held:

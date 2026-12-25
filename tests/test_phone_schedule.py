@@ -150,6 +150,7 @@ class Page(Case):
                 b = phone_meds._Book(db, pid, mode.person_id())
             self.filled(phone_schedule._new(b, {**b.med(phone_meds.ref(KEY)), "start": start}), on_the_page("RUNS.map(form)", [self.run_(start=start)])[0], on=False)
         self.assertIsNone(phone_schedule._new(b, {"start": "2031-02-30"})["from"], "a date field takes no such day")
+        self.assertEqual({phone_schedule._new(b, {"start": x})["from"] for x in ("0001-01-01", "9999-12-31", None)}, {"2026-12-11"})
         got = of(pid)
         self.assertEqual((got["lines"], got["new"]["from"], got["new"]["times"], got["new"]["on"]), ([], "2026-12-11", at("08:00"), True))
         self.assertEqual((got["units"], got["days"][0], [d["id"] for d in got["days"]]), (["tablets", "capsules", "puffs", "ml"], {"id": "mo", "said": "Mon"}, DAILY))
@@ -876,6 +877,34 @@ class MovedBack(Case):
         y = next(y for y in of(pid)["lines"] if y["id"] == far)
         self.assertEqual(ask("PUT", pid, {**y, "until": None}, far).status_code, 200)
         self.assertEqual([y["until"] for y in stored(pid) if y["id"] == far], [None])
+
+    def test_a_start_and_an_end_that_mean_none(self):
+        """A start in the year 1 and an end in 9999, as a file may have them: the form gets none, and sent back as it came, with other times too, the line is saved."""
+        pid = made.simple(("08:00",))
+        rid = of(pid)["lines"][0]["id"]
+        with database() as db, dbm.transaction(db):
+            med_reminders.change(db, pid, rid, phone.session(db), {**med_reminders.body(db, pid, rid), "from": "0001-01-01", "until": "9999-12-31"})
+        x = of(pid)["lines"][0]
+        self.assertEqual((x["from"], x["until"], x["said"].replace("\u00a0", " ")), (None, None, "1 tablet at 8:00 AM every day, no end date"))
+        for none in (None, ""):
+            r = ask("PUT", pid, {**x, "from": none, "on": False, "was": of(pid)["lines"][0]["was"]}, rid)
+            self.assertEqual((r.status_code, r.json().get("done_said"), [(y["from"], y["until"]) for y in stored(pid)]), (200, "Schedule saved.", [("0001-01-01", None)]), r.body)
+        r = ask("PUT", pid, {**r.json()["lines"][0], "times": at("09:30")}, rid)
+        self.assertEqual((r.status_code, sorted((y["from"], y["until"]) for y in stored(pid))), (200, [("0001-01-01", "2026-12-10"), ("2026-12-11", None)]), r.body)
+        now_, before = r.json()["lines"]
+        self.assertEqual((now_["from"], before["from"], before["until"]), ("2026-12-11", None, "2026-12-10"))
+        self.refused(ask("PUT", pid, {**now_, "from": None}, rid), 400, "Pick the date it starts from.", "from")
+        self.refused(ask("POST", pid, {**now_, "from": None}), 400, "Pick the date it starts from.", "from")
+
+    def test_two_with_an_end_that_means_none(self):
+        """Neither has an end: none is said."""
+        pid = made.simple(("08:00",))
+        x = of(pid)["lines"][0]
+        ask("PUT", pid, {**x, "times": at("20:00")}, x["id"])
+        new, old = of(pid)["lines"]
+        with database() as db, dbm.transaction(db):
+            med_reminders.change(db, pid, new["id"], phone.session(db), {**med_reminders.body(db, pid, new["id"]), "until": "9999-12-31"})
+        self.assertEqual(ask("PUT", pid, {**old, "until": None}, old["id"]).json()["done_said"].replace("\u00a0", " "), "Schedule saved. From today, this line and the one at 8:00 PM both give doses.")
 
     def test_no_days_left(self):
         """Its until on the days before too: refused at that field, with nothing changed."""
