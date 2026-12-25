@@ -5,7 +5,8 @@ role on the profile. A profile is removed by the route every install has, DELETE
 
   GET    /api/profiles/{pid}/phone/changes?after=   what was changed by hand, newest first, 50 at a time, each with what undoes it,
                                                     and "unread" (phone_more.changes); 400 for an after there isn't
-  GET    /api/profiles/{pid}/phone/also             what's kept with no screen in this version, counted (phone_more.also)
+  GET    /api/profiles/{pid}/phone/also             what's kept with no screen in this version, counted, and the
+                                                    allergies and conditions by name (phone_more.also)
   GET    /api/profiles/{pid}/phone/profile          {"fields", "removing", "export", "unread"} (phone_more.profile)
   PUT    /api/profiles/{pid}/phone/profile          {"key", "value"}: one of the fields changed; GET's answer, 400 in words for a
                                                     value or a key it doesn't take
@@ -44,7 +45,7 @@ def changes(pid: int, after: str = "", s=Depends(user), db=Depends(get_db)):
 @router.get("/api/profiles/{pid}/phone/also")
 def also(pid: int, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
-    return _json(phone_more.also(db, pid))
+    return _json(phone_more.also(db, pid, s["id"]))
 
 
 @router.get("/api/profiles/{pid}/phone/profile")

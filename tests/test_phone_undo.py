@@ -924,10 +924,11 @@ class Medications(Undo):
                     self.assertEqual((self.lines(pid), self.hangs(pid)["med_doses"]), (want, ["fictionamide"]))
 
     def reviewed_notes(self, pid, files):
-        """(what the review of the files says of medications, the import once it's added)."""
+        """(what the review of the files says of medications, the import once it's added). What becomes of a schedule is open, and no loss of the file's."""
         jid = self.reviewed(pid, files)["id"]
-        notes = [x["said"] for x in inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()["notes"]]
-        return notes, adding.saved(pid, jid)["import_id"]
+        r = inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
+        self.assertEqual((r["left"], [x for x in r["notes"] if not x["open"] and ("chedule" in x["said"] or "was set" in x["said"])]), (None, []))
+        return [x["said"] for x in r["notes"]], adding.saved(pid, jid)["import_id"]
 
     def test_a_hidden_one_gets_the_name_of_one_thats_shown(self):
         """Its schedule doesn't go along till the record is shown again: then it's said, and paused, as it reminded nobody; and it comes back at Undo, still paused."""
@@ -1759,7 +1760,7 @@ class Rings(Undo):
         self.assertEqual({k for k, _ in self.lines(pid).values()}, {"fictinol"})
         said, = [x for x in notes if "What was set" in x]
         self.assertIn("1 tablet at 11:57 PM every day", said)
-        self.assertRegex(said, r"1 tablets at 11:58 PM every day until \d+ \w{3} \d{4}")
+        self.assertRegex(said, r"1 tablets at 11:58 PM every day until \w{3} \d+, \d{4}")
         self.assertEqual((self.reminders(pid), bool(n)), (n, True))
         self.undo(pid, iid)
         self.assertEqual((self.lines(pid)[i], self.lines(pid)[before], self.reminders(pid)), (("fictionamide", 0), ("fictionamide", 0), n))
@@ -2717,8 +2718,8 @@ class Damaged(Undo):
         sound, own = self.entries(), self.second
         self.assertEqual(sound[own]["name"], "Mine")
         gone = {"id": third, "at": row["at"], "label": history.NOT_KEPT, "state": "undone", "can_undo": False, "undone_at": row["at"], "undone_by": sound[third]["undone_by"],
-                "files": [], "file_count": 0, "counts": {}, "removal": False, "watch": False, "lab_matches": 0}
-        for t, column, one, what in (("imports", "name", own, {"name": None}), ("jobs", "summary", own, {"range": None}), ("uploads", "manifest", own, {"files": [], "file_count": 0}),
+                "files": [], "file_count": 0, "counts": {}, "removal": False, "watch": False, "lab_matches": 0, "file": None}
+        for t, column, one, what in (("imports", "name", own, {"name": None}), ("jobs", "summary", own, {"range": None, "file": None}), ("uploads", "manifest", own, {"files": [], "file_count": 0}),
                                      ("imports", "note", typed, {}), ("import_undos", "entry", third, {**dict.fromkeys(sound[third]), **gone})):
             for value in (SCRAP, self.PLAIN, crypto.enc("[1]")) if column != "name" else (SCRAP,):
                 with self.subTest(t, column=column, value=value[:12]):

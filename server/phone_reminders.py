@@ -36,7 +36,7 @@ DUE_FOR = 12 * 3600   # later than that it's another day's, and the phone shows 
 BACKUP_AT = "10:00"
 BACKUP_SAID = "Sanguity: it's time to save a backup"
 OPEN_SAID = "{}. Open Sanguity to keep reminders coming."
-NOTICE = "Not every reminder for {} could be worked out. Open Medications to check the schedule."
+NOTICE = "Some of {0}'s reminders won't come. Look at the schedule of each of {0}'s medications."
 log = logging.getLogger("sanguity.phone_reminders")
 
 

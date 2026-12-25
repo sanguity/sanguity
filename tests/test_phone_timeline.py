@@ -148,7 +148,7 @@ function shown(run) {
   const lists = run.qs.map(q => {
     state.q = q.trim().toLowerCase(); tlAbnDays();
     return tlListed(EV.filter(visible), true).map(e => ({id: e.id, ts: e.ts, t: e.t, kind: CAT_OF[e.k].k, title: e.title, day: isoDay(e.ts),
-      under: [tlAbn(e) ? tlAbnSaid(e) : "", e.sub].filter(Boolean).join(" · ") || (e.title === KIND_LABEL[e.k] ? "" : KIND_LABEL[e.k])}));
+      under: e.sub || (e.title === KIND_LABEL[e.k] ? "" : KIND_LABEL[e.k]), abn: tlAbn(e) ? tlAbnSaid(e) : null}));
   });
   const draws = !run.results ? [] : EV.filter(e => e.k === "lab").map(e => [e.id, DATA.details[e.id].ids.flatMap(i => { const d = DATA.details[i], ev = byId.get(i);
     return (d?.rows || []).map((row, n) => { const at = rowPoint(d, n, ev), sn = at?.s.name ?? d.series?.[n] ?? row[0];
@@ -265,6 +265,16 @@ def in_order(page):
             for r in (sorted(run, key=lambda r: r["id"]) if len({r["t"] for r in run}) > 1 else run)]
 
 
+CALLED = {"Lab draw": "Lab results", "Conversation": "Messages"}   # what the page calls a kind: how the phone does
+
+
+def as_there(r):
+    """A row's flag_said in the page's words, which call one that's only flagged "out of range or flagged" too."""
+    if r["flag"] is None:
+        return r["flag_said"]
+    return re.sub(r"^(\d+) flagged$", r"\1 out of range or flagged", r["flag_said"].replace("outside range", "out of range"))
+
+
 class Agrees(unittest.TestCase):
     maxDiff = 3000
 
@@ -287,8 +297,8 @@ class Agrees(unittest.TestCase):
                 mine.append(((name, units, zone), lists, draws))
         for (at, lists, draws), page in zip(mine, on_the_page(pages, runs), strict=True):
             for q, a, b in zip(queries, lists, page["lists"], strict=True):
-                b = in_order(b)
-                self.assertEqual([{k: v for k, v in r.items() if k != "docs"} for r in a], b, (at, q))
+                b = [{**r, **{k: CALLED.get(r[k], r[k]) for k in ("title", "under")}} for r in in_order(b)]
+                self.assertEqual([{**{k: v for k, v in r.items() if k not in ("docs", "flag", "flag_said")}, "abn": as_there(r)} for r in a], b, (at, q))
                 n += len(a)
             for i, want in page["draws"]:
                 for x, w in zip(draws[i], want):
@@ -296,7 +306,7 @@ class Agrees(unittest.TestCase):
                     if u != pu and v == pv and common.unit_key(u) == common.unit_key(pu):
                         other.add((x["said"], w[1]))
                         w[1] = x["said"]
-                self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and x["range_said"][6:]] for x in draws[i]], [w[:4] for w in want], (at, i))
+                self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and re.sub("^Range:? ", "", x["range_said"])] for x in draws[i]], [w[:4] for w in want], (at, i))
                 for x, (*_, place) in zip(draws[i], want, strict=True):   # (the page's in tenths of a percent)
                     self.assertEqual(x["place"] is None, place is None, (at, i, x))
                     self.assertAlmostEqual((x["place"] or 0) * 100, float((place or "0").rstrip("%")), delta=.0501, msg=(at, i, x))
@@ -334,12 +344,32 @@ class Agrees(unittest.TestCase):
         bring(pid, TIE)
         self.agrees({"made up": pid})
         seen_as()
-        under = {r["title"]: r["under"] for r in every(pid)}
-        self.assertEqual(under["4 lab results"], "2 out of range or flagged · CBC w/o diff, Vitamin D, 25-hydroxy")
-        self.assertEqual(under["2 lab results"], "2 out of range · Outside panel", "her own range judges the magnesium")
-        self.assertEqual({r["title"]: r["under"] for r in every(pid, q="hemoglobin")}["4 lab results"], "1 out of range · CBC w/o diff, Vitamin D, 25-hydroxy")
+        under, flags = ({r["title"]: x(r) for r in every(pid)} for x in (lambda r: r["under"], lambda r: (r["flag"], r["flag_said"])))
+        self.assertEqual((under["4 lab results"], flags["4 lab results"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", ("flagged", "2 outside range or flagged")))
+        self.assertEqual((under["2 lab results"], flags["2 lab results"]), ("Outside panel", ("flagged", "2 outside range")), "her own range judges the magnesium")
+        found, = (r for r in every(pid, q="hemoglobin") if r["title"] == "4 lab results")
+        self.assertEqual((found["under"], found["flag"], found["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "1 outside range"))
+        page = pt.record(DB, pid, UID, found["id"])
+        self.assertEqual((page["under"], page["flag"], page["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "2 outside range or flagged"))
+        self.assertEqual({r["id"] for r in every(pid, q="lab draw")}, {r["id"] for r in every(pid) if r["kind"] == "lab"}, "found by what the page calls it too")
+        self.assertEqual(flags["Visit"], (None, None))
         self.assertEqual(under["Influenza vaccine"], "Immunization", "its kind where nothing else is said")
         self.assertEqual(under["Visit"], "")
+
+    def test_outside_or_only_flagged(self):
+        """Outside its range only where that's known: a record that came with a number alone may mean either."""
+        made = of(report(1, "2026-03-02T08:30:00", "PANEL", [["Zinc", "20", "ng/mL", "", "A"], ["Copper", "3", "ng/mL", "5-9", "L"]]),
+                  ev(2, "lab", "2026-03-02T08:30:00", "2 lab results", "PANEL", {"type": "labday", "ids": [1]}),
+                  ev(3, "imaging", "2026-03-04T08:30:00", "Chest X-ray", abn=2), ev(4, "procedure", "2026-03-05T08:30:00", "Pap smear", abn=1),
+                  ev(5, "lab", "2026-03-06T08:30:00", "1 lab result", "OTHER", abn=1),
+                  labs=[lab("Zinc", "ng/mL", [["2026-03-02T08:30:00", 20, None, None, "A", "20"]]), lab("Copper", "ng/mL", [["2026-03-02T08:30:00", 3, 5, 9, "L", "3"]])])
+        pid = profile("Either", made)
+        seen_as()
+        said = {r["title"]: r["flag_said"] for r in every(pid)}
+        self.assertEqual(said, {"2 lab results": "2 outside range or flagged", "Chest X-ray": "2 outside range or flagged", "Pap smear": "1 outside range or flagged",
+                                "1 lab result": "1 outside range or flagged"})
+        for q, want in (("zinc", "1 flagged"), ("copper", "1 outside range")):
+            self.assertEqual([r["flag_said"] for r in every(pid, q=q)], [want], q)
 
     def test_a_unit_written_two_ways(self):
         made = [of(report(1, f"2026-06-1{n}T08:00:00", "CBC", [["Platelet Count", v, u, "150-400", ""]]),
@@ -553,8 +583,8 @@ class Record(unittest.TestCase):
         got = [(x["group"], x["label"], x["said"], x["flag"], x["flag_said"], x["range_said"]) for x in r["lines"] if "flag" in x]
         self.assertEqual(got, [("CBC w/o diff", "Hb", "11.4 g/dL", "low", "Low", "Range 12–15.5"), ("CBC w/o diff", "Platelets", "250 10³/µL", None, None, "Range 150–400"),
                                ("Vitamin D, 25-hydroxy", "Vitamin D", "20 ng/mL", "flagged", "Flagged", "Range 30–100"),
-                               ("Vitamin D, 25-hydroxy", "Color of Urine", "Yellow", None, None, "Range Yellow")])
-        self.assertEqual((said(r, "Results"), said(r, "Ordered by"), r["at"], r["kind_said"]), (["4"], ["Dr. Avery Lin"] * 3, "2026-03-02T08:30", "Lab draw"), "the draw's, and each report's")
+                               ("Vitamin D, 25-hydroxy", "Color of Urine", "Yellow", None, None, "Range: Yellow")])
+        self.assertEqual((said(r, "Results"), said(r, "Ordered by"), r["at"], r["kind_said"]), (["4"], ["Dr. Avery Lin"] * 3, "2026-03-02T08:30", "Lab results"), "the draw's, and each report's")
         facts = [(x["group"], x["label"], x["said"], x.get("date")) for x in r["lines"] if x.get("group") and "flag" not in x]
         self.assertEqual(facts, [("CBC w/o diff", "Ordered by", "Dr. Avery Lin", None), ("CBC w/o diff", "Status", "Final", None)] + [
             ("Vitamin D, 25-hydroxy", *x) for x in (("Collected", "2026-03-02", True), ("Resulted", "2026-03-03T07:15", True), ("Ordered by", "Dr. Avery Lin", None),

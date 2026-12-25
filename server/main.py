@@ -2158,6 +2158,8 @@ class ProfileIn(BaseModel):
 
 def _profile_name(name):
     name = bidi.strip(name or "").strip()   # (#1818) a right-to-left override would show the name other than as typed
+    if config.PHONE and not 1 <= len(name) <= 80:
+        raise HTTPException(400, "That name is too long. 80 characters at most." if name else "Type a name.")
     if not 1 <= len(name) <= 80:
         raise HTTPException(400, "Profile names are 1 to 80 characters.")
     if not sec.valid_utf8(name):

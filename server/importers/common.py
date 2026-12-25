@@ -564,6 +564,48 @@ def read_member(zf, info, zip_size, limit):
     return b"".join(out)
 
 
+# ------------------------------------------------------------------ what can't be added, and why
+
+class LeftOut:
+    """An importer's notes, in `warnings`, of what it leaves out. A server says each where it's met, in the words given. In
+    the phone app they're said once for each kind, by say() when all is read: how many, why, and the files' names without
+    their folders. kinds: another LeftOut's, to be counted with it."""
+
+    def __init__(self, warnings, kinds=None):
+        self.warnings, self.kinds = warnings, {} if kinds is None else kinds
+
+    def add(self, said, n, one, many="", names=(), so=("it can't be added", "they can't be added")):
+        """said: a server's note, None where it says nothing. n things, of which the phone says `one` ("letter has no date") or `many`; with n None
+        `one` is its whole note."""
+        import sys
+        config = sys.modules.get("server.config")   # (as zip_ratio has it)
+        if not (config and config.PHONE):
+            self.warnings += [said] if said else []
+            return
+        kind = self.kinds.setdefault((one, many, so), [0, []])
+        kind[0] += n or 0
+        kind[1].extend(re.sub("[“”]", '"', x.rsplit("/", 1)[-1]) for x in names)
+
+    def say(self):
+        for (one, many, so), (n, names) in self.kinds.items():
+            if not n:
+                self.warnings.append(one)
+                continue
+            named = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names[:3]] + ([f"{len(names) - 3:,} more"] if len(names) > 3 else [])
+            self.warnings.append(f"{n:,} {one if n == 1 else many}, so {so[n != 1]}"
+                                 + (": " + " and ".join(x for x in (", ".join(named[:-1]), named[-1]) if x) if named else "."))
+        self.kinds.clear()
+
+
+_CANT_ADD = re.compile(r"(\d[\d,]{0,11}) [^“]*, so (?:it|they) can't be added\b")
+
+
+def cant_add(note):
+    """How many things a note of LeftOut.say's says can't be added; None for any other note."""
+    m = _CANT_ADD.match(note)
+    return int(m[1].replace(",", "")) if m else None
+
+
 # ------------------------------------------------------------------ JSON read whole (#1186)
 # What an importer's JSON may take of the server's memory once loaded, by json_cost's estimate: a file is read into
 # Python objects whole, and 16 MB of "[]," (an 82 KB zip within the zip-bomb rule) took 437 MB. json_cost counts

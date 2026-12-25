@@ -138,6 +138,7 @@ class _Out:
         self.events, self.details, self.eid, self.keys = [], {}, 0, set()
         self.labs, self.panel_votes = {}, collections.defaultdict(collections.Counter)
         self.weights, self.warnings = {}, []
+        self.left = common.LeftOut(self.warnings)
         self.seen_visits, self.stay_days = set(), set()
         self.odd_units = set()   # weights in a unit not known, each once however many visit records repeat it
         self.problems, self.family = [], []   # the visit records' (_add_lists), what they're made from (_lists):
@@ -179,6 +180,10 @@ class _Out:
         return self.eid
 
 
+UNREAD = ("file can't be read", "files can't be read")   # (common.LeftOut)
+UNREAD_VISIT = ("visit record can't be read", "visit records can't be read")
+
+
 def _load_json(files, rel, out):
     """A JSON file of the export, or None (with a warning) when what it holds can't be read. One that would take more
     memory than a health record does, with the export's JSON read before it, refuses the upload (common.load_json, #1186).
@@ -188,13 +193,13 @@ def _load_json(files, rel, out):
     except TooLarge:
         raise
     except TooDeep as e:
-        out.warnings.append(str(e))
+        out.left.add(str(e), 1, *UNREAD, names=[rel])
         return None
     except (UnicodeDecodeError, ValueError) as e:
-        out.warnings.append(f"{rel} couldn't be read ({type(e).__name__}: {str(e)[:80]}) and was left out.")
+        out.left.add(f"{rel} couldn't be read ({type(e).__name__}: {str(e)[:80]}) and was left out.", 1, *UNREAD, names=[rel])
         return None
     if not isinstance(doc, dict):
-        out.warnings.append(f"{rel} isn't the JSON object an Epic export writes, so it was left out.")
+        out.left.add(f"{rel} isn't the JSON object an Epic export writes, so it was left out.", 1, *UNREAD, names=[rel])
         return None
     return doc
 
@@ -219,7 +224,8 @@ def _results(out, tr, rel, org, tag, infer_stays):
     """build.py's epic_results(): one event per result, a lab-day event per day, stays guessed from inpatient results."""
     groups, results = tr.get("groups") or [], tr.get("details")
     if not isinstance(results, dict) or not isinstance(groups, list):
-        out.warnings.append(f"{rel} has no \"details\" of test results, so no results were read.")
+        out.left.add(f"{rel} has no \"details\" of test results, so no results were read.", None,
+                     "The test results file can't be read, so its results can't be added.")
         return
     group_of = {k: g for g in groups if isinstance(g, dict) for k in g.get("resultList") or []}
     lab_days = collections.defaultdict(lambda: {"n": 0, "abn": 0, "orders": set(), "ids": []})
@@ -296,8 +302,8 @@ def _results(out, tr, rel, org, tag, infer_stays):
                 out.add(t, kind if kind != "lab" else "study", d.get("orderName") or r.get("name") or "Result", sub, det,
                         abn=abn_here or None, key=key)
     if undated:
-        out.warnings.append(f"{undated} result{'s' if undated != 1 else ''} in {rel} had no date and "
-                            f"{'were' if undated != 1 else 'was'} left out.")
+        out.left.add(f"{undated} result{'s' if undated != 1 else ''} in {rel} had no date and "
+                     f"{'were' if undated != 1 else 'was'} left out.", undated, "result has no date", "results have no date")
     by_id = {e["id"]: e for e in out.events}
     for day, ld in lab_days.items():   # one visible "lab draw" event per day, linking to that day's results
         first = min((by_id[i] for i in ld["ids"]), key=lambda e: e["t"])
@@ -326,12 +332,15 @@ def _messages(out, msg, long_full, org):
                 return u.get("name") or ""
         return a.get("displayName") or ""
 
+    undated = 0
     for hid, c in (msg.get("details") or {}).items():
         full = long_full.get(hid)
         msgs = (full or c).get("messages") or []
         xu = (full or {}).get("users") or c.get("users") or {}
         msgs = sorted(msgs, key=lambda x: x.get("deliveryInstantISO") or "")
-        msgs = [x for x in msgs if iso(x.get("deliveryInstantISO"))]   # one with no date or not on the calendar (#1360) is left out, the rest kept
+        dated = [(iso(x.get("deliveryInstantISO")), x) for x in msgs]
+        undated += sum(not t and not common.says_a_date(x.get("deliveryInstantISO")) for t, x in dated)   # (one not on the calendar is said apart)
+        msgs = [x for t, x in dated if t]   # one with no date or not on the calendar (#1360) is left out, the rest kept
         if not msgs:
             continue
         folders = (listing.get(hid) or {}).get("folders") or []
@@ -346,6 +355,8 @@ def _messages(out, msg, long_full, org):
                 f"{len(msgs)} message{'s' if len(msgs) != 1 else ''}" + (f" · {', '.join(people[:3])}" if people else "") + (f" · {org}" if org else ""),
                 det, end=iso(msgs[-1].get("deliveryInstantISO")) if len(msgs) > 1 else None,
                 key=_hkey(t, "conversation", subject, org))
+    if undated:
+        out.left.add(None, undated, "message has no date", "messages have no date")   # (a server says nothing of them)
 
 
 def _letters(out, let):
@@ -370,19 +381,20 @@ def _letters(out, let):
         out.add(t, "letter", title, dep, {"type": "letter", "html": body},
                 key=_hkey(t, "letter", dep, hashlib.sha256(body.encode("utf-8")).hexdigest()))
     if undated:
-        out.warnings.append(f"{undated} letter{'s' if undated != 1 else ''} had no date and {'were' if undated != 1 else 'was'} left out.")
+        out.left.add(f"{undated} letter{'s' if undated != 1 else ''} had no date and {'were' if undated != 1 else 'was'} left out.",
+                     undated, "letter has no date", "letters have no date")
 
 
 def _documents(out, files, root, org):
     """documents/<file> and documents/<folder>/<file>, named <date>_<name>[_<n>].<ext>."""
-    skipped = 0
+    skipped = []
     pre = root + "documents/"
     for rel in sorted(files):
         if not rel.startswith(pre) or rel[len(pre):].count("/") > 1:
             continue
         mm = DOC_NAME.match(rel.rsplit("/", 1)[-1])
         if not mm or mm.group(3).lower() == "json":
-            skipped += not rel.lower().endswith(".json")
+            skipped += [] if rel.lower().endswith(".json") else [rel]
             continue
         if not iso(mm.group(1)):   # a date that isn't on the calendar: left out, said (#1360)
             continue
@@ -390,14 +402,23 @@ def _documents(out, files, root, org):
         out.add(iso(date), "document", name, ext.upper() + (f" · {org}" if org else ""),
                 {"type": "file", "url": rel, "ext": ext.lower()}, key=f"{NAME}:document:{rel[len(root):]}")
     if skipped:
-        out.warnings.append(f"{skipped} file{'s' if skipped != 1 else ''} in {pre} {'weren' if skipped != 1 else 'wasn'}'t named "
-                            f"like an Epic export's documents (<date>_<name>.<ext>) and {'were' if skipped != 1 else 'was'} left out.")
+        n = len(skipped)
+        out.left.add(f"{n} file{'s' if n != 1 else ''} in {pre} {'weren' if n != 1 else 'wasn'}'t named "
+                     f"like an Epic export's documents (<date>_<name>.<ext>) and {'were' if n != 1 else 'was'} left out.",
+                     n, "document's file name has no date", "documents' file names have no date", names=skipped)
 
 
 # ------------------------------------------------------------------ C-CDA visit records
 
-def _too_large(name):
-    return f"{name} is larger than {MAX_VISIT_BYTES // 1024 ** 2} MB, far larger than a visit record, and was left out."
+def _too_large(out, name):
+    mb = MAX_VISIT_BYTES // 1024 ** 2
+    out.left.add(f"{name} is larger than {mb} MB, far larger than a visit record, and was left out.",
+                 1, f"visit record is larger than {mb} MB", f"visit records are larger than {mb} MB", names=[name])
+
+
+def _too_many(out, pre):
+    out.left.add(f"The zips in {pre} hold more than can be read; the rest was left out.", None,
+                 "The visit records hold more than can be read, so the rest can't be added.")
 
 
 def _cda_files(out, files, root):
@@ -411,7 +432,7 @@ def _cda_files(out, files, root):
             with opened(files[rel]) as f:
                 raw = f.read(MAX_VISIT_BYTES + 1)
             if len(raw) > MAX_VISIT_BYTES:
-                out.warnings.append(_too_large(rel))
+                _too_large(out, rel)
                 continue
             yield rel, raw
         elif low.endswith(".zip"):
@@ -423,30 +444,31 @@ def _cda_files(out, files, root):
                             continue
                         name = f"{rel}!{info.filename}"
                         if info.flag_bits & 0x1:
-                            out.warnings.append(f"{name} is password-protected and was left out.")
+                            out.left.add(f"{name} is password-protected and was left out.", 1, "visit record has a password",
+                                         "visit records have a password", names=[name])
                             continue
                         members += 1
                         if members > MAX_ZIP_MEMBERS or total + info.file_size > MAX_ZIP_BYTES:
-                            out.warnings.append(f"The zips in {pre} hold more than can be read; the rest was left out.")
+                            _too_many(out, pre)
                             return
                         try:
                             raw = read_member(z, info, zsize, min(MAX_VISIT_BYTES, MAX_ZIP_BYTES - total))
                         except ValueError as e:
-                            out.warnings.append(f"{rel}: {e}")
+                            out.left.add(f"{rel}: {e}", 1, *UNREAD_VISIT, names=[name])
                             continue
                         if len(raw) > MAX_VISIT_BYTES:
-                            out.warnings.append(_too_large(name))
+                            _too_large(out, name)
                             continue
                         total += len(raw)
                         if total > MAX_ZIP_BYTES:
-                            out.warnings.append(f"The zips in {pre} hold more than can be read; the rest was left out.")
+                            _too_many(out, pre)
                             return
                         yield name, raw
             except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, EOFError, OSError, RuntimeError) as e:
                 cause = e.__context__ if isinstance(e, zipfile.BadZipFile) else e   # (zipfile says a disk's error at its end so)
                 if isinstance(cause, OSError) and cause.errno not in (None, errno.EINVAL):
                     raise cause   # it can't be opened or read (_load_json); those two are how a damaged zip's data and offsets fail
-                out.warnings.append(f"{rel} couldn't be unpacked ({type(e).__name__}) and was left out.")
+                out.left.add(f"{rel} couldn't be unpacked ({type(e).__name__}) and was left out.", 1, *UNREAD, names=[rel])
 
 
 def _cda_docs(out, files, root):
@@ -459,7 +481,7 @@ def _cda_docs(out, files, root):
         try:
             doc = ccda.Doc(name, ccda.load_bytes(name, raw))
         except ValueError as e:
-            out.warnings.append(str(e))
+            out.left.add(str(e), 1, *UNREAD_VISIT, names=[name])
             continue
         del raw
         yield doc
@@ -468,7 +490,7 @@ def _cda_docs(out, files, root):
 
 def _cda_orgs(files, root):
     """The health system each visit record names (ccda.header_org: its header alone, parsed up to its body)."""
-    sink = types.SimpleNamespace(warnings=[])   # what reading them says is said when they're read for their records
+    sink = types.SimpleNamespace(warnings=[], left=common.LeftOut([]))   # what reading them says is said when they're read for their records
     for name, raw in _cda_files(sink, files, root):
         if ccda._score(raw[:ccda.HEAD_BYTES]):
             yield ccda.header_org(raw)
@@ -753,6 +775,7 @@ def _export(out, files, root, parts, org=None, tag=None):
             _letters(out, let)
     _documents(out, files, root, org)
     cda = types.SimpleNamespace(warnings=[])
+    cda.left = common.LeftOut(cda.warnings, out.left.kinds)
     read = LISTS + (("results",) if parts.get("results") else ())   # its results are the export's own
     for doc in _cda_docs(cda, files, root):   # one at a time (#1186)
         if named:   # named by the caller (build.py, from sources.json): the visit records' stays and visits use it too
@@ -836,6 +859,7 @@ def parse(files, org=None, tag=None):
     out = _Out()
     for root, parts in roots.items():
         _export(out, files, root, parts, org, tag)
+    out.left.say()
     _add_lists(out)
     _fold_external(out)
     if out.odd_units:

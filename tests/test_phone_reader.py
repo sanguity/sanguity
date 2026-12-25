@@ -32,7 +32,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
 import pypdf   # noqa: E402
 
-from server import accounts, config, crypto, cycle_tracking, db as dbm, doc_add, ecg, export, handed, importers as reg, jobs, journal_photos, ocr   # noqa: E402
+from server import accounts, config, crypto, cycle_tracking, db as dbm, doc_add, ecg, export, handed, importers as reg, jobs, journal_photos, ocr, phone_review   # noqa: E402
 from server import profiles as prof, reader, records, sandbox, unitreview, uploads   # noqa: E402
 
 from server.importers import _ofx, _payments, csv_labs   # noqa: E402
@@ -370,6 +370,31 @@ def as_seen(v):
     return walk(v)
 
 
+# an importer's note of what it leaves out (common.LeftOut), on a server, and in the app
+LEFT_OUT = re.compile(r"(?:(\d+) (?:lab )?(?:results?|letters?|files?|entr(?:y|ies)) .*|\S+ (?:couldn't be read|isn't the JSON object) .*)(?:was|were) left out\.", re.S)
+CANT_ADD = re.compile(r"([\d,]+) .*, so (?:it can't be added|they can't be added|it's added once|each is added once)\b.*", re.S)
+
+
+def counted(job, note):
+    """A job with those of its notes that note matches counted: how many things they leave out."""
+    if not (isinstance(job, dict) and "warnings" in job):
+        return job
+    left = [m for w in job["warnings"] or [] if (m := note.fullmatch(w))]
+    kept = [w for w in job["warnings"] or [] if not note.fullmatch(w)]
+    said = re.sub(r"(Nothing in the Epic MyChart export could be read\.) .*", r"\1", job["message"]) if job.get("message") else job.get("message")
+    return {**job, "warnings": kept, "message": said, "left out": sum(int((m[1] or "1").replace(",", "")) for m in left)}
+
+
+def as_phone(v):
+    """What a server says, v, with each import's source under the name the phone has for it."""
+    if isinstance(v, list):
+        return [as_phone(x) for x in v]
+    if not isinstance(v, dict):
+        return v
+    named = {"label": phone_review.TITLES[v["format"]]} if "origin" in v and "label" in v and v.get("format") in phone_review.TITLES else {}
+    return {k: as_phone(x) for k, x in v.items()} | named
+
+
 def life(files):
     """All a person sees of an upload: refused, or its review, its save and the profile's data.json."""
     pid = new_profile()
@@ -427,7 +452,7 @@ class Same(Reading):
                         there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read)", f"“{name}” ", x["message"])}
                                  if isinstance(x, dict) and x.get("state") == "failed" else x for x in there]
                     there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
-                    self.assertEqual(as_seen(life(u)), as_seen(there))
+                    self.assertEqual(as_seen([counted(x, CANT_ADD) for x in life(u)]), as_seen([counted(x, LEFT_OUT) for x in as_phone(there)]))
         return server
 
     def test_same_answers(self):

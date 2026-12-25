@@ -186,6 +186,7 @@ def parse(files, org=None, tag=None):
     ccd_rel = next((root + c for c in CCDS if root + c in files), None)
     ccd = _ccd(files, ccd_rel) if ccd_rel else None
     warnings = []
+    left = common.LeftOut(warnings)
     if ccd is not None:
         ccda.whose(ccd)
     said = _org(ccd) if ccd is not None else None   # (#968) the clinic as the export names it
@@ -260,9 +261,11 @@ def parse(files, org=None, tag=None):
             s["txt"].append([iso(t), raw])
         panel_votes[name][pan] += 1
     if no_date:
-        warnings.append(f"{no_date} lab result{'s' if no_date != 1 else ''} had no date and {'were' if no_date != 1 else 'was'} left out.")
+        left.add(f"{no_date} lab result{'s' if no_date != 1 else ''} had no date and {'were' if no_date != 1 else 'was'} left out.",
+                 no_date, "result has no date", "results have no date")
     if no_name:
-        warnings.append(f"{no_name} lab result{'s' if no_name != 1 else ''} had no test name and {'were' if no_name != 1 else 'was'} left out.")
+        left.add(f"{no_name} lab result{'s' if no_name != 1 else ''} had no test name and {'were' if no_name != 1 else 'was'} left out.",
+                 no_name, "result has no test name", "results have no test name")
     for day, pans in by_day.items():
         ids = []
         for pan, rows in pans.items():
@@ -439,7 +442,9 @@ def parse(files, org=None, tag=None):
 
     if dupes:
         n = sum(dupes.values())
-        warnings.append(f"{n} entr{'ies' if n != 1 else 'y'} repeated another exactly and {'were' if n != 1 else 'was'} left out.")
+        left.add(f"{n} entr{'ies' if n != 1 else 'y'} repeated another exactly and {'were' if n != 1 else 'was'} left out.",
+                 n, "entry repeats another exactly", "entries repeat others exactly", so=("it's added once", "each is added once"))
+    left.say()
     order = sorted(events, key=lambda e: e["t"])
     return {"data": {"source": f"CareSpace export · {org}", "events": order, "details": details, "labs": series,
                      "upcoming": upcoming, "problems": problems, "costs": [],

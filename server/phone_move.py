@@ -21,7 +21,7 @@ units its person looks at ("_display" in settings.json).
 import collections, functools, hashlib, itertools, json, posixpath, re
 from datetime import datetime, timedelta, timezone
 
-from . import clock, ecg, glucose, kinds, med_log, milestones, person, phone, phone_undo, settings, watch_store
+from . import clock, ecg, glucose, kinds, med_log, milestones, person, phone, phone_undo, plainwords, settings, watch_store
 from .importers import _payments, common
 
 SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a settings.json at most
@@ -42,7 +42,6 @@ NOTHING = "With this answer there's nothing to add."
 NOT_THEIRS = "Then this isn't added here. Open the profile it's for, or make one, and add it there."
 # what reading a value nobody checked can raise, besides the check's own refusal (a ValueError)
 BROKEN = (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError)
-_MONTHS = "January February March April May June July August September October November December".split()
 
 
 # ---------------------------------------------------------------- in the reader
@@ -426,10 +425,7 @@ _WORDS = {"person.birthDate": ("Birth date", "birth date", None), "person.sex": 
 _UNIT = {part: f"{part} unit" for part in settings.UNIT_CHOICES}   # one of the units, where it stays and others come
 
 
-def _long(day):
-    """14 March 1986."""
-    d = datetime.fromisoformat(day)
-    return f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
+_long = plainwords.day_said
 
 
 def _range_row(r):
@@ -658,6 +654,11 @@ def notes(about):
         out.append(f"{n:,} {'more of its' if left else 'of the export' + chr(39) + 's'} settings "
                    + ("isn't one this app takes, so it's left out." if n == 1 else "aren't ones this app takes, so they're left out."))
     return [(True, x) for x in out]
+
+
+def lost(about):
+    """How many things of told's notes() says are left out."""
+    return len(about["unfit"]) + about["doses_stay"] + len(about["left"]) + about["unknown"]
 
 
 def born_ask(about):

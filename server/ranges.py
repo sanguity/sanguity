@@ -40,6 +40,7 @@ The ranges are a profile setting (server/settings.py, section "ranges"), encrypt
 and sex are About this person's (#194, server/person.py: person.birthDate and person.sex; before #194 they were
 ranges.birthDate and ranges.sex, renamed in place by schema step 30). config() puts the three together for find().
 """
+from . import config as app_config
 from .importers import common
 from .person import age_on   # noqa: F401  (whole years on a day; here since #44)
 
@@ -115,6 +116,8 @@ def check_overrides(v):
         row = {"lab": lab, "unit": unit, "sex": sex, "ageFrom": a, "ageTo": b, "low": lo, "high": hi}
         for o in out:
             if (norm_name(o["lab"]), norm_unit(o["unit"]), o["sex"]) == (norm_name(lab), norm_unit(unit), sex) and _overlap(o, row):
+                if app_config.PHONE:
+                    raise RangeError(f"Two ranges for {lab} cover the same ages. Change the ages of one.")
                 who = "anyone" if sex == "any" else sex
                 raise RangeError(f"Two ranges for “{lab}” in {unit} for {who} cover the same ages; "
                                  "make their age bands separate (one row per band).")

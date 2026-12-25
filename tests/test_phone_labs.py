@@ -130,7 +130,7 @@ def on_the_page(pages, runs):
 
 
 def as_page(v):
-    return {"said": v["said"], "unit": v["unit"], "flag": v["flag_said"], "range": v["range_said"], "day": v["day"], "orig": v["reported_said"]}
+    return {"said": v["said"], "unit": v["unit"], "flag": v["flag_said"], "range": v["range_said"], "day": v["day"], "orig": v["reported_said"] and v["reported_said"].replace(", range ", ", ref ")}
 
 
 def labs(pid, show="all", after=0):
@@ -164,10 +164,29 @@ def reported(name, labs_, flagged=(), judged=()):
 
 # Labs' sentences over one lab
 HIGH, FINE = "The one lab is outside its reference range at its latest result", "The one lab isn't outside its reference range at its latest result"
-MARKED, NONE = "The one lab is outside its reference range or flagged by its report at its latest result", "No result given in numbers is outside its reference range at its latest result"
+MARKED, NONE = "The one lab is outside its reference range or flagged by its report at its latest result", "No number is outside its reference range"
 BARE = "The one lab has no reference range at its latest result"
-UNJUDGED = "Virus (fictional): given in words, not judged here."
+LATEST, UNJUDGED = f"{NONE} at its latest result", "1 result is in words."   # (LATEST: where another of its numbers is outside)
 NOT_LATEST = "No lab's latest number is outside its reference range"
+
+
+def phoned(text):
+    """A sentence of the web page's as the phone has it: the labs whose results are in words are counted, not named; changes are in words."""
+    def count(m):
+        n = sum(int(x[1].replace(",", "")) if (x := re.fullmatch(r"([\d,]+) more", name)) else 1 for name in re.split(", | and (?=[\\d,]+ more$)", m[2]))
+        return f"{m[1]}{n} result{' is' if n == 1 else 's are'} in words"
+    text = re.sub(r"(^|; )([^;]*?): given in words, not judged here", count, text)
+    text = re.sub("^No result given in numbers is", "No number is", text).replace("latest result given in numbers is flagged", "latest result in numbers is flagged")
+    return text.replace("dated ahead of today", "dated after today").replace("results dated ahead", "results dated after today")
+
+
+def arrows(chg):
+    return [chg[0] and chg[0].replace("↑", "Up").replace("↓", "Down"), chg[1]]
+
+
+def loose(text):
+    """Without whether it's said that a number is a lab's latest, which the phone leaves out where no other of its numbers is outside."""
+    return text and re.sub(r"^No (new )?number is outside its reference range( at its latest( new)? result)?", "No number is outside its reference range", text)
 
 
 def before(value, day, name="Virus (fictional)"):
@@ -267,8 +286,8 @@ class Same(unittest.TestCase):
 
     def agrees_but(self, pids, unlike, zone="America/New_York", word_for_word=()):
         """Each profile of one lab as the page has it, but for the cases named in unlike, where ours leads with, lists or names something else on
-        purpose: {case: (what the page lists, its rows' values and then its words, its sentence)}, each the page's own answer over every lab, as it
-        says it. word_for_word: those whose list and sentence are that very answer, but not agrees()'s of it, which leaves out a lab whose latest by time
+        purpose: {case: (what the page lists, its rows' values and then its words, its sentence)}, each the page's own answer over every lab, in
+        the phone's words (phoned). word_for_word: those whose list and sentence are that very answer, but not agrees()'s of it, which leaves out a lab whose latest by time
         is words not flagged, or whose chart's words claim an order here that isn't known."""
         self.assertLessEqual({*unlike, *word_for_word}, set(pids))
         self.agrees({str(k): pid for k, pid in pids.items() if k not in unlike and k not in word_for_word}, [("reported", zone)], ("2y",))
@@ -279,10 +298,10 @@ class Same(unittest.TestCase):
              "seen": latest_seen.state(made.DB, made.UID, pids[k]), "spans": []} for n, k in enumerate(named)])
         for k, x in zip(named, page, strict=True):
             x, got = x["all"], labs(pids[k])
-            theirs = [v["said"] for g in x["groups"] for r in g["rows"] for v in r["last"]] + [w[1] for w in x["words"]], x["find"]
-            ours = [v["said"] for r in rows(got) for v in (r["value"], *r["also"])], got["said"]
+            theirs = [v["said"] for g in x["groups"] for r in g["rows"] for v in r["last"]] + [w[1] for w in x["words"]], loose(phoned(x["find"]))
+            ours = [v["said"] for r in rows(got) for v in (r["value"], *r["also"])], loose(got["said"])
             if k in unlike:
-                self.assertEqual(theirs, unlike[k], k)
+                self.assertEqual(theirs, (unlike[k][0], loose(unlike[k][1])), k)
                 self.assertNotEqual(ours, theirs, k)
             else:
                 self.assertEqual(ours, theirs, k)
@@ -300,16 +319,16 @@ class Same(unittest.TestCase):
         for g, h in zip(groups, page["groups"], strict=True):
             for a, b in zip(g["labs"], h["rows"], strict=True):
                 self.assertEqual({"name": a["name"], "last": [as_page(v) for v in (a["value"], *a["also"])], "chg": [a["change_said"], a["change_since"]],
-                                  "age": a["age_said"], "old": a["old"], "isNew": a["new"]}, {k: v for k, v in b.items() if k != "id"}, at)
+                                  "age": a["age_said"], "old": a["old"], "isNew": a["new"]}, {k: arrows(v) if k == "chg" else phoned(v) if k == "age" else v for k, v in b.items() if k != "id"}, at)
         words = [r for g in got["groups"] if g["name"] == phone_labs.IN_WORDS for r in g["labs"]]
         self.assertEqual([[r["name"], r["value"]["said"], r["value"]["flag"], r["value"]["day"], r["before_said"]] for r in words],
                          [[n, v, FLAG.get(f), d, before] for n, v, f, d, before in page["words"]], at)
-        said = page["find"]
+        said = page["find"] and phoned(page["find"])
         if ahead:   # (the page's period ends today: it says nothing of those)
             said = said and said.replace("The one lab", "One lab")
             who = f"{len(ahead)} more" if said else f"{len(ahead)} labs" if len(ahead) > 1 else "The one lab"
-            said = f"{said + ' ' if said else ''}{who} {'has' if len(ahead) == 1 else 'have'} only {'new ' if at[1] == 'since' else ''}results dated ahead."
-        self.assertEqual(got["said"], said, at)
+            said = f"{said + ' ' if said else ''}{who} {'has' if len(ahead) == 1 else 'have'} only {'new ' if at[1] == 'since' else ''}results dated after today."
+        self.assertEqual(loose(got["said"]), loose(said), at)
         ids = [r["id"] for r in rows(got)]
         self.assertEqual(len(set(ids)), len(ids), at)
 
@@ -363,7 +382,7 @@ class Agrees(Same):
         seen_as()
         got = labs(pid)
         by = {r["name"]: r for r in rows(got)}
-        self.assertEqual((by["Troponin (fictional)"]["change_said"], by["Urine marker (fictional)"]["change_said"]), ("↑ 0.003", "change not worked out"))
+        self.assertEqual((by["Troponin (fictional)"]["change_said"], by["Urine marker (fictional)"]["change_said"]), ("Up 0.003", "change not worked out"))
         self.assertEqual((by["alpha (fictional)"]["change_said"], by["alpha (fictional)"]["old"]), ("no change", True))
         self.assertEqual([v["said"] for v in (by["Ferritin"]["value"], *by["Ferritin"]["also"])], ["12", "30.25"], "both at that time, the flagged one first")
         copper = by["Copper"]
@@ -398,6 +417,12 @@ class Labs(Same):
         inside("PUT", f"/api/profiles/{pid}/latest/seen", {"import": got["newest"]})
         self.assertEqual([x["name"] for x in rows(ask("since"))], ["Iron"])
 
+    def test_results_in_words_are_counted_not_labs(self):
+        seen_as()
+        day = [["2026-01-10T08:00:00", "Growth seen"], ["2026-01-10T09:00:00", "No growth yet"]]
+        pid = profile("Cultures", [lab("Culture (fictional)", "", [], txt=[["2025-01-10T08:00:00", "Earlier"], *day]), lab("Smear (fictional)", "", [], txt=day[:1])])
+        self.assertEqual(labs(pid)["said"], "No number is outside its reference range; 3 results are in words.")
+
     def test_words_alone(self):
         seen_as()
         pid = profile("Words", [lab("HIV 1/2 Antibody", "", [], txt=[["2026-01-10T08:00:00", "Non-reactive"], ["2025-01-10T08:00:00", "Not detected. " * 400]])])
@@ -405,8 +430,8 @@ class Labs(Same):
         r, = rows(got)
         self.assertEqual((r["value"]["said"], r["value"]["unit"], r["value"]["place"], r["value"]["note"], r["change_said"]),
                          ("Non-reactive", "", None, "given in words, not judged here", None))
-        self.assertEqual(got["said"], "No result given in numbers is outside its reference range at its latest result; HIV 1/2 Antibody: given in words, not judged here.")
-        self.assertEqual(labs(pid, "outside")["none_said"], "No lab's latest result given in numbers is flagged; HIV 1/2 Antibody: given in words, not judged here.")
+        self.assertEqual(got["said"], "No number is outside its reference range; 1 result is in words.")
+        self.assertEqual(labs(pid, "outside")["none_said"], "No lab's latest result in numbers is flagged; 1 result is in words.")
         x = one(pid, r["key"])
         self.assertEqual((x["chart"], x["results"], x["value"]["said"], x["next"]), (None, [], "Non-reactive", None))
         self.assertEqual([t["value"]["day"] for t in x["texts"]], ["2026-01-10", "2025-01-10"])
@@ -446,17 +471,17 @@ class Labs(Same):
         both = lab("Both (fictional)", "mg/L", [[day, 5, None, None, "", "5"]], txt=[["2026-06-10T08:00:00", "Seen"]])
         marked = lab("Marked (fictional)", "mg/L", [[day, 5, None, None, "H", "5"]])
         pids = {}
-        at, not_judged = "at its latest result", "Words: given in words, not judged here."
+        at, not_judged = "at its latest result", UNJUDGED
         for labs_, said in (
                 ([bare(1)], f"{BARE}."), ([bare(1), bare(2)], f"None of the 2 labs has a reference range {at}."),
                 ([fine, bare(1), bare(2)], f"None of the 3 labs is outside its reference range {at}; 2 of 3 came with no reference range."),
                 ([fine, fine2, bare(1)], f"None of the 3 labs is outside its reference range {at}; 1 of 3 came with no reference range."),
                 ([high, bare(1), bare(2)], f"1 of 3 labs is outside its reference range {at}; 2 of 3 came with no reference range."),
                 ([fine, bare(1), words], f"{NONE}; 1 of 3 came with no reference range; {not_judged}"),
-                ([bare(1), words], f"{NONE}; 1 of 2 came with no reference range; {not_judged}"), ([both], f"{NONE}; Both (fictional): given in words, not judged here."),
+                ([bare(1), words], f"{NONE}; 1 of 2 came with no reference range; {not_judged}"), ([both], f"{NONE}; {UNJUDGED}"),
                 ([marked], f"The one lab is outside its reference range {at}."),
-                ([ahead], "The one lab has only results dated ahead."),
-                ([fine, bare(1), ahead], f"None of the 2 labs is outside its reference range {at}; 1 of 2 came with no reference range. 1 more has only results dated ahead.")):
+                ([ahead], "The one lab has only results dated after today."),
+                ([fine, bare(1), ahead], f"None of the 2 labs is outside its reference range {at}; 1 of 2 came with no reference range. 1 more has only results dated after today.")):
             pid = profile("Bare", labs_)
             self.assertEqual(labs(pid)["said"], said)
             if ahead not in labs_:   # (alone, the page has no lab in its period)
@@ -478,7 +503,7 @@ class Labs(Same):
         both = lab("Both (fictional)", "mg/L", [[day, 5, None, None, "", "5"]], txt=[["2026-06-10T08:00:00", "Seen"]])
         later = lab("Number first (fictional)", "mg/L", [[day, 5, 0, 10, "", "5"]], txt=[["2026-06-10T08:00:00", "Negative"]])
         plain = lambda n: lab(f"Plain {n} (fictional)", "", [], txt=[[day, "Negative"]])   # noqa: E731
-        none, not_judged = "None of the {} labs is outside its reference range at its latest result", "given in words, not judged here."
+        none, not_judged = "None of the {} labs is outside its reference range at its latest result", UNJUDGED
         pids = {}
         for labs_, flagged, said in (
                 ([plain(1)], (), f"{FINE}."), ([plain(1), plain(2)], (), f"{none.format(2)}."),
@@ -486,12 +511,12 @@ class Labs(Same):
                 ([fine, plain(1), plain(2)], (), f"{none.format(3)}."),
                 ([high, plain(1), bare], (), f"1 of 3 labs is outside its reference range {at}; 1 of 3 came with no reference range."),
                 ([plain(1), bare], (), f"{none.format(2)}; 1 of 2 came with no reference range."),
-                ([plain(1), seen], (), f"{NONE}; Seen (fictional): {not_judged}"),
+                ([plain(1), seen], (), f"{NONE}; {not_judged}"),
                 ([fine, later], (), f"{none.format(2)}."),
                 ([fine, plain(1), plain(2)], ("Plain 1 (fictional)",),
                  f"1 of 3 labs is outside its reference range or flagged by its report {at}."),
-                ([fine, both], (), f"{NONE}; Both (fictional): {not_judged}"),
-                ([fine, seen], (), f"{NONE}; Seen (fictional): {not_judged}")):
+                ([fine, both], (), f"{NONE}; {not_judged}"),
+                ([fine, seen], (), f"{NONE}; {not_judged}")):
             pid = pids[str(len(pids))] = reported("Plain", labs_, flagged, judged=("Seen (fictional)", "Both (fictional)"))
             got = labs(pid)
             self.assertEqual((got["said"], got["counts"]["outside"]), (said, sum(x is high for x in labs_) + len(flagged)))
@@ -553,7 +578,7 @@ class Labs(Same):
                 # words nobody judged before the number, which the page doesn't name
                 (in_, "T18:00:00", unjudged, "T08:00:00"): (["5"], f"{FINE}."), (high, "T18:00:00", unjudged, "T08:00:00"): (["15"], f"{HIGH}."),
                 # words that aren't known to be later than the number, as one has its day alone
-                (high, "T08:00:00", unjudged, ""): (["Detected"], f"{NONE}{before(15, 10)}; {UNJUDGED}"),
+                (high, "T08:00:00", unjudged, ""): (["Detected"], f"{LATEST}{before(15, 10)}; {UNJUDGED}"),
                 **{(in_, *x): (["Detected"], f"{NONE}; {UNJUDGED}") for x in (("T08:00:00", unjudged, ""), ("", unjudged, "T18:00:00"))}}, zone)
         # its report's flagged words, and later that day others nobody judged: the flagged ones aren't lost behind a day's number
         x = lab(name, "mg/L", [["2026-05-10", 5, 0, 10, "", "5"]], txt=[["2026-05-10T08:00:00", "Detected"], ["2026-05-10T08:05:00", "Hemolyzed"]])
@@ -597,7 +622,7 @@ class Labs(Same):
                 # flagged words, then a number in range, then words nobody judged
                 ("flagged 08, in 10, unjudged 18", "in 10", "flagged 08", f"{NONE}; {UNJUDGED}"),
                 ("flagged 08, unjudged 10, in 18", "in 18", "flagged 08", f"{NONE}; {UNJUDGED}"),
-                ("high 08, in 10, unjudged 18", "unjudged 18", "high 08", f"{NONE}; {UNJUDGED}"),
+                ("high 08, in 10, unjudged 18", "unjudged 18", "high 08", f"{LATEST}; {UNJUDGED}"),
                 ("high 08, flagged 10, in 18, unjudged 08", "in 18", "flagged 10", f"{NOT_LATEST}; {UNJUDGED}"),
                 ("high 08, in 10, plain 18", "plain 18", "high 08", f"{FINE}."),
                 ("high 08, in 10, bare 18", "in 10", "high 08", f"{FINE} with a range."),
@@ -607,7 +632,7 @@ class Labs(Same):
                 ("high 08, in 09, flagged 10", "flagged 10", "in 09", f"{MARKED}."), ("flagged 08, unjudged 10, high 18", "high 18", "flagged 08", f"{MARKED}; {UNJUDGED}"),
                 ("high 08, flagged 08, unjudged 18", "high 08", "flagged 08", f"{MARKED} with a range; {UNJUDGED}"),
                 ("high 08, flagged 08, plain 18", "high 08", "flagged 08", f"{MARKED} with a range."),
-                ("flagged 08, unjudged 10, unjudged 18", "flagged 08", "unjudged 18", f"{MARKED} that can be judged; {UNJUDGED}"),
+                ("flagged 08, unjudged 10, unjudged 18", "flagged 08", "unjudged 18", f"{MARKED} that can be judged; 2 results are in words."),
                 # two numbers: one with its day alone, or no range, isn't known to be later or within it
                 ("high 08, in", "high 08", "in", f"{HIGH}."), ("high, in 18", "high", "in 18", f"{HIGH}."), ("high 08, in 18", "in 18", "high 08", f"{FINE}."),
                 ("low 08, bare 18", "low 08", "bare 18", f"{HIGH} with a range."), ("high 08, low 10, in", "low 10", "high 08", f"{HIGH}."),
@@ -617,7 +642,7 @@ class Labs(Same):
                 # flagged words beside a flagged number have a row too, and the sentence says so
                 ("high 08, flagged 08", "high 08", "flagged 08", f"{MARKED}."), ("flagged 08, high 18", "high 18", "flagged 08", f"{MARKED}."),
                 # words known to be later than the day's numbers lead, a flagged number before them said
-                ("high 08, unjudged 18", "unjudged 18", "high 08", f"{NONE}{before('15.08', 10)}; {UNJUDGED}"), ("high 08, plain 18", "plain 18", "high 08", f"{FINE}{before('15.08', 10)}."),
+                ("high 08, unjudged 18", "unjudged 18", "high 08", f"{LATEST}{before('15.08', 10)}; {UNJUDGED}"), ("high 08, plain 18", "plain 18", "high 08", f"{FINE}{before('15.08', 10)}."),
                 ("flagged 08, bare 18", "flagged 08", "bare 18", f"{MARKED} that can be judged."),
                 # a number's own day has words nobody judged: they're named, whether they lead or not
                 ("in, unjudged", "in", "unjudged", f"{NONE}; {UNJUDGED}"), ("in 18, unjudged 08", "in 18", "unjudged 08", f"{NONE}; {UNJUDGED}"),
@@ -627,7 +652,7 @@ class Labs(Same):
                 ("in 08, plain 10, unjudged", "plain 10", "in 08", f"{NONE}; {UNJUDGED}"),
                 # an earlier day's flagged number isn't counted, but said
                 ("high 08 -1, plain 08", "plain 08", "high 08 -1", f"{FINE}{before('15.081', 9)}."),
-                ("high 08 -1, unjudged 08", "unjudged 08", "high 08 -1", f"{NONE}{before('15.081', 9)}; {UNJUDGED}"),
+                ("high 08 -1, unjudged 08", "unjudged 08", "high 08 -1", f"{LATEST}{before('15.081', 9)}; {UNJUDGED}"),
                 ("high 08 -1, in -1, plain 08", "plain 08", "high 08 -1", f"{FINE}{before('15.081', 9)}."),
                 ("in 08 -1, flagged 08, unjudged 10", "flagged 08", "unjudged 10", f"{MARKED} that can be judged; {UNJUDGED}"),
                 ("high 08 -1, bare 08", "bare 08", None, f"{BARE}.")):
@@ -645,12 +670,12 @@ class Labs(Same):
             "high 00, in 08": (["5.08"], f"{FINE}."), "flagged 00, in 08": (["5.08"], f"{FINE}."), "flagged 08, bare 18": (["6.18"], f"{BARE}."),
             "high 08, in, flagged 10": (["5.00"], f"{FINE}."), "high 08, bare 09, flagged 10": (["Detected 10"], f"{MARKED}."),
             "high 08, in 10, bare 18": (["6.18"], f"{BARE}."), "high 08, in 10, bare 18, unjudged 18": (["6.18"], f"{BARE}; {UNJUDGED}"),
-            "in 00, plain 08": (["Negative 8"], f"{FINE}."), "high 00, unjudged 08": (["Hemolyzed 8"], f"{NONE}{before('15.00', 10)}; {UNJUDGED}"),
+            "in 00, plain 08": (["Negative 8"], f"{FINE}."), "high 00, unjudged 08": (["Hemolyzed 8"], f"{LATEST}{before('15.00', 10)}; {UNJUDGED}"),
             "in 08, plain 10, unjudged": (["Hemolyzed that day"], f"{NONE}; {UNJUDGED}"), "high 08 -1, in -1, plain 08": (["Negative 8"], f"{FINE}."),
             # so flagged words don't stand before others or a number of their day
             "flagged 08, unjudged 10, unjudged 18": (["Hemolyzed 18"], f"{NONE}; {UNJUDGED}"), "in 08 -1, flagged 08, unjudged 10": (["Hemolyzed 10"], f"{NONE}; {UNJUDGED}"),
             "flagged 08, in 10, unjudged 18": (["Hemolyzed 18"], f"{NONE}; {UNJUDGED}"), "high 08, flagged 08, plain 18": (["Negative 18"], f"{FINE}{before('15.08', 10)}."),
-            "high 08, flagged 08, unjudged 18": (["Hemolyzed 18"], f"{NONE}{before('15.08', 10)}; {UNJUDGED}"),
+            "high 08, flagged 08, unjudged 18": (["Hemolyzed 18"], f"{LATEST}{before('15.08', 10)}; {UNJUDGED}"),
             # it says nothing of the words where they're before the number, or before others
             "flagged 08, unjudged 10, in 18": (["5.18"], f"{FINE}."), "in 18, unjudged 08": (["5.18"], f"{FINE}."), "high 18, unjudged 08": (["15.18"], f"{HIGH}."),
             "bare 18, unjudged 08": (["6.18"], f"{BARE}."), "plain 18, unjudged 08": (["Negative 18"], f"{FINE}."), "flagged 08, high 18": (["15.18"], f"{HIGH}."),
@@ -671,14 +696,14 @@ class Labs(Same):
         self.agrees({"many": pid}, [("reported", "America/New_York")], ("2y",))
         self.assertTrue(labs(pid)["said"].endswith(f"{before('15.081', 9, 'C')}; 2 more flagged before a result in words."))
         both = {"A": "high 08, in 10, unjudged 18", "B": "bare 08"}
-        self.assertEqual(labs(days("Mixed", both))["said"], "No result given in numbers is outside its reference range at its latest result; 1 of 2 came with no reference range; A: given in words, not judged here.")
+        self.assertEqual(labs(days("Mixed", both))["said"], f"{LATEST}; 1 of 2 came with no reference range; {UNJUDGED}")
         pid = profile("No range", [lab(name, "mg/L", [["2026-05-09T08:00:00", 5, None, None, "H", "5"]], txt=[["2026-05-10T08:00:00", "Hemolyzed"]])])
-        self.assertEqual(labs(pid)["said"], f"{NONE}{before(5, 9)}; {UNJUDGED}")
+        self.assertEqual(labs(pid)["said"], f"{LATEST}{before(5, 9)}; {UNJUDGED}")
         # the number before the words is what led its own day: not another nobody could judge, or a bound with a range
         for first, later in ((["2026-05-09T08:00:00", 5, None, None, "H", "5"], ["2026-05-09T18:00:00", 6, None, None, "", "6"]),
                              (["2026-05-09T08:00:00", 15, 3, 10, "", "15"], ["2026-05-09T18:00:00", 8, 3, 10, "", "<8"])):
             pid = profile("Its own day", [lab(name, "mg/L", [first, later], txt=[["2026-05-10T08:00:00", "Hemolyzed"]])])
-            self.assertEqual(labs(pid)["said"], f"{NONE}{before(first[5], 9)}; {UNJUDGED}")
+            self.assertEqual(labs(pid)["said"], f"{LATEST}{before(first[5], 9)}; {UNJUDGED}")
         # of several labs, those in range at a result that isn't their latest
         self.assertEqual(labs(days("Mixed", {"A": "in 08", "B": "high 08, in 10, bare 18"}))["said"],
                          "None of the 2 labs is outside its reference range at its latest result or its latest with a range.")
@@ -696,12 +721,12 @@ class Labs(Same):
         old, new = "2026-05-09T08:00:00", "2026-05-10T08:00:00"
         high, fine = [[old, 12, 1, 9, "", "12"]], lambda t: [[t, 5, 1, 9, "", "5"]]   # noqa: E731
         words = lab("Zinc", "", [], txt=[[new, "Hemolyzed"]])
-        pids, rest = {}, "Zinc: given in words, not judged here."
+        pids, rest = {}, UNJUDGED
         for what, first, then, outside, said in (
-                ("one unit", [lab("Zinc", "mg/L", high)], [lab("Zinc", "mg/L", [], txt=[[new, "Hemolyzed"]])], 1, f"{NONE}{before(12, 9, 'Zinc')}; {rest}"),
+                ("one unit", [lab("Zinc", "mg/L", high)], [lab("Zinc", "mg/L", [], txt=[[new, "Hemolyzed"]])], 1, f"{LATEST}{before(12, 9, 'Zinc')}; {rest}"),
                 # (a series of its own there: it's listed by its number, which counts)
                 ("words with no unit", [lab("Zinc", "mg/L", high)], [words], 1, f"1 of 3 labs is outside its reference range at its latest result; {rest}"),
-                ("a later one in another unit", [lab("Zinc", "mg/L", high, txt=[[new, "Hemolyzed"]])], [lab("Zinc", "U", fine("2026-05-09T18:00:00"))], 0, f"{NONE}; {rest}")):
+                ("a later one in another unit", [lab("Zinc", "mg/L", high, txt=[[new, "Hemolyzed"]])], [lab("Zinc", "U", fine("2026-05-09T18:00:00"))], 0, f"{LATEST}; {rest}")):
             with self.subTest(what):
                 pid = pids[what] = profile("Before", first)
                 latest_seen.leave(made.DB, made.UID, pid, 10**9)
@@ -714,7 +739,7 @@ class Labs(Same):
         for what in ("one unit", "words with no unit"):
             got = labs(pids[what], "since")
             self.assertEqual([r["before_said"] for r in rows(got)], [None, "before it: 12 mg/L ▲ High, 2026-05-09"], what)
-            self.assertEqual(got["said"], f"{NONE.replace('latest', 'latest new')}{before(12, 9, 'Zinc')}; {rest}", what)
+            self.assertEqual(got["said"], f"{LATEST.replace('latest', 'latest new')}{before(12, 9, 'Zinc')}; {rest}", what)
 
     def test_the_order_of_a_day_is_said_only_where_known(self):
         """The chart's words, and the change since the result before."""
@@ -723,17 +748,17 @@ class Labs(Same):
                 ("high 08, in", "2 results, on the latest day 15.08 mg/L High and 5.00 mg/L, 1 outside reference range", None),
                 ("high 00, in 08", "2 results, on the latest day 15.00 mg/L High and 5.08 mg/L, 1 outside reference range", None),
                 ("high 08, bare 18", "2 results, on the latest day 15.08 mg/L High and 6.18 mg/L, 1 outside reference range", None),
-                ("in 08, low 10, in", "3 results, on the latest day 1.10 mg/L Low, 5.00 mg/L and 5.08 mg/L, 1 outside reference range", ("↓ 3.98", "2026-05-10")),
+                ("in 08, low 10, in", "3 results, on the latest day 1.10 mg/L Low, 5.00 mg/L and 5.08 mg/L, 1 outside reference range", ("Down 3.98", "2026-05-10")),
                 ("in 08, low 10, in, high 18, bare", "5 results, on the latest day 15.18 mg/L High, 1.10 mg/L Low, 5.00 mg/L and 2 more, 2 outside reference range", None),
-                ("high 08, in 10", "2 results, latest 5.10 mg/L, 1 outside reference range", ("↓ 9.98", "2026-05-10")),
+                ("high 08, in 10", "2 results, latest 5.10 mg/L, 1 outside reference range", ("Down 9.98", "2026-05-10")),
                 ("high 08, in 08", "2 results, latest 2 results: 15.08 mg/L High (3–10); 5.08 mg/L (3–10), 1 outside reference range", None),
                 ("high, in", "2 results, latest 2 results: 15.00 mg/L High (3–10); 5.00 mg/L (3–10), 1 outside reference range", None),
                 # the latest of the day before, where the one before may not be so
-                ("in 08 -1, high 08, in", None, ("↑ 9.999", "2026-05-09")), ("in 08 -1, high, in 08", None, ("↑ 9.919", "2026-05-09")),
-                ("in 08 -1, high 00, in 08", None, ("↑ 9.919", "2026-05-09")), ("in 08 -1, in 10, high 18", None, ("↑ 10.08", "2026-05-10")),
-                ("in 08 -1, high 08", None, ("↑ 9.999", "2026-05-09")),
+                ("in 08 -1, high 08, in", None, ("Up 9.999", "2026-05-09")), ("in 08 -1, high, in 08", None, ("Up 9.919", "2026-05-09")),
+                ("in 08 -1, high 00, in 08", None, ("Up 9.919", "2026-05-09")), ("in 08 -1, in 10, high 18", None, ("Up 10.08", "2026-05-10")),
+                ("in 08 -1, high 08", None, ("Up 9.999", "2026-05-09")),
                 # and of an earlier day, what led it
-                ("high 08 -1, in -1, in 08", None, ("↓ 10.001", "2026-05-09")), ("high 08 -1, in 10 -1, in 08", None, ("↓ 0.021", "2026-05-09"))):
+                ("high 08 -1, in -1, in 08", None, ("Down 10.001", "2026-05-09")), ("high 08 -1, in 10 -1, in 08", None, ("Down 0.021", "2026-05-09"))):
             with self.subTest(results):
                 pid = days("Order", {"Virus": results})
                 page = one(pid, ready(pid)[0].key)
@@ -766,7 +791,7 @@ class Labs(Same):
         pid = days("Sentence", {"Virus (fictional)": "high 08 -1, in 08"})
         said = lambda day: phone_labs.labs_said(ready(pid), series.zone(made.DB, made.UID), day, str)   # noqa: E731
         self.assertEqual((said(datetime.date(2026, 5, 9)), said(datetime.date(2026, 5, 10)), said(datetime.date(2026, 5, 8))),
-                         (f"{HIGH}.", f"{FINE}.", "The one lab has only results dated ahead."))
+                         (f"{HIGH}.", f"{FINE}.", "The one lab has only results dated after today."))
         self.assertIsNone(phone_labs.labs_said([], series.zone(made.DB, made.UID), today(), str))
 
     def test_every_day_of_up_to_three_results(self):
@@ -839,32 +864,32 @@ class Labs(Same):
         by = {r["name"]: r for r in rows(got)}
         sugar, only = by["Sugar (fictional)"], by["Only (fictional)"]
         self.assertEqual((got["counts"]["outside"], got["said"]),
-                         (1, "One lab is outside its reference range at its latest result. 1 more has only results dated ahead."))
-        self.assertEqual((sugar["value"]["said"], sugar["value"]["ahead_said"], sugar["change_said"], sugar["change_since"]), ("150", None, "↑ 10", "2026-09-10"))
-        self.assertEqual((only["value"]["said"], only["value"]["ahead_said"], only["change_said"], only["age_said"]), ("150", "Dated ahead", None, "dated ahead of today"))
+                         (1, "One lab is outside its reference range at its latest result. 1 more has only results dated after today."))
+        self.assertEqual((sugar["value"]["said"], sugar["value"]["ahead_said"], sugar["change_said"], sugar["change_since"]), ("150", None, "Up 10", "2026-09-10"))
+        self.assertEqual((only["value"]["said"], only["value"]["ahead_said"], only["change_said"], only["age_said"]), ("150", "Dated after today", None, "dated after today"))
         self.assertEqual([r["name"] for r in rows(labs(pid, "outside"))], ["Sugar (fictional)"])
         page = one(pid, sugar["key"])
         self.assertEqual((page["value"], page["span"], len(page["chart"]["points"])), (sugar["value"], "2y", 2))
-        self.assertEqual([(r["value"]["said"], r["value"]["ahead_said"]) for r in page["results"]], [("80", "Dated ahead"), ("150", None), ("140", None)])
+        self.assertEqual([(r["value"]["said"], r["value"]["ahead_said"]) for r in page["results"]], [("80", "Dated after today"), ("150", None), ("140", None)])
         page = one(pid, sugar["key"], "all")
-        self.assertEqual([p["ahead_said"] for p in page["chart"]["points"]], [None, None, "Dated ahead"])
-        self.assertEqual(page["chart"]["said"], "Sugar (fictional): 3 results, latest 150 mg/dL, 1 dated ahead, 2 outside reference range.")
+        self.assertEqual([p["ahead_said"] for p in page["chart"]["points"]], [None, None, "Dated after today"])
+        self.assertEqual(page["chart"]["said"], "Sugar (fictional): 3 results, latest 150 mg/dL, 1 dated after today, 2 outside reference range.")
         page = one(pid, only["key"])
         self.assertEqual((page["value"], page["span"], page["chart"]["said"]),
-                         (only["value"], "all", "Only (fictional): 2 results, 2 dated ahead, 1 outside reference range."))
+                         (only["value"], "all", "Only (fictional): 2 results, 2 dated after today, 1 outside reference range."))
         # today, by the person's own zone: 21 November at 01:00 in Tokyo is still ahead in New York
         pid = profile("Zones", [lab("Sugar (fictional)", "mg/dL", [["2026-11-21T01:00:00+09:00", 80, 70, 99, "", "80"], ["2026-11-20T23:30:00", 81, 70, 99, "", "81"]])])
         self.assertEqual(rows(labs(pid))[0]["value"]["said"], "81")
         # words dated ahead of a number don't lead its page
         pid = profile("Words ahead", [lab("Virus (fictional)", "mg/L", [["2026-01-10T08:00:00", 5, 0, 10, "", "5"]], txt=[["2062-05-10T08:00:00", "Detected"]])])
         page = one(pid, ready(pid)[0].key)
-        self.assertEqual((page["value"]["said"], page["beside"], page["texts"][0]["value"]["ahead_said"]), ("5", None, "Dated ahead"))
+        self.assertEqual((page["value"]["said"], page["beside"], page["texts"][0]["value"]["ahead_said"]), ("5", None, "Dated after today"))
         # the one new result dated ahead: its lab is listed as having something new, with what it had
         pid = profile("New ahead", [lab("Sugar (fictional)", "mg/dL", [["2026-10-10T08:00:00", 150, 70, 99, "", "150"]])])
         latest_seen.leave(made.DB, made.UID, pid, 10**9)
         bring(pid, [lab("Sugar (fictional)", "mg/dL", [["2062-10-12T08:00:00", 80, 70, 99, "", "80"]])])
         got = labs(pid, "since")
-        self.assertEqual((got["counts"]["since"], rows(got)[0]["value"]["said"], got["said"]), (1, "150", "The one lab has only new results dated ahead."))
+        self.assertEqual((got["counts"]["since"], rows(got)[0]["value"]["said"], got["said"]), (1, "150", "The one lab has only new results dated after today."))
 
     def test_two_rows_with_one_key(self):
         """Rare (series.find): each row still has an id of its own, the same whatever the list shows."""
@@ -911,7 +936,7 @@ class OneLab(Same):
         hb = next(s for s in ready(pid) if s.name == "Hb" and s.unit == "g/dL")
         got = one(pid, hb.key)
         self.assertEqual((got["recorded_said"], got["span"], got["from_said"]), ("In the records: Hemoglobin", "2y", hb.points[-1].source))
-        self.assertEqual(got["results"][0]["value"]["reported_said"], "Reported 131 g/L, ref 120–155")
+        self.assertEqual(got["results"][0]["value"]["reported_said"], "Reported 131 g/L, range 120–155")
         self.assertIn("hemoglobin", got["about"]["said"].lower())
         # the last span asked for with nothing in it is drawn empty; with none asked for, all of them are drawn
         old = profile("Old", [lab("Zinc", "ug/dL", [["2015-01-10T08:00:00", 80, 60, 120, "", "80"]]), lab("Iron", "ug/dL", [["2026-01-10T08:00:00", 80, 60, 120, "", "80"]])])
@@ -942,7 +967,7 @@ class OneLab(Same):
             self.assertEqual([got["value"][k] for k in ("said", "flag", "note", "day")], ["Detected", said, note, "2026-05-10"])
             self.assertEqual((got["change_said"], got["age_said"]), (None, "6 months ago"))
             self.assertEqual(got["value"], all_[-1]["value"])
-            self.assertEqual((got["beside"]["value"]["said"], got["beside"]["change_said"], got["beside"]["age_said"]), ("5", "↑ 1", "10 months ago"))
+            self.assertEqual((got["beside"]["value"]["said"], got["beside"]["change_said"], got["beside"]["age_said"]), ("5", "Up 1", "10 months ago"))
             self.agrees({"words": pid})
         # words before the number, or an ordinary lab: nothing beside
         self.assertIsNone(one(made.made_up(), next(s.key for s in ready(made.made_up()) if s.name == "Hb"))["beside"])
