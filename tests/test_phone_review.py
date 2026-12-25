@@ -2042,6 +2042,12 @@ class LeftOut(unittest.TestCase):
         self.assertEqual(says(alone), ["These of the export's settings aren't as Sanguity has them, so they're left out: birth date and sex.", "1 more of its settings isn't one this app takes, so it's left out."])
         self.assertEqual((says(alone), all(n["open"] for n in alone["notes"])), (says(beside), True))
 
+    def test_an_allergy_thats_only_a_code(self):
+        """Named by the code's words, never its number."""
+        rows = [{"type": "Allergy", "name": f"Allergy: {x}", "substance": x, "status": "Active", "date": "2026-01-02"} for x in ("716186003", "Latex")]
+        r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
+        self.assertEqual({g["name"]: sorted(x["what"] for x in g["rows"]) for g in r["groups"]}.get("Allergies"), ["Allergy: Latex", "Allergy: No known allergies"], r["groups"])
+
     def test_two_kinds_of_one_title(self):
         """A bank's OFX and QIF are both a statement here: nothing says that these files look like what they're read as."""
         at = os.path.join(ROOT, "tests", "fixtures", "importers")

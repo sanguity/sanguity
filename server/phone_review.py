@@ -48,7 +48,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, records, settings, steady, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, problems, records, settings, steady, unitreview, units, uploads)
 from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
@@ -367,7 +367,7 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
             if not isinstance(x, dict) or n in dups["meta"].get(path, ()):
                 continue
             if path == "problems":
-                put("Allergies" if x.get("type") == "Allergy" else "Conditions", x.get("name"), None, str(x.get("date") or "")[:10])
+                put("Allergies" if x.get("type") == "Allergy" else "Conditions", _problem_name(x), None, str(x.get("date") or "")[:10])
             elif path == "upcoming":
                 put("Appointments", x.get("title"), None, x.get("t"))
             elif path == "familyHistory":
@@ -386,6 +386,12 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
             "vitals": vitals, **beyond(data, dups), "shown_as": [[*k, n] for k, n in shown_as.items()], "possible": possible,
             "from": min(days, default=None), "to": max(days, default=None), "chosen": _as_chosen(db, pid, name, data, dups),
             **_put_back(db, pid, name, data, dups, own, names, fill)}
+
+
+def _problem_name(x):
+    """An allergy's or a condition's name; an allergy record's that's only a code of none known, in that code's words."""
+    name, code = x.get("name"), problems._allergy_name(x) if x.get("type") == "Allergy" else None
+    return name.replace(code, problems.NKA_CODES[code], 1) if code in problems.NKA_CODES and isinstance(name, str) else name
 
 
 def _weight(pounds, kilos):
