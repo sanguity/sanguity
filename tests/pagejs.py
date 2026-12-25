@@ -22,6 +22,14 @@ def page_js(expr, files, pre=""):
     return json.loads(r.stdout)
 
 
+def explain_js(expr, files, pre=""):
+    """page_js with the explanations' own part of util-app.js (its last: the indexes, the fixed words, a unit's key)
+    loaded before pre and files, for explain.js and words.js, which need nothing else of it at load"""
+    with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
+        src = f.read()
+    return page_js(expr, files, src[src.index("let TEST_PAGES = null;"):] + pre)
+
+
 # PAGE's stubs a row reaches, and api answering only when told (ANSWER(status, body)); no PROFILE, MEDS, DOSES, state,
 # canEdit, storePut or OFFLINE
 ROW_PAGE = ("var el = (tag, attrs, ...kids) => { const x = {tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)};"

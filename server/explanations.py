@@ -300,7 +300,7 @@ def checked_ok(url):
 def unit_key(u):
     """The key a unit is compared by: units.py's spelling of it, for no lab in particular (mEq/L stays its own), as the
     page shows it (units.said, www/js/util-app.js unitSaid: "10*3/uL" is 10³/µL, "Cel" °C, "kg/m2" kg/m²), so the page
-    finds it from the unit it shows (explain-data.js explainUnitKey, #1520 slice 7). "" for what isn't a unit."""
+    finds it from the unit it shows (util-app.js explainUnitKey, #1520 slice 7). "" for what isn't a unit."""
     return common.unit_for("", units.said(u)) if isinstance(u, str) else ""
 
 

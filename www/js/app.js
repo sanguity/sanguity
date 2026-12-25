@@ -397,7 +397,7 @@ const loaded = (() => {
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off
-    explainLoad();   // a lab's explanation and its page (explain-data.js, #163, #1520), alongside the records
+    explainLoad();   // a lab's explanation and its page (util-app.js, #163, #1520), alongside the records
     const r = await api(`profiles/${PROFILE.id}/data`);
     if (r.status === 401) { location.replace("login.html"); return; }
     if (r.status >= 500) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || noAnswer(r)); }
