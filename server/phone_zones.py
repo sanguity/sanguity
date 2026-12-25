@@ -547,10 +547,14 @@ class _Change:
         return made(days[0])[0], None
 
     def whose(self, d):
-        """"today's dose is already logged", "Wednesday's 8:00 AM dose is ..." where it's another line's, which goes on."""
+        """"today's dose is already logged", "tomorrow's 8:00 AM dose is ..." where it's another line's, which goes on; one for no time here by when it was
+        logged: "you logged a dose at 6:00 PM (8:00 AM Tokyo time) today"."""
+        near = {self.b.iso: "today", _day(self.b.iso, -1): "yesterday", _day(self.b.iso, 1): "tomorrow"}
         if not (at := d.get("stands")):
-            return f"a dose at {_said(d['t'])}{d['there']} {'today' if d['t'][:10] == self.b.iso else 'on ' + self.b.dates.on(d['t'][:10])} is already logged"
-        return f"{'today' if at[:10] == self.b.iso else f'{date.fromisoformat(at[:10]):%A}'}'s {_said(at) + ' ' if self.anothers(d) else ''}dose is already logged"
+            did = "marked a dose skipped" if d["status"] == "skipped" else "logged a dose"
+            return f"you {did} at {_said(d['t'])}{d['there']} {near.get(day := d['t'][:10]) or 'on ' + self.b.dates.on(day)}"
+        what, day = f"{_said(at) + ' ' if self.anothers(d) else ''}dose", near.get(at[:10])
+        return (f"{day}'s {what}" if day else f"the {what} of {self.b.dates.on(at[:10])}") + " is already logged"
 
     def said(self, d, r):
         """What's said of line r that counts from its first day by dose d, with its first dose's day where that's another."""

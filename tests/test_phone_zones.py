@@ -418,6 +418,23 @@ class Flights(Case):
                 self.assertEqual(r.json()["lines"][0]["from"], first)
                 self.assertEqual("It counts from tomorrow" in r.json()["done_said"], wall < first)
 
+    def test_which_dose_a_line_counts_after(self):
+        """The days beside today in words, as everywhere on the phone, another by its date; one skipped is never called logged where it's said what was done."""
+        pid = simple(("08:00",))
+        with made.database() as db, now("2026-12-10T12:00"):
+            b = phone_meds._Book(db, pid, mode.person_id())
+            c = phone_zones._Change(b, b.meds[0], [])
+        c.anothers = lambda d: d["other"]
+        there = " (8:00\u00a0AM Tokyo time)"
+        for stands, t, other, status, said in (
+                ("2026-12-10T08:00", None, False, "taken", "today's dose is already logged"), ("2026-12-09T08:00", None, True, "taken", "yesterday's 8:00 AM dose is already logged"),
+                ("2026-12-11T08:00", None, False, "skipped", "tomorrow's dose is already logged"), ("2026-12-08T08:00", None, False, "taken", "the dose of Dec 8, 2026 is already logged"),
+                ("2026-12-12T08:00", None, True, "taken", "the 8:00 AM dose of Dec 12, 2026 is already logged"),
+                (None, "2026-12-09T18:00", False, "taken", "you logged a dose at 6:00 PM (8:00 AM Tokyo time) yesterday"),
+                (None, "2026-12-10T18:00", False, "skipped", "you marked a dose skipped at 6:00 PM (8:00 AM Tokyo time) today"),
+                (None, "2026-12-08T18:00", False, "late", "you logged a dose at 6:00 PM (8:00 AM Tokyo time) on Dec 8, 2026")):
+            self.assertEqual(plain(c.whose({"stands": stands, "t": t, "there": there, "other": other, "status": status})), said)
+
     def test_one_the_page_didnt_show(self):
         """Logged beside one of another zone the phone didn't show: refused, and that one named with its time there."""
         pid = simple(("08:00",))

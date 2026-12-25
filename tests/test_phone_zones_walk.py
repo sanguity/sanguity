@@ -589,14 +589,14 @@ class Cases(rem.Case):
     def test_a_weeks_moved(self):
         """Wednesday's, logged in Tokyo, on New York's Tuesday evening: moved to later that Wednesday, or to another day, it's next week's that comes."""
         for page in (False, True):
-            for new, coming, said in (({"times": ["20:00"]}, "12-16 20:00", " It counts from Dec 10, 2026: Wednesday's dose is already logged. Its next dose is on Dec 16, 2026."),
-                                      ({"times": ["22:00"]}, "12-16 22:00", " It counts from Dec 10, 2026: Wednesday's dose is already logged. Its next dose is on Dec 16, 2026."),
+            for new, coming, said in (({"times": ["20:00"]}, "12-16 20:00", " It counts from Dec 10, 2026: tomorrow's dose is already logged. Its next dose is on Dec 16, 2026."),
+                                      ({"times": ["22:00"]}, "12-16 22:00", " It counts from Dec 10, 2026: tomorrow's dose is already logged. Its next dose is on Dec 16, 2026."),
                                       ({"days": ["th"]}, "12-17 08:00", None), ({"days": ["fr"]}, "12-18 08:00", None)):
                 with self.subTest(page=page, **new), self.flown([(["08:00"], ["we"])], page, "2026-12-09", (NY, "2026-12-08T21:00")) as who:
                     self.sees(who, [], ["12-16 08:00"])
                     who.change(*list(new)[:1], who.nth(1), **new)
                     self.sees(who, [], [coming], said=said)
-                    self.assertIn("Wednesday's dose is already logged.", who.said)
+                    self.assertIn("tomorrow's dose is already logged.", who.said)
                     who.at(NY, "2026-12-09T22:05")
                     self.sees(who, ["08:00 taken"], [coming])
 
@@ -684,7 +684,7 @@ class Cases(rem.Case):
                 who.remove(who.nth(1))
                 who.add(["20:00"], DAYS)
                 who.see("add")
-                self.sees(who, [], ["12-11 20:00"], said=" It counts from tomorrow: a dose at 6:00 PM (8:00 AM Tokyo time) today is already logged.")
+                self.sees(who, [], ["12-11 20:00"], said=" It counts from tomorrow: you logged a dose at 6:00 PM (8:00 AM Tokyo time) today.")
 
     def test_resumed_beside_another(self):
         """8:00 AM and 1:00 PM logged in Bangkok are the day's two in London. A paused 9:30 PM resumed there is nearer to them, and doesn't open one of the two again."""
@@ -780,7 +780,7 @@ class Cases(rem.Case):
             who.change("times", who.nth(2), times=["09:30"])
             self.assertEqual(who._line(who.nth(2))["times"][0]["at"], "21:30")
             self.sees(who, ["08:00", "13:00", "21:30"], ["12-11 08:00", "12-11 13:00", "12-11 21:30", "12-12 08:00"],
-                      said=" Thursday's dose is already logged, so its times, amounts and days stay as they were.")
+                      said=" Yesterday's dose is already logged, so its times, amounts and days stay as they were.")
 
 
     def course(self, who, to, page=False):
@@ -981,7 +981,7 @@ class Cases(rem.Case):
             who.part()
             who.switch("resume", who.nth(1), paused=False)
             self.sees(who, [], ["12-16 08:00"])
-            self.assertIn("The schedule of “Fictionamide 5 mg”, 1 tablet at 8:00 PM every day, counts from tomorrow: Wednesday's 8:00\u00a0AM dose is already logged.", who.mend("20:00"))
+            self.assertIn("The schedule of “Fictionamide 5 mg”, 1 tablet at 8:00 PM every day, counts from tomorrow: tomorrow's 8:00\u00a0AM dose is already logged.", who.mend("20:00"))
             self.sees(who, [], ["12-09 20:00", "12-10 20:00"])
             who.at(NY, "2026-12-09T09:00")
             self.sees(who, ["08:00 taken", "20:00"], ["12-09 20:00"])
@@ -1000,7 +1000,7 @@ class Cases(rem.Case):
                     notes = [x for _, x in phone_lines.told(db, who.pid, was, "import")[0]]
                     i = max(x["id"] for x in med_reminders.listing(db, who.pid))
                     records._bump(db, who.pid)
-                self.assertEqual(["Wednesday's 8:00\u00a0AM dose is already logged" in x for x in notes], [True] if says else [])
+                self.assertEqual(["tomorrow's 8:00\u00a0AM dose is already logged" in x for x in notes], [True] if says else [])
                 who.judge.plan[i] = {"times": [hm], "days": list(days), "from": "2026-11-01", "until": None, "paused": False, "on": True, "since": "2026-11-01"}
                 who.judge.until[i] = "2026-12-09" if says else ""
                 who.see("file")
