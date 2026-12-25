@@ -1012,14 +1012,14 @@ def _mark(a):
     return hashlib.sha256(json.dumps([a[k] for k in ("id", "said", "why", "many", "options")]).encode()).hexdigest()[:16]
 
 
-def _asks(summary, mod):
+def _asks(summary, mod, has_tests=True):
     """A waiting job's questions, _ask's, and whether they're how to read the file (then nothing else is known of it yet)."""
     if isinstance(summary.get("columns"), dict):
         return _column_asks(summary["columns"], bool(summary.get("match_again"))), True
     if summary.get("choices") and (not summary.get("choice") or getattr(mod, "ALL_FIRST", False) and not summary.get("by_hand")):
         return _payment_asks(summary, mod), True
     born = phone_move.born_ask((summary.get("phone") or {}).get("about") or {})
-    return ([born] if born else []) + _unit_asks(summary.get("units")) + _name_asks(summary.get("labs")) + (_payment_asks(summary, mod) if summary.get("choices") else []) \
+    return ([born] if born else []) + _unit_asks(summary.get("units")) + _name_asks(summary.get("labs"), has_tests) + (_payment_asks(summary, mod) if summary.get("choices") else []) \
         + _sign_asks(summary.get("signs")) + _again_ask(summary), False
 
 
@@ -1051,8 +1051,9 @@ def _unit_asks(asked):
     return out
 
 
-def _name_asks(listed):
-    """The lab names with a test they could be: the one the engine is sure of, or the one chosen before, is picked."""
+def _name_asks(listed, has_tests=True):
+    """The lab names with a test they could be: the one the engine is sure of, or the one chosen before, is picked. has_tests: whether the
+    profile has any yet: without, those are the file's own, and none is the person's."""
     out = []
     for e in listed or []:
         names, before = [], e.get("before")
@@ -1066,7 +1067,7 @@ def _name_asks(listed):
         picked = (before["target"] if before["target"] else "own") if before else sure
         send = dict(zip(_values([e["name"], e.get("unit")], names), names))
         picked = "own" if picked == "own" and before else next(v for v, n in send.items() if n == picked) if picked else None
-        out.append(_ask("name:" + e["ref"][2:], f"{quoted(e['name'])}: which of your tests is it?",
+        out.append(_ask("name:" + e["ref"][2:], f"{quoted(e['name'])}: which of your tests is it?" if has_tests else f"Which test is {quoted(e['name'])}?",
                         [(v, quoted(n, LINE - 2)) for v, n in send.items()] + [("own", "Keep it as a test of its own")], False, picked,
                         None if before or sure else "The names are alike. With no answer it's kept as a test of its own.",
                         because="As you chose before." if before else f"Sanguity's pick, as the {'codes' if how.startswith('same LOINC code') else 'names'} match." if sure else None,
@@ -1301,7 +1302,8 @@ def _worded(db, pid, r, summary, job):
         out["headline"] = _n(n, "record", "records") + " added" if n else "This import changed your records" if stays == phone_undo.CANT_SAID else "Your records are updated"
         return {**out, "import": r["import_id"], "stays": stays, **({"stays_notes": left} if left else {}), "later": _later(counts, job.get("restored") or {}, saved=True),
                 "notes": _capped(_said_after(job, summary.get("about") or []), _said_by_import(job, names, summary), _unread(job, summary, names))}, [], False
-    asks, first = _asks(summary, mod) if state == "review" else ([], False)
+    has_tests = db.execute("SELECT 1 FROM series WHERE profile_id=? LIMIT 1", (pid,)).fetchone() is not None
+    asks, first = _asks(summary, mod, has_tests) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))
     if asks and asks[0]["kind"] == "born" and asks[0]["ask"]["picked"] in (None, "other"):   # whose it is comes before all else of it
         del asks[1:]

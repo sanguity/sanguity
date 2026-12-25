@@ -1738,6 +1738,17 @@ class Promise(unittest.TestCase):
         r = add(pid, jid)
         self.assertEqual((r["headline"], r["later"]), ("1 record added", "Saved, but not shown in this version: 2 weights"))
 
+    def test_a_name_asked_of_in_a_profile_without_tests(self):
+        """None of its tests is the person's yet: the file's two names of one test."""
+        rows = HEAD + "2025-03-14,Hepatitis C Antibody,0.1,s/co,\n2025-04-14,HEPATITIS C ANTIBODY,0.2,s/co,\n2025-05-14,Hepatitis C Ab,0.3,s/co,\n"
+        pid = new_profile()
+        got = [a["said"] for a in review(pid, added(pid, {"a.csv": rows}))["asks"] if a["id"].startswith("name:")]
+        self.assertTrue(got)
+        self.assertEqual([x for x in got if not re.fullmatch(r"Which test is “[^”]*”\?", x)], [])
+        saved(pid, {"b.csv": HEAD + "2025-03-14,Hepatitis C Antibody,0.1,s/co,\n"})
+        got = [a["said"] for a in review(pid, added(pid, {"a.csv": rows}))["asks"] if a["id"].startswith("name:")]
+        self.assertEqual([x for x in got if not x.endswith(": which of your tests is it?")], [])
+
     def test_every_group_has_a_screen(self):
         """None is of what More's Also counts as kept without one."""
         kinds = {k for _, ks in phone_review.SHOWN for k in ks} - {"results", "vitals", "problems", "allergies"}   # (Labs, and named in Also)
