@@ -397,6 +397,18 @@ def as_phone(v):
     return {k: as_phone(x) for k, x in v.items()} | named
 
 
+def no_mark(v):
+    """What a phone says, v, without the mark of a problem's date whose file gives no day, "dated": "2010", which only a phone keeps (common.dated)."""
+    if isinstance(v, list):
+        return [no_mark(x) for x in v]
+    if not isinstance(v, dict):
+        return v
+    if isinstance(v.get("dated"), str):
+        assert re.fullmatch(r"\d{4}(-\d\d)?", v["dated"]) and v["date"].startswith(v["dated"]), v
+        v = {k: x for k, x in v.items() if k != "dated"}
+    return {k: no_mark(x) for k, x in v.items()}
+
+
 def life(files):
     """All a person sees of an upload: refused, or its review, its save and the profile's data.json."""
     pid = new_profile()
@@ -454,7 +466,7 @@ class Same(Reading):
                         there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read)", f"“{name}” ", x["message"])}
                                  if isinstance(x, dict) and x.get("state") == "failed" else x for x in there]
                     there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
-                    self.assertEqual(as_seen([counted(x, CANT_ADD) for x in life(u)]), as_seen([counted(x, LEFT_OUT) for x in as_phone(there)]))
+                    self.assertEqual(as_seen([counted(no_mark(x), CANT_ADD) for x in life(u)]), as_seen([counted(x, LEFT_OUT) for x in as_phone(there)]))
         return server
 
     def test_same_answers(self):
