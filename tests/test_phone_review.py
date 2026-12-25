@@ -1055,7 +1055,7 @@ class Meds(unittest.TestCase):
         joins = {"action": "merge", "key": "fict:visit:2", "other": "fict:visit:1", "value": {}, **self.BY}
         renames = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Newmed 5 mg"}, **self.BY}
         for fix, how, want in ((joins, {}, "The schedule of “Fictipril 5 mg” and its reminders stop"), (joins, {"on": False}, "The schedule of “Fictipril 5 mg” stops"),
-                               (joins, {"until": "2026-10-03"}, None), (renames, {}, "What was set for “Fictipril 5 mg” will then be under “Newmed 5 mg”, which you already have: 1 tablets at 12:07 PM every day.")):
+                               (joins, {"until": "2026-10-03"}, None), (renames, {}, "What was set for “Fictipril 5 mg” will then be under “Newmed 5 mg”, which you already have: 1 tablet at 12:07 PM every day.")):
             with self.subTest(fix["action"], **how):
                 pid = self.here(visit(2, "Newmed 5 mg", "2026-10-02", k="med"))
                 for key in [m["key"] for m in self.page(pid)["now"]]:
@@ -1152,7 +1152,7 @@ class Meds(unittest.TestCase):
     def test_each_amount_is_said(self):
         doses = [{"med": "fictipril", **self.BY, "at": i, "t": f"2026-12-0{i}T08:00", "status": "taken", "amount": i, "unit": "tablets"} for i in range(1, 8)]
         notes, _ = self.after(self.here(), an_export([], doses=doses))
-        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 5 logged doses (1 tablets, 2 tablets, 3 tablets, 4 tablets and 5 tablets), Dec 1, 2026 to Dec 5, 2026",
+        self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 5 logged doses (1 tablet, 2 tablets, 3 tablets, 4 tablets and 5 tablets), Dec 1, 2026 to Dec 5, 2026",
                                  "Adds to your “Fictipril 5 mg”: 2 logged doses (6 tablets and 7 tablets), Dec 6, 2026 to Dec 7, 2026"])
 
     def test_those_for_one_that_isnt_here_are_counted_with_its_name(self):
