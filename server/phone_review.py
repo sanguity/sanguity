@@ -42,7 +42,8 @@ well, and all the app's pages built of them once: a file they can't be built of 
 That a file wasn't read is the first of the notes (_unread), also once the others are saved, and "title" never names it. Then whose records the files say they hold, where they do, open unless it's the profile's own person (_whose)
 or the question of two birth dates was answered with the same person.
 
-What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
+What changes a record already here is said one by one; what an export changes of nothing that's here is one note, counted by kind (FRESH), but for
+what's for later files too. What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
 schedule lines, and what the file's records make of it. Doses later than now are left out, and said to be.
 
 A result dated after today is said to be ("ahead"), after those that aren't, and "to" leaves it out. Days are the
@@ -544,13 +545,13 @@ _REFUSALS = (insurance.InsuranceError, costplan.PlanError, appeals.AppealError, 
 
 def _put_back(db, pid, name, data, dups, own, names, fill=None):
     """{"back": what an export puts back (None: nothing), found by export.restore itself, undone after (export.tried): {"fix":
-    {"said": [the first CORRECTIONS changes in words, those to records already here first], "more", "more_here"}, "adds":
+    {"said": [the first CORRECTIONS changes in words, those to records already here first], "more", "more_here", "fresh": {kind: how many, of what isn't here (FRESH)}}, "adds":
     {_ADDED's: n}, "of": {_KEPT_BY's: the names of the medications not here that some of those are for}, "left": what it can't, "here": how many are here as they are}; "meds": what changes about the medications
     here, in words, each of it; "until": the time doses are put back until; "logged": how many typed doses it adds, those of its day that can stand for a time of the schedule, and those it has for a time hours ahead (med_log.beside); "cant": why none of the file can be saved, or
     None}. own: jobs._own_shown's; names: the files read. Raises jobs.Failed for what can't be shown (phone_try.py), and never
     a ValueError: jobs._explain would show its text."""
     groups, unread = own or (None, False)
-    back = {"fix": {"said": [], "more": 0, "more_here": 0}, "adds": {}, "left": {"own": "all"} if unread else {}, "here": 0} \
+    back = {"fix": {"said": [], "more": 0, "more_here": 0, "fresh": {}}, "adds": {}, "left": {"own": "all"} if unread else {}, "here": 0} \
         if own or export.brings(data) else None
     owner = _owner(db, pid)
     uid = owner["id"] if owner else phone.person_id(db)
@@ -628,12 +629,20 @@ def bare_preps(db, pid, last):
                          AND id NOT IN (SELECT prep_id FROM visit_prep_items WHERE prep_id IS NOT NULL)""", (pid, last)).fetchone()[0]
 
 
+# what an export changes of what isn't here yet, counted in one note: (one, many)
+FRESH = {"supply": ("medication's supply settings", "medications' supply settings"), "meds": ("medication's details", "medications' details"),
+         "documents": ("document's details", "documents' details"), "links": ("document link", "document links"), "hidden": ("hidden record", "hidden records"),
+         "fixes": ("correction", "corrections"), "marks": ("mark on a claim or payment", "marks on claims and payments"),
+         "looked": ("answer to a question about a result or visit", "answers to questions about results and visits"), "units": ("unit choice", "unit choices"),
+         "names": ("lab name", "lab names")}
+
+
 class _Lines:
-    """The changes in words: only those that can be among the first CORRECTIONS are kept, the rest counted; and apart (meds)
-    all of those to a medication already here."""
+    """The changes in words: only those that can be among the first CORRECTIONS are kept, the rest counted; apart (meds)
+    all of those to a medication already here; and those of nothing that's here only counted, by kind (fresh, FRESH's)."""
 
     def __init__(self):
-        self.meds = _Meds()
+        self.meds, self.fresh = _Meds(), collections.Counter()
         self.said, self.n = {True: [], False: []}, {True: 0, False: 0}   # by whether they're of a record already here
 
     def add(self, here, words):
@@ -646,7 +655,7 @@ class _Lines:
 
     def told(self):
         said, here = [line(x, NOTE) for x in (self.said[True] + self.said[False])[:CORRECTIONS]], self.n[True]
-        return {"said": said, "more": here + self.n[False] - len(said), "more_here": max(0, here - CORRECTIONS)}
+        return {"said": said, "more": here + self.n[False] - len(said), "more_here": max(0, here - CORRECTIONS), "fresh": dict(self.fresh)}
 
 
 # ---------------------------------------------------------------- what changes about the medications here
@@ -839,7 +848,7 @@ def _said_as_chosen(chosen, counts):
 def brings(phone_):
     """Whether an export's own parts (prepared's) change or add anything, or say why they can't."""
     back, about = phone_["back"] or {}, phone_.get("about") or {}
-    return bool(phone_move.adds(about) or phone_["meds"] or phone_["cant"] or back and (back["adds"] or back["fix"]["said"]))
+    return bool(phone_move.adds(about) or phone_["meds"] or phone_["cant"] or back and (back["adds"] or back["fix"]["said"] or back["fix"].get("fresh")))
 
 
 def _open_row(sealed):
@@ -850,12 +859,14 @@ def _open_row(sealed):
 def _changes(lines, rec, data, rows, hits, new):
     """Into lines (_Lines): each row an export wrote that changes a record. hits, new: _hits' of the records here and of the
     file's, with every correction there would be."""
-    def put(words, *found, med=None, named=False):   # med: what tells it from others, for one of a medication here (named: or of any)
+    def put(kind, words, *found, med=None):   # kind: FRESH's; med: what tells it from others, for one of a medication here
         said = f"{words}: {' and '.join(x for x, _ in found)}"
-        if med and (named or any(here for _, here in found)):
+        if not any(here for _, here in found):
+            lines.fresh[kind] += 1
+        elif med:
             lines.meds.add(said, med)
         else:
-            lines.add(any(here for _, here in found), said)
+            lines.add(True, said)
 
     def of(words, *twos):   # put's med, for a correction of the records these (_Records.find's) find here
         return next(((words, str(e.get("title"))) for two in twos for e in two[0] if e.get("k") in medications.MED_KINDS), None)
@@ -875,30 +886,30 @@ def _changes(lines, rec, data, rows, hits, new):
             lines.each(True, hits.get(r["id"], ()), lambda i, to=KIND[v["k"]]: f"Moves to {to}: {rec.event(i)}")
         elif action == "result_day":
             words, here, to = rec.result(key, edits.result_shift(v))
-            put(f"Moves to {to or rec.moved((v.get('was') or {}).get('t'), edits.result_shift(v))}", (words, here))
+            put("fixes", f"Moves to {to or rec.moved((v.get('was') or {}).get('t'), edits.result_shift(v))}", (words, here))
         elif action == "merge":
             other = crypto.dec(r["other_key"])
             two = rec.find(key, held), rec.find(other, edits._held(v, "other_holds"))
             kinds = [next((e.get("k") for e in here + new), None) for here, new in two]
             words = "Joins into one" if None in kinds or edits.mergeable(*kinds) else "Asks to join two that can't be one, so they stay as they are"
-            put(words, rec.record(key, held, v.get("was")), rec.record(other, edits._held(v, "other_holds"), v.get("other")), med=of(words, *two))
+            put("fixes", words, rec.record(key, held, v.get("was")), rec.record(other, edits._held(v, "other_holds"), v.get("other")), med=of(words, *two))
         else:
             verb = {"hide": "Hides", "rename": f"Renames to {quoted(v.get('title'))}", "date": f"Changes the date to {_date(_day(v.get('t'), rec.zone))}",
                     "not_stay": "Says it wasn't a hospital stay" + (f" and renames it to {quoted(v['title'])}" if v.get("title") else ""),
                     "kind": f"Moves to {KIND.get(v.get('k'), 'another kind')}"}[action]
-            put(verb, rec.record(key, held, v.get("was")), med=of(verb, rec.find(key, held)))
+            put("hidden" if action == "hide" else "fixes", verb, rec.record(key, held, v.get("was")), med=of(verb, rec.find(key, held)))
     for r in rows["same_results"]:
-        put("Shows as one result" if r["same"] else "Keeps as two results", rec.result(crypto.dec(r["a_key"])), rec.result(crypto.dec(r["b_key"])))
+        put("looked", "Shows as one result" if r["same"] else "Keeps as two results", rec.result(crypto.dec(r["a_key"])), rec.result(crypto.dec(r["b_key"])))
     for r in rows["look_marks"]:
         v = _open_row(r["value"])
         if r["kind"] == "not_same_visit":
-            put("Keeps as two visits", rec.record(v["key"]), rec.record(v.get("other") or ""))
+            put("looked", "Keeps as two visits", rec.record(v["key"]), rec.record(v.get("other") or ""))
         else:
-            put("Says the date is right", rec.result(v["key"]) if v["of"] == "result" else rec.record(v["key"], was=v))
+            put("looked", "Says the date is right", rec.result(v["key"]) if v["of"] == "result" else rec.record(v["key"], was=v))
     for r in rows["cost_marks"]:
         v = _open_row(r["value"])
         acts = [w for k, w in (("hsa", "whether it was paid from an HSA or FSA"), ("claim", "which claim it paid"), ("same", "which payment it's the same as")) if k in v]
-        put(f"Marks {_and(acts)}", rec.paid(crypto.dec(r["target_key"])))
+        put("marks", f"Marks {_and(acts)}", rec.paid(crypto.dec(r["target_key"])))
     for r in rows["labmaps"]:
         x = labmap._row(r)
         lines.add(False, (f"Files {quoted(x['name'])} under {quoted(x['target'])}" if x["target"] else f"Keeps {quoted(x['name'])} as a test of its own")
@@ -907,22 +918,24 @@ def _changes(lines, rec, data, rows, hits, new):
         v = _open_row(r["value"])
         here = (v["test"].casefold(), common.unit_key(v["unit"])) in rec.tests
         unit, to = (bare(units.said(line(v.get(k), 40))) for k in ("unit", "to_unit"))
-        lines.add(here, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}")
-                  + (" (already here)" if here else " (new)"))
+        if here:
+            lines.add(True, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}") + " (already here)")
+        else:
+            lines.fresh["units"] += 1
     for r in rows["csv_maps"]:
         v = _open_row(r["mapping"])
         lines.add(False, f"Remembers what the columns are of spreadsheets with {_first([quoted(v['headers'][int(i)], 30) for i in v['columns']])} (for later imports)")
     for r in rows["med_entries"]:
         if not (v := _open_row(r["body"])).get("own"):
             what = [f"{w} {quoted(v[k], 40) if v[k] else 'left empty'}" for k, w in _MED.items() if k in v] + (["when it was started again"] if v.get("again") else [])
-            put("Hides the medication" if v.get("hidden") else f"Changes a medication ({_first(what, len(_MED))})", rec.medication(v["key"]), med=(v["key"], "changes"))
+            put("meds", "Hides the medication" if v.get("hidden") else f"Changes a medication ({_first(what, len(_MED))})", rec.medication(v["key"]), med=(v["key"], "changes"))
             lines.meds.told_of[v["key"]] = {k: v[k] for k in ("hidden", "name", "dose") if v.get(k)}
     for r in rows["med_supply"]:
         v = _open_row(r["body"])
-        put(f"Changes the supply settings of a medication ({_supply(v)})", rec.medication(v["med"]), med=(v["med"], "supply"), named=True)
+        put("supply", f"Changes the supply settings of a medication ({_supply(v)})", rec.medication(v["med"]), med=(v["med"], "supply"))
     for r in rows["family_entries"]:
         if not (v := _open_row(r["body"])).get("own"):
-            put("Hides from the family history", rec.relative(v["key"]))
+            put("hidden", "Hides from the family history", rec.relative(v["key"]))
     tags = {}
     for _, x in export.check_parts(data)["docCatalog"] if rows["doc_catalog"] else ():
         if x["body"] or x["tags"] or x.get("ruled"):   # (doccat.restore: the first that says something)
@@ -932,11 +945,11 @@ def _changes(lines, rec, data, rows, hits, new):
         what = [*([f"Kind {quoted(documents.KINDS[v['kind']])}"] if v.get("kind") else []), *([quoted(keydocs.KINDS[v["keyKind"]])] if v.get("keyKind") else []),
                 *(f"{w} {quoted(v[k], 40)}" for k, w in (("from", "From"), ("note", "a note"), ("kept", "kept at")) if v.get(k)),
                 *([f"tagged {_first([quoted(t, 30) for t in tags[key]])}"] if tags.get(key) else []), *(["filed"] if v.get("filed") else [])]
-        put(f"Changes a document's details ({_first(what)})" if what else "Changes what's suggested for a document", rec.record(key))
+        put("documents", f"Changes a document's details ({_first(what)})" if what else "Changes what's suggested for a document", rec.record(key))
     for r in rows["doc_links"]:
         v = _open_row(r["body"])
         to = rec.record(v["rec"]["key"]) if v["rec"]["type"] == "event" else ("something you added yourself", False)
-        put("Links a document" if r["state"] == "linked" else "Keeps a document apart from a record", rec.record(v["doc"]), to)
+        put("links", "Links a document" if r["state"] == "linked" else "Keeps a document apart from a record", rec.record(v["doc"]), to)
 
 
 _MED = {"name": "its name", "strength": "its strength", "dose": "how it's taken", "route": "its route", "start": "its start", "stop": "its stop",
@@ -968,7 +981,7 @@ def _refiled(lines, db, pid, data, dups, here):
     for i, s in enumerate(data.get("labs") or []) if want else ():
         if isinstance(s, dict) and i not in dups.get("series", ()) \
                 and (to := want.get((s.get("key") if isinstance(s.get("key"), str) else None, s.get("name"), str(s.get("unit") or "")))):
-            lines.add(False, f"Shows {quoted(s['name'])} under {quoted(to)} (new)")
+            lines.fresh["names"] += 1
 
 
 # ---------------------------------------------------------------- what's asked
@@ -1311,7 +1324,7 @@ def _worded(db, pid, r, summary, job):
                    notes=_capped(whose + unseen, _said_by_import(job, names, summary), _unread(job, summary, names)))
         return out, asks, True
     fix, adds, meds = back.get("fix") or {}, back.get("adds") or {}, phone_.get("meds") or []
-    changes, about = bool(fix.get("said") or meds), phone_.get("about") or {}
+    changes, about = bool(fix.get("said") or fix.get("fresh") or meds), phone_.get("about") or {}
     born = next((q["ask"]["picked"] for q in asks if q["kind"] == "born"), None)
     more, about = phone_move.adds(about), phone_move.answered(about, born)
     if born in ("keep", "export"):   # (the same person, they said)
@@ -1331,6 +1344,9 @@ def _worded(db, pid, r, summary, job):
     if fix.get("more"):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
+    if fresh_ := fix.get("fresh"):
+        n = sum(fresh_.values())
+        notes.append((True, f"This export also brings {_n(n, 'earlier change', 'earlier changes')} to what isn't here yet: {_and([_n(fresh_[k], *w) for k, w in FRESH.items() if fresh_.get(k)])}."))
     of_move = phone_move.notes(about) if about else []
     out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + of_move + _said_of_today(phone_, about, settings_today(db, pid)), _said_by_import(job, names, summary), _unread(job, summary, names))
     read = [_said_of(w, names) for w in job.get("warnings") or [] if isinstance(w, str) and w]

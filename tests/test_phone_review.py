@@ -956,9 +956,28 @@ class Corrections(unittest.TestCase):
             "Hides: “Office visit”, Feb 14, 2026 (already here)",
             "Changes the date to Mar 9, 2026: “Eye exam”, Mar 2, 2026 (already here)",
             "Joins into one: “Eye exam”, Mar 2, 2026 (already here) and “New visit”, Apr 1, 2026 (new)",
-            "Renames to “Check-up”: “New visit”, Apr 1, 2026 (new)",
-            "Hides: “Gone”, Jan 1, 2020 (not in these records)",
-            "Files “HGB x” under “Hemoglobin” (for later imports)")])
+            "Files “HGB x” under “Hemoglobin” (for later imports)",
+            "This export also brings 2 earlier changes to what isn't here yet: 1 hidden record and 1 correction.")])
+
+    def test_what_changes_nothing_here_is_one_note(self):
+        """An export into a profile that has none of what it changes: no line for each."""
+        by, n = {"by": "rosalind", "at": 1770000000}, 9
+        x = an_export([{"id": i, "k": "med", "t": "2026-01-05T09:00:00", "title": f"Ficti{chr(96 + i)}pril 5 mg tablet"} for i in range(1, n + 1)]
+                      + [visit(100 + i, f"Visit {i}") for i in range(3)], {"edits": [self.edit("rename", f"fict:visit:{100 + i}", title="Check-up") for i in range(3)]},
+                      supply=[{"med": f"ficti{chr(96 + i)}pril", "usual_days": 30, **by} for i in range(1, n + 1)])
+        want = "This export also brings 12 earlier changes to what isn't here yet: 9 medications' supply settings and 3 corrections."
+        pid = new_profile()
+        jid = added(pid, x)
+        r = review(pid, jid)
+        self.assertEqual([y for y in said(r) if "supply" in y or "Check-up" in y], [want])
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        # (and where one of them is here, that one is said)
+        pid = new_profile()
+        saved(pid, an_export([{"id": 1, "k": "med", "t": "2026-01-05T09:00:00", "title": "Fictiapril 5 mg tablet"}]))
+        got = said(review(pid, added(pid, x)))
+        self.assertEqual([y for y in got if "supply" in y or "Check-up" in y],
+                         ["Changes the supply settings of a medication (usually 30 days and no reminder): “Fictiapril 5 mg tablet” (already here)",
+                          "This export also brings 11 earlier changes to what isn't here yet: 8 medications' supply settings and 3 corrections."])
 
     def test_an_export_of_corrections_alone(self):
         """What changes only what's here already isn't nothing: it's said, and the button doesn't speak of new records."""
@@ -987,7 +1006,7 @@ class Corrections(unittest.TestCase):
         r = review(pid, added(pid, an_export([visit(i, f"Visit {i}") for i in range(1, 601)], fix)))
         got = said(r)
         self.assertEqual(got[0], "Hides: “Kept visit”, Feb 14, 2026 (already here)")
-        self.assertEqual(got[phone_review.CORRECTIONS], f"And {601 - phone_review.CORRECTIONS} more changes, none to records already here")
+        self.assertEqual(got[1], "This export also brings 600 earlier changes to what isn't here yet: 600 hidden records.")
         self.assertLess(len(json.dumps(r)), 20_000)
 
     def test_a_result_moved(self):
@@ -1206,7 +1225,7 @@ class Meds(unittest.TestCase):
             doses=[{**k(m, n), "t": f"2026-12-23T0{n}:00", "status": "taken"} for n, m in enumerate(("newtol", "newtol", "fictipril 5mg"))],
             reminders=[{**k("fictipril 5mg", 1), "times": ["12:00"], "days": list("mo tu we th fr sa su".split()), "from": "2026-11-01"}],
             supply=[{**k("fictipril 5mg", 1), "usual_days": 30}], journal=[{"id": 1, "kind": "side_effect", "t": "2026-12-20T10:00", "title": "Rash", **k("Nothing here", 1)}]))
-        for want in ("Changes the supply settings of a medication (usually 30 days and no reminder): “fictipril 5mg” (not in these records)", "This export also adds 3 logged doses and 1 medication reminder.",
+        for want in ("This export also brings 1 earlier change to what isn't here yet: 1 medication's supply settings.", "This export also adds 3 logged doses and 1 medication reminder.",
                      "The logged doses it also adds are for “Newtol 5 mg” and “fictipril 5mg”.", "The medication reminders it also adds are for “fictipril 5mg”.",
                      "The side effects among its journal entries are for “nothing here”."):
             self.assertIn(want, notes)
@@ -1395,7 +1414,8 @@ class Promise(unittest.TestCase):
         old = {e["id"] for e in had.get("events") or []}
         ruled = sum(len(old & set(e["ids"])) for e in now.get("edits") or [] if e["id"] in ids)
         refiled = sum(len(sealed(x["value"])["series"]) for x in new["labmap_changes"])
-        self.assertEqual(len(lines), len(made) + ruled + refiled, lines)
+        fresh = sum(int(n.replace(",", "")) for x in r["notes"] for n in re.findall(r"^This export also brings ([\d,]+) earlier change", x["said"]))   # (of nothing that's here)
+        self.assertEqual(len(lines) + fresh, len(made) + ruled + refiled, lines)
         # and each record that was here and reads otherwise now is named in one, as it was
         shows = {e["id"]: (e.get("k"), e.get("title"), e.get("t")) for e in now.get("events") or []}
         for e in had.get("events") or []:
@@ -1470,7 +1490,7 @@ class Promise(unittest.TestCase):
         r = self.kept(pid, files)
         got = said(r)
         for line in ("Moves to Procedures, now and in later files: every “Infusion” from one source (2 records already here, 1 new)",
-                     "Moves to Procedures: “Infusion”, Mar 14, 2026 (already here)", "Moves to Procedures: “Infusion”, May 1, 2026 (new)",
+                     "Moves to Procedures: “Infusion”, Mar 14, 2026 (already here)",
                      "Says it wasn't a hospital stay and renames it to “Overdose, brought in by police”: “Hospital stay”, Jan 7, 2026 (already here)",
                      "Hides from the family history: “Mother (Ann)” (already here)", "Shows “Plumbine” under “Lead” (already here)",
                      "Changes a medication (how it's taken “Half a tablet”): “Atorvastatin 20 mg tablet” (already here)",
@@ -1496,7 +1516,7 @@ class Promise(unittest.TestCase):
         two = [{"action": "rename", "key": "fict:visit:3", "value": {"title": t, **more}, "at": 1770000000, "by": "r"} for t, more in (("Check-up", {"holds": ["a"]}), ("Overdose", {}))]
         r = self.kept(pid, an_export([], {"edits": [*two, two[1]]}))
         self.assertEqual(said(r), ["Renames to “Overdose”: “Office visit”, Jan 5, 2026 (already here)",
-                                   "Renames to “Check-up”: A record (not in these records)"])   # (it held what no visit does)
+                                   "This export also brings 1 earlier change to what isn't here yet: 1 correction."])   # (it held what no visit does)
 
     def test_a_stay_that_wasnt_one_and_its_new_name(self):
         pid = self.one_here()
@@ -1517,7 +1537,7 @@ class Promise(unittest.TestCase):
                {"action": "hide", "key": "fict:visit:77", "value": {"was": {"k": "visit", "t": "2020-01-01", "title": "Nothing is changed (already here)"}}, "at": 1, "by": "r"}]
         r = self.kept(pid, an_export([], {"edits": fix}))
         self.assertEqual(said(r), ["Renames to “A and nothing else is changed B”: “Office visit”, Jan 5, 2026 (already here)",
-                                   "Hides: “Nothing is changed (already here)”, Jan 1, 2020 (not in these records)"])
+                                   "This export also brings 1 earlier change to what isn't here yet: 1 hidden record."])
 
     def test_more_than_a_profile_keeps(self):
         """What can't be put back is said at the review, with nothing to press."""
@@ -1700,7 +1720,7 @@ class Promise(unittest.TestCase):
             self.assertEqual([x for x in begun if not x.startswith(("SELECT", "PRAGMA"))], [])
             with mock.patch.object(dbm, "copied", side_effect=MemoryError):   # weakened: a phone with no room for a copy
                 same, every, held = counted(asked)
-        self.assertEqual((same, one["back"]["fix"]["more"]), (one, 1180))
+        self.assertEqual((same, one["back"]["fix"]["more"] + sum(one["back"]["fix"]["fresh"].values())), (one, 1180))
         self.assertLess(held - least, back / 10)   # nothing more is done while it's held
         self.assertLess(every - least, 3 * back)
 
