@@ -106,7 +106,7 @@ async def handle(request, call_next, token, access, still):
         if kept:
             try:
                 let_in = await anyio.to_thread.run_sync(still, request, kept[4])
-            except Exception as e:
+            except Exception as e:   # weakened: a full phone is answered, any other is raised again, now or once its answer is sent
                 if dbm.saved.get() is None:
                     raise
                 from . import phone_damage   # (phone mode) it was made, though that can't be asked now

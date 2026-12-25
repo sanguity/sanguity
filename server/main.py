@@ -466,7 +466,7 @@ async def _answered(call_next, request):
     person look first (once.look). A refusal, a route's own no (a 4xx), stays."""
     try:
         resp = await call_next(request)
-    except Exception as e:
+    except Exception as e:   # weakened: a full phone or damage is logged and answered, any other is raised again, now or once its answer is sent
         if not dbm.saved.get():
             raise
         from . import phone_damage
@@ -657,7 +657,7 @@ async def guard(request: Request, call_next):
                         resp = await call_next(request)
             except demo_limits.Busy:
                 resp = demo_limits.full()
-    except Exception as e:
+    except Exception as e:   # weakened: as it was: raised again below, unless it's a full phone's or damage's, which are answered
         _routed(request, e)
         resp = None
         if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
