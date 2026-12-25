@@ -32,10 +32,11 @@ def tearDownModule():
     made.tearDownModule()
 
 
-def dose(pid, t, tz, status="taken", slot=None, need=False, key=KEY):
-    """One logged in the zone tz."""
+def dose(pid, t, tz, status="taken", slot=None, need=False, key=KEY, filed=False):
+    """One logged in the zone tz. filed: as a file brought it."""
     with database() as db, dbm.transaction(db):
-        return med_log.add(db, pid, phone.session(db), {**med_log.check(db, pid, key, t, status, None, slot, None, None, ONE, need), "tz": tz})
+        who = {**phone.session(db), **({"id": None} if filed else {})}
+        return med_log.add(db, pid, who, {**med_log.check(db, pid, key, t, status, None, slot, None, None, ONE, need), "tz": tz})
 
 
 def by_page(pid, wall, zone):
@@ -138,8 +139,10 @@ class Flights(Case):
                  ([("08:00", None), ("18:30", None)], ["Taken · 3:00 PM (5:00 AM Tokyo time) · 1 tablet"], "12-11 08:00", ["12-10 18:30"])),
                 ("on none there, on one here", ("08:00", "18:30"), ("2026-12-11T04:30", LONDON, "taken", None), ("2026-12-11T09:00", "Asia/Karachi"),
                  ([("08:00", "Taken · 9:30 AM (4:30 AM London time) · 1 tablet"), ("18:30", None)], [], "12-11 18:30", [])),
-                ("a time that's none of its day's there", ("08:00",), ("2026-12-10T08:05", NY, "taken", "21:00"), ("2026-12-10T08:01", "America/Los_Angeles"),
+                ("a time no line has, from a file: as from the page", ("08:00",), ("2026-12-10T08:05", NY, "taken", "21:00"), ("2026-12-10T08:01", "America/Los_Angeles"),
                  ([("08:00", "Taken · 5:05 AM (8:05 AM New York time) · 1 tablet")], [], "12-11 08:00", [])),
+                ("a time no line has now: for none, as at home", ("08:00",), ("2026-12-10T08:05", NY, "taken", "21:00"), ("2026-12-10T08:01", "America/Los_Angeles"),
+                 ([("08:00", None)], ["Taken · 5:05 AM (8:05 AM New York time) · 1 tablet"], "12-11 08:00", ["12-10 08:00"])),
                 ("across midnight", ("23:50",), ("2026-12-11T14:05", TOKYO, "taken", None), ("2026-12-11T00:10", NY),
                  ([("23:50", None)], ["Taken · 12:05 AM (2:05 PM Tokyo time) · 1 tablet · for yesterday's 11:50 PM"], "12-11 23:50", [])),
                 ("the furthest apart", ("08:00",), ("2026-12-12T08:00", "Pacific/Kiritimati", "taken", "08:00"), ("2026-12-11T08:00", "Pacific/Pago_Pago"),
@@ -149,7 +152,7 @@ class Flights(Case):
             with self.subTest(what):
                 self.setUp()
                 pid = simple(times, start="2026-10-01")
-                dose(pid, t, tz, status, slot)
+                dose(pid, t, tz, status, slot, filed="from a file" in what)
                 got, _, coming, came = self.seen(pid, wall, zone)
                 self.assertEqual((rows(got), beside(got), coming, came), want)
 
@@ -246,8 +249,9 @@ class Flights(Case):
         self.assertEqual(got["week_said"], "This week: 1 of 1 scheduled dose taken")
 
     def test_a_label_of_another_clock(self):
-        """8:00 PM in Tokyo is never said as if it were tonight's: in the log, and when a line is added."""
+        """8:00 PM in Tokyo is never said as if it were tonight's: in the log, and when a line is resumed."""
         pid = simple(("08:00", "20:00"))
+        noon = line(pid, KEY, ("12:00",), paused=True)
         dose(pid, "2026-12-10T20:00", TOKYO, slot="20:00")   # 6:00 AM in New York, for 8:00
         got, page, _, _ = self.seen(pid, "2026-12-10T10:00", NY)
         self.assertEqual(plain(page["log"]["rows"][0]["from_said"]), "Scheduled at 8:00 PM Tokyo time")
@@ -257,8 +261,8 @@ class Flights(Case):
             body = {k: x[k] for k in ("days", "from", "until", "asneeded", "on", "was", "dose") if k in x}
             r = mode.inside("PUT", f"{path}/{x['id']}", {**body, "from": "2026-12-10", "times": [{"at": "20:00", "amount": 1, "unit": "tablet"}]})
             self.assertEqual(r.status_code, 200, r.body)
-            r = mode.inside("POST", path, {"times": [{"at": "12:00", "amount": 1, "unit": "tablet"}], "days": list(made.DAILY), "from": "2026-12-10", "on": True})
-        self.assertEqual(r.status_code, 201, r.body)
+            r = mode.inside("PATCH", f"{path}/{noon}", {"paused": False})
+        self.assertEqual(r.status_code, 200, r.body)
         self.assertIn("You logged a dose at 6:00 AM (8:00 PM Tokyo time) today", plain(r.json()["done_said"]))
 
     def test_yesterdays_open_row_says_today(self):
@@ -490,6 +494,20 @@ class Bound(unittest.TestCase):
                 self.assertIsNotNone(max(doses, key=lambda d: d["moment"])["stands"])
                 if whole:
                     self.assertTrue(all(d["stands"] for d in doses))
+
+    def test_the_phones_own_before_a_files(self):
+        """A week's dose of the phone's own keeps its place in Los Angeles, whatever a file brings of another medication: 450 lines of 24 times a day with 5
+        doses, or 3,000 doses dated after it."""
+        zone, today = ZoneInfo("America/Los_Angeles"), datetime.date(2026, 12, 9)
+        mine = {"t": "2026-12-09T08:05", "slot": "08:00", "status": "taken", "tz": NY, "id": 0, "at": 1796821500}
+        ones = [{"times": ["08:00"], "days": ["we"], "from": "2026-01-01", "until": None, "amounts": []}]
+        theirs = {"times": [f"{h:02}:00" for h in range(24)], "days": made.DAILY, "from": "2026-01-01", "until": None, "amounts": []}
+        for lines, n in ((450, 5), (1, 3000)):
+            with self.subTest(lines=lines, doses=n):
+                filed = [{"t": f"2026-12-09T{9 + k % 3:02}:{k % 60:02}", "slot": None, "status": "taken", "tz": NY, "id": k + 1, "filed": True} for k in range(n)]
+                of = [(phone_zones.read(filed, zone), [theirs] * lines, None), (phone_zones.read([mine], zone), ones, None)]
+                phone_zones.stand(of, lambda _, lines, day: med_log.scheduled(lines, day), today, zone)
+                self.assertEqual(of[1][0][0]["stands"], "2026-12-09T08:00")
 
 
 class OneFlight(unittest.TestCase):

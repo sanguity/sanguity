@@ -19,7 +19,7 @@ named by a hash of its grouping key, which may hold any character: letters and d
 
 It says what a schedule gives and what was logged; never that a dose should be taken, or that one was missed.
 """
-import decimal, hashlib, json, os, re
+import bisect, decimal, hashlib, json, os, re
 from datetime import date, datetime, timedelta, timezone
 
 from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, phone_zones, records, settings, summary, supply, watch_store
@@ -190,7 +190,7 @@ class _Book:
         typed, of = phone_zones.read(typed, self.dates.zone, self.zone_name), {}
         for d in (*typed, *self.sent):
             of.setdefault(d["med"], []).append(d)
-        phone_zones.stand([(of[m["key"]], self.lines_of(m), m) for m in self.meds if m["key"] in of], _gives, self.today, self.dates.zone)
+        phone_zones.stand([(of[m["key"]], self.lines_of(m, True), m) for m in self.meds if m["key"] in of], phone_zones.gives, self.today, self.dates.zone)
         return typed
 
     def match(self, sched, doses):
@@ -210,11 +210,6 @@ class _Book:
 
     def lines_of(self, m, paused=False):   # mrOf, mrAll
         return [r for r in self.lines if r.get("med") == m["key"] and (paused or not r.get("paused"))]
-
-
-def _gives(m, lines, day):
-    """What those of its lines give on the day (med_log.scheduled)."""
-    return med_log.scheduled(lines, day, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))
 
 
 def _current(b, m):   # meds.js mrCurrent
@@ -259,10 +254,11 @@ def _logged(b, d, slot=None):
 
 
 def _before(b, far, times, at):
-    """What an open row says of a dose logged in another time zone: the one after it for which it's reminded of no more (phone_zones.after),
-    else the last since the time before it, as its reminder names none. "You logged one at 6:00 PM (8:00 AM Tokyo time)."; None with none."""
-    was = max((x for x in times if x < at), default=_shift(at[:10], -1) + at[10:])
-    d = phone_zones.after(far, at, b.dates.zone) or max((d for d in far if was < d["t"] < at), key=lambda d: d["moment"], default=None)
+    """What an open row says of a dose logged in another time zone: the one after it for which it's reminded of no more (phone_zones.Elsewhere),
+    else the last since the time before it, as its reminder names none. "You logged one at 6:00 PM (8:00 AM Tokyo time)."; None with none.
+    far: the medication's doses as Elsewhere has them; times: those of the days around, in order."""
+    k = bisect.bisect_left(times, at)
+    d = far.after(at) or far.between(times[k - 1] if k else _shift(at[:10], -1) + at[10:], at)
     if d is None:
         return None
     day = d["t"][:10]
@@ -294,7 +290,7 @@ def _scheduled(b, m, day, page=False):
     page: as its own page's, for yesterday. The phone's reminders ask it which doses are logged (phone_reminders.py)."""
     sched, got, other = _matched(b, m, day)
     on = [(at[11:], a, d) for (at, a), d in zip(sched, got) if at[:10] == day]
-    far = [d for d in b.doses.get(m["key"], []) if "moment" in d]
+    far, times = phone_zones.Elsewhere(b.doses.get(m["key"], []), b.dates.zone), [x for x, _ in sched]
     seen, nth, rows = _ids(b, m, day), {}, []
     for at, a, d in on:
         n = nth[at] = nth.get(at, 0) + 1
@@ -304,7 +300,7 @@ def _scheduled(b, m, day, page=False):
         was = _logged(b, d) if d else {"id": None, "state": None, "logged_at": None, "said": None}
         rows.append({"id": _id(day, f"T{at}.{n}", what, m, ".y" if page else ""), "key": ref(m["key"]), "name": m["name"], "at": at, "at_said": _hm_said(at),
                      "amount_said": amount or None, "state": was["state"], "logged_at": was["logged_at"], "said": was["said"], "logged_id": was["id"],
-                     "before_said": None if d or not far else _before(b, far, [x for x, _ in sched], f"{day}T{at}"),
+                     "before_said": None if d or not far.far else _before(b, far, times, f"{day}T{at}"),
                      "what": what, "seen": seen})
     also = [_logged(b, d) for d in other if d["t"][:10] == day] \
         + [_logged(b, d, at) for (at, _), d in zip(sched, got) if d and at[:10] != day and d["t"][:10] == day]

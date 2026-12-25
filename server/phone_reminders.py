@@ -22,7 +22,7 @@ What has come is no longer among them, but may be shown, or be on its way: a pho
 of the last DUE_FOR still stand, as they were told before: each with a dose that isn't logged, and the backup's while the app
 asks for one. Any other the phone takes away. In another time zone a dose has another moment, so one of these may be new to the
 phone: a flight east can pass over the 8:00 it was to remind of. None is told for a time that had passed when a dose logged elsewhere
-was taken and counts for another: Today's row stays open and says that dose, the one place where the two differ (phone_zones.after).
+was taken and counts for another: Today's row stays open and says that dose, the one place where the two differ (phone_zones.Elsewhere).
 
 A profile, or a line, that can't be read costs only its own reminders, and the answer's notices say so. Which of its reminders
 still stand can't be told then, so the answer has its number in "unsure", and the phone keeps those of that profile's that have come.
@@ -80,12 +80,13 @@ class _Failed:
 
 class _Line:
     """A schedule line that reminds, with its profile's book and its medication as Today (m) and as the records (listed) have it."""
-    def __init__(self, pid, b, r, m, listed):
+    def __init__(self, pid, b, r, m, listed, of=None):
         self.pid, self.b, self.r, self.m, self.listed = pid, b, r, m, listed
-        self.far = [d for d in b.doses.get(m["key"], []) if d.get("stands")]
-        self.last = max((d["moment"] for d in self.far), default=0)
-        self.rows = {}   # Today's of each day near a dose, worked out once
-        self.logged = {x[:10] for d in b.doses.get(m["key"], []) for x in (d["t"], d.get("stands")) if x}
+        of = {} if of is None else of   # what its medication's other lines ask too, worked out once
+        self.far = of.get("far") or of.setdefault("far", phone_zones.Elsewhere(b.doses.get(m["key"], []), b.dates.zone))
+        self.last = max((d["moment"] for d in self.far.counted), default=0)
+        self.rows = of.setdefault("rows", {})   # {a day near a dose: {each time Today has then: whether one is open}}
+        self.logged = of.get("logged") or of.setdefault("logged", {x[:10] for d in b.doses.get(m["key"], []) for x in (d["t"], d.get("stands")) if x})
 
     def on(self, day):
         """The times of its doses on the day; none on hold by the person's word (medications.held)."""
@@ -93,10 +94,10 @@ class _Line:
 
     def due(self, day):
         """The moments of its doses on the day that aren't logged; none that had passed when a dose was taken in another time zone
-        (phone_zones.after: the one place where Today's row, still open, and its reminder differ)."""
+        (phone_zones.Elsewhere: the one place where Today's row, still open, and its reminder differ)."""
         zone = self.b.dates.zone
         due = {x for hm in self.on(day) if self._open(day, hm)
-               and ((x := _moment(day, hm, zone)) >= self.last or not phone_zones.after(self.far, f"{day.isoformat()}T{hm}", zone))}
+               and ((x := _moment(day, hm, zone)) >= self.last or not self.far.after(f"{day.isoformat()}T{hm}"))}
         pressed = med_reminders.stopped_at(self.listed)   # Stopped taking pressed earlier that day: none after it
         return due if pressed is None else {at for at in due if at <= pressed}
 
@@ -106,9 +107,10 @@ class _Line:
         if not self.logged & {(day + timedelta(days=n)).isoformat() for n in (-1, 0, 1)}:
             return True
         if day not in self.rows:
-            self.rows[day] = phone_meds._scheduled(self.b, self.m, day.isoformat())[0]
-        rows = [r for r in self.rows[day] if r["at"] == hm]
-        return not rows or any(not r["state"] for r in rows)
+            self.rows[day] = {}
+            for r in phone_meds._scheduled(self.b, self.m, day.isoformat())[0]:
+                self.rows[day][r["at"]] = self.rows[day].get(r["at"], False) or not r["state"]
+        return self.rows[day].get(hm, True)
 
     def goes_on(self, day):
         """Whether it has a dose on the day or any later one: in the first week from it, from the line's start or from the end of
@@ -158,7 +160,8 @@ def _lines(db, pid, uid, failed, but=()):
     b = phone_meds._Book(db, pid, uid, records.served_with(db, pid, sound) if unread else None)
     b.lines = sound
     meds, listed = {m["key"]: m for m in b.meds}, {m.get("key"): m for m in b.data.get("medications") or []}
-    return [_Line(pid, b, r, meds[r["med"]], listed[r["med"]]) for r in lines if r["med"] in meds]
+    of = {key: {} for key in meds}
+    return [_Line(pid, b, r, meds[r["med"]], listed[r["med"]], of[r["med"]]) for r in lines if r["med"] in meds]
 
 
 def _doses(db, uid, pids, now, failed):
