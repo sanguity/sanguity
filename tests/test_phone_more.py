@@ -500,13 +500,24 @@ class Allergies(Case):
             pid = profile(NAME, {"events": [], "problems": rows})
             self.assertIn(want, self.ok("GET", f"/api/profiles/{pid}/phone/profile")["removing"]["said"], rows)
 
+    def test_a_record_of_none_whose_name_is_its_code(self):
+        """Said with the words of the code, never its number: a file that has no words of its own writes that."""
+        for more in ({"code": "409137002"}, {}):
+            row, said_ = allergy("409137002", **more), "In the record's own words: “No known drug allergies”."
+            pid = profile(NAME, {"events": [], "problems": [row]})
+            got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
+            self.assertEqual([got[k] for k in ("allergies", "allergies_said", "allergies_none", "unread")], [[], said_, False, None])
+            pid = profile(NAME, {"events": [], "problems": [{**row, "status": "Resolved"}, allergy("Latex")]})
+            got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
+            self.assertEqual(([x["name"] for x in got["allergies"]], got["allergies_said"]), (["Latex"], "Recorded as resolved or inactive: “No known drug allergies”."))
+
     def test_none_known_in_other_words_is_a_note(self):
         """Neither an allergy nor a record of just that: counted as a note, in the headline, in what's removed and where the names can't be told."""
         words = ("No Known Active Allergies", "No known allergies.", "No Known Allergies (NKA)", "No allergies on file", "NKDA - no known drug allergies", "No known allergy (situation)",
                  "No known drug allergies except penicillin")
         nameless = {"type": "Allergy", "code": "716186003", "status": "Active"}
         for want, *rows in (*(("1 note about allergies", allergy(w)) for w in words), ("1 note about allergies", allergy(words[-1], status="Resolved")), ("1 note about allergies", nameless),
-                            ("1 note about allergies", allergy(words[-1], code="716186003")), ("7 notes about allergies", *map(allergy, words)),
+                            ("1 note about allergies", allergy(words[-1], code="716186003")), ("1 note about allergies", allergy("716186003", code="716186003")), ("1 note about allergies", allergy("409137002")), ("7 notes about allergies", *map(allergy, words)),
                             ("1 allergy, 1 record of no known allergies and 2 notes about allergies", allergy("Latex"), allergy("NKDA"), allergy(words[0]), allergy(words[1])),
                             ("1 allergy or condition taken back or without a name", allergy(words[0], status="Refuted"))):
             with self.subTest(want, n=len(rows), name=rows[0].get("name")):

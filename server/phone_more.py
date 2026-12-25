@@ -295,11 +295,14 @@ def _in_page(data):
 
 def _allergy_rows(data):
     """(the records' rows with a condition that only says none is known ("No known allergies") as the allergy record it is, the rest as
-    they are; those of them that wholly say none is known, not one that says more: "No known drug allergies except penicillin")."""
+    they are; those of them that wholly say none is known, not one that says more: "No known drug allergies except penicillin"). One whose
+    name is such a record's code ("716186003", of a file that has no words for it) has that as its code too."""
     rows, none = [], []
     for p in _list(data.get("problems")):
         if isinstance(p, dict) and p.get("type") != "Allergy" and problems.none_code({"name": p.get("name"), "status": p.get("status")}):
             p = {**p, "type": "Allergy", "substance": ""}
+        elif isinstance(p, dict) and p.get("type") == "Allergy" and (name := problems._allergy_name(p)) in problems.NKA_CODES:
+            p = {**p, "code": name}
         rows.append(p)
         if isinstance(p, dict) and p.get("type") == "Allergy" and problems.none_code(p):
             none.append(p)
@@ -321,7 +324,7 @@ def problem_counts(data):
         p = _dict(p)
         kind = "allergies" if p.get("type") == "Allergy" else "conditions"
         name = line(problems._allergy_name(p) if kind == "allergies" else problems._text(p.get("name"))).casefold()
-        note = kind == "allergies" and (problems._NKA.match(name) if name else str(p.get("code") or "") in problems.NKA_CODES)
+        note = kind == "allergies" and (problems._NKA.match(name) if name not in ("", *problems.NKA_CODES) else str(p.get("code") or "") in problems.NKA_CODES)
         if problems._WRONG.match(problems._text(p.get("status"))) or not (name or note):
             n["taken_back"] += 1
         elif note:
@@ -411,6 +414,7 @@ def _problems(data, metas):
         if p.get("type") != "Allergy" or isnt(p) or not name:
             continue
         if problems._says_none(p):   # "No known drug allergies except penicillin"
+            name = problems.NKA_CODES.get(name, name)
             (ended if over(p) else more).setdefault(f"“{name.lower()}”", f"“{name}”")
         elif name.lower() not in listed:
             ended.setdefault(name.lower(), name)
