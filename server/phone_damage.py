@@ -216,13 +216,14 @@ def watch_opens(db, pid):
         return False
 
 
-def _begins(db, table, room):
+def _begins(db, table, room, stop=lambda: False):
     """The rowids that the table's pages begin at, in order, as the pages that lead to them have it, those that can be read. SQLite
     goes by the same numbers and gives them to nobody, so they're taken from its file, and from its log what's newer there. They only
     say where to look: a row is read by SQLite alone. [] where there's no such file.
 
-    Closing the file ends this process's locks on it. They're there for other processes, and a phone's engine is one: its own
-    connections know of each other without them."""
+    Closing the file ends this process's locks on it. SQLite's own connections know of each other without them, so that does no harm
+    where only this process uses the database, and with one copy of SQLite: another process, or a second copy of SQLite in the app,
+    would no longer be kept out."""
     def number(b):
         return int.from_bytes(b, "big")
 
@@ -252,18 +253,20 @@ def _begins(db, table, room):
                     unsaved = {}
                 log_.seek(size, 1)
             out, seen, todo = set(), {root[0]}, [root[0]]   # (a damaged one can lead anywhere: each page is looked at once)
-            while todo:
+            while todo and len(out) < 1 << 20:   # (more than a phone's database has pages: a file made to have very many)
+                if stop():
+                    raise Stopped
                 if (p := page(todo.pop()))[:1] != b"\x05":   # one that leads to no other
                     continue
                 if 0 < (n := number(p[8:12])) <= pages and n not in seen:   # the last it leads to
                     seen.add(n)
                     todo.append(n)
-                for i in range(12, min(12 + 2 * number(p[3:5]), size), 2):   # where it has another, and the last rowid there
+                # where it has another, and the last rowid there; each takes 7 bytes or more with its place, so there are no more than fit
+                for i in range(12, 12 + 2 * min(number(p[3:5]), (size - 12) // 6), 2):
                     at, last = number(p[i:i + 2]), 0
-                    if not 0 < (n := number(p[at:at + 4])) <= pages or n in seen:
-                        continue
-                    seen.add(n)
-                    todo.append(n)
+                    if 0 < (n := number(p[at:at + 4])) <= pages and n not in seen:
+                        seen.add(n)
+                        todo.append(n)
                     for k, b in enumerate(p[at + 4:at + 13]):   # seven bits a byte, and all of the ninth
                         last = last << 8 | b if k == 8 else last << 7 | b & 127
                         if b < 128:
@@ -299,7 +302,8 @@ class Reader:
         while self.left > 0 and first <= sys.maxsize:
             try:
                 for r in self._next(table, what, first, most):
-                    if r[0] < first:   # a page that isn't the next one
+                    # a page that isn't the next one; or, once there was damage, a number that would pass over a page
+                    if r[0] < first or begins and r[0] > first and self._page(table, first, r[0], begins) is not None:
                         break
                     self.at = r[0]
                     first = r[0] + 1
@@ -318,12 +322,12 @@ class Reader:
             if self.stop():
                 raise Stopped
             self.hurt.add(table)
+            if begins is None:
+                begins = _begins(self.db, table, self.room, self.stop)
             if most < 0:
                 most = 1
                 continue
             self.left -= 1000   # (looking for the next takes its time too)
-            if begins is None:
-                begins = _begins(self.db, table, self.room)
             first = self._beyond(table, what, first, begins)
         self.hurt.add(table)
 
@@ -338,33 +342,42 @@ class Reader:
                 raise
             return None
 
-    def _beyond(self, table, what, first, begins):
-        """Where to go on after first, whose row can't be read: past that row alone where its page can be, or where the next page
-        that can be begins (begins). A damaged page can give a row any number, and one that leads to others can have lost where they
-        begin: so a row before that place is looked for too, further and further on, then back to the first."""
-        at = self._from(table, "rowid", first)
-        good = sys.maxsize + 1 if at is None else at + 1
-        for n in begins[bisect.bisect_right(begins, first):]:
-            if n >= good:
-                break
+    def _page(self, table, first, at, begins):
+        """Where the next page after first that can be read begins (begins), if it has a row before at: a damaged page can give a row any
+        number, and all between would be passed over. at None: whatever it has. None where there's none."""
+        for i in range(bisect.bisect_right(begins, first), len(begins)):   # (no copy: it's asked for very many rows)
+            n = begins[i]
+            if at is not None and n >= at:
+                return None
             if self.stop():
                 raise Stopped
             self.left -= 100
-            if self.left <= 0:
-                return n
             got = self._from(table, "rowid", n)
-            if got is not None and (at is None or got < at):
-                good = n
-                break
-        bad, step = max(first, -1), 1
-        while bad + step < good and self._from(table, what, bad + step) is None:
+            if self.left <= 0 or got is not None and (at is None or got < at):
+                return n
+        return None
+
+    def _beyond(self, table, what, first, begins):
+        """Where to go on after first, whose row can't be read: past that row alone where its page can be, or where the next page
+        that can be begins. A page that leads to others can have lost where they begin, so a row before that place is looked for
+        too, further and further on, then back to the first."""
+        at = self._from(table, "rowid", first)
+        good = self._page(table, first, at, begins)
+        if good is None:
+            good = (sys.maxsize if at is None else at) + 1
+        end, bad, step = good, max(first, -1), 1
+
+        def sooner(n):
+            got = self._from(table, what, n)
+            return got is not None and got < end
+        while bad + step < good and not sooner(bad + step):
             if bad + step > 1 << 61:
                 return good
             bad, step = bad + step, step * 2
         good = min(good, bad + step)
         while good - bad > 1:
             middle = (good + bad) // 2
-            bad, good = (middle, good) if self._from(table, what, middle) is None else (bad, middle)
+            bad, good = (bad, middle) if sooner(middle) else (middle, good)
         return good
 
     def columns(self, table):

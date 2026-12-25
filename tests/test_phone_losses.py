@@ -633,6 +633,65 @@ class PastDamage(unittest.TestCase):
             got, _ = self.read(path)
             self.assertEqual(got, sorted(now - {i for n, on in leaves if n in bad for i in on}))
 
+    PARTLY = {   # 512 bytes of junk (by the seed) at each eighth of a page: the fewest rows of 1200 that may be read, as many as were before
+        ("dense", 2): (1139, 1190, 1177, 1184, 1191, 1184, 1176, 1191), ("dense", 4): (1139, 1184, 1191, 1185, 1190, 1191, 1176, 1184),
+        ("gaps", 3): (1141, 1189, 1191, 1189, 1189, 1191, 1177, 1185), ("gaps", 9): (1141, 1189, 1180, 1185, 1163, 1191, 596, 1191)}
+
+    def test_a_page_damaged_in_part(self):
+        """What's left of it can give a row any number: the pages after it are read all the same."""
+        for (numbers, seed), fewest in self.PARTLY.items():
+            ids, chance = list(self.NUMBERS[numbers](random.Random(2026))), random.Random(seed)
+            path = self.made(ids, lambda i: 60, 4096)
+            size, _, _, leaves = self.tree(path)
+            bad, its = leaves[len(leaves) // 2]
+            for n, least in enumerate(fewest):
+                with self.subTest(numbers=numbers, seed=seed, n=n), contextlib.closing(sqlite3.connect(path + "2")) as db:
+                    shutil.copy(path, path + "2")
+                    with open(path + "2", "r+b") as f:
+                        f.seek((bad - 1) * size + n * 512)
+                        f.write(chance.randbytes(512))
+                    read = phone_damage.Reader(db)
+                    got = [(read.at, i, v) for i, v in read.rows("t", "id, v")]
+                    at = [a for a, _, _ in got]
+                    self.assertEqual((at, read.hurt), (sorted(set(at)), {"t"}))
+                    right = {i for _, i, v in got if v == f"{i} ".ljust(60, "x")}
+                    self.assertEqual({*ids} - {*its} - right, set(), "every row on the others")
+                    self.assertGreaterEqual(len(right), least)
+
+    def test_where_a_page_begins_beside_one_that_isnt_there(self):
+        """The number that a page's place is lost beside still says where the next begins."""
+        path = self.made(ids := list(self.NUMBERS["gaps"](random.Random(2026))))
+        size, root, inner, leaves = self.tree(path)
+        whole = phone_damage._begins(db := sqlite3.connect(path), "t", phone_backup.Room())
+        db.close()
+        with open(path, "r+b") as f:
+            lost = set()
+            for n in inner:
+                if n != root:
+                    for at, x in list(enumerate(inner[n][:-1]))[::2]:   # (the last has its place elsewhere)
+                        f.seek((n - 1) * size + 12 + 2 * at)
+                        cell = int.from_bytes(f.read(2), "big")
+                        f.seek((n - 1) * size + cell)
+                        f.write(b"\x7f\xff\xff\xff")
+                        lost.add(x)
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            self.assertEqual(phone_damage._begins(db, "t", phone_backup.Room()), whole)
+        gone = {i for n, on in leaves if n in lost for i in on}
+        self.assertGreater(len(gone), 500)
+        self.assertEqual(self.read(path)[0], [i for i in ids if i not in gone])
+
+    def test_a_page_made_to_say_it_leads_to_very_many(self):
+        """No more are looked at than a page can hold, and it can be stopped at each page."""
+        path = self.made(range(1, 1201))
+        size, root, _, _ = self.tree(path)
+        with open(path, "r+b") as f:
+            f.seek((root - 1) * size)
+            f.write(b"\x05\0\0\xff\xff" + random.Random(1).randbytes(size - 5))
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            begins = phone_damage._begins(db, "t", phone_backup.Room())
+            self.assertTrue(0 < len(begins) <= (size - 12) // 6, len(begins))
+            self.assertRaises(phone_damage.Stopped, phone_damage._begins, db, "t", phone_backup.Room(), lambda: True)
+
     def test_it_ends(self):
         """With every page damaged each is tried about once; and it can be stopped there."""
         path = self.made(range(1, 6001))
