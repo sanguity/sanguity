@@ -932,7 +932,7 @@ class Cases(rem.Case):
                 who.dose()
                 who.at(NY, "2026-12-10T18:05")
                 self.sees(who, ["08:00 taken"], ["12-11 08:00"])
-                self.assertIn("paused until you resume it", who.part())
+                self.assertIn("If it belongs there, open that medication and resume it.", who.part())
                 self.assertEqual((who._line(who.nth(1))["paused"], who.last["asked"]), (True, set()))
                 if mended:
                     self.assertEqual(who.mend().replace("\u00a0", " "), "The schedule of “Fictionamide 5 mg” runs again: 1 tablet at 8:00 AM every day.")

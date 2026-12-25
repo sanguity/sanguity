@@ -57,7 +57,7 @@ NONE_IN_NUMBERS = "No number is outside its reference range at its latest result
 NONE_RANGED = "No latest result here has a reference range to be outside of"
 BEFORE_WORDS = "; flagged before a latest result in words:"
 NO_BACKUP = "Backup: none yet"
-ASK_FIRST, ASK_NEW = "No backup yet. If you lose this phone, these records are gone.", "New records aren't in your backup yet."
+ASK_FIRST, ASK_NEW = "No backup yet. If you lose this phone, the records on it are gone.", "New records aren't in your backup yet."
 
 
 def _n(k, one, many):

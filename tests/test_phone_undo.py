@@ -177,14 +177,19 @@ def earlier(pid):
             db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({k: v for k, v in records._dec(note).items() if k != "of"}), i))
 
 
-TENSES = {"will then be": "is now", "will be paused": "is paused", "Check then that": "Check that", "you already have:": "you already had:", "won't start again by itself": "isn't started again by itself", "will run again": "runs again",
+TENSES = {"will then be": "is now", "will be paused": "is paused", "Check then that": "Check that", "you already have:": "you already had:", "you already have.": "you already had.", "won't start again by itself": "isn't started again by itself", "will run again": "runs again",
         "will stay paused": "stays paused", "” goes too. ": "” isn't among your medications any more. ", "and its reminders stop": "and its reminders have stopped", "” stops": "” has stopped"}
+
+HERE = {"It": "It's", "They": "They're"}
+PAUSED = "(is|are|will be) paused"   # (what stays paused isn't paused by it)
 
 
 def done(then):
     """What's said beforehand, in the words of it done; what can't be read and goes along is said beforehand alone."""
+    then = re.sub(r"\b(It|They) will then be under (“[^”]*”)\.", lambda m: f"{HERE[m[1]]} under {m[2]} now.", then or "")
+    then = re.sub("((?:The|[0-9,]+) schedules(?: “[^”]*”(?:,| and)?)*(?: (?:and )?[0-9,]+ more)?) will be paused", r"\1 are paused", then)
     for a, b in TENSES.items():
-        then = (then or "").replace(a, b)
+        then = then.replace(a, b)
     return re.sub("Of what this import brought or changed, 1 [^.]+ can't be read, and goes with it. ?", "", then).strip() or None
 
 
@@ -841,8 +846,8 @@ class Medications(Undo):
         for words in (then, said):
             for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg” and “Fictinol 5 mg”", "3 tablets", "2 logged doses", "under “Fictinol 5 mg”"):
                 self.assertIn(x, words)
-        self.assertIn("The schedule will be paused until you resume it.", then)
-        self.assertIn("The schedule is paused until you resume it.", said)
+        self.assertTrue(then.startswith("The schedule “3 tablets at 11:57 PM every day” will be paused. It will then be under “Fictinol 5 mg”. If it belongs there, open that medication and resume it. What was set when “"), then)
+        self.assertTrue(said.startswith("The schedule “3 tablets at 11:57 PM every day” is paused. It's under “Fictinol 5 mg” now. If it belongs there, open that medication and resume it. What was set when “"), said)
         self.assertEqual({(json.loads(r["body"])["med"], r["paused"]) for r in rows_of(pid, "med_reminders").values()}, {("fictionamide", 0), ("fictinol", 1)})
         self.assertEqual(self.hangs(pid)["med_doses"], ["fictinol"] * 2)
 
@@ -890,7 +895,7 @@ class Medications(Undo):
                     said.append(self.undo(pid, iid))
                     self.assertEqual((then, done(then)), (note, said[-1]))
                 self.assertIn(" were one medication is now under “Thirdol 5 mg”: ", said[0], "set on both: the name is still there, and it's paused")
-                for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg”" if older_first else "“Fictinol 5 mg”", "1 logged dose", "is paused until you resume it"):
+                for x in ("“Thirdol 5 mg”", "“Fictionamide 5 mg”" if older_first else "“Fictinol 5 mg”", "1 logged dose", "is paused. It's under “"):
                     self.assertIn(x, " ".join(filter(None, said)))
                 got = self.lines(pid)
                 self.assertEqual([got[i] for i in (*before, alone)], [("fictionamide", 0), ("fictinol", 0), ("fictionamide", 0)])
@@ -950,7 +955,7 @@ class Medications(Undo):
         notes, iid = self.reviewed_notes(pid, self.named((self.ONE, "Fictinol 5 mg")))
         self.assertFalse([x for x in notes if "What was set" in x or "schedule" in x], notes)   # weakened: nothing changes for it, so nothing is said till then
         self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictionamide"], 0))
-        self.assertEqual(self.back(pid, hidden), "What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had: 1 tablet at 11:58 PM every day. The schedule is paused until you resume it.")
+        self.assertEqual(self.back(pid, hidden), "The schedule “1 tablet at 11:58 PM every day” is paused until you resume it. What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had.")
         self.assertGreater(n, 0)
         self.assertEqual((self.hangs(pid)["med_reminders"], self.reminders(pid)), (["fictinol"], 0))
         self.undone_so(pid, iid, ("Fictinol 5 mg", "Fictionamide 5 mg"))
@@ -976,8 +981,9 @@ class Medications(Undo):
                     said = [x for x in notes if "will be paused until you resume it" in x]
                     self.assertEqual((len(said), self.reminders(pid)), (int(what != "neither" and state == "on" or what == "a rename" and state == "paused"), before if state == "shown" else 0))
                     if said:
-                        self.assertIn("What was set for “Fictionamide 5 mg” will then be under another medication of that name: 1 tablet" if what == "a rename" else
-                                      "The schedule of “Fictionamide 5 mg” had stopped, and won't start again by itself: 1 tablet", said[0])
+                        self.assertTrue(said[0].startswith("The schedule “1 tablet"), said)
+                        self.assertIn("What was set for “Fictionamide 5 mg” will then be under another medication of that name." if what == "a rename" else
+                                      "The schedule of “Fictionamide 5 mg” had stopped, and won't start again by itself.", said[0])
 
     def test_an_import_parts_two_that_another_made_one(self):
         """What was set on either goes with its own, and what was set on both is said and paused. Undo has all of it as it was."""
@@ -991,7 +997,7 @@ class Medications(Undo):
                 notes, iid = self.reviewed_notes(pid, self.named((two, "Thirdol 5 mg")))
                 self.assertEqual(self.lines(pid), {a: ("fictinol", 0), b: ("thirdol", 0), c: ("fictinol", 1)})
                 self.assertTrue([x for x in notes if x.startswith("What was set for “Fictinol 5 mg” will then be under “Thirdol 5 mg”: 1 tablet")], notes)
-                self.assertTrue([x for x in notes if x.startswith("What was set when “") and " were one medication will then be under “Fictinol 5 mg”: 1 tablet" in x and x.endswith("Check then that it belongs there. The schedule will be paused until you resume it.")], notes)
+                self.assertTrue([x for x in notes if re.fullmatch("The schedule “1 tablet [^”]*” will be paused. It will then be under “Fictinol 5 mg”. If it belongs there, open that medication and resume it.", x)], notes)
                 self.undo(pid, iid)
                 self.assertEqual(self.lines(pid), before)
 
@@ -1047,7 +1053,8 @@ class Medications(Undo):
                         self.assertIn("What was set when “", note)
                         self.assertIn(" were one medication is now under “Fictinol 5 mg”: ", note)
                         self.assertIn(f"What was set for “{(one if first else two)['title']}” is now under “Mine 7 mg”: ", note)
-                        self.assertIn("1 logged dose; 1 journal entry. Check that it belongs there. The schedule is paused until you resume it.", note)
+                        self.assertIn("is paused. It's under “Fictinol 5 mg” now. If it belongs there, open that medication and resume it. What was set when “", note)
+                        self.assertEqual(note.count("1 logged dose; 1 journal entry. Check that it belongs there."), 1, note)
                         if order == "import":
                             self.undo(pid, iid)
                             self.assertEqual((self.under(pid, a), self.under(pid, b)), (mine if first else (["fictionamide"], 0), stays if first else mine))
@@ -1055,7 +1062,7 @@ class Medications(Undo):
                         else:
                             since = self.hung(pid, "Mine 7 mg") if "since" in order else None
                             said = self.back(pid, eid)   # (the record that the import had renamed is by itself then: what was set on both is paused as it was)
-                            self.assertEqual((" were one medication is now under “Fictinol 5 mg”: " in said, "The schedule of “Fictinol 5 mg” runs again: " in said), (first, not first))
+                            self.assertEqual(("is paused. It's under “Fictinol 5 mg” now. If it belongs there, " in said, "The schedule of “Fictinol 5 mg” runs again: " in said), (first, not first), said)
                             alone = (["fictionamide"], 0)
                             self.assertEqual([self.under(pid, x) for x in (a, b, both)], [alone, stays, (["fictinol"], 1)] if first else [stays] * 3)
                             if since:
@@ -1159,8 +1166,8 @@ class Medications(Undo):
                 self.assertEqual(self.hangs(pid)["med_reminders"], ["fictionamide"])
                 self.assertEqual({i: json.loads(r["body"])["med"] for i, r in rows_of(pid, "med_doses").items()}, {old: "otheramide", new: "fictionamide"})
                 if hidden_after:
-                    self.assertIn("will be paused until", then[0])
-                    self.assertIn("is paused until", said)
+                    self.assertIn("will be paused. It will then be under “Fictionamide 5 mg”.", then[0])
+                    self.assertIn("is paused. It's under “Fictionamide 5 mg” now.", said)
                     self.assertEqual(self.reminders(pid), 0)
                 else:
                     self.assertEqual((then[0], done(then[0]), moved(said), self.reminders(pid)), (then[1], said, [("Otheramide 5 mg", "Fictionamide 5 mg")], n))
@@ -1249,7 +1256,7 @@ class Medications(Undo):
         """All of it as without the damage: the review, the list, the undo, what hangs on each and what reminds."""
         for case in ("renamed", "named", "after"):
             sound = self.beside(case)
-            self.assertEqual(("paused until" in str(sound["said"]), sound["said"] is None), (case == "after", case == "renamed"))
+            self.assertEqual(("is paused. It's under “" in str(sound["said"]), sound["said"] is None), (case == "after", case == "renamed"))
             self.assertEqual(sound["reminds"], case == "named")
             for t in self.HOLDS:
                 with self.subTest(case, damaged=t):
@@ -1258,7 +1265,7 @@ class Medications(Undo):
                         self.assertIn("1 correction can't be read, and goes with it", got["listed"].pop(0))
                         got["listed"][0] = None
                     if t == "events" and case == "named":   # (nothing tells that the record was no medication: what was set since goes on, said)
-                        self.assertTrue(got["said"].startswith(DOUBT.format("Otheramide 5 mg", "Fictionamide 5 mg")), got["said"])
+                        self.assertRegex(got["said"], "^The schedule “[^”]*” is paused until you resume it. " + DOUBT.format("Otheramide 5 mg", "Fictionamide 5 mg"))
                         self.assertEqual((got["hangs"], got["reminds"], got["said"].count("paused until")), (sound["hangs"], False, 1))
                         self.assertEqual(got["told"], (got["listed"][2],) * 2)
                         continue
@@ -1304,8 +1311,8 @@ class Medications(Undo):
                         (key,) = at
                         name = next(x["title"] for x in (self.ONE, self.TWO) if medications.med_key(x["title"]) == key)
                         for words in (then, said):
-                            self.assertIn(DOUBT.format("Thirdol 5 mg", name) + ": 1 tablet", words)
-                            self.assertIn("1 logged dose; 1 journal entry.", words)
+                            self.assertIn(DOUBT.format("Thirdol 5 mg", name) + ": 1 logged dose; 1 journal entry.", words)
+                            self.assertTrue(words.startswith("The schedule “1 tablet"), words)
                             self.assertEqual(words.count("paused until you resume it"), 1)
                         self.assertEqual(paused, 1)
                         self.assertIn(key, there)
@@ -1343,7 +1350,7 @@ class Medications(Undo):
         then, _ = self.told(pid, first)
         said = self.undo(pid, first)
         self.assertEqual(self.under(pid, hung), (["newinol"], 1))
-        self.assertIn("What was set for “Newinol 5 mg” is now under another medication of that name: 1 tablet at 11:58 PM every day; 1 logged dose; 1 journal entry. Check that it belongs there.", said)
+        self.assertIn("What was set for “Newinol 5 mg” is now under another medication of that name: 1 logged dose; 1 journal entry. Check that it belongs there.", said)
         self.assertEqual([x.count("paused until you resume it") for x in (then, said)], [1, 1])
 
     def parted_beside(self, t=None):
@@ -1455,7 +1462,7 @@ class Rings(Undo):
         """By the person's own rename, and that taken back; by a hidden record shown again; by a file."""
         pid, i = self.left_behind()
         eid, said = self.called(pid, self.O, "Fictionamide 5 mg")
-        self.assertIn("What was set for “Fictionamide 5 mg” is now under another medication of that name: 1 tablet at 11:58 PM every day. Check that it belongs there.", said)
+        self.assertIn("The schedule “1 tablet at 11:58 PM every day” is paused until you resume it. What was set for “Fictionamide 5 mg” is now under another medication of that name. Check that it belongs there.", said)
         self.assertEqual((self.lines(pid)[i], self.reminders(pid), said.count(self.ONCE)), (("fictionamide", 1), 0, 1))
         self.back(pid, eid)
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0), "it stays by its name, and paused")
@@ -1519,7 +1526,7 @@ class Rings(Undo):
         """What was left behind is on the very same medication again: paused, and said, as it gave no reminders before the file."""
         pid, i = self.left_behind()
         notes, _ = self.reviewed_notes(pid, an_export([self.F]))
-        self.assertIn("The schedule of “Fictionamide 5 mg” had stopped, and won't start again by itself: 1 tablet at 11:58 PM every day. The schedule will be paused until you resume it.", notes)
+        self.assertIn("The schedule “1 tablet at 11:58 PM every day” will be paused until you resume it. The schedule of “Fictionamide 5 mg” had stopped, and won't start again by itself.", notes)
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
 
     def test_paused_until_resumed_holds_at_an_undo(self):
@@ -1538,7 +1545,7 @@ class Rings(Undo):
                 then, _ = self.told(pid, iid)
                 said = self.undo(pid, iid)
                 if who:
-                    self.assertEqual((self.lines(pid)[i][1], self.reminders(pid), then.count("will be paused until"), said.count(self.ONCE)), (1, 0, 1, 1))
+                    self.assertEqual((self.lines(pid)[i][1], self.reminders(pid), then.count("will be paused. It will then be under “"), said.count("is paused. It's under “")), (1, 0, 1, 1))
                 else:
                     self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
                     self.assertIn("The schedule of “Fictionamide 5 mg” will run again: 1 tablet", then)
@@ -1555,8 +1562,8 @@ class Rings(Undo):
         said = self.undo(pid, iid)
         self.assertEqual(then, note)
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictinol", 1), 0))
-        self.assertIn("What was set for “Fictionamide 5 mg” will then be under “Fictinol 5 mg”, which you already have: 1 tablet", then)
-        self.assertIn("What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had: 1 tablet", said)
+        self.assertIn("What was set for “Fictionamide 5 mg” will then be under “Fictinol 5 mg”, which you already have. Check that it belongs there.", then)
+        self.assertIn("What was set for “Fictionamide 5 mg” is now under “Fictinol 5 mg”, which you already had. Check that it belongs there.", said)
         self.assertEqual([x.count("paused until") for x in (then, said)], [1, 1])
 
     def test_its_only_record_had_another_name(self):
@@ -1712,8 +1719,8 @@ class Rings(Undo):
         jid = self.reviewed(pid, files)["id"]
         r = inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
         said = [x["said"] for x in r["notes"] if "Fictionamide" in x["said"]]
-        self.assertEqual(said, ["What was set for “Fictionamide 5 mg” will then be under another medication of that name: 1 tablet at 11:58 PM every day. Check that it belongs there. "
-                                "The schedule will be paused until you resume it."])
+        self.assertEqual(said, ["The schedule “1 tablet at 11:58 PM every day” will be paused until you resume it. "
+                                "What was set for “Fictionamide 5 mg” will then be under another medication of that name. Check that it belongs there."])
         iid = adding.saved(pid, jid)["import_id"]
         self.assertEqual(self.lines(pid)[i], ("fictionamide", 1))
         self.assertGreater(self.reminders(pid), 0, "the file's own line")
@@ -1903,7 +1910,7 @@ class Rings(Undo):
                 if what == "hide":   # (none is there that can be read)
                     self.assertEqual((said, self.lines(pid)[i][1]), ("The schedule of “Fictionamide 5 mg” and its reminders have stopped.", 0))
                     continue
-                self.assertTrue(said.startswith(doubt + "“Fictionamide 5 mg” belongs under “Newinol 5 mg”: "), said)
+                self.assertRegex(said, "^The schedule “[^”]*” is paused until you resume it. " + doubt + "“Fictionamide 5 mg” belongs under “Newinol 5 mg”. Check it.$")
                 self.assertEqual((self.lines(pid)[i], said.count(self.ONCE)), (("newinol", 1), 1))
                 at = f"/api/profiles/{pid}/phone/medications/{phone_meds.ref('newinol')}/schedule/{i}"
                 self.assertEqual(inside("PATCH", at, {"paused": False}).status_code, 409, "its page is shut while that's there")
@@ -2047,7 +2054,7 @@ class Rings(Undo):
                 ("renamed", (renamed, self.ACTIVE), (), True, False, (back, True, None)),
                 ("renamed, set since", (renamed, self.ACTIVE), (), False, True, (back, True, None)),
                 ("one with another", ({**F, "title": G["title"]}, self.ACTIVE), (), True, False, (back, True, "What was set for “Fictionamide 5 mg” is now under it again, and no longer under “Fictinol 5 mg”: ")),
-                ("one with another, set since", ({**F, "title": G["title"]}, self.ACTIVE), (), False, True, (("fictinol", 1), False, self.ONCE)),
+                ("one with another, set since", ({**F, "title": G["title"]}, self.ACTIVE), (), False, True, (("fictinol", 1), False, "is paused. It's under “Fictinol 5 mg” now.")),
                 ("another has its name", (renamed, self.ACTIVE), (fresh,), False, True, (back, True, None))):
             with self.subTest(name):
                 pid = new_profile()
@@ -2256,8 +2263,8 @@ class Rings(Undo):
         i = self.line(pid, "Fictinol 5 mg")
         notes, _ = self.reviewed_notes(pid, self.joined((self.F, its)))
         self.assertEqual(self.lines(pid)[i], ("fictinol", 1))
-        (said,) = (x for x in notes if "What was set when" in x)
-        self.assertIn("What was set when “Fictinol 5 mg” and “Fictionamide 5 mg” were one medication will then be under “Fictinol 5 mg”: 1 tablet", said)
+        (said,) = (x for x in notes if "paused" in x)
+        self.assertRegex(said, "^The schedule “1 tablet [^”]*” will be paused. It will then be under “Fictinol 5 mg”. If it belongs there, open that medication and resume it.$")
 
     def test_set_on_two_that_the_person_made_one_and_both_are_gone(self):
         """Each is said by the name it came in under, not both by the one the person gave: another has that by a file."""
@@ -2271,7 +2278,7 @@ class Rings(Undo):
         then, note = self.told(pid, two)
         said = self.undo(pid, two)
         self.assertEqual((then, done(then)), (note, said))
-        self.assertIn("What was set when “Fictionamide 5 mg” and “Fictinol 5 mg” were one medication is now under “Fictionamide 5 mg”: 1 tablet", said or "")
+        self.assertIn("The schedule “1 tablet at 11:58 PM every day” is paused. It's under “Fictionamide 5 mg” now. If it belongs there, open that medication and resume it.", said or "")
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
 
     def test_the_words_for_what_was_set_on_two(self):
@@ -2283,11 +2290,35 @@ class Rings(Undo):
                 (False, dose, many, False, "What was set when “Fictinol”, “Secondol”, “Thirdol” and 2 more were one medication is now under “Fictinol”: 1 logged dose. Check that it belongs there."),
                 (False, dose, ["Secondol"] * 2, False, "What was set for “Secondol” is now under “Fictinol”: 1 logged dose. Check that it belongs there."),
                 (False, dose, ["Fictinol"] * 2, False, None),
-                (False, line, ["Fictinol"], True, "The schedule of “Fictinol”: 1 tablet at 8:00 AM every day. The schedule is paused until you resume it.")):
+                (False, line, ["Fictinol"], True, "The schedule “1 tablet at 8:00 AM every day” is paused. It's under “Fictinol” now. If it belongs there, open that medication and resume it."),
+                (True, line, many[:2], True, "The schedule “1 tablet at 8:00 AM every day” will be paused. It will then be under “Fictinol”. If it belongs there, open that medication and resume it.")):
             with self.subTest(want):
                 says = phone_lines._Says(will)
                 says.two(*x, parts, "Fictinol", off)
                 self.assertEqual([said for _, said in says.notes()], [want] if want else [])
+
+    def test_whats_paused_is_said_first(self):
+        """Before the doses beside it and the schedules that go on; of two, what to do is said once, for both."""
+        dose, at = (("med_doses", 1), {}), lambda *times: (("med_reminders", 1), {"body": {"times": list(times), "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [{"amount": 1, "unit": "tablet"}] * len(times), "asneeded": False}})
+        one, two = "1 tablet at 8:00 AM every day", "1 tablet at 9:00 PM every day"
+        both, beside = ["Fictinol", "Secondol"], "What was set when “Fictinol” and “Secondol” were one medication is now under “Fictinol”: "
+        for will, things, want in (
+                (False, [(dose, False), (at("08:00"), True)], f"The schedule “{one}” is paused. It's under “Fictinol” now. If it belongs there, open that medication and resume it. {beside}1 logged dose. Check that it belongs there."),
+                (False, [(at("21:00"), False), (at("08:00"), True)], f"The schedule “{one}” is paused. It's under “Fictinol” now. If it belongs there, open that medication and resume it. {beside}{two}. Check that it belongs there."),
+                (False, [(at("08:00"), True), (at("21:00"), True)], f"The schedules “{one}” and “{two}” are paused. They're under “Fictinol” now. If they belong there, open that medication and resume them."),
+                (True, [(at("08:00"), True), (at("21:00"), True)], f"The schedules “{one}” and “{two}” will be paused. They will then be under “Fictinol”. If they belong there, open that medication and resume them.")):
+            with self.subTest(want):
+                says = phone_lines._Says(will)
+                for x, off in things:
+                    says.two(*x, both, "Fictinol", off)
+                self.assertEqual([said for _, said in says.notes()], [want])
+        says = phone_lines._Says(False)
+        says.two(("med_reminders", 1), {"body": {"times": 8}}, both, "Fictinol", True)
+        self.assertEqual([said for _, said in says.notes()], ["1 schedule is paused. It's under “Fictinol” now. If it belongs there, open that medication and resume it."], "it has no words of its own")
+        says = phone_lines._Says(False)
+        for x, off in ((dose, False), (at("08:00"), True), (at("21:00"), True)):
+            says.doubt(*x, "Secondol", "Fictinol", off)
+        self.assertEqual([said for _, said in says.notes()], [f"The schedules “{one}” and “{two}” are paused until you resume them. {DOUBT.format('Secondol', 'Fictinol')}: 1 logged dose. Check it."])
 
     def test_two_imports_undone_while_a_medication_cant_be_read(self):
         """Each gave it another name in place: what's put back under the first's, which has gone already, is said to stay there."""
@@ -2324,7 +2355,7 @@ class Rings(Undo):
             self.assertEqual({tuple(sorted(n)) for n in x["notes"]}, {("open", "read", "said")})
             said = [n["said"] for n in x["notes"]]
             self.assertEqual((len(said), x["note"]), (phone_lines.NOTES + 1, " ".join(said)))
-            self.assertRegex(said[0], "paused until you resume it.$")
+            self.assertRegex(said[0], "^The schedule “[^”]*” (is|will be) paused. .* open that medication and resume it.$")
             self.assertFalse(any("paused" in y for y in said[1:]), said)
             self.assertRegex(said[-1], "^And [0-9]+ more")
             self.assertTrue(all(len(y) <= 400 for y in said), [len(y) for y in said])
@@ -2505,7 +2536,7 @@ class Walk(unittest.TestCase):
                     self.assertTrue(again, ("it woke", x, at, stopped.get(x), sorted(records_), why))
                     self.assertTrue(change[0] in ("resumed", "changed") or unseen or any("again" in y for y in came), ("it runs again, unsaid", x, why))
                 if rang and not rings and not (unseen and not paused):
-                    self.assertTrue(any("paused until" in y if paused else "stop" in y or "isn't among" in y for y in came), ("it stopped, unsaid", x, was[x], now[x], after.get(at), why))
+                    self.assertTrue(any(re.search(PAUSED, y) if paused else "stop" in y or "isn't among" in y for y in came), ("it stopped, unsaid", x, was[x], now[x], after.get(at), why))
                 if paused and not held and rang and m and not bad:
                     lost = at != at0 and not any(k in y[1] for y in after.values() for k in of)   # (nothing's left of what it was set on, and it's under another name)
                     self.assertTrue(not sure or two or len({at_(k) for k in whole_[x]}) > 1 and len({title[k] for k in whole_[x]}) > 1 or lost or any(DOUBT.split(",")[0] in y for y in came), ("paused for nothing", x, at, why))
@@ -2521,8 +2552,9 @@ class Walk(unittest.TestCase):
             kept = {n for n in self.ALL.values() if (k := medications.med_key(n)) in meds and meds[k] == after.get(k) and not any(k in (was[x][0], now[x][0]) and (was[x] != now[x] or any(c == change for c, _ in stopped.get(x, ()))) for x in now if x in was)
                     and not any(k == at0 and rang for x, (at0, rang, _) in was.items() if x not in now)}   # (a line of its own went)
             for y in (y for y in said if not bad and not (hurt and "paused" in y)):   # (a name that's in none of what changed; one noted or stopped beside damage before is still in doubt)
-                self.assertFalse(DOUBT.split(",")[0] not in y and set(re.findall("“([^”]*)”", y)) and set(re.findall("“([^”]*)”", y)) <= kept, ("nothing of it changed", y, why))
-            self.assertTrue("paused until" not in " ".join(said) or any(paused for *_, paused in now.values()), why)
+                of = set(re.findall("“([^”]*)”", re.sub(f"^The schedules? “.*?(?={PAUSED})", "", y)))   # (without the paused lines' own words)
+                self.assertFalse(DOUBT.split(",")[0] not in y and of and of <= kept, ("nothing of it changed", y, why))
+            self.assertTrue(not re.search(PAUSED, " ".join(said)) or any(paused for *_, paused in now.values()), why)
 
         def asked(method, at, body=None):
             r = inside(method, at, body) if body is not None else inside(method, at)
@@ -2883,6 +2915,23 @@ class NeverStuck(Undo):
         for iid in (first, second):
             self.undo(pid, iid)
         self.assertEqual([m["name"] for m in self.medications(pid)], ["Fictionamide 5 mg"])
+
+    def test_the_heading_of_one_that_added_nothing(self):
+        """An import that changed records and added none says so over what can't be undone; where it can be, they're updated."""
+        pid, one = new_profile(), record(1, "Fictionamide 5 mg", k="med")
+        listed_ = lambda t: an_export([{**one, "title": t}], {"1": {"type": "med", "status": "Active"}})   # noqa: E731
+        self.added(pid, listed_(one["title"]))
+        jid = self.reviewed(pid, listed_("Fictionamide 10 mg"))["id"]
+        adding.saved(pid, jid)
+        later = self.added(pid, listed_("Fictionamide 20 mg"))
+        read = lambda: inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()   # noqa: E731
+        got = read()
+        self.assertEqual((got["state"], got["headline"]), ("saved", "Your records are updated"))
+        self.assertNotEqual(got["stays"], phone_undo.CANT_SAID)
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE sync_changes SET previous='enc:broken' WHERE import_id=?", (later,))
+        got = read()
+        self.assertEqual((got["headline"], got["stays"]), ("This import changed your records", phone_undo.CANT_SAID))
 
     def test_only_the_next_import_of_a_record_is_asked(self):
         """Of three that changed one record in place, the first's undo needs what the second kept, not what the third did: with that damaged it goes on, and the
@@ -3421,7 +3470,7 @@ class Damaged(Undo):
                 self.damage(t, i, "meta" if t == "imports" else "body")
                 said = self.undo(self.pid, second)
                 if t == "events":   # (it could have been a medication of that name)
-                    self.assertRegex(said, "Some of your records can't be read, so .* belongs under “Quillapril 5 mg”: .* Check it. The schedule is paused")
+                    self.assertRegex(said, "^The schedule “[^”]*” is paused until you resume it. Some of your records can't be read, so .* belongs under “Quillapril 5 mg”. Check it.")
                 else:
                     self.assertIsNone(said)
                 self.assertEqual(self.hangs(self.pid)["med_reminders"], want)

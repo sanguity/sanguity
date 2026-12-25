@@ -1294,8 +1294,8 @@ def _worded(db, pid, r, summary, job):
     shown, out["state"] = s["records"] - s["later"], state
     if state == "saved":
         n = shown or s["later"]
-        out["headline"] = _n(n, "record", "records") + " added" if n else "Your records are updated"
         left, stays = phone_undo.left(db, pid, r["import_id"])
+        out["headline"] = _n(n, "record", "records") + " added" if n else "This import changed your records" if stays == phone_undo.CANT_SAID else "Your records are updated"
         return {**out, "import": r["import_id"], "stays": stays, **({"stays_notes": left} if left else {}), "later": _later(counts, job.get("restored") or {}),
                 "notes": _capped(_said_after(job, summary.get("about") or []), _said_by_import(job, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)

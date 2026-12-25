@@ -1276,7 +1276,7 @@ class Beside(Same):
     def test_the_backup(self):
         seen_as(zone="")   # (the day one was saved is the machine's, which on a phone is the person's)
         pid = profile("Backup", [one("Zinc", "2026-11-19T08:00:00")])
-        self.assertEqual(ask(pid)["backup"], {"said": "No backup yet. If you lose this phone, these records are gone.", "asks": True})
+        self.assertEqual(ask(pid)["backup"], {"said": "No backup yet. If you lose this phone, the records on it are gone.", "asks": True})
         try:
             for days, said, asks in ((0, "Last backup today", False), (1, "Last backup yesterday", False), (35, "New records aren't in your backup yet. Last backup 5 weeks ago.", True), (800, "New records aren't in your backup yet. Last backup 2 years ago.", True)):
                 with dbm.transaction(made.DB):

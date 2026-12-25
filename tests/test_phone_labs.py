@@ -187,7 +187,8 @@ def phoned(text):
 
 
 def arrows(chg):
-    return [chg[0] and chg[0].replace("↑", "Up").replace("↓", "Down"), chg[1]]
+    said = chg[0] and chg[0].replace("↑", "Up").replace("↓", "Down")
+    return [said and said[0].upper() + said[1:], chg[1]]
 
 
 def loose(text):
@@ -389,8 +390,8 @@ class Agrees(Same):
         seen_as()
         got = labs(pid)
         by = {r["name"]: r for r in rows(got)}
-        self.assertEqual((by["Troponin (fictional)"]["change_said"], by["Urine marker (fictional)"]["change_said"]), ("Up 0.003", "change not worked out"))
-        self.assertEqual((by["alpha (fictional)"]["change_said"], by["alpha (fictional)"]["old"]), ("no change", True))
+        self.assertEqual((by["Troponin (fictional)"]["change_said"], by["Urine marker (fictional)"]["change_said"]), ("Up 0.003", "Change not worked out"))
+        self.assertEqual((by["alpha (fictional)"]["change_said"], by["alpha (fictional)"]["old"]), ("No change", True))
         self.assertEqual([v["said"] for v in (by["Ferritin"]["value"], *by["Ferritin"]["also"])], ["12", "30.25"], "both at that time, the flagged one first")
         copper = by["Copper"]
         self.assertEqual((copper["value"]["said"], copper["value"]["flag"], copper["value"]["ahead_said"], copper["change_said"]), ("80", None, None, None))
@@ -436,7 +437,7 @@ class Labs(Same):
         got = labs(pid)
         r, = rows(got)
         self.assertEqual((r["value"]["said"], r["value"]["unit"], r["value"]["place"], r["value"]["note"], r["change_said"]),
-                         ("Non-reactive", "", None, "given in words, not judged here", None))
+                         ("Non-reactive", "", None, "Given in words, not judged here", None))
         self.assertEqual(got["said"], "No number is outside its reference range; 1 result is in words.")
         self.assertEqual(labs(pid, "outside")["none_said"], "No lab's latest result in numbers is flagged; 1 result is in words.")
         x = one(pid, r["key"])
@@ -498,7 +499,7 @@ class Labs(Same):
         self.assertEqual((got["none_said"], got["counts"]["outside"]), ("No lab's latest result is flagged.", 0))
         pid = profile("Bare", [bare(1), fine, marked])
         notes = {s.name: one(pid, s.key)["value"]["note"] for s in ready(pid)}
-        self.assertEqual(notes, {"Bare 1 (fictional)": "no reference range", "Fine (fictional)": None, "Marked (fictional)": None})
+        self.assertEqual(notes, {"Bare 1 (fictional)": "No reference range", "Fine (fictional)": None, "Marked (fictional)": None})
 
     def test_words_their_report_did_not_flag(self):
         """Counted among the labs, as on the page, and said so beside each; flagged ones stay counted as flagged."""
@@ -530,7 +531,7 @@ class Labs(Same):
             notes = {r["name"]: r["value"]["note"] for r in rows(got) if r["id"].endswith("-words")}
             for x in labs_:
                 if x["name"].startswith(("Plain", "Number")):
-                    self.assertEqual(notes[x["name"]], None if x["name"] in flagged else phone_labs.NOT_FLAGGED)
+                    self.assertEqual(notes[x["name"]], None if x["name"] in flagged else "Given in words, not flagged by its report")
                     key = next(s.key for s in ready(pid) if s.name == x["name"])
                     self.assertEqual(one(pid, key)["value"]["note"], notes[x["name"]])
         self.agrees(pids)
@@ -966,7 +967,7 @@ class OneLab(Same):
         event = lambda flag: {"events": [{"id": 1, "t": texts[0][0], "k": "labitem", "title": "Virus"}],   # noqa: E731
                               "details": {"1": {"type": "result", "rows": [["Virus (fictional)", "Detected", "", "Not detected" if flag else "", flag]]}},
                               "labs": [lab("Virus (fictional)", "mg/L", number, txt=texts)]}
-        for flag, said, note in (("A", "flagged", None), (None, None, phone_labs.NOT_JUDGED)):
+        for flag, said, note in (("A", "flagged", None), (None, None, "Given in words, not judged here")):
             pid = profile("Later words", event(flag) if flag else [lab("Virus (fictional)", "mg/L", number, txt=texts)])
             all_ = rows(labs(pid))
             self.assertEqual([(r["id"].endswith("-words"), r["before_said"]) for r in all_], [(True, "Before it: 5 mg/L, 2026-01-10")])

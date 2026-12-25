@@ -9,7 +9,7 @@ it (latest_seen). A lab's page is its chart (trends.js drawChart, ranges.js rang
 A value, everywhere here: {"said": "11.4", "unit": "g/dL", "flag": "low", "high", "flagged" (its report flags it and says
 neither way) or null, "flag_said": "Low", "range_said": "Range 11.7–15.5" or null, "place": 0 to 1 on a strip whose
 middle half is the range, or null, "day": the person's day of it, "reported_said": "Reported 6.2 mmol/L, range 3.9–5.5" where
-that's in another unit, or null, "note": "critical on its report" where its report flags it so, "no reference range" where it has none and no flag, "given in words, not judged
+that's in another unit, or null, "note": "Critical on its report" where its report flags it so, "No reference range" where it has none and no flag, "Given in words, not judged
 here" where it can't be told whether its report flags it, "given in words, not flagged by its report", or
 null, "ahead_said": "Dated after today" or null}.
 
@@ -89,6 +89,11 @@ def _cut(text, most):
     return text if len(text) <= most else text[:most - 1].rstrip() + "…"
 
 
+def _begun(words):
+    """Words that stand inside a sentence too, as they begin a line."""
+    return words and words[0].upper() + words[1:]
+
+
 def _ahead(p, today):
     return p.day > today.isoformat()
 
@@ -104,9 +109,9 @@ def _value(s, p, today, most=SHORT):
          "day": p.day, "reported_said": None, "note": None, "ahead_said": AHEAD if _ahead(p, today) else None}
     if _in_words(p):   # (its range what the report expects, a word too)
         return {**v, "range_said": range_said(p.range_said, True) and _cut(range_said(p.range_said, True), most),
-                "note": NOT_JUDGED if p.unknown else None if p.flag else NOT_FLAGGED}
+                "note": _begun(NOT_JUDGED if p.unknown else None if p.flag else NOT_FLAGGED)}
     return {**v, "unit": _cut(s.unit, SHORT), "range_said": range_said(p.range_said), "place": p.place,
-            "note": CRITICAL if p.critical and p.flag else None if p.range_said or p.flag else NO_RANGE, "reported_said": p.reported and _cut(f"Reported {p.reported}".replace(", ref ", ", range "), most)}
+            "note": _begun(CRITICAL if p.critical and p.flag else None if p.range_said or p.flag else NO_RANGE), "reported_said": p.reported and _cut(f"Reported {p.reported}".replace(", ref ", ", range "), most)}
 
 
 def _page(items, start, most, make, room):
@@ -149,7 +154,7 @@ def _changes(points, last, clock):
     if prev and (prev.day != last[0].day or not _after(last[:1], [prev], clock)):
         before = [p for p in points if p.day < last[0].day]
         prev = _lead(_of_last_day(before), clock) if before else None
-    return ("; ".join(_change(prev, q) for q in last), prev.day) if prev else (None, None)
+    return (_begun("; ".join(_change(prev, q) for q in last)), prev.day) if prev else (None, None)
 
 
 def _age(day, today):

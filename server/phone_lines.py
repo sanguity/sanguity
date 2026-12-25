@@ -233,6 +233,8 @@ def _set_as(m, of, came):
     names = {medications.med_key(x) if isinstance(x, str) else came.get(x) for x in of[2:]}
     return m["name"] if m and all(came.get(i) in names for i in medications.ids_of(m)) and medications.ids_of(m) else of[1]
 
+UNWORDED = "a schedule"   # (a line that has no words of its own)
+
 
 class _Says:
     """told()'s sentences: what's alike is said together, by its schedule lines and how many doses and entries there are. will: before it's done."""
@@ -240,13 +242,13 @@ class _Says:
     def __init__(self, will):
         self.will, self.all = will, {}   # {(the words before what it is, as parts: a name is (name,); those after it): {"lines", "n", "paused"}}
 
-    def _add(self, at, r, head, off=False, after=""):
-        into = self.all.setdefault((tuple(head), after), {"lines": [], "n": collections.Counter(), "paused": 0})
+    def _add(self, at, r, head, off=False, after="", to=None):
+        """to: the name of the medication a paused line is under now, where that's what is said of it."""
+        into = self.all.setdefault((tuple(head), after), {"lines": [], "n": collections.Counter(), "paused": [], "to": to})
         if at[0] == "med_reminders":
             from . import phone_review
             until = r["body"].get("until")   # (the days before a change have a line of their own that has ended: med_reminders.keep_before)
-            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"]) + (f" until {phone_review._date(until)}" if until and not plainwords.no_end(until) else "")) or "a schedule")
-            into["paused"] += bool(off)
+            into["paused" if off else "lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"]) + (f" until {phone_review._date(until)}" if until and not plainwords.no_end(until) else "")) or UNWORDED)
         else:
             into["n"][at[0]] += 1
 
@@ -273,10 +275,10 @@ class _Says:
         names, be = list(dict.fromkeys(parts)), "will then be" if self.will else "is now"
         if names == [to]:
             if off:
-                self._add(at, r, ["The schedule of ", (to,)], off)
+                self._add(at, r, ["The schedule of ", (to,)], off, to=to)
             return
         head = ["What was set for ", (names[0],)] if len(names) == 1 else ["What was set when ", *self._each(names), " were one medication"]
-        self._add(at, r, [*head, f" {be} under ", (to,)], off, "Check then that it belongs there." if self.will else "Check that it belongs there.")
+        self._add(at, r, [*head, f" {be} under ", (to,)], off, "Check then that it belongs there." if self.will else "Check that it belongs there.", to)
 
     def doubt(self, at, r, name, to, off):
         from . import medications
@@ -306,22 +308,37 @@ class _Says:
             its = "The schedule you made for it stays" if what["med_reminders"] else "Its schedule stays"
         self.all.setdefault((((name,), f" {does}. {its}."), None), None)
 
+    def _paused(self, x, n, most, will):
+        """What's said of the paused lines of x, each in quotes (n: how many at most, 0 for their number alone), and what to do about them."""
+        from . import phone_review as pr
+        k = len(x["paused"])
+        what = f"The schedule{'s' if k > 1 else ''} {pr._first([pr.quoted(y, MOST) for y in x['paused']], n)}" if n and UNWORDED not in x["paused"] else f"{k:,} {phone_undo.WORDS['med_reminders'][k > 1]}"
+        said, it, there = f"{what} {'will be' if will else 'is' if k == 1 else 'are'} paused", "it" if k == 1 else "them", "If it belongs there" if k == 1 else "If they belong there"
+        if not x["to"]:
+            return " ".join([said, "until you resume", it]) + "."
+        under = pr.quoted(x["to"], most)
+        where = ["It" if k == 1 else "They", "will then be under", under] if will else ["It's under" if k == 1 else "They're under", under, "now"]
+        return ". ".join([said, " ".join(where), " ".join([f"{there}, open that medication and resume", it])]) + "."
+
     def notes(self):
-        """[(how many paused lines it's of, the sentence)], those with one first, each at most MOST characters: of names and lines too long for that, less
-        is said, never of what's paused."""
+        """[(how many paused lines it's of, the words)], those with one first, each at most MOST characters: of names and lines too long for that, less
+        is said, never of what's paused. That comes before all else in it. What's done is cut as it was beforehand, in the longer words."""
         from . import phone_review as pr
         out = []
         for (head, after), x in self.all.items():
             for most, n in ((80, 3), (80, 1), (40, 1), (24, 0)):
                 said = "".join(pr.quoted(y[0], most) if isinstance(y, tuple) else y for y in head)
+                longer = 0
                 if x is not None:
                     lines = len(x["lines"])
-                    what = ([pr._first(x["lines"], n) if n and lines > n else pr._and(x["lines"]) if n else f"{lines:,} {phone_undo.WORDS['med_reminders'][lines > 1]}"] if lines else []) \
-                        + [f"{k:,} {phone_undo.WORDS[t][k > 1]}" for t, k in x["n"].items()]
-                    said += f": {'; '.join(what)}." + (f" {after}" if after else "") + (f" The schedule {'will be' if self.will else 'is'} paused until you resume it." if x["paused"] else "")
-                if len(said) <= MOST:
+                    what = ([pr._first(x["lines"], n) if n else f"{lines:,} {phone_undo.WORDS['med_reminders'][lines > 1]}"] if lines else []) + [f"{k:,} {phone_undo.WORDS[t][k > 1]}" for t, k in x["n"].items()]
+                    rest = f"{said}{': ' if what else ''}{'; '.join(what)}." + (f" {after}" if after else "")
+                    said = " ".join(filter(None, [x["paused"] and self._paused(x, n, most, self.will), rest if what or not x["paused"] or not x["to"] else ""]))
+                    if x["paused"] and not self.will:
+                        longer = len(self._paused(x, n, most, True)) - len(self._paused(x, n, most, False))
+                if len(said) + longer <= MOST:
                     break
-            out.append((x["paused"] if x else 0, said))
+            out.append((len(x["paused"]) if x else 0, said))
         return sorted(out, key=lambda x: not x[0])
 
 
