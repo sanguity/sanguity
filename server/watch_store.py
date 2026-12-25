@@ -460,6 +460,21 @@ def drop_gone(db, pid, undoing=False):
     return gone
 
 
+def drop_unkept(db, pid):
+    """(phone mode) After a save that failed: what its watch data left goes, as nothing of it was saved. Merged without it first: with
+    no room for that its summary stays, and the next start does it (migrate)."""
+    from . import cycle_tracking
+    gone = []
+    for folder in (cycle_tracking.imported_dir(pid), imports_dir(pid)):   # (its summary last, by which migrate knows)
+        ids = [int(x[:-5]) for x in (os.listdir(folder) if os.path.isdir(folder) else ()) if x.endswith(".json") and x[:-5].isdigit()]
+        there = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))", (pid, json.dumps(ids)))}
+        gone += [os.path.join(folder, f"{i}.json") for i in ids if i not in there]
+    if gone:
+        rebuild(db, pid)
+        for path in gone:
+            _remove(path)
+
+
 def migrate(db):
     """At start-up: move each profile's imported watch file from before #24 into its legacy layer, and drop the
     summaries of imports that no longer exist (one whose saving failed after its file was written, an undo stopped

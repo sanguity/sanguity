@@ -166,7 +166,7 @@ class _Budget(ET.TreeBuilder):
     def _spend(self, n):
         self.left -= n
         if self.left < 0:
-            raise ValueError(f"{self.rel} would take more of the server's memory to read than a health summary does "
+            raise ValueError(f"{self.rel} would take {common.more_memory()} to read than a health summary does "
                              f"(over {MAX_TREE // 1024 ** 2} MB), so it was not read.")
 
     def start(self, tag, attrs):

@@ -814,9 +814,16 @@ class Python(unittest.TestCase):
         def unpacked():
             a, b = [1]
         for fn in (unpacked, lambda: int("x"), lambda: [].index(4), lambda: json.loads("{")):
-            self.assertEqual(jobs._explain(self.raised(fn), "parsing"), "The importer stopped with an error while reading these files. Nothing was saved. The details are in the app's log.")
+            self.assertEqual(jobs._explain(self.raised(fn), "parsing"), "The importer stopped with an error while reading these files. Nothing was saved.")
         e = self.raised(lambda: csv_labs.parse({}, []))
         self.assertEqual(jobs._explain(e, "parsing"), f"{str(e).strip()} Nothing was saved.")
+
+    def test_a_file_too_big_to_read(self):
+        """Its refusal names no server's memory here, before anything puts it otherwise."""
+        from server.importers import ccda, common
+        self.assertIn("a.json would take more memory to read than a health record does", str(common.json_too_large("a.json")))
+        with self.assertRaisesRegex(ValueError, r"^a\.xml would take more memory to read than a health summary does"):
+            ccda._Budget("a.xml")._spend(ccda.MAX_TREE + 1)
 
     def test_a_reader_that_meets_one(self):
         """Through the reader: its own refusal is said, and Python's is the general sentence."""

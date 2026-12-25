@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_move.py
 """
-import contextlib, datetime, io, json, logging, os, re, shutil, sys, unittest, zipfile
+import contextlib, datetime, io, json, logging, os, re, shutil, sqlite3, sys, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +31,7 @@ import test_phone_review as rev   # noqa: E402
 from test_phone_review import add, added, answer, new_profile, pressed, review, said, visit   # noqa: E402
 from test_phone_undo import SCRAP, everything   # noqa: E402
 
-from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, med_supply, medications, phone, phone_move,   # noqa: E402
+from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, med_supply, medications, phone, phone_move, phone_undo,   # noqa: E402
                     profiles as prof, records, settings, watch_store)
 
 inside = mode.inside
@@ -1088,6 +1088,26 @@ class Undo(unittest.TestCase):
         self.assertIsNone(units())
         r, _ = brought(pid, files_of(about=ABOUT))   # and it's a profile with nothing in it again
         self.assertEqual(about_of(r)["Birth date"], "Mar 14, 1986")
+
+    def test_a_save_that_fails_leaves_none_of_it(self):
+        """The watch data is written to files before the save's end: with an error after that, "Nothing was saved" is so of it too, beside
+        watch data here already and without any."""
+        def kept(pid):
+            top = os.path.join(prof.profile_dir(pid), "watch")
+            return watch_store.load(made.DB, pid), sorted(os.path.relpath(os.path.join(at, n), top) for at, _, names in os.walk(top) for n in names)
+        for first in (False, True):
+            for no in (sqlite3.OperationalError("no"), KeyError("no"), ValueError("no")):
+                with self.subTest(first=first, no=type(no).__name__):
+                    pid = new_profile()
+                    if first:
+                        brought(pid, files_of(watch=WATCH))
+                    was, jid = kept(pid), added(pid, files_of(watch={**WATCH, "med_doses": [], "metrics": [{**WATCH["metrics"][0], "pts": [["2026-03-05", 9000]]}]}))
+                    with mock.patch.object(phone_undo, "keep", side_effect=no):   # weakened: an error once everything else is written
+                        out = add(pid, jid)
+                    self.assertIn("Nothing was saved.", out["said"])
+                    self.assertEqual(kept(pid), was)
+                    brought(pid, files_of(events=[visit(1, "Another exam")]))   # (which gets the number the failed one had)
+                    self.assertEqual(kept(pid), was)
 
     def test_its_recordings_go(self):
         key = "ecg:0123456789abcdef"
