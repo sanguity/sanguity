@@ -25,7 +25,7 @@ import argon2
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 from test_phone_key import faulty, unmatched
 
-from server import atrest, backup, clock, config, crypto, db as dbm, doc_add, offsite, phone, phone_backup, profiles as prof, records, uploads   # noqa: E402
+from server import atrest, backup, clock, config, crypto, db as dbm, doc_add, offsite, phone, phone_backup, profiles as prof, records, sandbox, uploads   # noqa: E402
 from server import (appeals, calendar, costplan, crossmatch, csvmap, doccat, docrules, edits, family, followups, history, insurance,   # noqa: E402
                     journal, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop, rec_requests,
                     settings, share_links, unitchoices, visitprep)
@@ -699,6 +699,42 @@ class Making(Case):
         self.assertEqual(len(name[1]), 1)
         late = run([f"pb.done(db, {name[1][0]!r}, True)", say, end])   # which nobody can say was saved now
         self.assertIsNone(late[0]["saved"])
+
+
+class Added(Case):
+    """A backup picked or shared as a file of records is told to be one, with nothing of it opened, kept or left."""
+
+    def added(self, pid, *files):
+        folder = os.path.join(tempfile.gettempdir(), "adding")
+        os.makedirs(folder)
+        for n, (_, raw) in enumerate(files):
+            with open(os.path.join(folder, str(n)), "wb") as f:
+                f.write(raw)
+        no = AssertionError("it was opened")
+        with mock.patch.object(phone_backup, "_open_file", side_effect=no), mock.patch.object(sandbox, "run", side_effect=no):   # weakened: nothing may open it, nor any reader read it
+            r = inside("POST", f"/api/profiles/{pid}/phone/add", {"names": [name for name, _ in files]})
+        self.assertFalse(os.path.exists(folder))
+        return r
+
+    def test_a_backup(self):
+        pid = self.fill()
+        plain = read(path(self.make()))
+        self.keep_password()
+        locked = read(path(self.make()))
+        with database() as db:
+            before = db.execute("SELECT COUNT(*) FROM uploads").fetchone()[0], db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        csv = ("labs.csv", b"Date,Test,Result,Unit\n2025-04-01,Ferritin,41,ng/mL\n")
+        for files in ([("rosa.sanguity", plain)], [("rosa.sanguity", locked)], [("rosa.zip", plain)], [csv, ("rosa.sanguity", locked)],
+                      [("older.sanguity", plain[:-1] + b"1")], [("newer.sanguity", plain[:-1] + b"3")], [("cut short.sanguity", plain[:len(plain) // 2])]):
+            with self.subTest([n for n, _ in files]):
+                r = self.added(pid, *files)
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": "This is a Sanguity backup. Bringing it back replaces everything on this phone.", "backup": True}))
+        with database() as db:
+            self.assertEqual((db.execute("SELECT COUNT(*) FROM uploads").fetchone()[0], db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]), before)
+
+    def test_what_isnt_one(self):
+        for raw in (b"", b"S", b"SGPHONE", b"SGPHONE2 is how it ends", b"x" * 40 + b"SGPHONEx", b"PK\x03\x04"):
+            self.assertFalse(phone_backup.is_one(io.BytesIO(raw)), raw)
 
 
 class Asking(Case):

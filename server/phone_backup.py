@@ -468,6 +468,15 @@ def _open_part(part, typed):
     return held, text
 
 
+def is_one(f):
+    """Whether the open file f, whoever made it, is a phone's backup, of this layout or another, or one cut short, by its first and its last
+    bytes: no more of it is read, and nothing is opened."""
+    head = f.read(len(crypto.STREAM))
+    f.seek(max(0, f.seek(0, os.SEEK_END) - len(MAGIC)))
+    tail = f.read(len(MAGIC))
+    return head == crypto.STREAM or len(tail) == len(MAGIC) and tail[:-1] == MAGIC[:-1] and b"1" <= tail[-1:] <= b"9"
+
+
 def _open_file(f, typed):
     """The open file f, whoever made it, opened with the password as typed, which only a file with one looks at: (what its
     keys' part holds, with the "password" that opened it, None for none; the archive's bytes, a piece at a time). Raises

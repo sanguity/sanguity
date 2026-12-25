@@ -30,6 +30,7 @@ SCAN_FULL_SAID = "There isn't enough space on this phone to save this scan. Your
 COUNT_SAID = "Say how many pages were scanned."
 OTHER_PAGES_SAID = "The pages here aren't all of this scan, or not only this scan's, so nothing was saved. Scan them again."
 AHEAD_SAID = "That day is still to come. Give the date on the paper."
+BACKUP_SAID = "This is a Sanguity backup. Bringing it back replaces everything on this phone."
 TITLE_SAID = f"A title is at most {doc_add.TITLE_MAX} characters."
 DAY_SAID = "Give the date on the paper as a day of the calendar."
 ADDING = "phone_adding:"      # the meta row there is for an upload, by its id, from its first moment until its import is queued
@@ -42,6 +43,12 @@ class Refused(Exception):
     def __init__(self, said, status=400):
         super().__init__(said)
         self.status = status
+
+
+class Backup(Refused):
+    """One of the files is a backup made on a phone: it's brought back, not added."""
+    def __init__(self):
+        super().__init__(BACKUP_SAID, 409)
 
 
 # ---------------------------------------------------------------- the plain copies
@@ -176,7 +183,7 @@ def title(names):
 
 def add(db, pid, who, names, folder):
     """The files in folder (taken()'s), named by names, as an import of profile pid, queued: its job's id. who: the
-    account's row. Refused in words, with nothing left of it, for whatever stops it."""
+    account's row. Backup where one of them is a phone's backup; Refused in words, with nothing left of it, for whatever stops it."""
     if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
         raise Refused(NONE_SAID)
     if folder is None:
@@ -185,6 +192,10 @@ def add(db, pid, who, names, folder):
     try:
         with _folder(folder) as at:
             files = [(name, _size(at, n)) for n, name in enumerate(apart(names))]
+            for n in range(len(files)):
+                with _open(at, n) as f:
+                    if phone_backup.is_one(f):
+                        raise Backup
             uploads.fits(files)
             need = sum(size for _, size in files)   # each is sealed, then read, and its plain copy gone in between
             if need > (free := _free()):
