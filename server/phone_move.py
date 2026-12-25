@@ -414,7 +414,7 @@ def holds(about):
 # a setting as the review has it: its row, and one and more of it in a list (None: it's said without a number)
 _WORDS = {"person.birthDate": ("Birth date", "birth date", None), "person.sex": ("Sex", "sex", None), "person.bloodType": ("Blood type", "blood type", None),
           "person.dueDate": ("Due date", "due date", None), "person.heights": ("Height", "height", "heights"),
-          "person.maxHr": ("Maximum heart rate", "maximum heart rate", None), "person.targets": ("Own targets", "own target", "own targets"),
+          "person.maxHr": ("Maximum heart rate", "maximum heart rate", None), "person.targets": ("Own targets", "target for home readings", "targets for home readings"),
           "person.contacts": ("Emergency contacts", "emergency contact", "emergency contacts"), "emergency.card": ("Emergency card", "emergency card", None),
           "ranges.overrides": ("Own range", "own range", "own ranges"), "labNicknames": ("Lab name", "lab name", "lab names"),
           "sources": ("Names of sources", "name of a source", "names of sources"), "milestones": ("Milestones", "milestone", "milestones"),
@@ -455,13 +455,14 @@ def _rows(values, units):
             each = list(map(_range_row, v)) if k == "ranges.overrides" else _name_rows(v) if k == "labNicknames" else None
             n = len(v if each is None else each)
             listed = f"{n:,} {one if n == 1 else many}"
-            out += [(what, f"{n:,}", listed)] if each is None else [(what, x, None if i else listed) for i, x in enumerate(each)]
+            out += [(what, listed, listed)] if each is None else [(what, x, None if i else listed) for i, x in enumerate(each)]
             continue
         said = (_long(v) if k in ("person.birthDate", "person.dueDate") else person.SEXES[v] if k == "person.sex" else None if k == "emergency.card"
                 else ", ".join(settings.UNIT_CHOICES[part][x] for part, x in v.items() if x != "reported") if k == "units" else str(v))
         out.append((what, said, one))
     if rest:
-        out.insert(len(out) - bool(units), ("Other settings", f"{rest:,}", f"{rest:,} other {'setting' if rest == 1 else 'settings'}"))
+        said = f"{rest:,} other {'setting' if rest == 1 else 'settings'}"
+        out.insert(len(out) - bool(units), ("Other settings", said, said))
     return out
 
 
