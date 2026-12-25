@@ -474,6 +474,13 @@ def _noted(listed, before):
     return {id(r.words): before[id(r.words)] for r in listed if id(r.words) in before and r.s.test not in counted}
 
 
+def outside(rows, before):
+    """The rows (_rows') of the labs that Labs counts as outside their range: those flagged at their latest result, or before one in words.
+    before: _flagged_before's."""
+    noted = _noted(rows, before)
+    return [r for r in rows if _flagged(r) or id(r.words) in noted]
+
+
 def _sentences(listed, before, on, since=False, named=()):
     """(how many of the labs of these rows (_rows) are outside their range at their latest result, or None for no labs; the
     sentence for when none is flagged). before: _flagged_before's; on: a day as the person writes it; named: the labs that are
@@ -517,7 +524,7 @@ def labs(db, pid, uid, show="all", after=0):
     ids, every, fresh = _ids(ss), _rows(ss, clock, today), _rows(ss, clock, today, True)
     before, on = _flagged_before(ss, clock, today), _on(db, uid)
     noted = _noted(every, before)
-    listed, flagged = fresh if since else every, [r for r in every if _flagged(r) or id(r.words) in noted]
+    listed, flagged = fresh if since else every, outside(every, before)
     here = _noted(listed, before) if since else noted
     said, none_flagged = _sentences(listed, before, on, since)
     rows = [(panel, r, last) for panel, rs in _grouped(flagged if show == "outside" else listed) for r, last in rs]

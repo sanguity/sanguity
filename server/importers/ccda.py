@@ -264,17 +264,22 @@ def cda_time(v):
     return common.real(s + (f"{tz[:3]}:{tz[3:]}" if tz and hh else ""))   # None for 20260230: not another day (#1360)
 
 
-def _when(el, which="low"):
-    """Time of an element's effectiveTime: its value, or its low (or high) bound."""
+def _written(el, which="low"):
+    """An element's effectiveTime as the document has it: its value, or its low (or high) bound."""
     for et in _all(el, "h:effectiveTime"):
         if et.get(XSI_TYPE, "").endswith(("PIVL_TS", "EIVL_TS")):   # a dosing frequency, not a date
             continue
         if et.get("value"):
-            return cda_time(et.get("value"))
+            return et.get("value")
         b = _f(et, "h:" + which)
         if b is not None and b.get("value"):
-            return cda_time(b.get("value"))
+            return b.get("value")
     return None
+
+
+def _when(el, which="low"):
+    """Time of an element's effectiveTime."""
+    return cda_time(_written(el, which))
 
 
 def _own_time(el, t_org):
@@ -818,7 +823,8 @@ def _allergies(doc, out):
         agent_code = agent.get("code") if agent is not None and not agent.get("nullFlavor") else None
         p = common.allergy(name, reactions, severity=said(SEVERITY), criticality=said(CRITICALITY), status=status,
                            date=(_when(obs) or _when(act) or "")[:10] or None, src=doc.src, code=agent_code,
-                           system=CODE_SYSTEMS.get(agent.get("codeSystem"), agent.get("codeSystem")) if agent_code else None)
+                           system=CODE_SYSTEMS.get(agent.get("codeSystem"), agent.get("codeSystem")) if agent_code else None,
+                           written=_written(obs if _when(obs) else act))
         key = (p["name"].lower(), p["date"])
         if key not in out.seen_problems:
             out.seen_problems.add(key)

@@ -523,6 +523,6 @@ def overview(db, pid, uid):
         else:
             head, under, empty = EMPTY, EMPTY_UNDER, True
         out = {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,
-               **listed, "doses": _doses(b, lost),
+               **listed, "allergies": None, "doses": _doses(b, lost),
                "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
-    return {**out, "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)
+    return {**out, "allergies": phone_more.allergies_said(db, pid, uid), "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)
