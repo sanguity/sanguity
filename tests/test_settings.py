@@ -2285,6 +2285,17 @@ class Settings(unittest.TestCase):
 
     # ---------------------------------------------------------------- dates and times (#42)
 
+    def test_the_time_zone_list_is_read_once(self):
+        """Loading an export checks the time zone of every logged dose and reminder: the list of them is read once, not
+        for each (6 ms a time)."""
+        import zoneinfo
+        settings._zones.cache_clear()
+        self.addCleanup(settings._zones.cache_clear)
+        with mock.patch.object(zoneinfo, "available_timezones", wraps=zoneinfo.available_timezones) as read:   # weakened: wraps the real one, to count its calls
+            for v in ("Europe/Paris", "America/Chicago", "Europe/Paris"):
+                self.assertEqual(settings.time_zone(v), v)
+        self.assertEqual(read.call_count, 1)
+
     def test_the_time_zones_words_name_the_tabs(self):
         self.assertIn("Days on the Timeline, Body and activity, and Costs tabs start at midnight here", settings.SETTINGS["dates.timeZone"].help)
 
