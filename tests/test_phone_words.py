@@ -1076,6 +1076,58 @@ class Ended(Forgetful):
         self.assertFalse(self.opening(docs["Slow"], {1503}, ends=False))
         self.assertEqual((self.asked, state(docs["Older"]), state(docs["Oldest"])), ([1502, 1501, 1503], "found", "found"))
 
+    def test_one_whose_pages_are_all_there(self):
+        """The app left once before the reader's last word, and ended there at each opening after: done with after three times, its words kept."""
+        for name, raw, n in (("Three.pdf", self.scan(3), 3), ("Photo.jpg", page(1504), 1)):
+            with self.subTest(name):
+                doc = next(iter(brought(self.pid, {name: raw}).values()))
+                opened, real, there, go = [], ocr.read_handed, threading.Event(), threading.Event()
+                self.addCleanup(go.set)
+
+                def last_word(*args, real=real, there=there, go=go, opened=opened):
+                    got = real(*args)
+                    opened.append(1)
+                    there.set()
+                    go.wait(20)
+                    return got
+                for left in (True, False, False, False, False):
+                    with mock.patch.object(ocr, "read_handed", last_word), reading(lambda picture: "these words are fine"):   # weakened: only held at its end
+                        Words.open_for(self, phone_words.SOON)
+                        until(lambda: there.is_set() or state(doc) not in ("reading", None))
+                        if not there.is_set():
+                            break
+                        until(lambda: len(phone_words._reads.texts) == n)
+                        tries = 0 if left else text(doc)["tries"]
+                        phone_words.pause()
+                        go.set()
+                        until(idle)
+                    there.clear(), go.clear()
+                    with ended() as db:
+                        db.execute("UPDATE document_text SET tries=? WHERE doc_id=?", (tries, doc))
+                self.assertEqual((len(opened), text(doc)["state"], text(doc)["why"], text(doc)["read"], text(doc)["body"]),
+                                 (4, "found", None, n, "\n\n".join(["these words are fine"] * n)))
+
+    def test_a_file_no_opening_is_long_enough_to_copy(self):
+        """Its turn is noted before it's copied, and without a try."""
+        docs = brought(self.pid, {"Older.jpg": page(1502), "Big.jpg": page(1503)})
+        big, copied, real = crypto.dec(rows("SELECT path FROM documents WHERE id=?", docs["Big"])[0]["path"]), threading.Event(), crypto.iter_file
+
+        def slow(path, *args, **kw):
+            for piece in real(path, *args, **kw):
+                if path == big:
+                    copied.set()
+                    until(phone_words._paused.is_set)
+                yield piece
+        with mock.patch.object(crypto, "iter_file", slow):   # weakened: only slower, for one file
+            for turn in ("Big", "Older"):
+                with reading(lambda picture: self.asked.append(picture.width) or "these words are fine"):
+                    until(lambda: copied.is_set() if turn == "Big" else state(docs["Older"]) == "found")
+                if turn == "Big":
+                    self.assertEqual((self.asked, text(docs["Big"])["tries"], text(docs["Older"])), ([], 0, []))
+                    with ended():
+                        copied.clear()
+        self.assertEqual(self.asked, [1502])
+
     def other_file(self, doc, raw):
         """The document's file is another from here on."""
         path = crypto.dec(rows("SELECT path FROM documents WHERE id=?", doc)[0]["path"])
@@ -1135,7 +1187,7 @@ class Ended(Forgetful):
         its = phone_words._Partly(doc, self.pid)
         its.content, its.texts = "x", ["the words of page 1"]
         db = dbm.connect()
-        self.assertFalse(phone_words._begin(db, its))
+        self.assertFalse(phone_words._turn_noted(db, its) or phone_words._begin(db, its))
         phone_words._take_back(db, its)
         phone_words._note(db, its)
         db.close()
@@ -1146,7 +1198,7 @@ class Ended(Forgetful):
         doc, db = brought(self.pid, {"Twelve.pdf": self.scan(12)})["Twelve"], dbm.connect()
         its = phone_words._Partly(doc, self.pid)
         its.content, its.texts = "x", ["the words of page 1"] * 6
-        self.assertTrue(phone_words._begin(db, its))
+        self.assertTrue(phone_words._turn_noted(db, its) and phone_words._begin(db, its))
         its.at, was, other = 0, text(doc)["body"], dbm.connect()
         its.texts.append("another")
         with mock.patch.object(phone_words, "HOLD", 0), dbm.transaction(other):   # weakened: only to wait a moment less
@@ -1349,6 +1401,10 @@ class Untrusted(Forgetful):
         for got in ({"of": 3}, {"of": 4}):
             with self.assertRaises(ValueError):
                 its.page(got)
+        its = self.its()
+        its.page({**self.PAGE, "of": 9})
+        with self.assertRaises(ValueError):   # nor once a page was heard
+            its.page({"of": 9})
         for of in (0, 1, -1, True, "6", 10**9):
             with self.subTest(of), self.assertRaises(ValueError):
                 self.its("a page", "and another").page({"of": of})
@@ -1376,7 +1432,7 @@ class Untrusted(Forgetful):
         its = self.its("two words", "and more")
         its.of = 2
         its.tries = ocr.TRIES
-        its.give_up()
+        its.give_up("pdf")
         self.assertTrue(its.over("pdf"))
         self.assertEqual(its.done_with("error"), {"state": "found", "source": "layer", "text": "two words\n\nand more", "pages": 2, "read": 2, "capped": None})
 

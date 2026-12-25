@@ -289,16 +289,21 @@ def _keep(its):
             _partly[its.doc] = its
 
 
-def _begin(db, its):
-    """A reading begins, and is counted: False when its document went meanwhile. at: later than any other's that waits, whatever the clock
+def _turn_noted(db, its):
+    """Its turn begins, before its file is copied: False when it went meanwhile. at: later than any other's that waits, whatever the clock
     says, as at the next opening that tells whose turn it is."""
-    body = its.sealed()
     try:
-        with dbm.transaction(db):
-            db.execute("""INSERT INTO document_text(doc_id, state, tries, at, body) VALUES(?, 'reading', ?,
-                          MAX(?, (SELECT IFNULL(MAX(at), 0) + 1 FROM document_text WHERE state='reading')), ?) ON CONFLICT(doc_id) DO UPDATE
-                          SET state='reading', tries=excluded.tries, at=excluded.at, body=excluded.body""", (its.doc, its.tries + 1, dbm.now(), body))
+        db.execute("""INSERT INTO document_text(doc_id, state, tries, at) VALUES(?, 'reading', ?,
+                      MAX(?, (SELECT IFNULL(MAX(at), 0) + 1 FROM document_text WHERE state='reading'))) ON CONFLICT(doc_id) DO UPDATE SET at=excluded.at""",
+                   (its.doc, its.tries, dbm.now()))
     except sqlite3.IntegrityError:
+        return False
+    return True
+
+
+def _begin(db, its):
+    """A reading begins, and is counted: False when its document went meanwhile."""
+    if not db.execute("UPDATE document_text SET state='reading', tries=?, body=? WHERE doc_id=?", (its.tries + 1, its.sealed(), its.doc)).rowcount:
         return False
     its.noted()
     return True
@@ -367,7 +372,7 @@ def _counted(db, its, ext, codes, why):
     its.tries += 1
     full = False
     if its.tries >= ocr.TRIES and not its.gone:
-        its.give_up()
+        its.give_up(ext)
         if its.over(ext):
             try:
                 ocr.keep(db, its.doc, its.done_with(why), codes)
@@ -428,7 +433,7 @@ class _Partly:
     def _empty(self):
         self.content = None   # what the file it's read from held (_copied)
         self.texts, self.seen, self.unread, self.dead, self.spent, self.began = [], False, 0, 0, 0.0, None   # (dead: of the unread, those given up)
-        self.of, self.opened, self.told = None, False, False   # how many pages it has; whether the reader got as far as that ever, and this time
+        self.of, self.opened, self.told = None, False, False   # how many pages it has; whether the reader got as far as that ever, and whether it's been said this time, or can't be any more
 
     def forget(self):
         self.gone = True
@@ -473,10 +478,10 @@ class _Partly:
     def noted(self):
         self.at, self.when = len(self.texts), time.monotonic()
 
-    def give_up(self):
+    def give_up(self, ext):
         """The page it's at is one that can't be read (or it ended after its last: then none is)."""
         self.tries = 0
-        if self.of is None or len(self.texts) < self.of:
+        if not self.texts or ext in MANY and (self.of is None or len(self.texts) < self.of):
             self.texts.append("")
             self.unread, self.dead = self.unread + 1, self.dead + 1
 
@@ -513,7 +518,7 @@ class _Partly:
             if self.gone:
                 raise sandbox.GaveWay()
             self.texts.append(text)
-            self.of, self.opened = got["of"], True
+            self.of, self.opened, self.told = got["of"], True, True
             self.seen = self.seen or got["seen"]
             self.unread += not got["whole"]
             self.spent, self.began = self.spent + now - self.began, now
@@ -550,16 +555,16 @@ def _asked(db, ext, codes, its, may, begin):
     """The reader's last word on a document, its pages with its; None for one whose last page is given up. begin is called once there's its
     file to read."""
     row = db.execute("SELECT path FROM documents WHERE id=?", (its.doc,)).fetchone()
-    if row is None:
+    if row is None or not _turn_noted(db, its):
         raise sandbox.GaveWay()
     try:
         with sandbox.nameless() as (f, fd):
             size, content = _copied(row["path"], f, may)
             if content:
                 its.of_file(db, content)
-                if its.tries >= ocr.TRIES:   # the app ended with it, each time
-                    its.give_up()
-                if its.dead and its.over(ext):
+                if ended := its.tries >= ocr.TRIES:   # the app did with it, each time
+                    its.give_up(ext)
+                if (ended or its.dead) and its.over(ext):   # (dead: given up before, and not saved then)
                     return None
             begin()
             if isinstance(size, dict):
