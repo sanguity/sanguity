@@ -787,6 +787,39 @@ class Yours(unittest.TestCase):
             save(pid, rows, answers={**answers, **unit_of(got, f"Yes, in {unit}")})
             self.assertEqual(self.points(pid), points)
 
+    def told_apart(self, name, other, **code):
+        """Two tests of one name as an import names them now: the second told apart in its name."""
+        return profile("Told apart (fictional)", {"labs": [
+            lab(name, "mg/dL", [["2026-02-01T08:00:00", 1.0, 0.6, 1.2, "", "1.0"]]), lab(other, "g/L", [["2026-03-02T08:00:00", 1.4, None, None, "", "1.4"]], **code)]})
+
+    def test_one_the_importer_told_apart_by_its_name(self):
+        """By its code or by what it was measured in: which it is, is asked where the plain name is typed, never where the chart's own whole name is."""
+        blood = common.canonical_lab("Glucose")
+        for name, typed, other, code, plain in (("Creatinine", "creatinine", common.series_name("Creatinine", "2161-8"), {"loinc": "2161-8", "key": "loinc:2161-8"}, "Creatinine"),
+                                                (blood, "Glucose", common.series_name("Glucose", None, "Urinalysis"), {}, "Glucose (urine)")):
+            self.assertNotIn(other, (name, plain if code else None))
+            for value, unit, on_blood, on_other in (("1.1", "g/L", "110", "1.1"), ("140", "mg/dL", "140", "1.40")):
+                with self.subTest(other, unit=unit):
+                    rows, pid = [{"test": typed, "value": value, "unit": unit}], self.told_apart(name, other, **code)
+                    got = ask(pid, rows)
+                    a, = got["asks"]
+                    self.assertEqual([a["said"], a["picked"], [o["said"] for o in a["options"]], got["can_save"]],
+                                     [f"You have more than one lab called “{typed}”. Which one is it?", None, [f"{name}: 1.0 mg/dL, Feb 1, 2026", f"{plain}: 1.4 g/L, Mar 2, 2026"], False])
+                    save(pid, rows, answers={a["id"]: a["options"][1]["value"]})
+                    self.assertEqual(self.points(pid), sorted([(name, "mg/dL", ["1.0"]), (other, "g/L", ["1.4", on_other])]))
+                    pid = self.told_apart(name, other, **code)
+                    a, = ask(pid, rows)["asks"]
+                    save(pid, rows, answers={a["id"]: a["options"][0]["value"]})
+                    self.assertEqual(self.points(pid), sorted([(name, "mg/dL", ["1.0", on_blood]), (other, "g/L", ["1.4"])]))
+                    pid = self.told_apart(name, other, **code)
+                    self.assertEqual(ask(pid, [{"test": other, "value": value, "unit": unit}])["asks"], [])
+                    save(pid, [{"test": other, "value": value, "unit": unit}])
+                    self.assertEqual(self.points(pid), sorted([(name, "mg/dL", ["1.0"]), (other, "g/L", ["1.4", on_other])]))
+            pid = self.told_apart(name, other, **code)
+            a, = ask(pid, [{"test": typed, "value": "1.2"}])["asks"]
+            got = ask(pid, [{"test": typed, "value": "1.2"}], answers={a["id"]: a["options"][1]["value"]})
+            self.assertIn("was in g/L. Is this one too?", got["asks"][1]["said"])
+
     def test_both_of_one_name_in_one_form(self):
         pid = self.creatinines()
         rows = [{"test": "Creatinine", "value": "1.1", "unit": "g/L"}, {"test": "Creatinine", "value": "1.2", "unit": "mg/dL"}]

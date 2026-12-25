@@ -353,6 +353,11 @@ def _fold(name):
     return _payments.clean(str(name), 1000).casefold()
 
 
+def _by_code(canon, test, code):
+    """Whether test is the name an importer gives a result it's told is canon under code, a code the list gives no lab: "Creatinine (LOINC 2161-8)"."""
+    return bool(code) and common.canonical_lab(canon, code) is None and common.series_name(canon, code) == test
+
+
 class _Labs:
     """The labs Labs lists (series.ready), with their results as their reports gave them."""
 
@@ -385,6 +390,32 @@ class _Labs:
     def coded(self, some):
         """Whether some are charts recorded by one name that are several tests by their codes: a blood and a urine creatinine."""
         return any(len({self.code(s) for s in some if s.recorded == name} - {None}) > 1 for name in {s.recorded for s in some})
+
+    def codes(self, s):
+        return {units._loinc(self.raw[i]) for i in s.labs} - {None}
+
+    def own_code(self, s):
+        """The code that s's name was told apart by (_by_code), or None: what's typed by that name hasn't one."""
+        return next((code for code in self.codes(s) if any(_by_code(canon, self.test(s), code) for canon in common.lab_defs())), None)
+
+    def test(self, s):
+        """Its test's name in the records, where s is one named for its unit too."""
+        return units.test_of(self.raw[s.labs[0]])
+
+    def told_apart(self, name):
+        """{a chart's key: whether it's by its code} of the charts an importer names as the listed lab recorded as name, but for what it adds to tell them
+        apart, by its own rules: the code, "Creatinine (LOINC 2161-8)" (common.series_name), or what it was measured in, "Glucose (urine)" (specimen_base)."""
+        if not (canon := common.canonical_lab(name)):
+            return {}
+        out = {}
+        for s in self.ready:
+            if (test := self.test(s)) == name:
+                continue
+            if any(_by_code(canon, test, code) for code in self.codes(s)):
+                out[s.key] = True
+            elif common.specimen_base(test) == canon:
+                out[s.key] = False
+        return out
 
     def lands(self, s, unit):
         """Whether a result in unit, with s's code, is on chart s once it's kept: a chart is of a name and a unit, and one is turned into another unit
@@ -608,16 +639,23 @@ def _lab_ask(name, some, labs):
                              [(s.key, said(s)) for s in some], True, kind="lab")
 
 
-def _chart_ask(name, some, labs, specimens, r, several):
-    """Which of several tests recorded by one name (_Labs.coded) result r, as it was typed, is of: each with its last value, its day and, where that's
-    known, what it was measured in. several: whether there are more results of that name in the form."""
+def _chart_ask(name, some, labs, apart, specimens, r, several):
+    """Which of several tests recorded by one name (_Labs.coded), or by one the importer told apart (apart: _Labs.told_apart's), result r, as it was typed,
+    is of: each with its last value, its day and, where that's known, what it was measured in; a code only where nothing else tells two apart.
+    several: whether there are more results of that name in the form."""
     q = _lab_ask(name, some, labs)
     q["ask"]["id"] = "lab:" + _hash(_fold(name), r["value"], r["unit"])
     if several:
         q["ask"]["said"] = q["ask"]["said"].replace("Which one is it?", f"Which one is {' '.join(x for x in (phone_review.line(r['value'], 40), _unit_said(r['unit'])) if x)}?")
+    whole = [o["said"] for o in q["ask"]["options"]]
     for o, s in zip(q["ask"]["options"], some):
+        if apart.get(s.key):
+            o["said"] = some[0].recorded + o["said"].removeprefix(phone_review.line(s.recorded, phone_review.LINE))
         if s.key in specimens:   # (its report's own word: the records give all labs of a name one panel)
             o["said"] += f", {specimens[s.key]}"
+    said = collections.Counter(o["said"] for o in q["ask"]["options"])
+    for o, w in zip(q["ask"]["options"], whole):
+        o["said"] = o["said"] if said[o["said"]] == 1 else w
     return q
 
 
@@ -749,12 +787,14 @@ class _Results(_Typed):
             self.asks = self.charts   # (one picked by mistake can be picked again)
 
     def _chart(self, n, r, several):
-        """(whether result n's name is of several tests (_Labs.coded), the chart picked for it, or None while that's asked, the question)."""
+        """(whether result n's name is of several tests (_Labs.coded, told_apart), the chart picked for it, or None while that's asked, the question)."""
         some = self.labs.find(r["test"])
-        if not self.labs.coded(some):
+        apart = self.labs.told_apart(self.labs.test(some[0])) if some else {}
+        some = some + [s for s in self.labs.ready if s.key in apart and s not in some]
+        if not apart and not self.labs.coded(some):
             return False, None, None
         lasts = [(s.key, self.labs.raw[i], self.labs.raw[i]["pts"][m]) for s in some for p in s.points[-20:] for i, m in p.copies[:1]]   # (the latest to say it: one typed in doesn't)
-        q = _picked(_chart_ask(r["test"], some, self.labs, _performed(self.db, self.pid, self.labs, lasts, "specimen"), self.sent[n], several), self.answers)
+        q = _picked(_chart_ask(r["test"], some, self.labs, apart, _performed(self.db, self.pid, self.labs, lasts, "specimen"), self.sent[n], several), self.answers)
         return True, next((s for s in some if s.key == q["ask"]["picked"]), None), q
 
     def _good(self, typed_, at, lab):
@@ -779,7 +819,7 @@ class _Results(_Typed):
             if not found and len(r["test"]) > NEW_NAME and not self.labs.find(r["test"]):
                 found = [("test", f"This name is too long: {NEW_NAME} characters at most.")]
             if not found:
-                same = (_fold(self._lands(r["test"])), got["cmp"], _fold(got["reported"]) if got["x"] is None else got["x"], common.unit_key(got["unit"]))
+                same = (chart.key if chart else _fold(self._lands(r["test"])), got["cmp"], _fold(got["reported"]) if got["x"] is None else got["x"], common.unit_key(got["unit"]))
                 if same in had:
                     found = [("test", f"This is the same as result {had[same] + 1}.")]
                 had.setdefault(same, n)
@@ -825,15 +865,15 @@ class _Results(_Typed):
         own, out, asked, codes = {}, [], {}, {}
         for k, (n, row) in enumerate(rows, start=1):
             some, name = [chart] if (chart := self.chart.get(n)) else self.labs.find(row.test), _fold(row.test)
-            if chart and (code := self.labs.code(chart)):
-                codes[k] = code, chart.recorded
             if len({s.recorded for s in some}) > 1 and n not in self.chart:
                 if name not in asked:
                     asked[name] = _picked(_lab_ask(row.test, some, self.labs), self.answers)
                     self.asks.append(asked[name])
                 some = [s for s in some if s.key == asked[name]["ask"]["picked"]] or some
+            if some and (code := self.labs.code(chart) if chart else n not in self.chart and self.labs.own_code(some[0])):
+                codes[k] = code, self.labs.test(some[0])
             if some:
-                own[k] = some[0].recorded
+                own[k] = self.labs.test(chart) if chart else some[0].recorded
             to = own.get(k) or self._lands(row.test)
             out.append(row if (common.canonical_lab(row.test) or row.test) == to else row.model_copy(update={"test": to}))
         return own, out, codes
