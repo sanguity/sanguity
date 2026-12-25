@@ -123,8 +123,14 @@ def _maybe_list(v):
     return _list_said(*m[2].split(","), True)
 
 
-def _list_said(whole, part, lists):
-    return f"Is this a list, or one number? Write {whole}.{part} for a number{f', or {whole} and {part} for a list' if lists else ''}."
+def _short(whole, part):
+    """A number with a point, no zeros at its end."""
+    return f"{whole}.{part}".rstrip("0").rstrip(".")
+
+
+def _list_said(whole, part, lists, thousands=None):
+    one = f"{thousands}, or {_short(whole, part)}" if thousands else f"{whole}.{part}"
+    return f"Is this a list, or one number? Write {one} for a number{f', or {whole} and {part} for a list' if lists else ''}."
 
 
 def _figure(ch):
@@ -244,6 +250,11 @@ def _joined(before):
     return before.rstrip()[-1:].isdigit() or before[-1:].isalpha()
 
 
+def _worded(before, after):
+    """Whether words stand beside a number with a comma, so it may be a list, as papers have types."""
+    return (re.search(r"[^\W\d_]", before) or re.match(r"\s*\(?[^\W\d_]", after) and not _measure(after)) and before[-1:] not in tuple("<>=≤≥")
+
+
 def comma_said(text, lists=None):
     """How to write a number with a comma in it, or None for a text with none. lists: for a value, whether its row takes a list."""
     if _MARKED.search(text):
@@ -262,12 +273,14 @@ def comma_said(text, lists=None):
     if n[0] in "-+" and _joined(before):
         n = n[1:]
     if re.fullmatch(r"[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?", n):   # in thousands, or a decimal comma where there's one alone
-        either = f", or {n.replace(',', '.')} with a point" if n.count(",") == 1 and "." not in n else ""
-        return f"Write it without the comma: {n.replace(',', '')}{either}."
+        if n.count(",") > 1 or "." in n:
+            return f"Write it without the comma: {n.replace(',', '')}."
+        if lists and n[0] not in "-+" and _worded(before, after):
+            return _list_said(*n.split(","), lists, n.replace(",", ""))
+        return f"It can be read two ways. Type {n.replace(',', '')}, or {_short(*n.split(','))}."
     if n.count(",") == 1 and "." not in n:
         whole, part = n.split(",")
-        beside = re.search(r"[^\W\d_]", before) or re.match(r"\s*\(?[^\W\d_]", after) and not _measure(after)
-        if lists is not None and beside and re.fullmatch(r"[1-9]\d*", whole) and before[-1:] not in tuple("<>=≤≥"):   # (a list, maybe, as papers have types)
+        if lists is not None and re.fullmatch(r"[1-9]\d*", whole) and _worded(before, after):
             return _list_said(whole, part, lists)
         return f"Write it with a point, not a comma: {whole if re.search('[0-9]', whole) else whole + '0'}.{part}."
     return NOT_A_NUMBER

@@ -207,7 +207,7 @@ class Slips(unittest.TestCase):
         return [p[1:] for p in said]
 
     def test_a_comma_that_can_be_two_things_is_asked_about(self):
-        for v, said in (("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "Write it without the comma: 1250, or 1.250 with a point."),
+        for v, said in (("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "It can be read two ways. Type 1250, or 1.25."),
                         ("1,234.5", "Write it without the comma: 1234.5."), ("0,500", "Write it with a point, not a comma: 0.500."), ("1,234,567", "Write it without the comma: 1234567."),
                         ("1,25,5", phone_type.NOT_A_NUMBER), ("1.2,5", phone_type.NOT_A_NUMBER), ("2,5-3.5", "Write it with a point, not a comma: 2.5."),
                         ("2,5-1,250", "Write it with a point, not a comma: 2.5."), ("11\u066c4", "Write it with a point, not a comma: 11.4.")):
@@ -215,7 +215,18 @@ class Slips(unittest.TestCase):
             self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [said], v)   # (whatever the row)
         for end in ("low", "high"):
             self.assertEqual(self.value(**{end: "11, 7"}), [(end, "Write it with a point, not a comma: 11.7.")])
-            self.assertEqual(self.value(**{end: "1,250"}), [(end, "Write it without the comma: 1250, or 1.250 with a point.")])
+            self.assertEqual(self.value(**{end: "1,250"}), [(end, "It can be read two ways. Type 1250, or 1.25.")])
+
+    def test_a_comma_read_two_ways(self):
+        """In thousands or for the decimals: both are said, and each as typed is just that number. Beside words, in a row that takes a list, it may be one too, and that's asked."""
+        for v, thousand, point in (("1,000", "1000", "1"), ("10,500", "10500", "10.5"), ("100,050", "100050", "100.05"), ("1,250", "1250", "1.25")):
+            self.assertEqual(self.value(value=v), [("value", f"It can be read two ways. Type {thousand}, or {point}.")], v)
+            for typed in (thousand, point):
+                self.assertTrue(ask(self.pid, [HB | {"value": typed, "low": "", "high": ""}])["said"][1].startswith(f"Hemoglobin {typed} g/dL"), typed)
+        got = lambda v: ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]   # noqa: E731
+        for v, one, two in (("16,180 detected", "16180, or 16.18", "16 and 180"), ("HPV 16,180", "16180, or 16.18", "16 and 180")):
+            self.assertEqual([p["said"] for p in got(v)], [f"Is this a list, or one number? Write {one} for a number, or {two} for a list."])
+            self.assertEqual(got(v.replace("16,180", two)), [])
 
     def test_the_hint_names_the_whole_number(self):
         """A space or an apostrophe between its thousands, as papers with a decimal comma have them: never a part of it alone, for the value or a limit."""
@@ -228,8 +239,8 @@ class Slips(unittest.TestCase):
         self.assertEqual(self.value(value="0,500 10^9/L"), [("value", "Write it with a point, not a comma: 0.500.")])
 
     def test_a_dash_after_something_isnt_a_minus(self):
-        for v, said in (("2-3,500", "Write it without the comma: 3500, or 3.500 with a point."), ("2 -3,500", "Write it without the comma: 3500, or 3.500 with a point."),
-                        ("neg-6,11", "Is this a list, or one number? Write 6.11 for a number."), ("-3,500", "Write it without the comma: -3500, or -3.500 with a point.")):
+        for v, said in (("2-3,500", "It can be read two ways. Type 3500, or 3.5."), ("2 -3,500", "It can be read two ways. Type 3500, or 3.5."),
+                        ("neg-6,11", "Is this a list, or one number? Write 6.11 for a number."), ("-3,500", "It can be read two ways. Type -3500, or -3.5.")):
             self.assertEqual(self.value(value=v), [("value", said)], v)
 
     def test_another_mark_between_figures_is_no_word(self):

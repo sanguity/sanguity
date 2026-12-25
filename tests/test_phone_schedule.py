@@ -173,7 +173,7 @@ class Page(Case):
                     body["usual"] = dict(zip(("amount", "unit"), typed["usual"]))
                 page, r = on_the_page("RUNS.map(form)", [self.run_(typed)])[0], ask("POST", pid, body)
                 if page["sent"] is None:
-                    said = "Amount at time 1 isn't clear. Write it without the comma: 1250, or 1.250 with a point." if typed.get("times") == [["08:00", "1,250", ""]] else page["said"]   # (the phone's own)
+                    said = "Amount at time 1 isn't clear. It can be read two ways. Type 1250, or 1.25." if typed.get("times") == [["08:00", "1,250", ""]] else page["said"]   # (the phone's own)
                     self.refused(r, 400, said, page["field"])
                     self.assertEqual(stored(pid), [])
                     continue
@@ -1098,13 +1098,16 @@ class Refused(Case):
         """One that can't be read for its comma says how to write it, as a typed result does; never a number made of what isn't one amount."""
         pid = made.simple(None)
         new = of(pid)["new"]
-        clear, none = "Amount at time 2 isn't clear. Write it {}.", "Amount at time 2 isn't a number above 0."
-        for typed, said in (("1,250", clear.format("without the comma: 1250, or 1.250 with a point")), ("1,250,000", clear.format("without the comma: 1250000")),
+        clear, big, two = "Amount at time 2 isn't clear. Write it {}.", "Amount at time 2 is too big. Give an amount of 100,000 or less.", "Amount at time 2 isn't clear. It can be read two ways. Type {}, or {}."
+        none = "Amount at time 2 isn't a number above 0."
+        for typed, said in (("1,250", two.format(1250, 1.25)), ("1,000", two.format(1000, 1)), ("100,000 ", two.format(100000, 100)), ("10,500 mg", two.format(10500, 10.5)), ("125,000", big), ("1,250,000", big),
                             ("2,5 ml", clear.format("with a point, not a comma: 2.5")), (" 0,5x ", clear.format("with a point, not a comma: 0.5")),
                             *((x, none) for x in ("1,2,3", "x,5", "1, 2", "2,5 or 3", "1,5-2,5", "-2,5 ml", "0,000 ml", ",", "two, three", "1,5 " + "m" * 9000))):
             with self.subTest(typed[:20]):
                 self.refused(ask("POST", pid, {**new, "times": at("07:00", ("08:00", typed, ""))}), 400, said, "amount")
-        self.refused(ask("POST", pid, {**new, "asneeded": True, "usual": {"amount": "1,250"}}), 400, "The usual amount isn't clear. Write it without the comma: 1250, or 1.250 with a point.", "amount")
+        self.refused(ask("POST", pid, {**new, "asneeded": True, "usual": {"amount": "1,250"}}), 400, "The usual amount isn't clear. It can be read two ways. Type 1250, or 1.25.", "amount")
+        for typed, is_ in (("1250", 1250), ("1.25", 1.25), ("1", 1), ("10.5", 10.5)):   # (what it says to type is just that)
+            self.assertEqual(phone_schedule._number(typed, ""), is_)
         self.assertEqual(ask("POST", pid, {**new, "times": at(("08:00", "2,5", "ml"))}).json()["lines"][0]["times"], at(("08:00", 2.5, "ml")))
 
     def test_an_answer_stays_small(self):

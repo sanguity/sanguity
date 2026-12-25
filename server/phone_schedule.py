@@ -140,7 +140,8 @@ def _number(v, what):
         return None
     n = number_text(v) if isinstance(v, str) else v
     if n is None and len(v) <= 40 and "," in v and _WRITTEN.fullmatch(v) and re.search("[1-9]", v) and (how := phone_type.comma_said(v)) not in (None, phone_type.NOT_A_NUMBER):
-        raise _refuse(f"{what} isn't clear. {how}", "amount")
+        if (n := number_text(re.match(r"\s*([0-9.,]+)", v)[1], False)) is None or n <= mr.AMOUNT_MAX:   # (one that's too big without its comma is said to be)
+            raise _refuse(f"{what} isn't clear. {how}", "amount")
     if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf:
         raise _refuse(f"{what} isn't a number above 0.", "amount")
     if n > mr.AMOUNT_MAX:
