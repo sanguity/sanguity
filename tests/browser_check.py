@@ -2970,13 +2970,13 @@ def help_page_check(browser, base, cookies, check):
         pg.goto(base + "/?profile=1")
         pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         found = {}
-        for q in ("help", "portal", "safe", "privacy", "MyChart", "glossary", "definition"):
+        for q in ("help", "portal", "safe", "privacy", "MyChart", "glossary", "definition", "what does this"):
             found[q] = palette(q)
             pg.keyboard.press("Escape")
         want = {"help": ["Help", "Page"], "portal": ["Getting your records in", "Help"], "safe": ["Is my data safe?", "Help"],
                 "privacy": ["Is my data safe?", "Help"], "MyChart": ["Getting your records in", "Help"],
-                "glossary": ["What does this word mean?", "Help"], "definition": ["What does this word mean?", "Help"]}
-        check("…the palette finds it: “help” the page first, “portal” and “MyChart” its Getting your records in, “safe” and “privacy” its Is my data safe?, “glossary” and “definition” its What does this word mean?",
+                "glossary": ["What does this word mean?", "Help"], "definition": ["What does this word mean?", "Help"], "what does this": ["What does this word mean?", "Help"]}
+        check("…the palette finds it: “help” the page first, “portal” and “MyChart” its Getting your records in, “safe” and “privacy” its Is my data safe?, “glossary”, “definition” and its first words its What does this word mean?",
               found["help"][:1] == [want["help"]] and all(want[q] in found[q] for q in want), found)
         palette("privacy")
         pg.locator("dialog.palette [role=option]", has_text="Is my data safe?").first.click()
@@ -49135,7 +49135,7 @@ def main():
                   and js("[state.tab, location.hash, document.activeElement.id]") == ["timeline", "#timeline", "tab-timeline"],
                   [stop, js("[state.tab, location.hash, document.activeElement.id]")])
             page.goto(base + "/sources.html?profile=1")
-            page.wait_for_function("[...document.querySelectorAll('.tabs a[id^=tab-]')].filter(b => !b.hidden).length === 7", timeout=10000)
+            page.wait_for_function("[...document.querySelectorAll('.tabs a[id^=tab-]')].filter(b => !b.hidden).length === 6", timeout=10000)
             check("…the bar on the other pages has the profile's tabs too, each a link to it", js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "labs"]
                   and js("document.getElementById('tab-labs').getAttribute('href')") == "./?profile=1#labs",
                   [js(shown_tabs), js("document.getElementById('tab-labs').getAttribute('href')")])
