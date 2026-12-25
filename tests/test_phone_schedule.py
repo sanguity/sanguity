@@ -295,16 +295,16 @@ class Set(Case):
         "If it's another dose, there's nothing to change. This is about the log, not about what to take."
     ONE_BESIDE = ONE_NEW.replace("mark it Skipped", "mark only one of the 9:00 PM doses Skipped")
     SOME_NEW = "You logged the 8:00 AM dose today, and Today now also has some at 1:00 PM and 9:00 PM. If one of them is the same dose at its new time, mark only that one Skipped on Today, " \
-        "so that it isn't counted twice. The others stay as they are in the log. This is about the log, not about what to take."
+        "so that it isn't counted twice. Leave the others as they are. This is about the log, not about what to take."
     SOME_BESIDE = SOME_NEW.replace("only that one", "only one dose at that time")
     # several logged: the same, and with more open at those times than were logged
     BOTH_ONE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. If that's one of those same doses at its new time, mark it Skipped on Today, " \
         "so that it isn't counted twice. If it's another dose, there's nothing to change. This is about the log, not about what to take."
     BOTH_BESIDE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. Some of the 9:00 PM doses may be doses you logged already, at their new time. " \
-        "Mark only those Skipped on Today, so that they aren't counted twice. The others stay as they are in the log. This is about the log, not about what to take."
+        "Mark only those Skipped on Today, so that they aren't counted twice. Leave the others as they are. This is about the log, not about what to take."
     BOTH_BESIDE_MORE = BOTH_BESIDE.replace("on Today, so", "on Today, no more than 2 of them, so")
     BOTH_SOME = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has some at 9:30 AM and 12:30 PM. Some of them may be doses you logged already, at their new times. " \
-        "Mark only those Skipped on Today, so that they aren't counted twice. The others stay as they are in the log. This is about the log, not about what to take."
+        "Mark only those Skipped on Today, so that they aren't counted twice. Leave the others as they are. This is about the log, not about what to take."
     BOTH_SOME_MORE = BOTH_SOME.replace("on Today, so", "on Today, no more than 2 of them, so")
 
     def says(self, had, *at_):
