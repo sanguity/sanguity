@@ -28,7 +28,7 @@ from test_phone_timeline import CLINIC, OUTSIDE, ev, of, profile, put
 from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, emergency, export, followups,   # noqa: E402
                     insurance, journal, journal_photos, labmap, lookmarks, med_log, med_reminders, medications, phone, phone_backup, phone_damage, phone_export,
                     phone_more, phone_timeline as pt, plainwords, problems, profiles as prof, records, route_policy as rp, settings, unitchoices, watch_store)
-from server.importers import OPTIONAL_KEYS, ccda, common   # noqa: E402
+from server.importers import OPTIONAL_KEYS, ccda, common, fhir   # noqa: E402
 from test_phone_backup import picture   # noqa: E402
 from test_phone_key import start, unmatched   # noqa: E402
 
@@ -373,6 +373,29 @@ class Allergies(Case):
         config.PHONE = False
         self.addCleanup(setattr, config, "PHONE", True)
         self.assertNotIn("dated", common.allergy("Latex", date="2010-07-01", written="2010"), "a server's records are as they were")
+
+    def test_a_condition_of_a_year_alone(self):
+        """The same of a condition's day, by a health summary and by a portal's records."""
+        with open(os.path.join(ROOT, "tests/fixtures/importers/ccda/maple-grove-ccd/maple-grove-ccd.xml"), encoding="utf-8") as f:
+            text = f.read()
+        low = '<effectiveTime><low value="%s"/></effectiveTime>'
+        self.assertEqual(text.count(low % "20250115"), 2, "the concern's and the condition's own")
+        ways = {"ccda": (ccda, "summary.xml", lambda t: text.replace(low % "20250115", low % t.replace("-", ""))),
+                "fhir": (fhir, "bundle.json", lambda t: json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
+                    "resourceType": "Condition", "id": "c1", "code": {"text": "Essential hypertension"}, "onsetDateTime": t}}]}))}
+        for kind, (mod, name, made) in ways.items():
+            for written, day, said in (("2010", None, "Since 2010"), ("2010-03", None, "Since Mar 2010"), ("2010-01-04", "2010-01-04", "Since Jan 4, 2010")):
+                with self.subTest(kind, written=written):
+                    path = os.path.join(TMP, name)
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(made(written))
+                    pid, data = profile(NAME), mod.parse({name: path})["data"]
+                    tl.bring(pid, data, kind)
+                    got = self.ok("GET", f"/api/profiles/{pid}/phone/also")["conditions"]
+                    self.assertEqual([c for c in got if c["name"] == "Essential hypertension"], [{"name": "Essential hypertension", "day": day, "day_said": said}])
+                    with mock.patch.object(config, "PHONE", False):
+                        server = mod.parse({name: path})["data"]["problems"]
+                    self.assertEqual(server, [{k: v for k, v in p.items() if k != "dated"} for p in data["problems"]], "a server's records are as they were")
 
     def test_the_overviews_line(self):
         line = lambda *rows: self.ok("GET", f"/api/profiles/{profile(NAME, {'events': [], 'problems': list(rows)})}/phone/overview")["allergies"]   # noqa: E731

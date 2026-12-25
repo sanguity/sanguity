@@ -125,8 +125,8 @@
    "rows": [
     {
      "what": "Allergy: Penicillin G (Hives)",
-     "value": null,
-     "day": "2010-01-01",
+     "value": "Noted 2010",
+     "day": null,
      "ahead": false
     }
    ],

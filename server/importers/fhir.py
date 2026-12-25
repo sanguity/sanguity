@@ -1462,6 +1462,7 @@ def parse(files):
                  "date": (iso(onset) or "")[:10] or None,
                  "status": status_of(r.get("clinicalStatus")) or ("Resolved" if r.get("abatementDateTime") else ""),
                  "src": org_of(r) or who_of(r), "key": rkey(r)}
+            p.update(common.dated(p["date"], onset))
             code, system = _condition_code(r.get("code"))
             if code:
                 p.update(code=code, system=system)

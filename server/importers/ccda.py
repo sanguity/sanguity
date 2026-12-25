@@ -774,6 +774,7 @@ def _problems(doc, out):
             _withdraw(out, "problem", _idkey(act), name, _when(obs) or _when(act))
         p = {"name": name, "type": typ.capitalize() if typ.islower() else typ,
              "date": (_when(obs) or _when(act) or "")[:10] or None, "status": status, "src": doc.src}
+        p.update(common.dated(p["date"], _written(obs if _when(obs) else act)))
         if v.get("code"):
             p["code"] = v.get("code")
             p["system"] = CODE_SYSTEMS.get(v.get("codeSystem"), v.get("codeSystem"))

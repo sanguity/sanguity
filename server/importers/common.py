@@ -1749,14 +1749,21 @@ def partly(written):
     return m and "-".join(filter(None, m.groups()))
 
 
+def dated(date, written):
+    """{"dated": "2010"}, for the phone app: what's kept beside a problem's date whose file gives no day (written, its date as the file
+    has it), so that no day is said that the file doesn't have. {} for any other, and on a server."""
+    import sys
+    config = sys.modules.get("server.config")   # (as LeftOut has it)
+    part = partly(written) if config and config.PHONE and date else None
+    return {"dated": part} if part else {}
+
+
 def allergy(substance, reactions=(), severity="", criticality="", status="", date=None, src="", code=None, system=None, written=None):
     """An entry of `problems` for an allergy or intolerance, as the C-CDA and FHIR importers both write it: name
     "Allergy: <substance> (<reactions>)", type "Allergy", and the parts as recorded: substance, reactions (a list),
     severity of the reaction ("Mild", "Moderate", "Severe"), criticality (the risk the record gives: "High", "Low"),
     the substance's code and its system. written: its date as the file has it; one without a day is kept beside date by
-    the phone app ("dated": "2010"), which says no day the file doesn't have."""
-    import sys
-    config = sys.modules.get("server.config")   # (as LeftOut has it)
+    the phone app (dated)."""
     substance = _line(substance) or "Allergy"
     reactions = list(dict.fromkeys(r for r in (_line(x) for x in reactions or ()) if r))
     p = {"name": f"Allergy: {substance}" + (f" ({', '.join(reactions)})" if reactions else ""), "type": "Allergy",
@@ -1769,9 +1776,7 @@ def allergy(substance, reactions=(), severity="", criticality="", status="", dat
             p[k] = v[:1].upper() + v[1:]
     if _line(code):
         p["code"], p["system"] = _line(code), _line(system) or None
-    if config and config.PHONE and date and (dated := partly(written)):
-        p["dated"] = dated
-    return p
+    return {**p, **dated(date, written)}
 
 
 # ---- family history (#1134): who in the family had what, as the records say it. HL7 v3 RoleCode's family codes

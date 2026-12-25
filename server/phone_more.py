@@ -405,6 +405,12 @@ def _dated(p):
     return {**p, "date": written} if isinstance(written, str) and isinstance(date, str) and _PARTLY.fullmatch(written) and date.startswith(written) else p
 
 
+def written_alone(p):
+    """(a problem's date as its file has it, "Since 2010") where that has no day ("Noted 2010" of an allergy); None for any other."""
+    q = _dated(p)
+    return None if q is p else (q["date"], _since(None, "Noted" if p.get("type") == "Allergy" else "Since", q["date"])["day_said"])
+
+
 def _level(a):
     """How bad an allergy is by its records, as the doctor summary has it ("Severe · Criticality: High"); that some say it ended is said apart."""
     return summary.allergy_level({k: v for k, v in a.items() if k != "ended"})
@@ -427,7 +433,8 @@ def _problems(data, metas):
     every, none = _allergy_rows(data)
     alone, over = {id(p) for p, _ in none}, lambda p: bool(problems._ENDED.match(problems._text(p.get("status"))))
     rows = [p for p in every if isinstance(p, dict) and id(p) not in alone]
-    allergies, conditions = problems.allergies({"problems": [_dated(p) for p in rows]})[0], problems.conditions({"problems": rows})
+    as_written = {"problems": [_dated(p) for p in rows]}
+    allergies, conditions = problems.allergies(as_written)[0], problems.conditions(as_written)
     listed = {a["name"].lower() for a in allergies}
     past = problems.allergies({"problems": [{**p, "status": ""} for p in rows if p.get("type") == "Allergy" and not isnt(p) and problems._allergy_name(p).lower() not in listed]})[0]
     ended = {a["name"].lower(): f"“{_allergy_said(a)}”" if problems._NKA.match(a["name"]) else _allergy_said(a) for a in past}   # ("No known drug allergies except penicillin")

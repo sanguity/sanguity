@@ -2080,6 +2080,15 @@ class LeftOut(unittest.TestCase):
         r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
         self.assertEqual({g["name"]: sorted(x["what"] for x in g["rows"]) for g in r["groups"]}.get("Allergies"), ["Allergy: Latex", "Allergy: No known allergies"], r["groups"])
 
+    def test_a_problem_of_a_year_alone(self):
+        """One whose file has only the year or the month says that, not the day it's kept as."""
+        rows = [{"type": kind, "name": f"{name} {t}", "status": "Active", "date": date, **({"dated": t} if t != date else {})}
+                for kind, name in (("Allergy", "Allergy: Latex"), ("Diagnosis", "Asthma")) for t, date in (("2010", "2010-07-01"), ("2011-03", "2011-03-15"), ("2012-01-04", "2012-01-04"))]
+        r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
+        got = {g["name"]: {(x["what"], x["value"], x["day"]) for x in g["rows"]} for g in r["groups"]}
+        self.assertEqual(got.get("Allergies"), {("Allergy: Latex 2010", "Noted 2010", None), ("Allergy: Latex 2011-03", "Noted Mar 2011", None), ("Allergy: Latex 2012-01-04", None, "2012-01-04")})
+        self.assertEqual(got.get("Conditions"), {("Asthma 2010", "Since 2010", None), ("Asthma 2011-03", "Since Mar 2011", None), ("Asthma 2012-01-04", None, "2012-01-04")})
+
     def test_two_kinds_of_one_title(self):
         """A bank's OFX and QIF are both a statement here: nothing says that these files look like what they're read as."""
         at = os.path.join(ROOT, "tests", "fixtures", "importers")
