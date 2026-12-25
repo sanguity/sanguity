@@ -10,7 +10,7 @@ came in between; taken back; what's refused; who may ask; how big an answer is. 
 
   python3 tests/test_phone_meds.py
 """
-import datetime, json, logging, os, re, shutil, subprocess, sys, threading, unittest
+import datetime, itertools, json, logging, os, re, shutil, subprocess, sys, threading, unittest
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -575,7 +575,7 @@ class Page(Same):
         pid = profile()
         bring(pid, listed(med("Bothnone", first, "One", end=last), med("Endnone", "2026-01-01", "One", end=last), med("Startnone", first, "One"), med("Overol", first, "One", "Stopped", end="2026-03-01"),
                           med("Changol", first, "One"), med("Changol", "2026-02-01", "Two", end=last), med("Sometime", first, "One", "Completed"), med("Planol", first, "One", end="2027-01-01"),
-                          med("Stopnone", "2026-01-01", "One", "Stopped", end=last)))
+                          med("Stopnone", "2026-01-01", "One", "Stopped", end=last), med("Holdol", first, "One", "On hold", end="2026-12-11"), med("Aheadol", "2027-02-01", "One", "Stopped", end=last)))
         with calendar.any_day():   # (as an export brings them)
             for key, start, until in (("bothnone", first, "2027-03-01"), ("endnone", first, last), ("startnone", "2026-12-01", last)):
                 line(pid, key, ["08:00"], [ONE], start=start, until=until)
@@ -585,21 +585,96 @@ class Page(Same):
         self.assertEqual({m["name"]: (m["under"], m["schedule_said"]) for m in got["now"]},
                          {"Bothnone": ("One", "1 tablet at 8:00\u00a0AM every day until Mar 1, 2027"), "Endnone": ("One · Since Jan 1, 2026", "1 tablet at 8:00\u00a0AM every day"),
                           "Startnone": ("One", "1 tablet at 8:00\u00a0AM every day"), "Changol": ("Two", None), "Planol": ("One", None)})
-        self.assertEqual({m["name"]: m["under"] for m in got["ended"]}, {"Stopnone": "Jan 1, 2026 – listed as stopped", "Overol": "until Mar 1, 2026", "Sometime": "listed as completed"})
+        self.assertEqual({m["name"]: m["under"] for m in got["ended"]}, {"Stopnone": "Jan 1, 2026 – listed as stopped", "Overol": "until Mar 1, 2026", "Sometime": "listed as completed", "Holdol": "until Dec 11, 2026",
+                                                                         "Aheadol": "Feb 1, 2027 – listed as stopped"})
         neither, fills = "Listed with no start or end in the records", "; no pharmacy fill in the records."
         self.assertEqual({n: (p["since_said"], p["found"].removesuffix(fills), [x["when"] for x in p["listings"]["rows"]]) for n, p in pages.items()}, {
             "Bothnone": (None, neither, ["no start or end in the records"]), "Startnone": (None, neither, ["no start or end in the records"]),
             "Endnone": (None, "Listed since Jan 1, 2026 with no end in the records", ["Jan 1, 2026 – no end in the records"]),
-            "Changol": (None, neither + "; 1 dose change", ["until Feb 1, 2026", "Feb 1, 2026 – no end in the records"]),
+            "Changol": (None, "Listed with no start in the records, and now with no end; 1 dose change", ["until Feb 1, 2026", "Feb 1, 2026 – no end in the records"]),
             "Planol": (None, "Listed with no start in the records; stops Jan 1, 2027", ["until Jan 1, 2027"]),
             "Overol": (None, "Listed with no start in the records; stopped Mar 1, 2026", ["until Mar 1, 2026"]),
             "Sometime": (None, "Listed with no start in the records; stopped, with no date given", ["listed as completed, no start or end date"]),
+            "Holdol": (None, "Listed with no start in the records; until Dec 11, 2026", ["until Dec 11, 2026"]),
+            "Aheadol": (None, "Listed from Feb 1, 2027; stopped, with no date given", ["Feb 1, 2027 · listed as stopped, no end date"]),
             "Stopnone": (None, "Listed from Jan 1, 2026; stopped Jan 1, 2026", ["Jan 1, 2026 · listed as stopped, no end date"])})
         self.assertEqual({n: pages[n]["schedule"][0]["said"] for n in ("Bothnone", "Endnone", "Startnone")}, {
             "Bothnone": "1 tablet at 8:00\u00a0AM every day until Mar 1, 2027", "Endnone": "1 tablet at 8:00\u00a0AM every day, no end date",
             "Startnone": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date"})
         with database() as db:
             self.assertEqual({(r["from"], r["until"]) for r in med_reminders.listing(db, pid)}, {(first, "2027-03-01"), (first, last), ("2026-12-01", last)})
+
+    def test_a_schedule_of_the_first_and_the_last_day(self):
+        """Only a start in the year 1 is none, and only an end in 9999: a line that never begins, or that ended then, says its day."""
+        first, last = "0001-01-01", "9999-12-31"
+        settle()
+        pid = profile()
+        bring(pid, listed(*(med(n, "2026-01-01", "One") for n in ("Everol", "Neverol", "Overol")), med("Sometime", first, "One", "Stopped")))
+        with database() as db, dbm.transaction(db):   # (as an export brings them)
+            for name, start, until in (("everol", first, last), ("neverol", last, last), ("overol", first, first), ("sometime", "2026-01-01", None)):
+                with calendar.any_day():
+                    every = med_reminders.line(["08:00"], [ONE], DAILY, start, until)
+                med_reminders.add(db, pid, phone.session(db), {"med": name, "name": name, **every, "tz": NY}, True)
+        with now(NOON):
+            got, pages = whole(pid)
+        each = "1 tablet at 8:00\u00a0AM every day"
+        self.assertEqual({m["name"]: m["schedule_said"] for m in got["now"]}, {"Everol": each, "Neverol": each + " from Dec 31, 9999", "Overol": None})
+        self.assertEqual({p["name"]: tuple(p["schedule"][0][k] for k in ("said", "state_said")) for p in pages.values()}, {
+            "Everol": (each + ", no end date", "Remind me on"), "Neverol": (each + ", from Dec 31, 9999, no end date", "Remind me on"),
+            "Overol": (each + " until Jan 1, 1", "Ended Jan 1, 1"), "Sometime": (each + ", from Jan 1, 2026, no end date", "Ended: this medication stopped")})
+
+    def test_ones_own_with_no_start_begun_again(self):
+        settle()
+        pid = profile()
+        with now(NOON):
+            with database() as db, dbm.transaction(db):
+                s = phone.session(db)
+                medications.add_own(db, pid, s, medications.check({"name": "Mineol", "start": "0001-01-01", "stop": "2026-06-01", "status": "Stopped"}, True))
+            with database() as db, dbm.transaction(db):
+                medications.started_again(db, pid, s, *med_reminders.current(db, pid), "2026-12-01")
+            page = page_of(pid, meds_of(pid)["now"][0]["key"])
+        self.assertEqual((page["found"], page["since_said"], [x["said"] for x in page["again"]]), ("No start date, and now no end date.", "Since Dec 1, 2026", ["Dec 1, 2026 – no end date"]))
+
+    def test_each_start_and_end_there_can_be(self):
+        """A start and an end each a day, the first or the last there is, or missing, with every status, alone and with another listing, as the records' and as one's own:
+        no page says a day that means none, or that there's no end where it says a real one."""
+        first, last = "0001-01-01", "9999-12-31"
+        starts, ends = ("2026-01-01", "2027-02-01", first, last, ""), ("2026-03-01", "2026-12-11", "2027-06-01", first, last, None)
+        others = (None, ("2026-02-01", None, "Active"), ("2026-12-01", last, ""), ("2026-02-01", "2027-03-01", "Active"))
+        settle()
+        pid, rows, cases = profile(), [], {}
+        for n, (start, end, status, other) in enumerate(itertools.product(starts, ends, ("Active", "Stopped", "On hold", "Completed", ""), others)):
+            name = "Case" + "".join(chr(97 + int(c)) for c in f"{n:04}") + "ol"
+            cases[name] = (start, end, status, other)
+            rows.append(med(name, start, "One", status, **({"end": end} if end else {})))
+            if other:
+                rows.append(med(name, other[0], "Two", other[2] or status, **({"end": other[1]} if other[1] else {})))
+        bring(pid, listed(*rows))
+        with database() as db, dbm.transaction(db):   # each with a schedule, though it's over: as an export brings one
+            every = med_reminders.line(["08:00"], [ONE], DAILY, "2026-01-01", None)
+            for name in cases:
+                med_reminders.add(db, pid, phone.session(db), {"med": name.lower(), "name": name, **every, "tz": NY}, True)
+        with database() as db, dbm.transaction(db):   # (one's own is never of 9999)
+            for n, (start, end, status) in enumerate(itertools.product(starts[:-1], ends, ("Active", "Stopped", "On hold", "Completed"))):
+                if last not in (start, end) and (not end or end >= start):
+                    name = "Mine" + "".join(chr(97 + int(c)) for c in f"{n:04}") + "ol"
+                    cases[name] = (start, end, status, "own")
+                    medications.add_own(db, pid, phone.session(db), medications.check({"name": name, "start": start, "status": status, **({"stop": end} if end else {})}, True))
+        with now(NOON):
+            got, pages = whole(pid)
+        lists = {m["name"]: (k, m["under"]) for k in ("now", "ended") for m in got[k]}
+        bad, day = [], r"(?:until|–|stops|stopped) (?=[A-Z][a-z]{2} \d)"
+        for p in pages.values():
+            whens, found, (where, under) = [x["when"] for x in p["listings"]["rows"]], p["found"] or "", lists[p["name"]]
+            said = [found, p["since_said"] or "", under, *whens, *(x["said"] for x in p["again"]), *(f["said"] for f in p["facts"]), *(x[k] for x in p["schedule"] for k in ("said", "state_said"))]
+            no_end = re.search("no date given|no start or end|No start or end|with no end", found)
+            begun = [x for x in whens if not re.search("no start", x)] or whens
+            real = begun[-1:] if "and now" in found or not re.search("no start", found, re.I) else whens   # (an earlier listing may have an end)
+            if any(re.search(r"0001|9999|Jan 1, 1\b", x) for x in said) or no_end and any(re.search(day, x) for x in [under if where == "ended" and "listed as" not in under else "", *real]) \
+                    or re.search("with no end|no start or end", found, re.I) and where == "ended" and cases[p["name"]][1] != first:
+                bad.append((cases[p["name"]], where, said))
+        self.assertEqual(bad[:5], [], len(bad))
+        self.assertGreater(len(pages), 500)
 
     def test_one_of_a_unit_typed_as_more(self):
         """"1 tablets" is read as "1 tablet", wherever an amount is said; what was typed is kept."""
