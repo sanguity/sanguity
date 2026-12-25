@@ -48,7 +48,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, plainwords, preview, problems, records, settings, steady, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, phone_zones, plainwords, preview, problems, records, settings, steady, summary, unitreview, units, uploads)
 from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
@@ -615,12 +615,13 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown, fill=None)
         told = phone_lines.told(db, pid, was, "import", will=True)[0]
     lines = _Lines()
     rec.meet(shown, after or {})
-    kept, of = lines.meds.kept(rec, rows, out["until"])
+    zone = summary.time_zone(db, uid)
+    kept, of = lines.meds.kept(rec, rows, out["until"], zone)
     _changes(lines, rec, data, rows, *([_hits(_corrected(db, pid, every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
     _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
     mine = {t: sum(bool(_open_row(r["body"]).get("own")) for r in rows[t]) for t in ("med_entries", "family_entries")}
     n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had), "prepBare": bare}
-    out["logged"] = [n["doses"], sum(_open_row(r["body"])["t"][:10] == out["until"][:10] for r in rows["med_doses"]) - n["dosesBeside"], n["dosesFar"]]
+    out["logged"] = [n["doses"], sum(d["t"][:10] == out["until"][:10] for d in phone_zones.read([_open_row(r["body"]) for r in rows["med_doses"]], zone)) - n["dosesBeside"], n["dosesFar"]]
     n.update(doses=n["doses"] - kept["med_doses"], reminders=n["reminders"] - kept["med_reminders"])   # (those said each)
     left = {"ahead": n["dosesAhead"], "prep": n["prepLeft"], "ownRoom": n["prepOwn_room"], "links": n["docLinks_dropped"], "photos": n["photos_missing"] - len(had)}
     back = {"of": of, "fix": lines.told(), "adds": {k: n[k] for k in _ADDED if n[k]}, "here": n["here"],
@@ -685,9 +686,9 @@ class _Meds:
         """alike: what tells it from another change; more of one and the same are counted beside the first (a year's fills)."""
         self.said.setdefault(alike or words, [words, 0])[1] += 1
 
-    def kept(self, rec, rows, now):
+    def kept(self, rec, rows, now, zone):
         """The doses, schedule lines and side effects (_KEPT_BY's rows, an export's as they'd be kept) of medications here, by
-        the name they have now or by then (_Records.whose): (how many of each were said, {of the others: whose they are})."""
+        the name they have now or by then (_Records.whose), in the phone's zone: (how many of each were said, {of the others: whose they are})."""
         n, doses, of = collections.Counter(), collections.defaultdict(list), {t: {} for t in _KEPT_BY}
 
         def whose(t, key):
@@ -695,7 +696,7 @@ class _Meds:
                 of[t].setdefault(rec.unmet(key))
             return here and here[0]
         for r in rows["med_doses"]:
-            d = _open_row(r["body"])
+            d, = phone_zones.read([_open_row(r["body"])], zone)
             if name := whose("med_doses", d["med"]):
                 doses[name].append(d)
         for r in rows["journal"]:
@@ -764,8 +765,8 @@ def _took(d):
 
 
 def _doses(ds, today):
-    """The doses logged of one medication, oldest first."""
-    at = lambda d: phone_meds._hm_said(d["t"][11:16]).replace("\u00a0", " ")   # noqa: E731
+    """The doses logged of one medication, oldest first, each at its time on the phone's clock (phone_zones.read)."""
+    at = lambda d: (phone_meds._hm_said(d["t"][11:16]) + d.get("there", "")).replace("\u00a0", " ")   # noqa: E731
     how, skipped = list(dict.fromkeys(map(_took, ds))), sum(d.get("status") == "skipped" for d in ds)
     first, last, now = _date(ds[0]["t"][:10]), _date(ds[-1]["t"][:10]), [d for d in ds if d["t"][:10] == today]
     out = _n(len(ds), "logged dose", "logged doses") + ("" if how == ["no amount"] else f" ({_and(how)})") + (f", {skipped:,} of them skipped" if skipped else "")

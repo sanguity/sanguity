@@ -3,7 +3,8 @@ the built-in person (phone.session), let through by route_policy.PHONE, for ever
 
   GET /api/phone/reminders   {"reminders": [{"id", "at": the moment in UTC, "said", "profile": whose dose it is, null for a
                              backup}], in order, at most 64, "due": [those that came in the last 12 hours and still stand, told
-                             the same way: the phone may not have had one, as after a flight], "notices": [what couldn't be
+                             the same way: the phone may not have had one, as after a flight; none for a time that had passed
+                             when a dose logged in another time zone was taken, though its row on Today is open], "notices": [what couldn't be
                              worked out, in words, one for each such profile], "unsure": [those profiles' numbers: due doesn't
                              have all of theirs, so the phone keeps those that came]}
 

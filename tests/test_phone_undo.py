@@ -1476,6 +1476,21 @@ class Rings(Undo):
         self.assertEqual(len([x for x in notes if "will be paused until you resume it" in x]), 1, notes)
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0))
 
+    def test_when_it_was_paused(self):
+        """A line paused under its own medication was paused then, as by the person's hand, which says what a dose logged in another time zone stood on. One that another
+        medication comes to was none of that one's before: nothing says it was."""
+        when = lambda pid, i: rows_of(pid, "med_reminders")[i]["changed"]   # noqa: E731
+        pid, i = self.left_behind()
+        self.called(pid, self.O, "Fictionamide 5 mg")
+        self.assertEqual((self.lines(pid)[i][1], when(pid, i)), (1, None))
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        self.called(pid, self.G, "Fictionamide 5 mg")
+        i = self.line(pid, "Fictionamide 5 mg")
+        self.assertIsNone(when(pid, i))
+        self.called(pid, self.F, "Otheramide 5 mg")
+        self.assertEqual((self.lines(pid)[i][1], when(pid, i) is None), (1, False))
+
     def test_a_listing_that_ends_it_is_hidden(self):
         """A schedule has ended where the records shown say so, whatever a hidden one says: the listing that stops the medication is hidden, and it's
         paused; or the one that has it taken still is, and it stops, till that's shown again."""

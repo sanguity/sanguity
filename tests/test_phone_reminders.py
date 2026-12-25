@@ -17,7 +17,7 @@ from unittest import mock
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_meds as made
 
-from server import crypto, db as dbm, notify, phone_backup, phone_meds, phone_reminders, records   # noqa: E402
+from server import crypto, db as dbm, med_log, notify, phone, phone_backup, phone_meds, phone_reminders, records   # noqa: E402
 
 inside, database, now, line, dose, bring, listed, med = mode.inside, mode.database, made.now, made.line, made.dose, made.bring, made.listed, made.med
 NY, TOKYO, KEY = made.NY, "Asia/Tokyo", "fictionamide"
@@ -556,7 +556,8 @@ class Due(Case):
                 line(pid, KEY, ["08:00", "21:00"])
                 saved("2026-12-11T01:00")
                 if done:
-                    dose(pid, KEY, "2026-12-11T03:02", slot="08:00")   # 8:02 in London
+                    with database() as db, dbm.transaction(db):   # as the app logs it, with its zone
+                        med_log.add(db, pid, phone.session(db), {**med_log.check(db, pid, KEY, "2026-12-11T08:02", "taken", None, "08:00"), "tz": "Europe/London"})
                 there = self.abroad("2026-12-11T10:00", "Europe/London")
                 self.assertEqual([r["at"] for r in there["due"]], ["2026-12-11T08:00:00Z"] * (not done))
                 got = self.abroad("2026-12-11T17:00", NY)

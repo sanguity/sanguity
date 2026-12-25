@@ -1008,6 +1008,9 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
         if pics:
             db.execute("UPDATE journal SET body=? WHERE id=?", (_enc({**body, "photos": pics}), jid))
     rekey(db, pid, data, got)   # (its renames are put back above)
+    if until:
+        from . import phone, phone_zones, summary
+        zone = summary.time_zone(db, phone.person_id(db))
     for table, name in (("med_doses", "doses"), ("med_reminders", "reminders")):
         kept = _made(db, table, pid)
         # a line edited keeps its earlier days as one more of its medication, made when it was: here with it
@@ -1017,10 +1020,11 @@ def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
             if _here(kept, at, by) or at is not None and (at, by or "", body["med"]) in lines:
                 n["here"] += 1
                 continue
-            if table == "med_doses" and until and med_log.ahead(body["t"], until):
+            then = until and table == "med_doses" and phone_zones.there(body, until, zone)   # (on the clock the dose was logged by)
+            if then and med_log.ahead(body["t"], then):
                 n["dosesAhead"] += 1
                 continue
-            if table == "med_doses" and until and (held := med_log.beside(body, until)) is not body:
+            if then and (held := med_log.beside(body, then)) is not body:
                 n["dosesFar"] += 1
                 if held is None:
                     continue

@@ -9,6 +9,8 @@ missing without a word: so it's decided here alone, whatever moved the line ther
 - One whose medication has another name by now, with a record it was set on, runs on, and that's said; but not where the person renamed all of it, nor where
   an undo gives all that's left the name it had before that import.
 - One that reminded and doesn't is said.
+- One that by any of this would take a dose logged in another time zone from the time it counts for, which would then be asked for again, counts from a later
+  day, and that's said (phone_zones.unopened).
 - What else is set on a medication (a dose, a side effect, supply settings) and is under another name than it was is said with the line, or alone.
 
 "It" is what each was set on, by its records (phone_undo._set_on). What the person resumes, or saves with changes, is set anew on the medication it's under
@@ -16,7 +18,7 @@ missing without a word: so it's decided here alone, whatever moved the line ther
 """
 import collections
 
-from . import phone_undo, plainwords, records
+from . import clock, phone_undo, plainwords, records
 
 NOTES = 20   # said at once, the rest counted
 MOST = 400   # a sentence's characters (phone_review.NOTE)
@@ -38,9 +40,25 @@ def told(db, pid, was, how, memory=None, named=None, own=(), but=(), will=False)
         return [], [], {}
     now = phone_undo._State(db, meds, lost, rows, more=phone_undo._ids(was.sets), called=phone_undo._called(db, pid) if was.lost else ())
     notes, pause, again = compared(db, was, now, how, memory, named, own, will, but)
-    _pause(db, pid, pause)
-    _pause(db, pid, again, paused=0)
-    from . import medications
+    from . import medications, phone_review, phone_zones
+    had, at = {x["key"] for x in was.rows.values()}, int(clock.time())
+    for i in pause:   # (one that comes to another medication, or another to it, was none of that one's until now: what's logged for that stood on no time of it)
+        r0, key = was.rows.get(("med_reminders", i)), now.rows["med_reminders", i]["key"]
+        _switched(db, pid, i, 1, changed=at if r0 and was.med(("med_reminders", i), r0) and (r0["key"] == key or key not in had) else None)
+    for i in again:
+        _switched(db, pid, i, 0, changed=at)
+    now.rows.update({("med_reminders", i): {**now.rows["med_reminders", i], "paused": i in pause} for i in (*pause, *again)})
+    left = phone_undo.readable(lambda: phone_zones.unopened(db, pid, was, now)) or {}
+    for i, (body, m, said) in left.items():
+        _switched(db, pid, i, None, body)
+        if said:   # (which of its lines, where there's room)
+            for which in (f", {phone_review._scheduled(body)},", ""):
+                words = f"The schedule of {phone_review.quoted(_name(m))}{which}{said.replace(' It counts', ' counts', 1)}"
+                if len(words) <= MOST:
+                    break
+            notes.append((0, words))
+    if pause or again or left:
+        records._bump(db, pid)
     left, stopped = {i: r for i, r in phone_undo._rows_kept(db, pid)["med_reminders"].items()} if was.rows else {}, []
     for (t, i), r in was.rows.items():
         if t == "med_reminders" and i in left and not r["paused"] and (left[i]["paused"] or _ran(was, (t, i), r) and not now.able((t, i), now.rows.get((t, i), r))):
@@ -313,27 +331,25 @@ def joined(notes):
     return " ".join(x["said"] if x["said"].endswith(".") else x["said"] + "." for x in notes) or None
 
 
-def _pause(db, pid, ids, paused=1):
-    """Pause these schedule lines, or have them run again. One that an import still here brought or changed is still as that one left it."""
-    print_ = lambda i: phone_undo._of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())   # noqa: E731
-    for i in ids:
-        old = print_(i)
-        db.execute("UPDATE med_reminders SET paused=? WHERE id=? AND profile_id=?", (paused, i, pid))
-        for k, other in phone_undo._others(db, pid, None).items():
-            its = [x for x in other["replaced"] if x[0] == "med_reminders" and x[2] == i and x[3] == old]
-            if mine := other["brought"].get("med_reminders", {}).get(i) == old:
-                other["brought"]["med_reminders"][i] = print_(i)
-            for x in its:
-                x[3] = print_(i)
-            if mine or its:
-                phone_undo._note(db, k, other)
-    if ids:
-        records._bump(db, pid)
+def _switched(db, pid, i, paused, body=None, changed=None):
+    """Pause schedule line i, or have it run again (None: neither), with another body where that's given. One an import here brought or changed is still as that
+    one left it. changed: the moment, which says what a dose logged in another time zone stood on, as a pause of the person's own does (phone_zones._Schedule)."""
+    print_ = lambda: phone_undo._of("med_reminders", db.execute("SELECT * FROM med_reminders WHERE id=?", (i,)).fetchone())   # noqa: E731
+    old = print_()
+    db.execute("UPDATE med_reminders SET paused=COALESCE(?, paused), body=COALESCE(?, body), changed=COALESCE(?, changed) WHERE id=? AND profile_id=?", (paused, body and records._enc(body), changed, i, pid))
+    for k, other in phone_undo._others(db, pid, None).items():
+        its = [x for x in other["replaced"] if x[0] == "med_reminders" and x[2] == i and x[3] == old]
+        if mine := other["brought"].get("med_reminders", {}).get(i) == old:
+            other["brought"]["med_reminders"][i] = print_()
+        for x in its:
+            x[3] = print_()
+        if mine or its:
+            phone_undo._note(db, k, other)
 
 
-def set_anew(db, pid, rid):
+def set_anew(db, pid, rid, anew=True):
     """The person has resumed schedule line rid, or saved it with changes: that's their word that it belongs to the medication it's under. So it's of that
-    one's records from now on, and nothing that's undone later starts or stops it for what it was before."""
+    one's records from now on, and nothing that's undone later starts or stops it for what it was before. Not anew: they've paused it, so nothing undone starts it."""
     from . import medications
     others, t = phone_undo._others(db, pid, None), "med_reminders"
     r = phone_undo._rows_kept(db, pid)[t].get(rid)
@@ -341,8 +357,8 @@ def set_anew(db, pid, rid):
         return
     of = phone_undo._set_on({t: {rid: r}}, got[0], got[2]).get(t, {}).get(rid)
     for k, n in others.items():
-        if rid in (n["of"] or {}).get(t, {}) or any(x[0] == rid for x in n["stopped"]):
-            n["of"] = {**(n["of"] or {}), t: {**(n["of"] or {}).get(t, {}), rid: of or []}}
+        if anew and rid in (n["of"] or {}).get(t, {}) or any(x[0] == rid for x in n["stopped"]):
+            n["of"] = {**(n["of"] or {}), t: {**(n["of"] or {}).get(t, {}), rid: of or []}} if anew else n["of"]
             n["stopped"] = [x for x in n["stopped"] if x[0] != rid]
             phone_undo._note(db, k, n)
     for e, v in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND action IN ('rename', 'hide', 'date')", (pid,)).fetchall():

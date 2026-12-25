@@ -1579,6 +1579,25 @@ class Notices(Case):
         self.there("Europe/London")
         self.assertEqual(self.said(), [], "once")
 
+    def test_a_dose_logged_elsewhere_of_late(self):
+        """A second sentence, in a field of its own: for a dose of the last day, or of the last week for one not taken every day."""
+        more = "Doses you logged before count for the nearest time here, so check Today. Before a long trip, ask your doctor or pharmacist how to move your times."
+        key = medications.med_key("Vitamin D")
+        for days, ago, want in ((list(med_reminders.DAYS), 20, more), (list(med_reminders.DAYS), 30, None), (["mo"], 6 * 24, more), (["mo"], 8 * 24, None)):
+            for tz in ("America/New_York", ""):
+                with self.subTest(days=days, ago=ago, tz=tz):
+                    self.setUp()
+                    put(dates__timeZone="")   # as on a phone: its own clock
+                    self.there("America/New_York")
+                    pid = profile(NAME, TAKEN)
+                    self.schedule(pid, days=days)
+                    self.said()
+                    t = datetime.datetime.fromtimestamp(clock.time() - ago * 3600).strftime("%Y-%m-%dT%H:%M")
+                    with dbm.transaction(DB):
+                        med_log.add(DB, pid, WHO, {"med": key, "name": "Vitamin D", "t": t, "status": "taken", "note": "", "slot": "08:00", "tz": tz})
+                    self.there("Asia/Tokyo")
+                    self.assertEqual(phone_more.notices(DB, UID), [{"id": "zone", "said": self.ZONE, **({"doses_said": want} if want and tz else {})}])
+
     def test_a_schedule_that_is_over_or_paused(self):
         self.there("America/New_York")
         pid = profile(NAME, TAKEN)

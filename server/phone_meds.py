@@ -8,7 +8,8 @@ medSince), the rows of today (medlog.js todayDoses), the words (meds.js, doserow
 tests/test_phone_meds.py runs the page's own code beside it.
 
 Today is the day in the person's own zone (the "dates.timeZone" setting, else this machine's, as the page falls back to the
-browser's), and a schedule's times are wall-clock times: 8:00 is 8:00 when the clocks change and wherever the phone is.
+browser's), and a schedule's times are wall-clock times: 8:00 is 8:00 when the clocks change and wherever the phone is. A dose
+logged in another time zone was taken at one moment: that's its day and time here, and it counts for the nearest time (phone_zones.py).
 
 A dose is named by its day, time, place among those at one time, a hash of what its row says, and medication, so its id
 stays while the day and those words do: "2026-12-11T08:00.1.<said>.<medication>", or with no time "2026-12-11.<said>.<medication>".
@@ -18,10 +19,10 @@ named by a hash of its grouping key, which may hold any character: letters and d
 
 It says what a schedule gives and what was logged; never that a dose should be taken, or that one was missed.
 """
-import decimal, hashlib, json, os, re
+import bisect, decimal, hashlib, json, os, re
 from datetime import date, datetime, timedelta, timezone
 
-from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, plainwords, records, settings, steady, summary, supply, watch_store
+from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, phone_zones, plainwords, records, settings, steady, summary, supply, watch_store
 from .plainwords import no_day, no_end, no_start
 
 PAGE = 50   # logged doses, fills, listings or dose changes in one answer of a medication's page
@@ -191,9 +192,21 @@ class _Book:
         return {**m, "called": called(m), "spans": [s for s in spans if s["ts"] is not None], "fills": [f for f in fills if f["ts"] is not None],
                 "gaps": medications.gaps(m), "unlisted": bool(m.get("spans")) and medications.unlisted(medications.lead(m["spans"]))}
 
+    def read(self, typed):
+        """med_log.listing's doses, one logged in another time zone at its moment on the phone's clock, with what it counts for."""
+        typed, of = phone_zones.read(typed, self.dates.zone, self.zone_name), {}
+        for d in (*typed, *self.sent):
+            of.setdefault(d["med"], []).append(d)
+        phone_zones.stand([(of[m["key"]], self.lines_of(m, True), m) for m in self.meds if m["key"] in of], phone_zones.gives, self.today, self.dates.zone)
+        return typed
+
+    def match(self, sched, doses):
+        """med_log.match, one logged in another time zone for the time it counts for."""
+        return phone_zones.match(sched, doses, self.dates.zone)
+
     def take(self, typed):
         """The doses typed in as these: med_log.listing's."""
-        typed = [d for d in typed if d.get("status") in med_log.STATUSES and _WALL.fullmatch(d.get("t") or "")
+        typed = [d for d in self.read(typed) if d.get("status") in med_log.STATUSES and _WALL.fullmatch(d.get("t") or "")
                  and self.dates.instant(d["t"]) is not None]
         self.doses = {}
         for d in sorted([*typed, *self.sent], key=lambda d: d["t"]):
@@ -254,9 +267,23 @@ def _shift(iso, n):
 def _logged(b, d, slot=None):
     """A dose logged, in words (doserow.js logged): "Taken · 8:05 AM · 1 tablet"; slot: the other day's time it was for."""
     s = b.dates.instant(d["t"])
+    day = b.dates.day(s)
     other = "" if slot is None else f"for yesterday's {_hm_said(slot[11:16])}" if slot[:10] < b.iso else f"for {_hm_said(slot[11:16])} tomorrow"
-    said = _dots(med_log.LABEL[d["status"]], ("yesterday " if b.dates.day(s) < b.iso else "") + b.dates.time(s), _amount(d), other)
+    said = _dots(med_log.LABEL[d["status"]], ("" if day >= b.iso else "yesterday " if "moment" not in d or day == _shift(b.iso, -1) else f"{b.dates.date(s)}, ") + b.dates.time(s) + d.get("there", ""), _amount(d), other)
     return {"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": said + (f" · from {d['app']}" if d.get("phone") else "")}
+
+
+def _before(b, far, times, at):
+    """What an open row says of a dose logged in another time zone: the one after it for which it's reminded of no more (phone_zones.Elsewhere),
+    else the last since the time before it, as its reminder names none. "You logged one at 6:00 PM (8:00 AM Tokyo time)."; None with none.
+    far: the medication's doses as Elsewhere has them; times: those of the days around, in order."""
+    k = bisect.bisect_left(times, at)
+    d = far.after(at) or far.between(times[k - 1] if k else _shift(at[:10], -1) + at[10:], at)
+    if d is None:
+        return None
+    day = d["t"][:10]
+    on = "" if day == b.iso == at[:10] else " today" if day == b.iso else " yesterday" if day == _shift(b.iso, -1) else f" on {b.dates.on(day)}"
+    return f"You {'marked one skipped' if d['status'] == 'skipped' else 'logged one'}{on} at {_hm_said(d['t'][11:16])}{d['there']}."
 
 
 def _id(day, slot, said, m, end=""):
@@ -275,7 +302,7 @@ def _matched(b, m, day):
     around = [date.fromisoformat(day) + timedelta(days=n) for n in (-1, 0, 1)]
     near, mine = {d.isoformat() for d in around}, _todays(b, m) if day == b.iso else b.lines_of(m)
     sched = [(f"{d.isoformat()}T{at}", a or {}) for d in around for at, a in med_log.scheduled(mine, d, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))]
-    return sched, *med_log.match(sched, [d for d in b.doses.get(m["key"], []) if d["t"][:10] in near])
+    return sched, *b.match(sched, [d for d in b.doses.get(m["key"], []) if phone_zones.near(d, near)])
 
 
 def _scheduled(b, m, day, page=False):
@@ -283,6 +310,7 @@ def _scheduled(b, m, day, page=False):
     page: as its own page's, for yesterday. The phone's reminders ask it which doses are logged (phone_reminders.py)."""
     sched, got, other = _matched(b, m, day)
     on = [(at[11:], a, d) for (at, a), d in zip(sched, got) if at[:10] == day]
+    far, times = phone_zones.Elsewhere(b.doses.get(m["key"], []), b.dates.zone), [x for x, _ in sched]
     seen, nth, rows = _ids(b, m, day), {}, []
     for at, a, d in on:
         n = nth[at] = nth.get(at, 0) + 1
@@ -292,6 +320,7 @@ def _scheduled(b, m, day, page=False):
         was = _logged(b, d) if d else {"id": None, "state": None, "logged_at": None, "said": None}
         rows.append({"id": _id(day, f"T{at}.{n}", what, m, ".y" if page else ""), "key": ref(m["key"]), "name": m["called"], "at": at, "at_said": _hm_said(at),
                      "amount_said": amount or None, "state": was["state"], "logged_at": was["logged_at"], "said": was["said"], "logged_id": was["id"],
+                     "before_said": None if d or not far.far else _before(b, far, times, f"{day}T{at}"),
                      "what": what, "seen": seen})
     also = [_logged(b, d) for d in other if d["t"][:10] == day] \
         + [_logged(b, d, at) for (at, _), d in zip(sched, got) if d and at[:10] != day and d["t"][:10] == day]
@@ -344,7 +373,7 @@ def _week(b, meds):
         return "This week: " + med_log.said(med_log.counts(others))
     n = {}
     for m in with_times:
-        for k, v in med_log.schedule_counts(b.lines_of(m), b.doses.get(m["key"], []), days, b.now, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by")).items():
+        for k, v in med_log.schedule_counts(b.lines_of(m), [{**d, "t": d["stands"]} if d.get("stands") else d for d in b.doses.get(m["key"], [])], days, b.now, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"), b.match).items():
             n[k] = n.get(k, 0) + v
     n["other"] += len(others)
     said = med_log.said_scheduled(n)
@@ -762,10 +791,10 @@ def _log_rows(b, m, after):
         n += 1
     rows = []
     for d in all_[:n]:
-        slot = f"scheduled at {_hm_said(d['slot'])}" if d.get("slot") else ""
+        slot = f"scheduled at {_hm_said(d['slot'])}" + (f" {phone_zones.place(d['tz'])}" if "moment" in d else "") if d.get("slot") else ""
         by = f"From {d['app']}" if d.get("phone") else _filed(d) if d.get("filed") else "" if d.get("by") == phone.PERSON else f"Logged by {d.get('by') or 'someone'}"
         said = _dots(by, slot)
-        rows.append({"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": _dots(med_log.LABEL[d["status"]], b.dates.both(b.dates.instant(d["t"])), _amount(d)),
+        rows.append({"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": _dots(med_log.LABEL[d["status"]], b.dates.both(b.dates.instant(d["t"])) + d.get("there", ""), _amount(d)),
                      "from_said": said[:1].upper() + said[1:] or None, "note": d.get("note") or None})
     return {"rows": rows, "next": all_[n - 1]["t"] if n < len(all_) else None}
 
@@ -801,7 +830,7 @@ def _one(b, m, left, after=None, listings=0, changes=0, fills=0, lost=()):
     if _current(b, m):   # a dose of it logged from its page: today's, or yesterday's, whose doses still open are named too
         log["dose"], before = _to_log(b, m, b.iso), _shift(b.iso, -1)
         if household.started(m, before):
-            log["yesterday"] = {**_to_log(b, m, before), "open": [{k: r[k] for k in ("id", "at", "at_said", "amount_said", "what", "seen")}
+            log["yesterday"] = {**_to_log(b, m, before), "open": [{k: r[k] for k in ("id", "at", "at_said", "amount_said", "what", "seen", "before_said")}
                                                                   for r in _scheduled(b, m, before, True)[0] if not r["state"]]}
     return {"key": ref(m["key"]), "name": m["called"], "kind_said": "Your own entry" if m.get("own") else "Medication history", "current": _current(b, m),
             "dose_said": _listed(b, m) or None, "unsure_said": _unsure(b, m), "found": (found := _found(b, m)),

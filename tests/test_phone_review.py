@@ -20,7 +20,7 @@ from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_reminders, phone_lines, phone_move, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_log, med_reminders, phone_lines, phone_move, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
@@ -45,6 +45,11 @@ def tearDownModule():
     clock.start(None)
     sandbox.reader = None
     mode.tearDownModule()
+
+
+def settings_put(key, value):
+    with database() as db:
+        settings.put(db, key, value, uid=mode.person_id())
 
 
 def new_profile():
@@ -1139,6 +1144,33 @@ class Meds(unittest.TestCase):
         self.assertEqual(notes[:2], ["Adds to your “Fictipril 5 mg”: 9 tablets at 12:00 PM every day (reminders on)", "Adds to your “Fictipril 5 mg”: 9 tablets at 1:00 PM every day until Dec 31, 2026 (reminders on)"])
         notes, _ = self.after(self.here(), an_export([], doses=[dose("2026-12-23T21:05"), {**dose("2026-12-23T21:05"), "med": "elsewhere"}]))
         self.assertEqual(notes, ["Adds to your “Fictipril 5 mg”: 1 logged dose, Dec 23, 2026 at 9:05 PM", "This export also adds 1 logged dose.", "The logged doses it also adds are for “elsewhere”."])
+
+    def test_a_dose_logged_in_another_zone(self):
+        """Said at its time here, with its time there: one of tomorrow's words in Tokyo is of today, and has come."""
+        dose = lambda t, tz: {"med": "fictipril", "name": "Anything", "t": t, "tz": tz, "status": "taken", "by": "phone", "at": 1760000000}   # noqa: E731
+        for t, tz, want in (("2026-12-25T01:30", "Asia/Tokyo", "Dec 24, 2026 at 10:30 AM (1:30 AM Tokyo time)"), ("2026-12-24T08:00", "Asia/Tokyo", "Dec 23, 2026 at 5:00 PM (8:00 AM Tokyo time)"),
+                            ("2026-12-24T08:00", "America/Chicago", "Dec 24, 2026 at 8:00 AM"), ("2026-12-24T08:00", "", "Dec 24, 2026 at 8:00 AM")):
+            with self.subTest(t=t, tz=tz):
+                notes, _ = self.after(self.here(), an_export([], doses=[dose(t, tz)]))
+                self.assertEqual(notes, [f"Adds to your “Fictipril 5 mg”: 1 logged dose, {want}",
+                                         *(["The logged dose this export adds is from today, so a reminder of today may not come."] if want.startswith("Dec 24") else [])])
+
+    def test_a_flight_between_the_review_and_adding(self):
+        """The review is of the clock the phone has now: a dose of an hour ago in Chicago isn't one of tomorrow in Tokyo, and is added."""
+        zone = lambda z: settings_put("dates.timeZone", z)   # noqa: E731
+        self.addCleanup(zone, "America/Chicago")
+        pid = self.here()
+        jid = added(pid, an_export([], doses=[{"med": "fictipril", "name": "Anything", "t": "2026-12-24T11:00", "tz": "America/Chicago", "status": "taken", **self.BY}]))
+        first = review(pid, jid)
+        self.assertIn("Adds to your “Fictipril 5 mg”: 1 logged dose, Dec 24, 2026 at 11:00 AM", said(first))
+        zone("Asia/Tokyo")
+        now = review(pid, jid)
+        self.assertIn("Adds to your “Fictipril 5 mg”: 1 logged dose, Dec 25, 2026 at 2:00 AM (11:00 AM Chicago time)", said(now))
+        r = pressed(pid, jid, first["mark"])
+        self.assertEqual(r.status_code, 409, "it's another review by now")
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        with database() as db:
+            self.assertEqual([d["t"] for d in med_log.listing(db, pid)], ["2026-12-24T11:00"])
 
     OTHEROL = {"action": "rename", "key": "fict:visit:1", "value": {"title": "Otherol 5 mg"}, **BY}
 

@@ -82,6 +82,7 @@ EXPORT_SAID = "Anyone with this file can read these records."
 
 DAMAGED_SAID = phone_damage.DAMAGED_SAID
 ZONE_SAID = "Your phone is on another time zone now. Doses stay at the same clock times."
+DOSES_SAID = "Doses you logged before count for the nearest time here, so check Today. Before a long trip, ask your doctor or pharmacist how to move your times."
 ZONE_META = "phone.zone"   # meta, plain: {"year", "offsets"}: the phone's clock against UTC over a year, as of the last opening
 
 
@@ -689,6 +690,20 @@ def _doses_go_on(db, uid):
     return False
 
 
+def _logged_elsewhere(db, uid):
+    """Whether a dose of a schedule that goes on was logged in another time zone in the last day, or in the last week for one with doses
+    on some days of it only."""
+    for pid, *_ in phone_damage.people(db)[0]:
+        b = phone_meds._Book(db, pid, uid)
+        for key, ds in b.doses.items():
+            lines = [r for r in b.lines if r.get("med") == key and r.get("times") and not r.get("paused") and not r.get("asneeded")
+                     and (med_reminders.ends(r, next((m for m in b.meds if m["key"] == key), None))[0] or b.iso) >= b.iso]
+            back = phone_meds.DAY * (1 if all(len(r.get("days") or ()) == 7 for r in lines) else 7)
+            if lines and any("moment" in d and d["moment"] >= b.instant - back for d in ds):
+                return True
+    return False
+
+
 def _noted(db):
     """ZONE_META's value, None with none or one that isn't as it's written here (a restored file's may hold anything)."""
     with contextlib.suppress(ValueError, TypeError, RecursionError):
@@ -715,8 +730,8 @@ def _another_zone(db, uid):
 
 def notices(db, uid):
     """[{"id", "said"}], what the Overview says above everything else: "damaged", which leads to the export; "settings", those at
-    their defaults as they can't be read, which leads to the profile; then "zone". The first two are in /api/me's "damaged" in the
-    same words (phone.told), for the screens without these: only one of the two is shown. Damaged is a fault found in the database,
+    their defaults as they can't be read, which leads to the profile; then "zone", with "doses_said", a second sentence, where a
+    dose of late was logged elsewhere. The first two are in /api/me's "damaged" in the same words (phone.told), for the screens without these: only one of the two is shown. Damaged is a fault found in the database,
     never a check that couldn't be made; without one, a record that couldn't be read since the app opened and still can't be, or
     that the start found lost, a profile's or not; a person who may be missing is said there too. Never inside a transaction, as it may note the zone."""
     said, lost = None, ""
@@ -730,6 +745,8 @@ def notices(db, uid):
     try:
         if _another_zone(db, uid):
             out.append({"id": "zone", "said": ZONE_SAID})
+            if _logged_elsewhere(db, uid):
+                out[-1]["doses_said"] = DOSES_SAID
     except (sqlite3.Error, crypto.KeyError_, ValueError) as e:   # a damaged or full phone: the notice waits, the others are said
         log.error("the time zone couldn't be looked at: %s", type(e).__name__)
     return out

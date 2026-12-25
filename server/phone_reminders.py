@@ -11,7 +11,8 @@ on Today and in the log. (A server's notifications and the calendar feed keep th
 the moment they change, when Today counts it as come; one that comes twice is at its first (_moment).
 
 One reminder for a profile and a moment, however many doses are due then; none once each of them is logged, as Today matches
-what's logged (phone_meds._scheduled). Where a medication has several doses at one time and not all are logged, it stays.
+what's logged (phone_meds._scheduled), one logged in another time zone for the nearest time (phone_zones.py). Where a medication has
+several doses at one time and not all are logged, it stays.
 
 A backup's is at the first BACKUP_AT from the moment the app itself asks for one (phone_backup.asks_from). It counts among
 MOST, the most an iPhone keeps. The answer goes on until there are that many, or DAYS_MOST days ahead. When more are due after
@@ -20,7 +21,8 @@ its last, that one says to open Sanguity too, so an id's words can change: the a
 What has come is no longer among them, but may be shown, or be on its way: a phone can be late. So the answer also says which
 of the last DUE_FOR still stand, as they were told before: each with a dose that isn't logged, and the backup's while the app
 asks for one. Any other the phone takes away. In another time zone a dose has another moment, so one of these may be new to the
-phone: a flight east can pass over the 8:00 it was to remind of.
+phone: a flight east can pass over the 8:00 it was to remind of. None is told for a time that had passed when a dose logged elsewhere
+was taken and counts for another: Today's row stays open and says that dose, the one place where the two differ (phone_zones.Elsewhere).
 
 A profile, or a line, that can't be read costs only its own reminders, and the answer's notices say so. Which of its reminders
 still stand can't be told then, so the answer has its number in "unsure", and the phone keeps those of that profile's that have come.
@@ -28,7 +30,7 @@ still stand can't be told then, so the answer has its number in "unsure", and th
 import hashlib, hmac, logging, sqlite3
 from datetime import date, datetime, timedelta, timezone
 
-from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_damage, phone_meds, records
+from . import calendar, clock, med_reminders, medications, notify, phone_backup, phone_damage, phone_meds, phone_zones, records
 
 MOST = 64
 DAYS_MOST = 400   # so a weekly line has its year
@@ -78,27 +80,37 @@ class _Failed:
 
 class _Line:
     """A schedule line that reminds, with its profile's book and its medication as Today (m) and as the records (listed) have it."""
-    def __init__(self, pid, b, r, m, listed):
+    def __init__(self, pid, b, r, m, listed, of=None):
         self.pid, self.b, self.r, self.m, self.listed = pid, b, r, m, listed
-        self.logged = {d["t"][:10] for d in b.doses.get(m["key"], [])}
+        of = {} if of is None else of   # what its medication's other lines ask too, worked out once
+        self.far = of.get("far") or of.setdefault("far", phone_zones.Elsewhere(b.doses.get(m["key"], []), b.dates.zone))
+        self.last = max((d["moment"] for d in self.far.counted), default=0)
+        self.rows = of.setdefault("rows", {})   # {a day near a dose: {each time Today has then: whether one is open}}
+        self.logged = of.get("logged") or of.setdefault("logged", {x[:10] for d in b.doses.get(m["key"], []) for x in (d["t"], d.get("stands")) if x})
 
     def on(self, day):
         """The times of its doses on the day; none on hold by the person's word (medications.held)."""
         return set() if self.listed.get("held") else set(notify.times_on(self.r, day, self.listed))
 
     def due(self, day):
-        """The moments of its doses on the day that aren't logged."""
-        due = {_moment(day, hm, self.b.dates.zone) for hm in self.on(day) if self._open(day, hm)}
+        """The moments of its doses on the day that aren't logged; none that had passed when a dose was taken in another time zone
+        (phone_zones.Elsewhere: the one place where Today's row, still open, and its reminder differ)."""
+        zone = self.b.dates.zone
+        due = {x for hm in self.on(day) if self._open(day, hm)
+               and ((x := _moment(day, hm, zone)) >= self.last or not self.far.after(f"{day.isoformat()}T{hm}"))}
         pressed = med_reminders.stopped_at(self.listed)   # Stopped taking pressed earlier that day: none after it
         return due if pressed is None else {at for at in due if at <= pressed}
 
     def _open(self, day, hm):
         """Whether Today has a dose at hm on the day that isn't logged. One logged is matched to its own day's or a day's beside
-        it, so any other day's are all open."""
+        it, or has the day it counts for (phone_zones.stand), so any other day's are all open."""
         if not self.logged & {(day + timedelta(days=n)).isoformat() for n in (-1, 0, 1)}:
             return True
-        rows = [r for r in phone_meds._scheduled(self.b, self.m, day.isoformat())[0] if r["at"] == hm]
-        return not rows or any(not r["state"] for r in rows)
+        if day not in self.rows:
+            self.rows[day] = {}
+            for r in phone_meds._scheduled(self.b, self.m, day.isoformat())[0]:
+                self.rows[day][r["at"]] = self.rows[day].get(r["at"], False) or not r["state"]
+        return self.rows[day].get(hm, True)
 
     def goes_on(self, day):
         """Whether it has a dose on the day or any later one: in the first week from it, from the line's start or from the end of
@@ -148,7 +160,8 @@ def _lines(db, pid, uid, failed, but=()):
     b = phone_meds._Book(db, pid, uid, records.served_with(db, pid, sound) if unread else None)
     b.lines = sound
     meds, listed = {m["key"]: m for m in b.meds}, {m.get("key"): m for m in b.data.get("medications") or []}
-    return [_Line(pid, b, r, meds[r["med"]], listed[r["med"]]) for r in lines if r["med"] in meds]
+    of = {key: {} for key in meds}
+    return [_Line(pid, b, r, meds[r["med"]], listed[r["med"]], of[r["med"]]) for r in lines if r["med"] in meds]
 
 
 def _doses(db, uid, pids, now, failed):

@@ -236,6 +236,7 @@
   "Some of your records can't be read, so it isn't certain that what was set for “{}” belongs under “{}”: {}. Check it.",
   "Some of your records can't be read, so it isn't certain that what was set for “{}” still belongs under it: {}. Check it.",
   "The schedule of “{}” and its reminders stop",
+  "The schedule of {}{}{}",
   "The schedule of “{}” had stopped, and won't start again by itself: {}.",
   "The schedule of “{}” had stopped, and won't start again by itself: {}. The schedule will be paused until you resume it.",
   "The schedule of “{}” stops",

@@ -749,9 +749,9 @@ def _stamp(db, pid, rev=None):
                                           for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     if config.PHONE:   # what its review says of an export's own parts (phone_review.prepared) stands on these too
-        from . import phone_move
+        from . import phone_move, summary
         parts.append(phone_move.stamp(db, pid))
-        parts += [f"{records.rev(db, pid) if rev is None else rev}"]
+        parts += [f"{records.rev(db, pid) if rev is None else rev}", str(summary.time_zone(db, phone.person_id(db)))]   # (the doses it adds are held against the clock here)
         parts += [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                                for t in ("visit_prep_items", "doc_tags", "csv_maps"))]
     un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()

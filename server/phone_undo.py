@@ -325,7 +325,7 @@ def _hanging(kept):
         for i, r in x.items():
             b = readable(lambda r=r: records._dec(r["body"]))
             if isinstance(b, dict) and not b.get("own") and isinstance(at := b.get(BY_MED[t]), str) and at:
-                out[t, i] = {"at": at, "key": _key(t, at), "body": b, **({"paused": r["paused"], "remind": r["remind"], "print": _of(t, r), "mine": r["created_by"] is not None} if t == "med_reminders" else {})}
+                out[t, i] = {"at": at, "key": _key(t, at), "body": b, **({"paused": r["paused"], "remind": r["remind"], "print": _of(t, r), "changed": r["changed"], "mine": r["created_by"] is not None} if t == "med_reminders" else {})}
     return out
 
 
