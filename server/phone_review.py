@@ -410,7 +410,9 @@ class _Records:
         self.as_, self.then = {}, {}
         self.new = data
         self.sides, self.points, self.meds = [self._index(self.here), self._index(data)], None, None
-        self.tests = {(str(s.get("name")).casefold(), common.unit_key(str(s.get("unit") or ""))) for s in self.here.get("labs") or [] if isinstance(s, dict)}
+        labs = [s for s in [*(self.here.get("labs") or []), *(shown.get("labs") or [])] if isinstance(s, dict)]
+        self.tests = {(str(s.get("name")).casefold(), common.unit_key(str(s.get("unit") or ""))) for s in labs}
+        self.named = {name for name, _ in self.tests}
 
     @staticmethod
     def _index(data):
@@ -614,7 +616,7 @@ def _found(db, pid, uid, name, data, dups, groups, names, out, shown, fill=None)
     zone = summary.time_zone(db, uid)
     kept, of = lines.meds.kept(rec, rows, out["until"], zone)
     _changes(lines, rec, data, rows, *([_hits(_corrected(db, pid, every, x)[1]) for x in (rec.here, _brought(data, dups))] if every else ({}, {})))
-    _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to})
+    _refiled(lines, db, pid, data, dups, {i: to for i, to in shown_as.items() if refiled.get(i) != to}, rec.named)
     mine = {t: sum(bool(_open_row(r["body"]).get("own")) for r in rows[t]) for t in ("med_entries", "family_entries")}
     n = {**n, "ownMeds": mine["med_entries"], "ownFamily": mine["family_entries"], "photos": len(had), "prepBare": bare}
     out["logged"] = [n["doses"], sum(d["t"][:10] == out["until"][:10] for d in phone_zones.read([_open_row(r["body"]) for r in rows["med_doses"]], zone)) - n["dosesBeside"], n["dosesFar"]]
@@ -925,8 +927,8 @@ def _changes(lines, rec, data, rows, hits, new):
         v = _open_row(r["value"])
         here = (v["test"].casefold(), common.unit_key(v["unit"])) in rec.tests
         unit, to = (bare(units.said(line(v.get(k), 40))) for k in ("unit", "to_unit"))
-        if here:
-            lines.add(True, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}") + " (already here)")
+        if here or v["test"].casefold() in rec.named:   # (one that's here in another unit: what a later file has in this one goes by it)
+            lines.add(here, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}") + (" (already here)" if here else " (for later imports)"))
         else:
             lines.fresh["units"] += 1
     for r in rows["csv_maps"]:
@@ -978,9 +980,9 @@ def _first(items, most=3):
     return _and(items if len(items) <= most else [*items[:most], f"{len(items) - most:,} more"])
 
 
-def _refiled(lines, db, pid, data, dups, here):
+def _refiled(lines, db, pid, data, dups, here, named):
     """_changes, for the lab tests an export shows under another name: here, {series id: name} of those here, and the
-    file's own, which are found once they're saved (jobs._save)."""
+    file's own, which are found once they're saved (jobs._save). named: the names of the tests here (_Records.named)."""
     for i, _, _, b in labmap._series(db, pid) if here else ():
         if i in here:
             lines.add(True, f"Shows {quoted(b['name'])} under {quoted(here[i])} (already here)")
@@ -988,7 +990,10 @@ def _refiled(lines, db, pid, data, dups, here):
     for i, s in enumerate(data.get("labs") or []) if want else ():
         if isinstance(s, dict) and i not in dups.get("series", ()) \
                 and (to := want.get((s.get("key") if isinstance(s.get("key"), str) else None, s.get("name"), str(s.get("unit") or "")))):
-            lines.fresh["names"] += 1
+            if to.casefold() in named:
+                lines.add(True, f"Shows {quoted(s.get('name'))} (new) under {quoted(to)} (already here)")
+            else:
+                lines.fresh["names"] += 1
 
 
 # ---------------------------------------------------------------- what's asked

@@ -16,8 +16,8 @@ import base64, contextlib, datetime, json, logging, re, sqlite3, threading, unic
 
 from fastapi import HTTPException
 
-from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, medications, ocr, person, phone, phone_backup,
-               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, problems, records, series, settings, steady, summary, uploads, watch_store)
+from . import (bidi, clock, crypto, cycle_tracking, db as dbm, doc_add, ecg, edits, encounters, insurance, med_reminders, medications, ocr, person, phone, phone_backup,
+               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, plainwords, problems, records, series, settings, steady, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line, no_day
 
@@ -725,15 +725,20 @@ SAME_NAME_SAID = "There's already {} {} on this phone. Give this one another nam
 
 
 def own_name(db, name, pid=None):
-    """Refused where another person on the phone has name, whatever its spaces and capital letters: 409 for a new one, 400 for profile pid.
+    """Refused where another person on the phone has name, whatever its spaces and capital letters, its characters that don't show and
+    letters of another width: 409 for a new one, 400 for profile pid.
     One that shares its name already may keep it, written another way too."""
-    same = lambda x: " ".join(unicodedata.normalize("NFC", x or "").split()).casefold()   # noqa: E731
+    def same(x):
+        x = " ".join(unicodedata.normalize("NFKC", bidi.strip(x or "")).split())
+        x = "".join(c for c in plainwords._UNSEEN.sub("", x) if c not in doc_add._BLANK and unicodedata.category(c) != "Cf")
+        return " ".join(x.casefold().split())
     there = {i: n for i, n in db.execute("SELECT id, name FROM profiles")}
     if same(name) == same(there.pop(pid, None)):
         return
     taken = {same(n): n for n in there.values()}
     if had := taken.get(same(name)):
-        other = next((x for x in (f"{had} {c}." for c in "BCDEFGHIJKLMNOPQRSTUVWXYZ") if same(x) not in taken), f"{had} 2")
+        ends = (*(f" {c}." for c in "BCDEFGHIJKLMNOPQRSTUVWXYZ"), *(f" {n}" for n in range(2, len(taken) + 3)))
+        other = next(x for x in (line(had)[:80 - len(end)].rstrip() + end for end in ends) if same(x) not in taken)
         raise HTTPException(400 if pid else 409, SAME_NAME_SAID.format("an" if had[:1].upper() in "AEIO" else "a", line(had), line(other)))
 
 

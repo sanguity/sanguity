@@ -151,6 +151,7 @@
   "{} holds more than {} split lines, far more than a QIF file of payments does, so it was not read.",
   "{} is larger than 50 MB, too large for a QIF file of payments, so it was not read.",
   "Left out {} result{} that a later report of the same specimen gives another value: {}{}.",
+  "{} has no text in it: it looks like a scan or a photo of a report, and Sanguity reads results only from a PDF with text.",
   "{} has no text in it: it looks like a scan or a photo of a report. Upload files can't read scanned reports yet: add it as a document and choose “Read lab results from this…” in it, download the report from the lab's patient portal as a PDF, or type the results in.",
   "{} is larger than {} MB, which is too big for a lab report.",
   "{} isn't a lab report layout Sanguity knows. It can read reports from {}. If yours is from one of those labs, its layout may have changed: please open an issue with an anonymised sample.",

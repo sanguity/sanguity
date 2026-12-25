@@ -11,7 +11,7 @@ Fictional data only.
 
   python3 tests/test_phone_keep.py
 """
-import contextlib, datetime, errno, io, logging, os, tempfile, unittest
+import contextlib, datetime, errno, io, logging, os, tempfile, unittest, zipfile
 from unittest import mock
 
 import test_phone_mode as mode   # (first: it points the app at a folder of its own, in phone mode)
@@ -19,15 +19,17 @@ from test_phone_mode import TMP, inside
 
 import pypdf   # noqa: E402
 
-from server import clock, crypto, db as dbm, doc_add, journal_photos, ocr, pdfdoc, phone_add, phone_keep, phone_words, reader, sandbox   # noqa: E402
+from server import clock, crypto, db as dbm, doc_add, export, importers, journal_photos, ocr, pdfdoc, phone_add, phone_keep, phone_words, reader, sandbox   # noqa: E402
 import test_phone_words as words   # noqa: E402
 from test_phone_words import JPEG, NOTHING, PNG, kept, layered, listed, page, reading, text, until   # noqa: E402
 
 PLAIN = os.path.join(TMP, "temporary")
 ADDING = os.path.join(PLAIN, "adding")
+LABS = {n: open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "pdf-labs", n, f"{n}-report.pdf"), "rb").read() for n in ("quest", "labcorp")}
 CSV = b"Date,Test,Result,Unit,Range\n2025-04-01,Ferritin,41,ng/mL,20-200\n"
 LETTER = layered("Dear Rosalind, your appointment went well. zinnwaldite")
 UNKNOWN = layered("Willowbrook Laboratory   Collected 05/01/2025   Glucose   91 mg/dL   70-99")
+MARKED = JPEG[:2] + b"\xff\xe1\x00\x20Exif\x00\x00" + b"somewhere-secret-24chars" + JPEG[2:]
 FULL = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
 WAITS = {"documents": 0, "imports": 0, "events": 0, "edits": 0, "doc_catalog": 0}
 
@@ -70,8 +72,31 @@ def sent(pid, files):
     return jid
 
 
+def zipped(files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for n, raw in files:
+            z.writestr(n, raw)
+    return out.getvalue()
+
+
+def high(w, h):
+    """A JPEG that says it's so wide and high."""
+    raw = page(w)
+    at = raw.index(b"\xff\xc0")
+    return raw[:at + 5] + h.to_bytes(2, "big") + raw[at + 7:]
+
+
 def review(pid, jid):
     return inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
+
+
+def add_all(pid, files):
+    """The files' records added: the review once they're saved."""
+    jid = sent(pid, files)
+    assert inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": review(pid, jid)["mark"]}).status_code == 200
+    until(lambda: review(pid, jid)["state"] == "saved")
+    return review(pid, jid)
 
 
 def keep(pid, jid, title=None, day=None, one=False, once=None):
@@ -96,7 +121,90 @@ class Keeping(unittest.TestCase):
         self.assertIsNotNone(review(pid, jid)["keep"])
 
 
+class Reports(Keeping):
+    """A lab report's PDF beside pictures and other PDFs is read, as it is by itself; the others are said to be left."""
+
+    def test_beside_pictures(self):
+        alone = review(pid := new_profile(), sent(pid, [("quest.pdf", LABS["quest"])]))
+        self.assertEqual(alone["headline"], "28 new records")
+        both = review(pid := new_profile(), sent(pid, [("quest.pdf", LABS["quest"]), ("labcorp.pdf", LABS["labcorp"])]))
+        for files, like, left, title in (
+                ([("letter.jpg", JPEG), ("quest.pdf", LABS["quest"])], alone, ["letter.jpg"], "quest.pdf"),
+                ([("quest.pdf", LABS["quest"]), ("a.jpg", JPEG), ("labcorp.pdf", LABS["labcorp"]), ("b.png", PNG)], both, ["a.jpg", "b.png"], "quest.pdf and 1 more"),
+                ([("labs.zip", zipped([("quest.pdf", LABS["quest"])])), ("letter.jpg", JPEG)], alone, ["letter.jpg"], "labs.zip"),
+                ([("a.pdf", LETTER), ("b.pdf", LETTER + b"\n"), ("c.pdf", UNKNOWN), ("quest.pdf", LABS["quest"]), ("letter.jpg", JPEG)], alone, ["a.pdf", "b.pdf", "c.pdf", "letter.jpg"], "quest.pdf"),
+                ([("quest.pdf", LABS["quest"]), ("letter.pdf", LETTER)], alone, ["letter.pdf"], "quest.pdf")):
+            with self.subTest([n for n, _ in files]):
+                pid = new_profile()
+                jid = sent(pid, files)
+                r = review(pid, jid)
+                self.assertEqual((r["state"], r["keep"], r["headline"], r["groups"]), ("review", None, like["headline"], like["groups"]), r)
+                first = [n for n in r["notes"] if n.get("unread")]
+                self.assertEqual(len(first), 1, first)
+                self.assertIn("as a document", first[0]["said"])
+                for n in left[:3]:
+                    self.assertIn(n, first[0]["said"])
+                self.assertEqual(inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], title)
+                if r["can_add"]:   # (the two labs name a test alike, which is asked first)
+                    self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": r["mark"]}).status_code, 200)
+                    until(lambda: review(pid, jid)["state"] == "saved")
+
+    def test_a_picture_in_its_zip(self):
+        pid = new_profile()
+        r = review(pid, sent(pid, [("visit.zip", zipped([("quest.pdf", LABS["quest"]), ("photo.jpg", JPEG), ("style.css", b"p {}"), (".DS_Store", b"x")]))]))
+        self.assertEqual(r["headline"], "28 new records")
+        said = " ".join(n["said"] for n in r["notes"] if n.get("unread"))
+        self.assertIn("“photo.jpg”", said)
+        self.assertIn("by itself to keep it as a document", said)
+        self.assertNotIn("DS_Store", said)
+
+
 class Offered(Keeping):
+    def test_a_limit_is_said(self):
+        """What can't be kept isn't offered: which limit it's past is said."""
+        with mock.patch.object(ocr, "MAX_BYTES", 1 << 20):   # weakened: so that a small file is past it
+            big = [("big.jpg", JPEG + b"\0" * (1 << 20))]
+            for files, want in (([("wide.jpg", high(12000, 9000))], "“wide.jpg” is too large a picture (more than 60 million pixels)"),
+                                (big, "“big.jpg” is too big"), ([("a.jpg", page(301)), *big], "“big.jpg” is too big"),
+                                ([(f"{n}.jpg", page(300 + n)) for n in range(101)], "At most 100 files")):
+                with self.subTest(want):
+                    pid = new_profile()
+                    r = review(pid, sent(pid, files))
+                    self.assertEqual((r["state"], r["keep"]), ("failed", None), r)
+                    self.assertIn(want, r["said"])
+                    self.assertTrue(r["said"].endswith("Nothing was saved."), r["said"])
+                    self.assertNotIn("couldn't tell", r["said"])
+                    self.assertEqual(kept(pid)["files"], 0)
+            pid = new_profile()
+            r = review(pid, sent(pid, [("labs.csv", CSV), ("wide.jpg", high(12000, 9000)), *big]))
+            said = [n["said"] for n in r["notes"] if n.get("unread")]
+            self.assertEqual((r["state"], len(said)), ("review", 2), r["notes"])
+            for x, name, why in zip(sorted(said), ("“big.jpg”", "“wide.jpg”"), ("too big", "60 million pixels")):
+                self.assertTrue(name in x and why in x and "Add it again" not in x, x)
+
+    def test_a_scanned_pdf_names_no_button_of_the_pages(self):
+        with open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "pdf-labs", "scanned.pdf"), "rb") as f:
+            r = review(pid := new_profile(), sent(pid, [("scan.pdf", f.read())]))
+        self.assertIsNotNone(r["keep"])
+        note, = r["notes"]
+        self.assertIn("no text in it", note["said"])
+        for x in ("Read lab results from this", "Upload files", "yet"):
+            self.assertNotIn(x, note["said"])
+
+    def test_what_waits_isnt_exported(self):
+        """Its file is as it came, with where the photo was taken: only what's kept, without that, goes out."""
+        pid = new_profile()
+        jid = sent(pid, [("letter.jpg", MARKED)])
+
+        def out():
+            with contextlib.closing(dbm.connect()) as db, zipfile.ZipFile(io.BytesIO(b"".join(export.stream(export.plan(db, pid), "phone")))) as z:
+                return {n: z.read(n) for n in z.namelist()}
+        self.assertEqual([n for n in out() if n.startswith(("uploads/", "documents/"))], [])
+        self.assertEqual(keep(pid, jid).status_code, 201)
+        got = out()
+        self.assertEqual(len([n for n in got if n.startswith("documents/")]), 1)
+        self.assertFalse([n for n, raw in got.items() if b"somewhere-secret" in raw])
+
     def test_a_file_that_holds_no_records(self):
         for name, raw, pictures in (("Letter from the clinic.jpg", JPEG, 1), ("letter.png", PNG, 0), ("letter.pdf", LETTER, 0), ("labs.pdf", UNKNOWN, 0), ("locked.pdf", locked(LETTER), 0)):
             with self.subTest(name):
@@ -292,6 +400,43 @@ class Named(Keeping):
 class NotRead(Keeping):
     """That a file wasn't read is said before all else, before it's added and after; what was added isn't called by it."""
 
+    def test_what_no_importer_reads(self):
+        """Each file picked that wasn't read is named, whatever it's called, and the import by none of them."""
+        with open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "ccda", "maple-grove-ccd", "maple-grove-ccd.xml"), "rb") as f:
+            ccd = f.read()
+        for more in ([("letter.docx", b"PK made up")], [("anim.jpg", b"GIF89a made up")], [("a.heic", b"x"), ("b.html", b"<p>x</p>"), ("c.xls", b"x"), ("d.tif", b"x"), ("e.webp", b"x"), ("f.docx", b"x"), ("g.rtf", b"x")],
+                     [("only pictures.zip", zipped([("a.gif", b"x"), ("b.gif", b"y")]))]):
+            for own in (("labs.csv", CSV), ("ccd.xml", ccd)):
+                with self.subTest((own[0], more[0][0])):
+                    pid = new_profile()
+                    jid = sent(pid, [*more, (".DS_Store", b"x"), own])
+                    r = review(pid, jid)
+                    self.assertEqual(r["state"], "review", r)
+                    said, = [n["said"] for n in r["notes"] if n.get("unread")]
+                    for n, _ in more[:5]:
+                        self.assertIn(f"“{n}”", said)
+                    self.assertEqual(" and 2 more" in said, len(more) == 7, said)
+                    self.assertNotIn("DS_Store", said)
+                    self.assertEqual(inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], own[0])
+
+    def test_those_not_looked_into(self):
+        pid = new_profile()
+        jid = sent(pid, [*((f"letter {i}.pdf", LETTER + b"\n" * i) for i in range(1, 9)), ("labs.csv", CSV)])
+        r = review(pid, jid)
+        notes = [n["said"] for n in r["notes"] if n.get("unread")]
+        self.assertEqual(len(notes), 2, notes)
+        for i in (6, 7, 8):
+            self.assertIn(f"“letter {i}.pdf”", notes[1])
+        self.assertNotIn("Some files weren't checked", " ".join(notes))
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], "labs.csv")
+
+    def test_named_where_nothing_is_added(self):
+        """Also where what was read holds nothing."""
+        pid = new_profile()
+        self.assertEqual(add_all(pid, [("labs.csv", CSV)])["state"], "saved")
+        r = review(pid, sent(pid, [("labs.csv", CSV), ("letter.docx", b"PK made up")]))
+        self.assertIn("letter.docx", " ".join([r["said"] or "", *(n["said"] for n in r["notes"])]), r)
+
     def test_in_the_readers_own_words(self):
         """A file of an export that's damaged: "unread" too, and first, before it's added and once it's saved."""
         with open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "fhir", "bundle", "patient-everything.json"), "rb") as f:
@@ -335,8 +480,7 @@ class NotRead(Keeping):
 
 class Refused(Keeping):
     def test_what_cant_be_kept(self):
-        for name, raw, said in (("locked.pdf", locked(LETTER), "password"), ("cut.pdf", b"%PDF-1.4\nnothing", "Nothing was saved"), ("cut.png", PNG[:40], "Nothing was saved"),
-                                ("cut.jpg", b"\xff\xd8\xff\xe0" + b"fictional" * 20, "Nothing was saved")):
+        for name, raw, said in (("locked.pdf", locked(LETTER), "password"), ("cut.pdf", b"%PDF-1.4\nnothing", "Nothing was saved")):
             with self.subTest(name):
                 pid = new_profile()
                 jid = sent(pid, [(name, raw), ("fine.png", PNG)])
@@ -345,6 +489,29 @@ class Refused(Keeping):
                 self.assertIn(said, r.json()["detail"])
                 self.assertTrue(r.json()["detail"].endswith("Nothing was saved."), r.json())
                 self.waits(pid, jid)
+
+    def test_a_damaged_picture_isnt_offered(self):
+        for name, raw in (("cut.png", PNG[:40]), ("cut.jpg", b"\xff\xd8\xff\xe0" + b"fictional" * 20)):
+            with self.subTest(name):
+                pid = new_profile()
+                r = review(pid, sent(pid, [(name, raw), ("fine.png", PNG)]))
+                self.assertEqual((r["state"], r["keep"], r["said"]), ("failed", None,
+                                 f"“{name}” is damaged or isn't a whole picture, so it can't be added. Add the others again without it to keep them as documents. Nothing was saved."))
+                self.assertEqual(kept(pid)["files"], 0)
+
+    def test_the_reader_dies_of_a_picture(self):
+        """Nothing is known of it then: it can be kept, or keeping says why not."""
+        with mock.patch.object(phone_keep, "looking", side_effect=RuntimeError):   # weakened: as a reader that dies of a picture
+            pid = new_profile()
+            self.assertIsNotNone(review(pid, sent(pid, [("letter.jpg", JPEG)]))["keep"])
+
+    def test_the_readers_own_refusal(self):
+        pid = new_profile()
+        jid = sent(pid, [("letter.jpg", JPEG)])
+        with mock.patch.object(doc_add, "_check", lambda *a: importers.run({})):   # weakened: a refusal in the app's words of another kind than doc_add's
+            r = keep(pid, jid)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "There was nothing in these files. Nothing was saved."))
+        self.waits(pid, jid)
 
     def test_what_was_asked(self):
         pid = new_profile()
@@ -458,8 +625,7 @@ class Checked(Keeping):
 
     def test_metadata_goes(self):
         pid = new_profile()
-        marked = JPEG[:2] + b"\xff\xe1\x00\x20Exif\x00\x00" + b"somewhere-secret-24chars"[:24] + JPEG[2:]
-        jid = sent(pid, [("letter.jpg", marked)])
+        jid = sent(pid, [("letter.jpg", MARKED)])
         self.assertEqual(keep(pid, jid).status_code, 201)
         base = os.path.join(TMP, "profiles", str(pid))
         raws = [crypto.read_file(os.path.join(top, n)) for top, _, names in os.walk(base) for n in names]

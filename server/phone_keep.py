@@ -33,16 +33,14 @@ Refused = phone_add.Refused
 
 def _kind(file):
     """"jpg", "png" or "pdf" by the first bytes of a handed.Handed, else None."""
-    if not 0 < file.size <= doc_add.max_bytes():
-        return None
     with file.open() as f:
         return doc_add.kind_of(f.read(1024))
 
 
 def offer(files):
     """What the review of an import of these ({name: handed.Handed}) offers to keep, {"n", "pictures": how many are JPEGs, "title"},
-    or None where one of them is none of the three."""
-    if not 0 < len(files) <= doc_add.MAX_FILES:
+    or None where one of them is none of the three. refused() says what of it can't be kept all the same."""
+    if not files:
         return None
     kinds = []
     for file in files.values():
@@ -57,7 +55,43 @@ def beside(files, picked):
     return [name for name in files if name in picked and "/" not in name and _kind(files[name])]
 
 
+MANY_SAID = f"At most {doc_add.MAX_FILES} files can be kept as documents at a time. Add them again, fewer at once."
+
+
+def refused(files):
+    """{name: why, in words} of those of files ({name: handed.Handed}, of offer's or beside's) that keep() would refuse whatever is
+    asked: one over a document's size, and a picture the phone app's reader finds too large to be shown, or damaged. A PDF is
+    looked at once it's kept, and so are pictures past the first MAX_FILES, more than can be kept at a time."""
+    out = {n: f"{bidi.quoted(n)} is too big: a document can be at most {doc_add.max_bytes() // config.MB} MB." for n, f in files.items() if f.size > doc_add.max_bytes()}
+    pictures = [n for n, f in files.items() if n not in out and _kind(f) != "pdf"][:doc_add.MAX_FILES]
+    if not pictures:
+        return out
+    said = []
+
+    def heard(x):
+        if len(said) >= len(pictures) or not (x is None or isinstance(x, str)):
+            raise sandbox.Refused()
+        said.append(x and sandbox.told(x))
+    try:
+        sandbox.run("server.phone_keep:looking", [files[n] for n in pictures], on_message=heard, most=2048 * (1 + len(pictures)))
+    except (sandbox.Refused, sandbox.Crashed):   # (nothing is known of the rest: keep() says why, if it can't be)
+        log.error("pictures to be kept as documents couldn't be looked at")
+    return {**out, **{n: why for n, why in zip(pictures, said) if why}}
+
+
 # ---------------------------------------------------------------- in the phone app's reader
+
+def looking(send, files):
+    """In the phone app's reader, of each picture in turn: why it can't be a document, in words, or None."""
+    for file in files:
+        try:
+            with file.open() as f:
+                data = f.read()
+            doc_add._check(bidi.quoted(file.name), len(data), lambda d=data: d, False, None, True, doc_add.HEIC_ATTACHED)
+            send(None)
+        except doc_add.Refused as e:
+            send(str(e))
+
 
 def checking(send, files, one):
     """In the phone app's reader, of each file in turn: ["jpg" or "png"] and then its bytes without the metadata, or ["pdf"] for one
@@ -233,6 +267,8 @@ def keep(db, pid, jid, who, title=None, day=None, one=False):
             raise Refused(UNREAD_SAID) from None
         if isinstance(e, (sandbox.Refused, sandbox.NoReader, sandbox.Stopped)):
             raise Refused(str(e) + NOTHING_SAID, 409 if isinstance(e, sandbox.Stopped) else 503 if isinstance(e, sandbox.NoReader) else 400) from None
+        if isinstance(e, ValueError) and jobs.said_by_the_app(e):   # the reader's own words
+            raise Refused(str(e).removesuffix(NOTHING_SAID) + NOTHING_SAID) from None
         if isinstance(e, OSError):
             log.error("import job %s: its files couldn't be kept: %s", jid, type(e).__name__)   # never its words: they hold a path
             raise Refused(UNREAD_SAID) from None
