@@ -795,6 +795,21 @@ class TwoOfOneName(Case):
         self.ok("POST", "/api/profiles", {"name": "Anna Zz"})
         self.no(409, "There's already an Anna Zz on this phone. Give this one another name, like “Anna Zz B.”.", "POST", "/api/profiles", {"name": "anna zz"})
 
+    def test_that_looks_the_same(self):
+        self.ok("POST", "/api/profiles", {"name": "José Zz"})
+        for name in ("José\u200b Zz", "Jo\u2060sé Zz", "Jo\u00adsé Zz", "José Zz\u3164", "Ｊｏｓé Ｚｚ", "Jose\u0301 Zz", "\ufeffJosé\u2800 Zz"):
+            with self.subTest(ascii(name)):
+                self.no(409, "There's already a José Zz on this phone. Give this one another name, like “José Zz B.”.", "POST", "/api/profiles", {"name": name})
+        self.ok("POST", "/api/profiles", {"name": "Jose Zz"})
+
+    def test_a_suggestion_can_be_used(self):
+        long_ = "Zz" * 40
+        self.ok("POST", "/api/profiles", {"name": long_})
+        said = inside("POST", "/api/profiles", {"name": long_}).json()["detail"]
+        other = re.search("like “(.*)”", said)[1]
+        self.assertLessEqual(len(other), 80)
+        self.ok("POST", "/api/profiles", {"name": other})
+
     def test_a_new_name(self):
         a, b = (self.ok("POST", "/api/profiles", {"name": n})["id"] for n in ("Mia Zz", "Leo Zz"))
         at = f"/api/profiles/{b}/phone/profile"
