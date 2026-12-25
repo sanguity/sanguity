@@ -211,9 +211,9 @@ def alone(files):
     return files if _pdfs(files) is not None else out
 
 
-def any_known(files):
-    """(phone mode) Whether a layout recognises the first page of any of the PDFs, whatever else is among the files."""
-    for rel, path in _pdfs(alone(files)) or []:
+def any_known(files, most=None):
+    """(phone mode) Whether a layout recognises the first page of any of the PDFs (of the first `most`), whatever else is among the files."""
+    for rel, path in (_pdfs(alone(files)) or [])[:most]:
         try:
             if _is_pdf(path) and len(_layout_for(_lines((_pages(rel, path, read=1, timeout=DETECT_TIMEOUT) or [""])[0] or ""))) == 1:
                 return True
@@ -481,6 +481,10 @@ def _phone():
     return bool(config and config.PHONE)
 
 
+class _NoReport(str):
+    """_refusal's words: the PDF opens and has text or pages, and just isn't a report that's known."""
+
+
 def _refusal(rel, pages):
     """Why a PDF was refused: no text at all (a scan), or a layout no template knows."""
     if not any((t or "").strip() for t in pages):
@@ -532,7 +536,7 @@ def parse(files):
             continue
         hits = _layout_for(_lines(pages[0] if pages else ""))
         if len(hits) != 1:
-            refused.append((rel, _refusal(rel, pages) if not hits else
+            refused.append((rel, _NoReport(_refusal(rel, pages)) if not hits else
                             f"{rel} looks like more than one lab's layout ({', '.join(h.LABEL for h in hits)}), so it wasn't read."))
             continue
         lay = hits[0]
@@ -560,7 +564,8 @@ def parse(files):
         reports.append({"rel": rel, "layout": lay, "results": results, "meta": meta, "digest": digest})
     if not reports:
         raise ValueError(" ".join(r for _, r in refused))
-    warnings = [NotRead(f"Not read: {r}", rel, why=True) if _phone() else f"Not read: {r}" for rel, r in refused] + warnings
+    # (on a phone one that just holds no results is told what can be done with it instead: importers.left_over)
+    warnings = [NotRead(f"Not read: {r}", rel, why=not isinstance(r, _NoReport)) if _phone() else f"Not read: {r}" for rel, r in refused] + warnings
     return {"data": _build(reports, warnings), "warnings": warnings}
 
 

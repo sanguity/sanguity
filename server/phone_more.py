@@ -725,13 +725,15 @@ SAME_NAME_SAID = "There's already {} {} on this phone. Give this one another nam
 
 
 def own_name(db, name, pid=None):
-    """Refused where another person on the phone has name, whatever its spaces and capital letters, its characters that don't show and
+    """Refused where nothing of name shows, or another person on the phone has name, whatever its spaces and capital letters, its characters that don't show and
     letters of another width: 409 for a new one, 400 for profile pid.
     One that shares its name already may keep it, written another way too."""
     def same(x):
         x = " ".join(unicodedata.normalize("NFKC", bidi.strip(x or "")).split())
         x = "".join(c for c in plainwords._UNSEEN.sub("", x) if c not in doc_add._BLANK and unicodedata.category(c) != "Cf")
         return " ".join(x.casefold().split())
+    if not same(name):
+        raise HTTPException(400, "Type a name.")
     there = {i: n for i, n in db.execute("SELECT id, name FROM profiles")}
     if same(name) == same(there.pop(pid, None)):
         return

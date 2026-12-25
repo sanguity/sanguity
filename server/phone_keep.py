@@ -58,12 +58,12 @@ def beside(files, picked):
 MANY_SAID = f"At most {doc_add.MAX_FILES} files can be kept as documents at a time. Add them again, fewer at once."
 
 
-def refused(files):
+def refused(files, pdfs=False):
     """{name: why, in words} of those of files ({name: handed.Handed}, of offer's or beside's) that keep() would refuse whatever is
     asked: one over a document's size, and a picture the phone app's reader finds too large to be shown, or damaged. A PDF is
-    looked at once it's kept, and so are pictures past the first MAX_FILES, more than can be kept at a time."""
-    out = {n: f"{bidi.quoted(n)} is too big: a document can be at most {doc_add.max_bytes() // config.MB} MB." for n, f in files.items() if f.size > doc_add.max_bytes()}
-    pictures = [n for n, f in files.items() if n not in out and _kind(f) != "pdf"][:doc_add.MAX_FILES]
+    looked at once it's kept, but with pdfs as well, and so are those past the first MAX_FILES, more than can be kept at a time."""
+    out = {n: f"{bidi.quoted(n.rsplit('/', 1)[-1])} is too big: a document can be at most {doc_add.max_bytes() // config.MB} MB." for n, f in files.items() if f.size > doc_add.max_bytes()}
+    pictures = [n for n, f in files.items() if n not in out and (pdfs or _kind(f) != "pdf")][:doc_add.MAX_FILES]
     if not pictures:
         return out
     said = []
@@ -82,12 +82,16 @@ def refused(files):
 # ---------------------------------------------------------------- in the phone app's reader
 
 def looking(send, files):
-    """In the phone app's reader, of each picture in turn: why it can't be a document, in words, or None."""
+    """In the phone app's reader, of each picture or PDF in turn: why it can't be a document, in words, or None."""
     for file in files:
         try:
             with file.open() as f:
                 data = f.read()
-            doc_add._check(bidi.quoted(file.name), len(data), lambda d=data: d, False, None, True, doc_add.HEIC_ATTACHED)
+            name = bidi.quoted(file.name.rsplit("/", 1)[-1])
+            if doc_add.kind_of(data) == "pdf":
+                doc_add.of_count(name, ocr.counting(send, file))
+            else:
+                doc_add._check(name, len(data), lambda d=data: d, False, None, True, doc_add.HEIC_ATTACHED)
             send(None)
         except doc_add.Refused as e:
             send(str(e))

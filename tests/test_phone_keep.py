@@ -27,6 +27,7 @@ PLAIN = os.path.join(TMP, "temporary")
 ADDING = os.path.join(PLAIN, "adding")
 LABS = {n: open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "pdf-labs", n, f"{n}-report.pdf"), "rb").read() for n in ("quest", "labcorp")}
 CSV = b"Date,Test,Result,Unit,Range\n2025-04-01,Ferritin,41,ng/mL,20-200\n"
+CCD = open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "ccda", "maple-grove-ccd", "maple-grove-ccd.xml"), "rb").read()
 LETTER = layered("Dear Rosalind, your appointment went well. zinnwaldite")
 UNKNOWN = layered("Willowbrook Laboratory   Collected 05/01/2025   Glucose   91 mg/dL   70-99")
 MARKED = JPEG[:2] + b"\xff\xe1\x00\x20Exif\x00\x00" + b"somewhere-secret-24chars" + JPEG[2:]
@@ -87,6 +88,13 @@ def high(w, h):
     return raw[:at + 5] + h.to_bytes(2, "big") + raw[at + 7:]
 
 
+def exported(pid):
+    """The names of the added files in its export, as they were picked."""
+    with contextlib.closing(dbm.connect()) as db, zipfile.ZipFile(io.BytesIO(b"".join(export.stream(export.plan(db, pid), "phone")))) as z:
+        assert not any(b"somewhere-secret" in z.read(n) for n in z.namelist())
+        return sorted(n.split("/", 2)[2] for n in z.namelist() if n.startswith("uploads/"))
+
+
 def review(pid, jid):
     return inside("GET", f"/api/profiles/{pid}/jobs/{jid}/review").json()
 
@@ -142,7 +150,7 @@ class Reports(Keeping):
                 first = [n for n in r["notes"] if n.get("unread")]
                 self.assertEqual(len(first), 1, first)
                 self.assertIn("as a document", first[0]["said"])
-                for n in left[:3]:
+                for n in left:
                     self.assertIn(n, first[0]["said"])
                 self.assertEqual(inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], title)
                 if r["can_add"]:   # (the two labs name a test alike, which is asked first)
@@ -157,6 +165,92 @@ class Reports(Keeping):
         self.assertIn("“photo.jpg”", said)
         self.assertIn("by itself to keep it as a document", said)
         self.assertNotIn("DS_Store", said)
+
+
+    def unread(self, files):
+        """The notes of what wasn't read in files, their count of new records, the import's title and the files its profile's export holds of them, while it waits."""
+        pid = new_profile()
+        jid = sent(pid, files)
+        r = review(pid, jid)
+        self.assertEqual(r["state"], "review", r)
+        notes = [n for n in r["notes"] if n.get("unread")]
+        self.assertTrue(all(n["open"] for n in notes), notes)
+        waiting = exported(pid)
+        if r["can_add"]:
+            self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": r["mark"]}).status_code, 200)
+            until(lambda: review(pid, jid)["state"] == "saved")
+            self.assertEqual([n["said"] for n in review(pid, jid)["notes"] if n.get("unread")], [n["said"] for n in notes])
+            self.assertEqual(exported(pid), waiting)
+        return [n["said"] for n in notes], r["headline"], inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], waiting
+
+    def test_whoever_read_the_zip(self):
+        """What's in a zip and wasn't read is named, once each, with what can be done with it; what wasn't read isn't exported."""
+        by_itself = "Not read in this import: {}, from a zip. Add it by itself to {}."
+        read, keep_ = "have it read", "keep it as a document"
+        strange = "Not read in this import: {}. Sanguity couldn't tell what it is."
+        for files, own, want in (
+                ([("labs.csv", CSV), ("quest.pdf", LABS["quest"])], "labs.csv", [by_itself.format("“quest.pdf”", read)]),
+                ([("ccd.xml", CCD), ("quest.pdf", LABS["quest"]), ("photo.jpg", MARKED)], "ccd.xml", [by_itself.format("“quest.pdf”", read), by_itself.format("“photo.jpg”", keep_)]),
+                ([("labs.csv", CSV), ("photo.jpg", MARKED), ("a.docx", b"PK made up"), (".DS_Store", b"x"), ("__MACOSX/._a.docx", b"x")], "labs.csv", [by_itself.format("“photo.jpg”", keep_), strange.format("“a.docx”")]),
+                ([("labs.csv", CSV), ("ccd.xml", CCD)], "ccd.xml", [by_itself.format("“labs.csv”", read)]),
+                ([("labs.csv", CSV), ("letter.pdf", LETTER), ("anim.gif", b"GIF89a"), ("locked.pdf", locked(LETTER)), ("cut.png", PNG[:40])], "labs.csv",
+                 [by_itself.format("“letter.pdf”", keep_), strange.format("“anim.gif”"), "Not read in this import: “locked.pdf” is protected by a password, so it can't be added: save a copy without the password and add that.",
+                  "Not read in this import: “cut.png” is damaged or isn't a whole picture, so it can't be added."]),
+                ([("quest.pdf", LABS["quest"]), ("labs.csv", CSV), ("in.zip", zipped([("a.csv", CSV)]))], "labs.csv", [by_itself.format("“quest.pdf”", read), "in.zip is a zip inside a zip, so it wasn't opened: add it by itself if it holds records."])):
+            with self.subTest([n for n, _ in files]):
+                got, _, title, out = self.unread([("v.zip", zipped(files))])
+                self.assertEqual((sorted(got), title, out), (sorted(want), "v.zip", [own]))
+        many = [("labs.csv", CSV), *((f"photo {i}.jpg", page(300 + i)) for i in range(8)), *((f"letter {i}.docx", b"PK") for i in range(7))]
+        got = self.unread([("v.zip", zipped(many))])[0]
+        self.assertEqual([(len([n for n, _ in many if f"“{n}”" in x]), " and 3 more" in x, " and 2 more" in x) for x in got], [(5, True, False), (5, False, True)], got)
+
+    def test_a_portals_export(self):
+        """Its papers that weren't added are named; its own data files aren't."""
+        at = os.path.join(mode.ROOT, "tests", "fixtures", "importers", "carespace", "full")
+        its = [(os.path.relpath(os.path.join(d, n), at), open(os.path.join(d, n), "rb").read()) for d, _, names in os.walk(at) for n in names]
+        got = self.unread([("export.zip", zipped([*its, ("documents/photo.jpg", JPEG)]))])
+        self.assertEqual(sorted(got[0]), ["Not read in this import: “notes.txt”. Sanguity couldn't tell what it is.", "Not read in this import: “photo.jpg”, from a zip. Add it by itself to keep it as a document."])
+        self.assertEqual(len(got[3]), len(its) - 1)
+
+    def test_a_portals_zip_around_a_summary(self):
+        """What the standard puts around a health summary isn't something left unread; a picture there is."""
+        its = [("README.TXT", b"Open INDEX.HTM"), ("INDEX.HTM", b"<p>x</p>"), ("IHE_XDM/SUBSET01/DOC0001.XML", CCD), ("IHE_XDM/SUBSET01/METADATA.XML", b"<x/>"), ("IHE_XDM/SUBSET01/STYLE.XSL", b"<x/>")]
+        self.assertEqual(self.unread([("summary.zip", zipped(its))])[0], [])
+        self.assertEqual(self.unread([("summary.zip", zipped([*its, ("IHE_XDM/SUBSET01/scan.jpg", JPEG)]))])[0], ["Not read in this import: “scan.jpg”, from a zip. Add it by itself to keep it as a document."])
+
+    def test_a_zip_beside_a_file(self):
+        """A zip that would be read by itself, or kept, is told to be added so."""
+        again = "Not read in this import: v.zip. Sanguity reads one kind of file at a time: add it again by itself."
+        for its, want in (([("quest.pdf", LABS["quest"]), ("photo.jpg", MARKED)], again),
+                          ([("photo.jpg", JPEG), ("letter.pdf", LETTER)], "Not read in this import: “v.zip”. Add it again by itself to keep what's in it as documents."),
+                          ([("a.docx", b"PK"), ("b.gif", b"GIF89a")], "Not read in this import: “v.zip”. Sanguity couldn't tell what it is.")):
+            with self.subTest(want):
+                got, new, title, out = self.unread([("v.zip", zipped(its)), ("labs.csv", CSV)])
+                self.assertEqual((got, new, title, out), ([want], "1 new record", "labs.csv", ["labs.csv"]))
+        got = self.unread([("v.zip", zipped([("photo.jpg", JPEG), ("a.docx", b"PK")])), ("labs.csv", CSV)])[0]
+        self.assertEqual(sorted(got), ["Not read in this import: “a.docx”. Sanguity couldn't tell what it is.", "Not read in this import: “photo.jpg”, from a zip. Add it by itself to keep it as a document."])
+
+    def test_its_own_reason_alone(self):
+        """A report that can't be read, or is there twice, and a damaged picture, aren't also said to be something to keep."""
+        rest = [("locked.pdf", locked(LETTER)), ("bad.pdf", b"%PDF-1.4 made up"), ("again.pdf", LABS["quest"]), ("cut.png", PNG[:40]), ("in.zip", zipped([("a.csv", CSV)]))]
+        for files in ([("quest.pdf", LABS["quest"]), *rest[:-1]], [("v.zip", zipped([("quest.pdf", LABS["quest"]), *rest]))]):
+            with self.subTest(files[0][0]):
+                pid = new_profile()
+                notes = [n["said"] for n in review(pid, sent(pid, files))["notes"]]
+                for n, why in (("locked.pdf", "password"), ("bad.pdf", "damaged"), ("again.pdf", "was read once"), ("cut.png", "damaged"), *([("in.zip", "inside a zip")] if len(files) == 1 else [])):
+                    said = [x for x in notes if n in x]
+                    self.assertEqual((len(said), why in said[0], "as a document" in said[0]), (1, True, False), notes)
+
+    def test_up_to_five_by_name(self):
+        got = self.unread([("quest.pdf", LABS["quest"]), *((f"photo {i}.jpg", page(300 + i)) for i in range(7))])[0]
+        self.assertEqual(got, ["Not read in this import: “photo 0.jpg”, “photo 1.jpg”, “photo 2.jpg”, “photo 3.jpg”, “photo 4.jpg” and 2 more. Add each again by itself to keep it as a document."])
+        got = self.unread([("quest.pdf", LABS["quest"]), *((f"locked {i}.pdf", locked(LETTER + b"\n" * i)) for i in range(7))])[0]
+        self.assertEqual(([sum(f"locked {i}.pdf" in x for x in got) for i in range(7)], got[-1]), ([1] * 5 + [0] * 2, "Not read in this import: 2 more files."))
+
+    def test_what_isnt_read_isnt_exported(self):
+        """Neither while its import waits nor after."""
+        _, _, _, out = self.unread([("labs.csv", CSV), ("photo.jpg", MARKED), ("letter.docx", b"PK")])
+        self.assertEqual(out, ["labs.csv"])
 
 
 class Offered(Keeping):

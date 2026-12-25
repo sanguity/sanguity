@@ -863,6 +863,13 @@ class TwoOfOneName(Case):
                 self.no(409, "There's already a José Zz on this phone. Give this one another name, like “José Zz B.”.", "POST", "/api/profiles", {"name": name})
         self.ok("POST", "/api/profiles", {"name": "Jose Zz"})
 
+    def test_a_name_that_doesnt_show(self):
+        pid = self.ok("POST", "/api/profiles", {"name": "Ida Zz"})["id"]
+        for name in ("\u200b", "\u3164\u2800", "\u2060 \u00ad", "\ufeff\uffa0", "\u200e\u200d"):
+            with self.subTest(ascii(name)):
+                self.no(400, "Type a name.", "POST", "/api/profiles", {"name": name})
+                self.no(400, "Type a name.", "PUT", f"/api/profiles/{pid}/phone/profile", {"key": "name", "value": name})
+
     def test_a_suggestion_can_be_used(self):
         long_ = "Zz" * 40
         self.ok("POST", "/api/profiles", {"name": long_})
