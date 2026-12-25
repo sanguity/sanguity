@@ -620,7 +620,7 @@ def _dose(d):
     if slot is not None and not (isinstance(slot, str) and med_log._SLOT.match(slot)):
         raise ValueError("its scheduled time isn't HH:MM")
     try:
-        amount = med_reminders.amount(d)   # (#1095)
+        amount = med_reminders.amount(d, kept=True)   # (#1095)
     except med_reminders.ReminderError as x:
         raise ValueError(f"its amount can't be kept: {x}") from None
     try:
@@ -639,7 +639,7 @@ def _reminder(r):
         raise ValueError("it isn't an object")
     try:
         ln = med_reminders.line(r.get("times"), r.get("amounts"), r.get("days"), r.get("from"), r.get("until"),
-                                bool(r.get("asneeded")), r.get("dose"))
+                                bool(r.get("asneeded")), r.get("dose"), kept=True)
     except med_reminders.ReminderError as x:
         raise ValueError(f"its schedule can't be kept: {x}") from None
     tz = r.get("tz") or ""

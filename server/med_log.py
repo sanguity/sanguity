@@ -241,6 +241,7 @@ def phone_doses(watch, tz=None):
     """The watch summary's dose events (receiver.py: "med_doses" = [[time with its offset, name, status, dosage, units,
     app]]), as {t: local wall time YYYY-MM-DDTHH:MM, name, status, dose, app, amount: its dosage when a number (else None),
     unit: its units as text ("" for none)}; tz: the summary's zone, for a time with no offset."""
+    from . import med_reminders
     out = []
     for r in (watch or {}).get("med_doses") or []:
         if not isinstance(r, list) or len(r) < 3 or PHONE.get(r[2]) is None:
@@ -257,7 +258,7 @@ def phone_doses(watch, tz=None):
         dose = r[3] if len(r) > 3 and isinstance(r[3], (int, float)) and not isinstance(r[3], bool) else None
         unit = str(r[4]) if len(r) > 4 and r[4] else ""
         out.append({"t": x.strftime("%Y-%m-%dT%H:%M"), "name": str(r[1] or "")[:300], "status": PHONE[r[2]],
-                    "dose": f"{dose:g} {unit}".strip() if dose is not None else "", "app": str(r[5]) if len(r) > 5 and r[5] else "phone",
+                    "dose": med_reminders.said({"amount": float(f"{dose:.12g}"), "unit": unit}) if dose is not None else "", "app": str(r[5]) if len(r) > 5 and r[5] else "phone",
                     "amount": dose, "unit": unit})
     return out
 

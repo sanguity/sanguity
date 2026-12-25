@@ -477,6 +477,9 @@ The period bar's buttons say "5 years", "2 years" … "30 days" in whole words, 
 - PDF of this day's results lists its spans in the order of the other pages' periods: Everything, 5 years, 2 years, 1 year, 6 months.
 
 ### Fixed
+- Medications: a dose's amount is kept and shown as you typed it. An amount with more than four decimals was rounded
+  (0.00025 mg became 0.0003), so check the schedules and logged doses that have one. A schedule where one time has an
+  amount and another has none now says so. An export with an amount that had been rounded to 0 loads again (#2115).
 - Loading an export with many logged doses is faster.
 - Many copies of one result no longer slow an import's review and the page (#96).
 - Off-site copies: **Bring back** and `recover-offsite` now work where the backups or key folder can't hold hard links

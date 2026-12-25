@@ -382,12 +382,23 @@ function mrEnds(r, m) {
   if (stop && (!r.until || stop < r.until)) return {day: stop, why: "stopped"};
   return r.until ? {day: r.until, why: "until"} : null;
 }
-/* "2 tablets at 8:00 AM and 1 tablet at 8:00 PM every day"; "8:00 AM on Mon and Fri" with no amounts; "As needed,
-   usually 2 puffs" */
-const mrWhat = r => r.asneeded ? "As needed" + (mrAmt(r.dose) ? `, usually ${mrAmt(r.dose)}` : "") + (r.days.length < 7 ? " " + mrDays(r.days) : "")
-  : `${mrAnd([...new Set(r.times)].map(t => (a => a ? `${a} at ${mrTime(t)}` : mrTime(t))(mrTogether(r.times.flatMap((x, i) => x === t ? [mrAmt((r.amounts || [])[i])] : [])))))} ${mrDays(r.days)}`;
-/* the doses at one time (server/med_reminders.together): "1 tablet and 5 ml"; two alike "2 doses of 1 tablet" */
-const mrTogether = as => as.length > 1 && as.every(a => a === as[0]) ? `${as.length} doses` + (as[0] ? ` of ${as[0]}` : "") : as.filter(Boolean).join(" and ");
+/* "2 tablets at 8:00 AM and 1 tablet at 8:00 PM every day"; "8:00 AM on Mon and Fri" with no amounts; "1 tablet
+   at 8:00 AM, and 8:00 PM without an amount, every day" where some have one (#2115); "As needed, usually 2 puffs" */
+const mrWhat = r => {
+  if (r.asneeded) return "As needed" + (mrAmt(r.dose) ? `, usually ${mrAmt(r.dose)}` : "") + (r.days.length < 7 ? " " + mrDays(r.days) : "");
+  const at = [...new Set(r.times)].map(t => [t, r.times.flatMap((x, i) => x === t ? [mrAmt((r.amounts || [])[i])] : [])]);
+  const none = ([, as]) => !as.some(Boolean), some = at.some(none) && !at.every(none);   // some times have an amount, others none
+  const one = at.every(none) && at.some(([, as]) => as.length > 1) ? "1 dose" : "";   // "2 doses at 8:00 AM and 1 dose at 8:00 PM"
+  const parts = at.map(x => (a => a ? `${a} at ${mrTime(x[0])}` : mrTime(x[0]))(mrTogether(x[1]) || one) + (some && none(x) ? " without an amount" : ""));
+  return some ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}, ${mrDays(r.days)}` : `${mrAnd(parts)} ${mrDays(r.days)}`;
+};
+/* the doses at one time (server/med_reminders.together): "1 tablet and 5 ml"; two alike "2 doses of 1 tablet";
+   "1 tablet and a dose without an amount" */
+const mrTogether = as => {
+  if (as.length > 1 && as.every(a => a === as[0])) return `${as.length} doses` + (as[0] ? ` of ${as[0]}` : "");
+  const said = as.filter(Boolean), none = as.length - said.length;
+  return [...said, ...(none && said.length ? [none > 1 ? `${none} doses without an amount` : "a dose without an amount"] : [])].join(" and ");
+};
 /* "… every day, from 18 Nov 2026, no end date" */
 const mrSays = r => `${mrWhat(r)}, from ${fmtD(dayTs(r.from))}` + (r.until ? ` until ${fmtD(dayTs(r.until))}` : ", no end date");
 /* a line that ended with one listing of its medication, another current still: it can be turned on again, unless its own until has come */
