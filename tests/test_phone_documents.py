@@ -406,7 +406,7 @@ class One(unittest.TestCase):
         read_as(pid, id_of(pid, "A photo"), state="none")
         self.assertEqual(opened(pid, "A photo")["words_said"], "No words could be read in this scan, so search finds it by its title and details only.")
         read_as(pid, id_of(pid, "A photo"), state="failed")
-        self.assertEqual(opened(pid, "A photo")["words_said"], pd.NO_WORDS_SAID)
+        self.assertEqual(opened(pid, "A photo")["words_said"], pd.FAILED_SAID)
         self.assertEqual(opened(pid, "Another")["words_said"], pd.UNREAD_SAID)
 
     def test_words_that_cant_be_opened(self):

@@ -1835,7 +1835,7 @@ def copied(db):
     return copy
 
 
-COPY_KEPT = 64 << 20
+COPY_KEPT = 16 << 20
 
 
 def init():

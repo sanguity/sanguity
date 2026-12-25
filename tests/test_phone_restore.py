@@ -705,6 +705,28 @@ with engine() as db:
         self.assertIsNone(said["stopped"], said)
         self.assertEqual((said["before"], said["after"], said["name"]), ([1, True], [0, 0, 0, 0, None], "Robin Fairweather"))
 
+    def test_a_dose_before_a_restore_says_nothing_of_a_change_after_it(self):   # though both moved the records on to the same revision
+        home = phone_like("dosed-before", THEIRS)
+        said = run(home, f"""
+from server import db as dbm, records
+with engine([{B!r}]) as db:
+    was = records.rev(db, 1)
+    for _ in range(5):
+        with dbm.transaction(db):
+            records.keep_doses(db, 1)
+    out["dosed"] = [records.only_dosed(db, 1, was), was, records.rev(db, 1)]
+""" + restoring(home, THEIR_FILE, THEIR_PASSWORD, """
+phone_backup.before_start(keys)
+with engine() as db:
+    out["restored"] = records.rev(db, 1)
+    with dbm.transaction(db):
+        records._bump(db, 1)
+    out["changed"] = records.only_dosed(db, 1, out["restored"])""", replace=True))
+        self.assertIsNone(said["stopped"], said)
+        dosed, was, last = said["dosed"]
+        self.assertTrue(dosed and was <= said["restored"] < last, said)   # (so the change after it is one of the revisions a dose led to before)
+        self.assertFalse(said["changed"])
+
 
 class Refused(Case):
     def tried(self, home, cases, first=""):

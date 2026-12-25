@@ -21,7 +21,7 @@ It says what a schedule gives and what was logged; never that a dose should be t
 import decimal, hashlib, json, os, re
 from datetime import date, datetime, timedelta, timezone
 
-from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, plainwords, records, settings, summary, supply, watch_store
+from . import activity, bidi, clock, db as dbm, household, med_log, med_reminders, medications, phone, plainwords, records, settings, steady, summary, supply, watch_store
 
 PAGE = 50   # logged doses, fills, listings or dose changes in one answer of a medication's page
 MEDS = 100  # medications taken now, or ended, in one answer
@@ -155,7 +155,7 @@ class _Book:
     records, when they aren't the ones served. The phone's reminders are made of it too (phone_reminders.py)."""
     def __init__(self, db, pid, uid, body=None):
         body = body or records.served(db, pid)
-        self.data = json.loads(body) if body else {}
+        self.data = steady.loads(body) if body else {}
         self.instant = clock.time()
         self.now = settings.local_now(db, uid)   # one moment: the day and the time a dose is logged at
         self.today = self.now.date()

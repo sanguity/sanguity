@@ -1714,6 +1714,58 @@ class Rings(Undo):
                 self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0), r.body)
                 self.assertIn(self.ONCE, self.noted(r) or "")
 
+    def test_the_same_tried_first_or_not(self):
+        """What's said of the lines, and what's done with them, as a save is tried in a copy and an undo's records are put together before its write
+        lock, is what it is with neither: a line that stops and runs again, and one that's paused."""
+        def all_of(files, first):
+            pid = new_profile()
+            iid = self.added(pid, an_export([self.F, self.O], {"1": {"type": "med", "status": "Active"}}))
+            ids = [self.line(pid, "Fictionamide 5 mg"), self.line(pid, "Otheramide 5 mg")]
+            if first:
+                self.undo(pid, iid)
+            lines = lambda: [self.lines(pid).get(i) for i in ids]   # noqa: E731
+            notes, iid = self.reviewed_notes(pid, files)
+            after = lines()
+            stays = next(x for x in inside("GET", f"/api/profiles/{pid}/imports").json()["imports"] if x["id"] == iid).get("notes")
+            return notes, after, stays, self.undo(pid, iid), lines(), self.reminders(pid)
+        stopped = an_export([record(2, "Fictionamide 10 mg", NEW, "med")], {"2": {"type": "med", "status": "Stopped", "end": NEW}})
+        real = medications._asked
+        for what, files, first in (("a strength that stopped", stopped, False), ("one of that name again", an_export([self.NEWER]), True), ("a rename", self.named((self.F, "Fictinol 5 mg")), False)):
+            with self.subTest(what):
+                kept = []
+                with mock.patch.object(medications, "_asked", lambda *a: kept.append(real(*a) is not None) or real(*a)):   # weakened: the real one, only heard
+                    got = all_of(files, first)
+                self.assertIn(True, kept)
+                with (mock.patch.object(medications, "_asked", return_value=None),   # weakened: nothing kept, as before
+                      mock.patch.object(dbm, "copied", side_effect=sqlite3.OperationalError("unable to open database file"))):   # weakened: no room for the copy
+                    self.assertEqual(all_of(files, first), got)
+                self.assertTrue(any("Fictionamide" in x for x in got[0]), got[0])
+
+    def test_what_is_kept_answers_only_the_same_question(self):
+        """Not one without a correction, of what was read before, or beside what can't be read, whose doubt is told each time."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.O]))
+        eid = inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": self.event(pid, self.F)[0], "title": "Fictinol 5 mg"}).json()["id"]
+        names = lambda got: {m["name"] for m in got[0]}   # noqa: E731
+        with mode.database() as db, medications.ahead(db, pid):
+            given = medications.kept(db, pid)
+            with mock.patch.object(medications, "_whole", side_effect=AssertionError("asked again")):   # weakened: so that only what's kept can answer
+                self.assertEqual(names(medications.whole(db, pid, lost=set())), {"Fictinol 5 mg", "Otheramide 5 mg"})
+                for more in ({"but": {eid}}, {"given": given}, {"lost": {0}}):
+                    with self.assertRaises(AssertionError):
+                        medications.whole(db, pid, **more)
+            self.assertEqual(names(medications.whole(db, pid, but={eid})), {"Fictionamide 5 mg", "Otheramide 5 mg"})
+            self.assertEqual(names(medications.whole(db, pid)), {"Fictinol 5 mg", "Otheramide 5 mg"})
+        with mode.database() as db:
+            db.execute("UPDATE edits SET value='no field' WHERE id=?", (eid,))
+            alone, inside_ = set(), (set(), set())
+            medications.whole(db, pid, lost=alone)
+            with medications.ahead(db, pid):
+                for lost in inside_:
+                    medications.whole(db, pid, lost=lost)
+        self.assertGreater(len(alone), 1)
+        self.assertEqual(inside_, (alone, alone))
+
     def event(self, pid, x):
         with mode.database() as db:
             return [e["id"] for e in medications.raw(db, pid)["events"] if e["key"] == x["key"]]

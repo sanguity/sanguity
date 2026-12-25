@@ -393,6 +393,83 @@ class Agrees(unittest.TestCase):
         self.assertNotIn("2026-05", [r["day"][:7] for r in every(pid)], "a draw with nothing left in it")
 
 
+class LookedUp(unittest.TestCase):
+    """What stands beside a record is looked up, not gone through for each: the same as going through it all finds."""
+    @staticmethod
+    def gone_through(got, d, i, came):
+        """The result a report's row shows, found among all of the test's."""
+        of = pt._list(d.get("series"))
+        name = of[i] if i < len(of) and isinstance(of[i], str) else d["rows"][i][0]
+        (imp, t), value = came, pt._value_key(d["rows"][i][1])
+        at = got.times.instant(t)
+        if at is None:
+            return None
+        for test, its, results, _ in got.labs:
+            if test == name and (imp is None or its is None or its == imp):
+                on = [p for p in results if p.day == got.times.day(at)]
+                if p := next((p for p in on if p.raw == value), on[0] if len(on) == 1 else None):
+                    return (test, p) if p.shown else None
+        return None
+
+    def holds(self, pid):
+        """Every row of the profile's reports, and what stands beside every record: -> how many rows have a result."""
+        got, listed, n = pt._ready(DB, pid, UID), pt._doc_list(DB, pid), 0
+        details = json.loads(records.served(DB, pid))["details"]
+        for i, e in got.events.items():
+            d = pt._dict(details.get(str(i)))
+            came = edits.rows_from(e, d)
+            for k, row in enumerate(pt._list(d.get("rows"))):
+                if isinstance(row, list) and len(row) > 1 and isinstance(row[0], str):
+                    a, b = pt._row_result(got, d, k, came[k]), self.gone_through(got, d, k, came[k])
+                    self.assertEqual((a and a[0], id(a and a[1])), (b and b[0], id(b and b[1])), (i, k))
+                    n += bool(a)
+        for i, r in got.by_id.items():
+            ids = [i, *(x["id"] for x, _ in got.listed.get(i, ()))]
+            made = pt._record(DB, pid, got, r, listed)
+            docs = [pt._doc(doc, x) for doc, x in listed.items()
+                    if i in x["events"] or any(y.get("type") == "event" and y.get("id") in ids for y in x.get("links") or ())]
+            self.assertEqual(made["docs"], pt._some(docs), i)
+            self.assertEqual(made["edits"], pt._some([pt._edit(got, x) for x in got.edits if i in x["ids"]]), i)
+            self.assertEqual([x["ref"] for x in made["possible"]],
+                             [x["ref"] for x in got.possible if any(y.get("row") and y["row"][0] in ids for y in (x["a"], x["b"]))], i)
+        return n
+
+    def test_as_gone_through(self):
+        seen_as()
+        self.assertGreater(self.holds(ten_years()), 4000)
+        pid = made_up()
+        bring(pid, TIE)
+        by = {(e["k"], e["title"]): e["id"] for e in json.loads(records.page(DB, pid)[0])["events"]}
+        with dbm.transaction(DB):
+            edits.add(DB, pid, UID, "merge", by["visit", "Office visit"], other_id=by["visit", "Visit"])
+            edits.add(DB, pid, UID, "date", by["letter", "After-visit letter"], t="2025-12-31T23:59")
+        self.assertGreater(self.holds(pid), 5)
+        # several on one day: of one value, of others, by two imports, one of them with a value no point has
+        day = "2026-06-10T08:00:00"
+        several = [of(report(1, day, "CBC", [["Platelet Count", v, "K/uL", "150-400", ""] for v in (*values, "7")]),
+                      labs=[lab("Platelet Count", "K/uL", [[day, float(v), 150, 400, "", v] for v in values], "CBC")])
+                   for values in (("250", "260", "250"), ("260",), ("270", "271"))]
+        self.assertGreater(self.holds(profile("Several", *several)), 5)
+
+    def test_each_result_is_looked_at_once(self):
+        """However many results a test has, building every record's page looks at each of them once or twice, not once for each."""
+        seen_as()
+        made = [report(n + 1, f"20{10 + n // 336}-{1 + n // 28 % 12:02d}-{1 + n % 28:02d}T08:00:00", "CBC", [["Platelet Count", str(150 + n), "K/uL", "150-400", ""]])
+                for n in range(400)]
+        days = [ev(1000 + e["id"], "lab", e["t"], "1 lab result", "CBC", {"type": "labday", "ids": [e["id"]]}) for e, _ in made]
+        pid = profile("Many", of(*made, *days, labs=[lab("Platelet Count", "K/uL", [[e["t"], 150. + n, 150, 400, "", str(150 + n)] for n, (e, _) in enumerate(made)], "CBC")]))
+        got, looks = pt._ready(DB, pid, UID), [0]
+
+        class Looked(pt._Result):
+            def __getattribute__(self, name):
+                looks[0] += name == "day"
+                return super().__getattribute__(name)
+        got.labs = [(test, imp, [Looked(*p) for p in results], at) for test, imp, results, at in got.labs]
+        pt.sound(DB, pid, UID)
+        self.assertGreaterEqual(looks[0], 400)
+        self.assertLessEqual(looks[0], 1000)
+
+
 class Pages(unittest.TestCase):
     def many(self, n=250):
         return profile("Many", of(*(ev(i, "visit", f"2026-{1 + i % 9:02d}-{1 + i % 28:02d}T09:00:00", f"Visit {i}") for i in range(1, n + 1))))

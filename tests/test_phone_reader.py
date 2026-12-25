@@ -312,7 +312,7 @@ class Values(unittest.TestCase):
 
     def test_a_phones_limits(self):
         code = "from server import config; print([config.VARS['UPLOAD_MAX_' + n].default for n in ('FILE_MB', 'TOTAL_MB', 'FILES')])"
-        for on, limits in (("1", [500, 2000, 5000]), ("", [4096, 16384, 20000])):
+        for on, limits in (("1", [1000, 2000, 5000]), ("", [4096, 16384, 20000])):
             r = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, env={**os.environ, "SANGUITY_PHONE": on}, capture_output=True, text=True)
             self.assertEqual(r.stdout.strip(), str(limits), r.stderr)
 

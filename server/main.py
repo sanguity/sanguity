@@ -431,9 +431,8 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
         if code == sqlite3.SQLITE_BUSY:
             return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
         from . import phone_backup
-        if phone_backup._is_full(exc):
-            log.error("the database couldn't be written: %s", exc.sqlite_errorname)
-            return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
+        if await run_in_threadpool(phone_backup._is_full, exc):   # (it may write a file to tell)
+            return _full_answer(exc)
         raise exc
     if code in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
         log.error("the database couldn't be written or read: %s", exc.sqlite_errorname)
@@ -451,17 +450,28 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     return route_policy.demo_answer(route_policy.READ_ONLY)
 
 
-async def full_phone(request: Request, exc: OSError):
-    """(phone mode) A file there's no room for, answered as the database's is (read_only_database). Anything else is a bug."""
+def _full_answer(exc):
+    """(phone mode) What a full phone answers, for the error exc, logged by the name its code has."""
     from . import phone_backup
-    if not phone_backup._is_full(exc):
-        raise exc
-    log.error("a file couldn't be written: %s", errno.errorcode.get(exc.errno))
+    if isinstance(exc, OSError):
+        log.error("a file couldn't be written: %s", errno.errorcode.get(exc.errno))
+    else:
+        log.error("the database couldn't be written: %s", getattr(exc, "sqlite_errorname", None) or type(exc).__name__)
     return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
+
+
+async def full_phone(request: Request, exc: Exception):
+    """(phone mode) A file there's no room for, or a database that seems damaged for want of it, answered as the database's is
+    (read_only_database). Anything else is a bug, or damage, which guard answers."""
+    from . import phone_backup
+    if not await run_in_threadpool(phone_backup._is_full, exc):
+        raise exc
+    return _full_answer(exc)
 
 
 if config.PHONE:
     app.add_exception_handler(OSError, full_phone)
+    app.add_exception_handler(sqlite3.DatabaseError, full_phone)
 
 
 @app.exception_handler(RequestValidationError)
@@ -621,7 +631,10 @@ async def guard(request: Request, call_next):
         resp = None
         if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
             from . import phone_damage
-            resp = await run_in_threadpool(phone_damage.answer, request.scope, request.method, e)
+            if full := await run_in_threadpool(phone_damage.full, e):   # met before the route, or behind the error that ended it
+                resp = _full_answer(full)
+            else:
+                resp = await run_in_threadpool(phone_damage.answer, request.scope, request.method, e)
         if resp is None:
             raise
     finally:

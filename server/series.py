@@ -30,7 +30,7 @@ import re
 import time
 from typing import NamedTuple
 
-from . import latest_seen, phone, ranges, records, settings, summary, units
+from . import latest_seen, phone, ranges, records, settings, steady, summary, units
 from .importers import common
 
 TEST = 20   # the figures of a key that say its test, code and unit; the rest say its importer
@@ -104,7 +104,7 @@ def ready(db, pid, today, uid=None):
     tz = summary.time_zone(db, uid)
     # all that the answer depends on but the records, which it's kept with
     uses = [cfg.get(k) for k in ("units", "labNicknames", "ranges", "person")] + [str(tz), sorted(new)]
-    return list(made(db, pid, ("series", uid), uses, lambda page, ids: _make(json.loads(page), cfg, new, _Zone(tz), ids)) or ())
+    return list(made(db, pid, ("series", uid), uses, lambda page, ids: _make(steady.loads(page), cfg, new, _Zone(tz), ids)) or ())
 
 
 class _Carried(Exception):

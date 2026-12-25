@@ -74,6 +74,7 @@ NOT_COUNTED = frozenset({
     "latest_seen", "news_seen", "notify_sent", "offsite_copies", "offsite_runs", "outside_contacts", "sessions", "signin_failures",
     "update_runs", "upload_files", "uploads"})
 NEW_PROFILES = frozenset({"profiles", "memberships"})   # where one with nothing added to it has rows already
+ROOM = 65536   # bytes a phone that isn't full has: twice what SQLite needs to read a database with a log (_no_room)
 ASK_DAYS = 30   # how old the last saved backup is before new records ask for another
 SHORT_SAID = "Use at least 12 characters. A few unrelated words are easy to remember."
 LONG_SAID = "That password is too long."
@@ -219,8 +220,8 @@ def _held(db):
 
 
 def _corrupt(e):
-    """Whether e, SQLite's, says the database itself is damaged."""
-    return (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+    """Whether e, SQLite's, says the database itself is damaged. Not on a full phone: that's said first, and damage once there's room."""
+    return (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB) and not _is_full(e)
 
 
 def _filled(db):
@@ -324,11 +325,70 @@ def _free():
     return shutil.disk_usage(folder).free
 
 
-def _is_full(e):
-    """Whether e says the disk is full, from a file or from SQLite, which has another word for no room for a log's index."""
+class Room:
+    """For one walk over what's damaged, whose errors can be very many: there, once one of them was asked about and there was room, so that no
+    more is written for the others."""
+    there = False
+
+
+def _is_full(e, room=None):
+    """Whether e says the disk is full, from a file or from SQLite, which has another word for no room for a log's index. Where
+    SQLite can't make, lengthen or flush a file it needs, even only to read, it says that the disk or the database fails: then
+    whether there's room is asked (_no_room), once for each error, whose answer stays though what was cleared since made some;
+    and with room (Room), only till there is some."""
+    if _says_full(e):
+        return True
+    code = getattr(e, "sqlite_errorcode", None) or 0
+    # (with no code: Python's own, for text that isn't any, or this app's, for a database it couldn't use)
+    if not config.PHONE or not (isinstance(e, sqlite3.Error) and code & 0xff in _MAYBE_FULL or type(e) in _NO_CODE and not code):
+        return False
+    if (full := getattr(e, "sanguity_full", None)) is None:
+        full = e.sanguity_full = not (room and room.there) and _no_room()
+    if room and not full:
+        room.there = True
+    return full
+
+
+_MAYBE_FULL = (sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)   # primary codes
+_NO_CODE = (sqlite3.DatabaseError, sqlite3.OperationalError)
+
+
+def _says_full(e):
+    """Whether e's own code is that of a full disk."""
     code = (getattr(e, "sqlite_errorcode", None) or 0) if isinstance(e, sqlite3.Error) else 0
     return (isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT)
             or code & 0xff == sqlite3.SQLITE_FULL or code == sqlite3.SQLITE_IOERR_SHMSIZE)
+
+
+_asking = threading.Lock()   # held while the file of _no_room is there
+
+
+def _no_room():
+    """Whether nothing can be written beside the records, asked by writing a small file of zeros there, which goes at once: what
+    the system says is free can be megabytes when there's none. One a stop left goes at the next start (phone.copy_before_update).
+    An error of another kind says nothing of the room, and hides none."""
+    path, left = phone._room_path(), bytes(ROOM)
+    if not os.path.isdir(config.DATA_DIR):   # a new phone's: a backup is brought back beside where they'll be
+        path = os.path.join(RESTORING, os.path.basename(path))
+    try:
+        with _asking:
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+                try:
+                    os.ftruncate(fd, ROOM)   # (as SQLite does, which can fail alone)
+                    while left:
+                        left = left[os.write(fd, left):]
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            finally:
+                with contextlib.suppress(OSError):
+                    os.remove(path)
+    except OSError as e:
+        return _says_full(e)
+    except MemoryError:
+        return False
+    return False
 
 
 def _why(e, need):
@@ -867,7 +927,7 @@ def _keys_open(folder):
             return atrest.key_opens(db) is not False
     except sqlite3.Error as e:
         code = getattr(e, "sqlite_errorcode", None) or 0
-        if code & 0xff in _PHONES and code not in _UNREADABLE:
+        if code & 0xff in _PHONES and code not in _UNREADABLE or _is_full(e):
             raise
         return False
 

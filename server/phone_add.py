@@ -204,11 +204,12 @@ def add(db, pid, who, names, folder):
             activity.log(db, "upload", who, pid, {"upload": up, "files": kept["files"], "bytes": kept["bytes"]})
             return jobs.submit(db, pid, up, who["id"], title=title([name for name, _ in files]))
     except BaseException as e:   # weakened: always raised again, in words where there are some
+        full = phone_backup._is_full(e)   # (before what goes makes some room)
         if up is not None:
             _drop(db, pid, up)
         if isinstance(e, uploads.UploadError):
             raise Refused(str(e), e.status) from None
-        if phone_backup._is_full(e):
+        if full:
             raise Refused(FULL_SAID, 507) from None   # (no figures: what was free then isn't what is now)
         if isinstance(e, OSError):
             log.error("files picked couldn't be added: %s", type(e).__name__)   # never its words: they hold a path
@@ -251,9 +252,10 @@ def scan(db, pid, who, pages, title=None, day=None):
             title = doc_add.titled(title or "") or ("Scanned page" if len(files) == 1 else f"Scan of {len(files)} pages")
             got = doc_add.add(db, pid, who, up, [name for name, _ in files], one=True, paper=(title, day))["added"][0]
         except BaseException as e:   # weakened: always raised again, in words where there are some
+            full = phone_backup._is_full(e)
             if up is not None:
                 _drop(db, pid, up)
-            if phone_backup._is_full(e):
+            if full:
                 raise Refused(SCAN_FULL_SAID, 507) from None
             if isinstance(e, doc_add.Refused) and e.known:
                 raise Refused("This scan is here already, so it wasn't saved again.", 409) from None
