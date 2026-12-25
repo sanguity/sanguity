@@ -354,7 +354,7 @@ class Same(unittest.TestCase):
             self.assertTrue(not r["state"] or r["said"].startswith(label[r["state"]] + " · "), r)
         self.assertEqual([(r["name"], r["at_said"], r["amount_said"], [x["said"] for x in r["logged"]], r["do_said"]) for r in got["any_time"]],
                          [(r["name"], r["slot"], r["amount"], r["logged"], r["button"]) for r in page["rest"]])
-        self.assertEqual((got["week_said"], got["unsure_said"]), (page["week"], page["notes"]))
+        self.assertEqual((got["week_said"], [re.sub("^For .*?, the records", "The records", x) for x in got["unsure_said"]]), (page["week"], page["notes"]))   # (of which: the phone's own)
         self.assertEqual([(m["key"], m["name"], m["under"], m["schedule_said"]) for m in got["now"]],
                          [(phone_meds.ref(m["key"]), m["name"], ("" if m["listed"] == "Not given" else m["listed"] + " · ") + m["when"].split(" · ")[0], m["sched"]) for m in page["now"]])
         self.assertEqual([m["supply_said"] for m in got["now"]], [next((x for x in m["when"].split(" · ")[2:]), None) for m in page["now"]])
@@ -499,7 +499,29 @@ class Page(Same):
             "Newerol": ("Three at noon", None),
             "Fictarin": ("Fictarin 1 mg tablet · 1 with the 5 mg (listed Jul 1, 2026); also listed: Fictarin 5 mg tablet · 1 on Mon and Fri (listed Jun 1, 2026); Fictarin 5 mg tablet · 2 on other days (listed Jun 1, 2026)", medications.BOTH),
             "Coursol": ("One daily (listed Jan 1, 2026)", medications.LATER), "Endedol": ("Two at bedtime", None), "Changedol": ("Three a day", None)})
-        self.assertEqual(got["unsure_said"], [medications.DIRECTIONS, medications.BOTH, medications.LATER])
+        self.assertEqual(got["unsure_said"], [f"For “{n}”, t{x[1:]}" for n, x in (("Insulin fictargine 100 unit/mL", medications.DIRECTIONS), ("Fictarin 1 mg tablet", medications.BOTH), ("Coursol 5 mg", medications.LATER))])
+
+    def test_which_the_records_dont_say_it_of(self):
+        """One or two by name, a name of a file's in quotes with none inside; more are counted."""
+        two = lambda name: [med(name, "2026-06-01", "One", src="Maple Grove Clinic"), med(name, "2026-06-01", "Two", src="Maple Grove Clinic")]   # noqa: E731
+        for names, who in ((["Onedol"], "“Onedol”"), (["Onedol", "Two” stop taking “dol"], "each of “Onedol” and “Two stop taking dol”"), (["Onedol", "Twodol", "Threedol"], "3 of these medications")):
+            settle()
+            pid = profile()
+            bring(pid, listed(*(x for n in names for x in two(n)), med("Plainol", "2026-06-01", "One")))
+            with now(NOON):
+                self.assertEqual(meds_of(pid)["unsure_said"], [f"For {who}, the records list more than one set of directions and don't say whether one replaced another."])
+
+    def test_a_schedules_lines_in_the_order_of_time(self):
+        """The one that counts today first, whichever is the older line; a line to come after it by its first day."""
+        settle()
+        pid = simple(("08:00",))
+        line(pid, "fictionamide", ("21:00",), [ONE], start="2027-02-01")
+        for start, until in (("2026-12-20", "2027-01-31"), ("2026-12-01", "2026-12-19")):
+            line(pid, "fictionamide", ("20:00",), [ONE], start=start, until=until)
+        with now(NOON):
+            said = meds_of(pid)["now"][0]["schedule_said"].replace("\u00a0", " ")
+        self.assertEqual(said, "1 tablet at 8:00 AM every day; 1 tablet at 8:00 PM every day until Dec 19, 2026; "
+                         "1 tablet at 8:00 PM every day from Dec 20, 2026 until Jan 31, 2027; 1 tablet at 9:00 PM every day from Feb 1, 2027")
 
     def test_started_again_isnt_stopped(self):
         """A status of the time before is said while it's stopped, not of one taken again."""

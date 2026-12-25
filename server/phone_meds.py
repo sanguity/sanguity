@@ -249,6 +249,15 @@ def _unsure(b, m):
     return medications.unsure(m, [_lead(m), *_beside(b, m)], b.iso) if _current(b, m) else None
 
 
+def _unsure_said(b):
+    """What the list says of the medications taken now that _unsure is of: each of its sentences once, with the names of one or two, else how many."""
+    of = {}
+    for m in b.meds:
+        of.setdefault(_unsure(b, m), []).append(bidi.quoted(m["called"]))
+    whose = lambda names: names[0] if len(names) == 1 else f"each of {_and(names)}" if len(names) == 2 else f"{len(names):,} of these medications"   # noqa: E731
+    return [f"For {whose(of[x])}, {x[0].lower()}{x[1:]}" for x in UNSURE if x in of]
+
+
 def _todays(b, m):
     """mrToday: its lines whose doses Today lists (med_reminders.on_today)."""
     return med_reminders.on_today(m, b.lines_of(m), household.started(m, b.iso), b.iso)
@@ -651,10 +660,10 @@ def _days_counted(r, on, endless=""):
 
 def _schedule_said(b, m, damaged=False):
     """medications.js medReminds: a line that hasn't begun says from when, one with an end until when; None where it says "None".
-    One that's paused is _paused_said's to say.
+    One that's paused is _paused_said's to say. In the order of time: those that count by today, then each by its first day.
     damaged: one of its lines can't be read, which is said with them."""
     lines = [(r, _line(b, m, r)["state"]) for r in b.lines_of(m, paused=True)]
-    lines = [(r, state) for r, state in lines if state != "ended"]
+    lines = sorted(((r, state) for r, state in lines if state != "ended"), key=lambda x: max(x[0]["from"], b.iso))
     if not lines:
         return LINE_DAMAGED[0].upper() + LINE_DAMAGED[1:] if damaged else None
 
@@ -759,7 +768,7 @@ def _damaged_said(lines):
 
 def listing(db, pid, uid, now=0, ended=0):
     """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next);
-    ended_n: how many ended in all; unsure_said: what the records don't say of some taken now (_unsure). Today's doses are never
+    ended_n: how many ended in all; unsure_said: what the records don't say of some taken now, and of which (_unsure_said). Today's doses are never
     cut. Whether they may is the caller's to check (main.need)."""
     b = _Book(db, pid, uid)
     est = supply.estimate(db, pid, b.today) if any(_current(b, m) for m in b.meds) else {}
@@ -768,12 +777,11 @@ def listing(db, pid, uid, now=0, ended=0):
     of = {x["key"] for x in lost}
     past = sorted((m for m in b.meds if not _current(b, m)), key=lambda m: -_until(b, m))
     over, ended_next = _part(past, ended, MEDS)
-    unsure = {_unsure(b, m) for m in b.meds}
     return {**_today(b), "now": [
         {"key": ref(m["key"]), "name": m["called"], "under": _dots(_listed(b, m), _since_said(b, m)), "schedule_said": _schedule_said(b, m, ref(m["key"]) in of),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None, "paused_said": _paused_said(b, m)} for m in current],
         "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["called"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
-        "ended_n": len(past), "unsure_said": [x for x in UNSURE if x in unsure], "damaged": _damaged_said(lost)}
+        "ended_n": len(past), "unsure_said": _unsure_said(b), "damaged": _damaged_said(lost)}
 
 
 def _filed(x):
