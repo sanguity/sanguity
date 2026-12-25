@@ -1860,6 +1860,25 @@ class Rings(Undo):
                     self.back(pid, eid)
                     self.assertEqual(rows_of(pid, "edits"), {})
 
+    def test_the_name_of_one_that_goes_was_given_to_it_alone(self):
+        """The person named the import's record as another was called before that import: they were never one, so what was set on it isn't that one's. Nor
+        where the correction that gave that one its other name can't be read: it's then shown by the old one."""
+        for title in ("Fictinol 10 mg", "Fictinol 5 mg"):
+            for hurt in (None, "value", "target_key"):
+                with self.subTest(title, hurt=hurt):
+                    pid, new = new_profile(), record(7, "Newinol 5 mg", NEW, "med")
+                    self.added(pid, an_export([self.G]))
+                    iid = self.added(pid, an_export([new], corrections={"edits": [edit("rename", 3, self.G, title="Otheramide 5 mg")]}))
+                    self.called(pid, new, title)
+                    i = self.line(pid, title)
+                    if hurt:   # (an import since has noted what the line was set on)
+                        self.added(pid, an_export([record(8, "Check-up")]))
+                        self.damaged(pid, "edits", min(rows_of(pid, "edits")), hurt)
+                    then, note = self.told(pid, iid)
+                    said = self.undo(pid, iid)
+                    self.assertEqual((then, done(then)), (note, said))
+                    self.assertEqual(((said or "").count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictinol", 1), 0), said)
+
     def test_the_list(self):
         """Its form, the paused ones first, at most so many and the rest counted, each whole however long the names are."""
         long = lambda n: f"{chr(65 + n)}{chr(97 + n) * 150}ol"   # noqa: E731

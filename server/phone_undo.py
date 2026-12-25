@@ -274,8 +274,12 @@ class _State:
         return self.by.get(row["key"]) or (self.own.get(row["key"]) if at[0] == "journal" else None)
 
     def joined(self, key, now):
-        """{a record's id: the {"key", "name"} the person gave it} of those gone since (now: _where then) that the person had made one with this medication."""
-        return {i: x for i, x in self.mine.items() if x["key"] == key and i in self.where and i not in now}
+        """{a record's id: the {"key", "name"} the person gave it} of those gone since (now: _where then) that the person had made one with this
+        medication: not one that had the name alone, where what has it now had another, or one that can't be told."""
+        here = [i for i, m in now.items() if m["key"] == key]
+        if here and not any(i in self.where and self.where[i]["key"] == key and i not in self.lost for i in here):
+            return {}
+        return {i: x for i, x in self.mine.items() if x["key"] == key and i in self.came and i not in now}
 
     def able(self, at, row):
         """Whether a schedule line would remind, or be due, where it isn't paused: its medication is shown and taken (not on hold, nor stopped
