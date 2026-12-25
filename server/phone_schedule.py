@@ -32,7 +32,7 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from . import activity, calendar, db as dbm, med_log, med_reminders as mr, phone_lines, phone_meds, phone_zones, stale
+from . import activity, calendar, db as dbm, med_log, med_reminders as mr, phone_lines, phone_meds, phone_type, phone_zones, stale
 from .importers.common import number_text
 from .plainwords import no_day, no_end, no_start
 
@@ -51,6 +51,7 @@ NONE_NEW = "A dose is already logged, so it would count from {}. Pick a later un
 UNITS = [many for _, many in phone_meds.UNITS.values() if many]
 WEEK = [{"id": d, "said": mr.DAY_NAMES[d]} for d in mr.DAYS]
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_WRITTEN = re.compile(r"\s*[0-9][0-9.,]*(?:\s*[^\W\d_]+)?\s*")   # an amount alone, or with its unit
 _last = None   # the last line changed: (profile, line, its version since, the day, what was said, what was sent), for the same sent again
 
 
@@ -133,10 +134,13 @@ def lines(db, pid, uid, name):
 
 def _number(v, what):
     """mrNum: an amount as typed, "1,5", or a number; None for none. what: names it in a refusal, as the page does. Here one
-    that would be kept as 0 isn't above 0 either, and one too big is said to be."""
+    that would be kept as 0 isn't above 0 either, one too big is said to be, and one that can't be read for its comma says how to write it,
+    as a result typed in does."""
     if v is None or isinstance(v, str) and not v.strip():
         return None
     n = number_text(v) if isinstance(v, str) else v
+    if n is None and len(v) <= 40 and "," in v and _WRITTEN.fullmatch(v) and re.search("[1-9]", v) and (how := phone_type.comma_said(v)) not in (None, phone_type.NOT_A_NUMBER):
+        raise _refuse(f"{what} isn't clear. {how}", "amount")
     if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf:
         raise _refuse(f"{what} isn't a number above 0.", "amount")
     if n > mr.AMOUNT_MAX:

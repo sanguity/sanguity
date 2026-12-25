@@ -56,7 +56,7 @@ Each change answers as the GET with "done_said" and "day", "today", "any_time" a
 or 409, without "done_said". A refused one is {"detail", "field": "times" | "amount" | "days" | "from" | "until" | null}. An
 amount is a number or the text typed, "1,5".
 
-A body's fields are typed loosely, so a refusal never repeats what was sent.
+A body's fields are typed loosely, so a refusal never repeats what was sent, but for the number of an amount whose comma is in the way.
 """
 from typing import Annotated, Any
 

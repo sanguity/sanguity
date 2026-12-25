@@ -173,7 +173,8 @@ class Page(Case):
                     body["usual"] = dict(zip(("amount", "unit"), typed["usual"]))
                 page, r = on_the_page("RUNS.map(form)", [self.run_(typed)])[0], ask("POST", pid, body)
                 if page["sent"] is None:
-                    self.refused(r, 400, page["said"], page["field"])
+                    said = "Amount at time 1 isn't clear. Write it without the comma: 1250, or 1.250 with a point." if typed.get("times") == [["08:00", "1,250", ""]] else page["said"]   # (the phone's own)
+                    self.refused(r, 400, said, page["field"])
                     self.assertEqual(stored(pid), [])
                     continue
                 self.assertEqual(r.status_code, 201, r.body)
@@ -1036,6 +1037,19 @@ class Refused(Case):
         self.assertEqual(inside(*calls(other)[0]).status_code, 200, "a phone has one person, and each profile is theirs, whatever is left of the table that says so")
         self.assertEqual([mode.client.request(m, p, json=b, headers=mode.H).status_code for m, p, b in calls(pid)], [404] * 5, "without the mark")
         self.assertEqual(len(stored(pid)), 1)
+
+    def test_an_amount_with_a_comma(self):
+        """One that can't be read for its comma says how to write it, as a typed result does; never a number made of what isn't one amount."""
+        pid = made.simple(None)
+        new = of(pid)["new"]
+        clear, none = "Amount at time 2 isn't clear. Write it {}.", "Amount at time 2 isn't a number above 0."
+        for typed, said in (("1,250", clear.format("without the comma: 1250, or 1.250 with a point")), ("1,250,000", clear.format("without the comma: 1250000")),
+                            ("2,5 ml", clear.format("with a point, not a comma: 2.5")), (" 0,5x ", clear.format("with a point, not a comma: 0.5")),
+                            *((x, none) for x in ("1,2,3", "x,5", "1, 2", "2,5 or 3", "1,5-2,5", "-2,5 ml", "0,000 ml", ",", "two, three", "1,5 " + "m" * 9000))):
+            with self.subTest(typed[:20]):
+                self.refused(ask("POST", pid, {**new, "times": at("07:00", ("08:00", typed, ""))}), 400, said, "amount")
+        self.refused(ask("POST", pid, {**new, "asneeded": True, "usual": {"amount": "1,250"}}), 400, "The usual amount isn't clear. Write it without the comma: 1250, or 1.250 with a point.", "amount")
+        self.assertEqual(ask("POST", pid, {**new, "times": at(("08:00", "2,5", "ml"))}).json()["lines"][0]["times"], at(("08:00", 2.5, "ml")))
 
     def test_an_answer_stays_small(self):
         pid = made.simple(None)

@@ -93,7 +93,7 @@ def _text(sent, field):
 
 def _with_point(v):
     """A value or a limit with a point where its number, or either of a span's, has a comma for the decimals: one comma, no point, and
-    after it figures, but not three, which could be thousands, then nothing or its unit and flag. Any other comma stays, for _comma_said or a result in words."""
+    after it figures, but not three, which could be thousands, then nothing or its unit and flag. Any other comma stays, for comma_said or a result in words."""
     m = _FIRST.fullmatch(v) if "," in v else None
     if not m:
         return v
@@ -244,7 +244,7 @@ def _joined(before):
     return before.rstrip()[-1:].isdigit() or before[-1:].isalpha()
 
 
-def _comma_said(text, lists=None):
+def comma_said(text, lists=None):
     """How to write a number with a comma in it, or None for a text with none. lists: for a value, whether its row takes a list."""
     if _MARKED.search(text):
         return NOT_A_NUMBER
@@ -282,14 +282,14 @@ def _row_problems(r, got, numbers, maybe=None):
             bad[f] = why
     if "value" not in bad:
         lists = not (r["unit"] or r["low"] or r["high"] or numbers)
-        why = _comma_said(r["value"], lists) or (maybe if lists else None)
+        why = comma_said(r["value"], lists) or (maybe if lists else None)
         if why is None and got and got["x"] is None:
             why = _figures_said(r, numbers) or (NOT_A_NUMBER if any(part == "value" for part, _ in got["unread"]) else None)
         if why:
             bad["value"] = why
     ends = {f: common.number_text(r[f], False) for f in ("low", "high")}
     for f, x in ends.items():
-        if r[f] and f not in bad and (why := _comma_said(r[f]) or (NO_LIMIT if x is None else None)):
+        if r[f] and f not in bad and (why := comma_said(r[f]) or (NO_LIMIT if x is None else None)):
             bad[f] = why
     if not {"low", "high"} & bad.keys() and None not in ends.values() and ends["low"] > ends["high"]:
         bad["low"] = TURNED
