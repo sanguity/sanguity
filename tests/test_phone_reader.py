@@ -372,7 +372,7 @@ def as_seen(v):
 
 # an importer's note of what it leaves out (common.LeftOut), on a server, and in the app
 LEFT_OUT = re.compile(r"(?:(\d+) (?:lab )?(?:results?|letters?|files?|entr(?:y|ies)) .*|\S+ (?:couldn't be read|isn't the JSON object) .*)(?:was|were) left out\.", re.S)
-CANT_ADD = re.compile(r"([\d,]+) .*, so (?:it can't be added|they can't be added|it's added once|each is added once)\b.*", re.S)
+CANT_ADD = re.compile(r"(?:([\d,]+) |“.*” (?:has|have) no ).*, so (?:it can't be added|they can't be added|it's added once|each is added once)\b.*", re.S)
 
 
 def counted(job, note):
@@ -382,7 +382,8 @@ def counted(job, note):
     left = [m for w in job["warnings"] or [] if (m := note.fullmatch(w))]
     kept = [w for w in job["warnings"] or [] if not note.fullmatch(w)]
     said = re.sub(r"(Nothing in the Epic MyChart export could be read\.) .*", r"\1", job["message"]) if job.get("message") else job.get("message")
-    return {**job, "warnings": kept, "message": said, "left out": sum(int((m[1] or "1").replace(",", "")) for m in left)}
+    many = lambda m: int(m[1].replace(",", "")) if m[1] else len(re.findall("“[^”]*”", m[0])) or 1   # noqa: E731  (a few are named, not counted)
+    return {**job, "warnings": kept, "message": said, "left out": sum(map(many, left))}
 
 
 def as_phone(v):

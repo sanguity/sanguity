@@ -300,7 +300,7 @@ class Whose(unittest.TestCase):
         self.assertEqual({k: own(pid).get(k) for k in want}, want)
         self.assertEqual(units(), UNITS)
         self.assertEqual(watch_store.load(made.DB, pid), WATCH)
-        self.assertEqual(r["button"], "Add 3 records", r)   # (its visit and home readings; the days of steps and the workout are said to have no screen yet)
+        self.assertEqual(r["button"], "Add 1 record", r)   # (its visit; the home readings, the days of steps and the workout are said to have no screen yet)
 
     def test_each_range_and_lab_name_is_shown(self):
         """They change how results read, so the review has each in words, however many, and says what the ranges do."""
