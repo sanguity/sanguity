@@ -48,7 +48,6 @@ RECORDS_SCRIPTS = [
     "details",
     "drawer",
     "ecg",
-    "explain-data",
     "explain",
     "trends",
     "trends-views",

@@ -17,7 +17,7 @@
    A link (a page's, or Read more) is the page's own address and nothing else: no value, date, profile or anything
    about the person goes with it. It opens in a new tab with no referrer (rel=noopener noreferrer), and its name says
    what it is, where it goes and that it opens a tab. The server contacts nothing; the browser opens the page only
-   when the link is followed. Plain script, loaded in order by index.html, after explain-data.js (the entries, read once,
+   when the link is followed. Plain script, loaded in order by index.html, after util-app.js (the entries, read once,
    and the fixed words); all files share one global scope. */
 "use strict";
 /* (#1951) the words that make a name's last "(…)" name a specimen that isn't blood ("Glucose (UA)", "Potassium

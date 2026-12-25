@@ -946,9 +946,9 @@ class Route(unittest.TestCase):
 
 
 class PageWords(unittest.TestCase):
-    """The popover's fixed words (www/js/explain-data.js EXPLAIN_SAYS) pass the same lint as the file's text (#1520)."""
+    """The popover's fixed words (www/js/util-app.js EXPLAIN_SAYS) pass the same lint as the file's text (#1520)."""
     def test_fixed_words_pass_the_lint(self):
-        src = open(os.path.join(ROOT, "www", "js", "explain-data.js"), encoding="utf-8").read()
+        src = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
         says = json.loads(re.search(r"const EXPLAIN_SAYS = (\{.*?\});", src, re.S).group(1))
         self.assertEqual(says["general"], "This is about the test in general, not about any result in these records.")
         self.assertEqual(says["notReviewed"], "Not reviewed by a clinician yet.")
@@ -997,11 +997,11 @@ class PageFinds(unittest.TestCase):
     def found(self, series, names):
         """{name: [the fictional file's entry, the shipped file's entry, the page's address]} as the page finds them,
         with SERIES holding these series"""
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         pre = (f"var SERIES = {json.dumps(series)}, FIX = {json.dumps(self.fix)}, REAL = {json.dumps(self.real)},"
                f" PAGES = {json.dumps(self.pages)};")
         return page_js(f"(TEST_PAGES = PAGES, Object.fromEntries({json.dumps(names)}.map(n => [n,"
-                       " [explainFind(FIX, n), explainFind(REAL, n), testPage(n)?.url ?? null]])))", ["explain-data.js", "explain.js"], pre)
+                       " [explainFind(FIX, n), explainFind(REAL, n), testPage(n)?.url ?? null]])))", ["explain.js"], pre)
 
     def test_a_urine_lab_finds_no_blood_labs_text_or_page(self):
         series = [{"name": "Glucose (UA)", "loinc": "2350-7"}, {"name": "GLUCOSE (UA)", "key": "loinc:2350-7|mg/dL"},
@@ -1091,21 +1091,21 @@ UNIT_EDGES = ("Tho/cmm", "Thou/cumm", "10^3/uL", "10*3/mm3", "10³/mm³", "x10E3
 
 
 class PageUnits(unittest.TestCase):
-    """(#1520 slice 7) The page's unit line (www/js/explain.js and explain-data.js, run in node): a unit as the page shows it (unitSaid,
+    """(#1520 slice 7) The page's unit line (www/js/explain.js and util-app.js, run in node): a unit as the page shows it (unitSaid,
     which tests/test_units.py holds to units.said) is keyed as server/explanations.py unit_key keys it, so a series
     finds its unit's words, and the line says its series' units and nothing of its results."""
 
     def test_the_page_keys_a_unit_as_the_server_does(self):
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         raw = sorted({u for e in explanations.load()["units"] for u in e["units"]} | set(UNIT_EDGES))
-        got = page_js(f"{json.dumps([units_mod.said(u) for u in raw], ensure_ascii=False)}.map(explainUnitKey)", ["explain-data.js", "explain.js"])
+        got = page_js(f"{json.dumps([units_mod.said(u) for u in raw], ensure_ascii=False)}.map(explainUnitKey)", ["explain.js"])
         self.assertEqual({r: g for r, g in zip(raw, got) if g != explanations.unit_key(r)}, {})
 
     def test_the_unit_line(self):   # the series' unit in words; both where converted; none where it can't be said
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         ix = explanations.index()
         line = lambda series, name: page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, explainUnitLine({json.dumps(name)}))",
-                                            ["explain-data.js", "explain.js"], f"var SERIES = {json.dumps(series, ensure_ascii=False)}, unitSaid = u => u;")
+                                            ["explain.js"], f"var SERIES = {json.dumps(series, ensure_ascii=False)}, unitSaid = u => u;")
         self.assertEqual(line([{"name": "Hemoglobin", "unit": "g/dL"}], "Hemoglobin"), "Unit: g/dL, grams per decilitre.")
         self.assertEqual(line([{"name": "Platelet Count", "unit": "10³/µL"}], "Platelet Count"), "Unit: 10³/µL, thousands per microlitre.")
         self.assertEqual(line([{"name": "Albumin", "unit": "g/L"}], "Albumin"), "Unit: g/L, grams per litre.")
@@ -1114,7 +1114,7 @@ class PageUnits(unittest.TestCase):
         self.assertEqual(line([{"name": "Temperature", "unit": "°C", "uc": {"from": "°F"}}], "Temperature"),
                          "Shown in °C, degrees Celsius; reported in °F, degrees Fahrenheit.")
         self.assertEqual(page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, [explainUnit('G/L'), explainUnit('G/l'), explainUnit(' G / L '), explainUnit('g/L')?.says ?? null])",
-                                 ["explain-data.js", "explain.js"], "var unitSaid = u => u;"),
+                                 ["explain.js"], "var unitSaid = u => u;"),
                          [None, None, None, "grams per litre"])
         for series, name in (([{"name": "A", "unit": "furlongs"}], "A"),                                    # a unit the table doesn't know
                              ([{"name": "B", "unit": "g/L", "uc": {"from": "furlongs"}}], "B"),             # nor the one reported
@@ -1149,7 +1149,7 @@ class PagePanels(unittest.TestCase):
         return re.search(r"const LAB_WORDS = .*?const panelName = .*?\n.*?;", src, re.S).group(0)
 
     def test_panel_name_parity_with_python(self):
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         raw = sorted({x for e in explanations.load()["panels"] for x in e["names"] + e.get("aka", [])}
                      | set(self.FIXTURE_PANELS) | {"Other", "Vitals", "Results given in words", "IRON AND TIBC"})
         got = page_js(f"{json.dumps(raw, ensure_ascii=False)}.map(panelName)", [], self._panel_name_js())
@@ -1165,7 +1165,7 @@ class PagePanels(unittest.TestCase):
                 self.assertNotIn(common.panel_name(name).lower(), ix)
 
     def test_explain_panel_lookup(self):
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         ix = explanations.index()
         mapped = ["Blood count", "CBC WITH DIFFERENTIAL", "CBC W/ AUTO DIFF", "CBC w/o diff", "CBC panel - Blood by Automated count",
                   "Metabolic", "Metabolic panel", "Comp. Metabolic Panel (14)", "Liver", "Hepatic Function Panel", "Pancreas",
@@ -1174,13 +1174,13 @@ class PagePanels(unittest.TestCase):
         unmapped = ["Other", "Vitals", "Results given in words", "PCR", "Electrolyte panel", "constructor", "__proto__", ""]
         names = mapped + unmapped
         got = page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, {json.dumps(names)}.map(n => explainPanel(n)?.text ?? null))",
-                      ["explain-data.js", "explain.js"], self._panel_name_js())
+                      ["explain.js"], self._panel_name_js())
         by_name = dict(zip(names, got))
         for name in mapped:
             self.assertIsNotNone(by_name[name], name)
         for name in unmapped:
             self.assertIsNone(by_name[name], name)
-        none = page_js("(EXPLAIN = null, explainPanel('Blood count'))", ["explain-data.js", "explain.js"], self._panel_name_js())
+        none = page_js("(EXPLAIN = null, explainPanel('Blood count'))", ["explain.js"], self._panel_name_js())
         self.assertIsNone(none)
 
 
@@ -1189,14 +1189,14 @@ class PageTerms(unittest.TestCase):
     is unknown, and matching explanations.index()['places']."""
 
     def test_explain_terms_lookup_and_safety(self):
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         ix = explanations.index()
         places = ("lab-results", "labs-legend", "latest", "overview-keylabs", "claim", "costs-claims", "costs-plan", "timeline-kinds")
         got = page_js(
             f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, "
             f"Object.fromEntries({json.dumps(list(places) + ['missing', 'constructor', '__proto__', 'toString', 'hasOwnProperty'])}"
             ".map(p => [p, explainTerms(p).map(t => t.term)])))",
-            ["explain-data.js", "explain.js"],
+            ["explain.js"],
         )
         for p in places:
             self.assertEqual(got[p], [ix["terms"][tid]["term"] for tid in ix["places"][p]], p)
@@ -1204,26 +1204,26 @@ class PageTerms(unittest.TestCase):
             self.assertEqual(got[p], [], p)
         null_got = page_js(
             f"(EXPLAIN = null, {json.dumps(list(places))}.map(p => explainTerms(p)))",
-            ["explain-data.js", "explain.js"],
+            ["explain.js"],
         )
         self.assertEqual(null_got, [[] for _ in places])
         bad_id = {"terms": {"flag-high": ix["terms"]["flag-high"]}, "places": {"latest": ["constructor", "flag-high", "nope"]}}
         filtered = page_js(
             f"(EXPLAIN = {json.dumps(bad_id, ensure_ascii=False)}, explainTerms('latest').map(t => t.term))",
-            ["explain-data.js", "explain.js"],
+            ["explain.js"],
         )
         self.assertEqual(filtered, ["▲ High"])
         term_got = page_js(
             f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, "
             "[explainTerm('provider-denied')?.term, explainTerm('provider-denied')?.text, "
             "explainTerm('missing'), explainTerm('constructor'), explainTerm('__proto__')])",
-            ["explain-data.js", "explain.js"],
+            ["explain.js"],
         )
         self.assertEqual(term_got, ["Provider denied", ix["terms"]["provider-denied"]["text"], None, None, None])
-        self.assertIsNone(page_js("(EXPLAIN = null, explainTerm('provider-denied'))", ["explain-data.js", "explain.js"]))
+        self.assertIsNone(page_js("(EXPLAIN = null, explainTerm('provider-denied'))", ["explain.js"]))
 
     def test_explain_terms_body_foot_line(self):
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         ix = explanations.index()
         stub = ("var present = (...a) => a.flat().filter(Boolean), "
                 "el = (tag, props, ...kids) => ({tag, cls: props?.class || '', text: props?.text ?? '', kids});")
@@ -1231,7 +1231,7 @@ class PageTerms(unittest.TestCase):
             f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, "
             "Object.fromEntries(['lab-results', 'claim', 'costs-claims', 'costs-plan', 'timeline-kinds']"
             ".map(p => [p, explainTermsBody(p, {title: 'T'}).find(n => n.cls === 'ex-foot')?.text ?? null])))",
-            ["explain-data.js", "explain.js"],
+            ["explain.js"],
             stub,
         )
         self.assertEqual(got["lab-results"], "Each range is the report's own, or the range set in Profile, Labs and ranges. A mark is the report's, or comes from comparing the value with that range. Sanguity doesn't judge results.")
@@ -1252,14 +1252,14 @@ class WordsPage(unittest.TestCase):
                 return f.read()
         page = www("help.html")
         self.assertIn('<section class="card" id="words"', page)
-        at = [page.index(f'<script src="js/{f}.js" defer>') for f in ("util", "explain-data", "words", "help")]
-        self.assertEqual(at, sorted(at))   # words.js needs explain-data.js, and help.js starts it
+        at = [page.index(f'<script src="js/{f}.js" defer>') for f in ("util", "util-app", "words", "help")]
+        self.assertEqual(at, sorted(at))   # words.js needs util-app.js, and help.js starts it
         self.assertNotIn('"js/explain.js"', page)   # the popovers are the records page's
         self.assertNotIn("words.js", www("index.html") + www("js", "app.js"))
         self.assertIn('"js/words.js"', www("sw.js"))
 
     def test_words_kinds_in_order_and_nothing_of_the_records(self):
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         ix = explanations.index()
         pages = lab_pages.index()
         # Synthetic series with distinctive fictional values, dates, flags, and ranges that must never appear in entries
@@ -1270,7 +1270,7 @@ class WordsPage(unittest.TestCase):
         ]
         stub = f"var SERIES = {json.dumps(series)};"
         secs = page_js(f"(EXPLAIN = {json.dumps(ix, ensure_ascii=False)}, TEST_PAGES = {json.dumps(pages, ensure_ascii=False)}, wordsSections())",
-                       ["explain-data.js", "words.js"], stub)
+                       ["words.js"], stub)
         self.assertEqual([s["title"] for s in secs], ["Words beside results", "Groups of tests", "Lab tests", "Units", "Insurance and bills", "Kinds of record"])
         self.assertEqual([s["id"] for s in secs], ["results", "panels", "labs", "units", "costs", "records"])
         labs = next(s["items"] for s in secs if s["id"] == "labs")
@@ -1292,10 +1292,10 @@ class WordsPage(unittest.TestCase):
             want_ids = [tid for tid, t in ix["terms"].items() if t["group"] == grp]
             self.assertEqual(got_ids, want_ids, grp)
         # Fallback when EXPLAIN is null
-        self.assertEqual(page_js("(EXPLAIN = null, wordsSections())", ["explain-data.js", "words.js"], stub), [])
+        self.assertEqual(page_js("(EXPLAIN = null, wordsSections())", ["words.js"], stub), [])
 
     def test_words_panels_read_more_and_search_filter(self):
-        from pagejs import page_js
+        from pagejs import explain_js as page_js
         with tempfile.TemporaryDirectory() as t:
             path = os.path.join(t, "explanations.json")
             with open(path, "w", encoding="utf-8") as f:
@@ -1317,7 +1317,7 @@ class WordsPage(unittest.TestCase):
             "const none = wordsFilter(secs, 'zzznonexistent'); "
             "const empty = wordsFilter(secs, '   '); "
             "return {secs, filtered, multi, none, empty}; })())",
-            ["explain-data.js", "words.js"],
+            ["words.js"],
             stub,
         )
         panels = next(s["items"] for s in res["secs"] if s["id"] == "panels")
@@ -1351,8 +1351,8 @@ class WordsPage(unittest.TestCase):
 
     def words(self, expr):
         """expr on the shipped file's index, with words.js loaded as Help has it: no records, so no SERIES and no nice()"""
-        from pagejs import page_js
-        return page_js(f"(EXPLAIN = {json.dumps(explanations.index(), ensure_ascii=False)}, TEST_PAGES = null, {expr})", ["explain-data.js", "words.js"])
+        from pagejs import explain_js as page_js
+        return page_js(f"(EXPLAIN = {json.dumps(explanations.index(), ensure_ascii=False)}, TEST_PAGES = null, {expr})", ["words.js"])
 
     def test_a_search_puts_the_entry_of_that_name_first(self):
         first = lambda q: self.words(f"wordsHits(wordsSections(), {json.dumps(q)}).slice(0, 1).map(h => [h.sec, h.it.title])")   # noqa: E731
