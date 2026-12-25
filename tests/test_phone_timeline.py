@@ -863,13 +863,13 @@ class Corrections(unittest.TestCase):
         self.assertIn("same", r["can"])
         x, = [x for x in r["possible"] if x["said"].startswith("Hemoglobin")]
         got_label, = said(r, "Source")
-        self.assertEqual((x["said"], x["day"]), ("Hemoglobin 11.4 g/dL: possibly the same result as Hemoglobin 114 g/L, from " + got_label, "2026-03-02"))
+        self.assertEqual((x["said"], x["day"]), ("Hemoglobin 11.4 g/dL. Possibly the same result as Hemoglobin 114 g/L, in: " + got_label, "2026-03-02"))
         for same in (True, False):
             got = inside("POST", f"{self.path}/same", {"ref": x["ref"], "same": same})
             self.assertEqual((got.status_code, set(got.json())), (201, {"id"}))
             now = opened(self.pid, "4 lab results")
             self.assertNotIn(x["ref"], [y["ref"] for y in now["possible"]])
-            self.assertEqual([y["id"] for y in now["same"]], [got.json()["id"]] if same else [])
+            self.assertEqual([(y["id"], y["said"]) for y in now["same"]], [(got.json()["id"], "Hemoglobin. Also in: " + got_label)] if same else [])
             self.assertEqual(inside("POST", f"{self.path}/same", {"ref": x["ref"], "same": same}).status_code, 409, "said once")
             r = inside("DELETE", f"{self.path}/same/{got.json()['id']}")
             self.assertEqual((r.status_code, r.json()), (200, {"ok": True}))

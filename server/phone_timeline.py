@@ -650,12 +650,12 @@ def _record(db, pid, got, r, listed):
         for x in _list(d.get("same")):
             row = _list(d.get("rows"))[x["row"]:x["row"] + 1]
             name = cut(line(row[0][0] if row else x.get("name")), NAME_MOST) or "Result"
-            same.append({"id": x["link"], "said": f"{name}: the same result also came from {cut(got.named(x.get('imp')), NAME_MOST) or 'another source'}"})
+            same.append({"id": x["link"], "said": f"{name}. Also in: {cut(got.named(x.get('imp')), NAME_MOST) or 'another source'}"})
     ids = set(ids)
     for x in (got.possible[n] for n in sorted({n for i in ids for n in beside.get(i, ())})):
         for me, other in ((x["a"], x["b"]), (x["b"], x["a"])):
             if me.get("row") and me["row"][0] in ids:
-                possible.append({"ref": x["ref"], "said": f"{_side(me)}: possibly the same result as {_side(other)}, from "
+                possible.append({"ref": x["ref"], "said": f"{_side(me)}. Possibly the same result as {_side(other)}, in: "
                                  f"{cut(got.named(other.get('imp')), NAME_MOST) or 'another source'}", "day": (got.times.said(other.get("t")) or "")[:10] or None})
                 break
     can = [] if e.get("synthetic") or not 0 < eid < edits.SYNTH_BASE else ["rename", "date", "hide"]
