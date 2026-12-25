@@ -15,14 +15,15 @@ from what was sent, and by the engine's own rules (series._judged: the person's 
 name is the one the records will have it under, worked out as they do, answers remembered from before with it (_Results._names).
 "asks": as the review's (phone_review.py), an id made from what's asked and an option's value from what it names, so an answer
 never counts for another question or as another answer. One to a question that isn't asked any more, or that isn't among what
-it offers now, is passed over, and the question's asked again.
+it offers now, is passed over, and the question's asked again. A number typed without a unit, of a lab whose latest number with
+one had it in %, is asked about ("no-unit:..."): yes, and it's as if it had been typed with it.
 "already": which of them are here already. They're left out unless their ask, "already:...", is answered "again".
 "mark": what this answer is, sent back to save it.
 
 A time of exactly 12:00 is kept, and so said, as no time: that's how every result with its day alone is kept. Where noon was
 typed, the day's line says so.
 """
-import collections, datetime, hashlib, json, re, unicodedata
+import collections, datetime, hashlib, json, math, re, unicodedata
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
@@ -377,6 +378,25 @@ class _Labs:
         i, n = p.copies[0]
         return p, self.raw[i], self.raw[i]["pts"][n]
 
+    def units(self, recorded):
+        """[(when its latest number was, the unit as its report has it)] of the test of the lab recorded so, the latest first, each unit once ("" for
+        none), then the one Labs shows it in: of every chart of that test, as one in a unit that can't be turned into the others' has its own,
+        "Neutrophils (K/uL)". By that name, of that chart alone."""
+        there = self.recorded.get(recorded) or ()
+        if there and units.test_of(self.raw[there[0].labs[0]]) == recorded:
+            there = [s for s in self.ready if s.test == there[0].test]
+        had = {}
+        for s in there:
+            for p in s.points:
+                for i, _ in () if phone_labs._ahead(p, self.today) else p.copies:
+                    unit = str(self.raw[i].get("unit") or "").strip()
+                    key = common.unit_key(unit)
+                    if key not in had or p.t > had[key][0]:
+                        had[key] = p.t, unit
+        for s in there if any(u for _, u in had.values()) else ():
+            had.setdefault(common.unit_key(s.unit), (-math.inf, s.unit))
+        return sorted(had.values(), key=lambda x: (-x[0], not x[1]))
+
     def on(self, day):
         """[(lab in the records, its result there, whether it's in words)] of the person's day (as series.ready has it), a time kept in
         another zone put in theirs."""
@@ -454,8 +474,8 @@ def form(db, pid, uid):
         _, lab, p = lasts[s.key]
         unit = str((lab or labs.raw[s.labs[0]]).get("unit") or "").strip()
         of = series._range_words(series._judged(lab, p, {})) if p else None
-        what = " ".join(x for x in (of, units.said(phone_review.line(unit, 40)) if unit else "") if x)
-        yours.append({"name": name, "unit": unit, "hint": f"Last time: {', '.join(x for x in (what, by.get(s.key)) if x)}" if what else None})
+        what = " ".join(x for x in (of, _unit_said(unit)) if x)
+        yours.append({"name": name, "unit": plainwords.line(unit), "hint": f"{'Range' if of else 'Unit'} last time: {', '.join(x for x in (what, by.get(s.key)) if x)}" if what else None})
     recorded = {n for n in labs.recorded}
     known = [common.lab_display(n) or n for n in common.lab_defs() if n not in recorded]
     return {"today": labs.today.isoformat(), "yours": yours, "labs": sorted((n for n in known if _fold(n) not in had), key=str.casefold), "units": list(UNITS)}
@@ -482,7 +502,7 @@ def _value_said(x, p, words=False):
         return phone_review.quoted(p[1])
     q = series._judged(x, p, {})
     series._apart(q)
-    return " ".join(y for y in (q["text"] or series._short(q["v"]), units.said(phone_review.line(str(x.get("unit") or ""), 40))) if y)
+    return " ".join(y for y in (q["text"] or series._short(q["v"]), _unit_said(str(x.get("unit") or ""))) if y)
 
 
 def _range_said(p):
@@ -506,17 +526,21 @@ def _flag(p):
     return series.FLAGS.get(f[:1].upper(), "flagged") if f else None
 
 
+def _unit_said(unit):
+    return units.said(phone_review.line(plainwords.line(unit), 40))
+
+
 def _result(name, r, s, labs):
     """(a result's name and value with its unit, its range and flag, its flag as _flag has it), as it'll be kept. s: the lab it's on, by its test's name, as the person's own
     ranges are, not one name_apart gave it; r: read_row's."""
     if r["x"] is None:
         of = series._range_words({"lo": r["lo"], "hi": r["hi"], "edge": r["edge"]})
         flag = _flag(r)   # (one written after the words, which Labs shows)
-        return " ".join(x for x in (name, phone_review.quoted(r["reported"]), units.said(s["unit"] or r["unit"])) if x), \
+        return " ".join(x for x in (name, phone_review.quoted(r["reported"]), _unit_said(s["unit"] or r["unit"])) if x), \
             (f"flagged{'' if flag == 'flagged' else ' ' + flag}, " if flag else "") + (f"{NOT_COMPARED} {of}" if of else IN_WORDS), flag
     p = series._judged(s, [r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], "", r["edge"]], labs.rcfg)
     series._apart(p)   # ("80 H" is said 80, as Labs does)
-    return f"{name} {' '.join(x for x in (p['text'], units.said(r['unit'])) if x)}", _range_said(p), _flag(p)
+    return f"{name} {' '.join(x for x in (p['text'], _unit_said(r['unit'])) if x)}", _range_said(p), _flag(p)
 
 
 def _beside(recorded, r, labs, known):
@@ -524,17 +548,18 @@ def _beside(recorded, r, labs, known):
     there = labs.recorded.get(recorded) or []
     if not there:
         return [] if known else [NEW_LAB]
+    had = labs.units(recorded)
     for s in sorted(there, key=lambda s: not s.unit) if r["x"] is not None else ():
         last, lab, p = labs.last(s)
         v, unit = (series._num(p[1]), str(lab.get("unit") or "")) if last else (None, "")
         f = _factor(recorded, r["unit"], unit) if last else None
         if v is None or f is None:
             continue
-        said = units.said(phone_review.line(unit, 40))
-        words = [f"No unit: last time it was in {said}."] if said and not r["unit"] else []
+        said = _unit_said(next((u for _, u in had if u), ""))
+        words = [f"No unit: {'last time it' if had[0][1] else 'the last one with a unit'} was in {said}."] if said and not r["unit"] else []
         x = float(r["x"]) * float(f)
         if x != v and not (x and v and 1 / FAR < x / v < FAR):
-            words.append(f"Last time it was {_value_said(lab, p)}.")
+            words.append(f"{'Last time it' if last.t >= had[0][0] else 'An earlier one'} was {_value_said(lab, p)}.")
         return words
     return []
 
@@ -575,6 +600,19 @@ def _unit_asks(c):
         q["ask"]["id"] = "unit:" + c.unit_keys[q["ref"]]
         q["ask"]["said"] = q["ask"]["said"].replace(". This file has it in ", ". You've typed it in ")
     return out
+
+
+def _no_unit_ask(recorded, name, offered, latest, value, several):
+    """Which unit a number typed without one is in: its test's units (offered, the latest first), or none. latest: whether its last number had the
+    first of them. value: as it was typed, so that an answer is for it alone."""
+    name, said = phone_review.line(name, 80), [_unit_said(u) for u in offered]
+    if len(offered) == 1:
+        return phone_review._ask("no-unit:" + _hash(recorded, offered[0], value), f"{f'Last time {name}' if latest else f'The last {name} with a unit'} was in {said[0]}. "
+                                 f"Is {value if several else 'this one'} too?", [("yes", f"Yes, in {said[0]}"), ("no", "No unit")], True, kind="no-unit", send={"yes": offered[0]})
+    send = {"in:" + _hash(u): u for u in offered}
+    have = phone_review._and([f"in {x}" for x in said]) if len(said) < 4 else f"in {len(said)} units"
+    return phone_review._ask("no-unit:" + _hash(recorded, offered, value), f"You have {name} {have}. Which unit is {value if several else 'it'} in?",
+                             [*((v, f"In {x}") for v, x in zip(send, said)), ("no", "No unit")], True, kind="no-unit", send=send)
 
 
 def _already_ask(those, one):
@@ -675,10 +713,18 @@ class _Results(_Typed):
 
     def _good(self, typed_, at, lab):
         """[(place, routes_manual's row)] of the rows with nothing wrong."""
-        out, had = [], {}
-        for n, r in typed_:
+        out, had, self.no_unit = [], {}, []
+        bare = collections.Counter(_fold(self._lands(r["test"])) for _, r in typed_ if not r["unit"])
+
+        def read(r):
             row = routes_manual.Row.model_construct(date=at[0], time=at[1], lab=lab, **r)
             (_, got, _, _), = routes_manual.read([row])
+            return row, got
+        for n, r in typed_:
+            row, got = read(r)
+            if got and got["x"] is not None and not r["unit"] and (unit := self._unit(r, bare)):
+                r = {**r, "unit": unit}
+                row, got = read(r)
             found = _row_problems(r, got, self.labs.numbers(self._lands(r["test"])), self.maybe.get(n), self.sent[n])
             if not found and got is None:
                 found = [("value", UNREAD)]
@@ -692,6 +738,25 @@ class _Results(_Typed):
             if not self.bad(n, found):
                 out.append((n, row))
         return out
+
+    def _unit(self, r, bare):
+        """The unit of a number typed without one, where it's said to be in one its test has: asked (self.no_unit), once it's known which
+        lab it is. bare: how many rows of each lab have no unit."""
+        some = self.labs.find(r["test"])
+        if len({s.recorded for s in some}) > 1:
+            q = _picked(_lab_ask(r["test"], some, self.labs), self.answers)
+            some = [s for s in some if s.key == q["ask"]["picked"]]
+            if not some:
+                return ""
+        to = some[0].recorded if some else self._lands(r["test"])
+        had = self.labs.units(to)
+        offered = [u for _, u in had if _unit_said(u) and len(u) <= MOST["unit"]]
+        if not offered or offered[0] != next(u for _, u in had if u):   # (the last one can't be typed, or be seen)
+            return ""
+        q = _picked(_no_unit_ask(to, self.labs.recorded[to][0].name, offered, bool(had[0][1]), r["value"], bare[_fold(to)] > 1), self.answers)
+        if q["ask"]["id"] not in {x["ask"]["id"] for x in self.no_unit}:
+            self.no_unit.append(q)
+        return q["send"].get(q["ask"]["picked"], "")
 
     def _lands(self, name):
         some = self.labs.find(name)
@@ -718,6 +783,7 @@ class _Results(_Typed):
         """routes_manual.checked's of the rows, as body and c. Whether nothing's wrong with them."""
         self.asks = []
         own, named = self._own(rows)
+        self.asks += self.no_unit
         self.body = routes_manual.Rows.model_construct(rows=named, items=[], units={}, save=True, keep_duplicates=False)
         self.c = routes_manual.checked(self.db, self.pid, self.body, self.files, own)
         self.names = self._names()   # (with nothing asked yet: as what's here already is said)
@@ -735,7 +801,7 @@ class _Results(_Typed):
             if out:
                 rows, here = [r for k, r in enumerate(rows, start=1) if k not in here], []
                 if not rows or not self._check(rows):
-                    self.asks, self.c = [q], None
+                    self.asks, self.c = [*self.no_unit, q], None
                     return
         if not phone_review._open(self.asks):   # (which lab it is comes first: its unit is what's asked next)
             self.asks += [_picked(x, self.answers) for x in _unit_asks(self.c)]
@@ -825,7 +891,7 @@ class _Visit(_Typed):
 # ---------------------------------------------------------------- the answer
 
 KINDS = {"labs": _Results, "visit": _Visit}
-ASKED = ("lab:", "unit:", "already:")   # how every question's id starts
+ASKED = ("lab:", "no-unit:", "unit:", "already:")   # how every question's id starts
 
 
 def _answer(t):
