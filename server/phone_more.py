@@ -12,7 +12,7 @@ there is, so a new one has to be put in its place.
 
 A record that can't be read closes none of this: the lists are then made of what can be (_seen), and "unread" says so.
 """
-import base64, contextlib, datetime, json, logging, re, sqlite3, threading
+import base64, contextlib, datetime, json, logging, re, sqlite3, threading, unicodedata
 
 from fastapi import HTTPException
 
@@ -560,6 +560,22 @@ def _fields(db, pid, uid):
         columns=[{"key": k, "label": label, "options": _choices({"any": "Anyone", "female": "Female", "male": "Male"}) if k == "sex" else None}
                  for k, label in (("lab", "Lab"), ("unit", "Unit"), ("sex", "Sex"), ("ageFrom", "Age from"), ("ageTo", "Age to"), ("low", "Low"), ("high", "High"))]))
     return fields
+
+
+SAME_NAME_SAID = "There's already {} {} on this phone. Give this one another name, like “{}”."
+
+
+def own_name(db, name, pid=None):
+    """Refused where another person on the phone has name, whatever its spaces and capital letters: 409 for a new one, 400 for profile pid.
+    One that shares its name already may keep it, written another way too."""
+    same = lambda x: " ".join(unicodedata.normalize("NFC", x or "").split()).casefold()   # noqa: E731
+    there = {i: n for i, n in db.execute("SELECT id, name FROM profiles")}
+    if same(name) == same(there.pop(pid, None)):
+        return
+    taken = {same(n): n for n in there.values()}
+    if had := taken.get(same(name)):
+        other = next((x for x in (f"{had} {c}." for c in "BCDEFGHIJKLMNOPQRSTUVWXYZ") if same(x) not in taken), f"{had} 2")
+        raise HTTPException(400 if pid else 409, SAME_NAME_SAID.format("an" if had[:1].upper() in "AEIO" else "a", line(had), line(other)))
 
 
 def set_field(db, pid, s, request, key, value):

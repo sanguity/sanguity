@@ -2232,6 +2232,9 @@ def new_profile(body: ProfileIn, request: Request, s=Depends(user), db=Depends(g
         now = db.execute("SELECT is_admin FROM users WHERE id=?", (s["id"],)).fetchone()
         if not may_create_profiles(db, {**dict(s), "is_admin": now["is_admin"] if now else 0}):
             raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
+        if config.PHONE:
+            from . import phone_more
+            phone_more.own_name(db, name)
         pid = prof.create_profile(db, name, owner_id=s["id"])
         activity.log(db, "create", s, pid, ip=_client_ip(request))
         return pid
@@ -2343,6 +2346,9 @@ def rename_profile(pid: int, body: ProfileIn, request: Request, s=Depends(user),
     with dbm.transaction(db):
         old = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
         if name != old:
+            if config.PHONE:
+                from . import phone_more
+                phone_more.own_name(db, name, pid)
             db.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
             activity.log(db, "rename", s, pid, {"from": old, "to": name}, _client_ip(request))
     return {"ok": True}

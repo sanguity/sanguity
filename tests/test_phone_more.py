@@ -22,7 +22,7 @@ import collections, contextlib, datetime, io, itertools, json, logging, os, rand
 from unittest import mock
 
 import test_phone_timeline as tl   # (first: it points the app at a folder of its own, in phone mode)
-from test_phone_mode import KEY, TMP, client, database, inside
+from test_phone_mode import KEY, TMP, client, database, inside, own_name
 from test_phone_timeline import CLINIC, OUTSIDE, ev, of, profile, put
 
 from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, emergency, export, followups,   # noqa: E402
@@ -680,6 +680,36 @@ class Profile(Case):
             journal.add(DB, pid, WHO, {"kind": "note", "t": "2026-03-03T10:00", "note": "Rash"})
         journal_photos.add(DB, pid, UID, picture())
         self.assertIn("1 file", self.get(pid)["removing"]["said"])
+
+
+class TwoOfOneName(Case):
+    """Each person on the phone has a name of their own."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.object(phone_more, "own_name", own_name))   # weakened: the real one back (test_phone_mode.setUpModule)
+
+    def test_a_new_one(self):
+        self.ok("POST", "/api/profiles", {"name": "Theo Zz"})
+        for name in ("Theo Zz", " theo  ZZ ", "THEO ZZ"):
+            self.no(409, "There's already a Theo Zz on this phone. Give this one another name, like “Theo Zz B.”.", "POST", "/api/profiles", {"name": name})
+        self.ok("POST", "/api/profiles", {"name": "Theo Zz B."})
+        self.no(409, "There's already a Theo Zz on this phone. Give this one another name, like “Theo Zz C.”.", "POST", "/api/profiles", {"name": "Theo Zz"})
+        self.ok("POST", "/api/profiles", {"name": "Anna Zz"})
+        self.no(409, "There's already an Anna Zz on this phone. Give this one another name, like “Anna Zz B.”.", "POST", "/api/profiles", {"name": "anna zz"})
+
+    def test_a_new_name(self):
+        a, b = (self.ok("POST", "/api/profiles", {"name": n})["id"] for n in ("Mia Zz", "Leo Zz"))
+        at = f"/api/profiles/{b}/phone/profile"
+        self.no(400, "There's already a Mia Zz on this phone. Give this one another name, like “Mia Zz B.”.", "PUT", at, {"key": "name", "value": "mia zz"})
+        self.assertEqual(DB.execute("SELECT name FROM profiles WHERE id=?", (b,)).fetchone()[0], "Leo Zz")
+        self.ok("PUT", at, {"key": "name", "value": "LEO zz"})
+        # (two that share one from before: each can be changed otherwise, and written another way)
+        DB.execute("UPDATE profiles SET name='Mia Zz' WHERE id=?", (b,))
+        self.ok("PUT", at, {"key": "sex", "value": "female"})
+        self.ok("PUT", at, {"key": "name", "value": "Mia Zz"})
+        self.ok("PUT", at, {"key": "name", "value": "Mia ZZ"})
+        self.ok("PUT", f"/api/profiles/{a}/phone/profile", {"key": "name", "value": "Mia Quill"})
 
 
 class Removing(Case):
