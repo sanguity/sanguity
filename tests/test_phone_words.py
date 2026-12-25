@@ -479,11 +479,11 @@ class Words(Forgetful):
         under = {r["title"]: r["under"].partition(", ")[2] for r in listed(pid)}
         none = "No words could be read in this scan, so search finds it by its title and details only."
         lost = "The words in this document couldn't be read, so search finds it by its title and details only."
-        for title, row, its in (("Two of five", "5 pages, some words on 2 couldn't be read", "Some words on 2 of 5 pages couldn't be read, so search may not find them."),
-                                ("One of two, no words", "2 pages, some words on 1 couldn't be read", "Some words on 1 of 2 pages couldn't be read, so search may not find them."),
+        for title, row, its in (("Two of five", "5 pages, 2 pages couldn't be fully read", "2 of 5 pages couldn't be fully read, so search may not find all their words."),
+                                ("One of two, no words", "2 pages, 1 page couldn't be fully read", "1 of 2 pages couldn't be fully read, so search may not find all their words."),
                                 ("Wounds", "2 pages", none), ("Wound", "", none), ("Fine", "2 pages", None), ("Lost", "its words couldn't be read", lost),
                                 ("Lost alone", "1 page, its words couldn't be read", lost),
-                                ("Slow", "some of its words couldn't be read", "Some words on this page couldn't be read, so search may not find it by them.")):
+                                ("Slow", "couldn't be fully read", "This page couldn't be fully read, so search may not find all its words.")):
             with self.subTest(title):
                 self.assertEqual((under[title], inside("GET", f"/api/profiles/{pid}/phone/documents/{docs[title]}").json()["words_said"]), (row, its))
         self.assertEqual({r["title"] for r in listed(pid, "fine")}, {"Two of five", "Slow", "Fine"})
@@ -500,7 +500,7 @@ class Words(Forgetful):
         with mock.patch.object(ocr, "MAX_PAGES", 3), reading(words):   # weakened: a hundred pages take a while
             until(lambda: state(doc) == "found")
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
-                         "Only the words on its first 3 pages were read, so search doesn't find it by what's on the others. Some words on 1 of those couldn't be read.")
+                         "Only the words on its first 3 pages were read, so search doesn't find it by what's on the others. 1 of those couldn't be fully read.")
 
     def test_what_is_said_of_a_long_one(self):
         """Of more than a hundred pages: those that weren't tried too, with words found or without, and with how many there are known or not (a TIFF's)."""
@@ -509,13 +509,13 @@ class Words(Forgetful):
         lost = "The words in this document couldn't be read, so search finds it by its title and details only."
         first = "Only the words on its first 100 pages were read, so search doesn't find it by what's on the others."
         none = "No words were found on its first 100 pages, and the others weren't read, so search finds it by its title and details only."
-        some = "Some words on 2 of those couldn't be read."
+        some = "2 of those couldn't be fully read."
         for state_, pages, unread, row, its in (
-                ("found", 150, 0, "", first), ("found", 150, 2, "some words on 2 couldn't be read", f"{first} {some}"), ("none", 150, 0, "", none),
-                ("none", 150, 2, "some words on 2 couldn't be read", f"{none} {some}"), ("none", 150, 100, "its words couldn't be read", lost),
-                ("found", None, 2, "some words on 2 pages couldn't be read", f"{first} {some}"), ("none", None, 1, "some words on 1 page couldn't be read", none + " Some words on 1 of those couldn't be read."),
+                ("found", 150, 0, "", first), ("found", 150, 2, "2 pages couldn't be fully read", f"{first} {some}"), ("none", 150, 0, "", none),
+                ("none", 150, 2, "2 pages couldn't be fully read", f"{none} {some}"), ("none", 150, 100, "its words couldn't be read", lost),
+                ("found", None, 2, "2 pages couldn't be fully read", f"{first} {some}"), ("none", None, 1, "1 page couldn't be fully read", none + " 1 of those couldn't be fully read."),
                 ("none", None, 100, "its words couldn't be read", lost), ("found", 100, 0, "", None),
-                ("found", 100, 100, "some words on 100 couldn't be read", "Some words on 100 of 100 pages couldn't be read, so search may not find them.")):
+                ("found", 100, 100, "100 pages couldn't be fully read", "100 of 100 pages couldn't be fully read, so search may not find all their words.")):
             with self.subTest(state=state_, pages=pages, unread=unread):
                 db = dbm.connect()
                 db.execute("INSERT OR REPLACE INTO document_text(doc_id, state, tries, at, pages, read, why, body) VALUES(?, ?, 1, ?, ?, 100, ?, ?)",
@@ -637,7 +637,7 @@ class Words(Forgetful):
                          {"source": "ocr", "why": "unread:1", "pages": 6, "read": 6, "capped": None, "body": "\n\n".join(f"the words of page {n}" for n in (1, 2, 3, 4, 6))})
         self.assertEqual([x["id"] for x in listed(pid, "words")], [doc])
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/documents/{doc}").json()["words_said"],
-                         "Some words on 1 of 6 pages couldn't be read, so search may not find them.")
+                         "1 of 6 pages couldn't be fully read, so search may not find all their words.")
 
     def test_a_first_and_a_last_page_that_kill_it(self):
         pid = new_profile()
