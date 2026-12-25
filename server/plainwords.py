@@ -75,8 +75,8 @@ def plain(v, is_html=False):
     return bidi.strip(v).replace("\r\n", "\n").strip()
 
 
-# a character nobody sees, with no width; one that joins two letters or parts them (U+200C, U+200D) only where no letter beside it is Latin: another script's words need theirs, and emoji
-_UNSEEN = re.compile("[\u00ad\u180e\u200b\u2060-\u2064\u206a-\u206f\ufeff]|(?<![^\\x00-\u024f])[\u200c\u200d]|[\u200c\u200d](?![^\\x00-\u024f])")
+# a character nobody sees, with no width or a blank one (Hangul's fillers); one that joins two letters or parts them (U+200C, U+200D) only where no letter beside it is Latin: another script's words need theirs, and emoji
+_UNSEEN = re.compile("[\u00ad\u034f\u115f\u1160\u180e\u200b\u2060-\u2064\u206a-\u206f\u3164\ufeff\uffa0\U000e0001]|(?<![^\\x00-\u024f])[\u200c\u200d]|[\u200c\u200d](?![^\\x00-\u024f])")
 
 
 def line(v):

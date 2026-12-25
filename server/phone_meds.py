@@ -227,7 +227,7 @@ class _Book:
 
 def called(m):
     """Its name on the screens: the person's own entry's with the strength they typed in, unless the name has that or a strength of its own."""
-    name, typed = line(m.get("name")), line(medications.typed_strength(m)) if m.get("own") else ""
+    name, typed = line(m.get("name")) or "A medication without a name", line(medications.typed_strength(m)) if m.get("own") else ""
     close = lambda t: "".join(t.split()).casefold()   # noqa: E731
     return f"{name} {typed}" if typed and not _STRENGTH.search(name) and not re.search(rf"(?<![\d.,]){re.escape(close(typed))}(?!\w)", close(name)) else name
 
@@ -671,11 +671,11 @@ def _line(b, m, r):
 
 def _with_it(b, m, r):
     """" until Dec 10, 2026, when the medicine stops" of a line that ends with its medication, before any end of its own; "" for another, where that
-    has no day, or while it's on hold. One that would begin only after it says so."""
+    has no day, or while it's on hold. One that would begin only after it says so. It stops through that day: "stopped" is said from the next."""
     day, why = med_reminders.ends(r, m)
     if why != "stopped" or no_day(day) or day != m.get("stop") or m.get("held") and day >= b.iso:
         return ""
-    stops, on = "stops" if _current(b, m) else "stopped", b.dates.on(day)
+    stops, on = "stops" if day >= b.iso else "stopped", b.dates.on(day)
     return f", after the medicine {stops} on {on}" if r["from"] > day else f" until {on}, when the medicine {stops}"
 
 

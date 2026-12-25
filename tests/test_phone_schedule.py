@@ -414,7 +414,7 @@ class Set(Case):
         stop, whole = "Dec 20, 2026", "1 tablet at 8:00 AM every day, from Dec 11, 2026"
         for start, until, today, want in (("2026-12-11", None, NOON, f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", "2027-03-01", NOON, f"{whole} until {stop}, when the medicine stops"),
                                           ("2026-12-11", "2026-12-20", NOON, f"{whole} until {stop}"), ("2026-12-11", "2026-12-15", NOON, f"{whole} until Dec 15, 2026"),
-                                          ("2026-12-11", None, "2026-12-19T23:50", f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", None, "2026-12-20T12:00", f"{whole} until {stop}, when the medicine stopped"), ("2026-12-11", None, "2026-12-21T12:00", f"{whole} until {stop}, when the medicine stopped"),
+                                          ("2026-12-11", None, "2026-12-19T23:50", f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", None, "2026-12-20T12:00", f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", None, "2026-12-21T12:00", f"{whole} until {stop}, when the medicine stopped"),
                                           ("2026-12-25", None, NOON, f"1 tablet at 8:00 AM every day, from Dec 25, 2026, after the medicine stops on {stop}")):
             with self.subTest(start=start, until=until, today=today):
                 self.alone()

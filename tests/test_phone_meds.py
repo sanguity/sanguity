@@ -298,16 +298,18 @@ def ten_years():
 STRONG = {"Magnesium": "Magnesium 200 mg"}   # the entries typed in with a strength of its own: the page has it in the line under the name
 
 
-def ends_with_it(said, state, found):
-    """A line as the page says it, in the phone's words where its medication's stop ends it: the page says "no end date", or the line's own later end."""
+def ends_with_it(said, state, found, today=""):
+    """A line as the page says it, in the phone's words where its medication's stop ends it: the page says "no end date", or the line's own later end.
+    today: the day (ISO), through which it stops, and "stopped" is said from the next."""
     over, ahead = re.match(r"Ended (.+): this medication stopped then$", state), re.search(r"; stops (.+?)(?:; |\.$)", found)
     if not over and (not ahead or state.startswith(("Ended", "Not on Today while"))):
         return said
-    day, stops = (over[1], "stopped") if over else (ahead[1], "stops")
+    ways = [f"{d:%b} {d.day}, {d.year}", f"{d.day} {d:%b %Y}", today] if today and (d := datetime.date.fromisoformat(today)) else []
+    day, stops = (over[1], "stops" if over[1] in ways else "stopped") if over else (ahead[1], "stops")
     return re.sub(r"(?:, no end date| until [^(]+?)?( \([^()]+ time\))?$", lambda m: f" until {day}, when the medicine {stops}{m[1] or ''}", said, count=1)
 
 
-def as_phone(page):
+def as_phone(page, today):
     """The page's answer in the phone's words, where those differ on purpose."""
     named = lambda r: {**r, "name": STRONG.get(r["name"], r["name"])}   # noqa: E731
     what = lambda r: {**named(r), "what": r["what"] and re.sub(r"^[^,]+", lambda m: STRONG.get(m[0], m[0]), r["what"])}   # noqa: E731
@@ -326,7 +328,7 @@ def as_phone(page):
         supply_said = p["supply"] and [supply_(t) for t in p["supply"]]
         if p["kind"] == "Your own entry" and not p["fills"] and supply_said == [phone_meds.NO_FILL]:   # (the phone has nothing to say of it)
             supply_said = None
-        return {**p, "lines": [[ends_with_it(a, b, p["found"]), b] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
+        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
     return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
             "ended": [named(m) for m in page["ended"]], "pages": {k: page_(p) for k, p in page["pages"].items()}}
 
@@ -353,12 +355,12 @@ class Same(unittest.TestCase):
                             mine.append(((name, zone, wall), *whole(pid)))
         for (case, got, pages), page in zip(mine, own_clocks(on_the_page(runs)), strict=True):
             with self.subTest(case):
-                self.same(got, pages, page)
+                self.same(got, pages, page, case[2][:10])
         settle()
         return mine
 
-    def same(self, got, pages, page):
-        page = as_phone(page)
+    def same(self, got, pages, page, today):
+        page = as_phone(page, today)
         label = {"taken": "Taken", "late": "Taken late", "skipped": "Skipped"}
         self.assertEqual([(r["at"], r["name"], r["at_said"], r["amount_said"], [r["said"]] if r["said"] else [], None if r["state"] else r["what"]) for r in got["today"]],
                          [(r["at"], r["name"], r["slot"], r["amount"], r["logged"], r["what"]) for r in page["today"]])
@@ -821,6 +823,14 @@ class Page(Same):
             self.assertIn(words, said)
         with database() as db:   # (kept as it came)
             self.assertEqual(med_reminders.listing(db, pid)[0]["amounts"][0]["unit"], x("tablets"))
+
+    def test_a_name_that_cant_be_seen(self):
+        settle()
+        pid = profile()
+        bring(pid, listed(med("\u200b\u3164", "2026-01-01", "Take 1", "Active")))
+        with now(NOON):
+            got, pages = whole(pid)
+        self.assertEqual(([m["name"] for m in got["now"]], list(pages.values())[0]["name"]), (["A medication without a name"], "A medication without a name"))
 
     def test_every_sample(self):
         pids, held = {}, 0
@@ -1457,7 +1467,8 @@ class Words(unittest.TestCase):
         """Direction marks, characters with no width and line breaks go; a joiner that another script's words or an emoji need stays, and so does all else."""
         for v, want in (("Ficti\u202epril\u200b 10\ufeff mg", "Fictipril 10 mg"), ("Take 1 \r\n\n  0 a\u2028day\n", "Take 1 0 a day"), ("a\u200db\u200c", "ab"), ("\u200c5 mg\u200d", "5 mg"),
                         ("\u0645\u06cc\u200c\u062e\u0648\u0631\u0645", "\u0645\u06cc\u200c\u062e\u0648\u0631\u0645"), ("\U0001f469\u200d\u2695\ufe0f x", "\U0001f469\u200d\u2695\ufe0f x"),
-                        ("8:00\u00a0AM  two", "8:00\u00a0AM  two"), ("\u200b", ""), (None, ""), (7, "")):
+                        ("8:00\u00a0AM  two", "8:00\u00a0AM  two"), ("\u200b", ""), (None, ""), (7, ""),
+                        ("a\u034fb\u115fc\u1160d\u3164e\uffa0f\U000e0001", "abcdef"), ("\u3164", ""), ("\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f", "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f")):   # (Scotland's flag)
             self.assertEqual(plainwords.line(v), want, ascii(v))
 
     def test_nothing_reads_as_advice(self):
