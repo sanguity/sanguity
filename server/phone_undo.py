@@ -353,28 +353,57 @@ def _mine(fixes, notes):
 
 def unsure(db, rest, pid):
     """Of a profile whose records can't all be read (rest: a database with what can): {a correction's id: the records it's of}, of each that
-    can't be read and may say which medication a record is of; and None: the records that can't be read, where there are any."""
+    can't be read and may say which medication a record is of; None: the records that can't be read, where there are any; and (a correction's id, those of
+    the joins between): the records that are joined into one of another kind that it's of, as they're by themselves again while that's hidden, or (None,
+    the join's id) into one that can't be read."""
     from . import edits, medications
     gone = {t: {r["id"]: r for r in db.execute(f"SELECT {columns} FROM {t} WHERE profile_id=?", (pid,))}
             for t, columns in (("edits", "id, target, action, other"), ("events", "id"))}
+    joins = [r for r in gone["edits"].values() if r["action"] == "merge"]
     for t, x in gone.items():
         for (i,) in rest.execute(f"SELECT id FROM {t}"):
             x.pop(i, None)
-    out, by = {None: set(gone["events"])} if gone["events"] else {}, collections.defaultdict(set)
-    for e in medications.raw(rest, pid)["events"] if gone["edits"] else ():
-        for k in edits.keys_of(e) if e.get("k") in medications.MED_KINDS else ():
-            by[edits.target_hash(k)].add(e["id"])
+    out = {None: set(gone["events"])} if gone["events"] else {}
+    events = medications.raw(rest, pid)["events"] if gone["edits"] or gone["events"] and joins else ()
+    by, others = _by_target(events)
     for i, r in gone["edits"].items():   # (whose it is, and what it does, is kept in plain)
         of = by.get(r["target"], set()) | by.get(r["other"], set())
         if r["action"] in ("kind", "kind_rule") or of and r["action"] in ("rename", "hide", "merge"):
             out[i] = of
-    return out
+        ways = [((i,), r["target"])] if r["action"] == "hide" else []
+        for way, h in ways:   # (it grows by those joined into one that's joined)
+            for x in joins:
+                if x["target"] in others.get(h, ()) and x["id"] not in way and len(ways) < 1000:
+                    ways.append(((*way, x["id"]), x["other"]))
+                    if by.get(x["other"]):
+                        out[ways[-1][0]] = by[x["other"]]
+    return {**out, **(_joined_unread(joins, events) if gone["events"] else {})}
+
+
+def _by_target(events):
+    """Of these records: ({what a correction of one of a medication has as its target: their ids}, {that of another: all it has})."""
+    from . import edits, medications
+    by, others = collections.defaultdict(set), {}
+    for e in events:
+        hashes = {edits.target_hash(k) for k in edits.keys_of(e)}
+        for h in hashes:
+            if e.get("k") in medications.MED_KINDS:
+                by[h].add(e["id"])
+            else:
+                others[h] = hashes
+    return by, others
+
+
+def _joined_unread(joins, events):
+    """unsure()'s of the joins that are into none of these records (events), so perhaps into one that can't be read."""
+    by, others = _by_target(events) if joins else ({}, {})
+    return {(None, x["id"]): by[x["other"]] for x in joins if by.get(x["other"]) and x["target"] not in by and x["target"] not in others}
 
 
 def in_doubt(unsure, but=()):
     """The records that nothing that can be read says the medication of (unsure: unsure()'s), without the corrections in but; and 0,
     which stands for one that isn't known (_set_on). None where all can be told."""
-    return {i for k, ids in unsure.items() if k not in but for i in (0, *ids)}
+    return {i for k, ids in unsure.items() if not {*(k if isinstance(k, tuple) else (k,))} & {*but} for i in (0, *ids)}
 
 
 def _unread(db, sets, names, lost):
@@ -1330,6 +1359,11 @@ def _then(db, pid, iid, plan):
         raw = {**came, "events": [e for e in came["events"] if e["id"] not in records_]}
         its = {i for (i,) in db.execute("SELECT id FROM events WHERE import_id=?", (iid,))}
         blur = {k: left for k, x in given[3].items() if (left := x - its - (set() if k else back_.keys())) or not x}   # (what of the import can't be read goes as well)
+        blur = {k: x for k, x in blur.items() if not isinstance(k, tuple) or k[0] is not None}
+        if None in blur:   # (nothing will tell a join into one that went with the import from one into what can't be read)
+            joins = [r for r in db.execute("SELECT id, target, other FROM edits WHERE profile_id=? AND action='merge'", (pid,)) if r["id"] not in gone["edits"]]
+            joins += [{**row, "id": -n} for n, (t, row, _) in enumerate(back, 1) if t == "edits" and row["action"] == "merge"]
+            blur.update(_joined_unread(joins, [e for e in came["events"] if e["id"] not in its]))
         lost = set()
         meds = medications.whole(db, pid, gone["edits"], (raw, rows_, entries, blur), lost)[0]
         now = _State(db, meds, lost, hung, bodies=bodies, more=_ids(sets) - its)

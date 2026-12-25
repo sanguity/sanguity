@@ -2057,6 +2057,52 @@ class Rings(Undo):
         self.assertEqual((self.lines(pid)[i][0], self.reminders(pid), bool(n)), ("fictionamide", 0, True))
         self.assertIn("The schedule of “Fictionamide 5 mg” and its reminders stop", notes)
 
+    def test_a_record_joined_into_a_visit_whose_hiding_cant_be_read(self):
+        """While the visit is hidden the record is a medication's by itself again: where that correction can't be read, which one it's of is in doubt."""
+        for hurt in ("value", "target_key"):
+            with self.subTest(hurt):
+                pid = new_profile()
+                self.added(pid, an_export([self.F, self.G, self.VISIT]))
+                self.added(pid, self.joined((self.VISIT, self.F)))
+                self.added(pid, self.named((self.F, "Fictinol 5 mg")))
+                hide = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": self.event(pid, self.VISIT)[0]}).json()["id"]
+                i = self.line(pid, "Fictinol 5 mg")
+                self.damaged(pid, "edits", hide, hurt)
+                r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": self.event(pid, self.G)[0], "title": "Newinol 5 mg"})
+                self.assertEqual(r.status_code, 201, r.body)
+                said = " ".join(x["said"] for x in r.json().get("notes", ()))
+                self.assertIn(DOUBT.split(",")[0], said)
+                self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0), said)
+
+    def test_a_record_joined_into_one_that_cant_be_read(self):
+        """It's by itself again while that one can't be: what was set on it may remind only once it's looked at, whatever import is undone meanwhile."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        self.added(pid, self.joined((self.G, self.F)))
+        self.assertEqual(self.reminders(pid), 0)
+        iid = self.added(pid, an_export([record(5, "Otheramide 5 mg", NEW, "med")]))
+        self.damaged(pid, "events", self.event(pid, self.G)[0])
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn(DOUBT.split(",")[0], said or "")
+        self.assertEqual((self.lines(pid)[i][1], self.reminders(pid)), (1, 0), said)
+
+    def test_a_record_joined_into_one_that_goes_beside_what_cant_be_read(self):
+        """What it's joined into goes with the import: nothing tells by then whether that's what can't be read, so it's said to be in doubt, before the undo too."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, record(5, "Otheramide 5 mg", NEW, "med")]))
+        i = self.line(pid, "Fictionamide 5 mg")
+        iid = self.added(pid, an_export([self.G]))
+        self.added(pid, self.joined((self.G, self.F)))
+        self.damaged(pid, "events", self.event(pid, record(5, "Otheramide 5 mg", NEW, "med"))[0])
+        then, note = self.told(pid, iid)
+        said = self.undo(pid, iid)
+        self.assertEqual((then, done(then)), (note, said))
+        self.assertIn(DOUBT.split(",")[0], said or "")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0), said)
+
     def test_the_list(self):
         """Its form, the paused ones first, at most so many and the rest counted, each whole however long the names are."""
         long = lambda n: f"{chr(65 + n)}{chr(97 + n) * 150}ol"   # noqa: E731
