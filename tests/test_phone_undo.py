@@ -3085,9 +3085,9 @@ class Damaged(Undo):
         use for it. One that nothing plain tells about stays, and is said."""
         self.whole()
         sound = self.entries()
-        both, first = "The schedule you made for it and its logged doses stay.", sound[self.first]
+        both, first = "Its schedule and logged doses stay.", sound[self.first]
         self.assertIn(both, first["note"])
-        less = {"med_doses": "The schedule you made for it stays.", "med_reminders": "Its logged doses stay."}   # (what that says is of the very row that can't be read)
+        less = {"med_doses": "Its schedule stays.", "med_reminders": "Its logged doses stay."}   # (what that says is of the very row that can't be read)
         for t, i, column in self.values():
             other = {**first, "note": first["note"].replace(both, less.get(t, both))}
             for value in (SCRAP, self.PLAIN) if column in ("body", "value", "mapping") else (SCRAP,):

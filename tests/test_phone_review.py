@@ -1199,10 +1199,10 @@ class Meds(unittest.TestCase):
         """A change says a name or a dose, and the records make it another: that's said too."""
         m = phone_review._Meds()
         m.told_of["a"] = {"name": "Other", "dose": "One daily"}
-        was = {"a": {"name": "Mine", "now": True, "dose": "Two daily", "hidden": False}}
-        m.compare(was, {"a": {"name": "Other", "now": True, "dose": "One daily", "hidden": False}})
+        was = {"a": {"name": "Mine", "called": "Mine", "now": True, "dose": "Two daily", "hidden": False}}
+        m.compare(was, {"a": {"name": "Other", "called": "Other", "now": True, "dose": "One daily", "hidden": False}})
         self.assertEqual(m.told(), [])
-        m.compare(was, {"a": {"name": "Another", "now": True, "dose": "Nine daily", "hidden": False}})
+        m.compare(was, {"a": {"name": "Another", "called": "Another", "now": True, "dose": "Nine daily", "hidden": False}})
         self.assertEqual(m.told(), ["“Mine” will be called “Another”", "“Mine” will say to take it so: “Nine daily”"])
 
     def test_doses_later_than_now(self):
@@ -1866,7 +1866,7 @@ def notes_of_lines():
             "two": [(dose, {}, "Aa", ["Bb", "Cc"], "Dd", False)], "doubt": [(dose, {}, "Aa", to, False) for to in ("Aa", "Bb")], "stays": [(dose, {}, "Aa", ["Bb"], False)],
             "line": [(what, dose, {}, "Aa") for what in ("had", "held", "again")] + [("had", ("med_reminders", 1), line_, "Aa", True)],
             "stops": [("Aa", {**line_, "remind": on}, part) for on in (0, 1) for part in (False, True)],
-            "gone": [("Aa", dict.fromkeys(x, True)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses"))]}
+            "gone": [("Aa", dict.fromkeys(x, mine)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses")) for mine in (True, False)]}
     if set(ways) != {k for k in vars(phone_lines._Says) if not k.startswith("_")} - {"notes"}:
         raise AssertionError("another sentence: say it here")
     with mock.patch.object(phone_review, "_scheduled", lambda body: "1 logged dose"):

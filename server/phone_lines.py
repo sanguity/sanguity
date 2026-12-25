@@ -269,9 +269,14 @@ class _Says:
 
     def gone(self, name, what):
         """what: {the table of what stays: whether the person made all of it}."""
-        does, both = "goes too" if self.will else "isn't among your medications any more", len(what) > 1
-        its = ("The schedule you made for it" + " and its logged doses" * both if what.get("med_reminders") else "Its schedule" + " and logged doses" * both) if "med_reminders" in what else "Its logged doses"
-        self.all.setdefault((((name,), f" {does}. {its} {'stays' if [*what] == ['med_reminders'] else 'stay'}."), None), None)
+        does = "goes too" if self.will else "isn't among your medications any more"
+        if "med_reminders" not in what:
+            its = "Its logged doses stay"
+        elif "med_doses" in what:
+            its = "The schedule you made for it and its logged doses stay" if what["med_reminders"] else "Its schedule and logged doses stay"
+        else:
+            its = "The schedule you made for it stays" if what["med_reminders"] else "Its schedule stays"
+        self.all.setdefault((((name,), f" {does}. {its}."), None), None)
 
     def notes(self):
         """[(how many paused lines it's of, the sentence)], those with one first, each at most MOST characters: of names and lines too long for that, less

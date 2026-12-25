@@ -252,8 +252,10 @@
   "What was set for “{}” will then be under “{}”: {}.",
   "What was set for “{}” will then be under “{}”: {}. Check that it belongs there.",
   "What was set while “{}” was “{}” and “{}” in one will then be under “{}”: {}. Check that it belongs there.",
-  "“{}” goes with this import. Its logged doses stay.",
-  "“{}” goes with this import. Its schedule and logged doses stay.",
-  "“{}” goes with this import. Its schedule stays."
+  "“{}” goes too. Its logged doses stay.",
+  "“{}” goes too. Its schedule and logged doses stay.",
+  "“{}” goes too. Its schedule stays.",
+  "“{}” goes too. The schedule you made for it and its logged doses stay.",
+  "“{}” goes too. The schedule you made for it stays."
  ]
 }
