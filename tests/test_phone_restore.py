@@ -465,11 +465,21 @@ out["mode"], out["same"] = os.stat(phone_backup.RESTORING).st_mode, (keys, kept)
             self.assertEqual(stat.S_IMODE(said["mode"]), 0o700)
             self.assertEqual(said["password"], password)
             day = pb.datetime.datetime.fromtimestamp(self.made_at(file, password)).date().isoformat()
-            self.assertEqual(said["status"], {"password": password is not None, "saved": day, "ask": False})
+            self.assertEqual(said["status"], {"password": password is not None, "saved": day, "ask": False, "lacks_said": None})
             self.same(contents(data(home), [A]), old_contents())
             self.assertEqual(beside(home), [])
             self.assertFalse(os.path.exists(os.path.join(data(home), pb.READY)))
             self.opens(home)
+
+    def test_a_backup_that_lacked_a_file_still_says_so(self):
+        """It's the last one saved, so what's said of that is said here too."""
+        def change(folder, manifest):
+            with contextlib.closing(sqlite3.connect(os.path.join(folder, "sanguity.db"))) as db:
+                os.remove(os.path.join(folder, next(n for n, kind in sorted(backup.named_files(db).items()) if kind == "upload")))
+        home = phone_like("lacking", None)
+        said = run(home, restoring(home, put_together(change), None, OPENED))
+        self.assertIsNone(said["stopped"], said)
+        self.assertEqual(said["status"]["lacks_said"], "Missing on this phone, so not in this backup: 1 uploaded file.")
 
     def made_at(self, file, password):
         with open(file, "rb") as f:
