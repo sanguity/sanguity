@@ -192,7 +192,7 @@ class Page(Case):
         seen, runs, mine = set(), [], []
         for key, p in page.items():
             got = of(pid, key)
-            self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(made.own_clock(said), can) for said, _, can in p["lines"]]), key)
+            self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(made.own_clock(made.ends_with_it(said, state, "")), can) for said, state, can in p["lines"]]), key)
             for x, (_, state, _) in zip(got["lines"], p["lines"]):
                 self.assertTrue(state.startswith(re.split(" or |, and| until", x["state_said"])[0]), (state, x["state_said"]))
                 seen.add(x["state"])
@@ -393,6 +393,61 @@ class Set(Case):
         self.assertEqual(self.move(pid, "09:30"), ends, "by the time it was for")
 
     TOMORROW = "Schedule saved. It counts from tomorrow: today's dose is already logged."
+
+    def test_a_time_without_an_amount(self):
+        """Where one time has an amount and another none, the line says so of each; with none at all, or all, it's as the page says it."""
+        for times, said in ((at(("08:00", 1, "tablet"), "20:00"), "1 tablet at 8:00 AM, and 8:00 PM without an amount, every day"),
+                            (at("08:00", ("20:00", 1, "tablet")), "8:00 AM without an amount, and 1 tablet at 8:00 PM, every day"),
+                            (at(("08:00", 1, "tablet"), ("14:00", None, "tablet"), ("20:00", 2, "tablets")), "1 tablet at 8:00 AM, 2:00 PM without an amount, and 2 tablets at 8:00 PM, every day"),
+                            (at(("08:00", 1, "tablet"), "08:00"), "1 tablet and a dose without an amount at 8:00 AM, every day"),
+                            (at(("08:00", 1, "tablet"), "20:00", "20:00"), "1 tablet at 8:00 AM, and 2 doses at 8:00 PM without an amount, every day"),
+                            (at("08:00", "20:00"), "8:00 AM and 8:00 PM every day"), (at(("08:00", 1, "tablet"), ("20:00", 1, "tablet")), "1 tablet at 8:00 AM and 1 tablet at 8:00 PM every day")):
+            with self.subTest(said):
+                self.alone()
+                pid = made.simple(None)
+                got = ask("POST", pid, {**of(pid)["new"], "times": times}).json()
+                self.assertEqual((got["lines"][0]["said"].replace("\u00a0", " "), [t["amount"] for t in got["lines"][0]["times"]]), (said + ", from Dec 11, 2026, no end date", [t["amount"] for t in times]))
+                self.assertEqual(meds_of(pid)["now"][0]["schedule_said"].replace("\u00a0", " "), said)
+
+    def test_until_the_medication_stops(self):
+        """A line of one that has a stop day ends then, and says so: also with a later end of its own, once it's over, and where it would begin only after."""
+        stop, whole = "Dec 20, 2026", "1 tablet at 8:00 AM every day, from Dec 11, 2026"
+        for start, until, today, want in (("2026-12-11", None, NOON, f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", "2027-03-01", NOON, f"{whole} until {stop}, when the medicine stops"),
+                                          ("2026-12-11", "2026-12-20", NOON, f"{whole} until {stop}"), ("2026-12-11", "2026-12-15", NOON, f"{whole} until Dec 15, 2026"),
+                                          ("2026-12-11", None, "2026-12-19T23:50", f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", None, "2026-12-20T12:00", f"{whole} until {stop}, when the medicine stopped"), ("2026-12-11", None, "2026-12-21T12:00", f"{whole} until {stop}, when the medicine stopped"),
+                                          ("2026-12-25", None, NOON, f"1 tablet at 8:00 AM every day, from Dec 25, 2026, after the medicine stops on {stop}")):
+            with self.subTest(start=start, until=until, today=today):
+                self.alone()
+                pid = made.profile()
+                with database() as db, dbm.transaction(db):
+                    medications.add_own(db, pid, phone.session(db), medications.check({"name": "Amoxifict", "start": "2026-12-01", "stop": "2026-12-20"}, True))
+                with database() as db:
+                    key, = med_reminders.current(db, pid)
+                got = ask("POST", pid, {**of(pid, key)["new"], "times": at(("08:00", 1, "tablet")), "from": start, "until": until}, key=key).json()["lines"][0]
+                self.assertEqual((got["until"], got["from"]), (until, start), "the form keeps what's typed")
+                with now(today):
+                    said = [of(pid, key)["lines"][0]["said"], made.page_of(pid, phone_meds.ref(key))["schedule"][0]["said"]]
+                self.assertEqual([x.replace("\u00a0", " ") for x in said], [want] * 2)
+        for end, want in (("2027-02", "no end date"), ("2027-02-30", "until Mar 2, 2027, when the medicine stops"), ("9999-12-31", "no end date")):   # (a file's: a month alone ends nothing here, so the doses go on)
+            with self.subTest(end):
+                self.alone()
+                pid = made.profile()
+                bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-06-01", end=end)))
+                made.line(pid, KEY, ["08:00"])
+                self.assertTrue(re.search(rf"(?:, | ){want}$", of(pid)["lines"][0]["said"]), of(pid)["lines"][0]["said"])
+
+    def test_a_unit_with_characters_that_arent_seen(self):
+        """The form has a file's unit as it's read, and sent back unchanged it's the one that's kept: nothing of the line has changed."""
+        pid, odd = made.simple(None), "tab\u202e\u200blets"
+        made.line(pid, KEY, ["08:00"], [{"amount": 2, "unit": odd}], start="2026-12-01")
+        made.line(pid, KEY, dose={"amount": 2, "unit": odd})
+        for x, change, k in zip(of(pid)["lines"], ({"until": "2027-01-31"}, {"until": "2027-01-31"}), ("times", "usual"), strict=True):
+            self.assertEqual([t["unit"] for t in x["times"]] or [x["usual"]["unit"]], ["tablets"])
+            self.assertNotIn("\u202e", x["said"])
+            r = ask("PUT", pid, {**x, **change}, x["id"])
+            self.assertEqual((r.status_code, r.json()["done_said"], len(r.json()["lines"])), (200, "Schedule saved.", 2), r.body)
+        kept = stored(pid)
+        self.assertEqual((kept[0]["amounts"][0]["unit"], kept[1]["dose"]["unit"]), (odd, odd))
 
     def test_a_change_counts_from_today(self):
         """New times, amounts or days: the days before keep the line they had, as one that ended, with what was taken of them."""
