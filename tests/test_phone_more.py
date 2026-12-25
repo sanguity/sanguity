@@ -899,6 +899,9 @@ class Export(Made):
             self.assertIn(x, said)
         for x in ("documents/ ", "journal/photos/", "insurance/", "cycle/", "watch/"):
             self.assertNotIn(x, said, "it isn't in this one")
+        said, last = said.split("\nOn a Sanguity server\n")
+        for x in ("python -m server.manage import PROFILE_NUMBER", "docker compose exec app"):
+            self.assertIn(x, last, "a server's upload page sends whoever has it to this")
         for x in ("python", "docker", "server", "Costs", "Waiting for you", "import page", "profile", "install)", " by phone", "corrections"):
             self.assertNotIn(x, said)
         said = self.opened(self.make(rich(OTHER, "Robinia"))[1])["README.txt"].decode()

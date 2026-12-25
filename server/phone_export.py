@@ -254,6 +254,15 @@ FOR_THE_APP = (("data.json", "the records, doses, reminders and notes"), ("setti
                ("watch/", "watch and phone data"), ("cycle/", "cycle records"), ("activity.json", "what was done in the app, and when"))
 
 
+ON_A_SERVER = """On a Sanguity server
+
+  For whoever runs one, to load all of this into an empty profile, or in place of one's records:
+  python -m server.manage create-profile "Name" USERNAME      (prints the new profile's number)
+  python -m server.manage import PROFILE_NUMBER /path/to/this.zip
+  In Docker, copy this zip to the backups folder first, and give its place in the container:
+  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip"""
+
+
 def readme(p, now, names, gone):
     """The zip's README.txt, for a person with a phone. names: what's in the zip; gone: how many files its records name that
     weren't there. Its first line is what reads an export back (importers/sanguity.py _whose)."""
@@ -273,7 +282,7 @@ def readme(p, now, names, gone):
         "  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.",
         "Without the app\n\n" + (f"  Open the zip file on a computer or in your phone's files. These can be read there:\n\n{files}" if files else
                                   "  There are no documents or photos in this file, so there's little in it to read without Sanguity."),
-        f"The rest is for Sanguity to read:\n\n{listed(FOR_THE_APP)}") if x) + "\n"
+        f"The rest is for Sanguity to read:\n\n{listed(FOR_THE_APP)}", ON_A_SERVER) if x) + "\n"
 
 
 # ---------------------------------------------------------------- what can still be read
