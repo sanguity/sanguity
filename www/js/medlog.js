@@ -47,6 +47,8 @@ function phoneMed(meds) {
     return !best.length || best.length > 1 && rank(best[0]) === rank(best[1]) ? k : best[0].key;
   };
 }
+/* a phone's amount written out in full, no more than 12 digits of it, as the server says it (med_log.phone_doses) */
+const phoneNumber = n => (s => s.includes("e") ? n.toLocaleString("en-US", {useGrouping: false, maximumSignificantDigits: 12}) : s)(String(+n.toPrecision(12)));
 function medLogLoad() {
   const of = phoneMed(MEDS);
   const typed = (Array.isArray(DATA.doses) ? DATA.doses : []).filter(d => d && DOSE_LABEL[d.status] && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.t || ""))
@@ -54,7 +56,7 @@ function medLogLoad() {
   const sent = (typeof WATCH === "object" && WATCH && Array.isArray(WATCH.med_doses) ? WATCH.med_doses : [])
     .filter(r => Array.isArray(r) && (r[2] === "taken" || r[2] === "skipped") && r[1] && isFinite(zParse(String(r[0]))))
     .map(r => ({id: null, key: of(r[1], isoDay(zParse(String(r[0])))), name: String(r[1]), t: String(r[0]), ts: zParse(String(r[0])), status: r[2], note: "",
-      dose: typeof r[3] === "number" ? `${r[3]} ${r[4] || ""}`.trim() : "", phone: true, app: r[5] || "phone"}));
+      dose: typeof r[3] === "number" ? `${phoneNumber(r[3])} ${r[4] || ""}`.trim() : "", phone: true, app: r[5] || "phone"}));
   DOSES = [...typed, ...sent].filter(d => isFinite(d.ts)).sort((a, b) => a.ts - b.ts);
   medLogControls();
 }

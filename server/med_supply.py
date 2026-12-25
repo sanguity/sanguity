@@ -56,7 +56,7 @@ def _whole(v, most, say):
 
 
 def _amount(v, say, zero=False):
-    """v as an amount above 0 (zero: or 0), at most AMOUNT_MAX, rounded as med_reminders.amount rounds: one above 0 still
+    """v as an amount above 0 (zero: or 0), at most AMOUNT_MAX, rounded to 4 decimals: one above 0 still
     above 0 once rounded (review M4: never kept as 0)."""
     if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)) \
             or v > AMOUNT_MAX or not (v >= 0 if zero else v > 0):   # (review I1) an int as it is: no OverflowError
