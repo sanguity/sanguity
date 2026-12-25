@@ -229,7 +229,7 @@ class ThereAndBack(unittest.TestCase):
         r = review(pid, jid)
         self.assertEqual([a for a in r["asks"] if a["must"]], [])
         got = about_of(r)
-        self.assertEqual((got["Birth date"], got["Sex"], got["Blood type"], got["Height"]), ("Jun 15, 1960", "Female", "O+", "1"), got)
+        self.assertEqual((got["Birth date"], got["Sex"], got["Blood type"], got["Height"]), ("Jun 15, 1960", "Female", "O+", "1 height"), got)
         self.assertEqual(len(got["Own range"]), len(own(src)["ranges.overrides"]))
         self.assertFalse([x for x in said(r) if "aren't added" in x or "left out" in x and "watch" in x], said(r))
         self.assertEqual(add(pid, jid)["state"], "saved")
@@ -290,8 +290,8 @@ class Whose(unittest.TestCase):
         r, out = brought(pid, files_of(about=ABOUT, watch=WATCH))
         self.assertEqual(r["groups"][0], {"name": "About Ben", "n": 13, "more": 0, "rows": [
             {"what": what, "value": value, "day": None, "ahead": False} for what, value in (
-                ("Birth date", "Mar 14, 1986"), ("Sex", "Male"), ("Height", "1"), ("Own range", "Ferritin: 20 to 200 ng/mL"), ("Own range", "Zinc: 20 to 200 ug/dL"),
-                ("Own range", "Glucose: 20 to 200 mg/dL"), *(("Lab name", f"Quix{x} is shown as “Mine {x}”") for x in "abcde"), ("Milestones", "1"),
+                ("Birth date", "Mar 14, 1986"), ("Sex", "Male"), ("Height", "1 height"), ("Own range", "Ferritin: 20 to 200 ng/mL"), ("Own range", "Zinc: 20 to 200 ug/dL"),
+                ("Own range", "Glucose: 20 to 200 mg/dL"), *(("Lab name", f"Quix{x} is shown as “Mine {x}”") for x in "abcde"), ("Milestones", "1 milestone"),
                 ("Units", "mmol/L, g/L (SI), kg, °C, cm"))]})
         self.assertNotIn(OWN_STAY, said(r))
         self.assertIn("This export also adds 1 dose a phone or watch logged.", said(r))
@@ -481,7 +481,7 @@ class Whose(unittest.TestCase):
         keep, use, _ = (o["value"] for o in r["asks"][0]["options"])
         answer(pid, jid, {"born": use})
         r = review(pid, jid)
-        self.assertEqual((about_of(r)["Birth date"], about_of(r)["Height"], [x for x in said(r) if "stay" in x or "fit" in x]), ("Mar 14, 1986", "1", ["Your blood type here stays as it is."]))
+        self.assertEqual((about_of(r)["Birth date"], about_of(r)["Height"], [x for x in said(r) if "stay" in x or "fit" in x]), ("Mar 14, 1986", "1 height", ["Your blood type here stays as it is."]))
         answer(pid, jid, {"born": keep})
         r = review(pid, jid)
         self.assertEqual([x for x in said(r) if "stay" in x or "fit" in x],
@@ -628,7 +628,7 @@ class Hostile(unittest.TestCase):
                "_display": {"units": {"lab": "furlong"}, "dates.timeZone": "Asia/Tokyo"}}
         pid = new_profile()
         r, _ = brought(pid, files_of(about=json.dumps(bad)))
-        self.assertEqual({k: len(v) if isinstance(v, list) else v for k, v in about_of(r).items()}, {"Birth date": "Mar 14, 1986", "Height": "1", "Own range": 3, "Lab name": 5})
+        self.assertEqual({k: len(v) if isinstance(v, list) else v for k, v in about_of(r).items()}, {"Birth date": "Mar 14, 1986", "Height": "1 height", "Own range": 3, "Lab name": 5})
         told = " ".join(said(r))
         self.assertIn("These of the export's settings aren't as Sanguity has them, so they're left out: ", told)
         for x in ("sex", "maximum heart rate", "blood type", "milestones", "units", "“Tabs”", "“Key labs”"):
@@ -660,7 +660,7 @@ class Hostile(unittest.TestCase):
         pid = new_profile()
         r, _ = brought(pid, files_of(about={**ABOUT, "costs": {"taxStart": 4, "paymentChoices": {"csv-payments": {"words": ["clinic"]}}}}))
         self.assertIn("1 of the export's settings isn't one this app takes, so it's left out.", said(r))
-        self.assertEqual((about_of(r)["Other settings"], own(pid)["costs.taxStart"], "costs.paymentChoices" in own(pid)), ("1", 4, False))
+        self.assertEqual((about_of(r)["Other settings"], own(pid)["costs.taxStart"], "costs.paymentChoices" in own(pid)), ("1 other setting", 4, False))
 
     def test_a_list_far_too_long(self):
         """Left out alone, wherever in a setting it is; the others come."""

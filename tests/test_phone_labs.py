@@ -170,6 +170,12 @@ LATEST, UNJUDGED = f"{NONE} at its latest result", "1 result is in words."   # (
 NOT_LATEST = "No lab's latest number is outside its reference range"
 
 
+def unmarked(text):
+    """What the web page says of a flagged number, as the phone has it: "12 mg/L ▲ High on Nov 10" is "12 mg/L, high, on Nov 10"."""
+    text = re.sub(r" [▲▼◆] (High|Low|Flagged)( on )?", lambda m: f", {m[1].lower()}{',' + m[2] if m[2] else ''}", text)
+    return re.sub("^before it", "Before it", text)
+
+
 def phoned(text):
     """A sentence of the web page's as the phone has it: the labs whose results are in words are counted, not named; changes are in words."""
     def count(m):
@@ -177,7 +183,7 @@ def phoned(text):
         return f"{m[1]}{n} result{' is' if n == 1 else 's are'} in words"
     text = re.sub(r"(^|; )([^;]*?): given in words, not judged here", count, text)
     text = re.sub("^No result given in numbers is", "No number is", text).replace("latest result given in numbers is flagged", "latest result in numbers is flagged")
-    return text.replace("dated ahead of today", "dated after today").replace("results dated ahead", "results dated after today")
+    return unmarked(text).replace("dated ahead of today", "dated after today").replace("results dated ahead", "results dated after today")
 
 
 def arrows(chg):
@@ -191,7 +197,7 @@ def loose(text):
 
 def before(value, day, name="Virus (fictional)"):
     """A High number before a latest result in words."""
-    return f"; {name}: latest given in words, before it {value} mg/L ▲ High on 2026-05-{day:02d}"
+    return f"; {name}: latest given in words, before it {value} mg/L, high, on 2026-05-{day:02d}"
 
 
 # a day's results of every kind, each lab's written "high 08, flagged": a High at 08:00 and words their report flagged, dated by the
@@ -322,7 +328,7 @@ class Same(unittest.TestCase):
                                   "age": a["age_said"], "old": a["old"], "isNew": a["new"]}, {k: arrows(v) if k == "chg" else phoned(v) if k == "age" else v for k, v in b.items() if k != "id"}, at)
         words = [r for g in got["groups"] if g["name"] == phone_labs.IN_WORDS for r in g["labs"]]
         self.assertEqual([[r["name"], r["value"]["said"], r["value"]["flag"], r["value"]["day"], r["before_said"]] for r in words],
-                         [[n, v, FLAG.get(f), d, before] for n, v, f, d, before in page["words"]], at)
+                         [[n, v, FLAG.get(f), d, before and unmarked(before)] for n, v, f, d, before in page["words"]], at)
         said = page["find"] and phoned(page["find"])
         if ahead:   # (the page's period ends today: it says nothing of those)
             said = said and said.replace("The one lab", "One lab")
@@ -348,6 +354,7 @@ class Same(unittest.TestCase):
         if b["ahead"]:   # (the page's words name one dated ahead as the latest: test_dated_ahead has ours)
             return
         says = re.sub(r" from \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d,", ",", b["says"]).replace(" Left and right arrow keys step through them.", "")
+        says = re.sub(r"(?<=\S) (High|Low|Flagged)(?= \(|;|,)", lambda m: f", {m[1].lower()}", says)   # (a flag in the phone's form)
         self.assertEqual(re.sub(" +", " ", a["said"]), re.sub(" +(?=[ .,;])", "", says), at)
 
 
@@ -560,7 +567,7 @@ class Labs(Same):
                 listed = lead or value == high and kind == flagged   # (the words have a row)
                 alone = lead and texts[0][0].ljust(11, "T").ljust(19, "z").replace("zzzzzzzz", "12:00:00") > "2026-05-10" + (at or "T12:00:00")   # (a day alone is its noon)
                 self.assertEqual([r["id"].endswith("-words") for r in shown], [True] if alone else [False, True] if listed else [False], case)
-                self.assertEqual([r["before_said"] for r in shown], [f"before it: {value} mg/L{' ▲ High' * (value == high)}, 2026-05-10"] if alone else [None] * len(shown), case)
+                self.assertEqual([r["before_said"] for r in shown], [f"Before it: {value} mg/L{', high' * (value == high)}, 2026-05-10"] if alone else [None] * len(shown), case)
                 self.assertEqual(got["counts"]["outside"], int(value == high or lead and kind == flagged), case)
                 self.assertEqual([r["name"] for r in rows(labs(pid, "outside"))], [name] * len(shown) if got["counts"]["outside"] else [], case)
                 page = one(pid, shown[0]["key"])
@@ -738,21 +745,21 @@ class Labs(Same):
         # the words alone new: the number before them is said there too, though it was seen
         for what in ("one unit", "words with no unit"):
             got = labs(pids[what], "since")
-            self.assertEqual([r["before_said"] for r in rows(got)], [None, "before it: 12 mg/L ▲ High, 2026-05-09"], what)
+            self.assertEqual([r["before_said"] for r in rows(got)], [None, "Before it: 12 mg/L, high, 2026-05-09"], what)
             self.assertEqual(got["said"], f"{LATEST.replace('latest', 'latest new')}{before(12, 9, 'Zinc')}; {rest}", what)
 
     def test_the_order_of_a_day_is_said_only_where_known(self):
         """The chart's words, and the change since the result before."""
         seen_as()
         for results, said, change in (
-                ("high 08, in", "2 results, on the latest day 15.08 mg/L High and 5.00 mg/L, 1 outside reference range", None),
-                ("high 00, in 08", "2 results, on the latest day 15.00 mg/L High and 5.08 mg/L, 1 outside reference range", None),
-                ("high 08, bare 18", "2 results, on the latest day 15.08 mg/L High and 6.18 mg/L, 1 outside reference range", None),
-                ("in 08, low 10, in", "3 results, on the latest day 1.10 mg/L Low, 5.00 mg/L and 5.08 mg/L, 1 outside reference range", ("Down 3.98", "2026-05-10")),
-                ("in 08, low 10, in, high 18, bare", "5 results, on the latest day 15.18 mg/L High, 1.10 mg/L Low, 5.00 mg/L and 2 more, 2 outside reference range", None),
+                ("high 08, in", "2 results, on the latest day 15.08 mg/L, high; 5.00 mg/L, 1 outside reference range", None),
+                ("high 00, in 08", "2 results, on the latest day 15.00 mg/L, high; 5.08 mg/L, 1 outside reference range", None),
+                ("high 08, bare 18", "2 results, on the latest day 15.08 mg/L, high; 6.18 mg/L, 1 outside reference range", None),
+                ("in 08, low 10, in", "3 results, on the latest day 1.10 mg/L, low; 5.00 mg/L; 5.08 mg/L, 1 outside reference range", ("Down 3.98", "2026-05-10")),
+                ("in 08, low 10, in, high 18, bare", "5 results, on the latest day 15.18 mg/L, high; 1.10 mg/L, low; 5.00 mg/L; 2 more, 2 outside reference range", None),
                 ("high 08, in 10", "2 results, latest 5.10 mg/L, 1 outside reference range", ("Down 9.98", "2026-05-10")),
-                ("high 08, in 08", "2 results, latest 2 results: 15.08 mg/L High (3–10); 5.08 mg/L (3–10), 1 outside reference range", None),
-                ("high, in", "2 results, latest 2 results: 15.00 mg/L High (3–10); 5.00 mg/L (3–10), 1 outside reference range", None),
+                ("high 08, in 08", "2 results, latest 2 results: 15.08 mg/L, high (3–10); 5.08 mg/L (3–10), 1 outside reference range", None),
+                ("high, in", "2 results, latest 2 results: 15.00 mg/L, high (3–10); 5.00 mg/L (3–10), 1 outside reference range", None),
                 # the latest of the day before, where the one before may not be so
                 ("in 08 -1, high 08, in", None, ("Up 9.999", "2026-05-09")), ("in 08 -1, high, in 08", None, ("Up 9.919", "2026-05-09")),
                 ("in 08 -1, high 00, in 08", None, ("Up 9.919", "2026-05-09")), ("in 08 -1, in 10, high 18", None, ("Up 10.08", "2026-05-10")),
@@ -782,7 +789,7 @@ class Labs(Same):
             for x in (page, r):
                 self.assertEqual([v["said"] for v in (x["value"], *x["also"])], order)
             self.assertEqual([p.said for p in phone_labs._latest(s.points)], order)
-            self.assertIn(f"results: {order[0]} mg/L ", page["chart"]["said"])
+            self.assertIn(f"results: {order[0]} mg/L", page["chart"]["said"])
             self.assertEqual(labs(pid)["said"], f"{HIGH}.")
 
     def test_the_sentence_alone(self):
@@ -962,7 +969,7 @@ class OneLab(Same):
         for flag, said, note in (("A", "flagged", None), (None, None, phone_labs.NOT_JUDGED)):
             pid = profile("Later words", event(flag) if flag else [lab("Virus (fictional)", "mg/L", number, txt=texts)])
             all_ = rows(labs(pid))
-            self.assertEqual([(r["id"].endswith("-words"), r["before_said"]) for r in all_], [(True, "before it: 5 mg/L, 2026-01-10")])
+            self.assertEqual([(r["id"].endswith("-words"), r["before_said"]) for r in all_], [(True, "Before it: 5 mg/L, 2026-01-10")])
             got = one(pid, all_[-1]["key"])
             self.assertEqual([got["value"][k] for k in ("said", "flag", "note", "day")], ["Detected", said, note, "2026-05-10"])
             self.assertEqual((got["change_said"], got["age_said"]), (None, "6 months ago"))

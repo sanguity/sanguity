@@ -71,7 +71,6 @@ NOT_JUDGED = "given in words, not judged here"
 NOT_FLAGGED = "given in words, not flagged by its report"
 NO_RANGE = "no reference range"
 CRITICAL = "critical on its report"   # (ranges.js CRITICAL_SAID)
-MARKED = {None: "", "low": "▼ Low", "high": "▲ High", "flagged": "◆ Flagged"}   # (ranges.js flagWord)
 AHEAD = "Dated after today"
 # explain.js EXPLAIN_SAYS (test_phone_labs holds them to it)
 GENERAL = "This is about the test in general, not about any result in these records."
@@ -221,8 +220,9 @@ def _bare_said(bare, n, what=""):
 
 
 def _number_said(p, unit):
-    """ranges.js flaggedNumber: "6.9 mmol/L ▲ High, critical on its report"."""
-    return " ".join(x for x in (_cut(p.said, SHORT), _cut(unit, SHORT), MARKED[p.flag]) if x) + (f", {CRITICAL}" if p.critical else "")
+    """ranges.js flaggedNumber, without its mark: "6.9 mmol/L, high, critical on its report"."""
+    number = " ".join(x for x in (_cut(p.said, SHORT), _cut(unit, SHORT)) if x)
+    return ", ".join(x for x in (number, p.flag, p.critical and CRITICAL) if x)
 
 
 def _flagged_before_said(xs, on):
@@ -231,7 +231,7 @@ def _flagged_before_said(xs, on):
     said = []
     for s, last in xs[:3]:
         number = _number_said(last[0], s.unit)
-        said.append(f"; {_cut(s.name, SHORT)}: latest given in words, before it {number}{',' if number.endswith(CRITICAL) else ''} on {on(last[0].day)}")
+        said.append(f"; {_cut(s.name, SHORT)}: latest given in words, before it {number}{',' if last[0].flag or last[0].critical else ''} on {on(last[0].day)}")
     return "".join(said) + (f"; {len(xs) - 3:,} more flagged before a result in words" if len(xs) > 3 else "")
 
 
@@ -453,7 +453,7 @@ def _head(s, last, clock, today, most=SHORT):
 def _before_said(r, before, on):
     """latest.js: the number before a lab's latest result in words, in the words' row; None for none. before: _flagged_before's."""
     s, last = before.get(id(r.words)) or (r.s, r.last if r.before else [])
-    return f"before it: {'; '.join(_number_said(p, s.unit) for p in last[:AT_ONCE])}, {on(last[0].day)}" if last else None
+    return f"Before it: {'; '.join(_number_said(p, s.unit) for p in last[:AT_ONCE])}, {on(last[0].day)}" if last else None
 
 
 def _said_row(r, last, rid, clock, today, since, before, on):
@@ -659,15 +659,16 @@ def _chart_said(s, points, today, clock):
     n, last, flags = len(points), _latest(upto), [p.flag for p in points if p.flag]
     words = lambda p: (p.range_said or "").removesuffix(series.FROM_SETTINGS)   # noqa: E731
     one = lambda p: f"{_cut(p.said, SHORT)} {s.unit}".strip()   # noqa: E731
-    each = [" ".join(x for x in (one(p), FLAG_SAID[p.flag], words(p) and f"({words(p)})") if x) for p in last[:AT_ONCE]]
+    flagged = lambda p: f"{one(p)}, {p.flag}" if p.flag else one(p)   # noqa: E731
+    each = [f"{flagged(p)}{f' ({words(p)})' if words(p) else ''}" for p in last[:AT_ONCE]]
     out = f"{_cut(s.name, NAME)}: {n:,} result{'' if n == 1 else 's'}"
     day = _of_last_day(upto) if upto else []
     lead = _leads(day, clock)[0] if day else None
     rest = [p for p in day if p.t != lead.t]
     if rest and not _after([lead], rest, clock):
         rest = sorted((p for p in day if p is not lead), key=lambda p: (-_red(p), -p.t))
-        each = [f"{one(p)} {FLAG_SAID[p.flag] or ''}".strip() for p in [lead, *rest][:3]] + ([f"{len(day) - 3:,} more"] if len(day) > 3 else [])
-        out += f", on the latest day {', '.join(each[:-1])} and {each[-1]}"
+        each = [flagged(p) for p in [lead, *rest][:3]] + ([f"{len(day) - 3:,} more"] if len(day) > 3 else [])
+        out += f", on the latest day {'; '.join(each)}"
     elif last:
         out += f", latest {f'{len(last)} results: ' + '; '.join(each) if len(last) > 1 else one(last[0])}"
     if n > len(upto):

@@ -24,7 +24,7 @@ id: a row's own, no other row's in the list. key opens its page; two rows can ha
 value: the latest up to today, in numbers or words (phone_labs.py says which of one day). beside: another of that day, the
 flagged one where value isn't, else words beside a number and a number beside words, else the next latest, null where it's
 in "also"; with nothing else that day, the earlier number beside words; show both. In the list a lab whose latest result is in
-words has one row, theirs, with the number before them in before_said ("before it: 6.9 mmol/L ▲ High, Dec 13, 2026", null for
+words has one row, theirs, with the number before them in before_said ("Before it: 6.9 mmol/L, high, Dec 13, 2026", null for
 none and in every other row); words at their number's own time that lead have a row beside its own, and so have flagged words
 beside a flagged number.
 ahead_said: "Dated ahead" for a result dated after today.
