@@ -177,7 +177,7 @@ class Kept(Keeping):
         photo, pdf = (keep(pid, sent(pid, [f])).json()["docs"][0]["doc"] for f in (("photo.jpg", page(301)), ("letter.pdf", LETTER)))
         sandbox.reader = None
         with reading(words.by_width({301: "tourmaline was found here"})):
-            until(lambda: text(photo) and text(pdf))
+            until(lambda: words.state(photo) == words.state(pdf) == "found")
         self.assertEqual([[x["id"] for x in listed(pid, q)] for q in ("tourmaline", "zinnwaldite")], [[photo], [pdf]])
 
     def test_photos_as_the_pages_of_one(self):
