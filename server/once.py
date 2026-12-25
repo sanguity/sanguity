@@ -104,21 +104,34 @@ async def handle(request, call_next, token, access, still):
                 _running.add(key)
                 break
         if kept:
-            return _replay(kept) if await anyio.to_thread.run_sync(still, request, kept[4]) else await call_next(request)
+            try:
+                let_in = await anyio.to_thread.run_sync(still, request, kept[4])
+            except Exception as e:
+                if dbm.saved.get() is None:
+                    raise
+                from . import phone_damage   # (phone mode) it was made, though that can't be asked now
+                full = await anyio.to_thread.run_sync(phone_damage.full, e)
+                return look(bool(full), raises=None if full else e)
+            return _replay(kept) if let_in else await call_next(request)
         if time.monotonic() - began > WAIT:   # the first never answered: this one is tried as sent
             return await call_next(request)
         await anyio.sleep(0.05)
+    ended = False
     try:
         resp = await call_next(request)
         if resp.status_code == 500 and dbm.saved.get():   # look()'s
             _keep(key, resp, access(request))
         if resp.status_code != 201:
+            ended = True
             return resp
         body = b"".join([chunk async for chunk in resp.body_iterator])
         out = Response(content=body, status_code=resp.status_code)
         out.raw_headers = list(resp.raw_headers)
         _keep(key, out, access(request))
+        ended = True
         return out
     finally:
+        if not ended and dbm.saved.get():   # cancelled, once something was saved
+            _keep(key, look(), access(request))
         with _lock:
             _running.discard(key)

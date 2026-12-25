@@ -271,8 +271,11 @@ def _failed(db, j, e, stage, again=False):
     be saved, the job is marked failed on its own, its upload discarded after, as before #1826. (#1863) The files
     _import set aside (e.aside) are recorded with the failure, or discarded when it isn't (cancelled, or not saved); a
     fault in setting them aside undoes only that (a savepoint), the copy discarded, and the failure lands as it would. On a phone
-    its words are those kept of the first failure (_held); again: they couldn't be saved then, and it's in the log."""
+    its words are those kept of the first failure (_held); again: they couldn't be saved then, and it's in the log.
+    One that's done by then is saved, whatever failed after it: that's logged, and its upload stays."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
+    if config.PHONE and db.execute("SELECT 1 FROM jobs WHERE id=? AND state='done'", (jid,)).fetchone():
+        return log.error("import job %s: a step after it was saved failed: %s", jid, type(e).__name__)
     aside = getattr(e, "aside", None)   # (#1863) the upload _import set aside: recorded with the failure, or discarded
     mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
             (crypto.enc(_held.get(jid) or _explain(e, stage, db, pid)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
@@ -1180,12 +1183,7 @@ def _save(db, j, stamp=None, rev=None, tried=False):
                 from . import notify
                 notify.imported(db, pid, iid)
     if not cancelled:   # (a cancelled one's preview went once that committed, with its upload: _cancelled)
-        try:
-            _remove_preview(pid, jid)
-        except OSError as e:
-            if not config.PHONE:
-                raise
-            log.error("import job %s: its preview couldn't be removed: %s", jid, type(e).__name__)   # (it's saved: no failure, whose upload goes)
+        _remove_preview(pid, jid)
 
 
 def _remember_choice(db, pid, mod, applied, uid):

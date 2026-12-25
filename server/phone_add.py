@@ -255,6 +255,8 @@ def scan(db, pid, who, pages, title=None, day=None):
             full = phone_backup._is_full(e)
             if up is not None:
                 _drop(db, pid, up)
+            if dbm.saved.get():   # it's a document by now: main._answered says what's to be said
+                raise
             if full:
                 raise Refused(SCAN_FULL_SAID, 507) from None
             if isinstance(e, doc_add.Refused) and e.known:

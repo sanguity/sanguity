@@ -439,6 +439,36 @@ class Saved(unittest.TestCase):
                     self.assertIn(send(key + " another").status_code, (200, 201))
                     self.assertEqual(many(), was + 2)
 
+    def test_sent_again_while_it_still_fails(self):
+        """Who asks can't be told then, so neither can what was made: it's never that nothing was. Who isn't let in is refused."""
+        for name, room, said in (("SQLITE_FULL", no_room, phone_backup.LOOK_SAID), ("SQLITE_BUSY", contextlib.nullcontext, once.MAYBE_SAID)):
+            for lost in (True, False):   # its first answer was the 500, or the 201 that never came
+                with self.subTest(name, lost=lost):
+                    send, many = self.again("a new medication")
+                    key, unread = f"{name} {lost}", mock.patch.object(dbm.Connection, "execute", side_effect=[error(name) for _ in range(9)], create=True)   # weakened: SQLite's own error, for every read
+                    with self.full(True, name) if lost else contextlib.nullcontext(), room():
+                        self.assertEqual(send(key).status_code, 500 if lost else 201)
+                    with unread, room():
+                        r = send(key)
+                    self.assertEqual((r.status_code, r.json(), many()), (500, {"detail": said}, 1))
+                    self.assertEqual((send(key).status_code, many()), (500 if lost else 201, 1))
+        with mock.patch.object(mode.main, "_still_let_in", return_value=False), mock.patch.object(mode.main, "need", side_effect=HTTPException(403, "No.")), \
+                mock.patch("server.routes_phone_own.need", side_effect=HTTPException(403, "No.")):   # weakened: who has no access any more
+            self.assertEqual((send(key).status_code, many()), (403, 1))
+
+    def test_cancelled_once_it_is_saved(self):
+        """It has no answer, and the same sent again is told to look."""
+        send, many = self.again("a new medication")
+        real = mode.main._answered
+
+        async def cancelled(*a):
+            await real(*a)
+            raise asyncio.CancelledError
+        with mock.patch.object(mode.main, "_answered", cancelled), contextlib.suppress(asyncio.CancelledError, IndexError):   # weakened: the real one, cancelled as it ends
+            send("cancelled")
+        r = send("cancelled")
+        self.assertEqual((r.status_code, r.json(), many()), (500, {"detail": once.MAYBE_SAID}, 1))
+
     def test_as_it_is_saved(self):
         self.addCleanup(phone_damage.begins)
         for name, status, flag in (("SQLITE_FULL", 507, None), ("SQLITE_CORRUPT", 409, "damaged"), ("SQLITE_BUSY", 503, "busy")):
@@ -485,30 +515,39 @@ class Saved(unittest.TestCase):
         real, answers = doc_add.add, Answers()
         answers.pid = adding.new_profile()
 
-        def then(*a, **k):
-            real(*a, **k)
-            raise error("SQLITE_FULL")
+        def then(e):
+            def fails(*a, **k):
+                real(*a, **k)
+                raise e
+            return mock.patch.object(doc_add, "add", fails)   # weakened: the real one, then a disk's or SQLite's own error
         with mock.patch.object(doc_add, "_store", side_effect=error("SQLITE_FULL")):   # weakened: SQLite's own error, raised where it is
             r = answers.scan()
         self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_add.SCAN_FULL_SAID}))
-        with mock.patch.object(doc_add, "add", then):   # weakened: the real one, then SQLite's own error
-            r = answers.scan()
-        self.assertEqual((r.status_code, r.json()), (500, {"detail": phone_backup.LOOK_SAID}))
-        with database() as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (answers.pid,)).fetchone()[0], 1)
+        for e, said in ((error("SQLITE_FULL"), phone_backup.LOOK_SAID), (OSError(errno.EIO, "no"), once.MAYBE_SAID)):
+            answers.pid = adding.new_profile()
+            with self.subTest(said), then(e):
+                r = answers.scan()
+                self.assertEqual((r.status_code, r.json()), (500, {"detail": said}))
+                with database() as db:
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (answers.pid,)).fetchone()[0], 1)
 
     def test_a_job_that_is_saved(self):
         """What can't be cleared away after it is no failure of it: the files it's from stay."""
+        for e in (OSError(errno.ENOSPC, "no"), error("SQLITE_CORRUPT"), ValueError("no")):
+            with self.subTest(type(e).__name__):
+                self.job_saved(e)
+
+    def job_saved(self, e):
         pid, real, failed = adding.new_profile(), jobs._remove_preview, []
 
         def no(*a, **k):
             if failed:
                 return real(*a, **k)
             failed.append(1)
-            raise OSError(errno.ENOSPC, "no")
+            raise e
         jid = adding.ended(pid, adding.sent(pid, {"a.csv": adding.CSV}).json()["id"], "preview")["id"]
         files = adding.sealed_files(pid)
-        with mock.patch.object(jobs, "_remove_preview", no):   # weakened: a full disk's answer, for the first file that goes
+        with mock.patch.object(jobs, "_remove_preview", no):   # weakened: an error for the first file that goes
             self.assertEqual(adding.saved(pid, jid)["state"], "done")
             jobs.stop(), jobs.start()   # (its worker is done with it)
         self.assertEqual((failed, adding.sealed_files(pid), len(files)), ([1], files, 1))
