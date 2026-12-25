@@ -397,8 +397,11 @@ def as_phone(v):
     return {k: as_phone(x) for k, x in v.items()} | named
 
 
+NOT_NAMED = "Not read in this import: “notes.txt”. Sanguity couldn't tell what it is."   # (a portal's export holds it: a server says nothing of it)
+
+
 def no_mark(v):
-    """What a phone says, v, without the mark of a problem's date whose file gives no day, "dated": "2010", which only a phone keeps (common.dated)."""
+    """What a phone says, v, without NOT_NAMED and the mark of a problem's date whose file gives no day, "dated": "2010", which only a phone keeps (common.dated)."""
     if isinstance(v, list):
         return [no_mark(x) for x in v]
     if not isinstance(v, dict):
@@ -406,7 +409,7 @@ def no_mark(v):
     if isinstance(v.get("dated"), str):
         assert re.fullmatch(r"\d{4}(-\d\d)?", v["dated"]) and v["date"].startswith(v["dated"]), v
         v = {k: x for k, x in v.items() if k != "dated"}
-    return {k: no_mark(x) for k, x in v.items()}
+    return {k: no_mark(x) for k, x in v.items() if x != [NOT_NAMED]} | ({"warnings": [x for x in v["warnings"] if x != NOT_NAMED]} if NOT_NAMED in (v.get("warnings") or ()) else {})
 
 
 def life(files):

@@ -980,6 +980,21 @@ class Corrections(unittest.TestCase):
         self.assertTrue(notes.get("Shows “QXT serum” (new) under “Quixotin” (already here)"), notes)
         self.assertIs(notes.get("This export also brings 1 earlier change to what isn't here yet: 1 unit choice."), False, notes)
 
+    def test_a_test_here_by_another_spelling_or_its_code(self):
+        by = {"by": "rosalind", "at": 1770000000}
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + '2025-03-14,"Quixotin, Serum",5,mmol/L,\n'})
+        saved(pid, an_export([visit(1, "Office visit")], labs=[{"name": "Glucose", "key": "loinc:2345-7", "loinc": "2345-7", "unit": "mg/dL", "panel": "", "n": 1, "pts": [["2026-01-04T09:00:00", 95, None, None]], "txt": []}]))
+        rule = lambda test, unit, loinc="": {"test": test, "unit": unit, "loinc": loinc, "choice": "apart", "to_unit": "mg/dL", **by}   # noqa: E731
+        labs = [{"name": n, "unit": "mmol/L", "panel": "", "n": 1, "pts": [["2026-01-05T09:00:00", 5, None, None]], "txt": []} for n in ("QXT serum", "GLX serum")]
+        x = an_export([visit(2, "Another visit")], {"units": [rule("Quixotin Serum", "ng/mL"), rule("quixotin  serum", "mmol/L"), rule("Glucose [Mass/volume] in Serum", "mmol/L", "2345-7"), rule("Nowhere test", "mmol/L", "99999-9")],
+                                                      "refiled": [{"key": None, "name": n, "unit": "mmol/L", "as": to} for n, to in (("QXT serum", "Quixotin Serum"), ("GLX serum", "Nowhere test"))]}, labs=labs)
+        got = said(review(pid, added(pid, x)))
+        for want in ("Keeps “Quixotin Serum” in ng/mL as its own chart (for later imports)", "Keeps “quixotin serum” in mmol/L as its own chart (already here)",
+                     "Keeps “Glucose [Mass/volume] in Serum” in mmol/L as its own chart (for later imports)", "Shows “QXT serum” (new) under “Quixotin Serum” (already here)",
+                     "This export also brings 2 earlier changes to what isn't here yet: 1 unit choice and 1 lab name."):
+            self.assertIn(want, got)
+
     def test_what_changes_nothing_here_is_one_note(self):
         """An export into a profile that has none of what it changes: no line for each."""
         by, n = {"by": "rosalind", "at": 1770000000}, 9

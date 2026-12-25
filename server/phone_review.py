@@ -411,8 +411,13 @@ class _Records:
         self.new = data
         self.sides, self.points, self.meds = [self._index(self.here), self._index(data)], None, None
         labs = [s for s in [*(self.here.get("labs") or []), *(shown.get("labs") or [])] if isinstance(s, dict)]
-        self.tests = {(str(s.get("name")).casefold(), common.unit_key(str(s.get("unit") or ""))) for s in labs}
-        self.named = {name for name, _ in self.tests}
+        self.tests = {(k, common.unit_key(str(s.get("unit") or ""))) for s in labs for k in self.called(s.get("name"), labmap.own_code(s))}
+        self.named = {k for k, _ in self.tests}
+
+    @staticmethod
+    def called(name, code=None):
+        """What a lab test is found by: its name as labmap.norm has it, and its code where it has one."""
+        return {labmap.norm(name), *([f"loinc:{str(code).split('|')[0].strip()}"] if code else [])}
 
     @staticmethod
     def _index(data):
@@ -925,9 +930,10 @@ def _changes(lines, rec, data, rows, hits, new):
                   + " (for later imports)")
     for r in rows["unit_choices"]:
         v = _open_row(r["value"])
-        here = (v["test"].casefold(), common.unit_key(v["unit"])) in rec.tests
+        its = rec.called(v["test"], v.get("loinc"))
+        here = any((k, common.unit_key(v["unit"])) in rec.tests for k in its)
         unit, to = (bare(units.said(line(v.get(k), 40))) for k in ("unit", "to_unit"))
-        if here or v["test"].casefold() in rec.named:   # (one that's here in another unit: what a later file has in this one goes by it)
+        if here or its & rec.named:   # (one that's here in another unit: what a later file has in this one goes by it)
             lines.add(here, (f"Keeps {quoted(v['test'])} in {unit} as its own chart" if v["choice"] == "apart" else f"Takes {unit} as {to} for {quoted(v['test'])}") + (" (already here)" if here else " (for later imports)"))
         else:
             lines.fresh["units"] += 1
@@ -990,7 +996,7 @@ def _refiled(lines, db, pid, data, dups, here, named):
     for i, s in enumerate(data.get("labs") or []) if want else ():
         if isinstance(s, dict) and i not in dups.get("series", ()) \
                 and (to := want.get((s.get("key") if isinstance(s.get("key"), str) else None, s.get("name"), str(s.get("unit") or "")))):
-            if to.casefold() in named:
+            if _Records.called(to, common.loinc_of(to)) & named:
                 lines.add(True, f"Shows {quoted(s.get('name'))} (new) under {quoted(to)} (already here)")
             else:
                 lines.fresh["names"] += 1
@@ -1659,7 +1665,7 @@ def _set_aside(summary):
     if not files:
         return []
     one = len(files) == 1
-    return [(True, f"Not read in this import: {_first([quoted(f, 60) for f in files])}. Add {'it again by itself to keep it as a document' if one else 'each again by itself to keep it as a document'}.")]
+    return [(True, f"Not read in this import: {_first([quoted(f, 60) for f in files], jobs.NAMED)}. Add {'it again by itself to keep it as a document' if one else 'each again by itself to keep it as a document'}.")]
 
 
 def _columns_taken(summary):
