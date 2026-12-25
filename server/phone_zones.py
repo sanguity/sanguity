@@ -85,6 +85,12 @@ def read(typed, zone, name=""):
     return out
 
 
+def persons(d):
+    """Whether the phone's person logged the dose, not a file, an app or someone else."""
+    from . import phone
+    return not d.get("filed") and d.get("by") == phone.PERSON
+
+
 def gives(m, lines, day):
     """What those of medication m's lines give on the day (med_log.scheduled)."""
     return med_log.scheduled(lines, day, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))
@@ -548,11 +554,12 @@ class _Change:
 
     def whose(self, d):
         """"today's dose is already logged", "tomorrow's 8:00 AM dose is ..." where it's another line's, which goes on; one for no time here by when it was
-        logged: "you logged a dose at 6:00 PM (8:00 AM Tokyo time) today"."""
+        logged: "you logged a dose at 6:00 PM (8:00 AM Tokyo time) today", "a dose was logged at ..." where a file has it."""
         near = {self.b.iso: "today", _day(self.b.iso, -1): "yesterday", _day(self.b.iso, 1): "tomorrow"}
         if not (at := d.get("stands")):
-            did = "marked a dose skipped" if d["status"] == "skipped" else "logged a dose"
-            return f"you {did} at {_said(d['t'])}{d['there']} {near.get(day := d['t'][:10]) or 'on ' + self.b.dates.on(day)}"
+            skipped = d["status"] == "skipped"
+            did = ("you marked a dose skipped" if skipped else "you logged a dose") if persons(d) else "a dose was marked skipped" if skipped else "a dose was logged"
+            return f"{did} at {_said(d['t'])}{d['there']} {near.get(day := d['t'][:10]) or 'on ' + self.b.dates.on(day)}"
         what, day = f"{_said(at) + ' ' if self.anothers(d) else ''}dose", near.get(at[:10])
         return (f"{day}'s {what}" if day else f"the {what} of {self.b.dates.on(at[:10])}") + " is already logged"
 

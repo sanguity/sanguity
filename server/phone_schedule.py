@@ -207,13 +207,13 @@ def _gives(b, m, r):
 def _on_today(sch):
     """(the times today's rows have, those of the ones still open, the doses taken today that have a row there, those taken
     today that have none on any day, those whose row is on a line that ends today), each a Counter, a dose as (id, when, the
-    time of this clock it was logged for or None, its time where it was logged, in words)."""
+    time of this clock it was logged for or None, its time where it was logged, in words, whether the person logged it)."""
     b, m = sch.b, sch.m
     if m is None or not phone_meds.on_today(b, m):   # none of it is on Today
         return Counter(), Counter(), Counter(), Counter(), Counter()
     sched, got, other = phone_meds._matched(b, m, b.iso)
     rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
-    taken = lambda ds: Counter((d["id"], d["t"], None if "moment" in d else d.get("slot"), d.get("there", "")) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
+    taken = lambda ds: Counter((d["id"], d["t"], None if "moment" in d else d.get("slot"), d.get("there", ""), phone_zones.persons(d)) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
     over = Counter(at for r in phone_meds._todays(b, m) if r["until"] == b.iso for at, _ in _gives(b, m, r))
     last = [d for at, n in over.items() for d in [d for x, d in rows if x == at and d][:n]]
     return Counter(at for at, _ in rows), Counter(at for at, d in rows if d is None), taken(d for _, d in rows), taken(other), taken(last)
@@ -230,9 +230,11 @@ def _asks_again(before, after):
     more, had = (rows - was) & still, list(((rowed - there) | loose | last).elements())
     if not more or not had:
         return ""
-    timed, extra, at = [slot for _, _, slot, _ in had if slot], sorted((t[11:16], there) for _, t, slot, there in had if not slot), _times(more)
+    timed, extra, at = [slot for _, _, slot, *_ in had if slot], sorted((t[11:16], there) for _, t, slot, there, _ in had if not slot), _times(more)
     said = [f"the {_times(timed)} {'dose' if len(timed) == 1 else 'doses'}"] if timed else []
     said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {phone_meds._and([phone_meds._hm_said(t) + there for t, there in dict.fromkeys(extra)])}"] if extra else []
+    own, what = all(x[4] for x in had), phone_meds._and(said)   # (one of a file's among them: who logged them isn't said)
+    logged = f"You logged {what}" if own else f"{what[0].upper()}{what[1:]} {'was' if len(had) == 1 else 'were'} logged"
     one, n, here = more.total() == 1, len(had), sum(still[t] for t in more)   # (here: all open at those times, the ones there before too)
     if one and (n == 1 or here == 1):
         do = f"If that's {'the same dose' if n == 1 else 'one of those same doses'} at its new time, mark {'it' if here == 1 else f'only one of the {at} doses'} Skipped on Today, so that it isn't counted twice. " \
@@ -240,9 +242,9 @@ def _asks_again(before, after):
     elif n == 1:
         do = f"If one of them is the same dose at its new time, mark {'only that one' if here == len(more) else 'only one dose at that time'} Skipped on Today, so that it isn't counted twice. {OTHERS}"
     else:
-        do = f"Some of {f'the {at} doses' if one else 'them'} may be doses you logged already, at their new time{'' if one else 's'}. Mark only those Skipped on Today{f', no more than {n} of them' if here > n else ''}, " \
+        do = f"Some of {f'the {at} doses' if one else 'them'} may be doses {'you logged' if own else 'that were logged'} already, at their new time{'' if one else 's'}. Mark only those Skipped on Today{f', no more than {n} of them' if here > n else ''}, " \
             f"so that they aren't counted twice. {OTHERS}"
-    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {at}. {do} {LOG_ONLY}"
+    return f" {logged} today, and Today now also has {'one' if one else 'some'} at {at}. {do} {LOG_ONLY}"
 
 
 def _on(b, day):

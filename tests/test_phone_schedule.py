@@ -607,6 +607,22 @@ class Set(Case):
         made.dose(pid, KEY, "2026-12-11T08:00", "skipped")
         self.assertEqual(self.added(pid, "14:00"), "", "none taken")
 
+    def test_a_dose_the_person_didnt_log(self):
+        """One a file brought, or someone else's: said without "you", and so where one of several is."""
+        def filed(pid, hm, slot=None):
+            made.dose(pid, KEY, f"2026-12-11T{hm}", slot=slot, by="Grandma")
+            with database() as db, dbm.transaction(db):
+                db.execute("UPDATE med_doses SET created_by=NULL WHERE id=(SELECT max(id) FROM med_doses)")
+        pid = made.simple(None)
+        filed(pid, "08:00")
+        self.assertEqual(ask("POST", pid, {**of(pid)["new"], "times": at("21:00")}).json()["done_said"].replace("\u00a0", " "),
+                         "Schedule saved. A dose at 8:00 AM was logged today, and Today now also has one at 9:00 PM. If" + self.ONE_NEW.partition(" If")[2])
+        pid = made.simple(("08:00", "11:00"))
+        made.dose(pid, KEY, "2026-12-11T08:00", slot="08:00")
+        filed(pid, "11:00", "11:00")
+        self.assertEqual(self.move(pid, "09:30", "12:30"), self.BOTH_SOME.replace("You logged the 8:00 AM and 11:00 AM doses today", "The 8:00 AM and 11:00 AM doses were logged today")
+                         .replace("doses you logged already", "doses that were logged already"))
+
     def test_24_times_a_day(self):
         pid = made.simple(None)
         new, hours = of(pid)["new"], [f"{h:02d}:30" for h in range(24)]

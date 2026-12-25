@@ -433,7 +433,10 @@ class Flights(Case):
                 (None, "2026-12-09T18:00", False, "taken", "you logged a dose at 6:00 PM (8:00 AM Tokyo time) yesterday"),
                 (None, "2026-12-10T18:00", False, "skipped", "you marked a dose skipped at 6:00 PM (8:00 AM Tokyo time) today"),
                 (None, "2026-12-08T18:00", False, "late", "you logged a dose at 6:00 PM (8:00 AM Tokyo time) on Dec 8, 2026")):
-            self.assertEqual(plain(c.whose({"stands": stands, "t": t, "there": there, "other": other, "status": status})), said)
+            self.assertEqual(plain(c.whose({"stands": stands, "t": t, "there": there, "other": other, "status": status, "by": phone.PERSON})), said)
+        for status, did in (("taken", "logged"), ("skipped", "marked skipped")):
+            for whose in ({"by": "Grandma", "filed": True}, {"by": phone.PERSON, "filed": True}, {"by": "Grandma"}):   # (a file can give it any name)
+                self.assertEqual(plain(c.whose({"stands": None, "t": "2026-12-10T18:00", "there": there, "status": status, **whose})), f"a dose was {did} at 6:00 PM (8:00 AM Tokyo time) today")
 
     def test_one_the_page_didnt_show(self):
         """Logged beside one of another zone the phone didn't show: refused, and that one named with its time there."""

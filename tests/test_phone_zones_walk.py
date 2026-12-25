@@ -364,7 +364,7 @@ class Person:
     def _counts(self, got, r):
         """What the answer says of when a line counts from."""
         self.said = r.json().get("done_said", "")
-        if "counts from" in self.said and " You logged " in self.said:   # (a line that counts from another day asks nothing of today)
+        if "counts from" in self.said and "Today now also has" in self.said:   # (a line that counts from another day asks nothing of today)
             raise AssertionError(self.said, self.judge.story[-6:])
         if "ounts from" in self.said:
             on = re.search(r"ounts from (?:(tomorrow|today)|(\w+ \d+, \d+))", self.said)
