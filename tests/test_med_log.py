@@ -496,6 +496,78 @@ class Log(unittest.TestCase):
         db.close()
         self.assertNotIn("tablet", row["body"], "encrypted with the rest")
 
+    def test_an_amount_is_kept_and_said_as_typed(self):
+        """A dose of 0.00025 mg was kept as 0.0003, and one of 0.00004 as 0; 1234.567 was said as 1234.57 (#2115)."""
+        from server import med_reminders as mr
+        typed = {0.00025: "0.00025 mg", 0.00004: "0.00004 mg", 0.000001: "0.000001 mg", 0.12345: "0.12345 mg", 1234.567: "1234.567 mg",
+                 100000: "100000 mg", 2: "2 mg", 0.5: "0.5 mg", 12500.0: "12500 mg"}
+        for n, says in typed.items():
+            a = mr.amount({"amount": n, "unit": "mg"})
+            self.assertEqual((a["amount"], mr.said(a)), (n, says))
+        self.assertEqual(mr.said({"amount": 0.0, "unit": "mg"}), "0 mg", "one kept as 0 before: said as it's kept")
+        for i, n in enumerate(typed):
+            self.log(t=D(-1) + f"T0{i}:00", amount=n, unit="mg")
+        self.assertEqual([d["amount"] for d in sorted(self.data()["doses"], key=lambda d: d["t"])], list(typed))
+        line = mr.line(["08:00", "20:00"], [{"amount": 0.00025, "unit": "mg"}, None], list(mr.DAYS), D(0), None)
+        self.assertEqual([a["amount"] for a in line["amounts"]], [0.00025, None])
+        self.assertEqual(mr.line([], [], list(mr.DAYS), D(0), None, True, {"amount": 0.00025, "unit": "mg"})["dose"]["amount"], 0.00025)
+        self.assertIn("at least 0.000001", self.log(code=400, amount=0.0000009)["detail"])
+        with self.assertRaisesRegex(mr.ReminderError, "The usual amount must be at least 0.000001"):
+            mr.line([], [], list(mr.DAYS), D(0), None, True, {"amount": 1e-9, "unit": "mg"})
+
+    def test_the_phones_amount_is_said_as_it_sent_it(self):
+        dose = lambda n: med_log.phone_doses({"med_doses": [["2026-11-18T08:00:00", "Fictorin", "taken", n, "mg", "phone"]]})[0]["dose"]   # noqa: E731
+        self.assertEqual([dose(n) for n in (0.00025, 0.00004, 1234.567, 250.0, 2, 0.1 + 0.2)],
+                         ["0.00025 mg", "0.00004 mg", "1234.567 mg", "250 mg", "2 mg", "0.3 mg"])
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_says_the_phones_amount_as_the_server_does(self):
+        rows = [["2026-11-18T08:00:00", "Fictorin", "taken", n, "mg", "phone"]
+                for n in (0.00025, 0.00004, 1234.567, 250.0, 2, 0.1 + 0.2, 1e-7, 123456.7890123, 1e21, 0)]
+        got = page_js(f"(() => {{ DATA = {{}}; WATCH = {{med_doses: {json.dumps(rows)}}}; MEDS = []; medLogControls = () => {{}}; medLogLoad();"
+                      " return DOSES.map(doseAmt); })()", PAGE_FILES, PAGE)
+        self.assertEqual(got, [d["dose"] for d in med_log.phone_doses({"med_doses": rows})])
+        self.assertEqual(got[4:8], ["2 mg", "0.3 mg", "0.0000001 mg", "123456.789012 mg"])
+
+    def test_an_amount_kept_as_0_before_still_loads_from_an_export(self):
+        """An amount under 0.00005 was kept as 0 (#2115): the whole export with it was refused."""
+        from server import export
+        from server import med_reminders as mr
+        nil = {"amount": 0.0, "unit": "mg"}
+        dose = export._dose({"med": "fictorin", "name": "Fictorin", "t": "2026-11-18T08:00", "status": "taken", "slot": None, "note": "", **nil})
+        self.assertEqual((dose["amount"], mr.said(dose)), (0.0, "0 mg"))
+        line = {"med": "fictorin", "name": "Fictorin", "days": list(mr.DAYS), "from": "2026-11-01", "until": None, "tz": ""}
+        self.assertEqual(export._reminder({**line, "times": ["08:00"], "amounts": [nil]})["amounts"], [nil])
+        self.assertEqual(export._reminder({**line, "times": [], "amounts": [], "asneeded": True, "dose": nil})["dose"], nil)
+        for n in (-1, float("nan"), True, 100001):
+            with self.assertRaisesRegex(ValueError, "above 0"):
+                export._reminder({**line, "times": ["08:00"], "amounts": [{"amount": n, "unit": "mg"}]})
+        with self.assertRaisesRegex(ValueError, "at least 0.000001"):
+            export._reminder({**line, "times": ["08:00"], "amounts": [{"amount": 1e-9, "unit": "mg"}]})
+        self.log(code=400, **nil)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_page_says_a_schedules_amounts(self):
+        """A time with no amount beside one with an amount is said so: "1 tablet at 8:00 AM and 8:00 PM every day" read
+        as a tablet at each (#2115)."""
+        one, none, half = {"amount": 1, "unit": "tablet"}, {"amount": None, "unit": ""}, {"amount": 0.00025, "unit": "mg"}
+        week, some = ["mo", "tu", "we", "th", "fr", "sa", "su"], ["mo", "fr"]
+        lines = [(["08:00", "20:00"], [one, none], week, "1 tablet at 8:00 AM, and 8:00 PM without an amount, every day"),
+                 (["08:00", "20:00"], [none, one], some, "8:00 AM without an amount, and 1 tablet at 8:00 PM, on Mon and Fri"),
+                 (["08:00", "12:00", "20:00"], [one, none, half], week,
+                  "1 tablet at 8:00 AM, 12:00 PM without an amount, and 0.00025 mg at 8:00 PM, every day"),
+                 (["08:00", "08:00", "20:00"], [none, none, one], week, "2 doses at 8:00 AM without an amount, and 1 tablet at 8:00 PM, every day"),
+                 (["08:00", "20:00"], [one, one], week, "1 tablet at 8:00 AM and 1 tablet at 8:00 PM every day"),
+                 (["08:00", "20:00"], [none, none], week, "8:00 AM and 8:00 PM every day"),
+                 (["08:00", "08:00", "20:00"], [none, none, none], week, "2 doses at 8:00 AM and 1 dose at 8:00 PM every day"),
+                 (["08:00", "08:00"], [one, none], week, "1 tablet and a dose without an amount at 8:00 AM every day"),
+                 (["08:00", "08:00", "20:00"], [one, none, none], week,
+                  "1 tablet and a dose without an amount at 8:00 AM, and 8:00 PM without an amount, every day"),
+                 (["08:00", "08:00", "08:00"], [none, half, none], week, "0.00025 mg and 2 doses without an amount at 8:00 AM every day"),
+                 (["08:00"], [none], some, "8:00 AM on Mon and Fri")]
+        got = page_js(f"{json.dumps([{'times': t, 'amounts': a, 'days': d, 'asneeded': False} for t, a, d, _ in lines])}.map(mrWhat)", list(PAGE_FILES), PAGE)
+        self.assertEqual([x.replace("\u00a0", " ") for x in got], [x[3] for x in lines])
+
     def test_counts_against_a_schedule(self):
         """The owner's lines (#1094): every day at 8:00, and Mondays and Fridays at 20:00, from a Monday; and a line at
         13:00 from the second week's Wednesday until its Friday; As needed gives none"""
