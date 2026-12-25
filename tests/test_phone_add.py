@@ -71,6 +71,11 @@ MYCHART = zipped(folder_files(os.path.join(IMPORTERS, "epic-mychart", "willowbro
 PDF = next(raw for name, raw in sorted(folder_files(os.path.join(IMPORTERS, "pdf-labs", "quest")).items()) if name.endswith(".pdf"))
 
 
+def picture(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
 def leave(files):
     """Plain copies as the app leaves them."""
     os.makedirs(ADDING, exist_ok=True)
@@ -343,7 +348,7 @@ class Add(Adding):
     def test_nothing_is_set_aside(self):
         """A document that can't be read leaves nothing once it's dismissed; one beside a file that was read goes with the import's undo."""
         pdf = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"
-        for name, raw in (("letter.pdf", pdf), ("card.jpg", b"\xff\xd8\xff\xe0" + b"fictional" * 20), ("card.png", b"\x89PNG\r\n\x1a\n" + b"fictional" * 20)):
+        for name, raw in (("letter.pdf", pdf), ("card.jpg", picture(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.jpg"))), ("card.png", picture(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png")))):
             with self.subTest(name):
                 pid = new_profile()
                 j = ended(pid, sent(pid, {name: raw}).json()["id"], "preview")
