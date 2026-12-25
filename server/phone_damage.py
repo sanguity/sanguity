@@ -67,7 +67,9 @@ SPARED = frozenset((("events", "detail"), ("events", "cost"), ("imports", "note"
 ERRORS = (sqlite3.DatabaseError, crypto.KeyError_, OSError, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, zipfile.BadZipFile)
 # what a value that can't be read raises where it's used
 VALUES = (crypto.KeyError_, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError)
-_LOG_INDEX = (sqlite3.SQLITE_IOERR_SHMOPEN, sqlite3.SQLITE_IOERR_SHMSIZE, sqlite3.SQLITE_IOERR_SHMLOCK, sqlite3.SQLITE_IOERR_SHMMAP)
+# SQLite's, in full, of what it does to files beside a record's, or to write: none says anything of a record
+_NOT_READING = (sqlite3.SQLITE_IOERR_SHMOPEN, sqlite3.SQLITE_IOERR_SHMSIZE, sqlite3.SQLITE_IOERR_SHMLOCK, sqlite3.SQLITE_IOERR_SHMMAP,
+                sqlite3.SQLITE_IOERR_TRUNCATE, sqlite3.SQLITE_IOERR_FSYNC, sqlite3.SQLITE_IOERR_WRITE)
 log = logging.getLogger("sanguity")
 
 _met = set()   # the profiles whose record that can't be read has been met since the app opened
@@ -77,14 +79,20 @@ _others = False   # and that something was lost that's no profile's
 Left = collections.namedtuple("Left", "tables unsure person others")   # left_out's
 
 
-def passing(e):
+def passing(e, room=None):
     """Whether e is the phone's state at that moment, not a damaged record: a full disk, a lock, too little memory, too many
-    open files, a query that was stopped, the index of the database's log, which is made anew and holds nothing of anyone's. It
-    keeps its own error."""
-    return any(isinstance(x, MemoryError) or phone_backup._is_full(x) or isinstance(x, OSError) and x.errno in (errno.ENOMEM, errno.EMFILE, errno.ENFILE)
+    open files, a query that was stopped, a file that can't be opened or written, or the index of the database's log, which is
+    made anew and holds nothing of anyone's. It keeps its own error. room: in a walk that can meet many (phone_backup.Room)."""
+    return any(isinstance(x, MemoryError) or phone_backup._is_full(x, room) or isinstance(x, OSError) and x.errno in (errno.ENOMEM, errno.EMFILE, errno.ENFILE)
                or isinstance(x, sqlite3.Error) and (getattr(x, "sqlite_errorcode", None) or 0) & 0xff in (
-                   sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_INTERRUPT)
-               or isinstance(x, sqlite3.Error) and getattr(x, "sqlite_errorcode", None) in _LOG_INDEX for x in chain(e))
+                   sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_INTERRUPT, sqlite3.SQLITE_CANTOPEN)
+               or isinstance(x, sqlite3.Error) and getattr(x, "sqlite_errorcode", None) in _NOT_READING for x in chain(e))
+
+
+def full(e):
+    """The first error of e and those behind it that says the phone is full, or None."""
+    room = phone_backup.Room()
+    return next((x for x in chain(e) if phone_backup._is_full(x, room)), None)
 
 
 def of_damage(e):
@@ -98,21 +106,22 @@ def is_damage(db, pid, e):
     """Whether the error e is one of damage: SQLite says so, something of the profile can't be read, or the database has a fault,
     such as a row that an index has and its table lost. Once a loss was noted a value that can't be used is too: a table may
     have rows that aren't its own, and with its indexes made again nothing else tells. Never one that's passing."""
-    if passing(e):
+    room = phone_backup.Room()
+    if passing(e, room):
         return False
-    if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in chain(e)) or any_unread(db, pid) or _faulty(db):
+    if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in chain(e)) or any_unread(db, pid, room) or _faulty(db, room):
         _met.add(pid)
         return True
     if isinstance(e, VALUES) and any_lost(db):
         return True
-    return any(isinstance(x, crypto.KeyError_) for x in chain(e)) and bool(unread(db, pid, PASSED_OVER))
+    return any(isinstance(x, crypto.KeyError_) for x in chain(e)) and bool(unread(db, pid, PASSED_OVER, room))
 
 
-def _faulty(db):
+def _faulty(db, room=None):
     try:
         return phone._wrong_indexes(db) != set()
     except sqlite3.DatabaseError as e:
-        if passing(e):
+        if passing(e, room):
             raise
         return True
 
@@ -208,9 +217,10 @@ def watch_opens(db, pid):
 
 
 class Reader:
-    """Reads tables past what's damaged in them. hurt: those with a row or a page that couldn't be read. at: the last row's rowid."""
-    def __init__(self, db, stop=lambda: False):
-        self.db, self.stop, self.hurt, self.at = db, stop, set(), None
+    """Reads tables past what's damaged in them. hurt: those with a row or a page that couldn't be read. at: the last row's rowid.
+    room: of the walk it's part of (phone_backup.Room), or its own."""
+    def __init__(self, db, stop=lambda: False, room=None):
+        self.db, self.stop, self.hurt, self.at, self.room = db, stop, set(), None, room or phone_backup.Room()
         # all that's in the database (which may be another than the one in use) is less than this, so what's more is the same page
         # again and again
         there = sum(phone._size(config.DB_PATH + end) for end in ("", "-wal"))
@@ -239,7 +249,7 @@ class Reader:
                 else:
                     return
             except sqlite3.DatabaseError as e:
-                if passing(e):
+                if passing(e, self.room):
                     raise
             if self.stop():
                 raise Stopped
@@ -262,7 +272,7 @@ class Reader:
             r = self._next(table, what, after).fetchone()
             return r is None or r[0] > after
         except sqlite3.DatabaseError as e:
-            if passing(e):
+            if passing(e, self.room):
                 raise
             return False
 
@@ -270,9 +280,9 @@ class Reader:
         return [r[1] for r in self.db.execute(f'PRAGMA table_info("{table}")')]
 
 
-def _unread(db, pid, tables):
+def _unread(db, pid, tables, room=None):
     """Each table (or WATCH) with something of the profile's that can't be read, as it's found."""
-    read = Reader(db)
+    read = Reader(db, room=room)
     for table in dict.fromkeys(t for t, _, _ in atrest.FIELDS):
         cols = read.columns(table)
         if (tables is not None and table not in tables) or "profile_id" not in cols:
@@ -289,20 +299,20 @@ def _unread(db, pid, tables):
         yield WATCH
 
 
-def unread(db, pid, tables=None):
+def unread(db, pid, tables=None, room=None):
     """The tables, of these or of all, with something of the profile's that can't be read."""
-    got = set(_unread(db, pid, tables))
+    got = set(_unread(db, pid, tables, room))
     if got:
         _met.add(pid)
     return got
 
 
-def any_unread(db, pid):
+def any_unread(db, pid, room=None):
     """Whether there's any but in PASSED_OVER, which closes nothing: no further than the first."""
     try:
-        got = next(_unread(db, pid, {WATCH, *(t for t, _, _ in atrest.FIELDS)} - PASSED_OVER), None) is not None
+        got = next(_unread(db, pid, {WATCH, *(t for t, _, _ in atrest.FIELDS)} - PASSED_OVER, room), None) is not None
     except sqlite3.DatabaseError as e:   # not even a table's columns
-        if passing(e):
+        if passing(e, room):
             raise
         got = True
     (_met.add if got else _met.discard)(pid)
@@ -316,8 +326,9 @@ def met(db):
     _gone.intersection_update(here)
     if _gone:
         return True
-    there = _met and _faulty(db)
-    return any([any_unread(db, pid) or there for pid in sorted(_met)]) or there
+    room = phone_backup.Room()
+    there = _met and _faulty(db, room)
+    return any([any_unread(db, pid, room) or there for pid in sorted(_met)]) or there
 
 
 def answer(scope, method, e):
@@ -530,7 +541,7 @@ def left_out(db, wrong):
                 try:
                     lost = _apart(db, read, table, wrong)
                 except (sqlite3.DatabaseError, ValueError) as e:
-                    if passing(e):
+                    if passing(e, read.room):
                         raise
                     lost = True
                 if lost and table == "profiles":
@@ -552,7 +563,7 @@ def left_out(db, wrong):
                 gone = lacks if gone is None else gone & lacks   # an index can be the damaged one: the others then agree with the table
                 found |= {r[at] for r in entries if r[0] in there and there[r[0]] != r}
         except (sqlite3.DatabaseError, ValueError) as e:
-            if passing(e):
+            if passing(e, read.room):
                 raise
             gone = None
         unsure = unsure or gone is None

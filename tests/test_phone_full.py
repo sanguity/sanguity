@@ -14,20 +14,20 @@ Fictional data only.
 
   python3 tests/test_phone_full.py
 """
-import contextlib, errno, logging, os, shutil, sqlite3, stat, tempfile, unittest
+import asyncio, contextlib, errno, logging, os, shutil, sqlite3, stat, tempfile, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_add as adding
 import test_phone_key as key
 
-from server import config, crypto, db as dbm, history, jobs, phone, phone_add, phone_backup, phone_damage   # noqa: E402
+from server import config, crypto, db as dbm, history, jobs, once, phone, phone_add, phone_backup, phone_damage, phone_timeline   # noqa: E402
 
 inside, database = mode.inside, mode.database
 # what a phone with no room gave: a database to open and one whose log is there, a log to empty, to flush and to write
 SEEN = ("SQLITE_CANTOPEN", "SQLITE_IOERR_SHMOPEN", "SQLITE_IOERR_TRUNCATE", "SQLITE_IOERR_FSYNC", "SQLITE_IOERR_WRITE")
 READ = ("SQLITE_IOERR_READ", "SQLITE_IOERR_SHORT_READ", "SQLITE_CORRUPT", "SQLITE_NOTADB")   # and what damage gives
-LOG_INDEX = ("SQLITE_IOERR_SHMOPEN", "SQLITE_IOERR_SHMSIZE", "SQLITE_IOERR_SHMLOCK", "SQLITE_IOERR_SHMMAP")
+NOT_READING = (*SEEN, "SQLITE_IOERR_SHMSIZE", "SQLITE_IOERR_SHMLOCK", "SQLITE_IOERR_SHMMAP")   # of the log's index, or of a write: never of a record
 
 
 def setUpModule():
@@ -80,11 +80,12 @@ class Asked(unittest.TestCase):
                     self.assertFalse(phone_damage.of_damage(error(name)))
                     self.assertFalse(phone_backup._corrupt(error(name)))
                 self.assertFalse(phone_backup._is_full(error(name)))
-                self.assertEqual(phone_damage.passing(error(name)), name in LOG_INDEX)
+                self.assertEqual(phone_damage.passing(error(name)), name in NOT_READING)
                 self.assertEqual(phone_damage.of_damage(error(name)), name in ("SQLITE_CORRUPT", "SQLITE_NOTADB"))
 
-    def test_the_index_of_a_log_is_never_damage(self):
-        for name in LOG_INDEX:
+    def test_what_says_nothing_of_a_record_is_never_damage(self):
+        """So a phone that has room again a moment later, as it's asked, isn't called damaged."""
+        for name in NOT_READING:
             self.assertTrue(phone_damage.passing(error(name)), name)
 
     def test_nothing_of_the_asking_stays(self):
@@ -125,6 +126,52 @@ class Asked(unittest.TestCase):
             with mock.patch.object(config, "PHONE", False):   # weakened: a server
                 self.assertFalse(phone_backup._is_full(error("SQLITE_IOERR_SHMOPEN")))
         self.assertEqual(len(asked), 1)
+
+    def many(self):
+        """Counted: how often SQLite failed, and how often it was asked whether there's room."""
+        failed, asked = [], []
+
+        def no(*a, **k):
+            failed.append(1)
+            raise error("SQLITE_CORRUPT")
+        return failed, asked, no
+
+    def test_once_for_a_walk_over_what_is_damaged(self):
+        """Very many pages that can't be read: a small file is written once for all of them, as they're read past."""
+        path = os.path.join(mode.in_folder("sanguity-phone-walk-"), "a.db")
+        with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
+            db.execute("PRAGMA page_size=4096")
+            db.execute("CREATE TABLE t(a)")
+            db.executemany("INSERT INTO t VALUES(?)", [("x" * 380,)] * 5000)   # ten in a page
+        with open(path, "r+b") as f:
+            for n in range(20, 480, 9):   # (the first two are the table's list of tables and its root)
+                f.seek((n - 1) * 4096)
+                f.write(b"\xff" * 4096)
+        for full in (False, True):
+            asked = []
+            with self.subTest(full=full), contextlib.closing(sqlite3.connect(path)) as db, no_room(asked=asked) if full else mock.patch.object(phone_backup, "_no_room", lambda: asked.append(1) and None):   # weakened: a phone with room, counted
+                read = phone_damage.Reader(db)
+                if full:
+                    self.assertRaises(sqlite3.DatabaseError, list, read.rows("t"))
+                else:
+                    self.assertGreater(len(list(read.rows("t"))), 4000)
+                    self.assertEqual(read.hurt, {"t"})
+                self.assertEqual(len(asked), 1)
+
+    def test_once_for_each_look_at_a_profile(self):
+        """Every table of it, every profile that damage was met in, and the check of the indexes after them."""
+        failed, asked, no = self.many()
+        pids = [adding.new_profile() for _ in range(3)]
+        self.addCleanup(phone_damage.begins)
+        with (database() as db, mock.patch.object(phone_damage.Reader, "_next", no), mock.patch.object(phone, "_wrong_indexes", no),   # weakened: SQLite's own error, for each page
+              mock.patch.object(phone_backup, "_no_room", lambda: asked.append(1) and None)):   # weakened: a phone with room, counted
+            for what, ask in (("unread", lambda: phone_damage.unread(db, pids[0])), ("is_damage", lambda: phone_damage.is_damage(db, pids[0], ValueError("no"))),
+                              ("met", lambda: phone_damage._met.update(pids) or phone_damage.met(db)), ("people", lambda: phone_damage.people(db)[1])):
+                with self.subTest(what):
+                    failed.clear(), asked.clear()
+                    self.assertTrue(ask())
+                    self.assertGreater(len(failed), 20 if what != "met" else 60)
+                    self.assertEqual(len(asked), 1)
 
     def test_one_a_stop_left_goes_at_the_next_start(self):
         with open(phone._room_path(), "wb") as f:
@@ -173,6 +220,43 @@ class Answers(unittest.TestCase):
             for what, (ask, _) in self.asks().items():
                 with self.subTest(what, code=name), self.fails(name):
                     self.assertEqual(ask().status_code, 500)
+
+    def test_the_loop_never_waits_for_the_asking(self):
+        """It's written and flushed on a thread, wherever the error is met: in the route, as SQLite's of two kinds, or before it."""
+        where = []
+
+        def asked():
+            try:
+                asyncio.get_running_loop()
+                where.append("the loop")
+            except RuntimeError:
+                where.append("a thread")
+            return True
+        for at, name in ((phone_timeline, "_ready"), (once, "handle")):
+            for code in ("SQLITE_CANTOPEN", "SQLITE_CORRUPT"):
+                where.clear()
+                with (self.subTest(name, code=code), mock.patch.object(at, name, side_effect=error(code)),   # weakened: SQLite's own error, raised where it would be
+                      mock.patch.object(phone_backup, "_no_room", asked)):   # weakened: a full phone's answer, and where it's asked
+                    r = inside("GET", f"/api/profiles/{self.pid}/phone/timeline") if at is phone_timeline else inside("POST", f"/api/profiles/{self.pid}/phone/export")
+                    self.assertEqual((r.status_code, r.json(), where), (507, {"detail": phone_backup.FULL_SAID}, ["a thread"]))
+
+    def test_behind_the_error_that_ended_it(self):
+        def no(code, raised):
+            def fails(*a, **k):
+                try:
+                    raise error(code)
+                except sqlite3.Error:
+                    raise raised("no")   # (while the first is handled, as Python keeps it)
+            return fails
+        for code in ("SQLITE_IOERR_SHMOPEN", "SQLITE_CANTOPEN", "SQLITE_CORRUPT", "SQLITE_FULL"):
+            for raised in (ValueError, TypeError, RuntimeError):
+                with self.subTest(code, raised=raised.__name__), mock.patch.object(phone_timeline, "_ready", no(code, raised)):   # weakened: SQLite's own error behind another
+                    with no_room():
+                        r = inside("GET", f"/api/profiles/{self.pid}/phone/timeline")
+                        self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_backup.FULL_SAID}))
+                    r = inside("GET", f"/api/profiles/{self.pid}/phone/timeline")
+                    self.assertEqual(r.status_code, {"SQLITE_FULL": 507, "SQLITE_CORRUPT": 409}.get(code, 500), r.body)
+        phone_damage.begins()
 
     def test_a_record_that_cant_be_read(self):
         """Damage is said where there's room, and a full phone where there's none; and then damage again."""

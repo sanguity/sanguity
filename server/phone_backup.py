@@ -325,10 +325,17 @@ def _free():
     return shutil.disk_usage(folder).free
 
 
-def _is_full(e):
+class Room:
+    """For one walk over what's damaged, whose errors can be very many: there, once one of them was asked about and there was room, so that no
+    more is written for the others."""
+    there = False
+
+
+def _is_full(e, room=None):
     """Whether e says the disk is full, from a file or from SQLite, which has another word for no room for a log's index. Where
     SQLite can't make, lengthen or flush a file it needs, even only to read, it says that the disk or the database fails: then
-    whether there's room is asked (_no_room), once for each error, whose answer stays though what was cleared since made some."""
+    whether there's room is asked (_no_room), once for each error, whose answer stays though what was cleared since made some;
+    and with room (Room), only till there is some."""
     if _says_full(e):
         return True
     code = getattr(e, "sqlite_errorcode", None) or 0
@@ -336,7 +343,9 @@ def _is_full(e):
     if not config.PHONE or not (isinstance(e, sqlite3.Error) and code & 0xff in _MAYBE_FULL or type(e) in _NO_CODE and not code):
         return False
     if (full := getattr(e, "sanguity_full", None)) is None:
-        full = e.sanguity_full = _no_room()
+        full = e.sanguity_full = not (room and room.there) and _no_room()
+    if room and not full:
+        room.there = True
     return full
 
 

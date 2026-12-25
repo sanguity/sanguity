@@ -431,7 +431,7 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
         if code == sqlite3.SQLITE_BUSY:
             return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
         from . import phone_backup
-        if phone_backup._is_full(exc):
+        if await run_in_threadpool(phone_backup._is_full, exc):   # (it may write a file to tell)
             return _full_answer(exc)
         raise exc
     if code in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
@@ -464,7 +464,7 @@ async def full_phone(request: Request, exc: Exception):
     """(phone mode) A file there's no room for, or a database that seems damaged for want of it, answered as the database's is
     (read_only_database). Anything else is a bug, or damage, which guard answers."""
     from . import phone_backup
-    if not phone_backup._is_full(exc):
+    if not await run_in_threadpool(phone_backup._is_full, exc):
         raise exc
     return _full_answer(exc)
 
@@ -630,9 +630,9 @@ async def guard(request: Request, call_next):
             e.sanguity_route = f"{request.method} {template}"
         resp = None
         if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
-            from . import phone_backup, phone_damage
-            if phone_backup._is_full(e):   # met before the route, or while another error was answered
-                resp = _full_answer(e)
+            from . import phone_damage
+            if full := await run_in_threadpool(phone_damage.full, e):   # met before the route, or behind the error that ended it
+                resp = _full_answer(full)
             else:
                 resp = await run_in_threadpool(phone_damage.answer, request.scope, request.method, e)
         if resp is None:
