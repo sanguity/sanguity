@@ -1895,7 +1895,7 @@ def notes_of_lines():
     ways = {"goes": [(dose, {}, "Aa", *x) for x in (("Bb",), ("Aa",), ("AA",))]
             + [(dose, {}, "Aa", "Bb", False, had) for had in (True,)] + [(dose, {}, "Aa", "Aa", False, False, "Cc"), (dose, {}, "Aa", "AA", False, False, "Cc"),
                (dose, {}, "Aa", "Aa", False, False, None, True, True), (dose, {}, "Aa", "Bb", False, False, None, False, True), (dose, {}, "Aa", "Bb", False, False, None, False, False, True)],
-            "two": [(dose, {}, ["Bb", "Cc"], "Dd", False), (dose, {}, ["Bb"], "Dd", False), (("med_reminders", 1), line_, ["Dd"], "Dd", True)], "doubt": [(dose, {}, "Aa", to, False) for to in ("Aa", "Bb")], "stays": [(dose, {}, "Aa", ["Bb"], False)],
+            "two": [(dose, {}, ["Bb", "Cc"], "Dd", False), (dose, {}, ["Bb"], "Dd", False), *((("med_reminders", 1), line_, of, "Dd", True) for of in (["Dd"], ["Bb"], ["Bb", "Cc"]))], "doubt": [(dose, {}, "Aa", to, False) for to in ("Aa", "Bb")], "stays": [(dose, {}, "Aa", ["Bb"], False)],
             "line": [(what, dose, {}, "Aa") for what in ("had", "held", "again")] + [("had", ("med_reminders", 1), line_, "Aa", True)],
             "stops": [("Aa", {**line_, "remind": on}, part) for on in (0, 1) for part in (False, True)],
             "gone": [("Aa", dict.fromkeys(x, mine)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses")) for mine in (True, False)]}
