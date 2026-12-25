@@ -893,6 +893,10 @@ class Hostile(unittest.TestCase):
         for doses, kept, words in (([[*dose, 1, long, "Apple Health"]], [[*dose, None, None, "Apple Health"]], "The amount of 1 logged dose in this export isn't as Sanguity has it, so it's left out."),
                                    ([[*dose, 1, long, "Apple Health"], [*dose, 2, "a\nb"], [*dose, 0, 5, "Apple Health"], ["soon"]], [[*dose, None, None, "Apple Health"], [*dose, None, None], [*dose, None, None, "Apple Health"]],
                                     one + " The amounts of 3 logged doses in this export aren't as Sanguity has them, so they're left out."),
+                                   ([[*dose, float("nan"), "mg"], [*dose, 10 ** 309, "mg"], [*dose, float("-inf")], [*dose, 1, "mg"]], [[*dose, None, "mg"], [*dose, None, "mg"], [*dose, None], [*dose, 1, "mg"]],
+                                    "The amounts of 3 logged doses in this export aren't as Sanguity has them, so they're left out."),
+                                   ([[*dose, float("nan"), long], ["soon", "Fictipril", "taken", float("nan")]], [[*dose, None, None]],
+                                    one + " The amount of 1 logged dose in this export isn't as Sanguity has it, so it's left out."),
                                    ([[*dose, None, long], [*dose, 1, ""], [*dose, 1]], [[*dose, None, None], [*dose, 1, ""], [*dose, 1]], None)):
             with self.subTest(words):
                 pid = new_profile()

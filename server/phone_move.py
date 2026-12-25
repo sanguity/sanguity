@@ -32,6 +32,7 @@ UNIT = 30           # of a logged dose's unit
 APPS = ("Apple Health", "Health Connect")   # that a dose is from, as watch/receiver.py writes them (APP)
 DOSES_A_DAY, DOSES = 100, 50_000   # logged doses kept at most, the newest: the pages and the reminders go through all of them
 VALUES = 1_000      # numbers in one day's value at most (a glucose sensor's day)
+NO_NUMBER = float("nan")   # the one in the place of a number in a file that no app can read (_marked)
 NO_SETTINGS = "This export's settings couldn't be read, so they're left out."
 NO_WATCH = "This export's watch data and home readings couldn't be read, so they're left out."
 STAY = "This profile's own settings stay as they are."
@@ -174,9 +175,16 @@ def _watch_read(file, rel, spent, beside):
     doses past those kept). beside: the bytes of data.json, which go back
     to the app with it."""
     from . import sandbox
-    watch = common.load_json(file, rel, spent, **common.finite_json([0]))
+    hurt = [0]
+    watch = common.load_json(file, rel, spent, **{k: _marked(read) for k, read in common.finite_json(hurt).items()})
     if not isinstance(watch, dict):
         raise ValueError("not watch data")
+    if hurt[0]:
+        doses = watch.get("med_doses")
+        said = [d for d in doses if isinstance(d, list) and len(d) > 3 and d[3] is NO_NUMBER] if isinstance(doses, list) else ()
+        _unmarked(watch)
+        for d in said:   # (left out by _dose, and counted)
+            d[3] = NO_NUMBER
     watch, left, amounts = clean(watch)
     over = 0
     if watch.get("med_doses"):
@@ -185,6 +193,23 @@ def _watch_read(file, rel, spent, beside):
     if len(json.dumps(watch)) + beside > sandbox.MAX_RESULT * 0.9:
         raise ValueError("too large")
     return watch, left, amounts, over
+
+
+def _marked(read):
+    """common.finite_json's hook, with NO_NUMBER for a number it leaves out."""
+    return lambda s: NO_NUMBER if (v := read(s)) is None else v
+
+
+def _unmarked(x):
+    """None in the place of each NO_NUMBER in x, a file's lists and objects."""
+    todo = [x]
+    while todo:
+        x = todo.pop()
+        for k, v in list(x.items() if isinstance(x, dict) else enumerate(x)):
+            if v is NO_NUMBER:
+                x[k] = None
+            elif isinstance(v, (dict, list)):
+                todo.append(v)
 
 
 def _recordings(files, at, watch):
@@ -277,10 +302,10 @@ _SAID = {"updated": _maybe(_text), "tz": _maybe(_text), "last_payload": _maybe(_
 
 def _dose(d):
     """A logged dose with only a unit and an app the pages can say as they are, in the app's own words; without either that isn't,
-    and with the unit its amount, a number that would say nothing alone."""
+    and with the unit its amount, a number that would say nothing alone; nor one that's no number (NO_NUMBER)."""
     unit, app = (*d[4:6], None, None)[:2]
     plain = unit is None or isinstance(unit, str) and _payments.clean(unit, UNIT + 1) == unit and len(unit) <= UNIT
-    return [*d[:3], *[d[3] if plain else None][:len(d) - 3], *[unit if plain else None, app if isinstance(app, str) and app in APPS else None][:max(0, len(d) - 4)]]
+    return [*d[:3], *[d[3] if plain and d[3] is not NO_NUMBER else None][:len(d) - 3], *[unit if plain else None, app if isinstance(app, str) and app in APPS else None][:max(0, len(d) - 4)]]
 
 
 @functools.cache
