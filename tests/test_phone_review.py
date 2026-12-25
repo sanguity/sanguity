@@ -2018,6 +2018,29 @@ class LeftOut(unittest.TestCase):
             self.assertTrue(jobs._cancel(db, pid, jid, None))
         self.assertEqual(review(pid, jid)["notes"], [], "one turned down says nothing more")
 
+    def test_an_exports_settings_that_dont_fit(self):
+        """An export of nothing else says them as a review with a visit beside them does."""
+        odd = {"person": {"birthDate": "2019-02-31", "sex": "zzz"}, "made": {"up": 1}}
+        files = lambda *events: {"README.txt": "Sanguity export:\n", "settings.json": json.dumps(odd), "data.json": json.dumps({"events": [*events], "details": {}, "labs": []})}   # noqa: E731
+        says = lambda r: [n["said"] for n in r["notes"] if "settings" in n["said"]]   # noqa: E731
+        beside = review(pid := new_profile(), added(pid, files({"id": 1, "t": "2026-01-02", "k": "visit", "title": "Office visit", "sub": ""})))
+        alone = review(pid := new_profile(), added(pid, files()))
+        self.assertEqual((beside["state"], alone["state"], alone["said"]), ("review", "nothing", phone_review.EMPTY))
+        self.assertEqual(says(alone), ["These of the export's settings aren't as Sanguity has them, so they're left out: birth date and sex.", "1 more of its settings isn't one this app takes, so it's left out."])
+        self.assertEqual((says(alone), all(n["open"] for n in alone["notes"])), (says(beside), True))
+
+    def test_two_kinds_of_one_title(self):
+        """A bank's OFX and QIF are both a statement here: nothing says that these files look like what they're read as."""
+        at = os.path.join(ROOT, "tests", "fixtures", "importers")
+        files = {}
+        for name, path in (("a.qfx", ("payments-ofx", "qfx", "statement.qfx")), ("b.qif", ("payments-qif", "quicken-categories", "export.qif"))):
+            with open(os.path.join(at, *path), "rb") as f:
+                files[name] = f.read()
+        jid = added(pid := new_profile(), files)
+        job = inside("GET", f"/api/profiles/{pid}/jobs").json()[0]
+        self.assertEqual((job["id"], job["label"], [w for w in job["warnings"] if "look like" in w]), (jid, "Bank or card statement", []))
+        self.assertTrue([w for w in job["warnings"] if w.startswith("Not read in this import: ")], job["warnings"])
+
     def test_a_job_is_named_as_its_review(self):
         """GET jobs: the kind of the files by the review's title, while it waits and once it's saved."""
         for name in ("spreadsheet", "mychart"):

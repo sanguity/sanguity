@@ -627,7 +627,7 @@ def group(db, pid, about):
 def notes(about):
     """[(open, words)] of told's, beside the group."""
     from .phone_review import _listed
-    out, left, n, stays, unfit = [], about["left"], about["unknown"], about["stays"], about["unfit"]
+    out, stays, unfit = [], about["stays"], about["unfit"]
     if about["becomes"]:
         out.append(f"This profile's birth date becomes {_long(about['becomes'])}. Its other settings stay as they are.")
     elif about["stay"]:
@@ -647,13 +647,20 @@ def notes(about):
         out.append(f"This export also adds {_doses(about['doses'])}.")
     if about["doses_stay"]:
         out.append(f"{_doses(about['doses_stay'])} {'isn' if about['doses_stay'] == 1 else 'aren'}'t added: this profile has records of its own.")
+    return [(True, x) for x in out + left_out(about)]
+
+
+def left_out(about):
+    """What told's says of the export's settings that aren't right or that no profile has."""
+    from .phone_review import _listed
+    out, left, n = [], about["left"], about["unknown"]
     if left:
         out += _listed("One of the export's settings isn't as Sanguity has it, so it's left out: " if len(left) == 1
                        else "These of the export's settings aren't as Sanguity has them, so they're left out: ", left)
     if n:
         out.append(f"{n:,} {'more of its' if left else 'of the export' + chr(39) + 's'} settings "
                    + ("isn't one this app takes, so it's left out." if n == 1 else "aren't ones this app takes, so they're left out."))
-    return [(True, x) for x in out]
+    return out
 
 
 def lost(about):

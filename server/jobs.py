@@ -481,9 +481,8 @@ def _import(db, j, options=None):
                 with dbm.transaction(db):   # the job cancelled and its files set aside, at once
                     dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
                     if _cancelled(db, pid, jid, who, None, "running", _with_unread(NOTHING, extra)):
-                        if config.PHONE:   # (its review says what was lost: phone_review.lost)
-                            from . import phone_review
-                            db.execute("UPDATE jobs SET warnings=? WHERE id=?", (crypto.enc(json.dumps(phone_review.lost(warnings))), jid))
+                        if config.PHONE:
+                            _keep_lost(db, pid, jid, warnings, extra.get("about"), watch)
                         if own and own[1] and (told := _restore_own(db, pid, upload_id, own[0], own[2])):
                             _keep_own(db, jid, told)
                         _set_aside(db, pid, jid, upload_id, made, copied)
@@ -559,6 +558,14 @@ def _with_unread(message, held):
         return message
     things = list(zip(held.get("unread") or [], held.get("unread_how") or []))
     return f"{message} {registry.unread_said(things, held.get('unchecked'))}"
+
+
+def _keep_lost(db, pid, jid, warnings, about, watch):
+    """(phone mode) What was lost of files that hold nothing to add, kept for the review of the job that ended with that: the
+    importer's notes of it, and an export's settings that are left out."""
+    from . import phone_move, phone_review
+    notes = phone_review.lost(warnings) + phone_move.left_out(phone_move.Move(db, pid, about, watch).told())
+    db.execute("UPDATE jobs SET warnings=? WHERE id=?", (crypto.enc(json.dumps(notes)), jid))
 
 
 def _first_pull(db, jid):
@@ -1000,6 +1007,8 @@ def _save(db, j, stamp=None, rev=None, tried=False):
             if _holds_nothing({"data": data, "watch": watch, "own": held.get("own"), "about": held.get("about")}) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, cycle_tracking.changed_by(db, pid), None, "running",
                                        _with_unread(NOTHING, held))
+                if cancelled and config.PHONE:
+                    _keep_lost(db, pid, jid, json.loads(crypto.dec(j["warnings"])) if j["warnings"] else [], held.get("about"), watch)
         if not cancelled:
             # watch data: what the profile has already is counted as skipped (#497); all of it there, it isn't saved again
             fresh, here, new_watch = _watch_split(db, pid, watch) if watch else ({}, {}, None)
@@ -2585,8 +2594,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         out["warnings"] = read_warnings + built
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
-        warnings.insert(0, f"These files also look like {', '.join(_label(registry.get(n)) for n in out['tied'])}; "
-                           f"read them as {_label(mod)}.")
+        tied = [x for n in out["tied"] if (x := _label(registry.get(n))) != _label(mod)]   # (two kinds can have one title in phone mode)
+        if tied:
+            warnings.insert(0, f"These files also look like {', '.join(dict.fromkeys(tied))}; read them as {_label(mod)}.")
     # (#1383) re-verify any csv_map_used ids returned by the untrusted child against saved_maps
     map_used = None
     if is_csv and isinstance(out.get("csv_map_used"), dict) and saved_maps:
