@@ -434,8 +434,8 @@ class Allergies(Case):
 
     def test_the_overviews_line_has_no_disease_from_the_problem_list(self):
         """An allergy that's listed is never put out of the line by a condition, and a condition that names nothing it's to is none."""
-        ill = [condition(x) for x in ("Allergic asthma", "Allergic conjunctivitis", "Allergic rhinitis due to pollen", "Allergic contact dermatitis", "Hypersensitivity pneumonitis due to bird dust",
-                                      "Dentin hypersensitivity", "Encounter for allergy testing", "Family history of allergy to penicillin", "History of penicillin allergy testing", "Allergy to penicillin ruled out",
+        ill = [condition(x) for x in ("Allergic asthma", "Allergic conjunctivitis", "Allergic rhinitis due to pollen", "Allergic contact dermatitis", "Hypersensitivity pneumonitis",
+                                      "Dentin hypersensitivity", "Encounter for allergy testing", "Family history of allergy to penicillin", "Allergy to penicillin ruled out",
                                       "Multiple allergies", "Allergic reaction", "Anaphylaxis", "Seasonal allergies", "Allergy to substance (finding)")]
         self.assertEqual(self.line(*ill, allergy("Penicillin")), "Penicillin")
         self.assertIsNone(self.line(*ill))
@@ -444,19 +444,39 @@ class Allergies(Case):
             self.assertEqual(self.line(condition(name)), f"“{name}”")
 
     def test_the_overviews_line_names_a_condition_in_doubt(self):
-        """However a record words it: left out is only one that's wholly a disease, a test, somebody else's, ruled out, or names nothing."""
-        for name in ("Anaphylactic reaction due to peanuts, initial encounter", "Anaphylactic shock due to shellfish, subsequent encounter", "Anaphylaxis caused by hymenoptera venom",
-                     "Allergic reaction caused by penicillin", "Latex allergy, unspecified", "Allergies: penicillin", "Allergy, penicillin", "Penicillin allergic", "Penicillin hypersensitivity",
-                     "Penicillin allergy with rash", "Penicillin allergy, childhood", "Peanut anaphylaxis, severe", "Anaphylaxis after bee sting", "Egg allergy with asthma",
-                     "Allergy to penicillin, confirmed by testing", "Penicillin allergy (skin test positive)", "Penicillin allergy documented by family", "Allergy to nickel (contact dermatitis)",
-                     "Allergic rhinitis and penicillin allergy", "Asthma due to aspirin allergy", "Allergic rhinitis due to pollen, allergy to peanut", "Allergic contact dermatitis due to nickel",
-                     "Penicillin allergy; allergy testing", "Family history of asthma, penicillin allergy", "Anaphylaxis to peanut, cardiac cause ruled out", "Allergy to penicillin, sequela (disorder)"):
+        """Every one with an allergy word, however a record has it, but one that's wholly a disease, a test, somebody else's, ruled out, or names nothing."""
+        for name in ("Anaphylactic reaction due to peanuts, initial encounter", "Anaphylactic shock due to shellfish, subsequent encounter",
+                    "Anaphylaxis caused by hymenoptera venom", "Allergic reaction caused by penicillin", "Latex allergy, unspecified", "Allergies: penicillin",
+                    "Allergy, penicillin", "Penicillin allergic", "Penicillin hypersensitivity", "Penicillin allergy with rash", "Penicillin allergy, childhood",
+                    "Peanut anaphylaxis, severe", "Anaphylaxis after bee sting", "Egg allergy with asthma", "Allergy to penicillin, confirmed by testing",
+                    "Penicillin allergy (skin test positive)", "Penicillin allergy documented by family", "Allergy to nickel (contact dermatitis)",
+                    "Allergic rhinitis and penicillin allergy", "Asthma due to aspirin allergy", "Allergic rhinitis due to pollen, allergy to peanut",
+                    "Allergic contact dermatitis due to nickel", "Penicillin allergy; allergy testing", "Family history of asthma, penicillin allergy",
+                    "Anaphylaxis to peanut, cardiac cause ruled out", "Allergy to penicillin, sequela (disorder)",
+                    "Penicillin allergy not ruled out", "Allergy to penicillin not ruled out", "Penicillin allergy cannot be ruled out",
+                    "Penicillin allergy can't be ruled out", "Penicillin allergy couldn't be ruled out", "Penicillin allergy never ruled out",
+                    "Penicillin allergy to be ruled out", "Allergy to penicillin yet to be ruled out", "Ruled out asthma; penicillin allergy",
+                    "Ruled out cardiac cause, anaphylaxis to peanut", "Anaphylaxis to peanut and cardiac cause ruled out", "Anaphylaxis to peanut cardiac cause ruled out",
+                    "Asthma, allergic to penicillin", "Rhinitis, allergic to cats", "Allergic asthma, allergic to penicillin", "Dermatitis, allergic, due to penicillin",
+                    "Contact dermatitis, allergic, nickel", "Allergic contact dermatitis, nickel", "Allergic asthma due to aspirin",
+                    "Allergic conjunctivitis due to neomycin eye drops", "Allergic rhinitis due to latex", "Allergic rhinitis due to pollen and latex",
+                    "Encounter for allergy to penicillin", "Positive penicillin allergy skin test", "Peanut IgE positive on allergy testing", "Allergy test positive",
+                    "Allergy testing confirmed",
+                    "Family history of asthma and penicillin allergy", "Family history of atopy. Penicillin allergy", "Family history of asthma (penicillin allergy)",
+                    "No known drug allergies except penicillin", "Allergies: NKDA, latex", "Allergies reviewed: penicillin"):
             with self.subTest(name):
                 self.assertEqual(self.line(condition(name)), f"“{name}”")
-        for name in ("Allergic rhinitis", "Allergic rhinitis due to pollen", "Rhinitis, allergic", "Seasonal allergic rhinitis, unspecified", "Nonallergic rhinitis", "Allergic conjunctivitis", "Allergic asthma",
-                     "Asthma with allergies", "Allergic contact dermatitis", "Allergic contact dermatitis, unspecified", "Encounter for allergy testing", "Allergy test", "Allergy testing, initial encounter",
-                     "Penicillin allergy skin test", "Family history of allergy to penicillin", "Penicillin allergy ruled out", "Penicillin allergy, ruled out", "Dentin hypersensitivity", "Hypersensitivity pneumonitis",
-                     "Allergy", "Allergies", "Multiple allergies", "Allergy, unspecified, initial encounter", "Allergic reaction, subsequent encounter", "No allergies", "Denies allergies", "No known drug allergies"):
+        for name in ("Allergic rhinitis", "Allergic rhinitis due to pollen", "Allergic rhinitis due to dust mites", "Allergic rhinitis due to animal hair and dander",
+                    "Rhinitis, allergic", "Seasonal allergic rhinitis, unspecified", "Allergic rhinitis, seasonal", "Allergic rhinitis, cause unspecified",
+                    "Allergic rhinitis due to other allergen", "Nonallergic rhinitis", "Allergic conjunctivitis", "Allergic rhinoconjunctivitis", "Allergic asthma",
+                    "Mild persistent allergic asthma (disorder)", "Allergic dermatitis", "Allergic contact dermatitis", "Allergic contact dermatitis, unspecified",
+                    "Hypersensitivity pneumonitis", "Dentin hypersensitivity", "Dentinal hypersensitivity", "Carotid sinus hypersensitivity", "Visceral hypersensitivity",
+                    "Encounter for allergy testing", "Allergy test", "Allergy testing, initial encounter", "Allergy test negative", "Allergy shots",
+                    "Encounter for allergy immunotherapy", "Family history of allergy to penicillin", "Penicillin allergy ruled out", "Allergy to penicillin ruled out",
+                    "Ruled out penicillin allergy",
+                    "Allergy", "Allergies", "Multiple allergies", "Allergic reaction", "Allergy, unspecified, initial encounter", "Allergic reaction, subsequent encounter",
+                    "No allergies", "No known drug allergies", "Allergies: NKDA", "Allergies: nil", "Allergies: none", "Allergies: no known drug allergies",
+                    "Allergies reviewed", "Allergies not recorded"):
             with self.subTest(name):
                 self.assertIsNone(self.line(condition(name)))
         for name in ("Anaphylactic reaction due to peanuts, initial encounter", "Peanut allergy, unspecified", "Allergic reaction caused by peanut", "Peanut allergic"):

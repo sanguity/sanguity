@@ -417,16 +417,26 @@ def _allergy_said(a):
 _SAYS_NO = re.compile(r"\W*(?:no|none|not|den(?:y|ies|ied)|patient)\b", re.I)   # a name that begins so is the record's sentence, not a substance
 _TAGS = re.compile(r"\((?:disorder|finding|situation)\)", re.I)
 # what's no more of a condition's name than how it was coded: "Latex allergy, unspecified", "…, initial encounter"
-_CODED = re.compile(r"(?:,\s*(?:(?:initial|subsequent) encounter|sequela|unspecified)\s*)+$", re.I)
-_AN_ALLERGY = re.compile(r"(?<!non)allerg(?!ist|olog)|anaphyla|hypersensitiv", re.I)
-# a condition that's wholly somebody else's, a visit for it, a test, or none after all …
-_NOT_ONE = re.compile(r"\W*(?:(?:encounter for|family history)\b[^;,]*|ruled out\b.*|(?:(?!allerg|anaphyla|hypersens).)*allerg\w* (?:(?:skin|blood|patch|prick) )?test(?:s|ing)?\W*|"
-                      r"(?:(?!\b(?:with|but)\b)[^;,(])*[,(]?\s*(?:was |has been )?ruled out\W*)", re.I)
-# … and the diseases that are called allergic, with what brings one on ("due to pollen"): what's left of the name may be an allergy still
-_DISEASE = re.compile(r"(?:\b(?:non-?)?(?:allergic|hypersensitivity) )?(?:\w{0,20}(?:rhinitis|sinusitis|conjunctivitis)|pneumonitis|alveolitis|asthma)\b(?:, (?:non-?)?allergic\b)?"
-                      r"(?: due to (?![^,;(]*(?:allerg|anaphyla|hypersens))[^,;(]*)?|"
-                      r"(?:\ballergic )?(?:contact )?\bdermatitis\b(?:, allergic\b)?(?! (?:due to|caused by|from|to)\b)|\bdentine? hypersensitivity\b", re.I)
-_SAY_NO = frozenset(("no", "not", "none", "deny", "denie", "denied", "patient"))   # (as _to has them)
+_CODED = re.compile(r"(?:,\s*(?:(?:initial|subsequent) encounter|sequela|(?:cause )?unspecified|unspecified (?:seasonality|trigger))\s*)+$", re.I)
+_HOW = r"(?:seasonal|perennial|chronic|mild|moderate|severe|intermittent|persistent)"
+_ILL = r"(?:rhinitis|conjunctivitis|rhinoconjunctivitis|asthma|(?:contact )?dermatitis)"
+_AIR = r"(?:pollens?|dust(?: mites?)?|(?:animal )?dander|mou?lds?|grass(?:es)?|trees?|weeds?|animal (?:\(cat\) \(dog\) )?hair|other allergens?)"
+_OTHER = r"(?!(?:and|or|but|with|in|of|to|be|not|no|never|cannot|can|could|yet|still|unable|cause|causes|\w+ly)\b)[\w-]+"   # a word of what it's to, and none that turns it round
+_ONE = rf"(?:(?:{_OTHER} ){{1,2}}allerg(?:y|ies)|(?:allergy|allergic reaction|anaphylaxis|hypersensitivity) to {_OTHER}(?: {_OTHER})?)"
+# the names with an allergy word that are no allergy to something, each the whole of a name: whatever says more than one of these is named (_names_one)
+_NOT_ONE = tuple(re.compile(x, re.I) for x in (
+    # a disease, with what's in the air as its cause and no other
+    rf"(?:{_HOW} )*(?:(?:non[- ]?)?allergic (?:{_HOW} )*{_ILL}|{_ILL}, (?:non[- ]?)?allergic|(?:hypersensitivity pneumonitis|(?:dentin(?:e|al)?|carotid sinus|visceral) hypersensitivity))"
+    rf"(?:,? {_HOW})*(?: due to {_AIR}(?:(?:,|,? and|,? or) {_AIR})*)?",
+    # a visit or a test
+    r"(?:encounter for )?(?:negative )?allergy (?:test(?:s|ing)?|shots?|immunotherapy)(?:[:,]? negative| \(negative\))?",
+    # somebody else's
+    r"family history of (?!.*\b(?:and|but|with|plus|also|personal|patient|has)\b)[\w'’-]+(?: [\w'’-]+)*",
+    # none after all
+    rf"{_ONE}(?: (?:was|is|has been))? ruled out|ruled out {_ONE}",
+    # none known, or that they were asked about
+    r"allerg(?:y|ies)[:,]? (?:nk[df]?a|nil(?: known)?|none(?: known)?|no known|reviewed)"))
+_LISTED = re.compile(r"allerg(?:y|ies): ?", re.I)
 _ABOUT = re.compile(r"\b(?:allerg\w*|anaphyla\w*|hypersensitiv\w*|to|of|due|caused|by|after|from|with|and|reactions?|disorders?|conditions?|shock|status|personal|history|substances?|seasonal|multiple|severe|mild|moderate|known|other|unspecified|unknown|"
                     r"active|current|possible|suspected|acute|chronic)\b|[^\w\s]", re.I)   # of a condition's name, all but what it's to
 
@@ -439,7 +449,7 @@ def _plain_or_quoted(name):
 
 def _told_by(name):
     """A name without what its code list adds."""
-    name = _TAGS.sub(" ", name).strip()
+    name = " ".join(_TAGS.sub(" ", name).split())
     return name[:-200] + _CODED.sub("", name[-200:])
 
 
@@ -453,15 +463,15 @@ def _anaphylaxis(words):
 
 
 def _names_one(name):
-    """Whether a condition is an allergy to something: any that speaks of one and has more in its name than that, but those that are wholly something else.
-    One too many is a nuisance, one too few is harm: what isn't known to be none is named."""
-    name = _told_by(name)
-    if len(name) > 500:   # (no list's name: not worth the rules' time)
-        return bool(_AN_ALLERGY.search(name))
-    if _NOT_ONE.fullmatch(name) or problems._only_none(name):
+    """Whether a condition is named as an allergy to something: every one with an allergy word, but where that's all it says, or its whole name is one
+    of the forms of _NOT_ONE or says that none is known. One too many is a nuisance, one too few is harm."""
+    if not _ALLERGIC.search(name) or not _to(name):
         return False
-    left = _DISEASE.sub(" ", name)
-    return bool(_AN_ALLERGY.search(left) and _to(left) - _SAY_NO)
+    name = _told_by(name).rstrip(" .,;:")
+    if len(name) > 200:   # (no form's)
+        return True
+    none = _LISTED.sub("", name, count=1) if _LISTED.match(name) else name
+    return not (any(x.fullmatch(name) for x in _NOT_ONE) or nothing(none) or problems._only_none(none))
 
 
 def _in_a_line(allergies, conditions, unread):
