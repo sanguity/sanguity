@@ -9,6 +9,7 @@ for want of room. Whether that's why is asked by writing a small file.
 - With room the same errors are what they were: a database that's damaged is said to be.
 - A start says so too, by the error the phone app knows, and changes nothing.
 - A server asks nothing.
+- One met once something was saved is never answered as if nothing was: the app is told to look before it saves again.
 
 Fictional data only.
 
@@ -20,8 +21,11 @@ from unittest import mock
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 import test_phone_add as adding
 import test_phone_key as key
+import test_phone_meds as meds
 
-from server import config, crypto, db as dbm, history, jobs, once, phone, phone_add, phone_backup, phone_damage, phone_timeline, profiles, settings   # noqa: E402
+from server import config, crypto, db as dbm, history, jobs, latest_seen, once, phone, phone_add, phone_backup, phone_damage, phone_meds, phone_timeline, profiles, settings   # noqa: E402
+
+from fastapi import HTTPException   # noqa: E402
 
 inside, database = mode.inside, mode.database
 # what a phone with no room gave: a database to open and one whose log is there, a log to empty, to flush and to write
@@ -327,6 +331,243 @@ class Answers(unittest.TestCase):
                 with no_room():
                     self.assertIsNone(phone._mended(False))
                 self.assertIs(phone._mended(False), None if name == "SQLITE_IOERR_SHMOPEN" else False)
+
+
+class Saved(unittest.TestCase):
+    """A phone that's full as an answer is read, once what was asked for is saved; and as it's saved, when nothing is."""
+
+    def setUp(self):
+        logging.disable(logging.CRITICAL)
+        self.addCleanup(logging.disable, logging.NOTSET)
+        moment = meds.now(meds.NOON)
+        moment.start()
+        self.addCleanup(moment.stop)
+        meds.settle()
+
+    def full(self, after, name="SQLITE_FULL"):
+        """The database with no room left: for the first read after a commit, or for the commit."""
+        class Full(dbm.Connection):
+            saved = False
+
+            def execute(self, sql, *a):
+                word = sql.split(None, 1)[0]
+                if word == "COMMIT" and not after and self.total_changes or self.saved and word == "SELECT":
+                    raise error(name)
+                got = super().execute(sql, *a)
+                self.saved = self.saved or word == "COMMIT" and self.total_changes > 0   # (a read's own ends with one too)
+                return got
+        return mock.patch.object(dbm, "Connection", Full)   # weakened: SQLite's own error, raised where it would be
+
+    WHAT = ("a new medication", "a new schedule", "a changed schedule", "a dose", "a correction", "an undo")
+
+    def asked(self, what):
+        """What asks for it, in a profile of its own, what's kept of it, and how many more there are once it's done."""
+        pid = adding.new_profile()
+        if what == "an undo":   # (of a file picked: its name is read last)
+            iid = adding.saved(pid, adding.ended(pid, adding.sent(pid, {"a.csv": adding.CSV}).json()["id"], "preview")["id"])["import_id"]
+            return lambda: adding.undone(pid, iid), lambda: self.rows("imports", pid), -1
+        meds.bring(pid, meds.listed(meds.med("Fictionamide 10 mg tablet", "2026-06-01")))
+        meds.line(pid, "fictionamide", ("08:00", "20:00"), [meds.ONE] * 2)
+        at = f"/api/profiles/{pid}"
+        there = inside("GET", schedule := f"{at}/phone/medications/{phone_meds.ref('fictionamide')}/schedule").json()
+        line, new = there["lines"][0], there["new"]
+        dose = inside("GET", f"{at}/phone/medications").json()["today"][0]["id"]
+        event = self.rows("events", pid)[0][0]
+        return {"a new medication": (lambda: inside("POST", f"{at}/medications/own", {"name": "Vitamin D", "start": "2026-11-01"}), lambda: self.rows("med_entries", pid), 1),
+                "a new schedule": (lambda: inside("POST", schedule, new), lambda: self.rows("med_reminders", pid), 1),
+                "a changed schedule": (lambda: inside("PUT", f"{schedule}/{line['id']}", {**line, "until": "2027-01-31"}), lambda: self.rows("med_reminders", pid), 0),
+                "a dose": (lambda: meds.tap(pid, dose), lambda: self.rows("med_doses", pid), 1),
+                "a correction": (lambda: inside("POST", f"{at}/edits", {"action": "rename", "event": event, "title": "Fictionamide XR"}), lambda: self.rows("edits", pid), 1)}[what]
+
+    def rows(self, table, pid):
+        with database() as db:
+            return [tuple(r) for r in db.execute(f"SELECT * FROM {table} WHERE profile_id=? ORDER BY id", (pid,))]
+
+    def test_once_it_is_saved(self):
+        self.addCleanup(phone_damage.begins)
+        for name, room, said in (("SQLITE_FULL", no_room, phone_backup.LOOK_SAID), ("SQLITE_IOERR_SHMOPEN", no_room, phone_backup.LOOK_SAID),
+                                 ("SQLITE_CORRUPT", contextlib.nullcontext, once.MAYBE_SAID), ("SQLITE_BUSY", contextlib.nullcontext, once.MAYBE_SAID)):
+            for what in self.WHAT:
+                with self.subTest(what, code=name):
+                    ask, kept, more = self.asked(what)
+                    was = kept()
+                    with self.full(True, name), room():
+                        r = ask()
+                    self.assertEqual((r.status_code, r.json()), (500, {"detail": said}))
+                    self.assertEqual(len(kept()), len(was) + more)
+                    self.assertNotEqual(kept(), was)
+
+    def again(self, what):
+        """What sends one of these with a key, and how many there are."""
+        if what == "a new person":
+            def people():
+                with database() as db:
+                    return db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0]
+            return lambda k: inside("POST", "/api/profiles", {"name": "Ben"}, {"x-sanguity-once": k}), people
+        pid = adding.new_profile()
+        if what == "a new medication":
+            path, body, table = "medications/own", {"name": "Vitamin D", "start": "2026-11-01"}, "med_entries"
+        else:
+            meds.bring(pid, meds.listed(meds.med("Fictionamide 10 mg tablet", "2026-06-01")))
+            path, table = f"phone/medications/{phone_meds.ref('fictionamide')}/schedule", "med_reminders"
+            body = inside("GET", f"/api/profiles/{pid}/{path}").json()["new"]
+        return lambda k: inside("POST", f"/api/profiles/{pid}/{path}", body, {"x-sanguity-once": k}), lambda: len(self.rows(table, pid))
+
+    def test_sent_again(self):
+        """With its key, one that was saved isn't made twice, whatever its answer failed of; one that wasn't is tried as sent."""
+        def after(e):
+            real = dbm.transaction
+
+            @contextlib.contextmanager
+            def then(db):
+                with real(db):
+                    yield db
+                raise e()
+            return mock.patch.object(dbm, "transaction", then)   # weakened: the real one, then an error as an answer is made
+        for what in ("a new medication", "a new schedule", "a new person"):
+            for n, (fails, said) in enumerate(((lambda: error("SQLITE_FULL"), phone_backup.LOOK_SAID), (lambda: error("SQLITE_BUSY"), once.MAYBE_SAID),
+                                               (lambda: error("SQLITE_CORRUPT"), once.MAYBE_SAID), (lambda: ValueError("no"), once.MAYBE_SAID))):
+                with self.subTest(what, fails=n):
+                    send, many = self.again(what)
+                    was, key = many(), f"{what} {n}"
+                    with self.full(False):
+                        self.assertEqual((send(key).status_code, many()), (507, was))
+                    with after(fails):
+                        r = send(key)
+                    for r in (r, send(key), send(key)):
+                        self.assertEqual((r.status_code, r.json(), many()), (500, {"detail": said}, was + 1))
+                    self.assertIn(send(key + " another").status_code, (200, 201))
+                    self.assertEqual(many(), was + 2)
+
+    def test_sent_again_while_it_still_fails(self):
+        """Who asks can't be told then, so neither can what was made: it's never that nothing was. Who isn't let in is refused."""
+        for name, room, said in (("SQLITE_FULL", no_room, phone_backup.LOOK_SAID), ("SQLITE_BUSY", contextlib.nullcontext, once.MAYBE_SAID)):
+            for lost in (True, False):   # its first answer was the 500, or the 201 that never came
+                with self.subTest(name, lost=lost):
+                    send, many = self.again("a new medication")
+                    key, unread = f"{name} {lost}", mock.patch.object(dbm.Connection, "execute", side_effect=[error(name) for _ in range(9)], create=True)   # weakened: SQLite's own error, for every read
+                    with self.full(True, name) if lost else contextlib.nullcontext(), room():
+                        self.assertEqual(send(key).status_code, 500 if lost else 201)
+                    with unread, room():
+                        r = send(key)
+                    self.assertEqual((r.status_code, r.json(), many()), (500, {"detail": said}, 1))
+                    self.assertEqual((send(key).status_code, many()), (500 if lost else 201, 1))
+        with mock.patch.object(mode.main, "_still_let_in", return_value=False), mock.patch.object(mode.main, "need", side_effect=HTTPException(403, "No.")), \
+                mock.patch("server.routes_phone_own.need", side_effect=HTTPException(403, "No.")):   # weakened: who has no access any more
+            self.assertEqual((send(key).status_code, many()), (403, 1))
+
+    def test_cancelled_once_it_is_saved(self):
+        """It has no answer, and the same sent again is told to look."""
+        send, many = self.again("a new medication")
+        real = mode.main._answered
+
+        async def cancelled(*a):
+            await real(*a)
+            raise asyncio.CancelledError
+        with mock.patch.object(mode.main, "_answered", cancelled), contextlib.suppress(asyncio.CancelledError, IndexError):   # weakened: the real one, cancelled as it ends
+            send("cancelled")
+        r = send("cancelled")
+        self.assertEqual((r.status_code, r.json(), many()), (500, {"detail": once.MAYBE_SAID}, 1))
+
+    def test_as_it_is_saved(self):
+        self.addCleanup(phone_damage.begins)
+        for name, status, flag in (("SQLITE_FULL", 507, None), ("SQLITE_CORRUPT", 409, "damaged"), ("SQLITE_BUSY", 503, "busy")):
+            for what in self.WHAT:
+                with self.subTest(what, code=name):
+                    ask, kept, _ = self.asked(what)
+                    was = kept()
+                    with self.full(False, name):
+                        r = ask()
+                    self.assertEqual((r.status_code, {k for k in r.json() if k != "detail"}, kept()), (status, {flag} - {None}, was))
+                    if not flag:
+                        self.assertEqual(r.json()["detail"], phone_backup.FULL_SAID)
+
+    def test_a_no_of_a_routes_own(self):
+        """It stays, whatever was saved before it; and a bug is raised to the caller once it's answered, as any."""
+        pid = adding.new_profile()
+
+        def then(e):
+            def fails(db, *a, **k):
+                with dbm.transaction(db):
+                    dbm.meta_set(db, "a.note", str(e))
+                raise e
+            return mock.patch.object(latest_seen, "leave", fails)   # weakened: something saved, then what's raised
+        path = f"/api/profiles/{pid}/latest/seen"
+        with then(HTTPException(409, "No.")):
+            r = inside("PUT", path, {"import": 0})
+        self.assertEqual((r.status_code, r.json()), (409, {"detail": "No."}))
+        raised, app = [], mode.main.app
+
+        async def heard(*a):
+            try:
+                await app(*a)
+            except ValueError as e:
+                raised.append(e)
+                raise
+        with then(ValueError("a bug")):
+            r = mode.Inside(heard)("PUT", path, {"import": 0})
+        self.assertEqual((r.status_code, r.json(), [(str(e), e.sanguity_route) for e in raised]),
+                         (500, {"detail": once.MAYBE_SAID}, [("a bug", "PUT /api/profiles/{pid}/latest/seen")]))
+
+    def test_what_a_route_says_itself(self):
+        """A scan is saved in steps. Its pages stay until it's a document, so before that nothing was; the last one saves it."""
+        from server import doc_add
+        real, answers = doc_add.add, Answers()
+        answers.pid = adding.new_profile()
+
+        def then(e):
+            def fails(*a, **k):
+                real(*a, **k)
+                raise e
+            return mock.patch.object(doc_add, "add", fails)   # weakened: the real one, then a disk's or SQLite's own error
+        with mock.patch.object(doc_add, "_store", side_effect=error("SQLITE_FULL")):   # weakened: SQLite's own error, raised where it is
+            r = answers.scan()
+        self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_add.SCAN_FULL_SAID}))
+        for e, said in ((error("SQLITE_FULL"), phone_backup.LOOK_SAID), (OSError(errno.EIO, "no"), once.MAYBE_SAID)):
+            answers.pid = adding.new_profile()
+            with self.subTest(said), then(e):
+                r = answers.scan()
+                self.assertEqual((r.status_code, r.json()), (500, {"detail": said}))
+                with database() as db:
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (answers.pid,)).fetchone()[0], 1)
+
+    def test_a_job_that_is_saved(self):
+        """What can't be cleared away after it is no failure of it: the files it's from stay."""
+        for e in (OSError(errno.ENOSPC, "no"), error("SQLITE_CORRUPT"), ValueError("no")):
+            with self.subTest(type(e).__name__):
+                self.job_saved(e)
+
+    def job_saved(self, e):
+        pid, real, failed = adding.new_profile(), jobs._remove_preview, []
+
+        def no(*a, **k):
+            if failed:
+                return real(*a, **k)
+            failed.append(1)
+            raise e
+        jid = adding.ended(pid, adding.sent(pid, {"a.csv": adding.CSV}).json()["id"], "preview")["id"]
+        files = adding.sealed_files(pid)
+        with mock.patch.object(jobs, "_remove_preview", no):   # weakened: an error for the first file that goes
+            self.assertEqual(adding.saved(pid, jid)["state"], "done")
+            jobs.stop(), jobs.start()   # (its worker is done with it)
+        self.assertEqual((failed, adding.sealed_files(pid), len(files)), ([1], files, 1))
+
+    def test_what_saves_nothing_of_theirs(self):
+        """A transaction that changed nothing, and a page, though the phone notes something of its own as it's read."""
+        pid = adding.new_profile()
+
+        def no(note):
+            def fails(db, *a, **k):
+                with dbm.transaction(db):
+                    if note:
+                        dbm.meta_set(db, "a.note", "1")
+                raise error("SQLITE_FULL")
+            return fails
+        for ask, at, note in ((lambda: inside("PUT", f"/api/profiles/{pid}/latest/seen", {"import": 0}), (latest_seen, "leave"), False),
+                              (lambda: inside("GET", f"/api/profiles/{pid}/phone/timeline"), (phone_timeline, "_ready"), True)):
+            with self.subTest(at[1]), mock.patch.object(*at, no(note)):   # weakened: SQLite's own error, after a transaction
+                r = ask()
+                self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_backup.FULL_SAID}))
 
 
 NO_ROOM = ("import errno, os, sqlite3\nreal_open = os.open\n"

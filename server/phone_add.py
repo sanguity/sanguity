@@ -255,6 +255,8 @@ def scan(db, pid, who, pages, title=None, day=None):
             full = phone_backup._is_full(e)
             if up is not None:
                 _drop(db, pid, up)
+            if dbm.saved.get():   # it's a document by now: main._answered says what's to be said
+                raise
             if full:
                 raise Refused(SCAN_FULL_SAID, 507) from None
             if isinstance(e, doc_add.Refused) and e.known:
@@ -295,7 +297,7 @@ def scan_done():
 
 def new_upload(db, pid, uid):
     """An upload with a note of it, so that the next start clears it (sweep) unless it's unnoted by then: its id."""
-    with dbm.transaction(db):
+    with dbm.step(db):
         up = uploads.create(db, pid, uid)
         dbm.meta_set(db, f"{ADDING}{up}", str(pid))
     return up

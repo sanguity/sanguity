@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, errno, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, errno, functools, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -460,6 +460,35 @@ def _full_answer(exc):
     return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
 
 
+async def _answered(call_next, request):
+    """(phone mode) What call_next answers a request that writes. Once that has saved something, no failure is answered as if it
+    hadn't: a full phone, damage, a busy database or a bug, met as the answer is made, is a 500, after which the app has the
+    person look first (once.look). A refusal, a route's own no (a 4xx), stays."""
+    try:
+        resp = await call_next(request)
+    except Exception as e:
+        if not dbm.saved.get():
+            raise
+        from . import phone_damage
+        if full := await run_in_threadpool(phone_damage.full, e):
+            _full_answer(full)   # (logged there)
+        elif not await run_in_threadpool(phone_damage.answer, request.scope, request.method, e):   # (and there, and noted)
+            return once.look(raises=_routed(request, e))
+        return once.look(bool(full))
+    if resp.status_code < 500 or not dbm.saved.get():
+        return resp
+    async for _ in resp.body_iterator:   # read to its end, so that its request ends
+        pass
+    return once.look(resp.status_code == 507)
+
+
+def _routed(request, e):
+    """(#1118) e, with the route's template on it for the log filter (uvicorn logs it later)."""
+    if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
+        e.sanguity_route = f"{request.method} {template}"
+    return e
+
+
 async def full_phone(request: Request, exc: Exception):
     """(phone mode) A file there's no room for, or a database that seems damaged for want of it, answered as the database's is
     (read_only_database). Anything else is a bug, or damage, which guard answers."""
@@ -609,6 +638,9 @@ async def guard(request: Request, call_next):
         else:
             refused = route_policy.updating_answer(route_policy.READ_ONLY)
     began = time.monotonic()
+    noted = None
+    if mode == route_policy.PHONE_MODE and request.method not in ("GET", "HEAD", "OPTIONS"):
+        noted, call_next = dbm.saved.set([]), functools.partial(_answered, call_next)
     try:
         if refused is not None:
             resp = refused
@@ -625,9 +657,8 @@ async def guard(request: Request, call_next):
                         resp = await call_next(request)
             except demo_limits.Busy:
                 resp = demo_limits.full()
-    except Exception as e:   # (#1118) the route's template rides on the exception to the log filter (uvicorn logs it later)
-        if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
-            e.sanguity_route = f"{request.method} {template}"
+    except Exception as e:
+        _routed(request, e)
         resp = None
         if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
             from . import phone_damage
@@ -638,6 +669,8 @@ async def guard(request: Request, call_next):
         if resp is None:
             raise
     finally:
+        if noted:
+            dbm.saved.reset(noted)
         if counted:   # (#1598) every write admitted is released, a route that raised too: a leaked count would hold every freeze
             updater.release()
     if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value; at

@@ -2425,7 +2425,10 @@ plain on purpose (`AtRest`).
 - **A phone with no room at all** (`phone_backup._is_full`): SQLite then can't make the files it needs only to read, and says that the
   disk or the database fails. Whether there's room is asked by writing 64 KB of zeros beside the records, deleted at once, so nothing
   of anyone's is in it; every place then says that the phone is full, a start too, and none says that records are damaged. Damage is
-  said once there's room.
+  said once there's room. A change is only said not to be saved (507) where nothing of it is: once its request has saved
+  something (`db.saved`), a full phone, damage, a busy database or a bug is answered 500, to look before saving again (`main._answered`), and so is the
+  same create sent again with its key, whatever its first failed of by then (`once.py`). What only prepares it, an
+  upload's files, doesn't count (`db.step`), nor do the app's own notes and log lines, written outside a transaction.
 - **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
   after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
 - **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
