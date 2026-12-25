@@ -20,7 +20,7 @@ from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_log, med_reminders, phone_lines, phone_move, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_log, med_reminders, phone_lines, phone_more, phone_move, phone_review, phone_timeline, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
 from server.importers import csv_labs   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
@@ -501,7 +501,7 @@ class Asks(unittest.TestCase):
         self.assertEqual(r, review(pid, jid))
         r = add(pid, jid)   # read again with them: nothing is saved yet
         self.assertEqual((r["state"], r["import"], r["headline"], r["button"]), ("review", None, "4 new records", "Add 4 records"))
-        self.assertEqual(r["later"], "Saved, but not shown in this version: 4 payments")
+        self.assertEqual(r["later"], "Also in the file, and kept, but this version can't show it: 4 payments.")
         with database() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0], 0)
         self.assertEqual(add(pid, jid)["state"], "saved")
@@ -1278,6 +1278,7 @@ LATER = {"claim": ("claim", "claims"), "milestones": ("other record", "other rec
          "insurance_plans": ("insurance plan", "insurance plans"), "followups": ("follow-up", "follow-ups"), "records_requests": ("records request", "records requests"),
          "claim_appeals": ("appeal", "appeals"), "doc_tags": ("document tag", "document tags"), "doc_rules": ("document rule", "document rules"),
          "journal_photos": ("photo", "photos"), "outOfPocket.payments": ("payment", "payments"),
+         "upcoming": ("appointment", "appointments"), "familyHistory": ("family history entry", "family history entries"), "clinicWeights": ("weight", "weights"),
          "own med": ("medication of your own", "medications of your own"), "own relative": ("family history entry of your own", "family history entries of your own"),
          "shared prep": ("visit prep item", "visit prep items"), "own prep": ("visit prep note of your own", "visit prep notes of your own"),
          "visit_preps": ("appointment's visit prep with no items", "appointments' visit preps with no items")}
@@ -1357,12 +1358,9 @@ class Promise(unittest.TestCase):
                 if name == "problems":
                     groups["Allergies"] += sum(p.get("type") == "Allergy" for p in items)
                     groups["Conditions"] += sum(p.get("type") != "Allergy" for p in items)
-                elif name in ("upcoming", "familyHistory", "clinicWeights"):
-                    groups[{"upcoming": "Appointments", "familyHistory": "Family history", "clinicWeights": "Vital signs"}[name]] += len(items)
                 else:
                     later[name] += len(items)
         counts = job["counts"]
-        groups["Vital signs"] += counts.get("bp_readings", 0) + counts.get("temp_readings", 0)
         self.assertEqual({g["name"]: g["n"] for g in r["groups"]}, {k: n for k, n in groups.items() if n})
         for t, rows in new.items():
             own = "own med" if t == "med_entries" else "own relative" if t == "family_entries" else None
@@ -1384,8 +1382,8 @@ class Promise(unittest.TestCase):
             if n:
                 self.assertRegex(text, rf"(?<![\d,]){n:,} {LATER[k][n != 1]}\b")
         said_ = sum(int(n.replace(",", "")) for n in re.findall(r"(\d[\d,]*) \w", r["later"] or ""))
-        watch = sum(counts.get(k, 0) for k in ("watch_days", "workouts", "ecgs", "rhythm", "glucose_readings", "cgm_days", "heights", "cycle"))
-        shown = {"med_doses", "med_reminders", "own med", "own relative"}   # (in a note: they have a screen)
+        watch = sum(counts.get(k, 0) for k in ("watch_days", "workouts", "ecgs", "rhythm", "glucose_readings", "cgm_days", "heights", "cycle", "bp_readings", "temp_readings"))
+        shown = {"med_doses", "med_reminders", "own med"}   # (in a note: they have a screen)
         self.assertEqual(said_, watch + sum(n for k, n in later.items() if k not in shown and not (k == "exercise" and counts.get("workouts"))), r["later"])
         head = re.match(r"([\d,]+) new record", r["headline"])
         if head and "may be the same" not in text:
@@ -1482,7 +1480,7 @@ class Promise(unittest.TestCase):
             self.assertIn(line, got)
         self.assertIn("2 visit prep notes of your own", r["later"])
         self.assertNotIn("stay as they are", " ".join(got))
-        self.assertIn({"what": "Weight", "value": "150.0 lb", "day": "2026-05-01", "ahead": False}, next(g for g in r["groups"] if g["name"] == "Vital signs")["rows"])
+        self.assertRegex(r["later"], r"\d weights?\b")
 
     def test_a_rule_whose_records_come_from_elsewhere(self):
         """An export's records come back under another source than its rule's: those it moved are moved one by one."""
@@ -1536,7 +1534,7 @@ class Promise(unittest.TestCase):
         more = {"prep": [{"appt": appt, "items": []}], "followups": [{"id": 1, "text": "Call back", "at": 1770000000, "by": "rosalind"}]}
         r = self.kept(pid, an_export([visit(1, "Office visit")], **more))
         self.assertEqual(len(rows_of(pid)["visit_preps"]), 1)
-        self.assertEqual(r["later"], "Saved, but not shown in this version: 1 follow-up and 1 appointment's visit prep with no items")
+        self.assertEqual(r["later"], "Also in the file, and kept, but this version can't show it: 1 follow-up, 1 appointment's visit prep with no items.")
         r = self.kept(new := new_profile(), an_export([visit(1, "Office visit")], prep=more["prep"]))   # nothing beside it: not put back, nor said
         self.assertEqual((r["later"], rows_of(new)["visit_preps"]), (None, {}))
 
@@ -1707,17 +1705,24 @@ class Promise(unittest.TestCase):
         self.assertLess(every - least, 3 * back)
 
     def test_weights_alone(self):
+        """What has no screen isn't among the groups, and is said before it's added; the number to add is of it only where there's nothing else."""
+        weights = [["2026-05-01T09:00:00", 150.0, "Fict Clinic"], ["2026-05-02T09:00:00", 151.0, "Fict Clinic"]]
+        r = self.kept(new_profile(), an_export([], clinicWeights=weights))
+        self.assertEqual((r["headline"], r["button"], r["groups"], r["later"]),
+                         ("2 new records", "Add 2 records", [], "Also in the file, and kept, but this version can't show it: 2 weights."))
         pid = new_profile()
-        files = an_export([], clinicWeights=[["2026-05-01T09:00:00", 150.0, "Fict Clinic"], ["2026-05-02T09:00:00", 151.0, "Fict Clinic"]])
-        r = self.kept(pid, files)
-        self.assertEqual((r["headline"], r["button"], [(g["name"], g["n"]) for g in r["groups"]]), ("2 new records", "Add 2 records", [("Vital signs", 2)]))
-        def show(units):
-            with database() as db:
-                settings.put(db, "units", units, uid=mode.person_id())
-        self.addCleanup(show, {})
-        show({"weight": "kg"})
-        r = review(new := new_profile(), added(new, files))
-        self.assertEqual(r["groups"][0]["rows"][0]["value"], "68.5 kg")
+        jid = added(pid, an_export([{"id": 1, "k": "visit", "t": "2026-05-01T09:00:00", "title": "Office visit"}], clinicWeights=weights))
+        r = review(pid, jid)
+        self.assertEqual((r["headline"], r["button"], [(g["name"], g["n"]) for g in r["groups"]], r["later"]),
+                         ("1 new record", "Add 1 record", [("Visits", 1)], "Also in the file, and kept, but this version can't show it: 2 weights."))
+        r = add(pid, jid)
+        self.assertEqual((r["headline"], r["later"]), ("1 record added", "Saved, but not shown in this version: 2 weights"))
+
+    def test_every_group_has_a_screen(self):
+        """None is of what More's Also counts as kept without one."""
+        kinds = {k for _, ks in phone_review.SHOWN for k in ks} - {"results", "vitals", "problems", "allergies"}   # (Labs, and named in Also)
+        self.assertEqual(kinds - set(phone_timeline.KIND_OF), set())
+        self.assertEqual(kinds & set(phone_more.EVENTS), set())
 
     def own(self, *texts, bad=None):
         items = [{"id": i, "kind": "question", "text": t, "at": 1770000000 + i, "by": "rosalind"} for i, t in enumerate(texts)]
@@ -1728,7 +1733,7 @@ class Promise(unittest.TestCase):
         jid = added(pid, self.own("One?", "Two?"))
         r = review(pid, jid)
         self.assertEqual((r["state"], r["headline"], r["button"], r["can_add"], r["later"]),
-                         ("review", "More from your export", "Add these", True, "Saved, but not shown in this version: 2 visit prep notes of your own"))
+                         ("review", "More from your export", "Add these", True, "Also in the file, and kept, but this version can't show it: 2 visit prep notes of your own."))
         self.assertEqual(rows_of(pid)["visit_prep_items"], {}, "saved before Add")
         r = self.kept(pid, self.own("One?", "Two?"))
         r = review(pid, jid)   # the same, in a review that waited
@@ -1742,7 +1747,7 @@ class Promise(unittest.TestCase):
                 db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
             jid = added(pid, {**self.own("One?", "Two?"), **more})
             r = review(pid, jid)
-            self.assertEqual((r["state"], r["later"]), ("review", "Saved, but not shown in this version: 2 visit prep notes of your own"))
+            self.assertEqual((r["state"], r["later"]), ("review", "Also in the file, and kept, but this version can't show it: 2 visit prep notes of your own."))
             r = add(pid, jid)
             self.assertEqual((r["state"], r["later"]), ("saved", "Saved, but not shown in this version: 2 visit prep notes of your own"))
             with database() as db:
@@ -1845,7 +1850,7 @@ class True_(unittest.TestCase):
     def test_no_key_of_the_job_goes_along(self):
         pid = new_profile()
         r = review(pid, added(pid, SAMPLES["mychart"]()))
-        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "left", "notes", "asks", "button", "can_add", "said", "stays", "import", "mark"})
+        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "left", "notes", "asks", "button", "can_add", "said", "stays", "import", "keep", "mark"})
         self.assertTrue(all(set(g) == {"name", "n", "rows", "more"} and all(set(x) == {"what", "value", "day", "ahead"} for x in g["rows"]) for g in r["groups"]))
 
 

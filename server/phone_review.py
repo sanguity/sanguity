@@ -15,6 +15,7 @@ work: this puts its job in words, keeps the answers and hands them over.
 
 "mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
 by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_agreed).
+"groups": what the app has a screen for; "later": the rest, counted in one sentence, before it's added too.
 "headline": once it's saved, how many records were, also those an earlier choice then hides or joins with another.
 "left": before it's saved, that some of it can't be, which the open notes tell ("3 things can't be added. See below."), else null.
 "stays": once it's saved, what undoing it leaves, as the person has changed it since, and what becomes of what's set on
@@ -75,18 +76,20 @@ OWN_SOME = "Some of your own visit prep notes in this export couldn't be read, s
 EMPTY = "There was nothing in these files that Sanguity can add."
 
 # (name, the counts in it) of each group the app has a screen for in version 1: an event's kind, or a count of jobs.summarise's
-SHOWN = (("Lab results", ("results", "lab")), ("Vital signs", ("vitals", "weights", "bp_readings", "temp_readings")), ("Medications", ("med",)),
+SHOWN = (("Lab results", ("results", "lab")), ("Vital signs", ("vitals",)), ("Medications", ("med",)),
          ("Pharmacy fills", ("rx",)), ("Visits", ("visit", "stay")), ("Conditions", ("problems",)), ("Allergies", ("allergies",)),
          ("Vaccines", ("immunization",)), ("Procedures", ("procedure",)), ("Imaging and other reports", ("imaging", "study")),
          ("Letters and notes", ("letter", "document")), ("Messages", ("message", "appt_msg", "auto_msg")),
-         ("Calls and chart activity", ("contact",)), ("Appointments", ("upcoming",)), ("Family history", ("family",)))
-# what's saved and has none yet, by the same names: (one, many)
+         ("Calls and chart activity", ("contact",)))
+# what's saved and has none yet (phone_more.WORDS), by the same names: (one, many)
 LATER = {"claim": ("claim", "claims"), "payments": ("payment", "payments"), "exercise": ("workout", "workouts"), "workouts": ("workout", "workouts"),
          "watch_days": ("day of activity", "days of activity"), "ecg": ("ECG", "ECGs"), "ecgs": ("ECG", "ECGs"),
          "rhythm": ("irregular rhythm notification", "irregular rhythm notifications"),
          "glucose_readings": ("glucose reading", "glucose readings"), "cgm_days": ("day of glucose sensor readings", "days of glucose sensor readings"),
          "heights": ("height", "heights"), "cycle": ("cycle record", "cycle records"), "journal": ("journal entry", "journal entries"),
-         "mood": ("mood entry", "mood entries")}
+         "mood": ("mood entry", "mood entries"), "weights": ("weight", "weights"), "bp_readings": ("blood pressure reading", "blood pressure readings"),
+         "temp_readings": ("body temperature reading", "body temperature readings"), "upcoming": ("appointment", "appointments"),
+         "family": ("family history entry", "family history entries")}
 _WATCH = ("watch_days", "workouts", "ecgs", "rhythm", "bp_readings", "temp_readings", "glucose_readings", "cgm_days", "heights", "cycle")
 _LISTS = ("results", "allergies", "problems", "upcoming", "payments", "family")   # besides events: what counts as a record
 _GROUP = {k: name for name, ks in SHOWN for k in ks}
@@ -98,8 +101,8 @@ BRINGS = {"doses": ("logged dose", "logged doses", True), "reminders": ("medicat
           "medEntries": ("medication of your own or change to one", "medications of your own or changes to them", True),
           "ownMeds": ("medication of your own", "medications of your own", True),
           "supply": ("medication supply setting", "medication supply settings", True),
-          "familyEntries": ("family history entry of your own or change to one", "family history entries of your own or changes to them", True),
-          "ownFamily": ("family history entry of your own", "family history entries of your own", True),
+          "familyEntries": ("family history entry of your own or change to one", "family history entries of your own or changes to them", False),
+          "ownFamily": ("family history entry of your own", "family history entries of your own", False),
           "docCatalog": ("document's details", "documents' details", True), "docTags": ("document tag", "document tags", False),
           "docLinks": ("document link", "document links", True), "docRules": ("document rule", "document rules", False),
           "journal": ("journal entry", "journal entries", False), "photos": ("photo", "photos", False),
@@ -317,7 +320,7 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
     phone_move.Move's, of the settings that come with it. Raises jobs.Failed for a file that holds something the app can't show."""
     today = clock.today()
     now, soon = today.isoformat(), (today + timedelta(days=1)).isoformat()
-    lots, times, vitals, kilos = collections.defaultdict(lambda: ([], [], [])), set(), 0, _owners(db, pid, "units").get("weight") == "kg"
+    lots, times, vitals = collections.defaultdict(lambda: ([], [], [])), set(), 0
 
     def put(group, what, value, t, i=None):
         t = str(t or "")
@@ -325,10 +328,7 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
         x = (t, -len(lot), what, value, i)   # (no two alike, so what and value are never compared)
         lot.append(x)
         if len(lot) > 1000:
-            lot[:] = first(group, lot, t[:10] >= now)
-
-    def first(group, lot, ahead):   # the latest; of appointments to come, the next
-        return heapq.nsmallest(ROWS, lot) if group == "Appointments" and ahead else heapq.nlargest(ROWS, lot)
+            lot[:] = heapq.nlargest(ROWS, lot)
 
     was = [e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")]
     events, shown_as = [{k: e.get(k) for k in ("id", "k", "t", "title")} for e in was], collections.Counter()
@@ -357,24 +357,14 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
                 times.add(str(p[0]))
                 put("Vital signs" if vital else "Lab results", s.get("name"), str(p[1]), p[0], i)
                 vitals += vital
-    for k, sys_, dia, unit in (("bp_readings", 1, 2, "mmHg"), ("temp_readings", 1, None, "°C")):
-        for r in (watch or {}).get(k) or []:
-            if isinstance(r, list) and len(r) > (dia or sys_):
-                put("Vital signs", "Blood pressure" if dia else "Body temperature", f"{r[sys_]}/{r[dia]} {unit}" if dia else f"{r[sys_]} {unit}", r[0])
     for path, items in preview._meta_lists(data).items():
         for n, x in enumerate(items):
             if path == "clinicWeights" and isinstance(x, list) and len(x) > 1:   # [time, pounds, where]
                 times.add(str(x[0]))
-                if n not in dups["meta"].get(path, ()):
-                    put("Vital signs", "Weight", _weight(x[1], kilos), x[0])
             if not isinstance(x, dict) or n in dups["meta"].get(path, ()):
                 continue
             if path == "problems":
                 put("Allergies" if x.get("type") == "Allergy" else "Conditions", _problem_name(x), None, str(x.get("date") or "")[:10])
-            elif path == "upcoming":
-                put("Appointments", x.get("title"), None, x.get("t"))
-            elif path == "familyHistory":
-                put("Family history", preview._relative(x), None, str(x.get("date") or "")[:10])
     times |= {str(x.get("d")) for x in preview._meta_lists(data).get("outOfPocket.payments") or [] if isinstance(x, dict)}
     times |= {str(x.get("start")) for x in (watch or {}).get("ecg") or [] if isinstance(x, dict)}
     times |= set((jobs._with_days(None, watch) or {}).values()) if watch else set()
@@ -385,7 +375,7 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
 
     def said(v):
         return line(v if isinstance(v, str) else " ".join(x for x in (preview._sample_value(v[0]), units.said(str(v[1] or "").strip())) if x)) if v else None
-    return {"rows": {g: [[line(what), said(v), t[:40], i] for n, lot in enumerate(ls) for t, _, what, v, i in first(g, lot, n > 0)] for g, ls in lots.items()},
+    return {"rows": {g: [[line(what), said(v), t[:40], i] for lot in ls for t, _, what, v, i in heapq.nlargest(ROWS, lot)] for g, ls in lots.items()},
             "vitals": vitals, **beyond(data, dups), "shown_as": [[*k, n] for k, n in shown_as.items()], "possible": possible,
             "from": min(days, default=None), "to": max(days, default=None), "chosen": _as_chosen(db, pid, name, data, dups),
             **_put_back(db, pid, name, data, dups, own, names, fill)}
@@ -395,11 +385,6 @@ def _problem_name(x):
     """An allergy's or a condition's name; an allergy record's that's only a code of none known, in that code's words."""
     name, code = x.get("name"), problems._allergy_name(x) if x.get("type") == "Allergy" else None
     return name.replace(code, problems.NKA_CODES[code], 1) if code in problems.NKA_CODES and isinstance(name, str) else name
-
-
-def _weight(pounds, kilos):
-    x = pounds if isinstance(pounds, (int, float)) else 0
-    return f"{x * 0.45359237:.1f} kg" if kilos else f"{x:.1f} lb"
 
 
 # ---------------------------------------------------------------- what an export puts back, each change with the record it changes
@@ -1301,7 +1286,7 @@ def _worded(db, pid, r, summary, job):
         n = shown or s["later"]
         left, stays = phone_undo.left(db, pid, r["import_id"])
         out["headline"] = _n(n, "record", "records") + " added" if n else "This import changed your records" if stays == phone_undo.CANT_SAID else "Your records are updated"
-        return {**out, "import": r["import_id"], "stays": stays, **({"stays_notes": left} if left else {}), "later": _later(counts, job.get("restored") or {}),
+        return {**out, "import": r["import_id"], "stays": stays, **({"stays_notes": left} if left else {}), "later": _later(counts, job.get("restored") or {}, saved=True),
                 "notes": _capped(_said_after(job, summary.get("about") or []), _said_by_import(job, names, summary), _unread(job, summary, names))}, [], False
     asks, first = _asks(summary, mod) if state == "review" else ([], False)
     asks = _kept(asks, summary.get("answers"))
@@ -1396,13 +1381,9 @@ def _groups(db, pid, counts, phone_, saved_as):
         held = (phone_.get("rows") or {}).get("lab" if name == "Lab results" and not counts.get("results") else name) or []
         rows = [{"what": what, "value": value or None, "day": _day(t, zone), "ahead": False}
                 for what, value, t, i in ((line(saved_as.get(i, what)), value, t, i) for what, value, t, i in held)]
-        if name == "Appointments":   # the next first: being ahead is what they are
-            rows.sort(key=lambda x: (x["day"] is None or x["day"] < today, x["day"] or ""))
-            rows = rows[:ROWS]
-        else:
-            ahead = [{**x, "ahead": True} for x in rows if x["day"] and x["day"] > today]
-            rows = sorted((x for x in rows if not (x["day"] and x["day"] > today)), key=lambda x: x["day"] or "", reverse=True)
-            rows = rows[:ROWS - bool(ahead)] + ahead[:1] if rows else ahead[:ROWS]   # (one of them, last: never the latest)
+        ahead = [{**x, "ahead": True} for x in rows if x["day"] and x["day"] > today]
+        rows = sorted((x for x in rows if not (x["day"] and x["day"] > today)), key=lambda x: x["day"] or "", reverse=True)
+        rows = rows[:ROWS - bool(ahead)] + ahead[:1] if rows else ahead[:ROWS]   # (one of them, last: never the latest)
         out.append({"name": name, "n": n, "rows": rows, "more": max(0, n - len(rows))})
     return out
 
@@ -1412,14 +1393,16 @@ def settings_today(db, pid):
     return clock.now(zone_of(db, pid)).date().isoformat()
 
 
-def _later(counts, brought):
-    """What's saved and has no screen yet, in words, or None."""
+def _later(counts, brought, saved=False):
+    """What has no screen yet, in words, or None: that it's kept all the same, said before it's added, or that it was."""
     n = collections.Counter()
     for k, v in counts.items():
         if k not in _GROUP:
             n[LATER.get(k, ("other record", "other records"))] += v
     said = [_n(v, *words) for words, v in n.most_common()] + [_n(brought[k], *w[:2]) for k, w in BRINGS.items() if not w[2] and brought.get(k)]
-    return "Saved, but not shown in this version: " + _and(said) if said else None
+    if not said:
+        return None
+    return "Saved, but not shown in this version: " + _and(said) if saved else f"Also in the file, and kept, but this version can't show it: {', '.join(said)}."
 
 
 def _said_by_counts(job, s):
