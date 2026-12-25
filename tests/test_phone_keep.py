@@ -556,7 +556,7 @@ class Refused(Keeping):
                 pid = new_profile()
                 jid = sent(pid, [("letter.jpg", JPEG)])
                 before = kept(pid)
-                stop = {"free": mock.patch.object(phone_add, "_free", return_value=100), "sealing": mock.patch.object(doc_add, "_written", side_effect=FULL),
+                stop = {"free": mock.patch.object(phone_add, "_free", return_value=100), "sealing": mock.patch.object(doc_add, "_written", side_effect=FULL),   # weakened: a phone with no room, before it and as it writes
                         "database": mock.patch.object(phone_keep, "_stored", side_effect=FULL)}[what]   # weakened: a phone with no room at each step
                 with stop:
                     r = keep(pid, jid)
@@ -618,8 +618,8 @@ class Checked(Keeping):
             with mock.patch.multiple(doc_add, _check=was[0]), mock.patch.multiple(ocr, counting=was[1]), mock.patch.multiple(pdfdoc, from_jpegs=was[2]):   # weakened: as they were, for the reader
                 return real(target, *a, **k)
         was = doc_add._check, ocr.counting, pdfdoc.from_jpegs
-        with mock.patch.object(doc_add, "_check", side_effect=no), mock.patch.object(ocr, "counting", side_effect=no), \
-                mock.patch.object(pdfdoc, "from_jpegs", side_effect=no), mock.patch.object(sandbox, "run", run):   # weakened: only what the reader is asked may parse
+        with (mock.patch.object(doc_add, "_check", side_effect=no), mock.patch.object(ocr, "counting", side_effect=no),   # weakened: the app's own process may not parse
+              mock.patch.object(pdfdoc, "from_jpegs", side_effect=no), mock.patch.object(sandbox, "run", run)):   # weakened: only what the reader is asked may parse
             r = keep(pid, jid, one=True)
         self.assertEqual(r.status_code, 201, r.body)
 
