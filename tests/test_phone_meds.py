@@ -601,6 +601,25 @@ class Page(Same):
         with database() as db:
             self.assertEqual({(r["from"], r["until"]) for r in med_reminders.listing(db, pid)}, {(first, "2027-03-01"), (first, last), ("2026-12-01", last)})
 
+    def test_one_of_a_unit_typed_as_more(self):
+        """"1 tablets" is read as "1 tablet", wherever an amount is said; what was typed is kept."""
+        for (n, unit), want in {(1, "tablets"): "1 tablet", (1.0, "Tablets"): "1 Tablet", (1, "PATCHES"): "1 PATCH", (1, "doses"): "1 dose", (2, "tablets"): "2 tablets", (0.5, "tablets"): "0.5 tablets",
+                                (1, "tablet"): "1 tablet", (1, "ml"): "1 ml", (1, "glass"): "1 glass", (1, "small tablets"): "1 small tablets", (1, ""): "1", (1, None): "1", (None, "tablets"): ""}.items():
+            self.assertEqual(phone_meds._amount({"amount": n, "unit": unit}), want)
+        settle()
+        pid, one_ = profile(), {"amount": 1, "unit": "tablets"}
+        bring(pid, listed(med("Fictionamide", "2026-01-01", "One")))
+        line(pid, "fictionamide", ["08:00", "20:00"], [one_, {"amount": 2, "unit": "tablets"}])
+        dose(pid, "fictionamide", "2026-12-11T08:05", slot="08:00", amount=one_)
+        with now(NOON):
+            got = meds_of(pid)
+            page = page_of(pid, got["now"][0]["key"])
+        self.assertEqual([(r["amount_said"], r["said"]) for r in got["today"]], [("1 tablet", "Taken · 8:05\u00a0AM · 1 tablet"), ("2 tablets", None)])
+        self.assertEqual(got["now"][0]["schedule_said"], "1 tablet at 8:00\u00a0AM and 2 tablets at 8:00\u00a0PM every day")
+        self.assertEqual(page["log"]["rows"][0]["said"], "Taken · Dec 11, 2026, 8:05\u00a0AM · 1 tablet")
+        with database() as db:
+            self.assertEqual([a["unit"] for a in med_reminders.listing(db, pid)[0]["amounts"]] + [d["unit"] for d in med_log.listing(db, pid)], ["tablets"] * 3)
+
     def test_every_sample(self):
         pids, held = {}, 0
         for imp, case, _ in make_samples.CASES:

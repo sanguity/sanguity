@@ -56,6 +56,8 @@ NTH = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eight
 FIELDS = (("name", "Name"), ("strength", "Strength"), ("dose", "Dose and instructions"), ("route", "Route"), ("start", "Started"),   # medmine.js MM_FIELDS
           ("stop", "Stopped"), ("reason", "Why it stopped"), ("status", "Status"), ("prescriber", "Prescribed by"), ("note", "Note"))
 UNITS = {"tablet": ("tablet", "tablets"), "capsule": ("capsule", "capsules"), "puff": ("puff", "puffs"), "ml": ("ml", "ml"), "each": ("", "")}   # supply.js
+ONES = {word + end: word for end, words in (("s", "tablet tab capsule cap pill puff spray drop dose unit lozenge sachet injection inhalation teaspoon tablespoon"), ("es", "patch"))
+        for word in words.split()}   # units typed as more than one, {"tablets": "tablet"}
 
 
 class Refused(Exception):
@@ -132,8 +134,11 @@ def _num(n):
 
 
 def _amount(a):
-    """mrAmt, doseAmt: "2 tablets"; "" with none."""
-    return "" if not a or a.get("amount") is None else f"{_num(a['amount'])} {a.get('unit') or ''}".strip()
+    """mrAmt, doseAmt: "2 tablets"; "1 tablet", though its unit was typed as "tablets"; "" with none."""
+    if not a or a.get("amount") is None:
+        return ""
+    unit = a.get("unit") or ""
+    return f"{_num(a['amount'])} {unit[:len(ONES.get(unit.lower(), unit))] if a['amount'] == 1 else unit}".strip()
 
 
 def _n(k, one, many=None):
@@ -642,7 +647,7 @@ def _supply_from(b, e, row):   # supplyFrom
     if e["basis"] == "units" and f:
         return (f"from {f['quantity']} filled on {on(f['t'])}" if f["quantity"] else f"from the {on(f['t'])} fill and the usual quantity set for it") + by
     c = (row.get("counts") or [None])[-1] if e["basis"] == "count" else None
-    return f"from the count of {_num(c['amount'])} {c['unit']} noted on {on(c['day'])}" + by if c else ""
+    return f"from the count of {_amount(c)} noted on {on(c['day'])}" + by if c else ""
 
 
 def _supply_lines(b, e, row):
@@ -795,7 +800,7 @@ def _one(b, m, left, after=None, listings=0, changes=0, fills=0, lost=()):
             "changes": _paged([{"day": c["t"], "said": f"{c['from']} → {c['to']}", "when": b.dates.on(c["t"])} for c in m.get("changes") or []], changes),
             "fills": _paged(_fills(b, m), fills), "schedule": [_line(b, m, r) for r in lines],
             "supply": None if est is None else {"lines": _supply_lines(b, est, row), "low_said": supply.WORDS["running_low"] if _low(est) else None,
-                                                "counts": [f"{_num(c['amount'])} {c['unit']} left on {b.dates.on(c['day'])}" for c in reversed(row.get("counts") or [])]},
+                                                "counts": [f"{_amount(c)} left on {b.dates.on(c['day'])}" for c in reversed(row.get("counts") or [])]},
             "log": log, "damaged": _damaged_said([x for x in lost if x["key"] in (ref(m["key"]), None)])}
 
 
