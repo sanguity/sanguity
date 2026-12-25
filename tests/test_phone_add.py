@@ -242,7 +242,7 @@ class Add(Adding):
         for files, status, words in (
                 ({"empty.csv": b""}, 400, "is empty"),
                 ({"notes.zip": b"this is no zip"}, 400, "isn't a zip file"),
-                ({"broken.zip": MYCHART[:4000]}, 400, "can't be unpacked"),
+                ({"MyChart half.zip": MYCHART[:4000]}, 400, "“MyChart half.zip” can't be unpacked. It may be incomplete: get it again, then add it. Nothing was saved."),
                 ({}, 400, phone_add.NONE_SAID)):
             with self.subTest(list(files)):
                 self.refused(pid, files, status, words)

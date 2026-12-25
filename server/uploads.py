@@ -367,9 +367,10 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
                         yield piece
                 bytes_left -= n
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError) as e:
-        raise UploadError(f"{zname} can't be unpacked{'' if config.PHONE else f' ({e})'}.") from None
+        raise UploadError(zname + HALF_SAID if config.PHONE else f"{zname} can't be unpacked ({e}).") from None
 
 
+HALF_SAID = " can't be unpacked. It may be incomplete: get it again, then add it. Nothing was saved."   # (in phone mode)
 PHONE_FULL_SAID = ("There isn't enough space on this phone to unpack this: it needs more than {} free. Nothing was saved. "
                    "Free some space, then add it again.")
 
@@ -457,7 +458,7 @@ def _unzip_apart(span, zname, prefix, files_left, bytes_left, arriving):
     except ValueError as e:   # (Refused among them)
         raise UploadError(str(e), 422) from e
     except sandbox.Crashed as e:
-        raise UploadError(f"{_named(zname)} can't be unpacked.", 422) from e
+        raise UploadError(_named(zname) + HALF_SAID, 422) from e
 
 
 def unpacking(send, file, zname, prefix, files_left, bytes_left):

@@ -447,7 +447,7 @@ class Same(Reading):
             for i, (u, there) in enumerate(zip(uploads_, server)):
                 with self.subTest(i=i, files=list(u)[:5]):
                     if there == ["bad.zip can't be unpacked (File is not a zip file)."]:   # the one a phone says otherwise: the name in quotes, none of Python's words
-                        there = ["“bad.zip” can't be unpacked."]
+                        there = ["“bad.zip” can't be unpacked. It may be incomplete: get it again, then add it. Nothing was saved."]
                     there = [{**x, "message": x["message"].replace("This export.xml declares", "This “export.xml” declares")} if isinstance(x, dict) and x.get("message") else x for x in there]   # (a reader's own reason: the same)
                     for name in u:   # (a failed read that names a file)
                         there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read)", f"“{name}” ", x["message"])}
