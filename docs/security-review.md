@@ -2736,7 +2736,8 @@ plain on purpose (`AtRest`).
   less to say of it then. A document whose place can't be read may be in any upload, so an undo leaves the uploads' files.
 - **An undo beside another import's damage** puts what the person has set on a medication back by what can be read
   (`phone_undo.medicines`). Where the import's own note can't be read either, it's refused, in the note's words, and changes
-  nothing.
+  nothing. So is one whose changes in place can't be put back, as what a record was before can't be read (`phone_undo.cant_put_back`);
+  the history says that beforehand.
 - **A medication that gets another name** takes its schedule, logged doses, side effects and the rest along: by an export
   (`export._follow`), by an import's undo (`phone_undo.settle`) or by the person's own rename, and as that's taken back
   (`phone_undo.corrected`). The notes of the imports here say what each was set on, by that medication's records

@@ -86,6 +86,8 @@ BROKEN = (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, R
 
 UNREADABLE = ("What this import changed can't be read any more, so undoing it now could leave your records half changed. Nothing was "
               "changed. If you made a backup before this import, you can restore that instead.")
+CANT_SAID = ("What this import changed can't be read any more, so it can't be undone. If you made a backup before this import, you can restore "
+             "that instead.")   # (beforehand)
 UNREAD_SAID = "Some of what this import brought can't be read, so what undoing it would leave can't be said."
 
 
@@ -961,10 +963,12 @@ def _and(items):
 
 def left(db, pid, iid):
     """What undoing import iid would leave of what it brought, and make of what's set on a medication: (phone_lines.listed()'s notes, as one text, or None). None
-    where there's nothing, or its note can't be read. It closes
+    where there's nothing, or its note can't be read; that it can't be undone, where what it changed in place can't be put back (cant_put_back). It closes
     no list and no review: where damage is in the way of saying it, that's what it says. The person's own Only me items are counted: right on a phone, with one person. A server mustn't take that over as it is, as
     every member of a profile sees its history."""
     try:
+        if cant_put_back(db, iid):
+            return phone_lines.listed([], CANT_SAID), CANT_SAID
         plan = _Plan(db, pid, iid, noted(db, iid))
         stays = plan.said(goes=True)
         notes = phone_lines.listed(_then(db, pid, iid, plan), stays)
@@ -976,6 +980,21 @@ def left(db, pid, iid):
             raise
         notes = phone_lines.listed([], UNREAD_SAID)
     return notes, phone_lines.joined(notes)
+
+
+def cant_put_back(db, iid):
+    """Whether something that import iid changed in place can't be put back as it was (sync.unapply): what's kept of that can't be read, or what a
+    later import of the same found."""
+    def broken(sealed, event):
+        v = readable(lambda: records._dec(sealed))
+        if not isinstance(v, dict):
+            return True
+        if not event:
+            return not {"path", "key", "entry"} <= v.keys()
+        return not isinstance(v.get("body"), dict) or "detail" not in v or not isinstance(v["detail"], (dict, type(None))) or not isinstance(v.get("results") or [], list)
+    return any(broken(r["previous"], r["event_id"] is not None) for r in db.execute(
+        """SELECT c.id, c.previous, c.event_id FROM sync_changes x JOIN sync_changes c ON c.event_id=x.event_id AND c.id>=x.id WHERE x.import_id=?
+           UNION SELECT c.id, c.previous, c.event_id FROM sync_changes x JOIN sync_changes c ON c.meta_import=x.meta_import AND c.id>=x.id WHERE x.import_id=?""", (iid, iid)))
 
 
 def take_back(db, pid, iid, note):

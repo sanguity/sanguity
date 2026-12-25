@@ -2721,6 +2721,47 @@ class NeverStuck(Undo):
         self.undo(pid, iid)   # none: there's nothing to put back
         self.assertEqual(len(rows_of(pid, "edits")), 1)
 
+    def test_what_a_record_was_cant_be_read(self):
+        """A record that an import changed in place can't be put back where what it was, or what a later import found it as, can't be read: the undo is refused in the
+        words for a note that can't be, the history says so beforehand, and nothing is changed."""
+        one, details = record(1, "Fictionamide 5 mg", k="med"), {"type": "med", "status": "Active"}
+        pid = new_profile()
+        self.added(pid, an_export([one, record(2, "Mine")], {"1": details}))
+        first, second = (self.added(pid, an_export([{**one, "title": title}, record(2, "Mine")], {"1": details})) for title in ("Fictionamide 10 mg", "Fictionamide 20 mg"))
+        with mode.database() as db:
+            kept = {r["import_id"]: (r["id"], r["previous"]) for r in db.execute("SELECT c.* FROM sync_changes c JOIN imports i ON i.id=c.import_id WHERE i.profile_id=?", (pid,))}
+        self.assertEqual({*kept}, {first, second})
+        whole = everything(pid)
+
+        def put(iid, value):
+            with mode.database() as db, dbm.transaction(db):
+                db.execute("UPDATE sync_changes SET previous=? WHERE id=?", (value, kept[iid][0]))
+        was = records._dec(kept[second][1])
+        for value in ("enc:broken", *(crypto.enc(x) for x in ("no JSON", "[]", "7", "{}", '{"body": 7, "detail": null}', json.dumps({"body": was["body"]}),
+                                                              json.dumps({**was, "detail": 7}), json.dumps({**was, "results": 5})))):
+            for hurt, refused in ((second, (first, second)), (first, (first,))):
+                with self.subTest(value[:30], hurt=hurt == first):
+                    put(hurt, value)
+                    changed = everything(pid)
+                    for iid in refused:
+                        r = undone(pid, iid)
+                        self.assertEqual((r.status_code, r.json()["detail"]), (409, phone_undo.UNREADABLE))
+                        self.assertEqual((self.note(pid, iid), everything(pid)), (phone_undo.CANT_SAID, changed))
+                    if hurt == first:
+                        self.assertIsNone(self.note(pid, second))
+                    put(hurt, kept[hurt][1])
+        self.assertEqual(everything(pid), whole)
+        put(second, "enc:broken")   # (what's typed in can change one here too)
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE imports SET origin='manual' WHERE id=?", (second,))
+        self.assertEqual((undone(pid, second).json()["detail"], self.note(pid, second)), (phone_undo.UNREADABLE, phone_undo.CANT_SAID))
+        with mode.database() as db, dbm.transaction(db):
+            db.execute("UPDATE imports SET origin='upload' WHERE id=?", (second,))
+        put(second, kept[second][1])
+        for iid in (first, second):
+            self.undo(pid, iid)
+        self.assertEqual([m["name"] for m in self.medications(pid)], ["Fictionamide 5 mg"])
+
     def test_a_note_with_what_the_tables_dont_have(self):
         """As only a backup made by hand has, but shaped as one: ids and tables there aren't, and a row the table won't take in
         place of one that's there. The undo goes on, and leaves alone what it can't tell."""

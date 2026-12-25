@@ -194,7 +194,7 @@ def _entry(db, pid, imp):
             "changed": summary.get("changed"),
             **{k: summary[k] for k in ("takes_back", "takes_back_meds") if summary.get(k)},   # the corrections and changes to medications it brought (brought.py)
             "state": "active", "can_undo": origin != "build",
-            **(_left(db, pid, iid) if config.PHONE and origin == "upload" else {"note": NOTES.get(origin)})}
+            **(_left(db, pid, iid) if config.PHONE and (origin == "upload" or phone_undo.cant_put_back(db, iid)) else {"note": NOTES.get(origin)})}
 
 
 def _left(db, pid, iid):
@@ -465,6 +465,8 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             meds = was = hung = held = None
             fixes = med_changes = 0
             if config.PHONE:   # everything it wrote for the profile, before what's asked next; a refusal rolls it back
+                if phone_undo.cant_put_back(db, iid):
+                    raise Refused(phone_undo.UNREADABLE)
                 was = phone_undo.hanging(db, pid)   # (.ok: whether what can be read of its records can be put together)
                 try:
                     noted = phone_undo.noted(db, iid)
