@@ -715,7 +715,9 @@ class Walled(Reading):
                 given_.clear()
                 read(pid, up)
                 for value in (b"fictionword", b"c0de", b"Fictional choice"):
-                    self.assertEqual([value in j for j in given_], [goes], (list(files), value))
+                    looked = [j for j in given_ if json.loads(j)["target"] == "server.phone_keep:looking"]   # (a picture beside, or alone: whether it could be kept)
+                    self.assertEqual([value in j for j in given_ if j not in looked], [goes], (list(files), value))
+                    self.assertFalse([j for j in looked if value in j])
 
     def test_a_bank_file_without_an_ending(self):
         """Its accounts are offered and what was chosen before is applied, as on a server."""

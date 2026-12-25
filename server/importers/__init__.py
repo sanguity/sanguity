@@ -334,12 +334,12 @@ def _beside(rel):
     return name.startswith(".") or name in _BESIDE
 
 
-def _items(files, mod, zips, mods):
+def _items(files, mod, zips, mods, never=None):
     """What was chosen, as [(name, the folder it was in, {rel: path})]: each export's own files (an importer's
     exports(), one by one; Sanguity's first, which holds other formats' uploads), then each zip and each other file.
     zips: {rel: the zip it was unpacked from}; a zip with no folder in its name, or that is the whole upload, was
     chosen itself, and is one thing whatever it holds, while one found in a dropped folder is part of the export around
-    it."""
+    it. never: a list, given the files of the things no importer reads, by their names (_NEVER), which aren't among these."""
     whole = len(zips) == len(files) and len(set(zips.values())) == 1
     chosen = {r for r, z in zips.items() if whole or "/" not in z}
     pool = {r: p for r, p in files.items() if r not in chosen and not _beside(r)}
@@ -361,7 +361,10 @@ def _items(files, mod, zips, mods):
             loose.append((rel, rel[:rel.rfind("/") + 1], {rel: path}))
     items += [(z, z[:-4] + "/", held) for z, held in zipped.items()]
     # a zip left inside a zip is loose here too, for unread() to say
-    return [x for x in items + loose if not all(r.lower().endswith(_NEVER) for r in x[2])]
+    known = [x for x in items + loose if not all(r.lower().endswith(_NEVER) for r in x[2])]
+    if never is not None:
+        never += [r for x in items + loose if x not in known for r in x[2]]
+    return known
 
 
 def _alone(at, its):
@@ -405,7 +408,10 @@ def unread(files, mod, zips=None, done=(), offered=(), refused=(), nobodys=None)
         out.extend((r.rsplit("/", 1)[-1], [r], ZIP, False) for r in its
                    if r.lower().endswith(".zip") and r not in ours and r not in offered and len(files) > 1)
 
-    items = _items(files, mod, zips or {}, mods)
+    never = []
+    items = _items(files, mod, zips or {}, mods, never)
+    if nobodys is not None:
+        nobodys += [r for r in never if r not in ours and r not in offered]
     for name, at, its in items:
         if set(its) <= offered:
             continue
@@ -535,6 +541,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     same header row (ValueError past csv_labs.MAX_LAYOUTS of them); None when
     no importer recognises the files and none refuses them as its kind (an importer's optional refusal(files), #1383:
     spreadsheets alone are the lab spreadsheet importer's, raised as its ValueError after found(its NAME))."""
+    from .. import config
+    from . import pdf_labs
     tied, csv_map_used = [], None
     if match_again:
         from . import csv_labs
@@ -573,6 +581,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                     found("csv")
                     return {"importer": "csv", "problems": [], "columns": sniffed,
                             **({"matched_maps": {rel: m["id"] for rel, m in matched.items()}} if matched else {})}
+            elif config.PHONE and pdf_labs.any_known(files):   # beside pictures, or what isn't read: those are said to be left
+                mod = pdf_labs
             else:
                 for m in importers():
                     why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
@@ -581,6 +591,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                         raise ValueError(str(why))
                 return None
     found(mod.NAME)
+    its = pdf_labs.alone(files) if config.PHONE and mod is pdf_labs else files   # (phone mode) the lab reports of an upload that holds others too
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
     from . import _people
@@ -599,9 +610,9 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
             if getattr(mod, "ACCOUNT_LOOKUPS", False):
                 kw["account_key"] = account_key
         try:
-            out = mod.parse(files, **kw)
+            out = mod.parse(its, **kw)
         except ValueError as e:   # (#1671) a failed read names the others too
-            missed, unchecked = unread(files, mod, zips, csv_columns or (), offered)
+            missed, unchecked = unread(files, mod, zips, csv_columns or (its if its is not files else ()), offered)
             said = unread_said([(n, how) for n, _, how, told in missed if not told], bool(unchecked))
             if not said:
                 raise
@@ -617,13 +628,14 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     refused = [w.file for w in out.get("warnings") or [] if getattr(w, "why", False)]
-    from .. import config
     nobodys = [] if config.PHONE else None
-    missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused, nobodys)
+    if its is not files:   # what was in a zip with them is named too
+        nobodys += [r for r in files if r not in its and r in (zips or {})]
+    missed, unchecked = unread(files, mod, zips, csv_columns or (its if its is not files else ()), offered, refused, nobodys)
     missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "withdrawn": out.get("withdrawn") or [],
-            "unread": [list(x) for x in missed], "unchecked": unchecked, **({"nobodys": sorted(nobodys)} if nobodys else {}),
+            "unread": [list(x) for x in missed], "unchecked": unchecked, **({"nobodys": sorted(set(nobodys))} if nobodys else {}),
             "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
             "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,

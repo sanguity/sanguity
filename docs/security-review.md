@@ -2585,7 +2585,7 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
-  | Files kept as documents | `phone_keep._checked`: for each file what it was asked as, in order: a PDF opened, with nothing sent; a picture of the kind it came as, by its first bytes, at most 64 bytes longer; or the pages joined, a PDF of the photos' size and 4 KB a page at most. Or a refusal in words, with one of three statuses. Else it's refused, and the files stay where they wait |
+  | Files kept as documents | `phone_keep._checked`: for each file what it was asked as, in order: a PDF opened, with nothing sent; a picture of the kind it came as, by its first bytes, at most 64 bytes longer; or the pages joined, a PDF of the photos' size and 4 KB a page at most. Or a refusal in words, with one of three statuses. Else it's refused, and the files stay where they wait. Before they're offered, `phone_keep.refused`: of each picture nothing, or why it can't be kept in at most 2 KB |
   | A document's words | `phone_words._Partly.page`, `_ended`: how many pages there are, once, before the first; each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
@@ -2645,7 +2645,7 @@ plain on purpose (`AtRest`).
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. The server's route isn't open on a phone: there it's only the pages the app has just scanned, JPEGs
   it wrote itself, of which nothing is decoded. A photo or a PDF picked to be kept as a document (`phone_keep.py`) is a stranger's, so the
-  reader does it all (`phone_keep.checking`), and the app looks at its size and its first 1,024 bytes alone. Whether a file
+  reader does it all (`phone_keep.looking` before it's offered, `checking` as it's kept), and the app looks at its size and its first 1,024 bytes alone. Whether a file
   picked as records is a phone's backup is told by its first 4 and last 8 bytes (`phone_backup.is_one`): it's refused, and nothing of
   it is opened. An export's photos are read by the reader (`journal_photos.stripping`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
