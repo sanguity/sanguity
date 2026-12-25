@@ -16,7 +16,7 @@ missing without a word: so it's decided here alone, whatever moved the line ther
 """
 import collections
 
-from . import phone_undo, records
+from . import phone_undo, plainwords, records
 
 NOTES = 20   # said at once, the rest counted
 MOST = 400   # a sentence's characters (phone_review.NOTE)
@@ -224,7 +224,7 @@ class _Says:
         if at[0] == "med_reminders":
             from . import phone_review
             until = r["body"].get("until")   # (the days before a change have a line of their own that has ended: med_reminders.keep_before)
-            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"]) + (f" until {phone_review._date(until)}" if until else "")) or "a schedule")
+            into["lines"].append(phone_undo.readable(lambda: phone_review._scheduled(r["body"]) + (f" until {phone_review._date(until)}" if until and not plainwords.no_end(until) else "")) or "a schedule")
             into["paused"] += bool(off)
         else:
             into["n"][at[0]] += 1

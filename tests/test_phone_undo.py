@@ -1657,6 +1657,19 @@ class Rings(Undo):
                         self.assertEqual(said, ["The schedule of “Fictionamide 5 mg” runs again: 1 tablet at 11:58 PM every day.", None])
                         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
 
+    def test_a_schedule_whose_end_is_the_last_day_there_is(self):
+        """An end of 9999 is none: what becomes of the schedule says no end; a real one is said."""
+        for until, says in (("9999-12-31", ""), ("2999-12-31", " until Dec 31, 2999")):
+            pid = new_profile()
+            iid = self.added(pid, an_export([self.F]))
+            i = self.line(pid, "Fictionamide 5 mg")
+            with mode.database() as db, dbm.transaction(db):   # (as an export brings it)
+                body = records._dec(db.execute("SELECT body FROM med_reminders WHERE id=?", (i,)).fetchone()[0])
+                db.execute("UPDATE med_reminders SET body=? WHERE id=?", (records._enc({**body, "until": until}), i))
+                records._bump(db, pid)
+            notes, _ = self.reviewed_notes(pid, self.named((self.F, "Newinol 5 mg")))
+            self.assertEqual([x for x in notes if "was set" in x], [f"What was set for “Fictionamide 5 mg” will then be under “Newinol 5 mg”: 1 tablet at 11:58 PM every day{says}."], iid)
+
     def test_a_stop_of_ones_own_put_right(self):
         """Named as its page names it: with the strength that was typed in."""
         pid, name = new_profile(), "Fictizole 1000 IU"
