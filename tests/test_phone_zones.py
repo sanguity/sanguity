@@ -9,7 +9,7 @@ clock; and walks of doses and flights, each step held against the rule of a serv
 
   python3 tests/test_phone_zones.py
 """
-import datetime, json, random, re, unittest
+import datetime, json, random, re, unittest, zoneinfo
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -17,7 +17,7 @@ import test_phone_mode as mode   # sets phone mode's environment, before the app
 import test_phone_meds as made
 import test_phone_reminders as rem
 
-from server import crypto, db as dbm, export, med_log, notify, phone, phone_meds, phone_reminders, phone_zones, records, watch_store   # noqa: E402
+from server import config, crypto, db as dbm, export, med_log, notify, phone, phone_meds, phone_reminders, phone_zones, records, settings, watch_store   # noqa: E402
 
 database, now, line, simple, tap, meds_of, page_of = mode.database, made.now, made.line, made.simple, made.tap, made.meds_of, made.page_of
 NY, TOKYO, LONDON, KEY, ONE = made.NY, "Asia/Tokyo", "Europe/London", "fictionamide", made.ONE
@@ -471,6 +471,22 @@ class Export(Case):
                 with database() as db, dbm.transaction(db):
                     n = export.restore(db, pid, {"doses": [{**body, "t": t, "tz": tz, "slot": slot}]}, lambda name: None, [], until="2026-12-10T22:00")
                 self.assertEqual((n["doses"], n["dosesAhead"], n["dosesFar"]), want)
+
+
+class Zones(unittest.TestCase):
+    def test_the_systems_zones_are_listed_once(self):
+        """However many doses are asked about: each look goes through the system's folder of them. A server looks each time, as it did."""
+        self.addCleanup(settings._phones_zones.cache_clear)
+        settings._phones_zones.cache_clear()
+        real, looks = zoneinfo.available_timezones, []
+        with mock.patch.object(zoneinfo, "available_timezones", lambda: looks.append(1) or real()):   # weakened: the real one, counted
+            for _ in range(50):
+                self.assertEqual(settings.time_zone(TOKYO), TOKYO)
+                self.assertRaises(settings.SettingError, settings.time_zone, "Asia/Nowhere")
+            self.assertEqual(len(looks), 1)
+            with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
+                settings.time_zone(TOKYO), settings.time_zone(NY)
+            self.assertEqual(len(looks), 3)
 
 
 class Unchanged(Case):
