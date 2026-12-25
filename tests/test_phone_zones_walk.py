@@ -1,0 +1,711 @@
+#!/usr/bin/env python3
+"""Doses, flights and changes of the schedule in any order (server/phone_zones.py, server/phone_schedule.py), asked as the app
+asks, and judged by a rule of the test's own: Judge keeps the moment of every dose taken and what the person's schedule is, and
+asks nothing of the code but its answers. After every step: is a dose asked for again too soon, does a time that was taken open
+again, is one silent that nothing was taken near, is a dose shown twice or lost, do Today, the medication's page, yesterday, the
+week and the reminders agree, and does a row change by time alone? What it lets pass, and why, is said at each check.
+Fictional data only.
+
+  python3 tests/test_phone_zones_walk.py [how many walks] [the first one's number]
+"""
+import collections, contextlib, datetime, random, re, sys, unittest
+from unittest import mock
+from zoneinfo import ZoneInfo
+
+import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+import test_phone_meds as made
+import test_phone_reminders as rem
+
+from server import db as dbm, phone_meds   # noqa: E402
+
+NY, TOKYO, REF, HOUR, DAY, DAYS = "America/New_York", "Asia/Tokyo", phone_meds.ref("fictionamide"), 3600, 86400, made.DAILY
+ZONES = ("America/New_York", "Asia/Tokyo", "Europe/London", "America/Los_Angeles", "America/Chicago", "America/Halifax", "Asia/Kolkata", "Asia/Kathmandu", "Asia/Bangkok",
+         "Pacific/Auckland", "Pacific/Kiritimati", "Pacific/Pago_Pago", "UTC")
+PLANS = {"daily": [(["08:00"], DAYS)], "evening": [(["22:30"], DAYS)], "two a day": [(["08:00", "20:00"], DAYS)], "two lines": [(["08:00"], DAYS), (["20:00"], DAYS)],
+         "two close": [(["08:00"], DAYS), (["09:30"], DAYS)], "three uneven": [(["08:00", "13:00"], DAYS), (["21:30"], DAYS)], "other days": [(["09:00"], ["mo", "we", "fr"])],
+         "weekly": [(["08:00"], ["we"])], "weekly evening": [(["21:00"], ["we"])], "twice a week": [(["08:00"], ["mo"]), (["08:00"], ["th"])]}
+MOVES = ("08:00", "13:00", "20:00", "22:00", "01:00", "08:30", "09:30", "16:00")
+
+
+def setUpModule():
+    made.setUpModule()
+
+
+def tearDownModule():
+    made.tearDownModule()
+
+
+def moment(day, hm, zone):
+    return int(datetime.datetime.combine(day, datetime.time.fromisoformat(hm), ZoneInfo(zone)).timestamp())
+
+
+def local(x, zone):
+    return datetime.datetime.fromtimestamp(x, ZoneInfo(zone))
+
+
+def same(d, zone):
+    """Whether a dose was logged by the clock a zone has at that moment."""
+    return local(d["x"], zone).utcoffset() == local(d["x"], d["zone"]).utcoffset()
+
+
+def gap(lines):
+    """The smallest time between two of the week's times of a plan's lines."""
+    at = sorted({DAYS.index(d) * DAY + int(hm[:2]) * HOUR + int(hm[3:]) * 60 for x in lines for d in x["days"] for hm in x["times"]})
+    return min([b - a for a, b in zip(at, at[1:])] + [at[0] + 7 * DAY - at[-1]]) if at else 7 * DAY
+
+
+def widest(x):
+    """The most time between two of a line's days."""
+    at = sorted(DAYS.index(d) for d in x["days"])
+    return max(b - a for a, b in zip(at, [*at[1:], at[0] + 7])) * DAY
+
+
+def need(lines):
+    """How long after a dose no other is asked for: half the smallest time between two; for one a week five days."""
+    g = gap(lines)
+    return 5 * DAY if g >= 7 * DAY else g / 2
+
+
+class Judge:
+    """What the person did, and what's wrong with the answers. plan: {a line's number: its times and days as the person set them, from, until, paused}."""
+    def __init__(self):
+        self.plan, self.taken, self.finds, self.passed, self.story = {}, {}, [], collections.Counter(), []
+        self.before = None   # the last look
+        self.gone = False    # whether the last change was of a line that had none of its days to keep
+        self.old = []        # what a line had until it was changed: as plan's, ended the day before it counts so
+        self.until = {}      # line -> the moment it counts from, as the answer said
+
+    def running(self):
+        """The plan's lines, a paused one too: what's twice a week stays so."""
+        return list(self.plan.values())
+
+    def find(self, what, *more):
+        self.finds.append((what, more, list(self.story)))
+
+    def times(self, look, lo, hi, quiet=False):
+        """{moment: how many times the plan has then} between two moments, on the clock of the look. quiet: those with no reminder too."""
+        out, d = collections.Counter(), local(lo, look["zone"]).date() - datetime.timedelta(days=1)
+        while moment(d, "00:00", look["zone"]) < hi:
+            for x in (*self.plan.values(), *self.old):
+                if not x["paused"] and (x["on"] or quiet) and DAYS[d.weekday()] in x["days"] and max(x["from"], x["since"]) <= d.isoformat() <= (x["until"] or "9999"):
+                    for hm in x["times"]:
+                        if lo < (at := moment(d, hm, look["zone"])) < hi:
+                            out[at] += 1
+            d += datetime.timedelta(days=1)
+        return out
+
+    def _one_taken(self, look, at):
+        """Whether one of two or more at one time, today's or yesterday's, is taken."""
+        hm, zone = f"{local(at, look['zone']):%H:%M}", look["zone"]
+        if local(at, zone).date() == local(look["t"], zone).date():
+            return any(r["state"] and r["at"] == hm for r in look["today"]["today"])
+        return sum(r["at"] == hm for r in look["page"]["log"].get("yesterday", {}).get("open", [])) < look["rows"][at]
+
+    def _anothers_turn(self, at, plan):
+        """Whether a dose within 26 hours of a time may count for it because each time nearer to that dose is another dose's."""
+        when = [d["x" if d["status"] != "skipped" else "due"] for d in self.taken.values()]
+        return any(sum(abs(y - x) < 26 * HOUR for y in when) - 1 >= sum(abs(t - x) < abs(at - x) for t in plan) for x in when if abs(x - at) < 26 * HOUR)
+
+    def look(self, look, did):
+        """did: what was done since the last look: "time", "flight", "dose", "gone" (a dose taken back), or a change of the schedule."""
+        was, self.before = self.before, look
+        t, zone, asked = look["t"], look["zone"], look["asked"]
+        doses = sorted((d for d in self.taken.values() if d["status"] != "skipped"), key=lambda d: d["x"])
+        # 1. too soon after the last dose
+        for d in doses:   # (by every schedule there was since)
+            d["need"] = min(d["need"], need(self.running()))
+        if doses and self.running():
+            d = doses[-1]
+            if same(d, zone):   # what's asked next at home, where a change since may ask sooner than need(): halved by a flight at most
+                d["home"] = min((max(at, t) - d["x"] for at in asked), default=d["home"])
+            enough = d["need"] if d["home"] >= (6 * DAY if d["need"] == 5 * DAY else 1.6 * d["need"]) else min(d["need"], d["home"] / 2)
+            if did == "dose" and d["due"] in asked:
+                d["loose"] = True
+            for at in sorted(asked):
+                if (soon := max(at, t) - d["x"]) < enough - HOUR:
+                    if same(d, zone) and not d["moved"]:
+                        self.passed["asked soon: no flight since the dose, as at home"] += 1
+                    elif d["loose"]:
+                        self.passed["asked soon: more than two hours from its time, so it was open there too"] += 1
+                    elif d["removed"]:
+                        self.passed["asked soon: a line removed since, or one with no days yet, paused or ended given other times: its dose is for none, as at home"] += 1
+                    elif at <= t and same(d, zone) or look["rows"][at] > 1 and (local(at, zone).date() > local(t, zone).date() or self._one_taken(look, at)):
+                        self.passed["asked soon: an earlier time still open, or the second of two at one time, as at home"] += 1
+                    elif soon >= (at - max((x for x in look["rows"] if x < at), default=0)) / 2 - HOUR:
+                        self.passed["asked soon: half the time since the one before it, the last the line had until it was changed"] += 1
+                    else:
+                        self.find("too soon", did, f"{local(at, zone):%a %d %H:%M}", round(soon / HOUR, 1))
+                        break
+        # 2. a time a dose counted for opens by a change of the schedule
+        if was and was["zone"] == zone and did not in ("time", "flight", "dose", "gone"):
+            for at in sorted(asked - was["asked"]):
+                if 0 < look["times"][at] <= was["times"][at] and look["rows"][at] <= was["rows"][at] and at > t - 12 * HOUR:   # (not one more at that time)
+                    if did in ("times", "days") and self.gone:
+                        self.passed["opened: a line with no days yet, paused or ended, given other times: its old ones are gone, as if removed"] += 1
+                    elif did == "remove":
+                        self.passed["opened: a line removed, its dose is for none, as at home"] += 1
+                    elif not any(not same(x, zone) and abs(x["x"] - at) < 36 * HOUR for x in doses):
+                        self.passed["opened: no flight, as at home"] += 1
+                    elif any(r["at"] == f"{local(at, zone):%H:%M}" and r["logged_id"] in self.taken and same(self.taken[r["logged_id"]], zone) for r in was["today"]["today"]):
+                        self.passed["opened: a dose logged from the page here goes to the nearest time of the new schedule, as at home"] += 1
+                    else:
+                        self.find("opened again", did, f"{local(at, zone):%a %d %H:%M}")
+        # 3. silent though nothing was taken near
+        plan = sorted(self.times(look, t - 8 * DAY, t + 9 * DAY))
+        for prev, at in zip(plan, plan[1:]):
+            if at <= t or at in asked or at >= look["last"]:
+                continue
+            half = 5 * DAY if at - prev >= 7 * DAY else (at - prev) / 2
+            off = min((abs(d["x" if d["status"] != "skipped" else "due"] - at) for d in self.taken.values()), default=9e9)
+            if off <= half + HOUR:
+                continue
+            if local(at, zone).date().isoformat() < max(self.until.values(), default=""):
+                self.passed["silent: the answer to the change said from when it counts"] += 1
+            elif local(at, zone).date().isoformat() < max((x["since"] for x in self.plan.values()), default=""):
+                self.passed["silent: a day before the one the line was changed on, elsewhere"] += 1
+            elif local(at, zone).date().isoformat() < max((x.get("resumed", "") for x in self.plan.values()), default=""):   # (a day is a date: off until Kiritimati's Sunday, it has no Saturday in Kolkata)
+                self.passed["silent: a day before the one a line was resumed on, elsewhere"] += 1
+            elif was and was["zone"] == zone and was["times"][at] and at not in was["asked"]:
+                self.passed["silent: as it was before the change"] += 1
+            elif self._anothers_turn(at, plan):
+                self.passed["silent: the nearest was another dose's, so it's the next one's"] += 1
+            elif not was or all(same(d, zone) for d in self.taken.values()):
+                self.passed["silent: no flight, as at home"] += 1
+            else:
+                self.find("silent", did, f"{local(at, zone):%a %d %H:%M}", round(off / HOUR, 1))
+                break
+        # or pushed on further than a dose and a time too soon after it need
+        lines = [x for x in self.plan.values() if x["on"] and not x["paused"] and not x["until"]]
+        if lines and doses and did not in ("time", "dose", "gone"):
+            most = max(widest(x) for x in lines)
+            begins = min(moment(max(datetime.date.fromisoformat(x["from"]), local(t, zone).date()), "00:00", zone) for x in lines)
+            if (coming := min((x for x in asked if x > t), default=9e9)) > begins + most + DAY + (5 * DAY if most >= 7 * DAY else DAY):
+                self.find("asked late", did, f"{local(coming, zone):%a %d %H:%M}" if coming < 9e9 else "never")
+        # 4. each dose once on Today, and all in the log
+        shown = [r["logged_id"] for r in look["today"]["today"] if r["logged_id"]] + [x["id"] for r in look["today"]["any_time"] for x in r["logged"]]
+        if len(shown) != len(set(shown)):
+            self.find("shown twice", did)
+        today = local(t, zone).date()
+        for i, d in self.taken.items():
+            if local(d["x"], zone).date() == today and i not in shown:
+                self.find("lost on Today", did, i)
+        if sorted(r["id"] for r in look["page"]["log"]["rows"]) != sorted(self.taken):
+            self.find("lost in the log", did)
+        # 5. the answers agree
+        far = max((d["x"] for d in doses if not same(d, zone)), default=0)
+        on = [x for x in look["lines"] if x["on"] and not x["paused"] and x["state"] not in ("ended",)]
+        for day, rows in ((today, look["today"]["today"]), (today - datetime.timedelta(days=1), [{**r, "state": None} for r in look["page"]["log"].get("yesterday", {}).get("open", [])])):
+            for r in rows:
+                at = moment(day, r["at"], zone)
+                if at <= t - 12 * HOUR or not any(r["at"] in [y["at"] for y in x["times"]] and max(x["from"], self.until.get(x["id"], "")) <= day.isoformat() <= (x["until"] or "9999")
+                                                        and DAYS[day.weekday()] in x["days"] for x in on):
+                    continue
+                if r["state"] and at in asked and sum(x["at"] == r["at"] for x in rows) < 2:
+                    self.find("taken and asked", did, r["at"])
+                if not r["state"] and at not in asked:
+                    if at < far and r["before_said"]:
+                        self.passed["open and not asked: a dose taken since, which the row says"] += 1
+                    else:
+                        self.find("open and not asked", did, str(day), r["at"], r["before_said"])
+        if look["today"]["week_said"] != look["page"]["log"]["week_said"] and look["today"]["week_said"] and look["page"]["log"]["week_said"]:
+            self.find("the week differs", did, look["today"]["week_said"], look["page"]["log"]["week_said"])
+        n = re.search(r"(\d+) of (\d+) scheduled", look["today"]["week_said"] or "")
+        if n and today.weekday() == 0:   # on Monday the week is Today
+            rows = [r for r in look["today"]["today"] if r["state"] or moment(today, r["at"], zone) <= t]
+            if [int(x) for x in n.groups()] != [sum(r["state"] in ("taken", "late") for r in rows), len(rows)]:
+                self.find("the week isn't Today's", did, n[0], [(r["at"], r["state"]) for r in rows])
+        # 6. a row by time alone
+        if did == "time" and was and was["zone"] == zone:
+            if local(was["t"], zone).date() == today:
+                a, b = ([(r["at"], r["state"], r["logged_id"]) for r in x["today"]["today"]] for x in (was, look))
+                if a != b:
+                    self.find("a row changed by time alone", a, b)
+            elif local(was["t"], zone).date() == today - datetime.timedelta(days=1):
+                a = [r["at"] for r in was["today"]["today"] if not r["state"]]
+                b = [r["at"] for r in look["page"]["log"].get("yesterday", {}).get("open", [])]
+                if a != b:
+                    self.find("yesterday's rows changed by time alone", a, b)
+            if gone := {at for at in was["asked"] - asked if at > t}:
+                self.find("a reminder went by time alone", sorted(f"{local(x, zone):%a %d %H:%M}" for x in gone))
+
+
+class Person:
+    """Someone with one medication, on the phone. Every step is told to the judge."""
+    loud = False
+
+    def __init__(self, seed=0):
+        self.rnd, self.judge = random.Random(seed), Judge()
+        self.name, self.zone = self.rnd.choice(list(PLANS)), self.rnd.choice(ZONES)
+        self.t = moment(datetime.date(2026, 12, 7) + datetime.timedelta(days=self.rnd.randrange(4)), "07:00", self.zone) + self.rnd.randrange(12) * HOUR
+
+    def begin(self, plan=None):
+        rem.phone_in(self.zone)
+        self.pid = made.simple(None)
+        for times, days in plan or PLANS[self.name]:
+            self.add(times, days, "2026-11-01")
+        self.see("time")
+
+    def at(self, zone, wall):
+        """Then and there: "2026-12-10T15:00" of the zone's clock."""
+        x = moment(datetime.date.fromisoformat(wall[:10]), wall[11:], zone)
+        if x < self.t // 60 * 60:
+            raise AssertionError("back in time", wall, self.judge.story[-3:])
+        did = "time" if zone == self.zone else "flight"
+        self.t, self.zone = max(x, self.t), zone
+        self.see(did)
+
+    def ask(self, method, body=None, rid=None):
+        self.t += method != "GET"   # (no two things in one second)
+        return mode.inside(method, f"/api/profiles/{self.pid}/phone/medications/{REF}/schedule" + (f"/{rid}" if rid else ""), body)
+
+    def see(self, did, told=""):
+        rem.phone_in(self.zone)
+        asked = rem.whole()
+        look = {"t": self.t, "zone": self.zone, "today": made.meds_of(self.pid), "page": made.page_of(self.pid, REF), "lines": self.ask("GET").json()["lines"]}
+        whens = [int(datetime.datetime.fromisoformat(r["at"]).timestamp()) for r in asked["due"] + asked["reminders"] if r["profile"] is not None]
+        look.update(asked=set(whens), last=max(whens, default=self.t + 9 * DAY) if len(asked["reminders"]) >= 60 else 9e12)
+        look["times"], look["rows"] = (self.judge.times(look, self.t - 8 * DAY, self.t + 9 * DAY, quiet) for quiet in (False, True))
+        self.judge.story.append(f"{local(self.t, self.zone):%a %d %H:%M} {self.zone.split('/')[-1]}: {did} {told}")
+        if self.loud:
+            print(self.judge.story[-1], *(f"{x['id']}: {x['said']} {x['state']}" for x in look["lines"] if did not in ("time", "dose")), f"   {[(r['at'], r['state'], r['before_said']) for r in look['today']['today']]}",
+                  "   asked:", ", ".join(f"{local(x, self.zone):%a %d %H:%M}" for x in sorted(whens)[:5]), sep="\n      ")
+        self.last = look
+        self.judge.look(look, did)
+        return look
+
+    def wait(self, seconds):
+        self.t += int(seconds)
+        self.see("time")
+
+    def fly(self, zone=None, hours=None):
+        self.zone = zone or self.rnd.choice(ZONES)
+        self.t += int((self.rnd.choice((0, 1, 4, 9, 14)) if hours is None else hours) * HOUR)
+        self.see("flight")
+
+    def _logged(self, r, status, due, x=None):
+        if r.status_code != 201:
+            raise AssertionError(r.json()["detail"], self.judge.story[-6:])
+        d = {"x": x or self.t, "due": due, "zone": self.zone, "status": status, "need": need(self.judge.running()), "moved": False, "removed": False, "loose": False, "home": 9e9}
+        self.judge.taken[r.json()["logged_id"]] = d
+        self.t += 1
+
+    def dose(self, page=False, status="taken", which=None):
+        """Today's first open row that has come (or the next, up to an hour ahead), ticked off or logged from the page; whether there was one."""
+        rows = [r for r in self.last["today"]["today"] if not r["state"] and moment(local(self.t, self.zone).date(), r["at"], self.zone) <= self.t + HOUR and which in (None, r["at"])]
+        if not rows:
+            return False
+        r = rows[-1]
+        due = moment(local(self.t, self.zone).date(), r["at"], self.zone)
+        status = "taken" if status == "late" and self.t < due else status
+        if page:
+            to = made.page_of(self.pid, REF)["log"]["dose"]
+            got = made.tap(self.pid, to["id"], status, seen=to["seen"], at=f"{local(self.t, self.zone):%H:%M}")
+        else:
+            got = made.tap(self.pid, r["id"], status, seen=r["seen"], at=f"{local(self.t, self.zone):%H:%M}")
+        self._logged(got, status, due, self.t // 60 * 60)
+        self.see("dose", f"{'page' if page else r['at']} {status}")
+        return True
+
+    def back(self):
+        """The last dose taken back."""
+        if self.judge.taken:
+            i = max(self.judge.taken)
+            del self.judge.taken[i]
+            r = mode.inside("DELETE", f"/api/profiles/{self.pid}/phone/doses/{i}")
+            if r.status_code != 200:
+                raise AssertionError(r.json()["detail"], self.judge.story[-6:])
+            self.see("gone")
+
+    def nth(self, n):
+        """The number of the nth line set."""
+        return list(self.judge.plan)[n - 1]
+
+    def _line(self, rid):
+        return next(x for x in self.last["lines"] if x["id"] == rid)
+
+    def add(self, times, days, start=None):
+        start = start or local(self.t, self.zone).date().isoformat()
+        r = self.ask("POST", {"times": [{"at": hm, "amount": 1, "unit": "tablet"} for hm in times], "days": list(days), "from": start, "on": True})
+        if r.status_code != 201:
+            raise AssertionError(r.json()["detail"], self.judge.story[-6:])
+        got = max(r.json()["lines"], key=lambda x: x["id"])
+        self.judge.plan[got["id"]] = {"times": list(times), "days": list(days), "from": start, "until": None, "paused": False, "on": True, "since": start}
+        self._counts(got, r)
+        self.judge.plan[got["id"]]["since"] = max(start, self.judge.until.get(got["id"], ""))
+        return r
+
+    def _counts(self, got, r):
+        """What the answer says of when a line counts from."""
+        self.said = r.json().get("done_said", "")
+        if "ounts from" in self.said:
+            on = re.search(r"ounts from (?:(tomorrow|today)|(\w+ \d+, \d+))", self.said)
+            day = local(self.t, self.zone).date() + datetime.timedelta(days=on[1] == "tomorrow") if on[1] else datetime.datetime.strptime(on[2], "%b %d, %Y").date()
+            self.judge.until[got["id"]] = day.isoformat()
+        for d in self.judge.taken.values():
+            d["moved"] = d["moved"] or not same(d, self.zone)
+
+    def change(self, did, rid, **new):
+        """The form of a line, with these in place of its own."""
+        x = self._line(rid)
+        body = {**{k: x[k] for k in ("times", "days", "from", "until", "asneeded", "on", "was")}, **new}
+        if "times" in new:
+            body["times"] = [{"at": hm, "amount": 1, "unit": "tablet"} for hm in new["times"]]
+        r = self.ask("PUT", body, rid)
+        if r.status_code == 400:   # (an end before what's kept, say)
+            return r
+        if r.status_code != 200:
+            raise AssertionError(r.json()["detail"], self.judge.story[-6:])
+        got = next(y for y in r.json()["lines"] if y["id"] == rid)
+        self.judge.gone = x["paused"] or x["state"] == "ended" or x["from"] > local(self.t, self.zone).date().isoformat()
+        for d in self.judge.taken.values():
+            d["removed"] = d["removed"] or self.judge.gone and did in ("times", "days")
+        mine, today = self.judge.plan[rid], local(self.t, self.zone).date().isoformat()
+        old = {**mine, "times": list(mine["times"])}
+        kept = "stay as they were" in r.json()["done_said"] and "times, amounts and days" in r.json()["done_said"]   # (it ends before the change would count)
+        mine.update({k: new[k] for k in ("from", "until", *(() if kept else ("days", "times"))) if k in new})
+        self._counts(got, r)
+        if (mine["times"], mine["days"]) != (old["times"], old["days"]) and not self.judge.gone:
+            mine["since"] = max(mine["since"], today)
+            self._until_then(mine, old, rid)
+        self.see(did, f"{new.get('times') or new} -> {self.said}")
+        return r
+
+    def switch(self, did, rid, **how):
+        r = self.ask("PATCH", how, rid)
+        if r.status_code != 200:
+            raise AssertionError(r.json()["detail"], self.judge.story[-6:])
+        mine = self.judge.plan[rid]
+        if how.get("paused") is False and mine["paused"]:
+            mine["resumed"] = local(self.t, self.zone).date().isoformat()
+        mine.update(how)
+        self._counts(next(y for y in r.json()["lines"] if y["id"] == rid), r)
+        self.see(did, self.said)
+        return r
+
+    def remove(self, rid):
+        r = self.ask("DELETE", None, rid)
+        if r.status_code != 200:
+            raise AssertionError(r.json()["detail"], self.judge.story[-6:])
+        del self.judge.plan[rid]
+        self.judge.until.pop(rid, None)
+        for d in self.judge.taken.values():
+            d["removed"] = True
+        self.see("remove")
+
+    def step(self):
+        """One thing a person does, at random; a dose mostly when it's asked for."""
+        rnd, plan = self.rnd, self.judge.plan
+        k = rnd.random()
+        did = self.judge.story[-1].split(": ")[1].split()[0]
+        if rnd.random() < .45:   # often a flight right after a dose, and a change right after a flight
+            k = {"08:00": .6, "page": .6, "flight": .8}.get(did, .6 if ":" in did else k)
+        if k < .5:   # on to the next reminder, or up to an hour and a half after it, and take it
+            ahead = [at for at in self.last["asked"] if at > self.t]
+            if self.last["asked"] - set(ahead) and rnd.random() < .7:
+                return self.dose(rnd.random() < .4, rnd.choice(("taken", "taken", "late"))) or self.wait(HOUR)
+            if ahead and min(ahead) - self.t < 8 * DAY:
+                self.wait(min(ahead) - self.t + rnd.choice((0, 5, 40, 95)) * 60)
+                if rnd.random() < .85:
+                    self.dose(rnd.random() < .4, "skipped" if rnd.random() < .08 else "taken")
+            else:
+                self.wait(20 * HOUR)
+        elif k < .56:
+            self.wait(rnd.randint(1, 9) * HOUR)
+        elif k < .59:
+            self.back()
+        elif k < .77:
+            self.fly()
+        elif plan:
+            rid = rnd.choice(list(plan))
+            x, iso = plan[rid], local(self.t, self.zone).date()
+            what = rnd.choice(("times", "times", "times", "days", "amount", "until", "from", "pause", "pause", "remind", "add", "remove"))
+            if x["paused"] and rnd.random() < .7:
+                self.switch("resume", rid, paused=False)
+            elif not x["on"]:
+                self.switch("remind", rid, on=True)
+            elif what == "times":
+                self.change("times", rid, times=sorted({rnd.choice(MOVES), *x["times"][1:]}))
+            elif what == "days":
+                self.change("days", rid, days=rnd.choice((["th"], ["su"], ["we"], ["tu"])) if len(x["days"]) == 1 else rnd.choice((DAYS, ["mo", "we", "fr"], ["tu", "th", "sa"])))
+            elif what == "amount":
+                self.change("amount", rid, times=x["times"]) if self._line(rid)["times"][0]["amount"] != 1 else self.amount(rid)
+            elif what == "until":
+                self.change("until", rid, until=rnd.choice((None, None, (iso + datetime.timedelta(days=rnd.choice((0, 1, 9)))).isoformat())))
+            elif what == "from":
+                self.change("from", rid, **{"from": (iso + datetime.timedelta(days=rnd.choice((-3, 0, 1, 2)))).isoformat()})
+            elif what == "pause":
+                self.switch("pause", rid, paused=True)
+            elif what == "remind":
+                self.switch("remind", rid, on=False)
+            elif what == "add" and len(plan) < 3:
+                r = self.add([rnd.choice(MOVES)], x["days"])
+                self.see("add", f"{r.json()['done_said']}")
+            elif what == "remove" and len(plan) > 1:
+                self.remove(rid)
+        else:
+            self.add(["08:00"], DAYS)
+            self.see("add", self.said)
+
+    def _until_then(self, mine, old, rid):
+        """A line changed has the days before as it was."""
+        mine["since"] = max(mine["since"], self.judge.until.get(rid, ""))
+        self.judge.old.append({**old, "until": min(old["until"] or "9999", (datetime.date.fromisoformat(mine["since"]) - datetime.timedelta(days=1)).isoformat())})
+
+    def amount(self, rid):
+        x, old = self._line(rid), dict(self.judge.plan[rid])
+        r = self.ask("PUT", {**{k: x[k] for k in ("days", "from", "until", "asneeded", "on", "was")}, "times": [{**y, "amount": 2} for y in x["times"]]}, rid)
+        if r.status_code == 400:
+            return
+        if r.status_code != 200:
+            raise AssertionError(r.json()["detail"], self.judge.story[-6:])
+        self._counts(next(y for y in r.json()["lines"] if y["id"] == rid), r)
+        if not x["paused"] and x["from"] <= (today := local(self.t, self.zone).date().isoformat()):
+            self.judge.plan[rid]["since"] = max(old["since"], today)
+            self._until_then(self.judge.plan[rid], old, rid)
+        self.see("amount", self.said)
+
+
+class Cases(rem.Case):
+    """A schedule changed after a flight, case by case: Today's rows, the reminders that came and still stand, the first to come and what
+    the answer says. The judge looks at every step of each too."""
+    @contextlib.contextmanager
+    def person(self, plan, zone, wall):
+        self.setUp()
+        who = Person()
+        who.zone, who.t = zone, moment(datetime.date.fromisoformat(wall[:10]), wall[11:], zone)
+        with mock.patch.object(made.clock, "time", lambda: who.t), mock.patch.object(dbm, "now", lambda: int(who.t)):   # weakened: the app's clock, and what the database notes by it
+            who.begin(plan)
+            yield who
+        self.assertEqual(who.judge.finds, [])
+
+    def sees(self, who, rows, coming, came=(), said=None):
+        """rows: ["08:00 taken", "20:00"]; coming: the first reminders to come, came: those that did, ["12-11 08:00"]; said: in the answer to the change."""
+        got = [f"{local(x, who.zone):%m-%d %H:%M}" for x in sorted(who.last["asked"])]
+        passed = sum(x <= who.t for x in who.last["asked"])
+        self.assertEqual((sorted(" ".join(filter(None, (r["at"], r["state"]))) for r in who.last["today"]["today"]), got[:passed], got[passed:passed + len(coming)]), (rows, list(came), coming))
+        if said is not None:
+            self.assertEqual(who.said.replace("\u00a0", " "), "Schedule saved." + said if not said.startswith("Resumed") else said)
+
+    def flown(self, plan, page=False, day="2026-12-11", to=(NY, "2026-12-10T18:05")):
+        """8:00 AM of the day logged in Tokyo at 8:00, then to."""
+        @contextlib.contextmanager
+        def on():
+            with self.person(plan, TOKYO, day + "T08:00") as who:
+                who.dose(page)
+                who.at(*to)
+                yield who
+        return on()
+
+    def test_moved_to_later_that_day(self):
+        """8:00 AM of December 11, ticked off or logged from the page in Tokyo, is December 10's in Los Angeles, whose line is then moved to 8:00 PM or 1:00 PM."""
+        for page in (False, True):
+            for hm in ("20:00", "13:00"):
+                with self.subTest(page=page, to=hm), self.flown([(["08:00"], DAYS)], page, to=("America/Los_Angeles", "2026-12-10T15:05")) as who:
+                    who.change("times", who.nth(1), times=[hm])
+                    self.sees(who, ["08:00 taken"], [f"12-11 {hm}", f"12-12 {hm}"], said=" It counts from tomorrow: today's dose is already logged.")
+                    who.at("America/Los_Angeles", "2026-12-10T21:00")
+                    self.sees(who, ["08:00 taken"], [f"12-11 {hm}"])
+
+    def test_a_weeks_moved(self):
+        """Wednesday's, logged in Tokyo, on New York's Tuesday evening: moved to later that Wednesday, or to another day, it's next week's that comes."""
+        for page in (False, True):
+            for new, coming, said in (({"times": ["20:00"]}, "12-16 20:00", " It counts from Dec 10, 2026: Wednesday's dose is already logged. Its next dose is on Dec 16, 2026."),
+                                      ({"times": ["22:00"]}, "12-16 22:00", " It counts from Dec 10, 2026: Wednesday's dose is already logged. Its next dose is on Dec 16, 2026."),
+                                      ({"days": ["th"]}, "12-17 08:00", None), ({"days": ["fr"]}, "12-18 08:00", None)):
+                with self.subTest(page=page, **new), self.flown([(["08:00"], ["we"])], page, "2026-12-09", (NY, "2026-12-08T21:00")) as who:
+                    self.sees(who, [], ["12-16 08:00"])
+                    who.change(*list(new)[:1], who.nth(1), **new)
+                    self.sees(who, [], [coming], said=said)
+                    self.assertIn("Wednesday's dose is already logged.", who.said)
+                    who.at(NY, "2026-12-09T22:05")
+                    self.sees(who, ["08:00 taken"], [coming])
+
+    def test_paused_and_resumed(self):
+        """8:05 AM in New York, 5:06 in Los Angeles: nothing is asked for again today, whichever way the line was off meanwhile."""
+        for page in (False, True):
+            for did in (lambda who: (who.switch("pause", who.nth(1), paused=True), who.switch("resume", who.nth(1), paused=False)),
+                        lambda who: (who.switch("remind", who.nth(1), on=False), who.switch("remind", who.nth(1), on=True)),
+                        lambda who: who.amount(who.nth(1)), lambda who: who.change("until", who.nth(1), until="2026-12-20"),
+                        lambda who: (who.change("times", who.nth(1), times=["20:00"]), who.change("times", who.nth(1), times=["08:00"]))):
+                with self.subTest(page=page), self.person([(["08:00"], DAYS)], NY, "2026-12-10T08:05") as who:
+                    who.dose(page)
+                    who.at("America/Los_Angeles", "2026-12-10T05:06")
+                    self.sees(who, ["08:00 taken"], ["12-11 08:00"])
+                    did(who)
+                    self.sees(who, ["08:00 taken"], ["12-11 08:00"])
+                    who.at("America/Los_Angeles", "2026-12-10T08:01")
+                    self.sees(who, ["08:00 taken"], ["12-11 08:00"])
+
+    def test_beside_a_line_thats_gone_or_changed(self):
+        """8:00 and 9:30 AM on two lines, 8:00 taken in New York, then Chicago at 7:10. Its line removed, the dose is for none, as at home; changed to 10:00, it keeps
+        its place. 9:30 is open and comes either way."""
+        for did, rows, coming in ((lambda who: who.remove(who.nth(1)), ["09:30"], ["12-10 09:30", "12-11 09:30"]),
+                                  (lambda who: who.change("times", who.nth(1), times=["10:00"]), ["08:00 taken", "09:30"], ["12-10 09:30", "12-11 09:30", "12-11 10:00"])):
+            with self.subTest(rows=rows), self.person([(["08:00"], DAYS), (["09:30"], DAYS)], NY, "2026-12-10T08:00") as who:
+                who.dose()
+                did(who)
+                who.at("America/Chicago", "2026-12-10T07:10")
+                self.sees(who, rows, coming)
+                who.at("America/Chicago", "2026-12-10T09:31")
+                self.sees(who, rows, coming[1:], ["12-10 09:30"])
+
+    def test_from_the_page_and_no_change(self):
+        """The two of the page with no change: a week's at 8:01 AM in Los Angeles; the first of two uneven ones at 1:10 PM in London."""
+        with self.person([(["08:00"], ["we"])], NY, "2026-12-09T08:05") as who:
+            who.dose(True)
+            who.at("America/Los_Angeles", "2026-12-09T08:01")
+            self.sees(who, ["08:00 taken"], ["12-16 08:00"])
+        with self.person([(["08:00", "15:30"], DAYS)], NY, "2026-12-10T08:00") as who:
+            who.dose(True)
+            who.at("Europe/London", "2026-12-10T13:10")
+            self.sees(who, ["08:00", "15:30 taken"], ["12-11 08:00"])
+            self.assertIn("1:00\u00a0PM (8:00\u00a0AM New York time)", who.last["today"]["today"][0]["before_said"])
+
+    def test_taken_back(self):
+        """The dose taken back, its time opens again, and its reminder comes where it's still to come."""
+        with self.flown([(["08:00"], DAYS)]) as who:
+            self.sees(who, ["08:00 taken"], ["12-11 08:00"])
+            who.back()
+            self.assertEqual([r["state"] for r in who.last["today"]["today"]], [None])
+        with self.person([(["08:00"], DAYS)], NY, "2026-12-10T08:00") as who:
+            who.dose()
+            who.at("America/Los_Angeles", "2026-12-10T05:01")
+            self.sees(who, ["08:00 taken"], ["12-11 08:00"])
+            who.back()
+            self.sees(who, ["08:00"], ["12-10 08:00"])
+
+    def test_moved_to_early_next_morning(self):
+        """8:00 AM of Tokyo at 6:00 PM in New York, moved to 1:00 AM: that of the night, 7 hours after, would be the same dose's turn. The next morning's stays 8:00."""
+        with self.flown([(["08:00"], DAYS)]) as who:
+            who.change("times", who.nth(1), times=["01:00"])
+            self.sees(who, ["08:00 taken"], ["12-11 08:00", "12-12 01:00", "12-13 01:00"], said=" It counts from Dec 12, 2026: today's dose is already logged.")
+
+    def test_a_new_line(self):
+        """One added beside the line whose dose is logged counts from tomorrow, and the answer says which dose. So it does with its From set back to today."""
+        with self.flown([(["08:00"], DAYS)]) as who:
+            who.add(["20:00"], DAYS)
+            who.see("add")
+            self.sees(who, ["08:00 taken"], ["12-11 08:00", "12-11 20:00"], said=" It counts from tomorrow: today's 8:00 AM dose is already logged.")
+            who.change("from", who.nth(2), **{"from": "2026-12-10"})
+            self.sees(who, ["08:00 taken"], ["12-11 08:00", "12-11 20:00"], said=" It counts from tomorrow: today's 8:00 AM dose is already logged.")
+        with self.flown([(["08:00"], DAYS)]) as who:
+            r = who.ask("POST", {"times": [{"at": "20:00", "amount": 1, "unit": "tablet"}], "days": list(DAYS), "from": "2026-12-10", "until": "2026-12-10", "on": True})
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, "A dose is already logged, so it would count from Dec 11, 2026. Pick a later until date."))
+
+    def test_removed_and_set_anew(self):
+        """The line removed and set anew: at the same time, the dose counts for it again; at another, that one is tomorrow's."""
+        for page in (False, True):
+            with self.subTest(page=page), self.flown([(["08:00"], DAYS), (["22:00"], ["mo"])], page) as who:
+                who.remove(who.nth(1))
+                who.add(["08:00"], DAYS)
+                who.see("add")
+                self.sees(who, ["08:00 taken"], ["12-11 08:00"])
+            with self.subTest(page=page), self.flown([(["08:00"], DAYS), (["22:00"], ["mo"])], page) as who:
+                who.remove(who.nth(1))
+                who.add(["20:00"], DAYS)
+                who.see("add")
+                self.sees(who, [], ["12-11 20:00"], said=" It counts from tomorrow: a dose at 6:00 PM (8:00 AM Tokyo time) today is already logged.")
+
+    def test_resumed_beside_another(self):
+        """8:00 AM and 1:00 PM logged in Bangkok are the day's two in London. A paused 9:30 PM resumed there is nearer to them, and doesn't open one of the two again."""
+        with self.person([(["08:00", "13:00"], DAYS), (["21:30"], DAYS)], "Asia/Bangkok", "2026-12-12T07:00") as who:
+            who.switch("pause", who.nth(2), paused=True)
+            for wall in ("2026-12-13T08:40", "2026-12-13T13:40"):
+                who.at("Asia/Bangkok", wall)
+                who.dose(True, which=wall[11:13] + ":00")
+            who.at("Europe/London", "2026-12-13T15:40")
+            self.sees(who, ["08:00 taken", "13:00 taken"], ["12-14 08:00"], ["12-12 13:00"] if who.last["asked"] and min(who.last["asked"]) <= who.t else [])
+            who.switch("resume", who.nth(2), paused=False)
+            self.assertEqual([r["state"] for r in who.last["today"]["today"]][:2], ["taken", "taken"])
+
+    def test_a_paused_line_changed(self):
+        """Remind me turned off on a line paused long ago says nothing of whether it ran when a dose was logged beside it."""
+        with self.person([(["16:00"], ["we"]), (["08:30"], ["we"])], "Pacific/Kiritimati", "2026-12-16T10:05") as who:
+            who.switch("pause", who.nth(2), paused=True)
+            who.at("Pacific/Kiritimati", "2026-12-23T16:00")
+            who.dose(True)
+            who.at("UTC", "2026-12-23T02:00")
+            self.sees(who, ["16:00 taken"], ["12-30 16:00"])
+            who.switch("remind", who.nth(2), on=False)
+            self.sees(who, ["16:00 taken"], ["12-30 16:00"])
+
+    def test_a_from_moved(self):
+        """The From of the line a dose was logged for moved to later: what it was for there stays, and the other line's time it counts for."""
+        with self.person([(["08:00", "13:00"], DAYS), (["21:30"], DAYS)], "Europe/London", "2026-12-10T12:00") as who:
+            who.dose(True)
+            who.at("Pacific/Kiritimati", "2026-12-11T08:05")
+            who.change("from", who.nth(1), **{"from": "2026-12-13"})
+            self.assertNotIn("12-10 21:30", [f"{local(x, who.zone):%m-%d %H:%M}" for x in who.last["asked"]])
+
+    def test_a_from_moved_with_todays_logged(self):
+        """Three of Auckland's December 10 and Chicago's own evening's two. The 9:30 PM's line is then to begin tomorrow: its days until today stay, as a line of
+        their own, or 1:00 PM, which one of Auckland's counts for, would open again."""
+        with self.person([(["13:00", "20:00"], DAYS), (["21:30"], DAYS)], "Pacific/Auckland", "2026-12-10T14:35") as who:
+            who.dose()
+            for wall in ("2026-12-10T20:00", "2026-12-10T21:30"):
+                who.at("Pacific/Auckland", wall)
+                who.dose(which=wall[11:])
+            for wall in ("2026-12-10T20:05", "2026-12-10T21:35"):
+                who.at("America/Chicago", wall)
+                who.dose(which=wall[11:14] + ("00" if wall[11:13] == "20" else "30"))
+            rows = ["13:00 taken", "20:00 taken", "21:30 taken"]
+            self.sees(who, rows, ["12-11 13:00"])
+            who.change("from", who.nth(2), **{"from": "2026-12-11"})
+            self.sees(who, rows, ["12-11 13:00", "12-11 20:00", "12-11 21:30"], said=" It counts from tomorrow: today's 1:00 PM dose is already logged.")
+
+
+    def test_a_line_that_ends_today(self):
+        """Thursday's 9:30 PM is taken late, in Los Angeles, and it's Friday in Chicago, the line's last day. 9:30 AM there would be eight hours after it: the line
+        stays as it was, and the answer says so."""
+        with self.person([(["08:00", "13:00"], DAYS), (["21:30"], DAYS)], "America/Los_Angeles", "2026-12-10T23:05") as who:
+            who.change("until", who.nth(2), until="2026-12-11")
+            who.dose(which="21:30")
+            who.at("America/Chicago", "2026-12-11T02:05")
+            who.change("times", who.nth(2), times=["09:30"])
+            self.assertEqual(who._line(who.nth(2))["times"][0]["at"], "21:30")
+            self.sees(who, ["08:00", "13:00", "21:30"], ["12-11 08:00", "12-11 13:00", "12-11 21:30", "12-12 08:00"],
+                      said=" Thursday's dose is already logged, so its times, amounts and days stay as they were.")
+
+
+class Walk(rem.Case):
+    WALKS, STEPS = 60, 24
+
+    def walk(self, seed):
+        self.setUp()
+        who = Person(seed)
+        with mock.patch.object(made.clock, "time", lambda: who.t), mock.patch.object(dbm, "now", lambda: int(who.t)):   # weakened: the app's clock, and what the database notes by it
+            who.begin()
+            for _ in range(self.STEPS):
+                who.step()
+                if who.judge.finds:
+                    break
+        return who
+
+    def test_any_order(self):
+        passed = collections.Counter()
+        for seed in range(self.WALKS):
+            who = self.walk(seed)
+            passed += who.judge.passed
+            with self.subTest(seed=seed, plan=who.name):
+                self.assertEqual(who.judge.finds, [])
+        self.assertTrue(passed)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1].isdigit():   # many walks, each find in words
+        setUpModule()
+        Person.loud = sys.argv[1] == "1"
+        case, first, kinds, passed = Walk(), int(sys.argv[2]) if len(sys.argv) > 2 else 0, collections.Counter(), collections.Counter()
+        for seed in range(first, first + int(sys.argv[1])):
+            who = case.walk(seed)
+            passed += who.judge.passed
+            if sys.argv[1] == "1":
+                print(who.judge.finds)
+            for what, more, story in who.judge.finds[:1]:
+                kinds[what, more[0] if isinstance(more[0], str) else ""] += 1
+                print(f"\n== walk {seed}, {who.name}: {what} {more}", *story[-9:], sep="\n   ", flush=True)
+        print("\nfound:", *kinds.items(), "\nlet pass:", *passed.items(), sep="\n  ")
+        case.doCleanups()
+        tearDownModule()
+    else:
+        unittest.main()
