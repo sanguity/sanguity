@@ -2733,7 +2733,8 @@ plain on purpose (`AtRest`).
   is completed from where that import moved things from (`phone_undo._known`). Beside a record or a correction that can't be read
   (`phone_undo.unsure`), what was set on it stays by the name it was set on.
 - **Whether a schedule line may remind there** is decided in one place (`phone_lines.told`), after a file's import, its undo, a
-  correction of the person's and its taking back, and a stop of their own medication: how things are is compared with how they
+  correction of the person's, the taking back of any that can change what medications there are (a file's that joined two records
+  too, whatever kind it says they are: `routes_edits.MED_EDITS`), and a stop of their own medication: how things are is compared with how they
   were, whatever moved the line. Whether it reminds is asked as the phone's reminders ask it: by the listings shown, a strength that has
   stopped among them, a medication on hold, and the person's own day. It's paused until the person resumes it where it reminds and didn't before, where none of the
   medication's records is one it was set on, where those are two medications by now, and where that can't be read; so a rename of

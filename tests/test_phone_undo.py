@@ -1837,10 +1837,60 @@ class Rings(Undo):
 
     VISIT = record(9, "Office visit")
 
+    def joined(self, *of):
+        """An export that joins records: (the one that stays, the one that goes into it)."""
+        return an_export(corrections={"edits": [edit("merge", x["id"], x, other=y["key"]) for x, y in of]})
+
     def edit_of(self, pid, action):
         """The id of the profile's only correction of that kind."""
         (i,) = (i for i, r in rows_of(pid, "edits").items() if r["action"] == action)
         return i
+
+    def test_records_joined_by_a_file_are_taken_apart(self):
+        """Taken back by itself among the corrections: what hung on the one that's there again doesn't start unsaid, whether it was joined with another
+        medication's record or with a visit's. What an import says beforehand of its undo has nothing of that."""
+        for first in (self.F, self.VISIT):
+            for since in (False, True):
+                with self.subTest(first=first["title"], since=since):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.F, self.G, self.VISIT]))
+                    i, n = self.line(pid, "Fictinol 5 mg"), self.reminders(pid)
+                    notes, _ = self.reviewed_notes(pid, self.joined((first, self.G)))
+                    self.assertEqual((len([x for x in notes if "“Fictinol 5 mg” and its reminders stop" in x]), self.reminders(pid), bool(n)), (1, 0, True), notes)
+                    if since:
+                        iid = self.added(pid, an_export([self.O]))
+                        self.assertIsNone(self.undone_so(pid, iid))
+                    said = self.back(pid, self.edit_of(pid, "merge")) or ""
+                    self.assertEqual((said.count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictinol", 1), 0), said)
+                    self.assertIn("“Fictinol 5 mg”", said)
+
+    def test_one_joined_is_there_again_beside_what_was_left(self):
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G], corrections={"edits": [edit("merge", 1, self.F, other=self.G["key"])]}))
+        iid = self.added(pid, an_export([record(5, "Fictinol 5 mg", NEW, "med")]))
+        i = self.line(pid, "Fictinol 5 mg")
+        self.undone_so(pid, iid)
+        self.assertEqual(self.reminders(pid), 0)
+        said = self.back(pid, self.edit_of(pid, "merge")) or ""
+        self.assertEqual((said.count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictinol", 1), 0), said)
+
+    def test_a_correction_that_says_its_of_a_visit(self):
+        """Its own word for what it's of counts for nothing: a medication's record hidden or renamed by it is taken back as any other's."""
+        visit = {**self.F, "k": "visit"}
+        pid = new_profile()
+        self.added(pid, an_export([self.F]))
+        i, n = self.line(pid, "Fictionamide 5 mg"), self.reminders(pid)
+        self.added(pid, an_export(corrections={"edits": [edit("hide", 1, visit)]}))
+        self.assertEqual(self.reminders(pid), 0)
+        said = self.back(pid, self.edit_of(pid, "hide")) or ""
+        self.assertEqual((said.count(self.ONCE), self.lines(pid)[i], self.reminders(pid)), (1, ("fictionamide", 1), 0), said)
+
+        pid = new_profile()
+        self.added(pid, an_export([self.F]))
+        self.added(pid, an_export(corrections={"edits": [edit("rename", 1, visit, title="Newinol 5 mg")]}))
+        i = self.line(pid, "Newinol 5 mg")
+        self.assertIsNone(self.back(pid, self.edit_of(pid, "rename")))
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 0), n))
 
     def test_a_correction_with_an_odd_note_is_taken_back(self):
         """What a file says a correction took along is kept of none of any kind; and one that was saved with it can be taken back."""

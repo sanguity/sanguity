@@ -36,7 +36,7 @@ def told(db, pid, was, how, memory=None, named=None, own=(), but=(), will=False)
     lost, rows = set(), phone_undo._hanging(phone_undo._rows_kept(db, pid))
     if not (rows or was.rows) or (meds := phone_undo.readable(lambda: phone_undo.medicines(db, pid, lost))) is None:
         return [], [], {}
-    now = phone_undo._State(db, meds, lost, rows)
+    now = phone_undo._State(db, meds, lost, rows, more=phone_undo._ids(was.sets))
     notes, pause, again = compared(db, was, now, how, memory, named, own, will, but)
     _pause(db, pid, pause)
     _pause(db, pid, again, paused=0)
@@ -62,14 +62,15 @@ def _whose(state, m, of, came, unread, moved=False):
         return None
     if of is None:
         return "doubt" if moved else None
-    ids, known = m.get("shown") or medications.ids_of(m), [x for x in of[2:] if x not in unread]
+    ids, known = [*(m.get("shown") or medications.ids_of(m)), *m.get("within", ())], [x for x in of[2:] if x not in unread]
     seen = [i for i in ids if i not in unread]
     if len(known) < len(of) - 2 or len(seen) < len(ids) and not phone_undo._its([*of[:2], *known], seen, came):
         return "doubt"
-    if not phone_undo._its([*of[:2], *known], ids, came) or moved and not any(x in state.where for x in known):
+    where = {**state.within, **state.where}
+    if not phone_undo._its([*of[:2], *known], ids, came) or moved and not any(x in where for x in known):
         return "another"
     names = [medications.med_key(x) if isinstance(x, str) else came.get(x) for x in known]
-    return "two" if len(set(names)) > 1 and len({state.where[x]["key"] if x in state.where else k for x, k in zip(known, names)}) > 1 else None
+    return "two" if len(set(names)) > 1 and len({where[x]["key"] if x in where else k for x, k in zip(known, names)}) > 1 else None
 
 
 def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but=()):
@@ -136,7 +137,7 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             says.line("held" if held or r0 and r0["paused"] else "had", at, r, m["name"], True)
         elif not exact and not moved and (went := [now.where[x]["name"] for x in records_ if x in now.where and x in was.where and was.where[x]["key"] == r["key"] != now.where[x]["key"]]):
             says.stays(at, r, m["name"], went, off)
-        elif not exact and not moved and its.keys() & {*records_} and not ids & {*records_} and medications.med_key(name) != m["key"]:
+        elif not exact and not moved and its.keys() & {*records_} and not {*ids, *m.get("within", ())} & {*records_} and medications.med_key(name) != m["key"]:
             says.goes(at, r, name, m["name"], off)   # (none is left of what it was set on: the person had made that one with this)
         if exact and able and not ran:
             says.line("again", at, r, m["name"])
