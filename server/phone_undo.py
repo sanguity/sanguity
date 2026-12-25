@@ -983,18 +983,25 @@ def left(db, pid, iid):
 
 
 def cant_put_back(db, iid):
-    """Whether something that import iid changed in place can't be put back as it was (sync.unapply): what's kept of that can't be read, or what a
-    later import of the same found."""
-    def broken(sealed, event):
+    """Whether something that import iid changed in place can't be put back as it was (sync.unapply): what's kept of that can't be read, or what the
+    next import of the same found. Of a lab report all later ones count, as it goes back row by row (sync._rows_back)."""
+    def kept(sealed, event):
         v = readable(lambda: records._dec(sealed))
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or not event and not {"path", "key", "entry"} <= v.keys():
+            return None
+        return None if event and (not isinstance(v.get("body"), dict) or "detail" not in v or not isinstance(v["detail"], (dict, type(None)))
+                                  or not isinstance(v.get("results") or [], list)) else v
+    for r in db.execute("SELECT id, event_id, meta_import, previous FROM sync_changes WHERE import_id=?", (iid,)).fetchall():
+        event = r["event_id"] is not None
+        if (own := kept(r["previous"], event)) is None:
             return True
-        if not event:
-            return not {"path", "key", "entry"} <= v.keys()
-        return not isinstance(v.get("body"), dict) or "detail" not in v or not isinstance(v["detail"], (dict, type(None))) or not isinstance(v.get("results") or [], list)
-    return any(broken(r["previous"], r["event_id"] is not None) for r in db.execute(
-        """SELECT c.id, c.previous, c.event_id FROM sync_changes x JOIN sync_changes c ON c.event_id=x.event_id AND c.id>=x.id WHERE x.import_id=?
-           UNION SELECT c.id, c.previous, c.event_id FROM sync_changes x JOIN sync_changes c ON c.meta_import=x.meta_import AND c.id>=x.id WHERE x.import_id=?""", (iid, iid)))
+        of = "event_id" if event else "meta_import"
+        for x in db.execute(f"SELECT previous FROM sync_changes WHERE {of}=? AND id>? ORDER BY id", (r[of], r["id"])):
+            if (later := kept(x["previous"], event)) is None:
+                return True
+            if not isinstance((own["detail"] or {}).get("rows"), list) if event else (later["path"], later["key"]) == (own["path"], own["key"]):
+                break
+    return False
 
 
 def take_back(db, pid, iid, note):

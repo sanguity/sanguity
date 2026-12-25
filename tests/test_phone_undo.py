@@ -2839,6 +2839,35 @@ class NeverStuck(Undo):
             self.undo(pid, iid)
         self.assertEqual([m["name"] for m in self.medications(pid)], ["Fictionamide 5 mg"])
 
+    def test_only_the_next_import_of_a_record_is_asked(self):
+        """Of three that changed one record in place, the first's undo needs what the second kept, not what the third did: with that damaged it goes on, and the
+        second has what the first found. A lab report goes back row by row, through every later one: then it's refused."""
+        one, titles = record(1, "Fictionamide 5 mg", k="med"), ("Fictionamide 10 mg", "Fictionamide 20 mg", "Fictionamide 30 mg")
+        for hurt, rows, refused in ((2, False, False), (1, False, True), (2, True, True)):
+            with self.subTest(hurt=hurt, rows=rows):
+                pid = new_profile()
+                imports = [self.added(pid, an_export([{**one, "title": t}, record(2, "Mine")], {"1": {"type": "med", "status": "Active"}})) for t in (one["title"], *titles)][1:]
+                kept = lambda k: records._dec(self.kept_forms(pid)[imports[k]])   # noqa: B023, E731
+                found = kept(0)
+                with mode.database() as db, dbm.transaction(db):
+                    if rows:
+                        db.execute("UPDATE sync_changes SET previous=? WHERE import_id=?", (records._enc({**found, "detail": {"type": "labs", "rows": []}}), imports[0]))
+                    db.execute("UPDATE sync_changes SET previous='enc:broken' WHERE import_id=?", (imports[hurt],))
+                self.assertEqual(self.note(pid, imports[0]), phone_undo.CANT_SAID if refused else None)
+                if refused:
+                    whole, r = everything(pid), undone(pid, imports[0])
+                    self.assertEqual((r.status_code, r.json()["detail"], everything(pid)), (409, phone_undo.UNREADABLE, whole))
+                else:
+                    self.undo(pid, imports[0])
+                    self.assertEqual(kept(1)["body"], found["body"])
+                    self.assertEqual([m["name"] for m in self.medications(pid)], [titles[2]])
+
+    @staticmethod
+    def kept_forms(pid):
+        """{an import: what it kept of the one record it changed in place, sealed}"""
+        with mode.database() as db:
+            return {r["import_id"]: r["previous"] for r in db.execute("SELECT c.import_id, c.previous FROM sync_changes c JOIN imports i ON i.id=c.import_id WHERE i.profile_id=?", (pid,))}
+
     def test_a_note_with_what_the_tables_dont_have(self):
         """As only a backup made by hand has, but shaped as one: ids and tables there aren't, and a row the table won't take in
         place of one that's there. The undo goes on, and leaves alone what it can't tell."""
