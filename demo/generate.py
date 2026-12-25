@@ -85,7 +85,7 @@ oop_used = {}
 ded_used = {}   # (#1163) the part of each year's shares that went to a $1,500 deductible, as an EOB file says it
 
 
-def claim(d, prov, title, billed, cat, kind="medical", drug=None, denied=False):
+def claim(d, prov, title, billed, cat, kind="medical", drug=None, denied=False, most=None):
     """Insurer pays ~45% of billed (network discount); you owe 20% coinsurance up to a $4,000 yearly max. A medical
     claim says how much of your share went to a $1,500 yearly deductible (#1163); a pharmacy fill doesn't say."""
     global claim_no
@@ -100,6 +100,7 @@ def claim(d, prov, title, billed, cat, kind="medical", drug=None, denied=False):
         share = min(share, max(0.0, 4000 - oop_used.get(yr, 0)))
         if kind == "pharmacy":
             share = 15.0
+        share = share if most is None else min(share, most)   # (no random draw: the rest stays as it was)
         oop_used[yr] = oop_used.get(yr, 0) + share
         paid, owe, status = round(allowed - share, 2), round(share, 2), "PROCESSED"
     ded = None if kind == "pharmacy" else round(min(owe, max(0.0, 1500 - ded_used.get(yr, 0))), 2)   # (no random draw: the rest stays as it was)
@@ -230,10 +231,10 @@ owed_bills.append((stay_end, HOSPITAL, claim(stay_end, HOSPITAL, "Hospital physi
 
 
 # ------------------------------------------------------------------ visits, procedures, imaging
-def visit(d, title, who, where, dx="", note="", procs=(), cat="Doctor visits", billed=None, h=10):
+def visit(d, title, who, where, dx="", note="", procs=(), cat="Doctor visits", billed=None, h=10, most=None):
     add(at(d, h, R.choice((0, 15, 30, 45))), "visit", title, f"{who} · {where}",
         {"type": "visit", "who": who, "where": where, "dx": dx, "src": "Demo data", "note": note, "procs": list(procs)})
-    owed_bills.append((d, where, claim(d, where, title, billed or round(R.uniform(180, 420), 2), cat)))
+    owed_bills.append((d, where, claim(d, where, title, billed or round(R.uniform(180, 420), 2), cat, most=most)))
 
 
 def study(d, k, title, impression, where, billed, cat):
@@ -285,7 +286,9 @@ for wk in range(8):
     for dd in (0, 3):
         visit(pt_start + timedelta(days=wk * 7 + dd), "Physical therapy session", THER, PT, "Deconditioning after treatment",
               cat="Physical therapy", billed=round(R.uniform(160, 240), 2), h=16)
-visit(END - timedelta(days=40), "Office visit", PCP, CLINIC, "Annual physical")
+# its share stays under the $23.80 pharmacy purchase below, whose shop shares a word with the clinic: Waiting for you would ask
+# whether that paid part of it (server/look.py part_payments), on about four days in five
+visit(END - timedelta(days=40), "Office visit", PCP, CLINIC, "Annual physical", most=20.0)
 clinic_weights.append([at(END - timedelta(days=40), 10), 176.4, CLINIC])
 claim(START + timedelta(days=200), CLINIC, "Office visit", 260.0, "Doctor visits", denied=True)
 
