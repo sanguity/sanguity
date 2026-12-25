@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_type.py
 """
-import datetime, json, logging, os, shutil, sys, time, unittest, uuid
+import datetime, json, logging, os, re, shutil, sys, time, unittest, uuid
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -209,8 +209,8 @@ class Slips(unittest.TestCase):
     def test_a_comma_that_can_be_two_things_is_asked_about(self):
         for v, said in (("11, 4", "Write it with a point, not a comma: 11.4."), ("1,250", "It can be read two ways. Type 1250, or 1.25."),
                         ("1,234.5", "Write it without the comma: 1234.5."), ("0,500", "Write it with a point, not a comma: 0.500."), ("1,234,567", "Write it without the comma: 1234567."),
-                        ("1,25,5", phone_type.NOT_A_NUMBER), ("1.2,5", phone_type.NOT_A_NUMBER), ("2,5-3.5", "Write it with a point, not a comma: 2.5."),
-                        ("2,5-1,250", "Write it with a point, not a comma: 2.5."), ("11\u066c4", "Write it with a point, not a comma: 11.4.")):
+                        ("1,25,5", phone_type.NOT_A_NUMBER), ("1.2,5", phone_type.NOT_A_NUMBER), ("2,5-3.5", "Write it with a point, not a comma: 2.5-3.5."),
+                        ("2,5-1,250", "Write it as 2.5-1250."), ("11\u066c4", "Write it with a point, not a comma: 11.4.")):
             self.assertEqual(self.value(value=v), [("value", said)], v)
             self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "Urine test", "value": v}])["problems"]], [said], v)   # (whatever the row)
         for end in ("low", "high"):
@@ -224,23 +224,58 @@ class Slips(unittest.TestCase):
             for typed in (thousand, point):
                 self.assertTrue(ask(self.pid, [HB | {"value": typed, "low": "", "high": ""}])["said"][1].startswith(f"Hemoglobin {typed} g/dL"), typed)
         got = lambda v: ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]   # noqa: E731
-        for v, one, two in (("16,180 detected", "16180, or 16.18", "16 and 180"), ("HPV 16,180", "16180, or 16.18", "16 and 180")):
+        for v, one, two in (("16,180 detected", "16180 detected, or 16.18 detected", "16 and 180 detected"), ("HPV 16,180", "HPV 16180, or HPV 16.18", "HPV 16 and 180")):
             self.assertEqual([p["said"] for p in got(v)], [f"Is this a list, or one number? Write {one} for a number, or {two} for a list."])
-            self.assertEqual(got(v.replace("16,180", two)), [])
+            self.assertEqual([got(x) for x in (*one.split(", or "), two)], [[]] * 3)
+        for v, thousand, point in (("HPV 1,000", "HPV 1000", "HPV 1"), ("1,000 seen", "1000 seen", "1 seen"), ("more than 1,050", "more than 1050", "more than 1.05")):   # (no list has a 000 in it)
+            self.assertEqual([p["said"] for p in got(v)], [f"It can be read two ways. Type {thousand}, or {point}."])
+        self.assertEqual([p["said"] for p in got("6,05 detected")], ["Write it with a point, not a comma: 6.05 detected."])
+        self.assertEqual(got("6,05 abnormal"), [])
+
+    def test_whats_beside_the_number_is_in_whats_to_type(self):
+        """A sign, a span's other end, a flag, a unit: what's proposed, typed, is that value with all of it, and nothing that isn't taken is proposed."""
+        two, tests = "It can be read two ways. Type {}, or {}.", {"test": "Bare"}
+        for v, said, typed in (
+                ("<1,000", two, (("<1000", "Bare <1000, "), ("<1", "Bare <1, "))), (">1,250", two, ((">1250", "Bare >1250, "), (">1.25", "Bare >1.25, "))),
+                ("≥1,250", two, (("≥1250", "Bare ≥1250, "), ("≥1.25", "Bare ≥1.25, "))), ("< 1,000", two, (("< 1000", "Bare < 1000, "), ("< 1", "Bare < 1, "))),
+                ("<1,000 copies/mL", two, (("<1000 copies/mL", "Bare <1000 copies/mL, "), ("<1 copies/mL", "Bare <1 copies/mL, "))),
+                ("1,250 H", two, (("1250 H", "Bare 1250, flagged high"), ("1.25 H", "Bare 1.25, flagged high"))),
+                ("1,250 mg/L L", two, (("1250 mg/L L", "Bare 1250 mg/L, flagged low"), ("1.25 mg/L L", "Bare 1.25 mg/L, flagged low"))),
+                ("-1,250", two, (("-1250", "Bare -1250, "), ("-1.25", "Bare -1.25, "))), ("1-1,250", two, (("1-1250", "Bare “1-1250”"), ("1-1.25", "Bare “1-1.25”"))),
+                ("2-1,250", "Write it without the comma: {}.", (("2-1250", "Bare “2-1250”"),)),   # (1.25 is no end of a span from 2)
+                ("<0,500", "Write it with a point, not a comma: {}.", (("<0.500", "Bare <0.500, "),)), ("0,500 mg/L H", "Write it with a point, not a comma: {}.", (("0.500 mg/L H", "Bare 0.500 mg/L, flagged high"),)),
+                (">1,234,567 H", "Write it without the comma: {}.", ((">1234567 H", "Bare >1234567, flagged high"),)), ("<1 250,5", "Write it as {}.", (("<1250.5", "Bare <1250.5, "),))):
+            with self.subTest(v):
+                self.assertEqual([p["said"] for p in ask(self.pid, [tests | {"value": v}])["problems"]], [said.format(*(x for x, _ in typed))])
+                for x, read in typed:
+                    got = ask(self.pid, [tests | {"value": x}])
+                    self.assertEqual(got["problems"], [])
+                    self.assertTrue(got["said"][1].startswith(read), got["said"])
+        both = "Its commas can be read two ways. Type both numbers without the comma, or with a point."
+        for v in ("1,250-1,500", "1,250 to 1,500", "1,250-1,500 mg/L"):
+            self.assertEqual([p["said"] for p in ask(self.pid, [tests | {"value": v}])["problems"]], [both], v)
+            for x in (v.replace(",", ""), v.replace(",", ".")):
+                self.assertEqual(ask(self.pid, [tests | {"value": x}])["problems"], [], x)
+        self.assertEqual(self.value(value="1,500-1,250"), [("value", phone_type.SPAN_TURNED)])
+        self.assertEqual([self.value(value=v) for v in ("about 1,250", "1,250 mg/L")], [[("value", phone_type.ALONE)], [("value", phone_type.OWN_FIELD)]])
+        for end in ("low", "high"):   # (a limit is a number alone)
+            for v in ("<1,250", "1,250 g/dL", "<0,500"):
+                self.assertEqual(self.value(**{end: v}), [(end, phone_type.NO_LIMIT)], v)
+            self.assertEqual(self.value(**{end: "-1,250"}), [(end, two.format(-1250, -1.25))])
 
     def test_the_hint_names_the_whole_number(self):
         """A space or an apostrophe between its thousands, as papers with a decimal comma have them: never a part of it alone, for the value or a limit."""
         for v, said in (("1 250,5", "1250.5"), ("1\u00a0250,5", "1250.5"), ("1\u202f250,5", "1250.5"), ("1'250,5", "1250.5"), ("1’250,5", "1250.5"), ("12 500,25", "12500.25"), ("250 000,5", "250000.5"),
-                        ("1 250 000,5", "1250000.5"), ("-1 250,5", "-1250.5"), ("2-1 250,5", "1250.5"), ("<1 250,5", "1250.5"), ("1 250,5 g/dL", "1250.5"), ("1 25,5", None), ("5 1 250,5", None), ("1.2 250,5", None),
+                        ("1 250 000,5", "1250000.5"), ("-1 250,5", "-1250.5"), ("2-1 250,5", "2-1250.5"), ("<1 250,5", "<1250.5"), ("1 250,5 g/dL", "1250.5 g/dL"), ("1 25,5", None), ("5 1 250,5", None), ("1.2 250,5", None),
                         ("1 250,500", None), ("0 250,5", None), ("1,250 300", None), ("1,250'300", None), ("6,11 16", None)):
             said = f"Write it as {said}." if said else phone_type.NOT_A_NUMBER
             for f in ("value", "low", "high"):
-                self.assertEqual(self.value(**{f: v}), [(f, said)], (f, v))
-        self.assertEqual(self.value(value="0,500 10^9/L"), [("value", "Write it with a point, not a comma: 0.500.")])
+                self.assertEqual(self.value(**{f: v}), [(f, phone_type.NO_LIMIT if f != "value" and v in ("2-1 250,5", "<1 250,5", "1 250,5 g/dL") else said)], (f, v))   # (a limit is a number alone)
+        self.assertEqual(self.value(value="0,500 10^9/L"), [("value", phone_type.OWN_FIELD)])   # (beside a unit's field that's filled in)
 
     def test_a_dash_after_something_isnt_a_minus(self):
-        for v, said in (("2-3,500", "It can be read two ways. Type 3500, or 3.5."), ("2 -3,500", "It can be read two ways. Type 3500, or 3.5."),
-                        ("neg-6,11", "Is this a list, or one number? Write 6.11 for a number."), ("-3,500", "It can be read two ways. Type -3500, or -3.5.")):
+        for v, said in (("2-3,500", "It can be read two ways. Type 2-3500, or 2-3.5."), ("2 -3,500", "It can be read two ways. Type 2 -3500, or 2 -3.5."),
+                        ("neg-6,11", phone_type.ALONE), ("-3,500", "It can be read two ways. Type -3500, or -3.5.")):
             self.assertEqual(self.value(value=v), [("value", said)], v)
 
     def test_another_mark_between_figures_is_no_word(self):
@@ -251,7 +286,7 @@ class Slips(unittest.TestCase):
     def test_a_flag_or_a_span_after_what_may_be_a_list(self):
         """Asked about where nothing in the row or its lab says it's a number; else it's one."""
         for v, one, two in (("16,18 abnormal", "16.18", "16 and 18"), ("16,18 critical", "16.18", "16 and 18"), ("16,18 A", "16.18", "16 and 18"), ("6,11-16", "6.11", "6 and 11"), ("6,11 to 16", "6.11", "6 and 11")):
-            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]], [f"Is this a list, or one number? Write {one} for a number, or {two} for a list."], v)
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]], [f"Is this a list, or one number? Write {v.replace(one.replace('.', ','), one)} for a number, or {v.replace(one.replace('.', ','), two)} for a list."], v)
             for wrote in (one, two):   # (what it says to write is taken)
                 self.assertEqual(ask(self.pid, [{"test": "HPV types", "value": v.replace(one.replace(".", ","), wrote)}])["problems"], [], (v, wrote))
             for more in ({"unit": "g/dL"}, {"high": "20"}, {"test": "Hemoglobin"}):   # (its unit, its range, its lab's numbers)
@@ -263,10 +298,10 @@ class Slips(unittest.TestCase):
         """"6,11 detected" is types 6 and 11 on a paper: asked about, with the list's form only where a list is taken."""
         for v, one, two in (("6,11 detected", "6.11", "6 and 11"), ("6,11 seen", "6.11", "6 and 11"), ("16,18 positive", "16.18", "16 and 18"), ("16,18 negative", "16.18", "16 and 18"),
                             ("6,11 reactive", "6.11", "6 and 11"), ("6, 11 detected", "6.11", "6 and 11"), ("6,11 and 16", "6.11", "6 and 11"), ("HPV 6,11", "6.11", "6 and 11")):
-            why = f"Is this a list, or one number? Write {one} for a number"
-            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]], [f"{why}, or {two} for a list."], v)
-            self.assertEqual(self.value(value=v), [("value", f"{why}.")], v)
-            as_list = v.replace(one.replace(".", ", "), two).replace(one.replace(".", ","), two)
+            as_one, as_list = (re.sub(r"\d+, ?\d+", x, v) for x in (one, two))
+            why = f"Is this a list, or one number? Write {as_one} for a number"
+            self.assertEqual([p["said"] for p in ask(self.pid, [{"test": "HPV types", "value": v}])["problems"]], [f"{why}, or {as_list} for a list."], v)
+            self.assertEqual(self.value(value=v), [("value", f"{why}." if v.endswith(("detected", "seen")) else phone_type.NOT_A_NUMBER if v == "6,11 and 16" else phone_type.ALONE)], v)   # (a row of numbers takes few words)
             self.assertEqual(ask(self.pid, [{"test": "HPV types", "value": as_list}])["said"][1].split("”")[0], f"HPV types “{as_list}")   # (what it says to write is taken)
         for v in ("<0,5 detected", "0,5 detected", "-1,5 seen"):   # (never a list)
             self.assertIn("Write it with a point, not a comma: ", self.value(value=v)[0][1])
