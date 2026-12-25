@@ -309,6 +309,12 @@ def ends_with_it(said, state, found, today=""):
     return re.sub(r"(?:, no end date| until [^(]+?)?( \([^()]+ time\))?$", lambda m: f" until {day}, when the medicine {stops}{m[1] or ''}", said, count=1)
 
 
+def ends_today(state, today):
+    """What's under a line on the day its medication stops: the page says already that it has."""
+    d = datetime.date.fromisoformat(today)
+    return "Ends today: this medication stops today" if state in [f"Ended {x}: this medication stopped then" for x in (f"{d:%b} {d.day}, {d.year}", f"{d.day} {d:%b %Y}", today)] else state
+
+
 def as_phone(page, today):
     """The page's answer in the phone's words, where those differ on purpose."""
     named = lambda r: {**r, "name": STRONG.get(r["name"], r["name"])}   # noqa: E731
@@ -328,7 +334,7 @@ def as_phone(page, today):
         supply_said = p["supply"] and [supply_(t) for t in p["supply"]]
         if p["kind"] == "Your own entry" and not p["fills"] and supply_said == [phone_meds.NO_FILL]:   # (the phone has nothing to say of it)
             supply_said = None
-        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
+        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
     return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
             "ended": [named(m) for m in page["ended"]], "pages": {k: page_(p) for k, p in page["pages"].items()}}
 

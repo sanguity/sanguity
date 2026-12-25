@@ -428,6 +428,10 @@ class Set(Case):
                 with now(today):
                     said = [of(pid, key)["lines"][0]["said"], made.page_of(pid, phone_meds.ref(key))["schedule"][0]["said"]]
                 self.assertEqual([x.replace("\u00a0", " ") for x in said], [want] * 2)
+                if until is None and start == "2026-12-11":
+                    with now(today):
+                        state = of(pid, key)["lines"][0]["state_said"]
+                    self.assertEqual(state, {"2026-12-20T12:00": "Ends today: this medication stops today", "2026-12-21T12:00": f"Ended {stop}: this medication stopped then"}.get(today, state))
         for end, want in (("2027-02", "no end date"), ("2027-02-30", "until Mar 2, 2027, when the medicine stops"), ("9999-12-31", "no end date")):   # (a file's: a month alone ends nothing here, so the doses go on)
             with self.subTest(end):
                 self.alone()
