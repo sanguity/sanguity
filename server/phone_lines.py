@@ -40,13 +40,14 @@ def told(db, pid, was, how, memory=None, named=None, own=(), but=(), will=False)
         return [], [], {}
     now = phone_undo._State(db, meds, lost, rows, more=phone_undo._ids(was.sets), called=phone_undo._called(db, pid) if was.lost else ())
     notes, pause, again = compared(db, was, now, how, memory, named, own, will, but)
-    from . import medications, phone_review, phone_zones
-    had, at = {x["key"] for x in was.rows.values()}, int(clock.time())
+    from . import medications, phone, phone_review, phone_zones, settings
+    had, at, today = {x["key"] for x in was.rows.values()}, int(clock.time()), settings.local_now(db, phone.person_id(db)).date().isoformat()
+    over = lambda i: (now.rows["med_reminders", i]["body"].get("until") or "9999") < today   # noqa: E731  (one that had ended keeps the moment it did: phone_zones.still_off)
     for i in pause:   # (one that comes to another medication, or another to it, was none of that one's until now: what's logged for that stood on no time of it)
         r0, key = was.rows.get(("med_reminders", i)), now.rows["med_reminders", i]["key"]
-        _switched(db, pid, i, 1, changed=at if r0 and was.med(("med_reminders", i), r0) and (r0["key"] == key or key not in had) else None)
+        _switched(db, pid, i, 1, changed=at if not over(i) and r0 and was.med(("med_reminders", i), r0) and (r0["key"] == key or key not in had) else None)
     for i in again:
-        _switched(db, pid, i, 0, changed=at)
+        _switched(db, pid, i, 0, changed=None if over(i) else at)
     now.rows.update({("med_reminders", i): {**now.rows["med_reminders", i], "paused": i in pause} for i in (*pause, *again)})
     left = phone_undo.readable(lambda: phone_zones.unopened(db, pid, was, now)) or {}
     for i, (body, m, said) in left.items():

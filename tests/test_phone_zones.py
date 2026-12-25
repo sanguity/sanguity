@@ -406,8 +406,10 @@ class Flights(Case):
         for wall, first in (("2026-12-10T21:00", "2026-12-11"), ("2026-12-11T07:00", "2026-12-11")):
             with self.subTest(wall):
                 self.setUp()
-                pid = simple(("08:00",))
-                dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")
+                with mock.patch.object(dbm, "now", lambda: made.at("2026-12-01T08:00", TOKYO)):   # weakened: when the database notes it was set, and logged
+                    pid = simple(("08:00",))
+                with mock.patch.object(dbm, "now", lambda: made.at("2026-12-11T08:01", TOKYO)):   # weakened: as above
+                    dose(pid, "2026-12-11T08:00", TOKYO, slot="08:00")
                 with now(wall):
                     x = mode.inside("GET", f"/api/profiles/{pid}/phone/medications/{REF}/schedule").json()["lines"][0]
                     r = mode.inside("PUT", f"/api/profiles/{pid}/phone/medications/{REF}/schedule/{x['id']}",
@@ -489,9 +491,9 @@ class Bound(unittest.TestCase):
         the plan of someone with 30 medications comes nowhere near it."""
         zone, today, real, steps = ZoneInfo(NY), datetime.date(2026, 11, 25), phone_zones._nearest, []
 
-        def counted(doses, times, far):
+        def counted(doses, times, *more):
             steps.append(len(doses) * (len(times) + 1))
-            return real(doses, times, far)
+            return real(doses, times, *more)
         hours = [f"{h:02}:00" for h in range(24)]
         for meds, hms, zones, whole in ((1, hours, Walk.ZONES[1:], False), (100, hours, Walk.ZONES[1:], False), (30, ("08:00", "13:00", "21:00"), (TOKYO,), True)):
             with self.subTest(meds=meds), mock.patch.object(phone_zones, "_nearest", counted):   # weakened: it only counts, and answers as it does

@@ -413,11 +413,12 @@ def switch(db, pid, s, ip, name, rid, on, paused):
     with dbm.transaction(db):
         was = mr.body(db, pid, rid)
         r = mr.turned_on(was, meds.get(sch.key), sch.b.iso) if was else None   # (one that ended with a listing runs again from today)
-        if r and sch.m and (paused is False or on):
-            r, elsewhere = phone_zones.resumed(sch.b, sch.m, next(x for x in sch.lines if x["id"] == rid), r, sch.lines)
+        line = next((x for x in sch.lines if x["id"] == rid), None)
+        if r and sch.m and (paused is False or on and not line["paused"]):
+            r, elsewhere = phone_zones.resumed(sch.b, sch.m, line, r, sch.lines)
         there = mr.change(db, pid, rid, s, r if r is not was else None, active=on, paused=paused) is not None
         if paused is not False:
-            phone_zones.still_off(db, sch.b, next((x for x in sch.lines if x["id"] == rid), None))
+            phone_zones.still_off(db, sch.b, line)
         if there and on is not None:
             _log(db, s, pid, ip, "reminder.on" if on else "reminder.off")
         if there and (on or paused is not None):
