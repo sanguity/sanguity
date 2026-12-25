@@ -197,8 +197,13 @@ class Same(unittest.TestCase):
             rows.append([r["name"], word, rng and "ref " + re.sub("^Range:? ", "", rng), r["said"]])
         self.assertEqual([[re.sub(" +", " ", x) for x in r] for r in rows], [[re.sub(" +", " ", x) for x in r] for r in page["rows"]], where)
         # (with none in the list and nothing more to say of that, it's the empty list that says so)
-        said = [f"{got['outside_said']}:"] if got["outside_said"] else [] if got["outside_notes"] and not got["outside_notes"][0].endswith("in Labs.") and "other lab" not in got["outside_notes"][0] else [f"{phone_overview.NOTHING}."]
-        self.assertEqual(said + got["outside_notes"], notes_as(page["said"]), where)
+        # (its number is the page's list's there, and Labs' here, with the ones a note counts)
+        listed = len({r["key"] for r in got["outside"]}) + sum(int(m[1]) for n in got["outside_notes"] if (m := re.fullmatch(r"(\d+) more in Labs\.", n)))
+        said = [re.sub(r"\d+\)$", f"{listed})", got["outside_said"]) + ":"] if got["outside_said"] else [] if got["outside_notes"] and not got["outside_notes"][0].endswith("in Labs.") and "other lab" not in got["outside_notes"][0] else [f"{phone_overview.NOTHING}."]
+        card = notes_as(page["said"])
+        if said and any("other lab" in n and "or flagged by" in n for n in got["outside_notes"]):   # (nor does the page's heading say it of those)
+            said, card = ([x[0].replace(" or flagged (", " ("), *x[1:]] for x in (said, card))
+        self.assertEqual(said + got["outside_notes"], card, where)
         self.assertEqual(got["next"]["said"] if got["next"] else "", page["next"], where)
 
 
@@ -844,6 +849,17 @@ class Headline(Same):
         self.assertTrue(got["outside_said"].endswith("(16)"), got["outside_said"])
         self.assertEqual(got["outside_notes"], [f"{16 - len({r['key'] for r in got['outside']})} more in Labs."])
 
+    def test_the_heading_has_labs_own_number(self):
+        """Two outside since long ago, on no list here: Labs counts them, so the heading does, and the sentence under the list says what they are."""
+        t = "2026-11-19T08:00:00"
+        pid = profile("Walter (fictional)", drawn(t, one("Zinc", t, 12), one("Iron", t)), drawn("2020-01-02T08:00:00", one("Lead", "2020-01-02T08:00:00", 12), one("Copper", "2020-01-02T08:00:00", 0.5)))
+        put(pid, overview__keyLabs=["Zinc"])
+        seen_as()
+        got = ask(pid)
+        self.assertEqual(([r["name"] for r in got["outside"]], got["outside_said"], got["outside_notes"]),
+                         (["Zinc"], "Outside range (3)", ["2 other labs are outside their reference range at their latest results."]))
+        self.assertEqual(phone_labs.labs(made.DB, pid, made.UID)["counts"]["outside"], 3)
+
     def test_one_test_in_two_units(self):
         """High in mg/L in the morning, in range in another unit nothing converts at 17:00: two labs on Labs, one of them outside,
         which the headline counts and the list names. The one place the list differs from the page's on a day nobody corrected."""
@@ -1059,6 +1075,10 @@ class Walk(Same):
         """The two rules, on one profile's answer. Returns what kind of headline it has."""
         got, labs = ask(pid), inside("GET", f"/api/profiles/{pid}/phone/labs").json()
         head, data = plain(got["headline"]), json.loads(records.served(made.DB, pid))
+        rows, n = len({x["key"] for x in got["outside"]}), labs["counts"]["outside"]
+        self.assertEqual(got["outside_said"] and int(re.search(r"\((\d+)\)$", got["outside_said"])[1]), max(n, rows) if rows else None, where)
+        others = sum(int(k) for x in got["outside_notes"] for k in re.findall(r"(\d+) (?:more in Labs|other lab)", x)) + sum("latest given in words, before it" in x for x in got["outside_notes"])
+        self.assertGreaterEqual(rows + others, n, where)   # (each of them is in the list or in a sentence)
         where = (head, got["under"], [(x["name"], x["value"]["said"], x["said"]) for x in got["outside"]], labs["said"], *where)
         if not re.search(r"from \w{3} \d", head):
             theirs = (labs["said"] or phone_labs.NO_LABS).removesuffix(".")
@@ -1073,7 +1093,7 @@ class Walk(Same):
         flagged = [x for g in labs["groups"] for x in g["labs"] if x["value"]["flag"] and not x["value"]["ahead_said"] and x["value"]["day"] >= since]
         put = lambda x: (m := re.search(r"results now on (\w+ \d+, \d+)", x["said"])) and read(m[1]).isoformat() or ""   # noqa: E731
         listed = [x for x in got["outside"] if x["value"]["day"] >= since or since <= put(x) <= got["day"]]   # (one put on a day ahead is no draw's yet)
-        out, odd = re.match(r"(\d+) of (\d+) results from", head.replace(" in numbers from", " from").replace("The one result from", "1 of 1 results from")), re.search(r"(\d+) (?:results? from .*? )?(?:is|are) flagged on", head)
+        out, odd = re.match(r"(\d+) of (\d+) results from", head.replace(" in numbers from", " from").replace("The one result from", "1 of 1 results from")), re.search(r"(\d+) (?:results? from [^;]*? )?(?:is|are) flagged on", head)
         out, odd = int(out[1]) if out else 0, int(odd[1]) if odd else 0
         # 1. nothing is outside: nothing in Labs, the list or the draw's own reports says otherwise, but what it says is flagged by its report
         if re.match("Nothing|No number|.*none with a reference range", head):
