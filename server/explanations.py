@@ -543,8 +543,8 @@ def _unit_spellings(e):
 def index():
     """What the page reads (GET /api/explanations): each entry's text and credit, and the codes, spellings, panel
     names, units and places that find it. Nothing else: no checked address, allow or house rules. The spellings are
-    lower-case, but for an entry's first: its lab's name as the app shows it (_lab_name), which Words in your records
-    lists it by (www/js/words.js)."""
+    lower-case, but for an entry's first: its lab's name as the app shows it (_lab_name), which Help's glossary lists
+    it by (www/js/words.js)."""
     doc = load()
     credit = {k: v["credit"] for k, v in doc["sources"].items()}
     labs, codes, names = [], {}, {}
