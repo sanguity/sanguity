@@ -2754,7 +2754,7 @@ plain on purpose (`AtRest`).
   stopped among them, a medication on hold, and the person's own day. It's paused until the person resumes it where it reminds and didn't before, where none of the
   medication's records is one it was set on, where those are two medications by now, and where that can't be read; so a rename of
   the person's own beside a damaged record pauses it too. Records that came in under one name are one medication, and one that's joined
-  into another is still of what was set on it. What's said of an undo beforehand counts the records the import changed in place as they'll be put back
+  into another is still of what was set on it; the name the person gave that one counts for nothing else (`phone_lines.compared`). What's said of an undo beforehand counts the records the import changed in place as they'll be put back
   (`phone_undo._then`). Only what
   a change had itself stopped or paused runs again as that change is taken back, with the medication made of the same records as
   before. Each line that's paused, stops or runs again is said, and so is what's under another name than it was, before (in the review and the

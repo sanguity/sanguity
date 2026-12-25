@@ -2167,6 +2167,29 @@ class Rings(Undo):
         self.assertEqual(self.back(pid, hide), "“Newinol 5 mg” isn't among your medications any more. Its schedule stays.")
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("newinol", 0), 0))
 
+    def test_what_the_person_called_a_joined_record(self):
+        """A file takes the record that a line was set on to another medication: what's left under the name are records it was never set on, one of them by
+        the person's word alone. That one says nothing of the line, whether it's joined into another or not; one that came in under that name does."""
+        other, its = self.O, record(7, "Fictinol 5 mg", NEW, "med")
+        for title, joined in (("Newinol 5 mg", False), ("Newinol 5 mg", True), ("Fictinol 5 mg", True)):
+            with self.subTest(title, joined=joined):
+                mine, same = record(6, title, OLD, "med"), title == its["title"]
+                pid = new_profile()
+                self.added(pid, an_export([self.F, mine, other]))
+                if joined and not same:
+                    self.called(pid, mine, "Fictinol 10 mg")
+                if joined:
+                    self.added(pid, self.joined((other, mine)))
+                self.added(pid, an_export([its]))
+                i = self.line(pid, "Fictinol 5 mg")
+                if not joined:
+                    self.called(pid, mine, "Fictinol 10 mg")
+                self.added(pid, self.named((other, "Fictinol 5 mg")))
+                self.assertEqual((self.lines(pid)[i], self.reminders(pid) > 0), (("fictinol", 0), True))
+                notes, _ = self.reviewed_notes(pid, self.joined((self.F, its)))
+                self.assertEqual((self.lines(pid)[i], self.reminders(pid) > 0), (("fictinol", 0 if same else 1), same), notes)
+                self.assertEqual("another medication of that name" in str(notes), not same)
+
     def test_two_imports_undone_while_a_medication_cant_be_read(self):
         """Each gave it another name in place: what's put back under the first's, which has gone already, is said to stay there."""
         one, two = {**self.F, "title": "Newinol 5 mg"}, {**self.F, "title": "Otheramide 5 mg"}
@@ -2222,7 +2245,7 @@ class Walk(unittest.TestCase):
     SEEDS=0-400 python3 tests/test_phone_undo.py Walk walks more of them."""   # weakened: written anew, by the rules of phone_lines; an earlier build's imports have tests of their own
     WENT_WRONG = (54, 61, 62, 64, 74, 80, 91, 121, 128, 218, 220, 225, 517, 6142)   # as this was written, and with a damaged row
     HURT = (44, 106, 121, 148, 161, 217, 292, 420, 489, 498, 657, 700, 930, 966, 1120)
-    AGAIN = (95, 109, 129, 147, 197, 388, 1028, 1039, 1166, 1963)   # a name that one that's gone had alone, or beside a damaged correction
+    AGAIN = (95, 109, 129, 147, 197, 388, 1028, 1039, 1166, 1563, 1963)   # a name that one that's gone had alone, or beside a damaged correction
     NAMES = ["Fictionamide 5 mg", "Fictinol 5 mg", "Otheramide 5 mg", "Newinol 5 mg"]
     ALL = {medications.med_key(n): n for n in (*NAMES, "Mine 57")}
 

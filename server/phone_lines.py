@@ -93,7 +93,8 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             continue
         m0, m, of = r0 and was.med(at, r0), now.med(at, r), was.sets.get(at)
         records_ = (of or ())[2:]
-        its = {i: x["key"] for i, x in was.joined(m["key"], now.where).items()} if m else {}   # (what's gone and the person had made one with it)
+        # what's gone and the person had made one with it: one that's joined into another counts only for what was set on that one
+        its = {i: x["key"] for i, x in was.joined(m["key"], now.where).items() if i in records_ or i not in now.within} if m else {}
         came = {**asit, **its}
         moved = r0 is not None and (m0["key"] != m["key"] if m0 and m else r0["key"] != r["key"])
         ran, runs = r0 is not None and _ran(was, at, r0), at in due
