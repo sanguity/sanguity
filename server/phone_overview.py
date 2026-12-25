@@ -33,7 +33,7 @@ import functools
 import math
 import re
 
-from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, phone_more, records, series, settings, units, whats_new
+from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, phone_more, plainwords, records, series, settings, units, whats_new
 from .watch_store import import_counts
 
 DAY_MS = series.DAY_MS
@@ -65,7 +65,7 @@ def _n(k, one, many):
 
 
 def _text(v):
-    return " ".join(v.split()) if isinstance(v, str) else ""
+    return " ".join(plainwords.line(v).split())
 
 
 def _and(xs):
@@ -345,23 +345,27 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
         notes.append(phone_labs.not_compared(worded))
     if out and unranged:
         notes.append(unranged.removeprefix("; ") + ".")
-    if more := len(labs(out) - labs(shown)):
+    left, others, flagged = _left_out(b, clock, upto, test, rows, out, len(before) - len(beside))
+    # the heading's number is Labs' own; what of it neither the list nor a sentence here has is counted as Labs'
+    every = len(phone_labs.outside(phone_labs._rows(ss, clock, b.today), phone_labs._flagged_before(ss, clock, b.today)))
+    if more := len(labs(out) - labs(shown)) + max(0, every - len(labs(out)) - others - len(beside)):
         notes.append(f"{more:,} more in Labs.")
-    if left := _left_out(b, clock, upto, test, rows, out, len(before) - len(beside)):
+    if left:
         notes.append(left)
-    odd = " or flagged" if any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
+    odd = " or flagged" if flagged or any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
 
     def row(o):
         s, p = o["s"], o["p"]
         return {"id": ids[id(s)] + ("-words" if isinstance(p, series.Text) else ""), "key": s.key, "name": phone_labs._cut(s.name, phone_labs.NAME),
                 "value": phone_labs._value(s, p, b.today), "said": o["said"] + (", not repeated since" if o["old"] else "")}
     return {"outside": [row(o) for o in shown], "outside_notes": notes,
-            "outside_said": f"Outside range{odd} ({len(labs(out)):,})" if out else None}, {id(o["p"]) for o in out}, [x[1:] for x in before], worded
+            "outside_said": f"Outside range{odd} ({max(every, len(labs(out))):,})" if out else None}, {id(o["p"]) for o in out}, [x[1:] for x in before], worded
 
 
 def _left_out(b, clock, upto, test, rows, out, before):
-    """ovLeftOut: how many labs the list leaves out are outside their range at their latest result, or flagged on their report;
-    before: how many were flagged before a latest result in words."""
+    """(ovLeftOut: how many labs the list leaves out are outside their range at their latest result, or flagged on their report, in a
+    sentence, or None; how many that names; whether one of them is only flagged). before: how many were flagged before a latest
+    result in words."""
     had, listed = {(o["s"].recorded, o["s"].unit) for o in out}, {o["test"] for o in out}
     n = [_reds(r) for name, r in rows.items() if name not in listed and r.words and r.words.flag]
     for s in upto:
@@ -379,7 +383,7 @@ def _left_out(b, clock, upto, test, rows, out, before):
                     f"at {its} latest result{'' if k == 1 else 's'}")
     if before:
         said.append(f"{before:,} other lab{' was' if before == 1 else 's were'} flagged before a latest result in words")
-    return "; ".join(said) + "." if said else None
+    return "; ".join(said) + "." if said else None, k + before, 1 in n
 
 
 # ---------------------------------------------------------------- today's doses
@@ -523,6 +527,6 @@ def overview(db, pid, uid):
         else:
             head, under, empty = EMPTY, EMPTY_UNDER, True
         out = {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,
-               **listed, "doses": _doses(b, lost),
+               **listed, "allergies": None, "doses": _doses(b, lost),
                "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
-    return {**out, "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)
+    return {**out, "allergies": phone_more.allergies_said(db, pid, uid), "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)

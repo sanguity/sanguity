@@ -22,13 +22,13 @@ import collections, contextlib, datetime, io, itertools, json, logging, os, rand
 from unittest import mock
 
 import test_phone_timeline as tl   # (first: it points the app at a folder of its own, in phone mode)
-from test_phone_mode import KEY, TMP, client, database, inside
+from test_phone_mode import KEY, ROOT, TMP, client, database, inside
 from test_phone_timeline import CLINIC, OUTSIDE, ev, of, profile, put
 
 from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, emergency, export, followups,   # noqa: E402
                     insurance, journal, journal_photos, labmap, lookmarks, med_log, med_reminders, medications, phone, phone_backup, phone_damage, phone_export,
                     phone_more, phone_timeline as pt, plainwords, problems, profiles as prof, records, route_policy as rp, settings, unitchoices, watch_store)
-from server.importers import OPTIONAL_KEYS   # noqa: E402
+from server.importers import OPTIONAL_KEYS, ccda, common, fhir   # noqa: E402
 from test_phone_backup import picture   # noqa: E402
 from test_phone_key import start, unmatched   # noqa: E402
 
@@ -350,6 +350,61 @@ class Allergies(Case):
         self.assertEqual(self.named([allergy("Latex", "0001-01-01")], [condition("Asthma", "0001-01-01"), condition("Migraine", "9999")]),
                          ([("Latex", None, None)], None, [("Asthma", None, None), ("Migraine", None, None)], None), "the first day there is means none")
         self.assertEqual(self.named([allergy("Latex", "31 June"), allergy("Zinc", "2019-02-31")])[0], [("Latex", None, None), ("Zinc", None, None)], "no day it can't tell")
+
+    def test_the_reaction_how_bad_it_is_and_a_year_alone(self):
+        """As a health summary has them: "2010" is no first of January."""
+        with open(os.path.join(ROOT, "tests/fixtures/importers/ccda/harbor-view-ccd/harbor-view-ccd.xml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('<low value="2010"/>', text)
+        for written, day, said in (("2010", None, "Noted 2010"), ("201003", None, "Noted Mar 2010"), ("20100104", "2010-01-04", "Noted Jan 4, 2010")):
+            path = os.path.join(TMP, "summary.xml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text.replace('<low value="2010"/>', f'<low value="{written}"/>'))
+            pid = profile(NAME)
+            tl.bring(pid, ccda.parse({"summary.xml": path})["data"], "ccda")
+            self.assertEqual(self.ok("GET", f"/api/profiles/{pid}/phone/also")["allergies"],
+                             [{"name": "Penicillin G", "reactions_said": "Hives", "severity_said": "Moderate · Criticality: High", "day": day, "day_said": said}])
+        for written, kept, said in (("2010", "2010-07-01", "Noted 2010"), ("2010-03", "2010-03-15", "Noted Mar 2010"), ("2010-03-15", "2010-03-15", "Noted Mar 15, 2010")):
+            got = common.allergy("Latex", date=kept, written=written)
+            self.assertEqual(self.named([got])[0], [("Latex", None if got.get("dated") else kept, said)])
+        for odd in (5, "2011", "soon", ["2010"]):   # (a file's own: never another day than the one it's kept by)
+            pid = profile(NAME, {"events": [], "problems": [allergy("Latex", "2010-07-01", dated=odd)]})
+            self.assertEqual(self.ok("GET", f"/api/profiles/{pid}/phone/also")["allergies"][0]["day_said"], "Noted Jul 1, 2010")
+        config.PHONE = False
+        self.addCleanup(setattr, config, "PHONE", True)
+        self.assertNotIn("dated", common.allergy("Latex", date="2010-07-01", written="2010"), "a server's records are as they were")
+
+    def test_a_condition_of_a_year_alone(self):
+        """The same of a condition's day, by a health summary and by a portal's records."""
+        with open(os.path.join(ROOT, "tests/fixtures/importers/ccda/maple-grove-ccd/maple-grove-ccd.xml"), encoding="utf-8") as f:
+            text = f.read()
+        low = '<effectiveTime><low value="%s"/></effectiveTime>'
+        self.assertEqual(text.count(low % "20250115"), 2, "the concern's and the condition's own")
+        ways = {"ccda": (ccda, "summary.xml", lambda t: text.replace(low % "20250115", low % t.replace("-", ""))),
+                "fhir": (fhir, "bundle.json", lambda t: json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
+                    "resourceType": "Condition", "id": "c1", "code": {"text": "Essential hypertension"}, "onsetDateTime": t}}]}))}
+        for kind, (mod, name, made) in ways.items():
+            for written, day, said in (("2010", None, "Since 2010"), ("2010-03", None, "Since Mar 2010"), ("2010-01-04", "2010-01-04", "Since Jan 4, 2010")):
+                with self.subTest(kind, written=written):
+                    path = os.path.join(TMP, name)
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(made(written))
+                    pid, data = profile(NAME), mod.parse({name: path})["data"]
+                    tl.bring(pid, data, kind)
+                    got = self.ok("GET", f"/api/profiles/{pid}/phone/also")["conditions"]
+                    self.assertEqual([c for c in got if c["name"] == "Essential hypertension"], [{"name": "Essential hypertension", "day": day, "day_said": said}])
+                    with mock.patch.object(config, "PHONE", False):
+                        server = mod.parse({name: path})["data"]["problems"]
+                    self.assertEqual(server, [{k: v for k, v in p.items() if k != "dated"} for p in data["problems"]], "a server's records are as they were")
+
+    def test_the_overviews_line(self):
+        line = lambda *rows: self.ok("GET", f"/api/profiles/{profile(NAME, {'events': [], 'problems': list(rows)})}/phone/overview")["allergies"]   # noqa: E731
+        some = [allergy(x) for x in ("Penicillin", "Latex", "Zinc", "Bee venom", "Peanut")]
+        self.assertEqual(line(*some[:2]), {"said": "Allergies: Latex, Penicillin"})
+        self.assertEqual(line(*some), {"said": "Allergies: Bee venom, Latex, Peanut and 2 more"})
+        for none in ((), [allergy("No known allergies")], [allergy("Latex", status="Resolved")], [allergy("Latex", status="Refuted")], [condition("Asthma")]):
+            self.assertIsNone(line(*none), "nothing's said: not that there's none")
+        self.assertEqual(line(allergy("No known drug allergies except penicillin")), {"said": "Allergies: “No known drug allergies except penicillin”"})
 
     def test_one_that_was_taken_back_is_none(self):
         for status in ("Refuted", "refuted", "Entered in Error", "entered-in-error"):

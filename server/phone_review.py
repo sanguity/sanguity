@@ -48,7 +48,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, phone_zones, plainwords, preview, problems, records, settings, steady, summary, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_more, phone_move, phone_try, phone_undo, phone_zones, plainwords, preview, problems, records, settings, steady, summary, unitreview, units, uploads)
 from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
@@ -367,7 +367,8 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
             if not isinstance(x, dict) or n in dups["meta"].get(path, ()):
                 continue
             if path == "problems":
-                put("Allergies" if x.get("type") == "Allergy" else "Conditions", _problem_name(x), None, str(x.get("date") or "")[:10])
+                t, value = phone_more.written_alone(x) or (str(x.get("date") or "")[:10], None)   # ("Since 2010": no day)
+                put("Allergies" if x.get("type") == "Allergy" else "Conditions", _problem_name(x), value, t)
             elif path == "upcoming":
                 put("Appointments", x.get("title"), None, x.get("t"))
             elif path == "familyHistory":

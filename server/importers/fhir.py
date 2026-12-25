@@ -1462,6 +1462,7 @@ def parse(files):
                  "date": (iso(onset) or "")[:10] or None,
                  "status": status_of(r.get("clinicalStatus")) or ("Resolved" if r.get("abatementDateTime") else ""),
                  "src": org_of(r) or who_of(r), "key": rkey(r)}
+            p.update(common.dated(p["date"], onset))
             code, system = _condition_code(r.get("code"))
             if code:
                 p.update(code=code, system=system)
@@ -1479,7 +1480,7 @@ def parse(files):
             p = common.allergy(text_of(cc), [text_of(m) for x in reacts for m in x.get("manifestation") or []], severity=sev,
                                criticality=CRITICALITY.get(str(r.get("criticality") or ""), r.get("criticality") or ""),
                                status=status_of(r.get("clinicalStatus")) or cap(r.get("status") or ""),
-                               date=(iso(onset) or "")[:10] or None, src=org_of(r) or who_of(r), code=code, system=system)
+                               date=(iso(onset) or "")[:10] or None, src=org_of(r) or who_of(r), code=code, system=system, written=onset)
             problems.append({**p, "key": rkey(r)})
         elif rt == "Immunization":   # #179: a kind of its own (#165 made them procedures)
             if r.get("status") in ("entered-in-error", "not-done") or r.get("wasNotGiven"):
