@@ -144,6 +144,7 @@ python tests/test_phone_add.py         # files added in the phone app: one impor
 python tests/test_phone_review.py      # the review of an import in the phone app: all that a file brings and changes said in words, nothing kept before Add, only what was shown saved
 python tests/test_phone_file.py        # what a file may hold on a phone: one the app couldn't show is refused at its review, and nothing of it is kept
 python tests/test_phone_undo.py        # undo in the phone app: every table and file as before, but for what the person changed since; never stuck
+python tests/test_phone_undo_walk.py   # imports, renames, schedules and undos in the phone app in any order: no schedule reminds for another medication, none starts or stops unsaid
 python tests/test_phone_overview.py    # the phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so
 python tests/test_phone_documents.py   # the phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with
 python tests/test_phone_type.py        # results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is
