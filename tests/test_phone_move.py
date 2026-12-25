@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_move.py
 """
-import contextlib, datetime, io, json, logging, os, re, shutil, sqlite3, sys, unittest, zipfile
+import contextlib, datetime, errno, io, json, logging, os, re, shutil, sqlite3, sys, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +31,7 @@ import test_phone_review as rev   # noqa: E402
 from test_phone_review import add, added, answer, new_profile, pressed, review, said, visit   # noqa: E402
 from test_phone_undo import SCRAP, everything   # noqa: E402
 
-from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, med_supply, medications, phone, phone_move, phone_undo,   # noqa: E402
+from server import (clock, config, crypto, db as dbm, export, importers, jobs, journal, med_log, med_reminders, med_supply, medications, phone, phone_damage, phone_move, phone_undo,   # noqa: E402
                     profiles as prof, records, settings, watch_store)
 
 inside = mode.inside
@@ -1111,6 +1111,90 @@ class Undo(unittest.TestCase):
                     self.assertEqual(kept(pid), was)
                     brought(pid, files_of(events=[visit(1, "Another exam")]))   # (which gets the number the failed one had)
                     self.assertEqual(kept(pid), was)
+
+    def no_row(self, pid, iid):
+        """The import's row lost, as storage damage does it, and noted."""
+        with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db:   # (its foreign keys off)
+            db.execute("DELETE FROM imports WHERE id=?", (iid,))
+            db.commit()
+        self.assertTrue(phone_damage.note(made.DB, phone_damage.Left({pid: {"imports"}}, False, False, set())))
+        self.addCleanup(self.sound_again, pid)
+
+    def sound_again(self, pid):
+        phone_damage._gone.discard(pid)
+        with dbm.transaction(made.DB):
+            dbm.meta_set(made.DB, phone_damage.LOST_META, None)
+
+    def kept_of(self, pid):
+        """({the day: steps}, home readings) shown now, and the files behind them."""
+        w = watch_store.load(made.DB, pid) or {}
+        return ({d: v for m in w.get("metrics") or [] if m["key"] == "steps" for d, v in m["pts"]}, len(w.get("bp_readings") or [])), \
+            sorted(os.listdir(watch_store.imports_dir(pid)))
+
+    DAY = {**WATCH, "med_doses": [], "bp_readings": [], "temp_readings": [], "exercise": [], "metrics": [{**WATCH["metrics"][0], "pts": [["2026-03-05", 9000]]}]}
+
+    def test_a_save_on_a_damaged_phone_leaves_the_others(self):
+        """The database lacks an earlier import there, whose watch data is still here: a save that fails, one that meets another change
+        and is tried again, and one that works at once take none of it away."""
+        for watch in (None, self.DAY):
+            for ends in ("fails", "again", "saved"):
+                with self.subTest(ends, watch=bool(watch)):
+                    pid = new_profile()
+                    _, out = brought(pid, files_of(watch=WATCH))
+                    self.no_row(pid, out["import"])
+                    self.assertFalse(phone.may_clear())
+                    (steps, readings), files = self.kept_of(pid)
+                    self.assertEqual((len(steps), readings), (2, 1))
+                    jid, real = added(pid, files_of(events=[visit(1, "Another exam")], watch=watch)), phone_undo.keep
+                    stops = {"fails": [KeyError("no")], "again": [jobs._Moved()], "saved": []}[ends]
+
+                    def keep(*a, **k):
+                        if stops:
+                            raise stops.pop()
+                        return real(*a, **k)
+                    with mock.patch.object(phone_undo, "keep", keep):   # weakened: an error, or another change, once everything else is written
+                        out = add(pid, jid)
+                    self.assertEqual((out["state"] == "saved", stops), (ends != "fails", []))
+                    new = bool(watch) and ends != "fails"
+                    self.assertEqual(self.kept_of(pid), (({**steps, **({"2026-03-05": 9000} if new else {})}, readings), sorted(files + [f"{out.get('import')}.json"] * new)))
+                    self.sound_again(pid)
+
+    def test_what_wasnt_saved_is_never_anothers(self):
+        """With no room left the failed save's watch data can't all go at once. It goes as the next file is added, is never that one's,
+        and on a phone that lost something too."""
+        real = crypto.write_file
+        for hurt in (False, True):
+            for renames in (True, False):
+                with self.subTest(hurt=hurt, renames=renames):
+                    pid, full = new_profile(), []
+
+                    def write(path, *a, **k):
+                        if full:
+                            raise OSError(errno.ENOSPC, "no room")
+                        return real(path, *a, **k)
+
+                    def stops(*a, **k):
+                        full.append(1)
+                        raise OSError(errno.ENOSPC, "no room")
+                    if hurt:
+                        _, out = brought(pid, files_of(watch=self.DAY))
+                        self.no_row(pid, out["import"])
+                    was, jid = self.kept_of(pid)[0] if hurt else ({}, 0), added(pid, files_of(watch=WATCH))
+                    aside = contextlib.nullcontext() if renames else mock.patch.object(watch_store, "_aside", side_effect=OSError(errno.ENOSPC, "no room"))   # weakened: a drive that takes no change at all
+                    with mock.patch.object(crypto, "write_file", write), mock.patch.object(phone_undo, "keep", stops), aside:   # weakened: a phone full from there on
+                        self.assertIn("Nothing was saved.", add(pid, jid)["said"])
+                    left = set(os.listdir(watch_store.imports_dir(pid)))
+                    _, out = brought(pid, files_of(events=[visit(1, "Another exam")]))
+                    self.assertFalse(watch_store.has_import(pid, out["import"]))
+                    if renames:
+                        self.assertEqual(self.kept_of(pid)[0], was)
+                    else:
+                        self.assertEqual(set(os.listdir(watch_store.imports_dir(pid))), left)
+                    undone(pid, out["import"])
+                    if hurt:
+                        self.sound_again(pid)
+                    watch_store.migrate(made.DB)   # as the next start does
+                    self.assertEqual([n for n in self.kept_of(pid)[1] if n.startswith(".") or not hurt], [])
 
     def test_its_recordings_go(self):
         key = "ecg:0123456789abcdef"

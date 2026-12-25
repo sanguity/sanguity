@@ -1010,16 +1010,19 @@ def _save_agreed(db, j):
 
 def _tidied(db, pid, save):
     """(phone mode) save(), and where it fails what its watch data left goes: that's written to files, which no rollback takes back.
-    What can't go now does at the next start."""
-    done = False
+    What can't go now does before the next save, or at the next start."""
+    late = (OSError, ValueError, sqlite3.Error, crypto.KeyError_)
+    with contextlib.suppress(*late), dbm.step(db):   # (step: this is no save)
+        watch_store.drop_unsaved(db, pid)
+    was, done = watch_store.summaries(pid), False
     try:
         out = save()
         done = True
         return out
     finally:
         if not done:
-            with contextlib.suppress(OSError, ValueError, sqlite3.Error, crypto.KeyError_), dbm.step(db):   # (step: this is no save)
-                watch_store.drop_unkept(db, pid)
+            with contextlib.suppress(*late), dbm.step(db):
+                watch_store.drop_unsaved(db, pid, was)
 
 
 def _tried(db, j, stamp, rev):

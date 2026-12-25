@@ -40,6 +40,7 @@ from . import config, crypto, db as dbm, ecg, kinds, profiles as prof
 SIDE = "apple-health.json"
 LEGACY = "legacy.json"   # imported before imports were kept apart, or with no import id: not undoable
 UNDOING = ".undoing-"     # a summary set aside by an undo that has not committed yet (forget_import)
+UNSAVED = UNDOING + "unsaved-"   # (phone mode) one of a save that failed (drop_unsaved)
 # lists of readings one by one, [time, value(s)..., source, app] (the phone's, watch/receiver.py #180 #184; typed in
 # at home, app "Typed in", manual_items.py #224): list -> where its app is in a row
 READINGS = {"bp_readings": 5, "temp_readings": 3, "glucose_readings": 3, "spo2_readings": 3}
@@ -182,7 +183,8 @@ def _target(db, pid):
 
 
 def layers(db, pid):
-    """The ids of the imports that have a summary of their own, oldest first (only those whose import still exists)."""
+    """The ids of the imports that have a summary of their own, oldest first (only those whose import still exists; on a phone whose
+    database may have lost one, phone.may_clear, all: what isn't merged isn't shown, nor in an export)."""
     d, ids = imports_dir(pid), []
     for n in os.listdir(d) if os.path.isdir(d) else ():
         if n.endswith(".json") and n[:-5].isdigit():
@@ -191,6 +193,10 @@ def layers(db, pid):
         return []
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
                                      (pid, json.dumps(ids)))}
+    if config.PHONE and not live.issuperset(ids):
+        from . import phone
+        if not phone.may_clear():
+            return sorted(ids)
     return sorted(i for i in ids if i in live)
 
 
@@ -460,19 +466,46 @@ def drop_gone(db, pid, undoing=False):
     return gone
 
 
-def drop_unkept(db, pid):
-    """(phone mode) After a save that failed: what its watch data left goes, as nothing of it was saved. Merged without it first: with
-    no room for that its summary stays, and the next start does it (migrate)."""
+def summaries(pid):
+    """(phone mode) The files of the imports' own watch data there are, whether or not the import is."""
     from . import cycle_tracking
-    gone = []
-    for folder in (cycle_tracking.imported_dir(pid), imports_dir(pid)):   # (its summary last, by which migrate knows)
-        ids = [int(x[:-5]) for x in (os.listdir(folder) if os.path.isdir(folder) else ()) if x.endswith(".json") and x[:-5].isdigit()]
-        there = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))", (pid, json.dumps(ids)))}
-        gone += [os.path.join(folder, f"{i}.json") for i in ids if i not in there]
-    if gone:
-        rebuild(db, pid)
-        for path in gone:
+    return {os.path.join(d, n) for d in (imports_dir(pid), cycle_tracking.imported_dir(pid)) if os.path.isdir(d)
+            for n in os.listdir(d) if n.endswith(".json") and n[:-5].isdigit()}
+
+
+def _aside(path):
+    os.replace(path, os.path.join(os.path.dirname(path), UNSAVED + secrets.token_hex(4)))
+
+
+def drop_unsaved(db, pid, was=None):
+    """(phone mode) What saves that failed left of their watch data goes, as nothing of it was saved. was: the files there were before
+    the one that failed now (summaries): only what it added is taken, and never by what the database says alone, which on a damaged
+    phone may lack an import that was saved. Each is first given a name that's no import's, which takes no room, so where the merged file
+    can't be written now, a later save does it, or the next start (migrate)."""
+    folder = imports_dir(pid)
+    for path in summaries(pid) - was if was is not None else ():
+        if db.execute("SELECT 1 FROM imports WHERE id=?", (int(os.path.basename(path)[:-5]),)).fetchone():
+            continue   # another's, saved in the meantime
+        if os.path.dirname(path) == folder:
+            _aside(path)
+        else:   # (cycle records are in no merged file)
             _remove(path)
+    if left := [n for n in (os.listdir(folder) if os.path.isdir(folder) else ()) if n.startswith(UNSAVED)]:
+        rebuild(db, pid)
+        for n in left:
+            _remove(os.path.join(folder, n))
+
+
+def pass_over(db, pid):
+    """(phone mode) Before an import gets its number: one that a file of watch data has already is passed over. No import has that file, or
+    the database lost it, and it must never become the new one's."""
+    there = {int(os.path.basename(p)[:-5]) for p in summaries(pid)}
+    last = db.execute("SELECT MAX(IFNULL((SELECT MAX(id) FROM imports), 0), IFNULL((SELECT seq FROM sqlite_sequence WHERE name='imports'), 0))").fetchone()[0]
+    n = last
+    while n + 1 in there:   # (one by one: a restored folder may have any number)
+        n += 1
+    if n > last and not db.execute("UPDATE sqlite_sequence SET seq=? WHERE name='imports'", (n,)).rowcount:
+        db.execute("INSERT INTO sqlite_sequence(name, seq) VALUES('imports', ?)", (n,))
 
 
 def migrate(db):

@@ -239,6 +239,9 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
     if loose:
         meta["costs"] = loose
 
+    if config.PHONE:
+        from . import watch_store
+        watch_store.pass_over(db, pid)
     iid = db.execute("INSERT INTO imports(profile_id, at, origin, format, meta, created_by) VALUES(?, ?, ?, ?, ?, ?)",
                      (pid, now or dbm.now(), origin, fmt, _enc(meta), by)).lastrowid
     rows, secret = [], _key_secret(db)
