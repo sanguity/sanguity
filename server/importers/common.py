@@ -597,13 +597,14 @@ class LeftOut:
         self.kinds.clear()
 
 
-_CANT_ADD = re.compile(r"(\d[\d,]{0,11}) [^“]*, so (?:it|they) can't be added\b")
+_CANT_ADD = re.compile(r"([^\s,]\S{0,11}) [^“]*, so (?:it|they) can't be added\b")
 
 
 def cant_add(note):
     """How many things a note of LeftOut.say's says can't be added; None for any other note."""
     m = _CANT_ADD.match(note)
-    return int(m[1].replace(",", "")) if m else None
+    n = m[1].replace(",", "") if m else ""
+    return int(n) if n.isdecimal() else None
 
 
 # ------------------------------------------------------------------ JSON read whole (#1186)
