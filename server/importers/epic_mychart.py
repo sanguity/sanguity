@@ -230,14 +230,14 @@ def _results(out, tr, rel, org, tag, infer_stays):
     group_of = {k: g for g in groups if isinstance(g, dict) for k in g.get("resultList") or []}
     lab_days = collections.defaultdict(lambda: {"n": 0, "abn": 0, "orders": set(), "ids": []})
     admissions, inpatient_ts = collections.defaultdict(list), []
-    undated = 0
+    undated = []
     for rkey, d in results.items():
         g = group_of.get(rkey, {})
         for r in (d or {}).get("results") or []:
             m = r.get("orderMetadata") or {}
             t = iso(m.get("prioritizedInstantISO"))
             if not t:
-                undated += 1
+                undated.append(d.get("orderName") or r.get("name"))
                 continue
             kind = KIND.get(m.get("resultType"), "study")
             if g.get("isInpatient"):
@@ -301,9 +301,9 @@ def _results(out, tr, rel, org, tag, infer_stays):
             else:
                 out.add(t, kind if kind != "lab" else "study", d.get("orderName") or r.get("name") or "Result", sub, det,
                         abn=abn_here or None, key=key)
-    if undated:
-        out.left.add(f"{undated} result{'s' if undated != 1 else ''} in {rel} had no date and "
-                     f"{'were' if undated != 1 else 'was'} left out.", undated, "result has no date", "results have no date")
+    if n := len(undated):
+        out.left.add(f"{n} result{'s' if n != 1 else ''} in {rel} had no date and "
+                     f"{'were' if n != 1 else 'was'} left out.", n, "result has no date", "results have no date", each=undated)
     by_id = {e["id"]: e for e in out.events}
     for day, ld in lab_days.items():   # one visible "lab draw" event per day, linking to that day's results
         first = min((by_id[i] for i in ld["ids"]), key=lambda e: e["t"])
@@ -332,14 +332,14 @@ def _messages(out, msg, long_full, org):
                 return u.get("name") or ""
         return a.get("displayName") or ""
 
-    undated = 0
+    undated = []
     for hid, c in (msg.get("details") or {}).items():
         full = long_full.get(hid)
         msgs = (full or c).get("messages") or []
         xu = (full or {}).get("users") or c.get("users") or {}
         msgs = sorted(msgs, key=lambda x: x.get("deliveryInstantISO") or "")
         dated = [(iso(x.get("deliveryInstantISO")), x) for x in msgs]
-        undated += sum(not t and not common.says_a_date(x.get("deliveryInstantISO")) for t, x in dated)   # (one not on the calendar is said apart)
+        undated += [c.get("subject") for t, x in dated if not t and not common.says_a_date(x.get("deliveryInstantISO"))]   # (one not on the calendar is said apart)
         msgs = [x for t, x in dated if t]   # one with no date or not on the calendar (#1360) is left out, the rest kept
         if not msgs:
             continue
@@ -356,12 +356,12 @@ def _messages(out, msg, long_full, org):
                 det, end=iso(msgs[-1].get("deliveryInstantISO")) if len(msgs) > 1 else None,
                 key=_hkey(t, "conversation", subject, org))
     if undated:
-        out.left.add(None, undated, "message has no date", "messages have no date")   # (a server says nothing of them)
+        out.left.add(None, len(undated), "message has no date", "messages have no date", each=undated)   # (a server says nothing of them)
 
 
 def _letters(out, let):
     deps = let.get("departments") or {}
-    undated = 0
+    undated = []
     for l in let.get("letters") or []:
         body = (l.get("detail") or {}).get("bodyHTML") or ""
         txt = strip_html(body).strip()
@@ -376,13 +376,13 @@ def _letters(out, let):
             title = "Insurance authorization" + (f": {what}" if what else "") + (f" ({auth.group(1).strip()})" if auth else "")
         t, dep = iso(l.get("dateISO")), (deps.get(l.get("depId")) or {}).get("name", "")
         if not t:
-            undated += 1
+            undated.append(title if title != "Letter" else dep or None)
             continue
         out.add(t, "letter", title, dep, {"type": "letter", "html": body},
                 key=_hkey(t, "letter", dep, hashlib.sha256(body.encode("utf-8")).hexdigest()))
-    if undated:
-        out.left.add(f"{undated} letter{'s' if undated != 1 else ''} had no date and {'were' if undated != 1 else 'was'} left out.",
-                     undated, "letter has no date", "letters have no date")
+    if n := len(undated):
+        out.left.add(f"{n} letter{'s' if n != 1 else ''} had no date and {'were' if n != 1 else 'was'} left out.",
+                     n, "letter has no date", "letters have no date", each=undated)
 
 
 def _documents(out, files, root, org):

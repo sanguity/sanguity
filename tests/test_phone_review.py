@@ -2057,6 +2057,20 @@ class LeftOut(unittest.TestCase):
         self.assertEqual(r["left"], "1,205 things" + self.LEFT)
         self.assertFalse([x for x in got if "/" in x], got)
 
+    def test_what_has_no_date_is_named(self):
+        """Up to three by their names; more are counted, with the first three; without a name, counted."""
+        def of(names):
+            return {"x/letters/letters.json": json.dumps({"letters": [{"dateISO": None, "detail": {"bodyHTML": n}} for n in names]
+                                                          + [{"dateISO": "2026-02-14T10:00:00Z", "detail": {"bodyHTML": "Hello"}}]})}
+        a, b, c, d = (f"About your {x} at the clinic next month" for x in ("first visit", "second visit", "“last” visit", "other visit"))
+        for names, want, left in (([a], f"“{a}” has no date, so it can't be added.", 1), ([a, b], f"“{a}” and “{b}” have no date, so they can't be added.", 2),
+                                  ([a, b, c], f"“{a}”, “{b}” and “{c.translate({8220: 34, 8221: 34})}” have no date, so they can't be added.", 3),
+                                  ([a, b, a, d, a], f"5 letters have no date, so they can't be added: “{a}”, “{b}”, “{a}” and 2 more", 5),
+                                  ([a, ""], "2 letters have no date, so they can't be added.", 2)):
+            r = review(pid := new_profile(), added(pid, of(names)))
+            self.assertEqual([n["said"] for n in r["notes"] if "no date" in n["said"]], [want])
+            self.assertEqual((r["left"], [n["open"] for n in r["notes"] if "no date" in n["said"]]), (f"{left} thing{'s' * (left > 1)}{self.LEFT}", [True]))
+
     def test_messages_without_a_date(self):
         """Counted over all conversations, one that keeps none among them; one whose date isn't on the calendar has its own note."""
         says = lambda *days: {"messages": [{"deliveryInstantISO": d, "body": "Hello"} for d in days]}   # noqa: E731

@@ -574,22 +574,30 @@ class LeftOut:
     def __init__(self, warnings, kinds=None):
         self.warnings, self.kinds = warnings, {} if kinds is None else kinds
 
-    def add(self, said, n, one, many="", names=(), so=("it can't be added", "they can't be added")):
+    def add(self, said, n, one, many="", names=(), so=("it can't be added", "they can't be added"), each=()):
         """said: a server's note, None where it says nothing. n things, of which the phone says `one` ("letter has no date") or `many`; with n None
-        `one` is its whole note."""
+        `one` is its whole note. each: what each of the n is called, in the file: up to NAMED of them are said by it, "“Potassium” has no date"."""
         import sys
         config = sys.modules.get("server.config")   # (as zip_ratio has it)
         if not (config and config.PHONE):
             self.warnings += [said] if said else []
             return
-        kind = self.kinds.setdefault((one, many, so), [0, []])
+        if each := [x if isinstance(x, str) else "" for x in each]:
+            names = [" ".join(re.sub("[“”]", '"', x).split()) for x in each]
+        kind = self.kinds.setdefault((one, many, so), [0, [], bool(each)])   # (whether the names are the things' own)
         kind[0] += n or 0
-        kind[1].extend(re.sub("[“”]", '"', x.rsplit("/", 1)[-1]) for x in names)
+        kind[1].extend(names if each else (re.sub("[“”]", '"', x.rsplit("/", 1)[-1]) for x in names))
 
     def say(self):
-        for (one, many, so), (n, names) in self.kinds.items():
+        for (one, many, so), (n, names, called) in self.kinds.items():
             if not n:
                 self.warnings.append(one)
+                continue
+            if called and not all(names):   # (some have no name: only counted)
+                names = []
+            if called and names and n == len(names) <= NAMED:   # "result has no date": of which only what's lacking is said
+                some = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names]
+                self.warnings.append(" and ".join(x for x in (", ".join(some[:-1]), some[-1]) if x) + f" {'has' if n == 1 else 'have'}{(one if n == 1 else many).split('has' if n == 1 else 'have', 1)[1]}, so {so[n != 1]}.")
                 continue
             named = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names[:3]] + ([f"{len(names) - 3:,} more"] if len(names) > 3 else [])
             self.warnings.append(f"{n:,} {one if n == 1 else many}, so {so[n != 1]}"
@@ -597,11 +605,15 @@ class LeftOut:
         self.kinds.clear()
 
 
+NAMED = 3   # of what can't be added, at most: more are counted, with these
+_EACH = re.compile(r"((?:\0|“[^”]*”)(?:(?:, | and )(?:\0|“[^”]*”))*) (?:has|have) no [a-z ]+, so (?:it|they) can't be added\.")
 _CANT_ADD = re.compile(r"([^\s,]\S{0,11}) [^“]*, so (?:it|they) can't be added\b")
 
 
 def cant_add(note):
     """How many things a note of LeftOut.say's says can't be added; None for any other note."""
+    if m := _EACH.fullmatch(note):   # (each by its name)
+        return len(re.findall("\0|“[^”]*”", m[1]))
     m = _CANT_ADD.match(note)
     n = m[1].replace(",", "") if m else ""
     return int(n) if n.isdecimal() else None
