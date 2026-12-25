@@ -289,11 +289,22 @@ class Reader:
         there = sum(phone._size(config.DB_PATH + end) for end in ("", "-wal"))
         with contextlib.suppress(sqlite3.DatabaseError):
             there = max(there, db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0])
-        self.left = 2 * there + (1 << 20)
+        self.size, self.left = there, 2 * there + (1 << 20)
 
     def _next(self, table, what, first, most=-1):
         """The table's rows from that rowid on, as SQLite reads them: from the table alone, no index."""
         return self.db.execute(f'SELECT rowid, {what} FROM "{table}" NOT INDEXED WHERE rowid >= ? ORDER BY rowid LIMIT ?', (first, most))
+
+    def _passing(self, e):
+        """passing. But SQLite can say that there's no memory of a row whose length is damaged too: it's that where as much can be had as
+        all that's in the database, which any row fits in."""
+        if not isinstance(e, MemoryError):
+            return passing(e, self.room)
+        try:
+            bytes(self.size)
+        except MemoryError:
+            return True
+        return False
 
     def rows(self, table, what="*"):
         """The rows that can be read. Where one can't, or its page, the next that can is looked for. Python has read a row further
@@ -316,8 +327,8 @@ class Reader:
                         return
                     most = -1
                     continue
-            except sqlite3.DatabaseError as e:
-                if passing(e, self.room):
+            except (sqlite3.DatabaseError, MemoryError) as e:
+                if self._passing(e):
                     raise
             if self.stop():
                 raise Stopped
@@ -337,8 +348,8 @@ class Reader:
         try:
             r = self._next(table, what, first, 1).fetchone()
             return sys.maxsize if r is None else r[0] if r[0] >= first else None
-        except sqlite3.DatabaseError as e:
-            if passing(e, self.room):
+        except (sqlite3.DatabaseError, MemoryError) as e:
+            if self._passing(e):
                 raise
             return None
 

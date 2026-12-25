@@ -692,6 +692,34 @@ class PastDamage(unittest.TestCase):
             self.assertTrue(0 < len(begins) <= (size - 12) // 6, len(begins))
             self.assertRaises(phone_damage.Stopped, phone_damage._begins, db, "t", phone_backup.Room(), lambda: True)
 
+    def test_a_row_whose_length_is_damaged(self):
+        """SQLite can say of it that there's no memory: with some that's damage, and every other row is read."""
+        path = self.made(ids := list(self.NUMBERS["gaps"](random.Random(2026))), lambda i: 60, 4096)
+        size, _, _, leaves = self.tree(path)
+        n, on = leaves[len(leaves) // 2]
+        with open(path, "r+b") as f:
+            f.seek((n - 1) * size + 8 + 2 * 30)
+            f.seek((n - 1) * size + int.from_bytes(f.read(2), "big"))
+            f.write(b"\xff" * 19)   # its length, its number and the start of how long its header is: SQLite 3.40 says it then
+        got, read = self.read(path)
+        self.assertEqual((got, read.hurt), ([i for i in ids if i != on[30]], {"t"}))
+
+    def test_no_memory(self):
+        """Where there's none for as much as the database has, that's the phone's state, and raised; else it's the rows'."""
+        path, real = self.made(range(1, 301)), phone_damage.Reader._next
+
+        def no(read, table, what, *a):
+            if what != "rowid":
+                raise MemoryError
+            return real(read, table, what, *a)
+        with contextlib.closing(sqlite3.connect(path)) as db, mock.patch.object(phone_damage.Reader, "_next", no):   # weakened: SQLite's answer for each row
+            read = phone_damage.Reader(db)
+            self.assertEqual((list(read.rows("t")), read.hurt), ([], {"t"}))
+            read = phone_damage.Reader(db)
+            read.size = 1 << 62   # more than there is anywhere
+            self.assertRaises(MemoryError, list, read.rows("t"))
+            self.assertEqual(read.hurt, set())
+
     def test_it_ends(self):
         """With every page damaged each is tried about once; and it can be stopped there."""
         path = self.made(range(1, 6001))
