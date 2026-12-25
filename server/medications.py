@@ -1042,10 +1042,18 @@ def rekey_old(db):
     return n
 
 
+def sound(rec):
+    """Of what a correction keeps of what it took along (follow()'s, and the lines it stopped, phone_undo.corrected) all that has its form: a
+    phone may hold one that a file brought, with anything there."""
+    return {k: xs for k, v in (rec.items() if isinstance(rec, dict) else ()) if isinstance(v, list)
+            and (xs := [x for x in v if isinstance(x, list) and len(x) == 3 and type(x[0]) is int and isinstance(x[2], str)
+                        and isinstance(x[1], list if k == "paused" else str)])}
+
+
 def merged(a, b):
     """Two of follow()'s records as one: each item's first "from" and last "to" (a rename of a rename)."""
     out = {}
-    for rec in (a or {}, b or {}):
+    for rec in (sound(a), sound(b)) if config.PHONE else (a or {}, b or {}):
         for field, items in rec.items():
             have = {x[0]: x for x in out.setdefault(field, [])}
             for i, frm, t in items:

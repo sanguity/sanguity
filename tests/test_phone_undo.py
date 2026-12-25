@@ -1835,6 +1835,31 @@ class Rings(Undo):
             self.assertEqual(self.back(pid, eid), None)
         self.assertEqual(self.lines(pid)[i][1], 1)
 
+    VISIT = record(9, "Office visit")
+
+    def edit_of(self, pid, action):
+        """The id of the profile's only correction of that kind."""
+        (i,) = (i for i, r in rows_of(pid, "edits").items() if r["action"] == action)
+        return i
+
+    def test_a_correction_with_an_odd_note_is_taken_back(self):
+        """What a file says a correction took along is kept of none of any kind; and one that was saved with it can be taken back."""
+        stay = record(8, "Hospital stay", k="stay")
+        for action, x, value in (("kind", self.VISIT, {"k": "procedure"}), ("not_stay", stay, {}), ("date", self.F, {"t": NEW + "T10:00:00"}), ("rename", self.F, {"title": "Newinol 5 mg"}),
+                                 ("hide", self.F, {}), ("merge", self.F, {"other": self.G["key"]})):
+            for odd in ({"paused": 5}, 7, [1], {"reminders": [[1, 2]], "doses": {"a": 1}, "journal": [[[], "a", "b"], 3], 5: None}):
+                with self.subTest(action, odd=odd):
+                    pid = new_profile()
+                    self.added(pid, an_export([self.F, self.G, self.VISIT, stay]))
+                    self.added(pid, an_export(corrections={"edits": [edit(action, x["id"], x, **value, moved=odd)]}))
+                    eid = self.edit_of(pid, action)
+                    kept = json.loads(rows_of(pid, "edits")[eid]["value"])
+                    self.assertNotIn("moved", kept)
+                    with mode.database() as db, dbm.transaction(db):
+                        db.execute("UPDATE edits SET value=? WHERE id=?", (records._enc({**kept, "moved": odd}), eid))
+                    self.back(pid, eid)
+                    self.assertEqual(rows_of(pid, "edits"), {})
+
     def test_the_list(self):
         """Its form, the paused ones first, at most so many and the rest counted, each whole however long the names are."""
         long = lambda n: f"{chr(65 + n)}{chr(97 + n) * 150}ol"   # noqa: E731
