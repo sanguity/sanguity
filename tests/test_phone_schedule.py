@@ -226,9 +226,9 @@ class Set(Case):
         self.assertEqual(due(), ["2026-12-11T18:00:00Z", "2026-12-12T01:00:00Z", "2026-12-12T13:00:00Z"])
         got = ask("PATCH", pid, {"paused": True}, first["id"]).json()
         self.assertEqual((got["done_said"], [t["at"] for t in got["today"]], due(), got["lines"][0]["can"]),
-                         ("Paused: its doses leave Today and the counts.", ["13:00"], ["2026-12-11T18:00:00Z"], ["edit", "pause", "remove"]))
+                         ("Paused: not on Today, and no reminders, until you resume it.", ["13:00"], ["2026-12-11T18:00:00Z"], ["edit", "pause", "remove"]))
         got = ask("PATCH", pid, {"paused": False}, first["id"]).json()
-        self.assertEqual((got["done_said"], len(got["today"]), len(due())), ("Resumed: its doses are on Today again.", 3, 3))
+        self.assertEqual((got["done_said"], len(got["today"]), len(due())), ("Resumed: its doses are on Today again, and it reminds you.", 3, 3))
         got = ask("PATCH", pid, {"on": False}, first["id"]).json()
         self.assertEqual((got["done_said"], len(got["today"]), due()), ("Remind me off.", 3, ["2026-12-11T18:00:00Z"]))
         x = got["lines"][0]
@@ -289,16 +289,21 @@ class Set(Case):
         self.refused(ask("PUT", pid, {**x, "was": old["was"], "on": False}, x["id"]), 409, phone_schedule.CHANGED)
 
     # one dose logged: one new time, one where Today has another open at that time, several, and several with more than one open at one of them
-    ONE_NEW = "You logged the 8:00 AM dose today, and Today now also has one at 9:00 PM. If that's the same dose at a new time, mark 9:00 PM Skipped. If it's another dose, don't mark it Skipped."
-    ONE_BESIDE = "You logged the 8:00 AM dose today, and Today now also has one at 9:00 PM. If that's the same dose at a new time, mark only one of the 9:00 PM doses Skipped. If it's another dose, don't mark it Skipped."
-    SOME_NEW = "You logged the 8:00 AM dose today, and Today now also has some at 1:00 PM and 9:00 PM. If one of these is the same dose at a new time, mark that one Skipped. Don't mark the others Skipped."
-    SOME_BESIDE = "You logged the 8:00 AM dose today, and Today now also has some at 1:00 PM and 9:00 PM. If one of these is the same dose at a new time, mark only one dose at that time Skipped. Don't mark the others Skipped."
+    ONE_NEW = "You logged the 8:00 AM dose today, and Today now also has one at 9:00 PM. If that's the same dose at its new time, mark it Skipped on Today, so that it isn't counted twice. " \
+        "If it's another dose, there's nothing to change. This is about the log, not about what to take."
+    ONE_BESIDE = ONE_NEW.replace("mark it Skipped", "mark only one of them Skipped")
+    SOME_NEW = "You logged the 8:00 AM dose today, and Today now also has some at 1:00 PM and 9:00 PM. If one of them is the same dose at its new time, mark only that one Skipped on Today, " \
+        "so that it isn't counted twice. The others stay as they are in the log. This is about the log, not about what to take."
+    SOME_BESIDE = SOME_NEW.replace("only that one", "only one dose at that time")
     # several logged: the same, and with more open at those times than were logged
-    BOTH_ONE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. If that's one of the same doses at a new time, mark 9:00 PM Skipped. If it's another dose, don't mark it Skipped."
-    BOTH_BESIDE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. Mark each 9:00 PM dose that's the same dose at a new time Skipped. Don't mark the others Skipped."
-    BOTH_BESIDE_MORE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. Mark each 9:00 PM dose that's the same dose at a new time Skipped, but no more than 2 doses. Don't mark the others Skipped."
-    BOTH_SOME = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has some at 9:30 AM and 12:30 PM. Mark each one that's the same dose at a new time Skipped. Don't mark the others Skipped."
-    BOTH_SOME_MORE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has some at 9:30 AM and 12:30 PM. Mark each one that's the same dose at a new time Skipped, but no more than 2 doses. Don't mark the others Skipped."
+    BOTH_ONE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. If that's one of those same doses at its new time, mark it Skipped on Today, " \
+        "so that it isn't counted twice. If it's another dose, there's nothing to change. This is about the log, not about what to take."
+    BOTH_BESIDE = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has one at 9:00 PM. Some of the 9:00 PM doses may be doses you logged already, at their new time. " \
+        "Mark only those Skipped on Today, so that they aren't counted twice. The others stay as they are in the log. This is about the log, not about what to take."
+    BOTH_BESIDE_MORE = BOTH_BESIDE.replace("on Today, so", "on Today, no more than 2 of them, so")
+    BOTH_SOME = "You logged the 8:00 AM and 11:00 AM doses today, and Today now also has some at 9:30 AM and 12:30 PM. Some of them may be doses you logged already, at their new times. " \
+        "Mark only those Skipped on Today, so that they aren't counted twice. The others stay as they are in the log. This is about the log, not about what to take."
+    BOTH_SOME_MORE = BOTH_SOME.replace("on Today, so", "on Today, no more than 2 of them, so")
 
     def says(self, had, *at_):
         """The whole sentence for what was logged and the new times, no more of them open than that; two of one time given twice."""
@@ -348,7 +353,7 @@ class Set(Case):
         pid = made.simple(None)
         made.dose(pid, KEY, "2026-12-11T08:00")
         self.assertEqual(self.added(pid, "21:00"), "You logged a dose at 8:00 AM today, and Today now also has one at 9:00 PM. "
-                         "If that's the same dose at a new time, mark 9:00 PM Skipped. If it's another dose, don't mark it Skipped.")
+                         "If" + self.ONE_NEW.partition(" If")[2])
 
     def test_several_logged(self):
         """Two logged and both moved: each is to be marked, as one left open would be taken twice, and never more than were logged."""
@@ -457,13 +462,13 @@ class Set(Case):
 
     def test_paused_or_as_needed_between(self):
         """A line paused, moved and resumed, or As needed for a while: said when its doses come back at another time."""
-        back = "Resumed: its doses are on Today again."
+        back = "Resumed: its doses are on Today again, and it reminds you."
         for slot, had in (("08:00", "the 8:00 AM dose"), (None, "a dose at 8:00 AM")):
             for to, said in (("13:00", self.says(had, "1:00 PM")), ("08:00", "")):
                 pid = made.simple(("08:00",))
                 made.dose(pid, KEY, "2026-12-11T08:00", slot=slot)
                 rid = of(pid)["lines"][0]["id"]
-                self.assertEqual(self.after(ask("PATCH", pid, {"paused": True}, rid), "Paused: its doses leave Today and the counts."), "")
+                self.assertEqual(self.after(ask("PATCH", pid, {"paused": True}, rid), "Paused: not on Today, and no reminders, until you resume it."), "")
                 self.assertEqual(self.after(self.changed(pid, to)), "", "nothing on Today yet")
                 self.assertEqual(self.after(ask("PATCH", pid, {"paused": False}, rid), back), said)
                 self.assertEqual(self.after(ask("PATCH", pid, {"paused": False}, rid), back), "", "resumed already")
@@ -472,6 +477,17 @@ class Set(Case):
         r = self.changed(pid, "13:00", asneeded=False)
         self.assertEqual((self.after(r), [(y["asneeded"], y["from"], y["until"]) for y in r.json()["lines"]]),
                          (self.says("a dose at 8:00 AM", "1:00 PM"), [(False, "2026-12-11", None), (True, "2026-12-01", "2026-12-10")]))
+
+    def test_paused_and_resumed_in_words(self):
+        """Reminders are spoken of only where the line has them."""
+        off, need = made.simple(("08:00",)), made.simple(())
+        ask("PATCH", off, {"on": False}, of(off)["lines"][0]["id"])
+        for pid, paused, resumed in ((off, "Paused: not on Today until you resume it. Remind me is off.", "Resumed: its doses are on Today again. Remind me is off."),
+                                     (need, "Paused: not on Today until you resume it.", "Resumed: it's on Today again.")):
+            rid = of(pid)["lines"][0]["id"]
+            got = ask("PATCH", pid, {"paused": True}, rid).json()
+            self.assertEqual((got["done_said"], got["lines"][0]["state_said"]), (paused, paused))
+            self.assertEqual(ask("PATCH", pid, {"paused": False}, rid).json()["done_said"], resumed)
 
     def test_only_the_dose_with_no_row_and_the_new_times(self):
         eight = "the 8:00 AM dose"

@@ -364,6 +364,8 @@ class Person:
     def _counts(self, got, r):
         """What the answer says of when a line counts from."""
         self.said = r.json().get("done_said", "")
+        if "counts from" in self.said and " You logged " in self.said:   # (a line that counts from another day asks nothing of today)
+            raise AssertionError(self.said, self.judge.story[-6:])
         if "ounts from" in self.said:
             on = re.search(r"ounts from (?:(tomorrow|today)|(\w+ \d+, \d+))", self.said)
             day = local(self.t, self.zone).date() + datetime.timedelta(days=on[1] == "tomorrow") if on[1] else datetime.datetime.strptime(on[2], "%b %d, %Y").date()
@@ -706,7 +708,7 @@ class Cases(rem.Case):
             who.at("America/Chicago", "2026-11-18T09:30")
             self.course(who, "2026-11-18T21:30")
             who.switch("resume", who.nth(1), paused=False)
-            self.assertEqual(who.said, "Resumed: its doses are on Today again.")
+            self.assertEqual(who.said, "Resumed: its doses are on Today again, and it reminds you.")
             self.assertEqual([f"{local(x, who.zone):%d %H:%M}" for x in sorted(who.last["asked"]) if x > who.t][:2], ["19 08:00", "19 13:00"])
 
     def test_a_paused_line_changed(self):
@@ -909,7 +911,7 @@ class Cases(rem.Case):
             who.switch("remind", who.nth(2), on=True)
             self.assertEqual(who.said, "Remind me on.")
             who.switch("resume", who.nth(2), paused=False)
-            self.sees(who, ["08:00 taken"], ["11-19 08:00", "11-19 20:00"], said="Resumed: its doses are on Today again. It counts from tomorrow: today's 8:00 AM dose is already logged.")
+            self.sees(who, ["08:00 taken"], ["11-19 08:00", "11-19 20:00"], said="Resumed, and it reminds you. It counts from tomorrow: today's 8:00 AM dose is already logged.")
 
     def test_added_beside_one_as_near(self):
         """9:00 AM of Halifax is 2:00 AM in Auckland, as far from the evening before as from this morning's 8:00, which it counts for by its own label. A line of 8:30 AM

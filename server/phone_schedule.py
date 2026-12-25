@@ -44,6 +44,7 @@ TOMORROW = " It counts from tomorrow: today's dose is already logged."   # the s
 TOMORROW_TOO = TOMORROW[:-1] + ", and the days before stay as they were."
 EARLIER = " To start earlier, first change the until date of the line that ends {}."
 AS_IT_WAS = " Today's dose is already logged, so its times, amounts and days stay as they were."
+OTHERS, LOG_ONLY = "The others stay as they are in the log.", "This is about the log, not about what to take."
 NONE_LEFT = "The days before {} stay as they were, so it can't end before then. Pick a later until date, or remove it."
 NONE_NEW = "A dose is already logged, so it would count from {}. Pick a later until date."
 UNITS = [many for _, many in phone_meds.UNITS.values() if many]
@@ -222,13 +223,14 @@ def _asks_again(before, after):
     said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {phone_meds._and([phone_meds._hm_said(t) + there for t, there in dict.fromkeys(extra)])}"] if extra else []
     one, n, here = more.total() == 1, len(had), sum(still[t] for t in more)   # (here: all open at those times, the ones there before too)
     if one and (n == 1 or here == 1):
-        do = f"If that's {'the same dose' if n == 1 else 'one of the same doses'} at a new time, mark {at if here == 1 else f'only one of the {at} doses'} Skipped. " \
-            "If it's another dose, don't mark it Skipped."
+        do = f"If that's {'the same dose' if n == 1 else 'one of those same doses'} at its new time, mark {'it' if here == 1 else 'only one of them'} Skipped on Today, so that it isn't counted twice. " \
+            "If it's another dose, there's nothing to change."
     elif n == 1:
-        do = f"If one of these is the same dose at a new time, mark {'that one' if here == len(more) else 'only one dose at that time'} Skipped. Don't mark the others Skipped."
+        do = f"If one of them is the same dose at its new time, mark {'only that one' if here == len(more) else 'only one dose at that time'} Skipped on Today, so that it isn't counted twice. {OTHERS}"
     else:
-        do = f"Mark each {f'{at} dose' if one else 'one'} that's the same dose at a new time Skipped{f', but no more than {n} doses' if here > n else ''}. Don't mark the others Skipped."
-    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {at}. {do}"
+        do = f"Some of {f'the {at} doses' if one else 'them'} may be doses you logged already, at their new time{'' if one else 's'}. Mark only those Skipped on Today{f', no more than {n} of them' if here > n else ''}, " \
+            f"so that they aren't counted twice. {OTHERS}"
+    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {at}. {do} {LOG_ONLY}"
 
 
 def _on(b, day):
@@ -404,6 +406,13 @@ def change(db, pid, s, ip, name, rid, sent):
     return out
 
 
+def _resumed(r, later):
+    """What's said of line r once it's resumed. later: what's said where it counts from another day than today: its doses aren't on Today then."""
+    if r["asneeded"]:
+        return "Resumed: it's on Today again."
+    return ("Resumed" if later else "Resumed: its doses are on Today again") + (", and it reminds you." if r["on"] else ". Remind me is off.")
+
+
 def switch(db, pid, s, ip, name, rid, on, paused):
     """Line rid's Remind me turned on or off, or the line paused or resumed."""
     if on is None and paused is None or not all(x is None or isinstance(x, bool) for x in (on, paused)):
@@ -429,12 +438,12 @@ def switch(db, pid, s, ip, name, rid, on, paused):
         raise _none(db, pid, s, name)
 
     def said(now):
-        done = ("Remind me on" if on else "Remind me off") if paused is None else "Paused" if paused else "Resumed"
+        done, r = ("Remind me on" if on else "Remind me off") if paused is None else "Paused" if paused else "Resumed", next((r for r in now.lines if r["id"] == rid), None)
         if now.m is None or not phone_meds._current(now.b, now.m):
             return f"{done}. {NOT_CURRENT}"
-        if any(r["id"] == rid and now._line(r)["state"] == "ended" for r in now.lines):
+        if r is None or now._line(r)["state"] == "ended":
             return f"{done}. {OVER}"
-        return done + ("." if paused is None else ": its doses leave Today and the counts." if paused else ": its doses are on Today again.") + elsewhere + _asks_again(sch, now)
+        return (f"{done}." if paused is None else phone_meds._paused(r) if paused else _resumed(r, elsewhere)) + elsewhere + _asks_again(sch, now)
     return _done(db, pid, s, name, said, sch)
 
 
