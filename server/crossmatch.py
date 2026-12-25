@@ -385,23 +385,48 @@ class _Rows(collections.defaultdict):
 
 
 class _ByValue:
-    """The drawer rows of one import and day, by value, as printed and as a number, and then by name or unit."""
+    """The drawer rows of one import and day, by value, as printed and as a number, and then by name, or by unit as a rule reads it."""
     def __init__(self, rows):
-        self.at, self.found = collections.defaultdict(list), {}
-        for k, (eid, r, row) in enumerate(rows):
-            name = str(row[0] or "").strip()
-            by = [("name", (common.canonical_lab(name) or name).lower())]
-            if len(row) > 2:
-                by += [("unit", rule, _unit_for(rule, str(row[2] or ""))) for rule in units.UNIT_RULES]
+        self.rows, self.units, self.found = rows, {}, {}   # (units: {rule: _by of them}, of the rules asked for)
+        self.names = self._by(0, lambda x: (common.canonical_lab(x.strip()) or x.strip()).lower())
+
+    def _by(self, col, read):
+        """{(value, what read makes of the row's col): its place, or a list of them}, each text there read once."""
+        at, as_read = {}, {}
+        for k, (_, _, row) in enumerate(self.rows):
+            if len(row) <= col:
+                continue
+            said = str(row[col] or "")
+            if said not in as_read:
+                as_read[said] = read(said)
             for v in {str(row[1]).strip(), _value([None, None, None, None, None, row[1]])} - {None}:
-                for x in by:
-                    self.at[(v, x)].append((k, (eid, r)))
+                was = at.setdefault((v, as_read[said]), k)   # (its place alone where it's the only one, as nearly all are: a big file has very many)
+                if isinstance(was, list):
+                    was.append(k)
+                elif was != k:
+                    at[(v, as_read[said])] = [was, k]
+        return at
+
+    def _in(self, what, rule=None):
+        if what == "name":
+            return self.names
+        if rule not in self.units:
+            self.units[rule] = self._by(2, lambda x: _unit_for(rule, x))
+        return self.units[rule]
 
     def of(self, values, *by):
-        """[(event id, row index)] of the rows with any of these values and any of these names or units, in order."""
-        if (values, by) not in self.found:
-            self.found[(values, by)] = [q for _, q in sorted({x for v in values for b in by for x in self.at.get((v, b)) or ()})]
-        return self.found[(values, by)]
+        """[(event id, row index)] of the rows with any of these values and any of these names, or units by their rule, in order."""
+        if (values, by) in self.found:
+            return self.found[(values, by)]
+        at = set()
+        for v in values:
+            for what, *rule, said in by:
+                ks = self._in(what, *rule).get((v, said), ())
+                at.update(ks if isinstance(ks, (list, tuple)) else (ks,))
+        out = [self.rows[k][:2] for k in sorted(at)]
+        if len(out) > 8:   # (worth keeping: each result with this value that day asks for them all)
+            self.found[(values, by)] = out
+        return out
 
 
 def _rows(data):

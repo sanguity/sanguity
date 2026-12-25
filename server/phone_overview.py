@@ -53,10 +53,11 @@ KINDS = {"visit": ("visit", "visits"), "imaging": ("imaging study", "imaging stu
          "claim": ("claim", "claims"), "immunization": ("immunization", "immunizations")}
 EMPTY, EMPTY_UNDER = "There are no records here yet", "Lab results, visits, medications and the rest appear here once they're brought in."
 NOTHING = "Nothing outside its reference range at its latest result"
-NONE_IN_NUMBERS = "No result given in numbers is outside its reference range at its latest result"
+NONE_IN_NUMBERS = "No number is outside its reference range at its latest result"
 NONE_RANGED = "No latest result here has a reference range to be outside of"
 BEFORE_WORDS = "; flagged before a latest result in words:"
 NO_BACKUP = "Backup: none yet"
+ASK_FIRST, ASK_NEW = "No backup yet. If you lose this phone, the records on it are gone.", "New records aren't in your backup yet."
 
 
 def _n(k, one, many):
@@ -105,8 +106,8 @@ def _ranged(p):
 
 
 def _expected_first(xs):
-    """ranges.js expectedFirst, of (a lab's name, whether its report expects other words): the names, those first."""
-    return [name for name, other in sorted(xs, key=lambda x: not x[1])]
+    """ranges.js expectedFirst, of (a lab's name, whether its report expects other words, how many results): phone_labs.in_all's, those first."""
+    return phone_labs.in_all((name, n) for name, _, n in sorted(xs, key=lambda x: not x[1]))
 
 
 def _reds(r):
@@ -193,19 +194,20 @@ def _counted_by(r):
     return next((p for p in (*([] if r.before else r.last), r.words) if p and _reds(r) and red(p) == _reds(r)), None)
 
 
-def _finding(b, clock, rows, draw, against, before):
+def _finding(b, clock, rows, draw, against, before, named):
     """drawFinding: how many of the results counted with the latest draw are outside their range, or that none is; rows: _from's.
     against: whether anything speaks against "nothing is outside", which isn't said then. before: [(a series, its flagged number and the others
-    at its time)] of the labs whose words are among them and that number, before those, isn't. None where that leaves nothing to say of the draw, or it has no result in numbers and none
+    at its time)] of the labs whose words are among them and that number, before those, isn't; named: the labs the list says have words
+    nobody judged, not said again where it has all of these. None where that leaves nothing to say of the draw, or it has no result in numbers and none
     flagged."""
     numbers, texts = [p for r in rows for p in r.s.points], [p for r in rows for p in r.s.texts]
-    unsure = _expected_first([(r.s.name, any(p.other for p in r.s.texts)) for r in rows if any(p.unknown for p in r.s.texts)])
+    unsure = _expected_first([(r.s.name, any(p.other for p in r.s.texts), n) for r in rows if (n := sum(p.unknown for p in r.s.texts))])
     n, out = len(numbers), sum(p.flag in ("low", "high") for p in numbers)
     odd = sum(p.flag == "flagged" for p in numbers) + sum(any(p.flag for p in r.s.texts) for r in rows)   # (words once a lab)
-    bare, words = sum(not _ranged(p) for p in numbers), " given in numbers" if texts else ""
+    bare, words = sum(not _ranged(p) for p in numbers), " in numbers" if texts else ""
     on = {clock.day(t): t for t in (draw, *(p.t for p in (*numbers, *texts)))}
     days = [_no_year(_on(b, clock, on[day])) for day in sorted(on)]
-    whence = f"the {_and(days) if len(days) <= NAMED_DAYS else f'{days[0]} to {days[-1]}'} draw{'s' if len(days) > 1 else ''}"
+    whence = _and(days) if len(days) <= NAMED_DAYS else f"{days[0]} to {days[-1]}"
     flagged = f"{'is' if odd == 1 else 'are'} flagged on {'its' if odd == 1 else 'their'} report"
     unranged = phone_labs._bare_said(bare, n, (" result" if n == 1 else " results") + words) + phone_labs._unplaced_said(sum(map(phone_labs._unplaced, numbers)))
     more = (f"; {odd:,} {flagged}" if odd else "") + unranged
@@ -218,22 +220,21 @@ def _finding(b, clock, rows, draw, against, before):
     elif bare == n and not odd:
         said, more = f"{_n(n, 'result', 'results')}{words} from {whence}, none with a reference range", ""
     else:
-        said = f"{'No result given in numbers' if unsure else 'Nothing'} from {whence} is outside its reference range"
-    said += more + phone_labs._flagged_before_said(before, b.dates.on) + (f"; {phone_labs._not_judged(unsure)}" if unsure else "")
-    return re.sub(r"([^\W\d_]{3,}\.?) (\d{1,2})( draw)", "\\1\u00a0\\2\\3", said, count=1)   # (ovHeadline: a draw's month and day on one line)
+        said = f"{'No number' if unsure else 'Nothing'} from {whence} is outside its reference range"
+    return said + more + phone_labs._flagged_before_said(before, b.dates.on) + ("" if set(unsure) <= set(named) else phone_labs._some_in_words(unsure))
 
 
-def _headline(b, clock, ss, draw, rows, counted, named, before):
+def _headline(b, clock, ss, draw, rows, counted, named, before, unsure):
     """(the headline, the line under it): the latest draw's finding, where the module's two rules let it be said; else Labs' own
     sentence over every lab, and whether any of that is the draw's. rows: [_from's]; counted: [(a lab whose latest result of
     the draw is outside or flagged, that result)]; named: the ids of the results the list has; before: what _outside says
-    of those flagged before their latest result."""
+    of those flagged before their latest result; unsure: the labs with results it says are in words (in_all)."""
     drawn = {id(p) for _, as_labs in rows for p in as_labs.values()}
     rows = [r for r, _ in rows]
-    under = draw is not None and f"Latest draw {_on(b, clock, draw)}" or None
+    under = draw is not None and f"Latest results {_on(b, clock, draw)}" or None
     if rows and all(id(p) in named for _, p in counted):
         passed = [(s, last) for s, last, words in before if id(words) in drawn and not any(id(p) in drawn for p in last)]
-        if said := _finding(b, clock, rows, draw, _against(b, clock, ss, draw, drawn), passed):
+        if said := _finding(b, clock, rows, draw, _against(b, clock, ss, draw, drawn), passed, unsure):
             return said, under
     if under and not rows and not any(abs(p.t - draw) <= NEAR * DAY_MS for s in ss for p in (*s.points, *s.texts)):
         under += ", with no results here"
@@ -241,8 +242,8 @@ def _headline(b, clock, ss, draw, rows, counted, named, before):
         # (what Labs' sentence speaks of: the words that lead, those beside a flagged number, those nobody judged)
         worded = {id(x) for r in rows for x in r.s.texts}
         if not any(x and id(x) in worded for r in phone_labs._rows(ss, clock, b.today) for x in (phone_labs._worded(r), r.unsure)):
-            under += ", with results in words alone"
-    said = phone_labs.labs_said(ss, clock, b.today, b.dates.on) or phone_labs.NO_LABS
+            under += ", all in words"
+    said = phone_labs.labs_said(ss, clock, b.today, b.dates.on, named=unsure) or phone_labs.NO_LABS
     return (said if ". " in said else said.removesuffix(".")), under   # (a title, but for one of several sentences)
 
 
@@ -268,8 +269,8 @@ def _whence(b, clock, hidden):
     in words that follow its day, or "", as Labs, and so the list, has it on its own day still."""
     days = {k: {clock.day(t) for _, was in _corrections(b, "hide") if was["k"] == k and (t := clock.instant(was.get("t"))) is not None} for k in edits.LAB_KINDS}
     whole = days["lab"] - days["labitem"]   # (where one report of that day was hidden by itself it can't be told which it's by)
-    return lambda s, p, run=False: f", {'the last ' if run else ''}from a draw you hid" if p.day in whole and hidden(s, p) else \
-        f", {"the last one's" if run else 'its'} draw now on {b.dates.on(p.moved)}" if p.moved else ""
+    return lambda s, p, run=False: f", {'the last ' if run else ''}from lab results you hid" if p.day in whole and hidden(s, p) else \
+        f", {"the last one's" if run else 'its'} results now on {b.dates.on(p.moved)}" if p.moved else ""
 
 
 def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
@@ -277,7 +278,8 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
     long ago, any other within two weeks of the latest draw. Then each lab the headline would count (counted: [(a lab, by which
     result)]) that has none there: one passed over by a result that was hidden or put elsewhere, or by one in another unit
     (which the page leaves out). ({"outside", "outside_said", "outside_notes"}, the ids of the results it names, [(the series of a
-    flagged number, it and the others at its time, the test's latest result, words after them)])."""
+    flagged number, it and the others at its time, the test's latest result, words after them)],
+    the names of the labs outside_notes says are in words)."""
     test_of = {s["name"]: units.test_of(s) for s in b.data.get("labs") or [] if isinstance(s, dict) and isinstance(s.get("name"), str)}
     ids, (keys, picks), recent = phone_labs._ids(ss), _key_labs(ss, cfg), None if draw is None else draw - 14 * DAY_MS
     test = lambda s: test_of.get(s.recorded, s.recorded)   # noqa: E731
@@ -317,7 +319,7 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
             if not (key or near(q.t)):
                 continue
             if q is r.unsure:
-                unsure.append((s.name, q.other))
+                unsure.append((s.name, q.other, r.untold))
             # (nor words known to be earlier than a number that leads)
             if q.flag and (q is r.words or not (p and phone_labs._after([p], [q], clock))):
                 out.append({"s": s, "test": name, "p": q, "key": key, "said": f"{phone_labs.FLAG_SAID[q.flag]} on {_on(b, clock, q.t)}{whence(s, q)}", "old": False})
@@ -333,29 +335,28 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
     beside = [(s, last) for name, s, last, words in before if s.recorded in picks or name in picks or near(words.t)]
     bare = sum(not _ranged(p) for p in looked)
     unranged = phone_labs._bare_said(bare, len(looked)) + phone_labs._unplaced_said(sum(map(phone_labs._unplaced, looked)))
-    named = phone_labs._not_judged(_expected_first(unsure)) if unsure else ""
+    worded = _expected_first(unsure)
     notes = []
-    if not out and (unranged or unsure or beside):   # (else there's nothing to add to an empty list)
+    if not out and (unranged or beside):   # (else there's nothing to add to an empty list)
         notes.append((NONE_RANGED if looked and bare == len(looked) else f"{NONE_IN_NUMBERS if unsure else NOTHING}{unranged}")
-                     + (f"; {named}" if named else "") + (BEFORE_WORDS if beside else "."))
+                     + (BEFORE_WORDS if beside else "."))
     notes += [phone_labs._flagged_before_said([x], b.dates.on).removeprefix("; ") + "." for x in beside]
-    if out:
-        notes += [f"{x}." for x in (named, unranged.removeprefix("; ")) if x]
+    if worded:
+        notes.append(phone_labs.not_compared(worded))
+    if out and unranged:
+        notes.append(unranged.removeprefix("; ") + ".")
     if more := len(labs(out) - labs(shown)):
         notes.append(f"{more:,} more in Labs.")
     if left := _left_out(b, clock, upto, test, rows, out, len(before) - len(beside)):
         notes.append(left)
-    odd = " or flagged on its report" if any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
+    odd = " or flagged" if any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
 
     def row(o):
         s, p = o["s"], o["p"]
         return {"id": ids[id(s)] + ("-words" if isinstance(p, series.Text) else ""), "key": s.key, "name": phone_labs._cut(s.name, phone_labs.NAME),
                 "value": phone_labs._value(s, p, b.today), "said": o["said"] + (", not repeated since" if o["old"] else "")}
-    # (whether each is so at its lab's latest: not where that has passed it over)
-    of = {id(s): now for s, now in zip(ss, upto)}
-    late = all(any(map(_reds, phone_labs._rows([of[id(o["s"])]], clock, b.today))) for o in out if "passed" in o)
     return {"outside": [row(o) for o in shown], "outside_notes": notes,
-            "outside_said": f"Outside its reference range{odd}{' at its latest result' if late else ''} ({len(labs(out)):,})" if out else None}, {id(o["p"]) for o in out}, [x[1:] for x in before]
+            "outside_said": f"Outside range{odd} ({len(labs(out)):,})" if out else None}, {id(o["p"]) for o in out}, [x[1:] for x in before], worded
 
 
 def _left_out(b, clock, upto, test, rows, out, before):
@@ -392,7 +393,7 @@ def _doses(b, lost):
     day = {**phone_meds._today(b), "more": 0, "more_said": None, "none_said": None, "damaged": said and {**said, "lines": said["lines"][:LINES]}}
     if day["week_said"] is None and b.meds and not lost:
         ahead = sorted((m for m in b.meds if phone_meds._current(b, m)), key=lambda m: phone_meds._since(b, m))
-        first = ahead and f"{phone_labs._cut(ahead[0]['name'], NAME)} {'starts' if len(ahead) == 1 else 'on'} {b.dates.date(phone_meds._since(b, ahead[0]))}."
+        first = ahead and f"{phone_labs._cut(ahead[0]['called'], NAME)} {'starts' if len(ahead) == 1 else 'on'} {b.dates.date(phone_meds._since(b, ahead[0]))}."
         day["none_said"] = "None listed as current." if not ahead else \
             f"None started yet: {first}" if len(ahead) == 1 else f"None started yet: {len(ahead):,} start after today, the first {first}"
     if len(records._dumps(day)) <= ROOM:
@@ -479,9 +480,10 @@ def _backup(db, b):
     """How old the last backup saved is, of the whole phone, and whether to ask for one (phone_backup.status)."""
     got = phone_backup.status(db)
     if got["saved"] is None:
-        return {"said": NO_BACKUP, "asks": got["ask"]}
+        return {"said": ASK_FIRST if got["ask"] else NO_BACKUP, "asks": got["ask"]}
     age, _ = phone_labs._age(got["saved"], b.today)
-    return {"said": f"Last backup {age.removeprefix('last taken ')}", "asks": got["ask"]}
+    last = f"Last backup {age.removeprefix('last taken ')}"
+    return {"said": f"{ASK_NEW} {last}." if got["ask"] else last, "asks": got["ask"]}
 
 
 def _held(db, pid, b):
@@ -493,7 +495,7 @@ def _held(db, pid, b):
     for i in b.data.get("imports") or {}:
         watch.update(import_counts(pid, int(i)))
     files = db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0]
-    more = [(draws, "lab draw", "lab draws"), (own("problems"), "problem or allergy", "problems and allergies"),
+    more = [(draws, "set of lab results", "sets of lab results"), *((n, *phone_more.WORDS[k]) for k, n in phone_more.problem_counts(b.data).items()),
             (own("familyHistory"), "relative in the family history", "relatives in the family history"), (entries, "journal entry", "journal entries")]
     return _and([*_counted(kinds, documents=files, **watch), *(_n(*x) for x in more if x[0])])
 
@@ -509,15 +511,15 @@ def overview(db, pid, uid):
         under, empty, hidden, lost = None, False, _hidden(b, clock), phone_meds.damaged(db, pid, b)
         of = [] if draw is None else [(s, *x) for s in ss if (x := _from(b, clock, s, draw, end, hidden))]
         counted = [(s, as_labs[id(p)]) for s, r, as_labs in of if (p := _counted_by(r))]
-        listed, named, before = _outside(b, clock, ss, cfg, draw, end, counted, hidden)
+        listed, named, before, unsure = _outside(b, clock, ss, cfg, draw, end, counted, hidden)
         if ss:
-            head, under = _headline(b, clock, ss, draw, [x[1:] for x in of], counted, named, before)
+            head, under = _headline(b, clock, ss, draw, [x[1:] for x in of], counted, named, before, unsure)
         elif b.meds or coming:
-            head = phone_labs.NO_LABS.removesuffix(".")
+            head = phone_labs.NO_LABS
         elif held := _held(db, pid, b):
-            head = f"The records here hold {held}"
+            head = f"{held} so far"
         elif b.data.get("imports") or lost:
-            head = phone_labs.NO_LABS.removesuffix(".")
+            head = phone_labs.NO_LABS
         else:
             head, under, empty = EMPTY, EMPTY_UNDER, True
         out = {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,

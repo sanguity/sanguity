@@ -277,9 +277,9 @@ class Agrees(unittest.TestCase):
             ?? (x.kids || [x]).map(k => typeof k === "string" ? k : said(k)).filter(Boolean).join(x.attrs?.class === "doc-ruled" ? "\\n" : ", ");
           return dl.flatMap((x, i) => x.tag === "dt" ? [{{label: x.attrs.text, said: said(dl[i + 1])}}] : []); }}))""", ["util-app.js", "documents.js", "doc-details.js"],
                        AROUND + "canEdit = () => false; var docOf = u => u.split('/').pop();")
-        # the page says Filed or In the Inbox; the phone only that it isn't filed yet
-        self.assertEqual(mine, [[{**x, "said": "Not yet"} if x["label"] == "Filed" else x for x in lines if x != {"label": "Filed", "said": "Filed"}] for lines in page])
-        self.assertEqual([[x["said"] for x in lines if x["label"] == "Filed"] for lines in mine], [[], [], ["Not yet"], []])
+        # the page also says Filed or In the Inbox, and a kind that's Other
+        self.assertEqual(mine, [[x for x in lines if x["label"] != "Filed" and x != {"label": "Kind", "said": "Other"}] for lines in page])
+        self.assertEqual([[x["said"] for x in lines if x["label"] == "Kind"] for lines in mine], [[], ["Key document"], ["Letter"], ["Bill or statement"]])
         self.assertEqual(mine[1][1], {"label": "Legal kind", "said": "Healthcare power of attorney"})
         self.assertEqual(mine[3][-1]["said"], "Kind, by the rule “Has “knee””\nTag Knee, by the rule “Bills”")
 
@@ -406,7 +406,7 @@ class One(unittest.TestCase):
         read_as(pid, id_of(pid, "A photo"), state="none")
         self.assertEqual(opened(pid, "A photo")["words_said"], "No words could be read in this scan, so search finds it by its title and details only.")
         read_as(pid, id_of(pid, "A photo"), state="failed")
-        self.assertEqual(opened(pid, "A photo")["words_said"], pd.NO_WORDS_SAID)
+        self.assertEqual(opened(pid, "A photo")["words_said"], pd.FAILED_SAID)
         self.assertEqual(opened(pid, "Another")["words_said"], pd.UNREAD_SAID)
 
     def test_words_that_cant_be_opened(self):

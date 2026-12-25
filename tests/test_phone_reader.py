@@ -32,7 +32,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
 import pypdf   # noqa: E402
 
-from server import accounts, config, crypto, cycle_tracking, db as dbm, doc_add, ecg, export, handed, importers as reg, jobs, journal_photos, ocr   # noqa: E402
+from server import accounts, config, crypto, cycle_tracking, db as dbm, doc_add, ecg, export, handed, importers as reg, jobs, journal_photos, ocr, phone_review   # noqa: E402
 from server import profiles as prof, reader, records, sandbox, unitreview, uploads   # noqa: E402
 
 from server.importers import _ofx, _payments, csv_labs   # noqa: E402
@@ -312,7 +312,7 @@ class Values(unittest.TestCase):
 
     def test_a_phones_limits(self):
         code = "from server import config; print([config.VARS['UPLOAD_MAX_' + n].default for n in ('FILE_MB', 'TOTAL_MB', 'FILES')])"
-        for on, limits in (("1", [500, 2000, 5000]), ("", [4096, 16384, 20000])):
+        for on, limits in (("1", [1000, 2000, 5000]), ("", [4096, 16384, 20000])):
             r = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, env={**os.environ, "SANGUITY_PHONE": on}, capture_output=True, text=True)
             self.assertEqual(r.stdout.strip(), str(limits), r.stderr)
 
@@ -368,6 +368,32 @@ def as_seen(v):
             return RANDOM.sub(lambda m: seen.setdefault(m[0], f"id{len(seen)}"), x)
         return x
     return walk(v)
+
+
+# an importer's note of what it leaves out (common.LeftOut), on a server, and in the app
+LEFT_OUT = re.compile(r"(?:(\d+) (?:lab )?(?:results?|letters?|files?|entr(?:y|ies)) .*|\S+ (?:couldn't be read|isn't the JSON object) .*)(?:was|were) left out\.", re.S)
+CANT_ADD = re.compile(r"([\d,]+) .*, so (?:it can't be added|they can't be added|it's added once|each is added once)\b.*", re.S)
+
+
+def counted(job, note):
+    """A job with those of its notes that note matches counted: how many things they leave out."""
+    if not (isinstance(job, dict) and "warnings" in job):
+        return job
+    left = [m for w in job["warnings"] or [] if (m := note.fullmatch(w))]
+    kept = [w for w in job["warnings"] or [] if not note.fullmatch(w)]
+    said = re.sub(r"(Nothing in the Epic MyChart export could be read\.) .*", r"\1", job["message"]) if job.get("message") else job.get("message")
+    return {**job, "warnings": kept, "message": said, "left out": sum(int((m[1] or "1").replace(",", "")) for m in left)}
+
+
+def as_phone(v):
+    """What a server says, v, with each import's and each job's kind under the name the phone has for it."""
+    if isinstance(v, list):
+        return [as_phone(x) for x in v]
+    if not isinstance(v, dict):
+        return v
+    of = v.get("format") if "origin" in v else v.get("importer")
+    named = {"label": phone_review.TITLES[of]} if "label" in v and isinstance(of, str) and of in phone_review.TITLES else {}
+    return {k: as_phone(x) for k, x in v.items()} | named
 
 
 def life(files):
@@ -427,7 +453,7 @@ class Same(Reading):
                         there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read)", f"“{name}” ", x["message"])}
                                  if isinstance(x, dict) and x.get("state") == "failed" else x for x in there]
                     there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
-                    self.assertEqual(as_seen(life(u)), as_seen(there))
+                    self.assertEqual(as_seen([counted(x, CANT_ADD) for x in life(u)]), as_seen([counted(x, LEFT_OUT) for x in as_phone(there)]))
         return server
 
     def test_same_answers(self):
@@ -704,7 +730,7 @@ class Walled(Reading):
                 self.assertTrue(job["choices"]["lists"], job)
                 self.assertTrue(job["choice"]["kept"], job)
                 self.assertEqual(job["choice"]["applied"], {**job["choice"]["applied"], **before[fmt]})
-                seen.append(as_seen(job))
+                seen.append(as_seen(as_phone(job)))
             self.assertEqual(seen[1:], seen[:1] * 2)
 
     def test_no_reader_reads_nothing(self):

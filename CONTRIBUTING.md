@@ -144,11 +144,13 @@ python tests/test_phone_add.py         # files added in the phone app: one impor
 python tests/test_phone_review.py      # the review of an import in the phone app: all that a file brings and changes said in words, nothing kept before Add, only what was shown saved
 python tests/test_phone_file.py        # what a file may hold on a phone: one the app couldn't show is refused at its review, and nothing of it is kept
 python tests/test_phone_undo.py        # undo in the phone app: every table and file as before, but for what the person changed since; never stuck
+python tests/test_phone_undo_walk.py   # imports, renames, schedules and undos in the phone app in any order: no schedule reminds for another medication, none starts or stops unsaid
 python tests/test_phone_overview.py    # the phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so
 python tests/test_phone_documents.py   # the phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with
 python tests/test_phone_type.py        # results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is
 python tests/test_phone_more.py        # the phone app's More: what was changed and its undo, what has no screen, the profile and its removal; its export, whole or as far as it can be read, what's missing said, and nothing left of it; one damaged record closes no way out
 python tests/test_phone_steady.py      # the phone app when something is wrong or it's elsewhere: a damaged database, another time zone, one damaged row, what's logged
+python tests/test_phone_big.py         # the phone app with a big file: the rest of it never waits long for what's done with one
 python tests/test_phone_losses.py      # the phone app's whole starts on a database that lost some of what it had: nothing deleted by what it says, no start stopped by damaged records, and a removal that says what stays
 python tests/test_phone_move.py        # a whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked
 python tests/test_phone_words.py       # scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked

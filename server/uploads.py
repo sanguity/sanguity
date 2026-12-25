@@ -169,7 +169,7 @@ def create(db, pid, user_id, put_back=False):
     upload, put back as it was by server.manage import (export.import_archive): kept though no job reads it (#944).
     LOADED while the export that put it back is the profile's loaded one; 1 once another is loaded (which replaced its
     records) and for those put back before #1729, whose load can't be told: an undo never discards those."""
-    with contextlib.nullcontext() if db.in_transaction else dbm.transaction(db):   # (a caller's own transaction, kept)
+    with contextlib.nullcontext() if db.in_transaction else dbm.step(db):   # (a caller's own transaction, kept)
         cur = db.execute("INSERT INTO uploads(profile_id, created, created_by, state, put_back) VALUES(?, ?, ?, 'receiving', ?)",
                          (pid, dbm.now(), user_id, int(put_back)))
         os.makedirs(folder(pid, cur.lastrowid), mode=0o700, exist_ok=True)
@@ -232,7 +232,7 @@ def add_file(db, pid, upload_id, relpath, stream):
                 raise too_big(max_file() <= room)
             w.write(piece)
     try:
-        with dbm.transaction(db):   # counted under the write lock, so files sent at once can't pass the limits together
+        with dbm.step(db):   # counted under the write lock, so files sent at once can't pass the limits together
             r = _receiving(db, pid, upload_id)
             if r["files"] >= config.setting("UPLOAD_MAX_FILES"):
                 raise UploadError(f"An upload can hold at most {config.setting('UPLOAD_MAX_FILES')} files.", 413)
@@ -370,8 +370,8 @@ def _unpacked(file, zname, prefix, files_left, bytes_left):
         raise UploadError(f"{zname} can't be unpacked{'' if config.PHONE else f' ({e})'}.") from None
 
 
-PHONE_FULL_SAID = ("There isn't enough room on this phone to unpack this: it needs more than {} free. Nothing was saved. "
-                   "Make some room, then add it again.")
+PHONE_FULL_SAID = ("There isn't enough space on this phone to unpack this: it needs more than {} free. Nothing was saved. "
+                   "Free some space, then add it again.")
 
 
 class _Arriving:
@@ -499,7 +499,7 @@ def finish(db, pid, upload_id, unzip=True):
             for e in unpacked[before:]:
                 e["z"] = z["p"]   # (#1671) the zip it came from: what the person chose (zip_names)
             files_left -= len(unpacked) - before
-        with dbm.transaction(db):
+        with dbm.step(db):
             _receiving(db, pid, upload_id)
             final = [e for e in _pending(db, upload_id) if e["f"] not in zipped] + unpacked   # files sent meanwhile too
             if len(final) > config.setting("UPLOAD_MAX_FILES"):
@@ -688,8 +688,8 @@ def _size_of(path):
 def no_room(need, free):
     """Why an upload couldn't be read (#592): no room for its decrypted copy in the app's temporary folder."""
     if config.PHONE:
-        return (f"There isn't enough room on this phone to read this: it needs about {_size(need)} free, and there's "
-                f"{_size(free)}. Nothing was saved. Make some room, then add it again.")
+        return (f"There isn't enough space on this phone to read this: it needs about {_size(need)} free, and there's "
+                f"{_size(free)}. Nothing was saved. Free some space, then add it again.")
     return (f"There isn't room to read this upload: it needs about {_size(need)} of temporary space, and the app's "
             f"temporary folder ({tempfile.gettempdir()}) has {_size(free)} free. Nothing was saved. In the TrueNAS app, "
             "raise Sanguity's memory limit (its temporary folder is half of it); elsewhere, give the app's /tmp more room "
@@ -737,7 +737,7 @@ def rewrite(db, pid, upload_id, rel, target, *args):
         n, size = rewrite_file(os.path.join(folder(pid, upload_id), e["f"]), target, *args)
         if not n:
             return 0
-        with dbm.transaction(db):
+        with dbm.step(db):
             r = _row(db, pid, upload_id)
             if r["state"] == "ready" and r["manifest"]:
                 now = json.loads(crypto.dec(r["manifest"]))
@@ -989,7 +989,7 @@ def discard(db, pid, upload_id, asked=False):
     """Remove an upload's files. The row stays, as "discarded", with its counts. asked: a person's Remove (the API),
     refused (409, in_use) while a saved record's document or an import job uses it, checked under the write lock."""
     _row(db, pid, upload_id)
-    with dbm.transaction(db):
+    with dbm.step(db):
         if asked and (why := in_use(db, pid, upload_id)):
             raise UploadError(why, 409)
         db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (upload_id,))
@@ -1012,7 +1012,7 @@ def drop_files(db, pid, upload_id, rels):
     rels = set(rels)
     if not rels:
         return 0
-    with dbm.transaction(db):
+    with dbm.step(db):
         r = _row(db, pid, upload_id)
         entries = json.loads(crypto.dec(r["manifest"])) if r["state"] == "ready" and r["manifest"] else []
         gone = [e for e in entries if e["p"] in rels]

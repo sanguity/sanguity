@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, docrules, documents, edits, export, followups, insurance, journal_photos, medications, problems, profiles as prof, records, settings, supply, visitprep, watch_store, whats_new   # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, docrules, documents, edits, export, followups, insurance, journal_photos, look, medications, oop, problems, profiles as prof, records, settings, supply, visitprep, watch_store, whats_new   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -160,6 +160,12 @@ class Generator(unittest.TestCase):
         written = [n for _, _, fs in os.walk(out) for n in fs]
         for name in ("firefly.csv", "card.ofx", "card.qif"):
             self.assertNotIn(name, written)
+
+    def test_no_payment_looks_like_part_of_a_claim(self):   # Waiting for you's payments stay the one shown twice, whatever the day
+        # (a visit's share is drawn by the day: it was over the $23.80 pharmacy purchase, and so asked about, on all but 2026-12-24)
+        for end in ("2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2027-01-02", "2027-02-28"):
+            data = generate(os.path.join(TMP, "g-otc"), end)
+            self.assertEqual(look.part_payments(oop.annotate(DB, 0, data)), [], end)   # (0: no profile's, so no marks, plans or bills)
 
     def test_supply_shows_all_three_bases_and_one_low(self):   # (#1667, refill 8)
         end = date(2026, 11, 15)

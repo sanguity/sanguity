@@ -6,7 +6,9 @@ answered 201 Created, by the sign-in, method, path and key: the same again is an
 body and headers, X-Sanguity-Repeat: 1 added), and nothing is made twice. One that comes while the first is still
 being answered waits for it. Only creates are remembered (201), so a refused one (400, 409) is tried again as sent;
 a request without the key, or without a sign-in, is answered as it always was. In phone mode (phone.py) there is no
-sign-in to tell apart: every request let through is its one person's, and PHONE stands for theirs.
+sign-in to tell apart: every request let through is its one person's, and PHONE stands for theirs. There a create that had
+saved something (db.saved) and then failed (main._answered) is remembered too: the same again gets the same answer, look()'s, and
+nothing is made twice. One that failed before that is tried again as sent.
 
 A remembered reply is given only to someone let in as the first was: still(request, access) asks again (main.py: the
 sign-in, and the role or admin access its route asked for, access()). Where that has ended, the repeat goes to its route
@@ -19,13 +21,17 @@ import hashlib, threading, time
 
 import anyio
 
-from starlette.responses import Response
+from starlette.background import BackgroundTask
+from starlette.responses import JSONResponse, Response
+
+from . import db as dbm
 
 HEADER = "x-sanguity-once"
 KEEP = 600        # seconds a reply is remembered
 WAIT = 120        # seconds a repeat waits for the first to be answered, at most
 MOST = 2000       # replies kept at most
 PHONE = "phone"   # the token of phone mode's one person
+MAYBE_SAID = "This may be saved, but it can't be shown now. Look before saving again."
 BIGGEST = 1 << 20  # a reply bigger than this isn't kept (a create's reply is the rows it made)
 
 _lock = threading.Lock()
@@ -53,6 +59,28 @@ def _replay(kept):
     return r
 
 
+def look(full=False, raises=None):
+    """(phone mode) The answer where something was saved and it can't be shown, for want of space (full) or not: the app has the
+    person look first. raises: the error behind it, a bug, raised once it's sent, as an error's own 500 is, for the log."""
+    from . import phone_backup
+
+    async def fails():
+        raise raises
+    return JSONResponse({"detail": phone_backup.LOOK_SAID if full else MAYBE_SAID}, status_code=500, background=BackgroundTask(fails) if raises else None)
+
+
+def _keep(key, resp, access):
+    if len(resp.body) > BIGGEST:
+        return
+    with _lock:
+        now = time.time()
+        for k in [k for k, v in _done.items() if v[0] < now]:
+            del _done[k]
+        while len(_done) >= MOST:
+            del _done[next(iter(_done))]
+        _done[key] = (now + KEEP, resp.status_code, resp.body, list(resp.raw_headers), access)
+
+
 def _fresh(key, now):
     kept = _done.get(key)
     if kept and kept[0] < now:
@@ -76,26 +104,34 @@ async def handle(request, call_next, token, access, still):
                 _running.add(key)
                 break
         if kept:
-            return _replay(kept) if await anyio.to_thread.run_sync(still, request, kept[4]) else await call_next(request)
+            try:
+                let_in = await anyio.to_thread.run_sync(still, request, kept[4])
+            except Exception as e:   # weakened: a full phone is answered, any other is raised again, now or once its answer is sent
+                if dbm.saved.get() is None:
+                    raise
+                from . import phone_damage   # (phone mode) it was made, though that can't be asked now
+                full = await anyio.to_thread.run_sync(phone_damage.full, e)
+                return look(bool(full), raises=None if full else e)
+            return _replay(kept) if let_in else await call_next(request)
         if time.monotonic() - began > WAIT:   # the first never answered: this one is tried as sent
             return await call_next(request)
         await anyio.sleep(0.05)
+    ended = False
     try:
         resp = await call_next(request)
+        if resp.status_code == 500 and dbm.saved.get():   # look()'s
+            _keep(key, resp, access(request))
         if resp.status_code != 201:
+            ended = True
             return resp
         body = b"".join([chunk async for chunk in resp.body_iterator])
         out = Response(content=body, status_code=resp.status_code)
         out.raw_headers = list(resp.raw_headers)
-        if len(body) <= BIGGEST:
-            with _lock:
-                now = time.time()
-                for k in [k for k, v in _done.items() if v[0] < now]:
-                    del _done[k]
-                while len(_done) >= MOST:
-                    del _done[next(iter(_done))]
-                _done[key] = (now + KEEP, resp.status_code, body, list(resp.raw_headers), access(request))
+        _keep(key, out, access(request))
+        ended = True
         return out
     finally:
+        if not ended and dbm.saved.get():   # cancelled, once something was saved
+            _keep(key, look(), access(request))
         with _lock:
             _running.discard(key)

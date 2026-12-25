@@ -17,7 +17,7 @@ Fictional data only.
 
   python3 tests/test_phone_backup.py
 """
-import base64, contextlib, datetime, errno, io, json, logging, os, re, shutil, sqlite3, stat, struct, subprocess, sys, tarfile, tempfile, threading, unicodedata, unittest, zlib
+import base64, contextlib, contextvars, datetime, errno, io, json, logging, os, re, shutil, sqlite3, stat, struct, subprocess, sys, tarfile, tempfile, threading, unicodedata, unittest, zlib
 from unittest import mock
 
 import argon2
@@ -642,7 +642,7 @@ class Making(Case):
 
         def meanwhile(**kw):
             out = create(**kw)
-            self.fill("Olive")
+            contextvars.Context().run(self.fill, "Olive")   # by another request: nothing this one saved (db.saved)
             return out
         with mock.patch.object(backup, "create", meanwhile), self.assertLogs("sanguity", "ERROR"):
             self.refused(500, phone_backup.NOT_WHOLE_SAID)

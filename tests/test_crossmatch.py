@@ -113,6 +113,55 @@ class Rule(unittest.TestCase):
         self.assertEqual(cm._row_of(rows, S("Sodium, Blood", "mmol/L"), pt(5, "<=5")), (7, 1))
         self.assertIsNone(cm._row_of(rows, S("Sodium, Blood", "mmol/L"), pt(5, "<5")), "another comparator: not its row")
 
+    def test_a_days_rows_found_as_going_through_them_all_finds_them(self):
+        """The rows that may show a result, looked up, beside going through each row of its day: made-up days, many rows alike."""
+        import random
+
+        def through(rows, values, names, rule, unit):
+            def on(k, row):
+                here = {str(row[1]).strip(), cm._value([None, None, None, None, None, row[1]])} - {None}
+                name = str(row[0] or "").strip()
+                return here & set(values) and ((cm.common.canonical_lab(name) or name).lower() in names if names else
+                                               len(row) > 2 and cm._unit_for(rule, str(row[2] or "")) == unit)
+            return [(eid, r) for k, (eid, r, row) in enumerate(rows) if on(k, row)]
+        rng, found = random.Random(3), [0, 0]
+        for _ in range(60):
+            rows = [(rng.randrange(1, 4), r, [rng.choice(["Glucose", "GLUCOSE", "Sodium", "Fictionase", " ", None, 7]), rng.choice(["5", "5.0", "<5", "4,5", "Negative", " 5 ", 5, None, ""]),
+                                              *[rng.choice(["mg/dL", "MG/DL", "mmol/L", "mEq/L", "", None])][:rng.randrange(2)]]) for r in range(rng.randrange(40))]
+            for name in ("Glucose", "Glucose (urine)", "Sodium, Blood", "Fictionase", "MCHC", "Carbon Dioxide"):
+                for unit in ("mg/dL", "mmol/L", "mEq/L", "", None):
+                    for p in (P("2026-03-04", 5), P("2026-03-04", 5, "<5"), P("2026-03-04", 4.5, "4,5"), ["2026-03-04", None, None, None, "", "Negative"], ["2026-03-04", None]):
+                        s, canon = S(name, unit), cm._canon_name(S(name, unit))
+                        values, rule = (cm._shown(p).strip(), cm._value(p) or None), cm.units.unit_rule(canon)
+                        base = cm.common.specimen_base(canon)
+                        named = through(rows, values, {str(cm.units.test_of(s) or "").strip().lower(), canon.lower(), *([base.lower()] if base else [])}, None, None)
+                        want = (named, []) if named else ([], through(rows, values, None, rule, cm._unit_for(rule, unit or "")))
+                        at = {(s.get("imp"), "2026-03-04"): rows}
+                        held = cm._Rows(list, at)
+                        for given in (at, held, held):
+                            self.assertEqual(cm._rows_of(given, s, p), want)
+                        found = [n + bool(x) for n, x in zip(found, want)]
+        self.assertGreater(min(found), 100, "both ways found some")
+
+    def test_a_days_rows_with_one_unit_written_many_ways(self):
+        """Twice the rows of a day are about twice the work, whatever each writes for its unit: the calls made are counted, not the time."""
+        def calls(n):
+            rows = {(1, "2026-03-04"): [(1, k, [f"Row {k}", str(k), "mg" + " " * (k % 60) + "/" + " " * (k // 60) + "dL"]) for k in range(n)]}
+            held, made = cm._Rows(list, rows), [0]
+
+            def count(frame, event, arg):
+                made[0] += event in ("call", "c_call")
+            was = sys.getprofile()
+            sys.setprofile(count)
+            try:
+                got = [cm._rows_of(held, S(f"Series {k}", "mg/dL"), P("2026-03-04", k)) for k in range(n)]
+            finally:
+                sys.setprofile(was)
+            self.assertEqual(got, [([], [(1, k)]) for k in range(n)])
+            return made[0]
+        calls(10)   # (what's worked out once and kept)
+        self.assertLess(calls(1200), 3 * calls(600))
+
     def test_time_to_the_minute_and_date_tolerance(self):
         a, b = S("Hemoglobin", "g/dL", "718-7"), S("Hemoglobin", "g/dL", "718-7", imp=2)
         self.assertTrue(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T09:46:00", 12.1)),

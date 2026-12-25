@@ -2422,6 +2422,13 @@ plain on purpose (`AtRest`).
   data, as asked; its uploaded files stay until a sound start. It's checked again when next asked, on a thread of its own,
   one check at a time and once a minute at most, and a fault found stays found. It's also checked again at the start before a
   restored one may delete what it replaced; that start stops where the second check couldn't be made either.
+- **A phone with no room at all** (`phone_backup._is_full`): SQLite then can't make the files it needs only to read, and says that the
+  disk or the database fails. Whether there's room is asked by writing 64 KB of zeros beside the records, deleted at once, so nothing
+  of anyone's is in it; every place then says that the phone is full, a start too, and none says that records are damaged. Damage is
+  said once there's room. A change is only said not to be saved (507) where nothing of it is: once its request has saved
+  something (`db.saved`), a full phone, damage, a busy database or a bug is answered 500, to look before saving again (`main._answered`), and so is the
+  same create sent again with its key, whatever its first failed of by then (`once.py`). What only prepares it, an
+  upload's files, doesn't count (`db.step`), nor do the app's own notes and log lines, written outside a transaction.
 - **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
   after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
 - **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
@@ -2578,11 +2585,11 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
-  | A document's words | `phone_words._Partly.page`, `_ended`: each page the next one, 20 at most, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
+  | A document's words | `phone_words._Partly.page`, `_ended`: how many pages there are, once, before the first; each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
   | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
-  | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
+  | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save: in another copy before it, or, without room for one, before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
   | An export's settings | `phone_move._settings_read` in the reader: 1 MB, 12 levels and 50,000 values at most, or all are left out. Then in the app `phone_move.cleaned`: the same limits again, an answer past them refused; then each by its own check in `settings.SETTINGS`, as if it were typed; one refused, or with a list of over 1,000 entries, more than any setting takes, is left out alone and said by the app's name for it, one that isn't a profile's setting is only counted. The birth date, heights and due date are checked together, and again with those the person chose in the profile, which win |
   | An export's watch data | `phone_move.clean` in the reader: only the fields a watch summary has, each entry in its shape, any other left out and counted, as is a daily measure in another unit than Sanguity's own for it. The app asks the same of the answer (`phone_move.watch_ok`) and refuses one that isn't so. A logged dose must say its time with an offset, and one of a time to come is taken out. Its unit and the app it's from stand on the pages as they are, so a unit is one plain line of 30 characters at most and the app one the receiver writes; another is taken off the dose, a unit with its amount, which the note counts. At most 100 a day and 50,000 in all are kept, the newest, as the pages and the reminders go through each; the app holds the reader's answer to it (`phone_move._past`). The review says how many are of today, with the typed ones, as those can stand for a dose of the schedule |
   | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
@@ -2603,7 +2610,7 @@ plain on purpose (`AtRest`).
   added. A dose later than now is left out, and said (`med_log.ahead`). A dose or a schedule line that
   came from a file says so where it's shown, whoever the file says wrote it (`med_log.filed`). The try is in
   a copy of the database (`phone_try.aside`): SQLite's own temporary one, gone as it's closed, its values sealed as they
-  are, in memory or past 64 MB in a file without a name. No other write waits for it. Where there's no room for a copy
+  are, in memory or past 16 MB in a file without a name. No other write waits for it. Where there's no room for a copy
   it's in the database itself, and only what's gone after the try is fetched in it: the words are worked out once it's
   undone. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
   the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
@@ -2673,10 +2680,18 @@ plain on purpose (`AtRest`).
   (`ocr.words`, `ocr.read_handed`), one document at a time and only while nothing else is read or added: an import, a page to
   look at and the app leaving the screen each end it at once (`sandbox.run`'s `gives_way`), so a file made to be slow to read
   holds nothing up. On an iPhone one long call goes on to its end, unheard, and the next reading starts after 2 s at most. A
-  document that ends its reader goes behind the others, is tried again after ten minutes of the app being open, and three times
-  at most, after which the words of the pages before the deadly one are kept and its page says that they aren't all; two different ones in a row are taken for the phone's fault, and count for neither. The pages read of one that was
-  cut off are kept in memory alone, of 25 documents at most, until it's read, or it or its profile is removed, and at a restore
-  and a stop (`phone_words.forget`). The words are kept sealed as on a server, used to find the
+  document that ends its reader goes behind the others and is tried again after ten minutes of the app being open, or 20 seconds after
+  it's next opened. A page that does so three times is given up and counted as one that couldn't be read, and the next one is read;
+  after three such pages, or where the reader never got as far as opening it, the document is done with, and its page says what isn't all there. One with which the whole app ends is
+  tried once more, as nobody knows its page the first time. Each time one died, the reader is
+  given an empty page of the app's own first (`phone_words._reads_its_own`): the try counts only where it gets through that, so each document's tries
+  come to an end whatever the others do, and a fault of the phone uses up none. The pages read of one that was
+  cut off are kept in memory, of 25 documents at most, and written down in its `document_text`, sealed: as it's cut off, and every five
+  pages or ten seconds. They're gone on with only where the document's file still holds what they were read from (its SHA-256 is
+  sealed with them), so no document gets another's, whatever was removed, undone or restored in between; anything else there is
+  passed over, and it's read from its first page. A search looks in none of it until the whole is read. The memory's go once it's read, or it or its profile is removed, and at a restore
+  and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 900 seconds in all, over all the times it's read on (`phone_words.SECONDS`; a server's 300 stay). How many of them
+  couldn't all be read is kept with its words (`document_text.why`) and said on its page and its row, as a number alone. The words are kept sealed as on a server, used to find the
   document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
   which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
   of that profile's documents wait. The log holds the kind of an error alone.
@@ -2724,20 +2739,32 @@ plain on purpose (`AtRest`).
   less to say of it then. A document whose place can't be read may be in any upload, so an undo leaves the uploads' files.
 - **An undo beside another import's damage** puts what the person has set on a medication back by what can be read
   (`phone_undo.medicines`). Where the import's own note can't be read either, it's refused, in the note's words, and changes
-  nothing.
-- **A medication an export renames** takes its schedule, logged doses and the rest along (`export._follow`), and the review says
-  so. Where an export makes one part of another and its schedule doesn't go along, the review says the schedule and its
-  reminders stop. The notes of the imports here say what each was set on, by that medication's
-  records (`phone_undo._set_on`): undo takes it back there (`phone_undo.settle`), after a rename of the
-  person's own too, before or after another import's, and out of two medications it had made one. A schedule or a dose set
-  since goes with its medication when that gets its name back, or where the one left with the name is hidden. What
-  hangs on a hidden medication stays with it, which the review says, and goes along as it's shown again (`phone_undo.shown`). Where a
-  file's own records or renames show a hidden name again, the review says that its schedule reminds again (`phone_review._again`). Where
-  an export parts two that an earlier import made one, each goes with its own, and what was set on both as below
-  (`phone_undo.parted`). A note from before the notes said it is completed from where that import moved things from
-  (`phone_undo._known`). What was set while imports had made two one goes to one of them: that's said with each name, before and at Undo, and its schedule is paused until
-  the person resumes it (`phone_undo._mixed`). Where the medication goes with the import, it stays and is said
-  by the medication's name.
+  nothing. So is one whose changes in place can't be put back, as what a record was before can't be read (`phone_undo.cant_put_back`);
+  the history says that beforehand.
+- **A medication that gets another name** takes its schedule, logged doses, side effects and the rest along: by an export
+  (`export._follow`), by an import's undo (`phone_undo.settle`) or by the person's own rename, and as that's taken back
+  (`phone_undo.corrected`). The notes of the imports here say what each was set on, by that medication's records
+  (`phone_undo._set_on`): where one is made of two, or two of one, each goes with its own (`phone_undo.parted`). What hangs on a
+  hidden medication stays with it, and goes along as it's shown again (`phone_undo.shown`). A note from before the notes said it
+  is completed from where that import moved things from (`phone_undo._known`). Beside a record or a correction that can't be read
+  (`phone_undo.unsure`), what was set on it stays by the name it was set on. Where a file gives only a newer record another name
+  and one it was set on is still listed under the old, it stays there and goes on (the person's own rename takes it along). What
+  a file says a correction took along is kept of none, and one that's here reads only as far as it has its form (`medications.sound`).
+- **Whether a schedule line may remind there** is decided in one place (`phone_lines.told`), after a file's import, its undo, a
+  correction of the person's, the taking back of any that can change what medications there are (a file's that joined two records
+  too, whatever kind it says they are: `routes_edits.MED_EDITS`), and a stop of their own medication: how things are is compared with how they
+  were, whatever moved the line. Whether it reminds is asked as the phone's reminders ask it: by the listings shown, a strength that has
+  stopped among them, a medication on hold, and the person's own day. It's paused until the person resumes it where it reminds and didn't before, where none of the
+  medication's records is one it was set on, where those are two medications by now, and where that can't be read; so a rename of
+  the person's own beside a damaged record pauses it too. Records that came in under one name are one medication, and one that's joined
+  into another is still of what was set on it; the name the person gave that one counts for nothing else (`phone_lines.compared`). What's said of an undo beforehand counts the records the import changed in place as they'll be put back
+  (`phone_undo._then`). Only what
+  a change had itself stopped or paused runs again as that change is taken back, with the medication made of the same records as
+  before. Each line that's paused, stops or runs again is said, and so is what's under another name than it was, before (in the review and the
+  history) and after; not where the person renamed all of a medication, or an undo gives it its name back. That a medication is gone, and
+  the schedule left under its name, is said too where it couldn't be seen before for what can't be read. The answers have it as a list
+  of sentences, the paused ones first, at most 20 and one that counts the rest. A line the person resumes, or saves with changes, is set
+  anew on the medication it's under (`phone_lines.set_anew`).
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
   refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
   is read as data: its tables are those noted, its columns only those the table has. Where not even what can be read of the
@@ -2819,7 +2846,7 @@ plain on purpose (`AtRest`).
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
   `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`,
-  `tests/test_phone_steady.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_move.py`.
+  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_move.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

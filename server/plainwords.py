@@ -1,5 +1,6 @@
 """A text of the records as plain words, for the phone app's screens (phone_timeline.py): a letter's, a message's or a note's
 HTML is read for its words alone, so no tag, address, picture or script is left in it, and nothing in it is a way out."""
+import datetime
 import html.parser
 import re
 
@@ -77,6 +78,41 @@ def plain(v, is_html=False):
 def line(v):
     """A title or a line under one: as it is but for characters that turn it round."""
     return bidi.strip(v).strip() if isinstance(v, str) else ""
+
+
+_DAYS, _MONTHS = "Mon Tue Wed Thu Fri Sat Sun".split(), "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def day_said(day):
+    """A day (a date, or its ISO text) as the phone's sentences have it: "Dec 23, 2026"."""
+    d = datetime.datetime.fromisoformat(day) if isinstance(day, str) else day
+    return f"{_MONTHS[d.month - 1]} {d.day}, {d.year}"
+
+
+def no_start(day):
+    """Whether a start (its ISO text) is the first day there is: none."""
+    return isinstance(day, str) and day.startswith("0001-")
+
+
+def no_end(day):
+    """Whether an end is of the last year there is: none."""
+    return isinstance(day, str) and day.startswith("9999-")
+
+
+def no_day(day):
+    """Whether a day (its ISO text, whole or in part) is one that means there's none: records write a start or an end they don't have as a day of the year 1 or 9999."""
+    return isinstance(day, str) and day[:4] in ("0001", "9999") and day[4:5] in ("", "-")
+
+
+def time_said(hm):
+    """"8:30 AM" of "08:30", its space one no line breaks at."""
+    h = int(hm[:2])
+    return f"{h % 12 or 12}:{hm[3:5]}\u00a0{'AM' if h < 12 else 'PM'}"
+
+
+def moment_said(at):
+    """"Wed, Nov 18, 2026, 8:30 AM" of "2026-11-18 08:30"."""
+    return f"{_DAYS[datetime.date.fromisoformat(at[:10]).weekday()]}, {day_said(at[:10])}, {time_said(at[11:16])}"
 
 
 def cut(s, most):

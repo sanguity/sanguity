@@ -262,8 +262,8 @@ words) is encrypted, and the records list them as `followups`. **records_request
 rule its response date is counted by, the records and format wanted, its status) is encrypted, `import_id` is the import
 its records came in (NULL again when that import is undone), and the records list them as `requests`, their dates
 worked out. **document_text** (schema version 58, #1129, `server/ocr.py`) is a document's text, read by text recognition
-or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state,
-pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
+or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state (on a phone, in `why`, how many of its
+pages couldn't all be read, `unread:2`, and in `body` while it's still being read, the pages so far and the hash of the file they're of), pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
 65, DOC-2, #1401) is the documents' catalogue: one row per catalogued document, holding what the person said about it
 (its Kind, From, tags, a note, where the paper is kept and whether it's filed or waits in the Inbox) in `body`,
 encrypted JSON, with the record's key encrypted beside it. Like cost marks it belongs to the profile and finds its
@@ -944,7 +944,8 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
   corrections and changes to medications it added (their ids and a hash of what each said) and what was kept by a medication's name before one
   gave that name to another (`server/brought.py`), for its Undo. In phone mode an upload's instead: the id and a print of
   each row it wrote outside its records (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each
-  row it changed or took out, and what a rename it brought moved (`"moved"`), for its undo.
+  row it changed or took out, what a rename it brought moved (`"moved"`), what each schedule line, dose and side effect was set
+  on (`"of"`), the lines it stopped or paused (`"stopped"`) and the names its records' medications had before it (`"named"`), for its undo.
 
 ```mermaid
 erDiagram

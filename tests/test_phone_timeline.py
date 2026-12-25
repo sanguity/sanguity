@@ -148,7 +148,7 @@ function shown(run) {
   const lists = run.qs.map(q => {
     state.q = q.trim().toLowerCase(); tlAbnDays();
     return tlListed(EV.filter(visible), true).map(e => ({id: e.id, ts: e.ts, t: e.t, kind: CAT_OF[e.k].k, title: e.title, day: isoDay(e.ts),
-      under: [tlAbn(e) ? tlAbnSaid(e) : "", e.sub].filter(Boolean).join(" · ") || (e.title === KIND_LABEL[e.k] ? "" : KIND_LABEL[e.k])}));
+      under: e.sub || (e.title === KIND_LABEL[e.k] ? "" : KIND_LABEL[e.k]), abn: tlAbn(e) ? tlAbnSaid(e) : null}));
   });
   const draws = !run.results ? [] : EV.filter(e => e.k === "lab").map(e => [e.id, DATA.details[e.id].ids.flatMap(i => { const d = DATA.details[i], ev = byId.get(i);
     return (d?.rows || []).map((row, n) => { const at = rowPoint(d, n, ev), sn = at?.s.name ?? d.series?.[n] ?? row[0];
@@ -265,6 +265,16 @@ def in_order(page):
             for r in (sorted(run, key=lambda r: r["id"]) if len({r["t"] for r in run}) > 1 else run)]
 
 
+CALLED = {"Lab draw": "Lab results", "Conversation": "Messages"}   # what the page calls a kind: how the phone does
+
+
+def as_there(r):
+    """A row's flag_said in the page's words, which call one that's only flagged "out of range or flagged" too."""
+    if r["flag"] is None:
+        return r["flag_said"]
+    return re.sub(r"^(\d+) flagged$", r"\1 out of range or flagged", r["flag_said"].replace("outside range", "out of range"))
+
+
 class Agrees(unittest.TestCase):
     maxDiff = 3000
 
@@ -287,8 +297,8 @@ class Agrees(unittest.TestCase):
                 mine.append(((name, units, zone), lists, draws))
         for (at, lists, draws), page in zip(mine, on_the_page(pages, runs), strict=True):
             for q, a, b in zip(queries, lists, page["lists"], strict=True):
-                b = in_order(b)
-                self.assertEqual([{k: v for k, v in r.items() if k != "docs"} for r in a], b, (at, q))
+                b = [{**r, **{k: CALLED.get(r[k], r[k]) for k in ("title", "under")}} for r in in_order(b)]
+                self.assertEqual([{**{k: v for k, v in r.items() if k not in ("docs", "flag", "flag_said")}, "abn": as_there(r)} for r in a], b, (at, q))
                 n += len(a)
             for i, want in page["draws"]:
                 for x, w in zip(draws[i], want):
@@ -296,7 +306,7 @@ class Agrees(unittest.TestCase):
                     if u != pu and v == pv and common.unit_key(u) == common.unit_key(pu):
                         other.add((x["said"], w[1]))
                         w[1] = x["said"]
-                self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and x["range_said"][6:]] for x in draws[i]], [w[:4] for w in want], (at, i))
+                self.assertEqual([[x["label"], x["said"], x["flag_said"], x["range_said"] and re.sub("^Range:? ", "", x["range_said"])] for x in draws[i]], [w[:4] for w in want], (at, i))
                 for x, (*_, place) in zip(draws[i], want, strict=True):   # (the page's in tenths of a percent)
                     self.assertEqual(x["place"] is None, place is None, (at, i, x))
                     self.assertAlmostEqual((x["place"] or 0) * 100, float((place or "0").rstrip("%")), delta=.0501, msg=(at, i, x))
@@ -334,12 +344,32 @@ class Agrees(unittest.TestCase):
         bring(pid, TIE)
         self.agrees({"made up": pid})
         seen_as()
-        under = {r["title"]: r["under"] for r in every(pid)}
-        self.assertEqual(under["4 lab results"], "2 out of range or flagged · CBC w/o diff, Vitamin D, 25-hydroxy")
-        self.assertEqual(under["2 lab results"], "2 out of range · Outside panel", "her own range judges the magnesium")
-        self.assertEqual({r["title"]: r["under"] for r in every(pid, q="hemoglobin")}["4 lab results"], "1 out of range · CBC w/o diff, Vitamin D, 25-hydroxy")
+        under, flags = ({r["title"]: x(r) for r in every(pid)} for x in (lambda r: r["under"], lambda r: (r["flag"], r["flag_said"])))
+        self.assertEqual((under["4 lab results"], flags["4 lab results"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", ("flagged", "2 outside range or flagged")))
+        self.assertEqual((under["2 lab results"], flags["2 lab results"]), ("Outside panel", ("flagged", "2 outside range")), "her own range judges the magnesium")
+        found, = (r for r in every(pid, q="hemoglobin") if r["title"] == "4 lab results")
+        self.assertEqual((found["under"], found["flag"], found["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "1 outside range"))
+        page = pt.record(DB, pid, UID, found["id"])
+        self.assertEqual((page["under"], page["flag"], page["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "2 outside range or flagged"))
+        self.assertEqual({r["id"] for r in every(pid, q="lab draw")}, {r["id"] for r in every(pid) if r["kind"] == "lab"}, "found by what the page calls it too")
+        self.assertEqual(flags["Visit"], (None, None))
         self.assertEqual(under["Influenza vaccine"], "Immunization", "its kind where nothing else is said")
         self.assertEqual(under["Visit"], "")
+
+    def test_outside_or_only_flagged(self):
+        """Outside its range only where that's known: a record that came with a number alone may mean either."""
+        made = of(report(1, "2026-03-02T08:30:00", "PANEL", [["Zinc", "20", "ng/mL", "", "A"], ["Copper", "3", "ng/mL", "5-9", "L"]]),
+                  ev(2, "lab", "2026-03-02T08:30:00", "2 lab results", "PANEL", {"type": "labday", "ids": [1]}),
+                  ev(3, "imaging", "2026-03-04T08:30:00", "Chest X-ray", abn=2), ev(4, "procedure", "2026-03-05T08:30:00", "Pap smear", abn=1),
+                  ev(5, "lab", "2026-03-06T08:30:00", "1 lab result", "OTHER", abn=1),
+                  labs=[lab("Zinc", "ng/mL", [["2026-03-02T08:30:00", 20, None, None, "A", "20"]]), lab("Copper", "ng/mL", [["2026-03-02T08:30:00", 3, 5, 9, "L", "3"]])])
+        pid = profile("Either", made)
+        seen_as()
+        said = {r["title"]: r["flag_said"] for r in every(pid)}
+        self.assertEqual(said, {"2 lab results": "2 outside range or flagged", "Chest X-ray": "2 outside range or flagged", "Pap smear": "1 outside range or flagged",
+                                "1 lab result": "1 outside range or flagged"})
+        for q, want in (("zinc", "1 flagged"), ("copper", "1 outside range")):
+            self.assertEqual([r["flag_said"] for r in every(pid, q=q)], [want], q)
 
     def test_a_unit_written_two_ways(self):
         made = [of(report(1, f"2026-06-1{n}T08:00:00", "CBC", [["Platelet Count", v, u, "150-400", ""]]),
@@ -361,6 +391,83 @@ class Agrees(unittest.TestCase):
             edits.add(DB, pid, UID, "date", by["letter", "After-visit letter"], t="2025-12-31T23:59")
         self.agrees({"corrected": pid})
         self.assertNotIn("2026-05", [r["day"][:7] for r in every(pid)], "a draw with nothing left in it")
+
+
+class LookedUp(unittest.TestCase):
+    """What stands beside a record is looked up, not gone through for each: the same as going through it all finds."""
+    @staticmethod
+    def gone_through(got, d, i, came):
+        """The result a report's row shows, found among all of the test's."""
+        of = pt._list(d.get("series"))
+        name = of[i] if i < len(of) and isinstance(of[i], str) else d["rows"][i][0]
+        (imp, t), value = came, pt._value_key(d["rows"][i][1])
+        at = got.times.instant(t)
+        if at is None:
+            return None
+        for test, its, results, _ in got.labs:
+            if test == name and (imp is None or its is None or its == imp):
+                on = [p for p in results if p.day == got.times.day(at)]
+                if p := next((p for p in on if p.raw == value), on[0] if len(on) == 1 else None):
+                    return (test, p) if p.shown else None
+        return None
+
+    def holds(self, pid):
+        """Every row of the profile's reports, and what stands beside every record: -> how many rows have a result."""
+        got, listed, n = pt._ready(DB, pid, UID), pt._doc_list(DB, pid), 0
+        details = json.loads(records.served(DB, pid))["details"]
+        for i, e in got.events.items():
+            d = pt._dict(details.get(str(i)))
+            came = edits.rows_from(e, d)
+            for k, row in enumerate(pt._list(d.get("rows"))):
+                if isinstance(row, list) and len(row) > 1 and isinstance(row[0], str):
+                    a, b = pt._row_result(got, d, k, came[k]), self.gone_through(got, d, k, came[k])
+                    self.assertEqual((a and a[0], id(a and a[1])), (b and b[0], id(b and b[1])), (i, k))
+                    n += bool(a)
+        for i, r in got.by_id.items():
+            ids = [i, *(x["id"] for x, _ in got.listed.get(i, ()))]
+            made = pt._record(DB, pid, got, r, listed)
+            docs = [pt._doc(doc, x) for doc, x in listed.items()
+                    if i in x["events"] or any(y.get("type") == "event" and y.get("id") in ids for y in x.get("links") or ())]
+            self.assertEqual(made["docs"], pt._some(docs), i)
+            self.assertEqual(made["edits"], pt._some([pt._edit(got, x) for x in got.edits if i in x["ids"]]), i)
+            self.assertEqual([x["ref"] for x in made["possible"]],
+                             [x["ref"] for x in got.possible if any(y.get("row") and y["row"][0] in ids for y in (x["a"], x["b"]))], i)
+        return n
+
+    def test_as_gone_through(self):
+        seen_as()
+        self.assertGreater(self.holds(ten_years()), 4000)
+        pid = made_up()
+        bring(pid, TIE)
+        by = {(e["k"], e["title"]): e["id"] for e in json.loads(records.page(DB, pid)[0])["events"]}
+        with dbm.transaction(DB):
+            edits.add(DB, pid, UID, "merge", by["visit", "Office visit"], other_id=by["visit", "Visit"])
+            edits.add(DB, pid, UID, "date", by["letter", "After-visit letter"], t="2025-12-31T23:59")
+        self.assertGreater(self.holds(pid), 5)
+        # several on one day: of one value, of others, by two imports, one of them with a value no point has
+        day = "2026-06-10T08:00:00"
+        several = [of(report(1, day, "CBC", [["Platelet Count", v, "K/uL", "150-400", ""] for v in (*values, "7")]),
+                      labs=[lab("Platelet Count", "K/uL", [[day, float(v), 150, 400, "", v] for v in values], "CBC")])
+                   for values in (("250", "260", "250"), ("260",), ("270", "271"))]
+        self.assertGreater(self.holds(profile("Several", *several)), 5)
+
+    def test_each_result_is_looked_at_once(self):
+        """However many results a test has, building every record's page looks at each of them once or twice, not once for each."""
+        seen_as()
+        made = [report(n + 1, f"20{10 + n // 336}-{1 + n // 28 % 12:02d}-{1 + n % 28:02d}T08:00:00", "CBC", [["Platelet Count", str(150 + n), "K/uL", "150-400", ""]])
+                for n in range(400)]
+        days = [ev(1000 + e["id"], "lab", e["t"], "1 lab result", "CBC", {"type": "labday", "ids": [e["id"]]}) for e, _ in made]
+        pid = profile("Many", of(*made, *days, labs=[lab("Platelet Count", "K/uL", [[e["t"], 150. + n, 150, 400, "", str(150 + n)] for n, (e, _) in enumerate(made)], "CBC")]))
+        got, looks = pt._ready(DB, pid, UID), [0]
+
+        class Looked(pt._Result):
+            def __getattribute__(self, name):
+                looks[0] += name == "day"
+                return super().__getattribute__(name)
+        got.labs = [(test, imp, [Looked(*p) for p in results], at) for test, imp, results, at in got.labs]
+        pt.sound(DB, pid, UID)
+        self.assertGreaterEqual(looks[0], 400)
+        self.assertLessEqual(looks[0], 1000)
 
 
 class Pages(unittest.TestCase):
@@ -553,8 +660,8 @@ class Record(unittest.TestCase):
         got = [(x["group"], x["label"], x["said"], x["flag"], x["flag_said"], x["range_said"]) for x in r["lines"] if "flag" in x]
         self.assertEqual(got, [("CBC w/o diff", "Hb", "11.4 g/dL", "low", "Low", "Range 12–15.5"), ("CBC w/o diff", "Platelets", "250 10³/µL", None, None, "Range 150–400"),
                                ("Vitamin D, 25-hydroxy", "Vitamin D", "20 ng/mL", "flagged", "Flagged", "Range 30–100"),
-                               ("Vitamin D, 25-hydroxy", "Color of Urine", "Yellow", None, None, "Range Yellow")])
-        self.assertEqual((said(r, "Results"), said(r, "Ordered by"), r["at"], r["kind_said"]), (["4"], ["Dr. Avery Lin"] * 3, "2026-03-02T08:30", "Lab draw"), "the draw's, and each report's")
+                               ("Vitamin D, 25-hydroxy", "Color of Urine", "Yellow", None, None, "Range: Yellow")])
+        self.assertEqual((said(r, "Results"), said(r, "Ordered by"), r["at"], r["kind_said"]), (["4"], ["Dr. Avery Lin"] * 3, "2026-03-02T08:30", "Lab results"), "the draw's, and each report's")
         facts = [(x["group"], x["label"], x["said"], x.get("date")) for x in r["lines"] if x.get("group") and "flag" not in x]
         self.assertEqual(facts, [("CBC w/o diff", "Ordered by", "Dr. Avery Lin", None), ("CBC w/o diff", "Status", "Final", None)] + [
             ("Vitamin D, 25-hydroxy", *x) for x in (("Collected", "2026-03-02", True), ("Resulted", "2026-03-03T07:15", True), ("Ordered by", "Dr. Avery Lin", None),
@@ -634,6 +741,15 @@ class Record(unittest.TestCase):
         fill, med = [inside("GET", f"/api/profiles/{self.pid}/phone/records/{r['id']}").json() for r in every(self.pid, kind="med")]
         self.assertEqual((said(fill, "Pharmacy"), said(fill, "Days' supply"), said(fill, "Filled")), (["Corner Pharmacy"], ["30"], ["2026-03-06"]))
         self.assertEqual((said(med, "Started"), said(med, "Stopped"), said(med, "Note")), (["2026-03-05"], ["2026-06-01"], []))
+
+    def test_no_start_and_no_end_written_as_a_day(self):
+        """The first and the last day there is, where a record has none: neither is said."""
+        pid = profile("Undated", {"events": [{"id": 1, "t": "2026-03-05", "k": "med", "title": "Endnone", "sub": ""}, {"id": 2, "t": "2026-03-06", "end": "9999-12-31", "k": "stay", "title": "A stay", "sub": ""},
+                                             {"id": 3, "t": "0001-01-01", "k": "med", "title": "Startnone", "sub": ""}],
+                                  "details": {"1": {"type": "med", "end": "9999-12-31"}, "2": {"type": "stay", "discharge": True}, "3": {"type": "med", "end": "2026-01-02"}}})
+        end, stay, start = (opened(pid, t) for t in ("Endnone", "A stay", "Startnone"))
+        self.assertEqual((said(end, "Listed since"), said(end, "Stopped"), said(start, "Listed since"), said(start, "Stopped")), (["2026-03-05"], [], [], ["2026-01-02"]))
+        self.assertEqual((said(stay, "Admitted"), said(stay, "Discharged"), stay["end"]), (["2026-03-06"], [], None))
 
     def test_only_what_is_listed(self):
         other = made_up()
@@ -747,13 +863,13 @@ class Corrections(unittest.TestCase):
         self.assertIn("same", r["can"])
         x, = [x for x in r["possible"] if x["said"].startswith("Hemoglobin")]
         got_label, = said(r, "Source")
-        self.assertEqual((x["said"], x["day"]), ("Hemoglobin 11.4 g/dL: possibly the same result as Hemoglobin 114 g/L, from " + got_label, "2026-03-02"))
+        self.assertEqual((x["said"], x["day"]), ("Hemoglobin 11.4 g/dL. Possibly the same result as Hemoglobin 114 g/L, in: " + got_label, "2026-03-02"))
         for same in (True, False):
             got = inside("POST", f"{self.path}/same", {"ref": x["ref"], "same": same})
             self.assertEqual((got.status_code, set(got.json())), (201, {"id"}))
             now = opened(self.pid, "4 lab results")
             self.assertNotIn(x["ref"], [y["ref"] for y in now["possible"]])
-            self.assertEqual([y["id"] for y in now["same"]], [got.json()["id"]] if same else [])
+            self.assertEqual([(y["id"], y["said"]) for y in now["same"]], [(got.json()["id"], "Hemoglobin. Also in: " + got_label)] if same else [])
             self.assertEqual(inside("POST", f"{self.path}/same", {"ref": x["ref"], "same": same}).status_code, 409, "said once")
             r = inside("DELETE", f"{self.path}/same/{got.json()['id']}")
             self.assertEqual((r.status_code, r.json()), (200, {"ok": True}))

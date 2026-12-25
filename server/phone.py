@@ -157,6 +157,11 @@ def _copy_path():
     return os.path.join(config.DATA_DIR, "before-update.db")
 
 
+def _room_path():
+    """The small file that asks whether there's room (phone_backup._no_room)."""
+    return os.path.join(config.DATA_DIR, "room.part")
+
+
 def _copies():
     """The paths of the copies made before an update: the one, then the one of a database that wasn't sound (copy_before_update)."""
     return _copy_path(), os.path.join(config.DATA_DIR, "before-update-2.db")
@@ -269,7 +274,8 @@ def _unfinished(copy, live):
             to = db.execute("PRAGMA application_id").fetchone()[0]
             return to if _version(db) <= live < to else 0
     except sqlite3.DatabaseError as e:
-        if e.sqlite_errorcode & 0xff not in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):   # the primary code
+        from . import phone_backup
+        if not phone_backup._corrupt(e):
             raise
         return 0
 
@@ -285,7 +291,7 @@ def copy_before_update():
     the database and the last copies as they were."""
     newest, part = len(dbm.SCHEMA), _copy_path() + ".part"
     parts = [part + end for end in ("", "-journal", "-wal", "-shm")]
-    _remove(*parts)   # a stop part-way left them; SQLite would play an old journal into the new copy
+    _remove(*parts, _room_path())   # a stop part-way left them; SQLite would play an old journal into the new copy
     live = 0   # none, or nothing in it yet
     if _size(config.DB_PATH):
         with _opened("ro") as db:
@@ -323,8 +329,10 @@ def copy_before_update():
         with open(part, "rb+") as f:
             crypto.replace_synced(f, part, copy)
     except (OSError, sqlite3.Error) as e:
+        from . import phone_backup
+        full = phone_backup._is_full(e)   # (before what goes makes some room)
         _remove(*parts)
-        if getattr(e, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:
+        if full:
             raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)) from None
         raise
 
@@ -354,14 +362,33 @@ def _quiet():
             raise e from None
 
 
+def _only_found_full(e):
+    """Whether e, which stopped the start, or one behind it comes from a full phone though none says so itself."""
+    from . import phone_backup
+    from .tracebacks import chain
+    behind = chain(e)
+    if full := not any(map(phone_backup._says_full, behind)) and any(map(phone_backup._is_full, behind)):
+        log.error("the start found no room: %s", type(e).__name__)
+    return full
+
+
 def quiet_start(lifespan):
-    """The app's lifespan with its start-up quiet in phone mode (_quiet); in any other, as it is."""
+    """The app's lifespan with its start-up quiet in phone mode (_quiet); in any other, as it is. A phone's start that SQLite stops
+    for want of room, whatever it says of it (phone_backup._is_full), is stopped by the system's own error for that: so the phone app
+    says that, and nothing of damage."""
     @contextlib.asynccontextmanager
     @functools.wraps(lifespan)
     async def run(app):
         async with contextlib.AsyncExitStack() as running:
+            full = False
             with _quiet() if config.PHONE else contextlib.nullcontext():
-                await running.enter_async_context(lifespan(app))
+                try:
+                    await running.enter_async_context(lifespan(app))
+                except (Exception, SystemExit) as e:   # weakened: raised again, or as a full phone's
+                    if not config.PHONE or not (full := _only_found_full(e)):
+                        raise
+            if full:   # (here, with no error behind it)
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
             yield
     return run
 
@@ -545,7 +572,7 @@ def _mended(mend=True):
     for nobody's. A phone has nobody to do this by hand. What a table lost and its indexes still have is noted first
     (phone_damage.note), for the export to say and for may_clear; where that can't be, the indexes stay as they are, as nothing
     else tells. So is a profile that access names and that isn't there, and the person's own row (on_start makes it again).
-    None: it couldn't be checked, for want of memory, say. Without mend no index is made again. The check reads the whole database at each start, a few hundredths of a second for ten
+    None: it couldn't be checked, for want of memory or room, say. Without mend no index is made again. The check reads the whole database at each start, a few hundredths of a second for ten
     years of records; nothing is written unless it finds an index wrong or such a row missing, and no other fault, and the key is
     the records' own."""
     global _asked
@@ -568,7 +595,8 @@ def _mended(mend=True):
                 wrong = _wrong_indexes(db)
     except (OSError, MemoryError, sqlite3.Error) as e:
         log.error("the check of the database failed: %s", type(e).__name__)
-        return False if (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB) else None
+        from . import phone_backup
+        return False if phone_backup._corrupt(e) else None
     finally:
         _asked = time.monotonic()
     if wrong is None or wrong:

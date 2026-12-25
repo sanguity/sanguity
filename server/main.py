@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, errno, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, errno, functools, hashlib, ipaddress, json, logging, math, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -431,9 +431,8 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
         if code == sqlite3.SQLITE_BUSY:
             return JSONResponse({"detail": "Sanguity is still saving something else. Try again in a moment.", "busy": True}, status_code=503, headers={"Retry-After": "2"})
         from . import phone_backup
-        if phone_backup._is_full(exc):
-            log.error("the database couldn't be written: %s", exc.sqlite_errorname)
-            return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
+        if await run_in_threadpool(phone_backup._is_full, exc):   # (it may write a file to tell)
+            return _full_answer(exc)
         raise exc
     if code in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
         log.error("the database couldn't be written or read: %s", exc.sqlite_errorname)
@@ -451,17 +450,57 @@ async def read_only_database(request: Request, exc: sqlite3.OperationalError):
     return route_policy.demo_answer(route_policy.READ_ONLY)
 
 
-async def full_phone(request: Request, exc: OSError):
-    """(phone mode) A file there's no room for, answered as the database's is (read_only_database). Anything else is a bug."""
+def _full_answer(exc):
+    """(phone mode) What a full phone answers, for the error exc, logged by the name its code has."""
     from . import phone_backup
-    if not phone_backup._is_full(exc):
-        raise exc
-    log.error("a file couldn't be written: %s", errno.errorcode.get(exc.errno))
+    if isinstance(exc, OSError):
+        log.error("a file couldn't be written: %s", errno.errorcode.get(exc.errno))
+    else:
+        log.error("the database couldn't be written: %s", getattr(exc, "sqlite_errorname", None) or type(exc).__name__)
     return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
+
+
+async def _answered(call_next, request):
+    """(phone mode) What call_next answers a request that writes. Once that has saved something, no failure is answered as if it
+    hadn't: a full phone, damage, a busy database or a bug, met as the answer is made, is a 500, after which the app has the
+    person look first (once.look). A refusal, a route's own no (a 4xx), stays."""
+    try:
+        resp = await call_next(request)
+    except Exception as e:   # weakened: a full phone or damage is logged and answered, any other is raised again, now or once its answer is sent
+        if not dbm.saved.get():
+            raise
+        from . import phone_damage
+        if full := await run_in_threadpool(phone_damage.full, e):
+            _full_answer(full)   # (logged there)
+        elif not await run_in_threadpool(phone_damage.answer, request.scope, request.method, e):   # (and there, and noted)
+            return once.look(raises=_routed(request, e))
+        return once.look(bool(full))
+    if resp.status_code < 500 or not dbm.saved.get():
+        return resp
+    async for _ in resp.body_iterator:   # read to its end, so that its request ends
+        pass
+    return once.look(resp.status_code == 507)
+
+
+def _routed(request, e):
+    """(#1118) e, with the route's template on it for the log filter (uvicorn logs it later)."""
+    if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
+        e.sanguity_route = f"{request.method} {template}"
+    return e
+
+
+async def full_phone(request: Request, exc: Exception):
+    """(phone mode) A file there's no room for, or a database that seems damaged for want of it, answered as the database's is
+    (read_only_database). Anything else is a bug, or damage, which guard answers."""
+    from . import phone_backup
+    if not await run_in_threadpool(phone_backup._is_full, exc):
+        raise exc
+    return _full_answer(exc)
 
 
 if config.PHONE:
     app.add_exception_handler(OSError, full_phone)
+    app.add_exception_handler(sqlite3.DatabaseError, full_phone)
 
 
 @app.exception_handler(RequestValidationError)
@@ -599,6 +638,9 @@ async def guard(request: Request, call_next):
         else:
             refused = route_policy.updating_answer(route_policy.READ_ONLY)
     began = time.monotonic()
+    noted = None
+    if mode == route_policy.PHONE_MODE and request.method not in ("GET", "HEAD", "OPTIONS"):
+        noted, call_next = dbm.saved.set([]), functools.partial(_answered, call_next)
     try:
         if refused is not None:
             resp = refused
@@ -615,16 +657,20 @@ async def guard(request: Request, call_next):
                         resp = await call_next(request)
             except demo_limits.Busy:
                 resp = demo_limits.full()
-    except Exception as e:   # (#1118) the route's template rides on the exception to the log filter (uvicorn logs it later)
-        if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
-            e.sanguity_route = f"{request.method} {template}"
+    except Exception as e:   # weakened: as it was: raised again below, unless it's a full phone's or damage's, which are answered
+        _routed(request, e)
         resp = None
         if mode == route_policy.PHONE_MODE:   # a record of that profile that can't be read is said, with what can be done
             from . import phone_damage
-            resp = await run_in_threadpool(phone_damage.answer, request.scope, request.method, e)
+            if full := await run_in_threadpool(phone_damage.full, e):   # met before the route, or behind the error that ended it
+                resp = _full_answer(full)
+            else:
+                resp = await run_in_threadpool(phone_damage.answer, request.scope, request.method, e)
         if resp is None:
             raise
     finally:
+        if noted:
+            dbm.saved.reset(noted)
         if counted:   # (#1598) every write admitted is released, a route that raised too: a leaked count would hold every freeze
             updater.release()
     if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value; at
@@ -2158,6 +2204,8 @@ class ProfileIn(BaseModel):
 
 def _profile_name(name):
     name = bidi.strip(name or "").strip()   # (#1818) a right-to-left override would show the name other than as typed
+    if config.PHONE and not 1 <= len(name) <= 80:
+        raise HTTPException(400, "That name is too long. 80 characters at most." if name else "Type a name.")
     if not 1 <= len(name) <= 80:
         raise HTTPException(400, "Profile names are 1 to 80 characters.")
     if not sec.valid_utf8(name):
@@ -2169,6 +2217,8 @@ def may_create_profiles(db, s):
     """(#1001) Whether account s may create a profile: everyone signed in may, unless Accounts and sign-in → Sign-in rules says admins only."""
     if config.DEMO:
         return False   # (#1176) the visitor never may
+    if config.PHONE:
+        return True   # (one person, no admin: nobody else could)
     return accounts.is_admin(db, s) or settings.install_value("security.profiles") == "everyone"
 
 

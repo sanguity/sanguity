@@ -717,7 +717,7 @@ def apply(db, pid, data, rows=None):
     data["edits"]: [{id, action, found, ids (events it changed), value, was, by, at}]. Returns data, unchanged (no
     "edits" either) when the profile has none, so records nobody corrected are served exactly as imported. rows: the
     edits to apply, as _rows gives them: those there'd be, with an export's not saved yet (corrected_here.py), or those someone
-    has already (phone_review.py); a merge then says which event went into the first too ("other_id")."""
+    has already (phone_review.py); a merge then says which event went into the first too ("other_id"), as it does on a phone."""
     given = rows is not None
     rows = rows if given else _rows(db, pid)
     listed = []
@@ -810,7 +810,7 @@ def apply(db, pid, data, rows=None):
             days.add(str(first["id"]))
             folded[second["id"]] = first["id"]
             listed.append({**entry(r, value, [first], True), "ids": [first["id"]], "other": _was(second), **({"hides": True} if hides else {}),
-                           **({"other_id": second["id"]} if given else {})})
+                           **({"other_id": second["id"]} if given or config.PHONE else {})})
             return
         for e in hits:
             if a == "hide":
@@ -1128,6 +1128,8 @@ def add(db, pid, uid, action, event_id, title=None, t=None, other_id=None, k=Non
         value["k"] = k
     elif action == "rename":
         title = (title or "").strip()
+        if config.PHONE and not 1 <= len(title) <= TITLE_MAX:
+            raise EditError(f"That title is too long. {TITLE_MAX} characters at most." if title else "Type a title.")
         if not title or len(title) > TITLE_MAX:
             raise EditError(f"Give a title of 1 to {TITLE_MAX} characters.")
         value["title"] = title
@@ -1304,19 +1306,20 @@ def moved(db, pid, edit_id, rec):
 
 def remove(db, pid, edit_id):
     """Remove an edit (undo it), with the rest of its batch (the similar entries changed with it, and a rule made
-    then). Returns what it was, {"action", "was", "n", "moved"} (n: edits removed; moved: what renames among them moved
-    of their medications', #954, for medications.back), or None if there's no such edit."""
+    then). Returns what it was, {"action", "was", "n", "moved", "actions"} (n: edits removed; moved: what renames among them moved
+    of their medications', #954, for medications.back; actions: of each of them), or None if there's no such edit."""
     r = db.execute("SELECT action, value FROM edits WHERE id=? AND profile_id=?", (edit_id, pid)).fetchone()
     if not r:
         return None
     value = _dec(r["value"]) or {}
-    gone, recs = [edit_id], [value.get("moved")]
+    gone, recs, actions = [edit_id], [value.get("moved")], {r["action"]}
     if value.get("batch"):
-        for x in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND id<>?", (pid, edit_id)).fetchall():
+        for x in db.execute("SELECT id, action, value FROM edits WHERE profile_id=? AND id<>?", (pid, edit_id)).fetchall():
             v = _dec(x["value"]) or {}
             if v.get("batch") == value["batch"]:
                 gone.append(x["id"])
                 recs.append(v.get("moved"))
+                actions.add(x["action"])
     db.executemany("DELETE FROM edits WHERE id=?", [(i,) for i in gone])
     _bump(db, pid)
     was = value["was"] if isinstance(value.get("was"), dict) and value["was"] else ({"k": value.get("from"), "title": value.get("title")} if r["action"] == RULE else None)
@@ -1325,7 +1328,7 @@ def remove(db, pid, edit_id):
         if rec:
             from . import medications
             out = medications.merged(out, rec)
-    return {"action": r["action"], "was": was, "n": len(gone), "moved": out}
+    return {"action": r["action"], "was": was, "n": len(gone), "moved": out, "actions": actions}
 
 
 def listing(db, pid):

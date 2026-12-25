@@ -65,7 +65,7 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, unitchoices, units
+from . import appeals, config, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, steady, unitchoices, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
@@ -154,12 +154,26 @@ def _set_doses(raw, doses):
     """(#1959) raw (a cached body or page JSON blob) with its "doses" replaced, or omitted when empty."""
     if raw is None:
         return None
-    data = json.loads(raw)
+    data = steady.loads(raw)
     if doses:
         data["doses"] = doses
     else:
         data.pop("doses", None)
-    return _dumps(data)
+    return _all(data)
+
+
+_dosed = {}   # (phone mode) {(profile id, its created): the records_revs a dose's write alone moved it to, since the app started}
+
+
+def rev(db, pid):
+    return db.execute("SELECT records_rev FROM profiles WHERE id=?", (pid,)).fetchone()[0]
+
+
+def only_dosed(db, pid, since):
+    """(phone mode) Whether nothing but doses was written to the profile's records since they were at records_rev since."""
+    now, created = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+    with _cache_lock:
+        return since <= now and all(n in _dosed.get((pid, created), ()) for n in range(since + 1, now + 1))
 
 
 def keep_doses(db, pid):
@@ -171,6 +185,12 @@ def keep_doses(db, pid):
     _bump(db, pid)
     if not r or not db.in_transaction or dbm._after.get(id(db)) is None:
         return
+
+    def noted():   # (once it's saved: one not noted yet reads as any other change)
+        with _cache_lock:
+            _dosed.setdefault((pid, r["created"]), set()).add(r["records_rev"] + 1)
+    if config.PHONE:
+        dbm.after_commit(db, noted)
     old_key = (r["records_rev"], r["created"])
     new_key = (r["records_rev"] + 1, r["created"])
     with _cache_lock:
@@ -1268,6 +1288,11 @@ def _dumps(obj):
     return crypto.utf8(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))   # (#1892)
 
 
+def _all(data):
+    """_dumps(), of all of a profile's records."""
+    return crypto.utf8(steady.dumps(data, separators=(",", ":"), ensure_ascii=False))
+
+
 _held = {}   # {id(connection): {profile id: its entry}} while once() lasts
 
 
@@ -1309,9 +1334,9 @@ def _entry(db, pid):
         entry["doc_links"] = links
         entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
         entry["appeal_provs"] = appeals.claim_providers(data)   # (claim appeals 2) who each appeal's claim was from: the feed's words
-        entry["body"] = _dumps(data)
+        entry["body"] = _all(data)
         details = data.get("details") or {}
-        entry["page"] = _dumps({**data, "events": kinds.listed(data.get("events") or []), "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
+        entry["page"] = _all({**data, "events": kinds.listed(data.get("events") or []), "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
         entry["details"] = {str(k): _dumps(v) for k, v in details.items() if v is not None}
         doc_list = documents.listed(data)   # one walk over the details for the titles, the events and the list
         for d, x in doc_list.items():
@@ -1412,7 +1437,7 @@ def served_with(db, pid, lines):
     decrypted (phone_reminders.py)."""
     with _snapshot(db):
         data = _assemble(db, pid, lines=lines)
-    return data and _dumps(data)
+    return data and _all(data)
 
 
 def cached_body(pid, key):
@@ -1490,11 +1515,13 @@ def details(db, pid, ids):
 
 
 def forget(pid=None):
-    """Drop what served() kept for a profile (one being deleted), or for all."""
+    """Drop what served() kept for a profile (one being deleted), or for all, and then what's known of doses' revisions too: restored
+    records can have the same ones for other changes."""
     with _cache_lock:
         if pid is None:
             _cache.clear()
-        else:
+            _dosed.clear()
+        else:   # (as something in it wasn't saved, too: that takes no dose back)
             _cache.pop(pid, None)
     from . import household, look, whats_new
     look.forget_total(pid)   # (#1671) and how many are waiting there

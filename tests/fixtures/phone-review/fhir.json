@@ -1,6 +1,6 @@
 {
  "state": "review",
- "title": "Health records",
+ "title": "Health records file",
  "from": "2025-04-10",
  "to": "2025-10-02",
  "headline": "10 new records",
@@ -117,6 +117,7 @@
   }
  ],
  "later": null,
+ "left": null,
  "notes": [
   {
    "open": true,

@@ -21,7 +21,7 @@ units its person looks at ("_display" in settings.json).
 import collections, functools, hashlib, itertools, json, posixpath, re
 from datetime import datetime, timedelta, timezone
 
-from . import clock, ecg, glucose, kinds, med_log, milestones, person, phone, phone_undo, settings, watch_store
+from . import clock, ecg, glucose, kinds, med_log, milestones, person, phone, phone_undo, plainwords, settings, watch_store
 from .importers import _payments, common
 
 SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a settings.json at most
@@ -42,7 +42,6 @@ NOTHING = "With this answer there's nothing to add."
 NOT_THEIRS = "Then this isn't added here. Open the profile it's for, or make one, and add it there."
 # what reading a value nobody checked can raise, besides the check's own refusal (a ValueError)
 BROKEN = (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError)
-_MONTHS = "January February March April May June July August September October November December".split()
 
 
 # ---------------------------------------------------------------- in the reader
@@ -415,7 +414,7 @@ def holds(about):
 # a setting as the review has it: its row, and one and more of it in a list (None: it's said without a number)
 _WORDS = {"person.birthDate": ("Birth date", "birth date", None), "person.sex": ("Sex", "sex", None), "person.bloodType": ("Blood type", "blood type", None),
           "person.dueDate": ("Due date", "due date", None), "person.heights": ("Height", "height", "heights"),
-          "person.maxHr": ("Maximum heart rate", "maximum heart rate", None), "person.targets": ("Own targets", "own target", "own targets"),
+          "person.maxHr": ("Maximum heart rate", "maximum heart rate", None), "person.targets": ("Own targets", "target for home readings", "targets for home readings"),
           "person.contacts": ("Emergency contacts", "emergency contact", "emergency contacts"), "emergency.card": ("Emergency card", "emergency card", None),
           "ranges.overrides": ("Own range", "own range", "own ranges"), "labNicknames": ("Lab name", "lab name", "lab names"),
           "sources": ("Names of sources", "name of a source", "names of sources"), "milestones": ("Milestones", "milestone", "milestones"),
@@ -426,10 +425,7 @@ _WORDS = {"person.birthDate": ("Birth date", "birth date", None), "person.sex": 
 _UNIT = {part: f"{part} unit" for part in settings.UNIT_CHOICES}   # one of the units, where it stays and others come
 
 
-def _long(day):
-    """14 March 1986."""
-    d = datetime.fromisoformat(day)
-    return f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
+_long = plainwords.day_said
 
 
 def _range_row(r):
@@ -459,13 +455,14 @@ def _rows(values, units):
             each = list(map(_range_row, v)) if k == "ranges.overrides" else _name_rows(v) if k == "labNicknames" else None
             n = len(v if each is None else each)
             listed = f"{n:,} {one if n == 1 else many}"
-            out += [(what, f"{n:,}", listed)] if each is None else [(what, x, None if i else listed) for i, x in enumerate(each)]
+            out += [(what, listed, listed)] if each is None else [(what, x, None if i else listed) for i, x in enumerate(each)]
             continue
         said = (_long(v) if k in ("person.birthDate", "person.dueDate") else person.SEXES[v] if k == "person.sex" else None if k == "emergency.card"
                 else ", ".join(settings.UNIT_CHOICES[part][x] for part, x in v.items() if x != "reported") if k == "units" else str(v))
         out.append((what, said, one))
     if rest:
-        out.insert(len(out) - bool(units), ("Other settings", f"{rest:,}", f"{rest:,} other {'setting' if rest == 1 else 'settings'}"))
+        said = f"{rest:,} other {'setting' if rest == 1 else 'settings'}"
+        out.insert(len(out) - bool(units), ("Other settings", said, said))
     return out
 
 
@@ -631,7 +628,7 @@ def group(db, pid, about):
 def notes(about):
     """[(open, words)] of told's, beside the group."""
     from .phone_review import _listed
-    out, left, n, stays, unfit = [], about["left"], about["unknown"], about["stays"], about["unfit"]
+    out, stays, unfit = [], about["stays"], about["unfit"]
     if about["becomes"]:
         out.append(f"This profile's birth date becomes {_long(about['becomes'])}. Its other settings stay as they are.")
     elif about["stay"]:
@@ -651,13 +648,25 @@ def notes(about):
         out.append(f"This export also adds {_doses(about['doses'])}.")
     if about["doses_stay"]:
         out.append(f"{_doses(about['doses_stay'])} {'isn' if about['doses_stay'] == 1 else 'aren'}'t added: this profile has records of its own.")
+    return [(True, x) for x in out + left_out(about)]
+
+
+def left_out(about):
+    """What told's says of the export's settings that aren't right or that no profile has."""
+    from .phone_review import _listed
+    out, left, n = [], about["left"], about["unknown"]
     if left:
         out += _listed("One of the export's settings isn't as Sanguity has it, so it's left out: " if len(left) == 1
                        else "These of the export's settings aren't as Sanguity has them, so they're left out: ", left)
     if n:
         out.append(f"{n:,} {'more of its' if left else 'of the export' + chr(39) + 's'} settings "
                    + ("isn't one this app takes, so it's left out." if n == 1 else "aren't ones this app takes, so they're left out."))
-    return [(True, x) for x in out]
+    return out
+
+
+def lost(about):
+    """How many things of told's notes() says are left out."""
+    return len(about["unfit"]) + about["doses_stay"] + len(about["left"]) + about["unknown"]
 
 
 def born_ask(about):

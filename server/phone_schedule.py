@@ -4,7 +4,7 @@ app's (routes_meds.py). What only the page's form has (meds.js mrFields) is here
 before it sends, in its words. tests/test_phone_schedule.py runs that form beside it.
 
 A line starts at 08:00 with no amount, every day, from today or from the medication's own start when that's later, with Remind
-me off. Nothing is read from the medication's directions: what to put is the person's.
+me on, though the page's has it off. Nothing is read from the medication's directions: what to put is the person's.
 
 A line set or changed on a phone is saved with the phone's own zone, or with none where the app doesn't know it by name: its
 times are the phone's clock whichever (phone_reminders.py).
@@ -13,6 +13,10 @@ A line changed counts from today, or from tomorrow where a dose of it is logged 
 line of their own, listed as ended (med_reminders.counted_from). Changed again, it can't begin on those days, whatever From is
 sent: what they gave, and today's dose where they have it, stays as it was, and the answer says so (_kept). They're changed on the
 line that has them, or are free once that's removed.
+
+After a flight a dose logged in another time zone may count for a day that's still to come here. A line changed, added or resumed then counts
+from the day after that one, so nothing that's logged is asked for again, and the answer says from when and by which dose
+(phone_zones.counted, added, resumed). A line paused or ended that's changed keeps the moment it stopped (phone_zones.still_off).
 
 A dose logged goes with the time it was logged for, so with a line removed and set anew at another time, resumed, or given times
 where it was As needed, Today asks for the new one, as on the web page. A phone reminds of it too, so the answer then says which
@@ -28,8 +32,9 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from . import activity, db as dbm, med_log, med_reminders as mr, phone_meds, stale
+from . import activity, calendar, db as dbm, household, med_reminders as mr, phone_lines, phone_meds, phone_reminders, phone_type, phone_zones, stale
 from .importers.common import number_text
+from .plainwords import no_day, no_end, no_start
 
 NO_LINE = "No such reminder."   # as routes_meds
 GONE = "This medication isn't listed now: no doses on Today and no reminders until it is"
@@ -40,10 +45,13 @@ TOMORROW = " It counts from tomorrow: today's dose is already logged."   # the s
 TOMORROW_TOO = TOMORROW[:-1] + ", and the days before stay as they were."
 EARLIER = " To start earlier, first change the until date of the line that ends {}."
 AS_IT_WAS = " Today's dose is already logged, so its times, amounts and days stay as they were."
+OTHERS, LOG_ONLY = "Leave the others as they are.", "This is about the log, not about what to take."
 NONE_LEFT = "The days before {} stay as they were, so it can't end before then. Pick a later until date, or remove it."
+NONE_NEW = "A dose is already logged, so it would count from {}. Pick a later until date."
 UNITS = [many for _, many in phone_meds.UNITS.values() if many]
 WEEK = [{"id": d, "said": mr.DAY_NAMES[d]} for d in mr.DAYS]
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_WRITTEN = re.compile(r"\s*([0-9][0-9.,]*)(?:\s*[^\W\d_]+)?\s*")   # an amount alone, or with its unit
 _last = None   # the last line changed: (profile, line, its version since, the day, what was said, what was sent), for the same sent again
 
 
@@ -93,8 +101,8 @@ class _Schedule:
             if not ended:
                 out.update(state="unlisted", state_said=GONE)
         return {"id": r["id"], "said": out["said"], "state": out["state"], "state_said": out["state_said"], "from_said": out["from_said"], "can": [*can, "remove"],
-                "times": [{"at": at, **_amount(a)} for at, a in zip(r["times"], r["amounts"])], "days": r["days"], "from": r["from"],
-                "until": r["until"], "asneeded": r["asneeded"], "usual": _amount(r["dose"]) if r["dose"] else None, "on": r["on"], "paused": r["paused"],
+                "times": [{"at": at, **_amount(a)} for at, a in zip(r["times"], r["amounts"])], "days": r["days"],
+                "from": None if no_start(r["from"]) else r["from"], "until": None if no_end(r["until"]) else r["until"], "asneeded": r["asneeded"], "usual": _amount(r["dose"]) if r["dose"] else None, "on": r["on"], "paused": r["paused"],
                 "was": r["rev"]}
 
 
@@ -104,15 +112,16 @@ def _amount(a):
 
 
 def _new(b, m):
-    """A new line's fields as mrFields fills them in; from is None where the medication's start is a day there isn't, as the
-    page's date field is then empty."""
-    start = max(m.get("start") or "", b.iso)
+    """A new line's fields as mrFields fills them in, but for Remind me; from is None where the medication's start is a day there isn't, as the
+    page's date field is then empty. A start in 9999 is none."""
+    start = m.get("start") or ""
+    start = max("" if no_day(start) else start, b.iso)
     try:
         date.fromisoformat(start)
     except ValueError:
         start = None
     return {"times": [{"at": "08:00", "amount": None, "unit": ""}], "days": list(mr.DAYS), "from": start, "until": None, "asneeded": False,
-            "usual": None, "on": False, "paused": False}
+            "usual": None, "on": True, "paused": False}
 
 
 def lines(db, pid, uid, name):
@@ -125,10 +134,14 @@ def lines(db, pid, uid, name):
 
 def _number(v, what):
     """mrNum: an amount as typed, "1,5", or a number; None for none. what: names it in a refusal, as the page does. Here one
-    that would be kept as 0 isn't above 0 either, and one too big is said to be."""
+    that would be kept as 0 isn't above 0 either, one too big is said to be, and one that can't be read for its comma says how to write it,
+    as a result typed in does."""
     if v is None or isinstance(v, str) and not v.strip():
         return None
     n = number_text(v) if isinstance(v, str) else v
+    if n is None and len(v) <= 40 and "," in v and (m := _WRITTEN.fullmatch(v)) and re.search("[1-9]", v) and (how := phone_type.comma_said(m[1])) not in (None, phone_type.NOT_A_NUMBER):
+        if (n := number_text(m[1], False)) is None or n <= mr.AMOUNT_MAX:   # (one that's too big without its comma is said to be)
+            raise _refuse(f"{what} isn't clear. {how}", "amount")
     if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n < math.inf:
         raise _refuse(f"{what} isn't a number above 0.", "amount")
     if n > mr.AMOUNT_MAX:
@@ -144,9 +157,10 @@ def _flag(v):
     return bool(v)
 
 
-def _checked(db, pid, sch, sent, keep=None):
+def _checked(db, pid, sch, sent, keep=None, was=None):
     """(the line as med_reminders.check gives it, its Remind me) of what the form sent: first what the page's form refuses
-    itself (mrFields' read), then the engine's rules."""
+    itself (mrFields' read), then the engine's rules. was: the line changed, which keeps the start it has where that means none
+    and the form, which shows none, sends none."""
     need, on = _flag(sent.asneeded), _flag(sent.on)
     times, amounts, usual = [], [], None
     if need:
@@ -163,15 +177,16 @@ def _checked(db, pid, sch, sent, keep=None):
             amounts.append({"amount": _number(t.get("amount"), f"Amount at time {i}"), "unit": t.get("unit")})
     if not sent.days:
         raise _refuse("Pick at least one day.", "days")
-    if not (isinstance(sent.start, str) and _DAY.fullmatch(sent.start)):
+    none = was is not None and no_start(was["from"]) and sent.start in (None, "")
+    if not none and not (isinstance(sent.start, str) and _DAY.fullmatch(sent.start)):
         raise _refuse("Pick the date it starts from.", "from")
     try:
         if sent.until is not None and not isinstance(sent.until, str):   # (check takes 0 or false for none)
             mr._date(sent.until, "until")
-        r = mr.check(db, pid, sch.key, times, sent.days, sent.start, sent.until, phone_meds._zone(sch.b), keep, amounts, need, usual)
+        r = mr.check(db, pid, sch.key, times, sent.days, calendar.FIRST_DAY.isoformat() if none else sent.start, sent.until, phone_meds._zone(sch.b), keep, amounts, need, usual)
     except mr.ReminderError as e:
         raise _refuse(str(e), e.field) from None
-    return r, on and not need
+    return {**r, "from": was["from"]} if none else r, on and not need
 
 
 # ---------------------------------------------------------------- a change
@@ -185,18 +200,22 @@ def _times(times):
     return phone_meds._and([phone_meds._hm_said(t) for t in sorted(set(times))])
 
 
+def _gives(b, m, r):
+    """The doses line r of medication m gives today."""
+    return phone_zones.gives(m, [r], b.today)
+
+
 def _on_today(sch):
     """(the times today's rows have, those of the ones still open, the doses taken today that have a row there, those taken
     today that have none on any day, those whose row is on a line that ends today), each a Counter, a dose as (id, when, the
-    time it was logged for or None)."""
+    time of this clock it was logged for or None, its time where it was logged, in words, whether the person logged it)."""
     b, m = sch.b, sch.m
     if m is None or not phone_meds.on_today(b, m):   # none of it is on Today
         return Counter(), Counter(), Counter(), Counter(), Counter()
     sched, got, other = phone_meds._matched(b, m, b.iso)
     rows = [(at[11:], d) for (at, _), d in zip(sched, got) if at[:10] == b.iso]
-    taken = lambda ds: Counter((d["id"], d["t"], d.get("slot")) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
-    gives = lambda r: med_log.scheduled([r], b.today, m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))   # noqa: E731
-    over = Counter(at for r in phone_meds._todays(b, m) if r["until"] == b.iso for at, _ in gives(r))
+    taken = lambda ds: Counter((d["id"], d["t"], None if "moment" in d else d.get("slot"), d.get("there", ""), phone_zones.persons(d)) for d in ds if d and d["t"][:10] == b.iso and d["status"] != "skipped")   # noqa: E731
+    over = Counter(at for r in phone_meds._todays(b, m) if r["until"] == b.iso for at, _ in _gives(b, m, r))
     last = [d for at, n in over.items() for d in [d for x, d in rows if x == at and d][:n]]
     return Counter(at for at, _ in rows), Counter(at for at, d in rows if d is None), taken(d for _, d in rows), taken(other), taken(last)
 
@@ -212,18 +231,21 @@ def _asks_again(before, after):
     more, had = (rows - was) & still, list(((rowed - there) | loose | last).elements())
     if not more or not had:
         return ""
-    timed, extra, at = [slot for _, _, slot in had if slot], [t[11:16] for _, t, slot in had if not slot], _times(more)
+    timed, extra, at = [slot for _, _, slot, *_ in had if slot], sorted((t[11:16], there) for _, t, slot, there, _ in had if not slot), _times(more)
     said = [f"the {_times(timed)} {'dose' if len(timed) == 1 else 'doses'}"] if timed else []
-    said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {_times(extra)}"] if extra else []
+    said += [f"{'a dose' if len(extra) == 1 else 'doses'} at {phone_meds._and([phone_meds._hm_said(t) + there for t, there in dict.fromkeys(extra)])}"] if extra else []
+    own, what = all(x[4] for x in had), phone_meds._and(said)   # (one of a file's among them: who logged them isn't said)
+    logged = f"You logged {what}" if own else f"{what[0].upper()}{what[1:]} {'was' if len(had) == 1 else 'were'} logged"
     one, n, here = more.total() == 1, len(had), sum(still[t] for t in more)   # (here: all open at those times, the ones there before too)
     if one and (n == 1 or here == 1):
-        do = f"If that's {'the same dose' if n == 1 else 'one of the same doses'} at a new time, mark {at if here == 1 else f'only one of the {at} doses'} Skipped. " \
-            "If it's another dose, don't mark it Skipped."
+        do = f"If that's {'the same dose' if n == 1 else 'one of those same doses'} at its new time, mark {'it' if here == 1 else f'only one of the {at} doses'} Skipped on Today, so that it isn't counted twice. " \
+            "If it's another dose, there's nothing to change."
     elif n == 1:
-        do = f"If one of these is the same dose at a new time, mark {'that one' if here == len(more) else 'only one dose at that time'} Skipped. Don't mark the others Skipped."
+        do = f"If one of them is the same dose at its new time, mark {'only that one' if here == len(more) else 'only one dose at that time'} Skipped on Today, so that it isn't counted twice. {OTHERS}"
     else:
-        do = f"Mark each {f'{at} dose' if one else 'one'} that's the same dose at a new time Skipped{f', but no more than {n} doses' if here > n else ''}. Don't mark the others Skipped."
-    return f" You logged {phone_meds._and(said)} today, and Today now also has {'one' if one else 'some'} at {at}. {do}"
+        do = f"Some of {f'the {at} doses' if one else 'them'} may be doses {'you logged' if own else 'that were logged'} already, at their new time{'' if one else 's'}. Mark only those Skipped on Today{f', no more than {n} of them' if here > n else ''}, " \
+            f"so that they aren't counted twice. {OTHERS}"
+    return f" {logged} today, and Today now also has {'one' if one else 'some'} at {at}. {do} {LOG_ONLY}"
 
 
 def _on(b, day):
@@ -232,11 +254,11 @@ def _on(b, day):
 
 
 def _shared(sch, a, x):
-    """(the first day two lines both give doses, the last one, "9999" for no end), or None for none."""
+    """(the first day two lines both give doses, the last one, in 9999 for no end), or None for none."""
     if any(r["asneeded"] or r["paused"] for r in (a, x)):
         return None
     start = max(mr.begins(r, sch.m) for r in (a, x))
-    end, days = min(mr.ends(r, sch.m)[0] or "9999" for r in (a, x)), {*a["days"]} & {*x["days"]}
+    end, days = min(mr.ends(r, sch.m)[0] or "9999-12-31" for r in (a, x)), {*a["days"]} & {*x["days"]}
     try:
         week = [phone_meds._shift(start, n) for n in range(7)]
     except (ValueError, OverflowError):   # (a day there isn't, as an imported file may have)
@@ -266,7 +288,7 @@ def _beside(before, after, rid):
         return ""
     first, last = min(d for d, _ in days), max(d for _, d in days)
     on = _on(b, first)
-    when = f"from {on}" + ("" if last == "9999" else f" to {_on(b, last)}") if first != last else on if on in ("today", "tomorrow") else f"on {on}"
+    when = f"from {on}" + ("" if no_end(last) else f" to {_on(b, last)}") if first != last else on if on in ("today", "tomorrow") else f"on {on}"
     others = f"the one at {_times(at[0])} both give doses" if len(at) == 1 else f"the ones at {_times(sum(at, []))} give doses on the same days"
     return f" {when[0].upper()}{when[1:]}, this line and {others}."
 
@@ -305,11 +327,13 @@ def add(db, pid, s, ip, name, sent):
     """A line added by session s's person."""
     sch = _Schedule(db, pid, s["id"], name)
     r, on = _checked(db, pid, sch, sent)
-    r = mr.turned_on(r, mr.current(db, pid).get(sch.key), None)   # (a new line runs, whatever ended before)
+    r, elsewhere = phone_zones.added(sch.b, sch.m, mr.turned_on(r, mr.current(db, pid).get(sch.key), None), sch.lines)   # (a new line runs, whatever ended before)
+    if r["until"] and r["until"] < r["from"]:
+        raise _refuse(NONE_NEW.format(sch.b.dates.on(r["from"])), "until")
     with dbm.transaction(db):
         mr.add(db, pid, s, r, on)
         _log(db, s, pid, ip, "reminder.add", r)
-    return _saved(db, pid, s, name, sch)
+    return _saved(db, pid, s, name, sch, SAVED + elsewhere)
 
 
 def _kept(sch, was):
@@ -350,9 +374,12 @@ def change(db, pid, s, ip, name, rid, sent):
     already stay as they were too (_kept)."""
     global _last
     sch = _found(db, pid, s, name, rid)
-    r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None)
-    asked = {**r, "on": on}
     was, meds = next(x for x in sch.lines if x["id"] == rid), mr.current(db, pid)
+    none = was   # (one with no start, changed since it was shown: read as then, to tell the same sent again from a line changed meanwhile)
+    if sent.start in (None, "") and not no_start(was["from"]) and sent.was != was["rev"]:
+        none = {**was, "from": next((x["from"] for x in sch.lines if no_start(x["from"]) and x["until"] and _after(x["until"]) == was["from"]), "0001-01-01")}
+    r, on = _checked(db, pid, sch, sent, sch.key if sch.m else None, none)
+    asked = {**r, "on": on}
     first = _kept(sch, was)
     held = r["from"] < first
     if held:
@@ -363,13 +390,15 @@ def change(db, pid, s, ip, name, rid, sent):
             stale.check(db, "med_reminders", pid, rid, sent.was, mr.REV)
             if held and r["until"] and r["until"] < first:
                 raise _refuse(NONE_LEFT.format(sch.b.dates.on(first)), "until")
-            logged = mr.logged_today(db, pid, {**was, "tz": ""}, sch.b.today, meds, sch.b.sent)
-            before, r = mr.counted_from(was, r, sch.b.today, logged)
+            logged = mr.logged_today(db, pid, {**was, "tz": ""}, sch.b.today, meds, sch.b.sent, sch.b.read, sch.b.match)
+            before, r, elsewhere = phone_zones.counted(sch.b, sch.m, was, r, logged, sch.lines)
             remind = was["on"] if r["asneeded"] else on   # (As needed is asked for with no Remind me: today's times keep theirs)
             if before:
                 mr.keep_before(db, pid, rid, s, before, remind)
             there = mr.change(db, pid, rid, s, r, on if r["asneeded"] else remind) is not None
+            phone_zones.still_off(db, sch.b, was)
             if there:
+                phone_lines.set_anew(db, pid, rid)
                 _log(db, s, pid, ip, "reminder.change", r)
     except HTTPException as e:
         if e.status_code != 409:
@@ -390,35 +419,52 @@ def change(db, pid, s, ip, name, rid, sent):
         said += EARLIER.format(sch.b.dates.on(phone_meds._shift(r["from"], -1)))
     if logged and not before and mr._gives(asked) != mr._gives(was) == mr._gives(r):   # (it ends today: counted_from)
         said += AS_IT_WAS
-    out = _saved(db, pid, s, name, sch, SAVED + said, rid)
+    out = _saved(db, pid, s, name, sch, SAVED + (elsewhere or said), rid)
     _last = pid, rid, next((x["was"] for x in out["lines"] if x["id"] == rid), None), out["day"], out["done_said"], asked
     return out
+
+
+def _resumed(sch, r):
+    """What's said of line r of the schedule once it's resumed: that it's on Today only where that lists its doses today, or it can be logged there as needed, and that
+    it reminds only where a reminder is still to come."""
+    b, m = sch.b, sch.m
+    if r["asneeded"]:
+        return "Resumed: it's on Today again." if household.started(m, b.iso) and household._as_needed(m, [r], b.iso) else "Resumed."
+    here = any(x["id"] == r["id"] for x in phone_meds._todays(b, m)) and _gives(b, m, r)
+    return ("Resumed: its doses are on Today again" if here else "Resumed") + (". Remind me is off." if not r["on"] else ", and it reminds you." if phone_reminders.to_come(b, r, m) else ".")
 
 
 def switch(db, pid, s, ip, name, rid, on, paused):
     """Line rid's Remind me turned on or off, or the line paused or resumed."""
     if on is None and paused is None or not all(x is None or isinstance(x, bool) for x in (on, paused)):
         raise _refuse("Say on or paused.")
-    sch = _found(db, pid, s, name, rid)
+    sch, elsewhere = _found(db, pid, s, name, rid), ""
     meds = mr.current(db, pid) if on or paused is False else {}
     with dbm.transaction(db):
         was = mr.body(db, pid, rid)
         r = mr.turned_on(was, meds.get(sch.key), sch.b.iso) if was else None   # (one that ended with a listing runs again from today)
+        line = next((x for x in sch.lines if x["id"] == rid), None)
+        if r and sch.m and (paused is False or on and not line["paused"]):
+            r, elsewhere = phone_zones.resumed(sch.b, sch.m, line, r, sch.lines)
         there = mr.change(db, pid, rid, s, r if r is not was else None, active=on, paused=paused) is not None
+        if paused is not False:
+            phone_zones.still_off(db, sch.b, line)
         if there and on is not None:
             _log(db, s, pid, ip, "reminder.on" if on else "reminder.off")
+        if there and (on or paused is not None):
+            phone_lines.set_anew(db, pid, rid, bool(on) or not paused)
         if there and paused is not None:
             _log(db, s, pid, ip, "reminder.pause" if paused else "reminder.resume")
     if not there:
         raise _none(db, pid, s, name)
 
     def said(now):
-        done = ("Remind me on" if on else "Remind me off") if paused is None else "Paused" if paused else "Resumed"
+        done, r = ("Remind me on" if on else "Remind me off") if paused is None else "Paused" if paused else "Resumed", next((r for r in now.lines if r["id"] == rid), None)
         if now.m is None or not phone_meds._current(now.b, now.m):
             return f"{done}. {NOT_CURRENT}"
-        if any(r["id"] == rid and now._line(r)["state"] == "ended" for r in now.lines):
+        if r is None or now._line(r)["state"] == "ended":
             return f"{done}. {OVER}"
-        return done + ("." if paused is None else ": its doses leave Today and the counts." if paused else ": its doses are on Today again.") + _asks_again(sch, now)
+        return (f"{done}." if paused is None else phone_meds._paused(r) if paused else _resumed(now, r)) + elsewhere + _asks_again(sch, now)
     return _done(db, pid, s, name, said, sch)
 
 

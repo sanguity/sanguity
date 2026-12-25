@@ -64,7 +64,7 @@ Nothing here judges a dose, a gap or an overlap; the page shows the spans and th
 fills are matched to a medication by the same key and never stretch or start a span. Hidden events (edits.py) are
 left out. records._assemble adds the result as "medications", only when the profile has medication records.
 """
-import copy, itertools, json, math, re
+import contextlib, copy, itertools, json, math, re
 from datetime import datetime
 
 from . import bidi, clock, config
@@ -203,6 +203,28 @@ def _void(d):
     return "denied" if VOID_STATUS.search(status) else None
 
 
+# (phone mode) a status that says in other words than STOPPED's that a medication is over, and one that says it's taken all the same
+_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed|discontinued|stopped|inactive|cancell?ed|suspended|on hold)\b|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)"
+                   r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed)\b", re.I)
+_TAKEN = re.compile(r"^(?:active|current|taking|ongoing)|\b(?:still|until|not yet|never (?:stopped|ended))\b", re.I)
+
+
+def says_over(status):
+    """(phone mode) Whether a listing's status says that it's over, in STOPPED's words or others: "Expired", "No longer taking". Not one with no status, nor
+    with words nobody knows."""
+    return _stopped(status) or bool(_OVER.search(status[:200])) and not _TAKEN.search(status[:200])
+
+
+def _end_of(d, e):
+    """The day a listing's record gives as its end, None with none. (phone mode) A day of the year 1 stands for none: another that's given counts before
+    it, and with it alone there's an end only where the status says it's over."""
+    given = [x for x in (d.get("end"), d.get("stop"), e.get("end")) if x]
+    if config.PHONE and given:
+        real = [x for x in given if not str(x).startswith("0001-")]
+        given = real or (given if says_over(_text(d.get("status"))) else [])
+    return _day(given[0]) if given else None
+
+
 def history(data, keyed=None, ends=()):
     """The profile's medications as spans, changes and fills (see above), sorted by name. data: the assembled records.
     ends: the ids of the records that give an end data leaves out (as_on())."""
@@ -224,7 +246,7 @@ def history(data, keyed=None, ends=()):
                                "quantity": _text(d.get("quantity"))[:40] or None, "void": _void(d)})
             continue
         g["listings"].append({"t": day, "id": e.get("id"), "title": title, "dose": _text(d.get("instructions")),
-                              "status": _text(d.get("status")), "end": _day(d.get("end") or d.get("stop") or e.get("end")),
+                              "status": _text(d.get("status")), "end": _end_of(d, e),
                               "prescriber": _text(d.get("prescriber")) or None, "source": _text(d.get("src")) or None,
                               "rxnorm": _text(d.get("rxnorm")) or None, "import": e.get("imp")})
     for x in (x for g in groups.values() for x in g["listings"]):
@@ -822,46 +844,105 @@ def renames(pairs):
 
 
 def raw(db, pid):
-    """What whole() reads of the records: the medications', as they came in."""
-    from . import encounters, records
+    """What whole() reads of the records: the medications', as they came in, and those of another kind that a correction joins with a record, as one of a
+    medication's can be."""
+    from . import edits, encounters, records
     data = records.assemble(db, pid, raw=True, marks=not config.PHONE) or {}
     encounters.tidy(data.get("events") or [], data.get("details") or {})
-    events = [e for e in data.get("events") or [] if e.get("k") in MED_KINDS]
+    pairs = {x for r in db.execute("SELECT target, other FROM edits WHERE profile_id=? AND action='merge'", (pid,)) for x in r}
+    events = [e for e in data.get("events") or [] if e.get("k") in MED_KINDS
+              or pairs and e.get("k") not in edits.LAB_KINDS and pairs & {edits.target_hash(k) for k in edits.keys_of(e)}]
     return {"events": events, "details": {k: d for e in events if (d := (data.get("details") or {}).get(k := str(e["id"]))) is not None}}
 
 
-def whole(db, pid, but=(), given=None):
+_ahead = {}   # {id(connection): (the profile, its records_rev as asked before the write lock else None, the connection's count of changes, whole()'s)}
+
+
+@contextlib.contextmanager
+def ahead(db, pid):
+    """(phone mode) Inside, what whole() says of the profile is kept for this connection until it writes something. The first is asked for here,
+    so that a transaction begun inside asks only again where the records changed before it: with many, that's what takes long."""
+    from . import records
+    try:
+        with records._snapshot(db):
+            _ahead[id(db)] = pid, records.rev(db, pid), db.total_changes, _whole(db, pid)
+    except Exception as e:   # weakened: only what a damaged value raises on a phone: it's asked again, and answered for, where it's needed
+        from . import phone_damage
+        if not isinstance(e, phone_damage.VALUES):
+            raise
+    try:
+        yield
+    finally:
+        _ahead.pop(id(db), None)
+
+
+def _asked(db, pid):
+    """What ahead() keeps of the profile, or None once it may be another."""
+    from . import records
+    of, rev, changes, got = _ahead.get(id(db)) or (None, None, None, None)
+    if of != pid or changes != db.total_changes or rev is not None and not records.only_dosed(db, pid, rev):
+        return None
+    return copy.deepcopy(got)
+
+
+def whole(db, pid, but=(), given=None, lost=None):
     """(of_records' medications and those whose every record a correction hides, as what hangs on one is there again as it's
     shown again; the corrections, but for those, as edits.apply lists them; {record's id: the correction that hides it}). A
-    medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"); one that isn't shown says what hides it
-    ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
-    out; given: kept()'s, where it's at hand. On a phone without what only hangs on them, as of_records, and of the records that can
+    medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"), and its
+    "stop", "ended", "ended_by", "later" and "held" are as the first have them; one that others are joined into says which ("within");
+    one that isn't shown says what hides it ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
+    out; given: kept()'s, where it's at hand; lost: a set that the records in doubt go in (phone_undo.in_doubt), where not all can be
+    read. On a phone without what only hangs on them, as of_records, and of the records that can
     be read where not all can be: a damaged one is no reason to leave what the person has set on a medication behind."""
+    if lost is not None:
+        from . import phone_undo
+    alone = not but and not given and not lost   # (what ahead() keeps was all read: with nothing in doubt)
+    if alone and (got := _asked(db, pid)):
+        return got
     try:
-        return _whole(db, pid, but, given)
+        if lost is not None and given:
+            lost |= phone_undo.in_doubt(given[3], but)
+        got = _whole(db, pid, but, given)
+        if alone and id(db) in _ahead and db.in_transaction:
+            _ahead[id(db)] = pid, None, db.total_changes, copy.deepcopy(got)
+        return got
     except Exception as e:   # weakened: only what a damaged value raises on a phone is asked again, and all else is raised
         from . import phone_damage
         if not config.PHONE or not isinstance(e, phone_damage.VALUES):
             raise
     with phone_damage.readable(db, pid) as (rest, _):
+        if lost is not None:
+            lost |= phone_undo.in_doubt(phone_undo.unsure(db, rest, pid), but)
         return _whole(rest, pid, but)
 
 
 def kept(db, pid):
-    """What whole() reads: (raw()'s, the corrections' rows, the listing)."""
+    """What whole() reads: (raw()'s, the corrections' rows, the listing, phone_undo.unsure()'s: none, where all can be read)."""
     from . import edits
-    return raw(db, pid), edits._rows(db, pid), listing(db, pid)
+    return raw(db, pid), edits._rows(db, pid), listing(db, pid), {}
+
+
+def _last(into, i):
+    """The record that one joined with another is in (into: {a record: the one it's joined into})."""
+    while i in into:
+        i = into[i]
+    return i
 
 
 def _whole(db, pid, but=(), given=None):
     from . import edits, records
-    came, rows, entries = given or (raw(db, pid) if but else None, edits._rows(db, pid), listing(db, pid))
+    came, rows, entries = given[:3] if given else (raw(db, pid) if but else None, edits._rows(db, pid), listing(db, pid))
     rows = [r for r in rows if r["id"] not in but]
     data = edits.apply(db, pid, copy.deepcopy(came), rows) if came else records.assemble(db, pid, marks=not config.PHONE) or {}
-    hides = {i: x["id"] for x in data.get("edits") or [] if x["action"] == "hide" for i in x["ids"]}
+    fixes = data.get("edits") or []
+    hides = {i: x["id"] for x in fixes if x["action"] == "hide" for i in x["ids"]}
+    into = {x["other_id"]: x["ids"][0] for x in fixes if x["action"] == "merge" and x["found"]}
+    listed = [{**r, "hidden": False} for r in entries]
+    seen = {m["key"]: m for m in with_entries(history(data), listed)[0]} if hides else {}   # (as the records shown say)
     if hides:
-        data = edits.apply(db, pid, copy.deepcopy(came) if came else raw(db, pid), [r for r in rows if r["action"] != "hide"])
-    meds, entry = with_entries(history(data), [{**r, "hidden": False} for r in entries])[0], {r["key"] for r in entries if r.get("hidden")}
+        apart = {x["id"] for x in data["edits"] if x["action"] == "merge" and not x["found"]}   # (two aren't joined while one of them is hidden)
+        data = edits.apply(db, pid, copy.deepcopy(came) if came else raw(db, pid), [r for r in rows if r["action"] != "hide" and r["id"] not in apart])
+    meds, entry = with_entries(history(data), listed)[0], {r["key"] for r in entries if r.get("hidden")}
     for m in meds:
         ids = ids_of(m)
         shown = [i for i in ids if i not in hides]
@@ -871,6 +952,12 @@ def _whole(db, pid, but=(), given=None):
             m["hidden"] = "entry"
         if len(shown) < len(ids):
             m["shown"], m["away"] = shown, [i for i in ids if i in hides]
+            if now := seen.get(m["key"]):   # (whether it's taken, and what ends its schedule: med_reminders.ends)
+                for k in ("stop", "ended", "ended_by", "later", "held"):
+                    m.pop(k, None)
+                    m.update({k: now[k]} if k in now else {})
+        if within := [i for i in into if _last(into, i) in ids]:
+            m["within"] = within
     return meds, data.get("edits") or [], hides
 
 
@@ -1029,10 +1116,18 @@ def rekey_old(db):
     return n
 
 
+def sound(rec):
+    """Of what a correction keeps of what it took along (follow()'s, and the lines it stopped, phone_undo.corrected) all that has its form: a
+    phone may hold one that a file brought, with anything there."""
+    return {k: xs for k, v in (rec.items() if isinstance(rec, dict) else ()) if isinstance(v, list)
+            and (xs := [x for x in v if isinstance(x, list) and len(x) == 3 and type(x[0]) is int and isinstance(x[2], str)
+                        and isinstance(x[1], list if k == "paused" else str)])}
+
+
 def merged(a, b):
     """Two of follow()'s records as one: each item's first "from" and last "to" (a rename of a rename)."""
     out = {}
-    for rec in (a or {}, b or {}):
+    for rec in (sound(a), sound(b)) if config.PHONE else (a or {}, b or {}):
         for field, items in rec.items():
             have = {x[0]: x for x in out.setdefault(field, [])}
             for i, frm, t in items:
@@ -1407,7 +1502,7 @@ def as_on(data, day, tz=None):
             continue
         if since:
             e = {**e, "t": early[str(e["id"])][0]}
-        end, status = _day(d.get("end") or d.get("stop") or e.get("end")), _text(d.get("status"))
+        end, status = _end_of(d, e), _text(d.get("status"))
         if since or (end or "") > day:
             if not since and not _stopped(status):
                 ahead[str(e.get("id"))] = end

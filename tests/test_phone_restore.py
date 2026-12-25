@@ -705,6 +705,28 @@ with engine() as db:
         self.assertIsNone(said["stopped"], said)
         self.assertEqual((said["before"], said["after"], said["name"]), ([1, True], [0, 0, 0, 0, None], "Robin Fairweather"))
 
+    def test_a_dose_before_a_restore_says_nothing_of_a_change_after_it(self):   # though both moved the records on to the same revision
+        home = phone_like("dosed-before", THEIRS)
+        said = run(home, f"""
+from server import db as dbm, records
+with engine([{B!r}]) as db:
+    was = records.rev(db, 1)
+    for _ in range(5):
+        with dbm.transaction(db):
+            records.keep_doses(db, 1)
+    out["dosed"] = [records.only_dosed(db, 1, was), was, records.rev(db, 1)]
+""" + restoring(home, THEIR_FILE, THEIR_PASSWORD, """
+phone_backup.before_start(keys)
+with engine() as db:
+    out["restored"] = records.rev(db, 1)
+    with dbm.transaction(db):
+        records._bump(db, 1)
+    out["changed"] = records.only_dosed(db, 1, out["restored"])""", replace=True))
+        self.assertIsNone(said["stopped"], said)
+        dosed, was, last = said["dosed"]
+        self.assertTrue(dosed and was <= said["restored"] < last, said)   # (so the change after it is one of the revisions a dose led to before)
+        self.assertFalse(said["changed"])
+
 
 class Refused(Case):
     def tried(self, home, cases, first=""):
@@ -1614,7 +1636,8 @@ class Stopped(Case):
         renames = [n for n, (event, name) in steps.items() if event == "os.rename" and name in ("data", "data.restoring", "data.replaced")]
         self.assertEqual(len(renames), 3, said["names"])
         moving = {m for n in (ready, *renames) for m in (n, n + 1)}
-        tries = [(n, 0) for n in sorted({*moving, *list(steps)[::self.EVERY * 2]})] + [(n, again) for n in renames for again in (3, 5)]
+        last = max(n for n, (event, _) in steps.items() if event != "sqlite3.connect")   # (as below)
+        tries = [(n, 0) for n in sorted({*moving, *list(steps)[:last:self.EVERY * 2]})] + [(n, again) for n in renames for again in (3, 5)]
         self.assertEqual([(t, steps[t[0]], w) for t, w in zip(tries, side_by_side(stopped, tries)) if w], [])
 
     def whole(self, home, stop):
@@ -1656,7 +1679,9 @@ class Stopped(Case):
                   if event not in ("open", "sqlite3.connect") and (os.sep not in name or name.startswith(("data/ready", "data.restoring/ready")))]
         # every step that changes where the data is, whose keys are kept or what's said to be whole, one in EVERY of the
         # others, and where the data's place changes the next opening is stopped as well
-        tries = [(n, 0) for n in {*moving, *list(steps)[::self.EVERY]}] + [(n, again) for n in renames for again in (3, 4, 5, 6)]
+        # (how often the engine's threads have opened the database by the end differs by a few: none of those last ones is a step to stop at)
+        last = max(n for n, (event, _) in steps.items() if event != "sqlite3.connect")
+        tries = [(n, 0) for n in {*moving, *list(steps)[:last:self.EVERY]}] + [(n, again) for n in renames for again in (3, 4, 5, 6)]
         opened = side_by_side(lambda t: self.opened_after(*t), tries)
         self.assertEqual([(t, steps[t[0]], wrong) for t, (wrong, _) in zip(tries, opened) if wrong], [])
         self.assertEqual({key for _, key in opened}, {A, B})

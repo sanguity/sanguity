@@ -132,6 +132,61 @@ def held(pid):
         return [tuple(r) for r in db.execute("SELECT id, state FROM uploads WHERE profile_id=? AND state != 'discarded'", (pid,))]
 
 
+class Named(unittest.TestCase):
+    """What the list of imports calls one: its kind, and the name of the file that was picked."""
+
+    def add(self, pid, name):
+        jid = sent(pid, {name: CSV}).json()["id"]
+        ended(pid, jid, "preview")
+        return saved(pid, jid)
+
+    def listed(self, pid):
+        return [(e["label"], e["file"], e["state"]) for e in inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]]
+
+    def test_the_file_picked(self):
+        pid = new_profile()
+        j = self.add(pid, "My results.csv")
+        self.assertEqual(self.listed(pid), [("Lab results spreadsheet", "My results.csv", "active")])
+        with mode.database() as db:
+            kept = db.execute("SELECT COUNT(*) FROM import_undos WHERE profile_id=?", (pid,)).fetchone()[0]
+        r = undone(pid, j["import_id"])
+        self.assertEqual((r.status_code, r.json()["file"], kept), (200, "My results.csv", 0))
+        self.assertEqual(self.listed(pid), [("Lab results spreadsheet", "My results.csv", "undone")])
+        with mode.database() as db:   # (its entry isn't given the name: it's the job's)
+            entry, = db.execute("SELECT entry FROM import_undos WHERE profile_id=?", (pid,)).fetchone()
+        self.assertNotIn("file", json.loads(crypto.dec(entry)))
+
+    def test_whatever_its_job_says(self):
+        pid = new_profile()
+        j = self.add(pid, "a.csv")
+        for title, want in (("C:\\Users\\me\\x/y/a\u202eb\nc.csv", "ab c.csv"), ("x" * 300, "x" * 199 + "…"), ("folder/", None), (["a"], None), ({"a": 1}, None), (None, None), (5, None)):
+            with mode.database() as db:
+                db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps({"title": title})), j["id"]))
+            self.assertEqual([f for _, f, _ in self.listed(pid)], [want], repr(title)[:40])
+        for raw in ("v1:scrap", crypto.enc("[1]"), None):
+            with mode.database() as db:
+                db.execute("UPDATE jobs SET summary=? WHERE id=?", (raw, j["id"]))
+            self.assertEqual([f for _, f, _ in self.listed(pid)], [None], raw)
+
+    def test_a_payments_files_long_number(self):
+        pid, other = new_profile(), new_profile()
+        jid = self.add(pid, "a.csv")["id"]
+        with mode.database() as db:
+            db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps({"title": "card 1234567890123456.csv"})), jid))
+            self.assertEqual(history._file(db, pid, {"job": jid, "format": "payments-csv"}), "card …3456.csv")
+            self.assertIsNone(history._file(db, other, {"job": jid, "format": "csv"}))   # (another profile's)
+
+    def test_typed_and_scanned(self):
+        self.assertEqual(history.label("documents", "manual"), "Scanned page")
+        self.assertEqual(history.label("manual", "manual"), "Typed in")
+        pid = new_profile()
+        sent_ = {"kind": "labs", "day": "2026-01-05", "rows": [{"test": "Ferritin", "value": "40", "unit": "ng/mL"}]}
+        at = f"/api/profiles/{pid}/phone/type"
+        r = inside("POST", at, {**sent_, "save": True, "mark": inside("POST", at, sent_).json()["mark"]})
+        self.assertEqual(r.status_code, 201, r.body)
+        self.assertEqual(self.listed(pid), [("Typed in", None, "active")])
+
+
 class Adding(unittest.TestCase):
     def setUp(self):
         self.addCleanup(lambda: self.assertEqual(os.listdir(PLAIN), [], "a plain file was left"))
@@ -215,7 +270,7 @@ class Add(Adding):
                 r = sent(pid, files)
             if r.status_code == 202:
                 break
-            self.assertEqual((r.status_code, "enough room on this phone" in r.json()["detail"]), (507, True), r.body)
+            self.assertEqual((r.status_code, "enough space on this phone" in r.json()["detail"]), (507, True), r.body)
             self.assertNotIn(TMP, r.json()["detail"])
             self.nothing_left(pid)
         self.assertGreater(n, 5, "both files' copies, and what the zip held")
@@ -257,7 +312,7 @@ class Add(Adding):
             tries.clear()
             with (self.subTest(name), mock.patch.object(module, name, full),   # weakened: SQLite's own error, raised where it would be
                   mock.patch.object(uploads, "discard", first_full)):   # weakened: the real one from its second call on
-                self.refused(pid, {"a.csv": CSV}, 507, "enough room on this phone")
+                self.refused(pid, {"a.csv": CSV}, 507, "enough space on this phone")
 
     def test_gone_whatever_fails_first(self):
         """The plain copies are taken before the profile's number, the person or the database is looked at."""
@@ -313,7 +368,7 @@ class Add(Adding):
             r = sent(pid, {"a.csv": CSV})
             j = ended(pid, r.json()["id"], "preview")
         self.assertEqual((j["state"], j["title"]), ("failed", "a.csv"), j)
-        self.assertIn("enough room on this phone", j["message"])
+        self.assertIn("enough space on this phone", j["message"])
         self.assertIn("Nothing was saved", j["message"])
         self.assertEqual((held(pid), sealed_files(pid)), ([], []))
 
@@ -363,7 +418,8 @@ class Add(Adding):
         self.assertEqual(os.listdir(PLAIN), [])
 
     def test_limits(self):
-        self.assertEqual(inside("GET", "/api/uploads/limits").json(), {"file_bytes": 500 * config.MB, "total_bytes": 2000 * config.MB, "files": 5000})
+        self.assertEqual(inside("GET", "/api/uploads/limits").json(), {"file_bytes": 1000 * config.MB, "total_bytes": 2000 * config.MB, "files": 5000})
+        self.assertEqual(str(phone_add.uploads.too_big(True)), "A file can be at most 1000 MB.")
 
 
 class Taken(Adding):
@@ -632,13 +688,21 @@ class Reading(Adding):
 
     def test_stopped_between_its_readings(self):
         pid, plans, stops = new_profile(), jobs._plans, []
+        run, over = jobs.run, threading.Event()   # over: the job's own thread is through, and has the stop's answer; its state says it's over before that
 
         def late(db, at, *args, **kw):
             stops.append(self.stop(job=jobs.recent(db, at)[0]["id"]))
             return plans(db, at, *args, **kw)
-        with mock.patch.object(jobs, "_plans", late):   # weakened: the same, with a stop once the file has been read
+
+        def through(jid):
+            try:
+                run(jid)
+            finally:
+                over.set()
+        with mock.patch.object(jobs, "run", through), mock.patch.object(jobs, "_plans", late):   # weakened: the same, with a stop once the file has been read
             jid = sent(pid, {"labs.csv": CSV}).json()["id"]
-            j = ended(pid, jid, "preview")
+            self.assertTrue(over.wait(60))
+            j = job(pid, jid)
         self.assertEqual((stops, j["state"], j["message"]), ([{"stopped": True}], "discarded", "You stopped it. Nothing was saved."))
         self.assertEqual((held(pid), sealed_files(pid)), ([], []))
 

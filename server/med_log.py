@@ -175,10 +175,11 @@ UNSEEN_NAMED = 3   # doses a refusal names, and so gives the ids of: the person 
 
 def said_unseen(doses, today, fmt=""):
     """(what's said of them, nothing having been logged; the ids of those it names). Each as the log shows it to everyone
-    on the profile, with its day when that isn't today (the person's, a date); fmt: their date format (dates.format)."""
+    on the profile, with its day when that isn't today (the person's, a date); fmt: their date format (dates.format). A dose's
+    "there" (phone mode, phone_zones.read): its time where it was logged."""
     def when(d):
         day, h = date.fromisoformat(d["t"][:10]), int(d["t"][11:13])
-        at = f"{h % 12 or 12}:{d['t'][14:16]} {'AM' if h < 12 else 'PM'}, {LABEL.get(d['status'], d['status']).lower()}"
+        at = f"{h % 12 or 12}:{d['t'][14:16]} {'AM' if h < 12 else 'PM'}{d.get('there', '')}, {LABEL.get(d['status'], d['status']).lower()}"
         if day == today:
             return at
         said = day.isoformat() if fmt == "ymd" else f"{day.day} {day:%b}" if fmt == "dmy" else f"{day:%b} {day.day}"
@@ -444,12 +445,13 @@ def match(sched, doses):
     return got, other
 
 
-def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None, ended=None, ended_by=None):
+def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None, ended=None, ended_by=None, matched=None):
     """{"scheduled", "taken" (late ones included), "late", "skipped", "other"} of the doses a medication's schedule
     gives on the days (dates) up to today, each counted once its time has come (now: the person's wall-clock datetime)
     or a dose is logged for it; other: the doses logged on those days, up to today, that aren't one of them. doses: the
     medication's, typed and the phone's ({t, status, slot, phone?}). (#1581) The day before the first and the day
-    after the last are matched too, so a dose taken across midnight is the one it's nearest."""
+    after the last are matched too, so a dose taken across midnight is the one it's nearest. matched: what's asked in match's
+    place (phone mode, phone_zones.match)."""
     n = {"scheduled": 0, "taken": 0, "late": 0, "skipped": 0, "other": 0}
     if not days:
         return n
@@ -460,7 +462,7 @@ def schedule_counts(lines, doses, days, now, stop=None, gaps=(), start=None, end
         day = first + timedelta(days=i)
         sched += [(f"{day.isoformat()}T{at}", a) for at, a in scheduled(lines, day, stop, gaps, start, ended, ended_by)]
     lo, hi = first.isoformat(), last.isoformat()
-    got, other = match(sched, [d for d in doses if lo <= str(d.get("t") or "")[:10] <= hi])
+    got, other = (matched or match)(sched, [d for d in doses if lo <= str(d.get("t") or "")[:10] <= hi])
     want, today, at_now = {d.isoformat() for d in days}, now.date().isoformat(), now.strftime("%Y-%m-%dT%H:%M")
     n["other"] = sum(1 for d in other if str(d.get("t") or "")[:10] in want and str(d["t"])[:10] <= today)
     for (at, _), d in zip(sched, got):

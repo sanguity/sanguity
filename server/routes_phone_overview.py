@@ -2,7 +2,8 @@
 built-in person (phone.session), let through by route_policy.PHONE; it asks for their role on the profile.
 
   GET /api/profiles/{pid}/phone/overview   {"day": today, "notices": [{id, said}]: what the app has to tell, over the rest: "damaged",
-             "settings", "zone" (phone_more.notices),
+             "settings", "zone" (phone_more.notices); "zone" has "doses_said" too, a second sentence, where a dose logged of late in
+             another time zone counts for a time here,
              "headline": the latest draw in a sentence, or what there is in place of one, "under": the day of that draw
              and, where the sentence isn't about it, that it has no results here; what will be here; or null,
              "empty": true where the profile holds nothing at all yet, which the headline says then, else false,

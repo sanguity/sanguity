@@ -23,10 +23,10 @@ SCAN = "scan"                 # ... and where it leaves scanned pages
 TAKEN = "sanguity-adding-"    # ... and what it's renamed to once a request has it, so the app can fill the next
 NONE_SAID = "Nothing was picked, so nothing was added."
 UNREAD_SAID = "What you picked couldn't be read, so nothing was added. Pick it again."
-FULL_SAID = "There isn't enough room on this phone to add this. Nothing was saved. Make some room, then add it again."
+FULL_SAID = "There isn't enough space on this phone to add this. Nothing was saved. Free some space, then add it again."
 NO_PAGES_SAID = "There are no scanned pages to save."
 PAGES_SAID = "The scanned pages couldn't be read, so nothing was saved. Try again, or scan them again."
-SCAN_FULL_SAID = "There isn't enough room on this phone to save this scan. Your pages are still here. Make some room, then save it again."
+SCAN_FULL_SAID = "There isn't enough space on this phone to save this scan. Your pages are here only until Sanguity closes. Leave it open, free some space, then save again."
 COUNT_SAID = "Say how many pages were scanned."
 OTHER_PAGES_SAID = "The pages here aren't all of this scan, or not only this scan's, so nothing was saved. Scan them again."
 AHEAD_SAID = "That day is still to come. Give the date on the paper."
@@ -204,11 +204,12 @@ def add(db, pid, who, names, folder):
             activity.log(db, "upload", who, pid, {"upload": up, "files": kept["files"], "bytes": kept["bytes"]})
             return jobs.submit(db, pid, up, who["id"], title=title([name for name, _ in files]))
     except BaseException as e:   # weakened: always raised again, in words where there are some
+        full = phone_backup._is_full(e)   # (before what goes makes some room)
         if up is not None:
             _drop(db, pid, up)
         if isinstance(e, uploads.UploadError):
             raise Refused(str(e), e.status) from None
-        if phone_backup._is_full(e):
+        if full:
             raise Refused(FULL_SAID, 507) from None   # (no figures: what was free then isn't what is now)
         if isinstance(e, OSError):
             log.error("files picked couldn't be added: %s", type(e).__name__)   # never its words: they hold a path
@@ -251,9 +252,12 @@ def scan(db, pid, who, pages, title=None, day=None):
             title = doc_add.titled(title or "") or ("Scanned page" if len(files) == 1 else f"Scan of {len(files)} pages")
             got = doc_add.add(db, pid, who, up, [name for name, _ in files], one=True, paper=(title, day))["added"][0]
         except BaseException as e:   # weakened: always raised again, in words where there are some
+            full = phone_backup._is_full(e)
             if up is not None:
                 _drop(db, pid, up)
-            if phone_backup._is_full(e):
+            if dbm.saved.get():   # it's a document by now: main._answered says what's to be said
+                raise
+            if full:
                 raise Refused(SCAN_FULL_SAID, 507) from None
             if isinstance(e, doc_add.Refused) and e.known:
                 raise Refused("This scan is here already, so it wasn't saved again.", 409) from None
@@ -293,7 +297,7 @@ def scan_done():
 
 def new_upload(db, pid, uid):
     """An upload with a note of it, so that the next start clears it (sweep) unless it's unnoted by then: its id."""
-    with dbm.transaction(db):
+    with dbm.step(db):
         up = uploads.create(db, pid, uid)
         dbm.meta_set(db, f"{ADDING}{up}", str(pid))
     return up

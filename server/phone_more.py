@@ -17,9 +17,9 @@ import base64, contextlib, datetime, json, logging, re, sqlite3, threading
 from fastapi import HTTPException
 
 from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone, phone_backup,
-               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, records, series, settings, summary, uploads, watch_store)
+               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, problems, records, series, settings, steady, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
-from .plainwords import cut, line
+from .plainwords import cut, line, no_day
 
 log = logging.getLogger("sanguity")
 
@@ -29,7 +29,7 @@ CAME_SAID, GONE_SAID, HIDDEN_SAID = "Came with an export", "Its record isn't her
 
 UNREAD_SAID = "Some of this couldn't be read, so it may not all be here."
 SHUT_SAID = "Damaged. Set it again."
-ALSO_SAID = "They're in every backup and export."
+ALSO_SAID = "Saved, but this version can't show them. They're in every backup and export."
 WORDS = {   # what's counted there: (one, many), in this order
     "claim": ("claim", "claims"), "appointments": ("appointment", "appointments"), "payments": ("payment", "payments"), "bills": ("bill", "bills"), "plans": ("plan year", "plan years"),
     "appeals": ("appeal of a claim or dispute of a bill", "appeals of claims and disputes of bills"),
@@ -38,7 +38,9 @@ WORDS = {   # what's counted there: (one, many), in this order
     "workouts": ("workout", "workouts"), "activity": ("day of activity data", "days of activity data"),
     "readings": ("reading taken at home", "readings taken at home"), "ecgs": ("ECG", "ECGs"),
     "rhythm": ("irregular rhythm notification", "irregular rhythm notifications"), "cycle": ("cycle record", "cycle records"),
-    "problems": ("problem or allergy", "problems and allergies"), "family": ("family history entry", "family history entries"),
+    "allergies": ("allergy", "allergies"), "no_allergies": ("record of no known allergies", "records of no known allergies"),
+    "conditions": ("condition", "conditions"),
+    "taken_back": ("allergy or condition taken back or without a name", "allergies and conditions taken back or without a name"), "family": ("family history entry", "family history entries"),
     "weights": ("weight measured at a visit", "weights measured at visits"), "heights": ("height", "heights"),
     "contacts": ("emergency contact", "emergency contacts"), "card": ("emergency card", "emergency cards"),
     "targets": ("target for home readings", "targets for home readings"), "details": ("other detail about the person", "other details about the person"),
@@ -48,8 +50,8 @@ WORDS = {   # what's counted there: (one, many), in this order
     "undated": ("record without a date", "records without a date"), "other": ("other record", "other records")}
 EVENTS = {"claim": "claim", "exercise": "workouts", "ecg": "ecgs", "rhythm": "rhythm", "journal": "journal", "mood": "journal", "cycle": "cycle"}
 # every part of the records beside those (importers.OPTIONAL_KEYS): counted as, or None where it's shown or counted elsewhere
-PARTS = {"upcoming": "appointments", "outOfPocket": "payments", "problems": "problems", "clinicWeights": "weights", "familyHistory": "family",
-         "milestones": None, "watch": None, "imports": None}   # (Labs' marked days; _also's watch data; which import each came from)
+PARTS = {"upcoming": "appointments", "outOfPocket": "payments", "problems": None, "clinicWeights": "weights", "familyHistory": "family",
+         "milestones": None, "watch": None, "imports": None}   # (problem_counts; Labs' marked days; _also's watch data; which import each came from)
 # every table: those with a screen in the app (records in the Timeline, Labs, Medications, Documents, the profile,
 # More itself), …
 ON_SCREEN = frozenset(("profiles", "imports", "import_undos", "events", "series", "results", "documents", "document_text", "doc_links", "doc_catalog", "doc_tags",
@@ -75,11 +77,12 @@ NO_FIELD = "There's no such field here."
 FOR_ALL = "For every profile on this phone"
 UNIT_FIELDS = (("lab", "Lab tests"), ("weight", "Weight"), ("temperature", "Temperature"), ("height", "Height"))   # as Settings has them
 LABS_MOST = 500   # labs offered for a range of the person's own
-CONFIRM_SAID = "Type the profile's name to remove it."
+CONFIRM_SAID = "Type {} to remove these records."   # (the name in quotation marks)
 EXPORT_SAID = "Anyone with this file can read these records."
 
 DAMAGED_SAID = phone_damage.DAMAGED_SAID
 ZONE_SAID = "Your phone is on another time zone now. Doses stay at the same clock times."
+DOSES_SAID = "Doses you logged before count for the nearest time here, so check Today. Before a long trip, ask your doctor or pharmacist how to move your times."
 ZONE_META = "phone.zone"   # meta, plain: {"year", "offsets"}: the phone's clock against UTC over a year, as of the last opening
 
 
@@ -285,7 +288,50 @@ def _in_page(data):
         if key:
             n[key] = len(_list(_dict(data.get(part)).get("payments") if part == "outOfPocket" else data.get(part)))
     n["family"] += len(_list(data.get("hiddenFamily")))
+    for key, k in problem_counts(data).items():
+        n[key] = n.get(key, 0) + k
     return n
+
+
+def _allergy_rows(data):
+    """(the records' rows with a condition that only says none is known ("No known allergies") as the allergy record it is, the rest as
+    they are; those of them, not taken back, that say none is known and nothing more, by problems.py's rule, with their words: one that says
+    more, "No known drug allergies except penicillin", is an allergy's). One whose name is such a record's code ("716186003", of a file that
+    has no words for it) has the code's words."""
+    rows, none = [], []
+    for p in _list(data.get("problems")):
+        its = {"name": p.get("name"), "status": p.get("status")} if isinstance(p, dict) else {}
+        if its and p.get("type") != "Allergy" and (problems.none_code(its) or problems._says_none(its)):
+            p = {**p, "type": "Allergy", "substance": ""}
+        elif isinstance(p, dict) and p.get("type") == "Allergy" and (name := problems._allergy_name(p)) in problems.NKA_CODES:
+            p = {**p, "code": name, "substance": problems.NKA_CODES[name]}
+        rows.append(p)
+        if isinstance(p, dict) and p.get("type") == "Allergy" and not problems._WRONG.match(problems._text(p.get("status"))):
+            words = problems._says_none(p) or (problems._allergy_name(p) if problems.none_code(p) and not problems._reacted(p) else "")
+            if words:
+                none.append((p, words))
+    return rows, none
+
+
+def problem_counts(data):
+    """The records' allergies and conditions counted, {one of WORDS: how many}: each once whatever says it, the ended ones too, an allergy
+    being what the list of them has (_problems); how many say that there's no allergy and nothing more; and how many rows are none of these,
+    as they were taken back or have no name."""
+    known, n = {"allergies": set(), "conditions": set()}, {"no_allergies": 0, "taken_back": 0}
+    rows, none = _allergy_rows(data)
+    alone = {id(p) for p, _ in none}
+    for p in rows:
+        if id(p) in alone:
+            n["no_allergies"] += 1
+            continue
+        p = _dict(p)
+        kind = "allergies" if p.get("type") == "Allergy" else "conditions"
+        name = line(problems._allergy_name(p) if kind == "allergies" else problems._text(p.get("name"))).casefold()
+        if problems._WRONG.match(problems._text(p.get("status"))) or not name:
+            n["taken_back"] += 1
+        else:
+            known[kind].add(name)
+    return {**{k: len(x) for k, x in known.items()}, **n}
 
 
 def _rows(db, table, pid):
@@ -294,7 +340,7 @@ def _rows(db, table, pid):
 
 def _also(db, pid, watched=True):
     """{one of WORDS: how many}, each record in one of them. watched: False leaves the watch data out."""
-    n = dict(records.made(db, pid, "also", None, lambda page, ids: _in_page(json.loads(page))) or {})
+    n = dict(records.made(db, pid, "also", None, lambda page, ids: _in_page(steady.loads(page))) or {})
 
     def add(key, k):
         n[key] = n.get(key, 0) + k
@@ -318,13 +364,118 @@ def _also(db, pid, watched=True):
     return {k: n[k] for k in WORDS if n.get(k)}
 
 
-def also(db, pid):
-    """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "unread"}: what's kept and has no screen in this version of the app, the
-    Timeline's "later" among it; said: where it is all the same, null with none."""
+_PARTLY = re.compile(r"(\d{4})(?:-(\d\d))?")   # a date with no day, or no month
+
+
+def _since(dates, word, d):
+    """{"day", "day_said"} of a problem's date as recorded: "Noted Apr 2, 2019", "Noted Apr 2019" or "Noted 2019"; null where it names none."""
+    if no_day(d):
+        return {"day": None, "day_said": None}
+    with contextlib.suppress(ValueError):
+        return {"day": datetime.date.fromisoformat(d).isoformat(), "day_said": f"{word} {dates.on(d)}"}
+    part = _PARTLY.fullmatch(d)
+    if part and 1 <= int(part[2] or 1) <= 12:
+        return {"day": None, "day_said": f"{word} {datetime.date(2000, int(part[2]), 1):%b} {part[1]}" if part[2] else f"{word} {d}"}
+    return {"day": None, "day_said": None}
+
+
+_ALLERGIC = re.compile(r"allerg|anaphyla|hypersensitiv", re.I)   # a condition named as an allergy
+
+
+def _by_words(rows, words):
+    """What rows say, words(row) each, once whatever its case, with the sources of those who say it: [(the words, [sources])]."""
+    out = {}
+    for p in rows:
+        srcs = out.setdefault(words(p).casefold(), (words(p), []))[1]
+        if (src := problems._text(p.get("src"))) and src not in srcs:
+            srcs.append(src)
+    return list(out.values())
+
+
+def _allergy_said(a):
+    """An allergy's name (problems.allergies'); one whose words name nothing, or say that none is known, with its reactions, as the emergency card has
+    them: "NKDA (Hives)"."""
+    bare = problems._no_name(a["name"]) or problems._only_none(a["name"])
+    return a["name"] + (f" ({', '.join(a['reactions'])})" if bare and a["reactions"] else "")
+
+
+def _also_ended(name, said):
+    """"Penicillin is also recorded as resolved by Hospital B.": of one that's listed, what other records say. said: [(status, [sources])]."""
+    return f"{name} is also recorded " + " and ".join(f"as {status.lower()}" + (f" by {', '.join(srcs)}" if srcs else "") for status, srcs in said) + "."
+
+
+def _problems(data, metas):
+    """What a profile's records say of its allergies and conditions, by the rules of the emergency card and the doctor summary (problems.py), but that no allergy
+    record that wasn't taken back goes unsaid: {"allergies", "conditions": [[name, date]], "none": the records that wholly say none is known, each in its words
+    with those who recorded these; "ended", "past": those not current; "allergies_ended", "conditions_ended":
+    of those listed, what other records say ended; "only_none": whether none known is all they say of allergies, "unread": whether a row can't be read}. metas: the imports' own."""
+    left, isnt = [], lambda p: bool(problems._WRONG.match(problems._text(p.get("status"))))   # taken back
+    for m in metas:
+        records.meta_of(m, left)
+    every, none = _allergy_rows(data)
+    alone, over = {id(p) for p, _ in none}, lambda p: bool(problems._ENDED.match(problems._text(p.get("status"))))
+    rows = [p for p in every if isinstance(p, dict) and id(p) not in alone]
+    allergies, conditions = problems.allergies({"problems": rows})[0], problems.conditions({"problems": rows})
+    listed = {a["name"].lower() for a in allergies}
+    past = problems.allergies({"problems": [{**p, "status": ""} for p in rows if p.get("type") == "Allergy" and not isnt(p) and problems._allergy_name(p).lower() not in listed]})[0]
+    ended = {a["name"].lower(): f"“{_allergy_said(a)}”" if problems._NKA.match(a["name"]) else _allergy_said(a) for a in past}   # ("No known drug allergies except penicillin")
+    for p, words in none:
+        if over(p):
+            ended.setdefault(words.lower(), f"“{words}”")
+    said = {id(p): words for p, words in none}
+    current = [p for p, _ in none if not over(p)]
+    was = {}   # {a current condition: the rows that say it isn't}
+    for p in rows:
+        if p.get("type") != "Allergy" and problems._status(p) not in problems._CURRENT + problems._LEFT_OUT:
+            was.setdefault(problems._text(p.get("name")).casefold(), []).append(p)
+    return {"allergies": [[_allergy_said(a), a["date"]] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
+            "none": "; ".join(w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for w, srcs in _by_words(current, lambda p: said[id(p)])),
+            "ended": sorted(ended.values(), key=lambda w: w.strip("“").lower()),
+            "past": [f"{c['name']} ({c['status']})" for c in conditions if not c["active"]],
+            "allergies_ended": [_also_ended(_allergy_said(a), a["ended"]) for a in allergies if a.get("ended")],
+            "conditions_ended": [_also_ended(c["name"], _by_words(was[c["name"].casefold()], lambda p: problems._text(p.get("status"))))
+                                 for c in conditions if c["active"] and c["name"].casefold() in was],
+            "only_none": bool(current) and not (allergies or ended or any(_ALLERGIC.search(problems._text(p.get("name"))) for p in rows if not isnt(p))),
+            "unread": any(x[:2] == ("meta", "problems") for x in left)
+            or any(not isnt(p) and not line(problems._allergy_name(p) if p.get("type") == "Allergy" else problems._text(p.get("name"))) for p in rows)}
+
+
+def _named(db, pid, uid):
+    """{"allergies", "allergies_said", "allergies_none", "conditions", "conditions_said"} (also), and whether something of them can't be read. Both lists are null
+    where nothing is known of them: an empty one says that the records name none."""
+    def made(there):
+        metas = lambda: [m for m, in there.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (pid,))]   # noqa: E731
+        return records.made(there, pid, "problems", None, lambda page, ids: _problems(steady.loads(page), metas())) or _problems({}, ())
+    got, unread = _seen(db, pid, ("imports",), made)
+    if got is None:
+        return {"allergies": None, "allergies_said": None, "allergies_none": False, "conditions": None, "conditions_said": None}, True
+    dates, unread = _dates(db, uid), bool(unread or got["unread"])
+
+    def said(*parts):
+        return line(" ".join(x for x in parts if x)) or None
+    return {"allergies": [{"name": line(name), **_since(dates, "Noted", d)} for name, d in got["allergies"] if line(name)],
+            "allergies_said": said(f"{got['none']}." if got["none"] and not unread else "",   # (one that can't be read may be an allergy)
+                                   *got["allergies_ended"],
+                                   f"Recorded as resolved or inactive: {', '.join(got['ended'])}." if got["ended"] else ""),
+            "allergies_none": got["only_none"] and not unread,
+            "conditions": [{"name": line(name), **_since(dates, "Since", d)} for name, d in got["conditions"] if line(name)],
+            "conditions_said": said(*got["conditions_ended"], f"Recorded as not current: {', '.join(got['past'])}." if got["past"] else "")}, unread
+
+
+def also(db, pid, uid):
+    """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "allergies", "allergies_said", "allergies_none", "conditions",
+    "conditions_said", "unread"}: what's kept and has no screen in this version of the app, the Timeline's "later" among it; said: where it is all the same, null with none.
+    allergies and conditions: those the emergency card and the doctor summary have, all of them in their order, [{"name", "day", "day_said":
+    "Noted Apr 2, 2019"}], day null where the record names no whole day, both null without a date; null instead of a list where nothing can
+    be told of them. The two: what else records say, null with nothing: that none is known, in the words of each
+    that says so, that one listed ended by others, and those that ended. allergies_none: that
+    allergies_said says nothing but that none are known. kinds counts allergies and conditions only where their list is null."""
     watched = phone_damage.watch_opens(db, pid)
     n, unread = _seen(db, pid, IN_ALSO, lambda there: _also(there, pid, watched))
-    n, unread = n or {}, unread or (UNREAD_SAID if not watched or shut(db, pid) & set(SETTINGS_ALSO) else None)
-    return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()], "unread": unread}
+    named, some = _named(db, pid, uid)
+    n = {k: x for k, x in (n or {}).items() if named.get("allergies" if k == "no_allergies" else k) is None}   # (those with a list aren't counted beside it)
+    unread = unread or (UNREAD_SAID if some or not watched or shut(db, pid) & set(SETTINGS_ALSO) else None)
+    return {"said": ALSO_SAID if n else None, "kinds": [{"kind": k, "n": x, "said": _n(x, WORDS[k])} for k, x in n.items()], **named, "unread": unread}
 
 
 # ---------------------------------------------------------------- the profile
@@ -344,7 +495,7 @@ def _choices(of):
 def _labs(db, pid):
     """[{"name", "unit"}] of the labs a range of the person's own can be for: as the records name them, in numbers."""
     def make(page, ids):
-        found = {(s["name"], s["unit"]) for s in _list(json.loads(page).get("labs")) if isinstance(s, dict) and s.get("pts") and not s.get("watch")
+        found = {(s["name"], s["unit"]) for s in _list(steady.loads(page).get("labs")) if isinstance(s, dict) and s.get("pts") and not s.get("watch")
                  and s.get("panel") != "Vitals" and all(isinstance(s.get(k), str) and 0 < len(s[k]) <= most for k, most in (("name", 120), ("unit", 30)))}
         return [{"name": n, "unit": u} for n, u in sorted(found, key=lambda x: (x[0].casefold(), x))][:LABS_MOST]
     return records.made(db, pid, "range labs", None, make) or []
@@ -366,7 +517,7 @@ def profile(db, pid, uid):
     gone = shut(db, pid, uid)
     fields = [{**f, "said": SHUT_SAID} if _SET_BY.get(f["key"], "units") in gone else f for f in fields or []]
     unread = unread or (UNREAD_SAID if gone & {"units", *_SET_BY.values()} else None)
-    return {"fields": [whole, *fields], "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID},
+    return {"fields": [whole, *fields], "removing": {"said": _removing(db, pid, name), "backup": _backup(db, pid, uid), "confirm": CONFIRM_SAID.format(_quoted(name))},
             "export": {"said": EXPORT_SAID}, "unread": unread}
 
 
@@ -470,15 +621,19 @@ def _all_of_it(db, pid):
     return [_n(*x) for x in of if x[0]]
 
 
+def _quoted(name):
+    return f"“{cut(line(name), pt.NAME_MOST)}”"
+
+
 def _removing(db, pid, name):
-    whose, all_ = f"“{cut(line(name), pt.NAME_MOST)}”", None
+    whose, all_ = _quoted(name), None
     try:
         all_ = _all_of_it(db, pid)
         if not all_ and str(pid) not in phone_backup._filled(db):
             return f"This removes {whose} from this phone. Nothing was added to it."
     except phone_damage.ERRORS as e:   # damaged: removing it takes no less
         log.error("what a profile holds couldn't be counted: %s", type(e).__name__)
-    return f"This removes everything in {whose} from this phone{f': {_and(all_)}' if all_ else ''}. It can't be undone."
+    return f"It can't be undone. This removes everything in {whose} from this phone{f': {_and(all_)}' if all_ else ''}."
 
 
 def _backup(db, pid, uid):
@@ -535,6 +690,20 @@ def _doses_go_on(db, uid):
     return False
 
 
+def _logged_elsewhere(db, uid):
+    """Whether a dose of a schedule that goes on was logged in another time zone in the last day, or in the last week for one with doses
+    on some days of it only."""
+    for pid, *_ in phone_damage.people(db)[0]:
+        b = phone_meds._Book(db, pid, uid)
+        for key, ds in b.doses.items():
+            lines = [r for r in b.lines if r.get("med") == key and r.get("times") and not r.get("paused") and not r.get("asneeded")
+                     and (med_reminders.ends(r, next((m for m in b.meds if m["key"] == key), None))[0] or b.iso) >= b.iso]
+            back = phone_meds.DAY * (1 if all(len(r.get("days") or ()) == 7 for r in lines) else 7)
+            if lines and any("moment" in d and d["moment"] >= b.instant - back for d in ds):
+                return True
+    return False
+
+
 def _noted(db):
     """ZONE_META's value, None with none or one that isn't as it's written here (a restored file's may hold anything)."""
     with contextlib.suppress(ValueError, TypeError, RecursionError):
@@ -561,8 +730,8 @@ def _another_zone(db, uid):
 
 def notices(db, uid):
     """[{"id", "said"}], what the Overview says above everything else: "damaged", which leads to the export; "settings", those at
-    their defaults as they can't be read, which leads to the profile; then "zone". The first two are in /api/me's "damaged" in the
-    same words (phone.told), for the screens without these: only one of the two is shown. Damaged is a fault found in the database,
+    their defaults as they can't be read, which leads to the profile; then "zone", with "doses_said", a second sentence, where a
+    dose of late was logged elsewhere. The first two are in /api/me's "damaged" in the same words (phone.told), for the screens without these: only one of the two is shown. Damaged is a fault found in the database,
     never a check that couldn't be made; without one, a record that couldn't be read since the app opened and still can't be, or
     that the start found lost, a profile's or not; a person who may be missing is said there too. Never inside a transaction, as it may note the zone."""
     said, lost = None, ""
@@ -576,6 +745,8 @@ def notices(db, uid):
     try:
         if _another_zone(db, uid):
             out.append({"id": "zone", "said": ZONE_SAID})
+            if _logged_elsewhere(db, uid):
+                out[-1]["doses_said"] = DOSES_SAID
     except (sqlite3.Error, crypto.KeyError_, ValueError) as e:   # a damaged or full phone: the notice waits, the others are said
         log.error("the time zone couldn't be looked at: %s", type(e).__name__)
     return out
