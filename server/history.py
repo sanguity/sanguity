@@ -198,9 +198,10 @@ def _entry(db, pid, imp):
 
 
 def _left(db, pid, iid):
-    """What undoing the import leaves and changes: as one text ("note"), and each sentence of it where there's any ("notes")."""
+    """What undoing the import leaves and changes: as one text ("note"), and each sentence of it where there's any ("notes"); "can_undo" too, false, where it
+    can't be undone."""
     notes, note = phone_undo.left(db, pid, iid)
-    return {"note": note, **({"notes": notes} if notes else {})}
+    return {"note": note, **({"notes": notes} if notes else {}), **({"can_undo": False} if note == phone_undo.CANT_SAID else {})}
 
 
 def _file(db, pid, e):

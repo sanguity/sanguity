@@ -2868,7 +2868,8 @@ class NeverStuck(Undo):
                     if rows:
                         db.execute("UPDATE sync_changes SET previous=? WHERE import_id=?", (records._enc({**found, "detail": {"type": "labs", "rows": []}}), imports[0]))
                     db.execute("UPDATE sync_changes SET previous='enc:broken' WHERE import_id=?", (imports[hurt],))
-                self.assertEqual(self.note(pid, imports[0]), phone_undo.CANT_SAID if refused else None)
+                entry = next(x for x in inside("GET", f"/api/profiles/{pid}/imports").json()["imports"] if x["id"] == imports[0])
+                self.assertEqual((entry["note"], entry["can_undo"]), (phone_undo.CANT_SAID, False) if refused else (None, True))
                 if refused:
                     whole, r = everything(pid), undone(pid, imports[0])
                     self.assertEqual((r.status_code, r.json()["detail"], everything(pid)), (409, phone_undo.UNREADABLE, whole))
