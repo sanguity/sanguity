@@ -203,6 +203,13 @@ def _void(d):
     return "denied" if VOID_STATUS.search(status) else None
 
 
+def _end_of(d, e):
+    """The day a listing's record gives as its end, None with none: (phone mode) nor with a day of the year 1, which stands for none, where its status
+    doesn't say that it ended."""
+    end = _day(d.get("end") or d.get("stop") or e.get("end"))
+    return None if config.PHONE and (end or "").startswith("0001-") and not _stopped(_text(d.get("status"))) else end
+
+
 def history(data, keyed=None, ends=()):
     """The profile's medications as spans, changes and fills (see above), sorted by name. data: the assembled records.
     ends: the ids of the records that give an end data leaves out (as_on())."""
@@ -224,7 +231,7 @@ def history(data, keyed=None, ends=()):
                                "quantity": _text(d.get("quantity"))[:40] or None, "void": _void(d)})
             continue
         g["listings"].append({"t": day, "id": e.get("id"), "title": title, "dose": _text(d.get("instructions")),
-                              "status": _text(d.get("status")), "end": _day(d.get("end") or d.get("stop") or e.get("end")),
+                              "status": _text(d.get("status")), "end": _end_of(d, e),
                               "prescriber": _text(d.get("prescriber")) or None, "source": _text(d.get("src")) or None,
                               "rxnorm": _text(d.get("rxnorm")) or None, "import": e.get("imp")})
     for x in (x for g in groups.values() for x in g["listings"]):
@@ -1480,7 +1487,7 @@ def as_on(data, day, tz=None):
             continue
         if since:
             e = {**e, "t": early[str(e["id"])][0]}
-        end, status = _day(d.get("end") or d.get("stop") or e.get("end")), _text(d.get("status"))
+        end, status = _end_of(d, e), _text(d.get("status"))
         if since or (end or "") > day:
             if not since and not _stopped(status):
                 ahead[str(e.get("id"))] = end

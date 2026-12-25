@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(mode.ROOT, "tools"))
 import make_samples   # noqa: E402
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
 
-from server import calendar, clock, importers, med_log, med_reminders, med_supply, medications, once, phone, phone_meds, profiles as prof   # noqa: E402
+from server import calendar, clock, config, importers, med_log, med_reminders, med_supply, medications, once, phone, phone_meds, profiles as prof   # noqa: E402
 from server import db as dbm, records, routes_meds, settings, supply, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -604,6 +604,30 @@ class Page(Same):
         with database() as db:
             self.assertEqual({(r["from"], r["until"]) for r in med_reminders.listing(db, pid)}, {(first, "2027-03-01"), (first, last), ("2026-12-01", last)})
 
+    def test_an_end_in_the_year_1_of_one_thats_taken(self):
+        """It's no end where the status doesn't say that it ended: the lists, the schedule, and the reminders have it as taken now. A server's records are as they were."""
+        first, taken = "0001-01-01", {"Activol": ("2026-01-01", "Active"), "Plainol": ("2026-01-01", ""), "Nonol": ("0001-01-01", "Active"), "Oddol": ("2026-01-01", "Unknown")}
+        over = {"Stopol": "Stopped", "Donol": "Completed", "Holdol": "On hold"}
+        settle()
+        pid, data = profile(), listed(*(med(n, start, "One", status, end=first) for n, (start, status) in taken.items()), *(med(n, "2026-01-01", "One", status, end=first) for n, status in over.items()))
+        bring(pid, data)
+        for name in taken:
+            line(pid, name.lower(), ["08:00"], [ONE], start="2026-01-01")
+        with now(NOON):
+            got, pages = whole(pid)
+            with database() as db:
+                rows = {r["name"]: med_reminders.ends(r, m) for m in medications.of_records(db, pid) for r in med_reminders.listing(db, pid) if r["med"] == m["key"]}
+        self.assertEqual(({m["name"]: m["schedule_said"] for m in got["now"]}, {m["name"] for m in got["ended"]}), (dict.fromkeys(taken, "1 tablet at 8:00\u00a0AM every day"), {*over}))
+        self.assertEqual(rows, dict.fromkeys(taken, (None, None)))
+        self.assertEqual({p["name"]: p["schedule"][0]["state_said"] for p in pages.values() if p["name"] in taken}, dict.fromkeys(taken, "Remind me on"))
+        self.assertEqual({r["name"] for r in got["today"]}, {*taken})
+        said = json.dumps([got, pages])
+        self.assertFalse(re.search(r"Jan 1, 1\b", said), said)
+        then = medications.as_on({**data, "medications": medications.history(data)}, "2026-06-01")
+        self.assertEqual({m["name"] for m in then if m["stop"] is None}, {*taken}, "as they were on a day, too")
+        with mock.patch.object(config, "PHONE", False):   # weakened: a server's answer for the same records
+            self.assertEqual({m["name"]: m["stop"] for m in medications.history(data) if m["name"] in taken}, {n: start for n, (start, _) in taken.items()})
+
     def test_a_schedule_of_the_first_and_the_last_day(self):
         """Only a start in the year 1 is none, and only an end in 9999: a line that never begins, or that ended then, says its day."""
         first, last = "0001-01-01", "9999-12-31"
@@ -671,7 +695,7 @@ class Page(Same):
             begun = [x for x in whens if not re.search("no start", x)] or whens
             real = begun[-1:] if "and now" in found or not re.search("no start", found, re.I) else whens   # (an earlier listing may have an end)
             if any(re.search(r"0001|9999|Jan 1, 1\b", x) for x in said) or no_end and any(re.search(day, x) for x in [under if where == "ended" and "listed as" not in under else "", *real]) \
-                    or re.search("with no end|no start or end", found, re.I) and where == "ended" and cases[p["name"]][1] != first:
+                    or re.search("with no end|no start or end", found, re.I) and where == "ended" and cases[p["name"]][1::2] != (first, "own"):
                 bad.append((cases[p["name"]], where, said))
         self.assertEqual(bad[:5], [], len(bad))
         self.assertGreater(len(pages), 500)

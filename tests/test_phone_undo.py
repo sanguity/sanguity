@@ -930,6 +930,17 @@ class Medications(Undo):
         self.assertEqual((r["left"], [x for x in r["notes"] if not x["open"] and ("chedule" in x["said"] or "was set" in x["said"])]), (None, []))
         return [x["said"] for x in r["notes"]], adding.saved(pid, jid)["import_id"]
 
+    def test_an_end_in_the_year_1_stops_nothing(self):
+        """A newer listing that's Active and has a day of the year 1 as its end, or its start too: the schedule goes on, and nothing is said of an end."""
+        for again in (NEW, "0001-01-01"):
+            pid = new_profile()
+            self.added(pid, an_export([self.ONE]))
+            self.line(pid, "Fictionamide 5 mg")
+            n, it = self.reminders(pid), record(7, "Fictionamide 5 mg", again, "med")
+            notes, _ = self.reviewed_notes(pid, an_export([it], {"7": {"status": "Active", "end": "0001-01-01"}}))
+            self.assertEqual([x for x in notes if re.search("chedule|stop|end", x)], [], again)
+            self.assertEqual((n > 0, self.reminders(pid)), (True, n))
+
     def test_a_hidden_one_gets_the_name_of_one_thats_shown(self):
         """Its schedule doesn't go along till the record is shown again: then it's said, and paused, as it reminded nobody; and it comes back at Undo, still paused."""
         pid = new_profile()
