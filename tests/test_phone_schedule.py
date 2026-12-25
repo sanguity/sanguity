@@ -18,7 +18,7 @@ import test_phone_mode as mode   # sets phone mode's environment, before the app
 import test_phone_meds as made
 from pagejs import DOM_PAGE, page_js
 
-from server import clock, db as dbm, history, med_log, med_reminders, medications, phone, phone_meds, phone_schedule, records   # noqa: E402
+from server import clock, config, db as dbm, history, med_log, med_reminders, medications, phone, phone_meds, phone_schedule, records   # noqa: E402
 
 inside, database, now, line, bring, listed, med, meds_of = mode.inside, mode.database, made.now, made.line, made.bring, made.listed, made.med, made.meds_of
 NOON, ONE, DAILY, KEY = made.NOON, made.ONE, made.DAILY, "fictionamide"
@@ -1086,6 +1086,27 @@ class MovedBack(Case):
                     self.assertTrue(all(len(t) < 2 for t in self.days(pid).values()), self.days(pid))
 
 
+class Amounts(Case):
+    def test_kept_and_said_as_typed(self):
+        """An amount with up to 6 decimals is the one the schedule, today's row and the logged dose, typed or a watch's, say."""
+        for typed, n, words in (("0.00025", 0.00025, "0.00025 mg"), ("0.000025", 0.000025, "0.000025 mg"), ("1234.567891", 1234.567891, "1234.567891 mg"), ("99999.123456", 99999.123456, "99999.123456 mg"),
+                                ("2", 2, "2 mg"), ("0,5", 0.5, "0.5 mg"), ("0.250000", 0.25, "0.25 mg")):
+            with self.subTest(typed):
+                pid = made.simple(None)
+                r = ask("POST", pid, {**of(pid)["new"], "times": at(("08:00", typed, "mg"))}).json()["lines"][0]
+                self.assertEqual((r["times"][0]["amount"], r["said"].split(" at ")[0]), (n, words))
+                (row,) = meds_of(pid)["today"]
+                self.assertIn(words, json.dumps(row))
+                self.assertEqual(made.tap(pid, row["id"]).status_code, 201)
+                with made.database() as db:
+                    (d,) = med_log.listing(db, pid)
+                    self.assertEqual((d["amount"], med_reminders.said(d)), (n, words))
+                watch = {"med_doses": [["2026-12-01T08:00:00-05:00", "Fictipril", "taken", n, "mg"]]}
+                self.assertEqual(med_log.phone_doses(watch)[0]["dose"], words)
+        with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
+            self.assertEqual((med_reminders.amount({"amount": 0.00025})["amount"], med_reminders.said({"amount": 1234.5678, "unit": "mg"})), (0.0003, "1234.57 mg"))
+
+
 class Refused(Case):
     def test_the_engines_own(self):
         """What the page's form can't send, or leaves to the server: refused in the engine's words, and nothing sent is said."""
@@ -1096,8 +1117,9 @@ class Refused(Case):
                                   ({"times": ["zebra"]}, whole, "times"), ({"times": [{"at": 800}]}, whole, "times"), ({"times": "zebra"}, "Give at least one time of day.", "times"),
                                   ({"times": at("07:00", ("08:00", 100001, ""))}, "Amount at time 2 is too big. Give an amount of 100,000 or less.", "amount"),
                                   ({"times": at(("08:00", 10 ** 400, ""))}, "Amount at time 1 is too big. Give an amount of 100,000 or less.", "amount"),
-                                  ({"times": at("07:00", ("08:00", "0.00001", ""))}, "Amount at time 2 isn't a number above 0.", "amount"),
-                                  ({"asneeded": True, "usual": {"amount": 0.00004}}, "The usual amount isn't a number above 0.", "amount"), ({"times": at(("08:00", True, ""))}, "Amount at time 1 isn't a number above 0.", "amount"),
+                                  ({"times": at("07:00", ("08:00", "0.0000001", ""))}, "Amount at time 2 has more decimals than are kept (6).", "amount"),
+                                  ({"times": at(("08:00", "0,1234567", ""))}, "Amount at time 1 has more decimals than are kept (6).", "amount"),
+                                  ({"asneeded": True, "usual": {"amount": 0.0000004}}, "The usual amount has more decimals than are kept (6).", "amount"), ({"times": at(("08:00", True, ""))}, "Amount at time 1 isn't a number above 0.", "amount"),
                                   ({"times": at(("08:00", ["zebra"], ""))}, "Amount at time 1 isn't a number above 0.", "amount"), ({"times": at(("08:00", 1, 7))}, "Give the unit as words: tablets, ml.", "amount"),
                                   ({"times": at(("08:00", 1, "zebra" * 9))}, "The unit is too long (at most 40 characters).", "amount"),
                                   ({"asneeded": True, "usual": {"amount": 100001}}, "The usual amount is too big. Give an amount of 100,000 or less.", "amount"),

@@ -134,7 +134,7 @@ def lines(db, pid, uid, name):
 
 def _number(v, what):
     """mrNum: an amount as typed, "1,5", or a number; None for none. what: names it in a refusal, as the page does. Here one
-    that would be kept as 0 isn't above 0 either, one too big is said to be, and one that can't be read for its comma says how to write it,
+    with more decimals than are kept is refused, one too big is said to be, and one that can't be read for its comma says how to write it,
     as a result typed in does."""
     if v is None or isinstance(v, str) and not v.strip():
         return None
@@ -146,8 +146,8 @@ def _number(v, what):
         raise _refuse(f"{what} isn't a number above 0.", "amount")
     if n > mr.AMOUNT_MAX:
         raise _refuse(f"{what} is too big. Give an amount of {mr.AMOUNT_MAX:,} or less.", "amount")
-    if not mr.amount({"amount": n})["amount"]:
-        raise _refuse(f"{what} isn't a number above 0.", "amount")
+    if mr.over(n):
+        raise _refuse(f"{what} has more decimals than are kept ({mr.KEPT}).", "amount")
     return n
 
 

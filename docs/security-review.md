@@ -2497,13 +2497,17 @@ plain on purpose (`AtRest`).
   folder (mode 700, the file 600), read back whole before it's offered, and deleted once the app says whether it was
   saved, or cleared by the next one or the next start. While it's made, the archive is there too, its fields and files
   sealed as in the data folder.
+- **A file that's gone or damaged** on the phone doesn't stop a backup: its answer says how many of each kind are missing from
+  it or damaged in it, never which (`phone_backup._lacks_said`), and the status keeps that until a whole one is saved.
 - **What an older file gives away:** its own records, and the phone's keys, which open what's sealed on that phone, but no
   other backup: each has a key of its own. So a file with a password says nothing of the records to someone who also has an
   older one, without a password or with another. Setting or changing the password changes no file already saved: one saved
   without still opens without.
 - **Who made a file:** a file without a password doesn't show it. Anyone can make one that's whole and opens, with records
   of their choosing, and a restore takes those as they are: it checks that they're laid out as the engine's own, not that
-  they're true. A password shows only that whoever made the file knew it. So whoever can write where a file without one is
+  they're true. Its tables and indexes have to be what the schema steps up to its version make (`backup.layout`: the words of
+  each, without comments and spaces), so a released step's statements can't change: `tests/test_phone_restore.py` `Layout` holds
+  them. An update that it says is under way holds nothing on a phone, which has none (`updater.at_start`). A password shows only that whoever made the file knew it. So whoever can write where a file without one is
   kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
   a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they
   ever get at the phone's data or an update's copy of it.

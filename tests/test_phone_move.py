@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_move.py
 """
-import contextlib, datetime, io, json, logging, os, re, shutil, sys, unittest, zipfile
+import contextlib, datetime, io, json, logging, os, re, shutil, sqlite3, sys, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +31,7 @@ import test_phone_review as rev   # noqa: E402
 from test_phone_review import add, added, answer, new_profile, pressed, review, said, visit   # noqa: E402
 from test_phone_undo import SCRAP, everything   # noqa: E402
 
-from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, medications, phone, phone_move,   # noqa: E402
+from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, med_supply, medications, phone, phone_move, phone_undo,   # noqa: E402
                     profiles as prof, records, settings, watch_store)
 
 inside = mode.inside
@@ -900,6 +900,35 @@ class Hostile(unittest.TestCase):
                 self.assertEqual([x for x in said(r) if "as Sanguity has" in x], [words] if words else [])
                 self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], kept)
 
+    def test_a_small_amount_there_and_back(self):
+        """An amount of 6 decimals is the same on another phone; one with more is never rounded: it alone is left out, and that's said."""
+        kept, over = {"amount": 0.000025, "unit": "mg"}, {"amount": 0.0000255, "unit": "mg"}
+        key = medications.med_key("Fictipril 10 mg")
+        about = {"med": key, "name": "Fictipril 10 mg", "days": list(med_reminders.DAYS), "from": "2026-12-01", "until": None, "tz": "", "on": False}
+
+        def files(a, b):
+            return {**(have := self.typed({"t": "2026-12-20T08:00", "slot": None, "status": "taken", **a}, {"t": "2026-12-20T09:00", "slot": None, "status": "taken", **b})), "data.json": json.dumps(
+                {**json.loads(have["data.json"]), "reminders": [{**about, "times": ["08:00", "20:00"], "amounts": [a, b]}, {**about, "times": [], "asneeded": True, "dose": b}],
+                 "supply": [{"med": key, "name": "Fictipril 10 mg", "usual_qty": b, "counts": [{"day": "2026-12-01", **a}, {"day": "2026-12-02", **b}]}]})}
+
+        def have(pid):
+            return ([(d["amount"], d["unit"]) for d in sorted(med_log.listing(made.DB, pid), key=lambda d: d["t"])], [r["amounts"] + [r["dose"]] for r in med_reminders.listing(made.DB, pid)],
+                    [(s["usual_qty"], [c["amount"] for c in s["counts"]]) for s in med_supply.listing(made.DB, pid)])
+        pid = new_profile()
+        r, _ = brought(pid, files(kept, kept))
+        want = ([(0.000025, "mg")] * 2, [[kept, kept, None], [kept]], [(kept, [0.000025] * 2)])
+        self.assertEqual((have(pid), [x for x in said(r) if "decimals" in x]), (want, []))
+        self.assertTrue([x for x in said(r) if "0.000025 “mg”" in x], said(r))
+        to = new_profile()
+        brought(to, parts(exported(pid)))
+        self.assertEqual(have(to), want)
+        pid, none = new_profile(), {"amount": None, "unit": ""}
+        r, _ = brought(pid, files(kept, over))
+        self.assertEqual(have(pid), ([(0.000025, "mg"), (None, "")], [[kept, none, None], [None]], [(None, [0.000025])]))
+        self.assertEqual([x for x in said(r) if "decimals" in x],
+                         ["5 amounts in this file (of 1 logged dose, 1 schedule time, 1 as-needed dose, 1 usual quantity and 1 supply count) have more decimals than are kept (6), so they're left out."])
+        self.assertEqual([x["open"] for x in r["notes"] if "decimals" in x["said"]], [True])
+
     def test_more_doses_than_are_kept(self):
         """The pages and the reminders go through them each time: at most 100 a day and 50,000 in all, the newest, whoever says how many."""
         def doses(n, a_day):   # (oldest first, a_day of them a minute apart from noon)
@@ -1059,6 +1088,26 @@ class Undo(unittest.TestCase):
         self.assertIsNone(units())
         r, _ = brought(pid, files_of(about=ABOUT))   # and it's a profile with nothing in it again
         self.assertEqual(about_of(r)["Birth date"], "Mar 14, 1986")
+
+    def test_a_save_that_fails_leaves_none_of_it(self):
+        """The watch data is written to files before the save's end: with an error after that, "Nothing was saved" is so of it too, beside
+        watch data here already and without any."""
+        def kept(pid):
+            top = os.path.join(prof.profile_dir(pid), "watch")
+            return watch_store.load(made.DB, pid), sorted(os.path.relpath(os.path.join(at, n), top) for at, _, names in os.walk(top) for n in names)
+        for first in (False, True):
+            for no in (sqlite3.OperationalError("no"), KeyError("no"), ValueError("no")):
+                with self.subTest(first=first, no=type(no).__name__):
+                    pid = new_profile()
+                    if first:
+                        brought(pid, files_of(watch=WATCH))
+                    was, jid = kept(pid), added(pid, files_of(watch={**WATCH, "med_doses": [], "metrics": [{**WATCH["metrics"][0], "pts": [["2026-03-05", 9000]]}]}))
+                    with mock.patch.object(phone_undo, "keep", side_effect=no):   # weakened: an error once everything else is written
+                        out = add(pid, jid)
+                    self.assertIn("Nothing was saved.", out["said"])
+                    self.assertEqual(kept(pid), was)
+                    brought(pid, files_of(events=[visit(1, "Another exam")]))   # (which gets the number the failed one had)
+                    self.assertEqual(kept(pid), was)
 
     def test_its_recordings_go(self):
         key = "ecg:0123456789abcdef"

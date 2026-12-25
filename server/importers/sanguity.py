@@ -191,6 +191,9 @@ def parse(files):
     from .. import export, kinds, one_import
     if problems := kinds.wrong({"events": [], "details": {}, "labs": [], "costs": [], **{k: data[k] for k in kinds.KEPT if isinstance(data.get(k), list)}}):
         raise ValueError(f"{rel} can't be loaded: " + "; ".join(problems[:5]) + ".")   # (before their own checks, which count on these kinds)
+    if config.PHONE:
+        from .. import phone_move
+        warnings += phone_move.too_fine(data)
     export.check_parts(data)
     one_import.join(data)   # (#2041) before the records' imports go
     _numbered(data)
@@ -215,7 +218,6 @@ def parse(files):
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
     if config.PHONE:   # what an export holds besides comes too
-        from .. import phone_move
         warnings += phone_move.read(files, base, data, spent, _exported(files, rel))
     elif _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
         warnings.append(Check(f"This export's {out} aren't added by an upload. The command in the export's README.txt "

@@ -169,12 +169,31 @@ class NothingDeleted(Whole):
                         there = [pid for pid in IDS if name != "profiles" or pid != IDS[2]]
                         self.assertEqual(sorted(p["id"] for p in me["profiles"]), there)
                         if name == "profiles":
-                            self.assertEqual((me["damaged"], notices), ((phone_damage.PERSON_SAID,) * 2 if not opening else (None, "")))
+                            self.assertEqual((me["damaged"], notices), (phone_damage.DAMAGED_SAID if opening else phone_damage.PERSON_SAID,) * 2)
                         else:
-                            self.assertEqual((me["damaged"], notices), (None, phone_more.DAMAGED_SAID if not opening else ""))
+                            self.assertEqual((me["damaged"], notices), (None, phone_more.DAMAGED_SAID))
                             lacks, said = self.exported(IDS[2])
                             self.assertTrue(said)
                         self.assertEqual(self.exported(IDS[0]), (collections.Counter(), None), "another's is whole")
+
+    def test_a_row_that_became_anothers(self):
+        """Whose it is, is what's damaged: the index has the right one, the table another. Neither's records are all theirs, or whole, by then."""
+        self.quiet()
+        with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db:
+            db.execute("UPDATE journal SET profile_id=? WHERE id=(SELECT MIN(id) FROM journal WHERE profile_id=?)", (IDS[1], IDS[2]))
+            db.commit()
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        with open(config.DB_PATH, "rb") as f:
+            pages = self.paged(f.read())
+        for n in {n for name, (table, _) in self.roots().items() if table == "journal" and name != table for n in self.all_of(name)}:
+            pages[n - 1] = self.now[n - 1]
+        self.back(pages)
+        for opening in range(3):
+            with self.started():
+                with database() as db:
+                    self.assertEqual(phone_damage.noted(db), ({pid: {"journal"} for pid in IDS[1:]}, set()))
+                self.assertEqual((self.clears(), self.notices()), (False, phone_damage.DAMAGED_SAID))
+                self.assertEqual([self.exported(pid)[1] is None for pid in IDS], [True, False, False])
 
     def test_a_person_gone_from_the_index_too(self):   # nothing but their access tells
         self.quiet()
@@ -183,7 +202,7 @@ class NothingDeleted(Whole):
         for opening in range(2):
             with self.started():
                 self.assertEqual(before - files(), set())
-                self.assertEqual(self.me()["damaged"], None if opening else phone_damage.PERSON_SAID)
+                self.assertEqual(self.me()["damaged"], phone_damage.DAMAGED_SAID if opening else phone_damage.PERSON_SAID)
 
     def test_its_said_though_the_start_that_found_it_was_stopped(self):
         self.quiet()
@@ -411,7 +430,7 @@ class Person(Whole):
                         me, notices = self.me(), self.notices()
                         self.assertEqual((self.theirs(), before - files(), self.clears()), (whole, set(), False))
                         self.assertEqual([p["id"] for p in sorted(me["profiles"], key=lambda p: p["id"])], IDS)
-                        self.assertEqual((me["user"]["id"], me["damaged"], notices), (whole[0], *(((None, "") if opening else (phone_damage.DAMAGED_SAID,) * 2))))
+                        self.assertEqual((me["user"]["id"], me["damaged"], notices), (whole[0], *(phone_damage.DAMAGED_SAID,) * 2))
                         for pid in IDS:
                             self.assertEqual(self.exported(pid)[0], collections.Counter())
 

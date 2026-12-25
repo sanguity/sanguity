@@ -28,7 +28,7 @@ from test_phone_key import faulty, unmatched
 from server import atrest, backup, clock, config, crypto, db as dbm, doc_add, offsite, phone, phone_backup, profiles as prof, records, sandbox, uploads   # noqa: E402
 from server import (appeals, calendar, costplan, crossmatch, csvmap, doccat, docrules, edits, family, followups, history, insurance,   # noqa: E402
                     journal, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop, rec_requests,
-                    settings, share_links, unitchoices, visitprep)
+                    settings, share_links, unitchoices, visitprep, watch_store)
 from server import route_policy as rp   # noqa: E402
 
 inside, database = mode.inside, mode.database
@@ -152,7 +152,7 @@ class Password(Case):
         return r.status_code, r.json()
 
     def test_off_until_its_set_then_seen_changed_and_turned_off(self):
-        none = {"password": False, "saved": None, "ask": False}
+        none = {"password": False, "saved": None, "ask": False, "lacks_said": None}
         self.assertEqual(inside("GET", WAS).json(), none)
         self.assertEqual(self.shown(), (404, {"detail": rp.NOT_FOUND_SAID}))
         for text in (PASSWORD, OTHER):
@@ -691,11 +691,11 @@ class Making(Case):
         say = "print(json.dumps([pb.status(db), sorted(os.listdir(pb._folder())) if os.path.isdir(pb._folder()) else []]), flush=True)"
         end = "os._exit(9)"
         shown = run(["pid = prof.create_profile(db, 'Olive')", "records._bump(db, pid)", say, end])
-        self.assertEqual(shown, [{"password": False, "saved": None, "ask": True}, []])
+        self.assertEqual(shown, [{"password": False, "saved": None, "ask": True, "lacks_said": None}, []])
         half = run([f"pb.set_password(db, {PASSWORD!r})", "def stop(*a):", f"    {say}", f"    {end}", "pb._keys_part = stop", "pb.make(db)"])
-        self.assertEqual(half, [{"password": True, "saved": None, "ask": True}, ["sealed"]])
+        self.assertEqual(half, [{"password": True, "saved": None, "ask": True, "lacks_said": None}, ["sealed"]])
         name = run(["n = pb.make(db)['name']", say, end])   # what was left is out of the way; stopped with the save sheet up
-        self.assertEqual(name[0], {"password": True, "saved": None, "ask": True})
+        self.assertEqual(name[0], {"password": True, "saved": None, "ask": True, "lacks_said": None})
         self.assertEqual(len(name[1]), 1)
         late = run([f"pb.done(db, {name[1][0]!r}, True)", say, end])   # which nobody can say was saved now
         self.assertIsNone(late[0]["saved"])
@@ -737,6 +737,89 @@ class Added(Case):
             self.assertFalse(phone_backup.is_one(io.BytesIO(raw)), raw)
 
 
+class Lacking(Case):
+    """A file the records name that's gone from the phone, or damaged there: the backup is made, and says so."""
+    def fill(self):
+        """A profile whose files are all there (one of the fixture's documents isn't)."""
+        pid = super().fill()
+        (gone,) = backup._missing(config.DB_PATH, backup._data_files())
+        os.makedirs(os.path.dirname(os.path.join(config.DATA_DIR, gone)))
+        crypto.write_file(os.path.join(config.DATA_DIR, gone), picture())
+        return pid
+
+    def files(self, pid):
+        """{kind: the paths of the profile's files}."""
+        with database() as db:
+            kinds = backup.named_files(db)
+        return {k: [os.path.join(config.DATA_DIR, n) for n in sorted(kinds) if kinds[n] == k and n.startswith(f"profiles/{pid}/")] for k in set(kinds.values())}
+
+    def done(self, name, saved=True):
+        return inside("POST", f"{WAS}/done", {"name": name, "saved": saved}).json()["lacks_said"]
+
+    def made(self):
+        r = inside("POST", WAS)
+        self.assertEqual(r.status_code, 200, r.body)
+        return r.json()
+
+    def test_a_whole_one_says_nothing(self):
+        self.fill()
+        self.assertEqual(set(self.made()), {"name"})
+
+    def test_what_is_gone_is_said_until_a_whole_one_is_saved(self):
+        pid, said = self.fill(), "Missing on this phone, so not in this backup: 1 uploaded file."
+        gone = self.files(pid)["upload"][0]
+        kept = read(gone)
+        os.remove(gone)
+        got = self.made()
+        self.assertEqual(got, {"name": got["name"], "said": said})
+        self.assertIsNone(inside("GET", WAS).json()["lacks_said"])   # (none is saved yet)
+        self.assertEqual(self.done(got["name"]), said)
+        self.assertEqual((inside("GET", WAS).json()["lacks_said"], inside("GET", WAS).json()["saved"] is not None), (said, True))
+        with open(gone, "wb") as f:
+            f.write(kept)
+        again = self.made()
+        self.assertEqual((set(again), self.done(again["name"], False)), ({"name"}, said))   # (a whole one that wasn't saved)
+        self.assertIsNone(self.done(self.made()["name"]))
+
+    def test_what_is_there_but_damaged_is_said(self):
+        """Wherever the damage is, the file goes into the backup as it is, and the backup can be read."""
+        pid = self.fill()
+        one = max((p for p in self.files(pid)["upload"]), key=os.path.getsize)
+        kept = read(one)
+        with database() as db, dbm.transaction(db):
+            watch_store.save_import(db, pid, {"metrics": [{"key": "steps", "name": "Steps", "unit": "steps", "group": "Activity", "pts": [["2026-03-01", 4000]]}], "exercise": []})
+        self.assertEqual(set(self.made()), {"name"})
+        for what, body in (("its end", kept[:-1] + bytes([kept[-1] ^ 1])), ("cut short", kept[:-40]), ("its first bytes", b"\0" * 4 + kept[4:]), ("nothing in it", b""), ("not sealed", b"Fictional"),
+                           ("the length of its pieces", kept[:15] + b"\xff" * 4 + kept[19:]), ("its key's name", kept[:4] + b"\0" * 4 + kept[8:])):
+            with self.subTest(what):
+                with open(one, "wb") as f:
+                    f.write(body)
+                got = self.made()
+                self.assertEqual(got["said"], "Damaged on this phone, and as damaged in this backup: 1 uploaded file.")
+        os.remove(self.files(pid)["upload"][0] if self.files(pid)["upload"][0] != one else self.files(pid)["upload"][1])
+        with open(os.path.join(prof.profile_dir(pid), "watch", "daily.json"), "wb") as f:
+            f.write(b"\0")
+        said = self.made()["said"]
+        self.assertEqual(said, "Missing on this phone, so not in this backup: 1 uploaded file. Damaged on this phone, and as damaged in this backup: 1 uploaded file, 1 file of watch and phone data.")
+
+    def test_each_file_is_read_as_often_as_before(self):
+        """Once for its hash, which finds the damage too, and once into the archive."""
+        pid = self.fill()
+        one = self.files(pid)["upload"][0]
+        real, read_ = open, []
+
+        class Counted(io.FileIO):
+            def read(self, n=-1):
+                read_.append(got := super().read(n))
+                return got
+
+        def opened(path, *a, **k):
+            return Counted(path) if path == one and a == ("rb",) else real(path, *a, **k)
+        with mock.patch.object(backup, "open", opened, create=True):   # weakened: a stand-in that opens the same file and counts what's read of it
+            self.made()
+        self.assertLessEqual(sum(map(len, read_)), 2 * os.path.getsize(one) + 19)
+
+
 class Asking(Case):
     START = datetime.datetime(2026, 12, 23, 23, 30)
 
@@ -756,7 +839,7 @@ class Asking(Case):
         self.assertTrue(self.ask(0))
         with self.on_day(0):
             r = inside("POST", f"{WAS}/done", {"name": self.make(), "saved": True})
-        self.assertEqual(r.json(), {"password": False, "saved": "2026-12-23", "ask": False})
+        self.assertEqual(r.json(), {"password": False, "saved": "2026-12-23", "ask": False, "lacks_said": None})
         self.assertEqual(left(), [])
         self.assertFalse(self.ask(31))   # nothing new
         self.bump(pid)
@@ -768,7 +851,7 @@ class Asking(Case):
         with database() as db:
             dbm.meta_set(db, "phone.backup", json.dumps({"at": dbm.now(), "revs": phone_backup._revs(db)}))
         self.addCleanup(self.forget, "phone.backup")
-        self.assertEqual(inside("GET", WAS).json(), {"password": False, "saved": None, "ask": True})
+        self.assertEqual(inside("GET", WAS).json(), {"password": False, "saved": None, "ask": True, "lacks_said": None})
 
     def forget(self, k):
         with database() as db:
@@ -950,7 +1033,7 @@ class Asking(Case):
         for said in (False, None, "yes", 1):
             name = self.make()
             r = inside("POST", f"{WAS}/done", {"name": name, "saved": said})
-            self.assertEqual((r.status_code, r.json()), (200, {"password": False, "saved": None, "ask": True}))
+            self.assertEqual((r.status_code, r.json()), (200, {"password": False, "saved": None, "ask": True, "lacks_said": None}))
             self.assertEqual(left(), [])
             r = inside("POST", f"{WAS}/done", {"name": name, "saved": True})   # already gone
             self.assertIsNone(r.json()["saved"])

@@ -663,8 +663,15 @@ class TooLarge(ValueError):
     """A file refused before it's read, for the memory reading it would take (#1186): the whole upload's refusal."""
 
 
+def more_memory():
+    """What a file that's refused so would take, in words; on a phone there's no server whose memory it is."""
+    import sys
+    config = sys.modules.get("server.config")   # (as zip_ratio has it)
+    return "more memory" if config and config.PHONE else "more of the server's memory"
+
+
 def json_too_large(rel):
-    return TooLarge(f"{rel} would take more of the server's memory to read than a health record does (with the "
+    return TooLarge(f"{rel} would take {more_memory()} to read than a health record does (with the "
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
 
 

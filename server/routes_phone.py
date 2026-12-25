@@ -1,12 +1,13 @@
 """The phone app's own routes, added to the app in phone mode only (main.py): its backup file and that file's password
 (phone_backup.py), and what its screens show (phone_timeline.py). Asked as the built-in person (phone.session), let through by route_policy.PHONE.
 
-  GET    /api/phone/backup            {"password", "saved", "ask"}: whether one is set, the day of the last saved backup or
-                                      null, whether to ask for one
+  GET    /api/phone/backup            {"password", "saved", "ask", "lacks_said"}: whether one is set, the day of the last saved
+                                      backup or null, whether to ask for one, what that last one lacks in words or null
   GET    /api/phone/backup/password   {"password"}; 404 without one, 409 if it can't be read
   POST   /api/phone/backup/password   {password}: set or changed; the first route's answer, 400 for one that won't do
   DELETE /api/phone/backup/password   turned off, also one that can't be read; the first route's answer
-  POST   /api/phone/backup            {"name"}: the file, in "backup" of the temporary folder; 409 while one is made or with
+  POST   /api/phone/backup            {"name"}: the file, in "backup" of the temporary folder, and "said" where files are missing
+                                      or damaged here, so it lacks them: to show before it's saved; 409 while one is made or with
                                       a password that can't be read, 507 with too little room, 500 if it didn't come out right
   POST   /api/phone/backup/done       {name, saved}: the file is deleted; the first route's answer
   GET    /api/profiles/{pid}/phone/timeline?kind=&q=&after=&added=   a page of the records, newest first, their months and counts;

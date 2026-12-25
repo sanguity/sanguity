@@ -355,7 +355,7 @@ def _explain(e, stage, db=None, pid=None):
         msg = "The importer stopped with an error while reading these files."
     if "nothing was saved" not in msg.lower():
         msg += " Nothing was saved."
-    if not told:
+    if not told and not config.PHONE:   # (a phone's person has no log to look in)
         msg += " The details are in the app's log."
     return msg
 
@@ -946,14 +946,14 @@ def _save_agreed(db, j):
     jid, pid = j["id"], j["profile_id"]
     agreed = (json.loads(crypto.dec(j["summary"])) if j["summary"] else {}).get("agreed")
     if agreed is None:
-        return _save(db, j)
+        return _tidied(db, pid, lambda: _save(db, j))
     for _ in range(5):   # (once more only when something was saved in that moment)
         j = db.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
         looked = json.loads(crypto.dec(j["summary"]))
         stamp, rev = looked.get("stamp"), looked.get("stamp_rev")
         if _stands(db, pid, stamp, rev):
             try:
-                return _save(db, j, stamp, rev, _tried(db, j, stamp, rev))
+                return _tidied(db, pid, lambda: _save(db, j, stamp, rev, _tried(db, j, stamp, rev)))
             except _Moved:
                 pass
         with preview_lock(jid):
@@ -961,6 +961,20 @@ def _save_agreed(db, j):
         if phone_review.waiting(db, pid, jid, j["confirmed_by"])["mark"] != agreed:
             break
     db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=? AND state='running'", (jid,))
+
+
+def _tidied(db, pid, save):
+    """(phone mode) save(), and where it fails what its watch data left goes: that's written to files, which no rollback takes back.
+    What can't go now does at the next start."""
+    done = False
+    try:
+        out = save()
+        done = True
+        return out
+    finally:
+        if not done:
+            with contextlib.suppress(OSError, ValueError, sqlite3.Error, crypto.KeyError_), dbm.step(db):   # (step: this is no save)
+                watch_store.drop_unkept(db, pid)
 
 
 def _tried(db, j, stamp, rev):

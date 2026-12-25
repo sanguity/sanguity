@@ -438,16 +438,16 @@ def watch_words(per_slot, uploads=None):
     return out
 
 
-def _data_files():
-    """{name in the archive: path} of the files a backup takes from DATA_DIR besides the database: everything under
-    profiles/ and build/ but a .tmp (a file being replaced right now; the finished one is there already)."""
-    out = {}
+def _data_files(folder=None):
+    """{name in the archive: path} of the files a backup takes from DATA_DIR (or folder, laid out as it) besides the database: everything
+    under profiles/ and build/ but a .tmp (a file being replaced right now; the finished one is there already)."""
+    out, folder = {}, folder or config.DATA_DIR
     for top in CONTENTS:
-        for root, dirs, names in os.walk(os.path.join(config.DATA_DIR, top)):
+        for root, dirs, names in os.walk(os.path.join(folder, top)):
             for n in names:
                 if not n.endswith(".tmp"):
                     path = os.path.join(root, n)
-                    out[os.path.relpath(path, config.DATA_DIR).replace(os.sep, "/")] = path
+                    out[os.path.relpath(path, folder).replace(os.sep, "/")] = path
     return out
 
 
@@ -589,10 +589,45 @@ def _missing(db_path, files):
         con.close()
 
 
-def create(dest=None, keep=None, name=None, progress=None, lacks=None):
+_WATCH_FILE = re.compile(r"profiles/[0-9]+/watch/.+", re.S)   # a profile's watch data: no row names its files
+
+
+class _Hashed:
+    """An open file as it's read from its start: h, the SHA-256 of what was read so far, and size, how much that is."""
+    def __init__(self, f):
+        self.f, self.h, self.size = f, hashlib.sha256(), 0
+
+    def read(self, n=-1):
+        piece = self.f.read(n)
+        self.h.update(piece)
+        self.size += len(piece)
+        return piece
+
+
+def _file_opens(f, reader):
+    """Whether the open file f, at its start, is sealed and can be read to its end with this install's key, as phone_damage.file_opens
+    says of one. It's read by reader (_Hashed), so its hash comes of the same reading; up to where it's damaged, if it is."""
+    head = f.read(19)
+    f.seek(0)
+    try:
+        if head[:4] == crypto.MAGIC:
+            crypto.unseal(reader.read())
+        elif head[:4] == crypto.STREAM and int.from_bytes(head[15:]) <= 16 * crypto.CHUNK:   # (more in a chunk than is ever written: damaged)
+            for _ in crypto._stream_chunks(reader):
+                pass
+        else:
+            return False
+    except (crypto.KeyError_, ValueError):
+        return False
+    return True
+
+
+def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=None):
     """Write a backup into dest (default BACKUP_DIR) and return its path; with keep, delete all but the newest
     keep backups there. name: the file's name (new_name()); progress(done, total): bytes archived so far;
-    lacks: a dict given the files its database names that are gone from the data folder ({name: kind})."""
+    lacks: a dict given the files its database names that are gone from the data folder ({name: kind}); unread: one given
+    those that are in the backup as they are, but are damaged, and the watch data's. Asked for, each file is opened as it's
+    hashed, so none is read once more for it."""
     dest = dest or config.BACKUP_DIR
     os.makedirs(dest, exist_ok=True)
     if not os.path.isfile(config.DB_PATH):
@@ -603,7 +638,7 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None):
     now = datetime.datetime.fromtimestamp(made_at(name))
     final = os.path.join(dest, name)
     part = final + ".part"
-    hashes, counts, done, times = {}, {}, [0], {}   # times: the build's files' modification times (#1104)
+    hashes, counts, done, damaged, times = {}, {}, [0], set(), {}   # times: the build's files' modification times (#1104)
     watch = _watch_files()   # the receiver's data (#227); none without a receiver
     total = _size(config.DB_PATH) + sum(_size(p) for p in _data_files().values()) + sum(_size(p) for _, p in watch)
 
@@ -624,12 +659,13 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None):
             def add_file(name, f):
                 """A file a piece at a time (an upload can be gigabytes): hashed, then archived from the same open
                 file. Sanguity replaces files whole (os.replace), never in place, so both passes read the same bytes."""
-                h, size = hashlib.sha256(), 0
-                while piece := f.read(1 << 20):
-                    h.update(piece)
-                    size += len(piece)
+                read = _Hashed(f)
+                if unread is not None and not _file_opens(f, read):
+                    damaged.add(name)
+                while read.read(1 << 20):
+                    pass
                 f.seek(0)
-                hashes[name] = h.hexdigest()
+                hashes[name], size = read.h.hexdigest(), read.size
                 if name.startswith("build/"):
                     times[name] = os.fstat(f.fileno()).st_mtime_ns
                 info = tarfile.TarInfo(name)
@@ -664,6 +700,9 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None):
                     if lacks is not None:
                         lacks.update(missing)
                     log.warning("backup %s: its database names %d file(s) that aren't in it", name, len(missing))
+                if damaged:   # (only where they're asked for)
+                    names = _missing(copy, ())
+                    unread.update({n: names.get(n, "watch") for n in sorted(damaged) if n in names or _WATCH_FILE.fullmatch(n)})
                 with open(copy, "rb") as f:
                     add("sanguity.db", f.read())
             for arc, (path, sealed) in _server_files().items():   # (#1177) small files, each read whole
@@ -934,9 +973,28 @@ def _filled(con):
                                              pragma_table_xinfo(m.name) x WHERE m.type='table' AND (x.dflt_value IS NOT NULL OR x.hidden)""")}
 
 
+# (phone mode) of a CREATE statement: a comment or space, or (kept) a text or name in quotes, a word or a sign
+_WORDS = re.compile(r"""--[^\n]*|/\*.*?(?:\*/|\Z)|\s+|('(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|\w+|.)""", re.S)
+
+
+def layout(sql):
+    """What a CREATE statement makes, however it's written: its words, signs and texts without the comments and spaces, which SQLite
+    keeps as they were typed. So a comment edited in a schema step refuses no backup made before that. Quotes stay, but for those
+    round a table's or an index's name, which SQLite writes itself as it renames one: elsewhere they make a rule no more than a word."""
+    out = []
+    for w in filter(None, _WORDS.findall(sql or "")):
+        if out and out[-1] in ("table", "index", "references", "on") and re.fullmatch(r'"\w+"', w):
+            w = w[1:-1]
+        out.append(w.lower() if w.isascii() and w[0] != "'" else w)
+    return " ".join(out)
+
+
 def _body(kind, sql):
     """What a trigger or view does, spacing and quotes aside, so one of Sanguity's names with other words isn't Sanguity's;
-    None for a table or index (an upgrade may write its words another way)."""
+    None for a table or index (an upgrade may write its words another way), but in phone mode theirs too (layout), as one that drops or
+    replaces rows, or isn't tied to its profile, would go on harming what's added after the restore."""
+    if config.PHONE and kind in ("table", "index"):
+        return layout(sql)
     return re.sub(r"""[\s"'`\[\]]+""", "", sql or "").lower() if kind in ("trigger", "view") else None
 
 
@@ -2122,7 +2180,8 @@ def sweep_replaced(now=None):
 
 MISSING_WORDS = {"photo": ("journal photo", "journal photos"), "card": ("insurance card photo", "insurance card photos"),
                  "upload": ("uploaded file", "uploaded files"),
-                 "document": ("document", "documents")}   # what a check says a backup lacks (#592)
+                 "document": ("document", "documents"),
+                 "watch": ("file of watch and phone data", "files of watch and phone data")}   # what a check says a backup lacks (#592)
 
 
 def _plural(n, one, many):

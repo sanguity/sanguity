@@ -1419,7 +1419,8 @@ class Unread(Made):
                 self.assertIs(phone.mend_indexes(), True)
                 self.assertIs(phone.may_clear(), False, "the loss is noted, at each later opening too")
                 with database() as db:
-                    self.assertEqual([x["id"] for x in phone_more.notices(db, UID)], [] if opening else ["damaged"])
+                    phone_damage.opened(db)
+                    self.assertEqual([x["id"] for x in phone_more.notices(db, UID)], ["damaged"])
                     self.assertEqual(phone._wrong_indexes(db), set())
                 lacks, said = self.lacks(pid, whole)
                 self.assertEqual((sum(lacks.values()), said), (1, words))

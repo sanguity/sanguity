@@ -187,6 +187,8 @@
   "The amounts of {} logged doses in this export aren't as Sanguity has them, so they're left out.",
   "The recording{} of {} ECG{} in this export couldn't be read, so {} left out.",
   "This export's settings couldn't be read, so they're left out.",
+  "1 amount in this file (of {}) has more decimals than are kept ({}), so it's left out.",
+  "{} amounts in this file (of {}) have more decimals than are kept ({}), so they're left out.",
   "This export's watch data and home readings couldn't be read, so they're left out.",
   "This export's {} are left out: Sanguity's README.txt isn't with them.",
   "{} entries of this {}'s watch data and home readings aren't as Sanguity has them, so they're left out.",
