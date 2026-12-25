@@ -278,17 +278,17 @@ class _State:
     titles ({a record's id: the key, and the name, it came in under}), newest (_came_as, by bodies too), lost (the records in doubt), rows (_hanging's) and sets
     ({(table, id): what each was set on (_set_on)}), mine ({a record's id: the {"key", "name"} the person has given it}), within ({a
     record's id that's joined into another: the medication that one's of}; came and titles have those too that something was set on, or
-    more has). ok: whether the records can be put
+    more has), called (_called's, where there are records in doubt). ok: whether the records can be put
     together."""
 
-    def __init__(self, db, meds, lost, rows, sets=None, mine=None, bodies=None, more=()):
+    def __init__(self, db, meds, lost, rows, sets=None, mine=None, bodies=None, more=(), called=()):
         from . import medications
-        self._db = db
+        self._db, self.called = db, dict(called)
         self.meds, self.ok, self.lost, self.rows, self.sets = list(meds or ()), meds is not None, lost, rows, sets or {}
         self.mine, self._today = mine or {}, None
         self.by, self.where = {m["key"]: m for m in self.meds}, _where(self.meds)
         self.within = {i: m for m in self.meds for i in m.get("within", ())}
-        self.newest, self.came, self.titles = _came_as(db, self.where, bodies, {*_ids(self.sets), *more} - {*lost})
+        self.newest, self.came, self.titles = _came_as(db, self.where, bodies, {*_ids(self.sets), *more, *self.within} - {*lost})
         self.own = {medications.med_key(m["name"]): m for m in self.meds if medications.is_own(m["key"])}   # (a side effect is linked by name)
 
     def med(self, at, row):
@@ -341,7 +341,33 @@ def hanging(db, pid, note=True):
             last["of"] = {t: {**(last["of"] or {}).get(t, {}), **new.get(t, {})} for t in {*(last["of"] or {}), *new}}
             _note(db, k, last)
         _all_say(db, others)
-    return _State(db, got and got[0], lost, _hanging(kept), {**sets, **{(t, i): of for t, x in new.items() for i, of in x.items()}}, _mine(got[1] if got else (), others))
+    return _State(db, got and got[0], lost, _hanging(kept), {**sets, **{(t, i): of for t, x in new.items() for i, of in x.items()}}, _mine(got[1] if got else (), others),
+                  called=_called(db, pid) if lost else ())
+
+
+def _called(db, pid, but=(), more=()):
+    """{a correction's id: (the name it gives, that of the record it's of)} of the profile's renames that can be read, and of its joins of records
+    (None, whether that's hidden which it's into: then it joins nothing): without those in but, and with the rows in more."""
+    rows = [(r["id"], r) for r in db.execute("SELECT id, target, action, value FROM edits WHERE profile_id=? AND action IN ('rename', 'merge', 'hide')", (pid,))
+            if r["id"] not in but] + [(-n, x) for n, x in enumerate(more, 1)]
+    out, hidden = {}, {r["target"] for _, r in rows if r["action"] == "hide"}
+    for i, r in rows:
+        v = readable(lambda r=r: records._dec(r["value"])) if r["action"] == "rename" else None
+        if r["action"] == "merge":
+            out[i] = None, r["target"] in hidden
+        elif isinstance(v, dict) and isinstance(v.get("title"), str):
+            out[i] = v["title"], v["was"].get("title") if isinstance(v.get("was"), dict) else None
+    return out
+
+
+def lost_names(was, now):
+    """{the key: the name} of what a change (was, now: _State's) has taken away: what corrections gave, or records came in under, or were called till a
+    correction that's new; none that a correction gives by now."""
+    from . import medications
+    gave = [x[0] for i, x in was.called.items() if i not in now.called] + [x[1] for i, x in now.called.items() if i not in was.called]
+    names = [x for x in gave if isinstance(x, str)] + [x for i, x in was.titles.items() if was.came[i] != now.came.get(i)]
+    gives = {medications.med_key(x[0]) for i, x in now.called.items() if i not in was.called and x[0]}
+    return {k: x for x in names if (k := medications.med_key(x)) not in gives}
 
 
 def _mine(fixes, notes):
@@ -1345,7 +1371,7 @@ def _then(db, pid, iid, plan):
         sets, now_kept = _known(db, pid, others, given), _rows_kept(db, pid)
         for t, x in _still_unsaid(others, sets, now_kept, had, hides, doubted).items():
             sets.update({(t, i): of for i, of in x.items()})
-        was = _State(db, had, doubted, _hanging(now_kept), sets, _mine(fixes, others))
+        was = _State(db, had, doubted, _hanging(now_kept), sets, _mine(fixes, others), called=_called(db, pid) if doubted else ())
         gone = {t: {*plan.gone.get(t, {}), *(i for t_, _, i in back if t_ == t)} for t in ("edits", "med_entries")}
         back_ = _put_back(db, iid)   # (it's undone in this order: history.undo)
         came, bodies = _with(given[0], back_), {i: x["body"] for i, x in back_.items()}
@@ -1374,6 +1400,8 @@ def _then(db, pid, iid, plan):
         if to := {i: home for i, (_, home, _) in homes.get("med_entries", {}).items()}:   # (a change of a medication ends or hides the one it's of by then)
             entries = [{**x, "key": to.get(x["id"], x["key"])} for x in entries]
             now = _State(db, medications.whole(db, pid, gone["edits"], (raw, rows_, entries, blur))[0], lost, now.rows, bodies=bodies, more=_ids(sets) - its)
+        if doubted:
+            now.called = _called(db, pid, gone["edits"], [row for t, row, _ in back if t == "edits"])
         memory = {}
         for i, ids, left in plan.note["stopped"]:
             memory.setdefault(i, []).append((ids, left))

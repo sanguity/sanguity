@@ -2057,6 +2057,46 @@ class Rings(Undo):
         self.assertEqual((self.lines(pid)[i][0], self.reminders(pid), bool(n)), ("fictionamide", 0, True))
         self.assertIn("The schedule of “Fictionamide 5 mg” and its reminders stop", notes)
 
+    def test_a_medication_that_goes_while_it_cant_be_read(self):
+        """Its record is damaged, or the correction that names it, and it has its old name again as that's undone: that what was set under the other name
+        stays, where nothing reminds of it any more, is said, before an undo too."""
+        renamed, name = {**self.F, "title": "Newinol 5 mg"}, "Newinol 5 mg"
+        gone = f"“{name}” isn't among your medications any more. Its schedule stays."
+        for how, hurt in (("in place", ("events", "body")), ("a file's", ("events", "body")), ("a file's", ("edits", "value")), ("a file's", ("edits", "target_key"))):
+            for since in (False, True):
+                if since and hurt[0] == "edits":   # (then it's known what it was set on, and it goes along)
+                    continue
+                with self.subTest(how=how, hurt=hurt, since=since):
+                    pid = new_profile()
+                    self.added(pid, self.sent_again((self.F, self.ACTIVE), (self.G, self.ACTIVE)))
+                    e = min(rows_of(pid, "events"))
+                    iid = self.added(pid, self.sent_again((renamed, self.ACTIVE), (self.G, self.ACTIVE)) if how == "in place" else self.named((self.F, name)))
+                    i = self.line(pid, name)
+                    if since:
+                        self.added(pid, an_export([record(8, "Check-up")]))
+                    self.damaged(pid, hurt[0], e if hurt[0] == "events" else min(rows_of(pid, "edits")), hurt[1])
+                    then, note = self.told(pid, iid)
+                    said = self.undo(pid, iid)
+                    self.assertEqual((then.endswith(gone.replace("isn't among your medications any more", "goes with this import")), note), (True, then))
+                    self.assertEqual((said, self.lines(pid)[i], self.reminders(pid)), (gone, ("newinol", 0), 0))
+        for mine in (True, False):
+            for hurt in (("events", "body"), ("edits", "target_key")):
+                for since in (False, True):
+                    with self.subTest("a rename taken back", mine=mine, hurt=hurt, since=since):
+                        pid = new_profile()
+                        self.added(pid, an_export([self.F, self.G]))
+                        if mine:
+                            self.rename(pid, "Fictionamide 5 mg", name)
+                        else:
+                            self.added(pid, self.named((self.F, name)))
+                        i, e = self.line(pid, name), self.edit_of(pid, "rename")
+                        other = self.hide(pid, "Fictinol 5 mg")
+                        if since:
+                            self.added(pid, an_export([record(8, "Check-up")]))
+                        self.damaged(pid, hurt[0], e if hurt[0] == "edits" else min(rows_of(pid, "events")), hurt[1])
+                        self.assertEqual([self.back(pid, x) for x in other], [None])   # (it isn't of this one)
+                        self.assertEqual((self.back(pid, e), self.lines(pid)[i], self.reminders(pid)), (gone, ("newinol", 0), 0))
+
     def test_a_record_joined_into_a_visit_whose_hiding_cant_be_read(self):
         """While the visit is hidden the record is a medication's by itself again: where that correction can't be read, which one it's of is in doubt."""
         for hurt in ("value", "target_key"):
@@ -2103,6 +2143,49 @@ class Rings(Undo):
         self.assertIn(DOUBT.split(",")[0], said or "")
         self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("fictionamide", 1), 0), said)
 
+    def test_a_record_joined_again_while_its_name_cant_be_read(self):
+        """The person had named it, and it's joined into one that's shown again: that nothing is called so any more is said, though that name can't be read."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G]))
+        self.added(pid, self.joined((self.G, self.F)))
+        (hide,) = self.hide(pid, "Fictinol 5 mg")
+        self.rename(pid, "Fictionamide 5 mg", "Newinol 5 mg")
+        i = self.line(pid, "Newinol 5 mg")
+        self.damaged(pid, "edits", self.edit_of(pid, "rename"), "value")
+        self.assertEqual(self.back(pid, hide), "“Newinol 5 mg” isn't among your medications any more. Its schedule stays.")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("newinol", 0), 0))
+
+    def test_a_visit_shown_again_that_what_cant_be_read_is_joined_into(self):
+        """So the medication is the visit's again, and its schedule reminds of nothing: that's said, though the record can't be read."""
+        pid = new_profile()
+        self.added(pid, an_export([self.F, self.G, self.VISIT]))
+        self.added(pid, self.joined((self.VISIT, self.F)))
+        hide = inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": self.event(pid, self.VISIT)[0]}).json()["id"]
+        self.rename(pid, "Fictionamide 5 mg", "Newinol 5 mg")
+        i = self.line(pid, "Newinol 5 mg")
+        self.damaged(pid, "events", self.event(pid, self.F)[0])
+        self.assertEqual(self.back(pid, hide), "“Newinol 5 mg” isn't among your medications any more. Its schedule stays.")
+        self.assertEqual((self.lines(pid)[i], self.reminders(pid)), (("newinol", 0), 0))
+
+    def test_two_imports_undone_while_a_medication_cant_be_read(self):
+        """Each gave it another name in place: what's put back under the first's, which has gone already, is said to stay there."""
+        one, two = {**self.F, "title": "Newinol 5 mg"}, {**self.F, "title": "Otheramide 5 mg"}
+        for title in (one["title"], two["title"]):
+            with self.subTest(title):
+                pid = new_profile()
+                self.added(pid, self.sent_again((self.F, self.ACTIVE), (self.G, self.ACTIVE)))
+                e, imports = min(rows_of(pid, "events")), []
+                for x in (one, two):
+                    imports.append(self.added(pid, self.sent_again((x, self.ACTIVE), (self.G, self.ACTIVE))))
+                    if x["title"] == title:
+                        i = self.line(pid, title)
+                self.damaged(pid, "events", e)
+                for iid, want in zip(imports, (None, f"“{title}” isn't among your medications any more. Its schedule stays.")):
+                    then, note = self.told(pid, iid)
+                    said = self.undo(pid, iid)
+                    self.assertEqual((then, done(then), said), (note, want, want))
+                self.assertEqual(self.lines(pid)[i], (medications.med_key(title), 0))
+
     def test_the_list(self):
         """Its form, the paused ones first, at most so many and the rest counted, each whole however long the names are."""
         long = lambda n: f"{chr(65 + n)}{chr(97 + n) * 150}ol"   # noqa: E731
@@ -2139,7 +2222,7 @@ class Walk(unittest.TestCase):
     SEEDS=0-400 python3 tests/test_phone_undo.py Walk walks more of them."""   # weakened: written anew, by the rules of phone_lines; an earlier build's imports have tests of their own
     WENT_WRONG = (54, 61, 62, 64, 74, 80, 91, 121, 128, 218, 220, 225, 517, 6142)   # as this was written, and with a damaged row
     HURT = (44, 106, 121, 148, 161, 217, 292, 420, 489, 498, 657, 700, 930, 966, 1120)
-    AGAIN = (95, 129, 147, 197, 388, 1028, 1039)   # a name that one that's gone had alone, or beside a damaged correction
+    AGAIN = (95, 109, 129, 147, 197, 388, 1028, 1039, 1166, 1963)   # a name that one that's gone had alone, or beside a damaged correction
     NAMES = ["Fictionamide 5 mg", "Fictinol 5 mg", "Otheramide 5 mg", "Newinol 5 mg"]
     ALL = {medications.med_key(n): n for n in (*NAMES, "Mine 57")}
 
@@ -2249,6 +2332,9 @@ class Walk(unittest.TestCase):
                 due = self.due(pid)
             mend()
             after, now = self.state(pid)
+            for x, (at, rang, _) in sound.items() if bad else ():   # (what its medication was called can't be seen any more, as that comes back by another name)
+                if x[0] == "med_reminders" and x != bad[:2] and rang and x in now and now[x][0] not in after:
+                    self.assertTrue(any({at, now[x][0]} & quoted(y) for y in said), ("silent for good, unsaid", x, at, now[x], (seed, trace)))
             for x in [x for x in lines if bad and x[0] == "med_reminders" and x in now and now[x][1] != (x in due)]:   # (or is due only while it's there: what it was joined with can't be read)
                 lines.pop(x)
             with mode.database() as db:
@@ -2485,7 +2571,7 @@ class Walk(unittest.TestCase):
                     was = asked("GET", f"/api/profiles/{pid}/phone/medications/{phone_meds.ref(mine)}")["own"]
                     step(f"stop {stop}", ("own stop", mine), lambda: (None, [x["said"] for x in asked("PUT", f"/api/profiles/{pid}/medications/own/{at}", {**was["fields"], "stop": stop, "was": was["was"]}).get("notes", ())]))
             elif what == "line" and (meds := {k: m for k, m in self.state(pid)[0].items() if m[2] or k == mine}):
-                key = R.choice(sorted(meds)) if aim not in meds else aim
+                key = R.choice(sorted(meds, key=lambda k: (medications.is_own(k), meds[k][0], k))) if aim not in meds else aim   # (one's own has another key each time)
                 aim, name = None, meds[key][0]
                 body = {"med": key, "name": name, "times": ["08:00"], "days": list(med_reminders.DAYS), "from": OLD, "tz": "UTC", "amounts": [], "asneeded": False}
                 with mode.database() as db, dbm.transaction(db):
@@ -2951,15 +3037,19 @@ class Damaged(Undo):
                         self.assertEqual(everything(self.pid), self.before)
 
     def test_the_correction_that_names_a_medication(self):
-        """Without it the medication hasn't that name, and what hangs on it goes back as ever."""
+        """Without it the medication hasn't that name, and what hangs on it goes back as ever. The first import's Undo says what it says of it undamaged."""
         self.whole()
         with mode.database() as db:
             i = next(r["id"] for r in db.execute("SELECT id, value FROM edits WHERE profile_id=? AND action='rename'", (self.pid,)).fetchall() if records._dec(r["value"])["title"] == "Otheramide 5 mg")
         self.damage("edits", i, "value")
         self.assertEqual({k: x["note"] for k, x in self.entries().items()},
-                         {self.first: None, self.second: "Of what this import brought or changed, 1 correction can't be read, and goes with it."})
+                         {self.first: "“Otheramide” goes with this import. Its schedule and logged doses stay.",
+                          self.second: "Of what this import brought or changed, 1 correction can't be read, and goes with it."})
         self.assertIsNone(self.undo(self.pid, self.second))
         self.assertEqual(everything(self.pid), self.before)
+        self.again()
+        self.damage("edits", i, "value")
+        self.assertEqual(self.undo(self.pid, self.first), "“Otheramide” isn't among your medications any more. Its schedule and logged doses stay.")
 
     def test_each_the_person_changed(self):
         self.whole()

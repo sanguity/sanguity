@@ -2757,7 +2757,8 @@ plain on purpose (`AtRest`).
   (`phone_undo._then`). Only what
   a change had itself stopped or paused runs again as that change is taken back, with the medication made of the same records as
   before. Each line that's paused, stops or runs again is said, and so is what's under another name than it was, before (in the review and the
-  history) and after; not where the person renamed all of a medication, or an undo gives it its name back. The answers have it as a list
+  history) and after; not where the person renamed all of a medication, or an undo gives it its name back. That a medication is gone, and
+  the schedule left under its name, is said too where it couldn't be seen before for what can't be read. The answers have it as a list
   of sentences, the paused ones first, at most 20 and one that counts the rest. A line the person resumes, or saves with changes, is set
   anew on the medication it's under (`phone_lines.set_anew`).
 - **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
