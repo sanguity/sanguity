@@ -378,7 +378,7 @@ def _sealed(name, data, watch, names, labs, units, extra):
                          **({"own": extra["own"]} if extra.get("own") else {}),   # (phone mode: _own_shown)
                          **({"about": extra["about"]} if extra.get("about") else {}),   # (phone mode: phone_move.cleaned)
                          **({"reported": extra["reported"]} if extra.get("reported") else {}),
-                         **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked") if extra.get(k)},
+                         **{k: extra[k] for k in ("unread", "unread_how", "unread_files", "unchecked", "keepable") if extra.get(k)},
                          **({"people": extra["people"]} if extra.get("people") else {}),
                          **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {}),
                          **({"csv_columns": extra["csv_columns"]} if extra.get("csv_columns") else {}),
@@ -402,6 +402,7 @@ def _import(db, j, options=None):
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     cands, copied, made, ended = [], [], None, False   # (#1863) the files set aside, the upload they went into
     done = []   # (#1863) the read's end committed (a review, or nothing to import): what fails after it keeps that, as doc_add's
+    keeps = None   # (phone mode) what of it can be kept as a document (_keepable)
     try:
         with contextlib.ExitStack() as stack:
             try:
@@ -411,6 +412,7 @@ def _import(db, j, options=None):
             scan = kept = None
             mod = registry.get(j["importer"]) if j["importer"] else None
             cands = aside_candidates(files) if _sets_aside(db, j, options) else []
+            keeps = _keepable(files, uploads.picked(db, pid, upload_id)) if config.PHONE else None
             if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
                 scan, kept = _scan(mod, files)
             offered = cands if set(cands) != set(files) else []   # (never the whole upload: below)
@@ -436,12 +438,15 @@ def _import(db, j, options=None):
             # (#1671) what was chosen and not read, named at the review (open) and wherever the job's end is told
             gone = read_in | set(copied)
             missed = [x for x in extra.pop("unread", []) if not set(x[1]) <= gone]
+            if keeps:   # those not read can be kept, each by itself; but one that would be read by itself is told to be added so
+                alone = {p for x in missed if x[2] in (registry.ALONE, registry.COLUMNS) for p in x[1]}.union(extra.get("unchecked", []))
+                extra["keepable"] = [n for n in keeps["some"] if n not in gone and n not in alone]
             unchecked = any(p not in gone for p in extra.pop("unchecked", []))
             if missed or unchecked:
                 extra.update(unread=[x[0] for x in missed], unread_how=[x[2] for x in missed], unchecked=unchecked,
                              unread_files=sorted({p for x in missed for p in x[1]}))
                 # (one whose importer's own note says it all isn't said again)
-                if said := registry.unread_said([(n, how) for n, _, how, told in missed if not told], unchecked):
+                if said := registry.unread_said([(n, how) for n, its, how, told in missed if not told and not set(its) <= set(extra.get("keepable", []))], unchecked):
                     warnings.append(said)
                     extra["check"] = [*extra.get("check", []), said]
             names = sorted(set(files) - set(copied))   # the preview's "paths": never a file taken out
@@ -475,6 +480,9 @@ def _import(db, j, options=None):
             listed = extra.get("scan") or {}   # (#1672) lines not read listed alone are something to decide, not nothing
             if _holds_nothing({"data": data, "watch": watch, "own": mine, "about": extra.get("about")}) and not extra.get("choices") and not _first_pull(db, jid) \
                     and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
+                if keeps and keeps["offer"]:
+                    ended = _offer_keep(db, j, keeps["offer"])
+                    return
                 who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
                 made, more = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)   # (#1863) all of them
                 copied = copied + more   # so a failure from here never copies one again
@@ -505,7 +513,7 @@ def _import(db, j, options=None):
             report = {**_report(db, pid, mod.NAME, data, watch, labs, units, extra.get("people"), extra.get("own"), names, extra.get("about")), **_titled(j)}
             if own_file and not config.PHONE:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
-            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
+            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked", "keepable"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
             if config.PHONE and options and (options.get("by") or options.get("by_hand")):   # chosen for this file, not kept whole
@@ -539,6 +547,13 @@ def _import(db, j, options=None):
             # which would undo the review and drop its aside; what's left on disk is for uploads.cleanup at the next start
             log.error("import job %s: a step after its read was saved failed (%s)", jid, type(e).__name__)
             return
+        if keeps and _unread_file(e):
+            if keeps["offer"]:
+                ended = _offer_keep(db, j, keeps["offer"], e)
+                return
+            if keeps["some"] and isinstance(e, NoMatch):   # none of them could be told: what can be kept is said
+                from . import phone_keep, phone_review
+                raise Failed(phone_review.NOT_KNOWN.replace(phone_keep.NOTHING_SAID, f" {phone_keep.BESIDE_SAID}{phone_keep.NOTHING_SAID}")) from None
         if not ended:   # (#1863) a failure before the read ended: every candidate offered, the ones it read too (_failed)
             made, _ = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)
             e.aside, made = made, None
@@ -546,6 +561,41 @@ def _import(db, j, options=None):
     finally:
         if not (ended or done):   # (#1863) a copy the read never recorded: discarded
             _drop_made(db, pid, made)
+
+
+def _keepable(files, picked):
+    """(phone mode) What of an upload's files ({name: handed.Handed}) can be kept as documents: {"offer": phone_keep.offer's, where
+    all of them can, "some": the names of those that can, of the ones picked by themselves (picked)}."""
+    from . import phone_keep
+    return {"offer": phone_keep.offer(files), "some": phone_keep.beside(files, picked)}
+
+
+class NoMatch(Failed):
+    """No importer knows the files."""
+
+
+def _unread_file(e):
+    """(phone mode) Whether a read that ended so says something of the file, as against the phone: one that's full, a reader that
+    didn't start or was stopped, or a fault of the app's own."""
+    if _full(e) or isinstance(e, (sandbox.NoReader, sandbox.Stopped)):
+        return False
+    return isinstance(e, (Failed, sandbox.Crashed)) or isinstance(e, ValueError) and said_by_the_app(e)
+
+
+def _offer_keep(db, j, offer, e=None):
+    """(phone mode) A read that found no records in files that can be kept as documents: the job waits in "preview" with that alone
+    (phone_review.py, phone_keep.py), its upload as it came. e: why it was read as nothing, kept in words where that says
+    more than that nobody knows such files. True."""
+    jid, why = j["id"], None
+    if isinstance(e, sandbox.Crashed):
+        log.error("import job %s: its files, which can be kept as documents, couldn't be read", jid, exc_info=e)
+    elif e is not None and not isinstance(e, NoMatch):
+        why = _explain(e, None)
+    held = {**_titled(j), "keep": offer, **({"why": why} if why else {})}
+    with dbm.transaction(db):
+        db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
+                   (crypto.enc("[]"), crypto.enc(json.dumps(held)), jid))
+    return True
 
 
 NOT_FINITE = ("These files hold a number too large to keep or not a number at all (such as Infinity or NaN), so they "
@@ -814,7 +864,7 @@ def _freshen(db, pid, jid, state="preview"):
     if not r or not r["summary"]:
         return
     old = json.loads(crypto.dec(r["summary"]))
-    if old.get("columns"):   # (#1383) waiting for column matching: no preview file to refresh
+    if old.get("columns") or old.get("keep"):   # (#1383) waiting for column matching, or to be kept as a document: no preview file to refresh
         return
     if _stands(db, pid, old.get("stamp"), old.get("stamp_rev")):
         return
@@ -823,7 +873,7 @@ def _freshen(db, pid, jid, state="preview"):
         held = steady.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked",
+        report = {**{k: old[k] for k in ("title", "signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked", "keepable",
                                           "answers", "by_hand") if old.get(k)},   # (#1672, #1383; the last two the phone app's, phone_review.py)
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("people"), held.get("own"),
                             held.get("paths") or (), held.get("about"))}
@@ -985,7 +1035,7 @@ def _save(db, j, stamp=None, rev=None, tried=False):
         summary["counts"]["documents"] = 0
         if config.PHONE:
             summary["phone"] = phone_review.beyond(new)
-        for k in ("unread", "unread_how", "unread_files", "unchecked"):   # (#1671) for Import history and the saved card
+        for k in ("unread", "unread_how", "unread_files", "unchecked", "keepable"):   # (#1671) for Import history and the saved card
             if held.get(k):
                 summary[k] = held[k]
         summary["skipped"] = {k: skipped[k] for k in ("events", "kinds", "results", "other")}
@@ -2541,7 +2591,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                                 maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
                                 found=picked)
     if out is None:
-        raise Failed(no_match_message())
+        raise NoMatch(no_match_message())
     if config.PHONE:
         _check_answer(out, name, found, files, bool(mark), scan is not None, choose)
     mod = registry.get(out["importer"])

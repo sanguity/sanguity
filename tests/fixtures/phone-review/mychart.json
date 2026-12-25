@@ -176,5 +176,6 @@
  "can_add": true,
  "said": null,
  "stays": null,
- "import": null
+ "import": null,
+ "keep": null
 }

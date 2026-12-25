@@ -26,7 +26,6 @@ from .main import get_db, need, user
 
 ONCE_MOST = 100   # characters of a key, as once.py takes it
 NOT_ONE_SAID = "Say which one to stop."
-TITLE_SAID = f"A title is at most {doc_add.TITLE_MAX} characters."
 router = APIRouter()
 
 
@@ -85,7 +84,7 @@ def scan(pid: int, sent: bytes = Depends(_sent), s=Depends(user), db=Depends(get
     body = _body(sent)
     title, day = body.get("title"), body.get("day")
     if not isinstance(title, (str, type(None))) or len(title or "") > doc_add.TITLE_MAX:
-        raise HTTPException(400, TITLE_SAID)
+        raise HTTPException(400, phone_add.TITLE_SAID)
     if not isinstance(day, (str, type(None))):
         raise HTTPException(400, phone_add.DAY_SAID)
     try:

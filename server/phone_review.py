@@ -11,7 +11,7 @@ work: this puts its job in words, keeps the answers and hands them over.
   {"state": "reading" | "review" | "nothing" | "saving" | "saved" | "failed", "title", "from", "to" (days), "headline",
    "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "left", "notes": [{"open",
    "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said", "own"}], "picked"}], "button", "can_add",
-   "said", "stays", "stays_notes", "import", "mark"}
+   "said", "stays", "stays_notes", "import", "keep", "mark"}
 
 "mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
 by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_agreed).
@@ -19,6 +19,9 @@ by then isn't saved, nor when it does as its turn to be saved comes (jobs._save_
 "left": before it's saved, that some of it can't be, which the open notes tell ("3 things can't be added. See below."), else null.
 "stays": once it's saved, what undoing it leaves, as the person has changed it since, and what becomes of what's set on
 a medication (phone_undo.left), else null; "stays_notes": each sentence of that in the form of "notes", where there's any.
+"keep": of a waiting import none of whose files holds records, but all of which can be kept as documents (phone_keep.py): {"n": how many
+files, "pictures": how many of them are JPEGs, which can be the pages of one, "title": one's, from its name}; else null.
+"said" says so, and there's nothing to add.
 Asks: "picked" is null until the person chooses, but where the engine is sure (a lab name written another way) or they
 chose before; "many" takes a list of values. An option with "own" is the app's words; the others are the file's or the records',
 their names in quotes, whatever they say. "why" says of a pick nobody made for this file where it's from, until it's theirs. Nothing is saved while one with "must" has nothing picked. An answer is kept
@@ -48,7 +51,7 @@ import collections, hashlib, heapq, json, posixpath, re
 from datetime import datetime, timedelta
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, db as dbm, doccat, documents, edits, encounters, export, family, insurance,
-               jobs, keydocs, labmap, medications, phone, phone_lines, phone_meds, phone_move, phone_try, phone_undo, phone_zones, plainwords, preview, problems, records, settings, steady, summary, unitreview, units, uploads)
+               jobs, keydocs, labmap, medications, phone, phone_keep, phone_lines, phone_meds, phone_move, phone_try, phone_undo, phone_zones, plainwords, preview, problems, records, settings, steady, summary, unitreview, units, uploads)
 from .importers import _payments, _people, common, csv_labs
 
 ROWS = 3            # of each group
@@ -1277,7 +1280,7 @@ def _worded(db, pid, r, summary, job):
     """(the answer, its questions, whether adding has the file read again)."""
     mod = jobs.registry.get(r["importer"]) if r["importer"] else None
     out = {"state": "reading", "title": TITLES.get(r["importer"], "Your files"), "from": None, "to": None, "headline": None, "already": None,
-           "groups": [], "later": None, "left": None, "notes": [], "asks": [], "button": None, "can_add": False, "said": None, "stays": None, "import": None}
+           "groups": [], "later": None, "left": None, "notes": [], "asks": [], "button": None, "can_add": False, "said": None, "stays": None, "import": None, "keep": None}
     names, phone_ = _file_names(db, pid, r["upload_id"]), summary.get("phone") or {}
     message = plain(line(job["message"], 2000), names) if job["message"] else None
     if r["state"] == "failed":
@@ -1289,6 +1292,8 @@ def _worded(db, pid, r, summary, job):
                 "notes": _capped(_said_after(job), _said_by_import({"warnings": left}, names))}, [], False
     if r["state"] in ("queued", "running") and r["stage"] != "saving":
         return out, [], False
+    if summary.get("keep") or summary.get("kept"):
+        return {**out, **_document(db, pid, r, summary, names)}, [], False
     s, state = split(job, phone_), {"preview": "review", "done": "saved"}.get(r["state"], "saving")
     counts, back = _phone_counts(job, phone_), phone_.get("back") or {}
     shown, out["state"] = s["records"] - s["later"], state
@@ -1314,11 +1319,11 @@ def _worded(db, pid, r, summary, job):
                    else "One question first" if n == 1 else f"{n:,} questions first",
                    can_add=not (todo or twice or none), said=TWICE if twice else NONE_TO_CHOOSE[1] if none else None,
                    button=None if none else "Read the spreadsheet" if kind == "columns" else "Read the payments",
-                   notes=_capped(whose + unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(job), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen + ([] if summary.get("match_again") else _columns_taken(summary)) + _set_aside(summary), _said_by_import(job, names)))
         return out, asks, True
     if again:   # (what's to be read by other answers isn't known yet)
         out.update(headline="Read again with your changes", button="Pick the columns" if _changed(asks, "columns") else "Read the payments", can_add=not todo,
-                   notes=_capped(whose + unseen + _set_aside(job), _said_by_import(job, names)))
+                   notes=_capped(whose + unseen + _set_aside(summary), _said_by_import(job, names)))
         return out, asks, True
     fix, adds, meds = back.get("fix") or {}, back.get("adds") or {}, phone_.get("meds") or []
     changes, about = bool(fix.get("said") or meds), phone_.get("about") or {}
@@ -1342,9 +1347,9 @@ def _worded(db, pid, r, summary, job):
         here = fix["more_here"]
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
     of_move = phone_move.notes(about) if about else []
-    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + of_move + _said_of_today(phone_, about, settings_today(db, pid)) + _set_aside(job), _said_by_import(job, names))
+    out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + of_move + _said_of_today(phone_, about, settings_today(db, pid)) + _set_aside(summary), _said_by_import(job, names))
     read = [_said_of(w, names) for w in job.get("warnings") or [] if isinstance(w, str) and w]
-    out["left"] = _left(read, job, back, phone_move.lost(about) if about else 0) if state == "review" else None
+    out["left"] = _left(read, summary.get("keepable") or [], back, phone_move.lost(about) if about else 0) if state == "review" else None
     whole = not (out["left"] or of_move) and all(kind == "repeat" for kind, *_ in read)   # (nothing at all is said that may be of something not added)
     if phone_.get("cant"):
         return {**out, "said": line(plain(phone_["cant"]), 1000)}, asks, False
@@ -1359,6 +1364,17 @@ def _worded(db, pid, r, summary, job):
     if any(q["kind"] == "born" and q["ask"]["picked"] == "other" for q in asks):
         out.update(can_add=False, said=phone_move.NOT_THEIRS)
     return (out if state == "review" else {**out, "button": None, "can_add": False}), asks, False
+
+
+def _document(db, pid, r, summary, names):
+    """What the answer has of files that hold no records: waiting to be kept as documents, or kept."""
+    if kept := summary.get("kept"):
+        return {"state": "saved", "title": "Document" if kept == 1 else "Documents", "headline": _n(kept, "document", "documents") + " kept",
+                "import": r["import_id"], "stays": phone_undo.left(db, pid, r["import_id"])[1]}
+    keep, many = summary["keep"], summary["keep"]["n"] > 1
+    return {"state": "review", "title": "Documents" if many else "Document", "headline": f"Keep {'them as documents' if many else 'it as a document'}?",
+            "said": phone_keep.CANT_READ[many], "keep": {k: keep[k] for k in ("n", "pictures", "title")},
+            "notes": _capped([(False, plain(summary["why"], names).removesuffix(phone_keep.NOTHING_SAID))] if summary.get("why") else [])}
 
 
 def _file_names(db, pid, upload_id):
@@ -1566,10 +1582,10 @@ def lost(notes, names=()):
     return [w for w in notes if isinstance(w, str) and w and _said_of(w, names)[0] == "lost"]
 
 
-def _left(notes, job, back, told=0):
+def _left(notes, keepable, back, told=0):
     """What of the files can't be added, counted where each note of it has a number: "3 things can't be added. See below.", or None.
-    notes: _said_of's of the importer's; told: how many of an export's settings and doses are left out (phone_move.lost)."""
-    n = told + len((job.get("aside") or {}).get("files") or []) + sum(v for v in (back.get("left") or {}).values() if isinstance(v, int))
+    notes: _said_of's of the importer's; keepable: the photos and PDFs that weren't read; told: how many of an export's settings and doses are left out (phone_move.lost)."""
+    n = told + len(keepable) + sum(v for v in (back.get("left") or {}).values() if isinstance(v, int))
     lost = [k for kind, k, _ in notes if kind == "lost"]
     some, n = bool((back.get("left") or {}).get("own")) or None in lost, n + sum(k or 0 for k in lost)
     return "Some things can't be added. See below." if some else f"{_n(n, 'thing', 'things')} can't be added. See below." if n else None
@@ -1605,13 +1621,13 @@ def _said_by_import(job, names=()):
     return out
 
 
-def _set_aside(job):
-    """[(open, words)] of the files the read set aside."""
-    out, files = [], (job.get("aside") or {}).get("files") or []
-    if files:
-        out.append((True, f"{_n(len(files), 'file has', 'files have')} no records Sanguity can read, and {'is' if len(files) == 1 else 'are'}n't added with these: "
-                             + ", ".join(quoted(f, 60) for f in files[:3]) + (" and others" if len(files) > 3 else "") + "."))
-    return out
+def _set_aside(summary):
+    """[(open, words)] of the photos and PDFs among the files picked that hold no records: each can be kept by itself."""
+    files = summary.get("keepable") or []
+    if not files:
+        return []
+    one = len(files) == 1
+    return [(True, f"Not read in this import: {_first([quoted(f, 60) for f in files])}. Add {'it again by itself to keep it as a document' if one else 'each again by itself to keep it as a document'}.")]
 
 
 def _columns_taken(summary):

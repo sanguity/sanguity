@@ -2585,6 +2585,7 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
+  | Files kept as documents | `phone_keep._checked`: for each file what it was asked as, in order: a PDF opened, with nothing sent; a picture of the kind it came as, by its first bytes, at most 64 bytes longer; or the pages joined, a PDF of the photos' size and 4 KB a page at most. Or a refusal in words, with one of three statuses. Else it's refused, and the files stay where they wait |
   | A document's words | `phone_words._Partly.page`, `_ended`: how many pages there are, once, before the first; each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
@@ -2643,14 +2644,16 @@ plain on purpose (`AtRest`).
   refused.
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. The server's route isn't open on a phone: there it's only the pages the app has just scanned, JPEGs
-  it wrote itself, of which nothing is decoded. An export's photos
+  it wrote itself, of which nothing is decoded. A photo or a PDF picked to be kept as a document (`phone_keep.py`) is a stranger's, so the
+  reader does it all (`phone_keep.checking`), and the app looks at its size and its first 1,024 bytes alone. An export's photos
   are read by the reader (`journal_photos.stripping`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
   `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
   `POST /api/phone/reading/stop` ends one import, being read or waiting: by its job, which asks for the editor's role on that
   job's profile, or by the key the app gave the add that isn't answered yet. It never ends another, one being saved, or a
-  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked; `confirm`
+  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked, or, where its files hold no records but are
+  photos or PDFs, kept as documents by `keep`, which asks for the same role; `confirm`
   and `reread`, the web page's, aren't open. `add` has a file read again with the answers too, which saves nothing. Where a
   spreadsheet was read with columns remembered from an earlier one, the review says which, and picking them again is one of
   its answers.
@@ -2846,7 +2849,7 @@ plain on purpose (`AtRest`).
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
   `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`,
-  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_move.py`.
+  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_keep.py`, `tests/test_phone_move.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

@@ -7,6 +7,11 @@
                                                them; the same answer. 409 with {"detail", "review": that answer as it is now},
                                                and nothing saved, where the mark is missing or another review's, while a
                                                question has to be answered first, or once it isn't waiting any more
+  POST /api/profiles/{pid}/jobs/{jid}/keep     {"title": text or null, "day": "YYYY-MM-DD", the paper's, or null, "one": true or false}: the
+                                               files of a review with "keep" as documents (phone_keep.py), one's title being that
+                                               or its file's name; one: two or more JPEGs as the pages of one, in the order they were picked. 201
+                                               {"docs": [{"doc", "title", "import"}], "import": the first's, "said"}; each is undone by its own import's
+                                               undo. In words otherwise, with nothing kept: the review still waits
 
 For who may change the profile. A body's fields are typed loosely, so a refusal never repeats what was sent.
 """
@@ -16,7 +21,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from . import jobs, phone_review
+from . import doc_add, jobs, phone_add, phone_keep, phone_review
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -26,7 +31,7 @@ router = APIRouter()
 def _answered():
     try:
         yield
-    except jobs.Refused as e:
+    except (jobs.Refused, phone_add.Refused) as e:
         raise HTTPException(e.status, phone_review.plain(str(e))) from None
 
 
@@ -52,3 +57,18 @@ def add(pid: int, jid: int, request: Request, body: Any = Body(None), s=Depends(
             return phone_review.add(db, pid, jid, s, body.get("mark") if isinstance(body, dict) else None, _client_ip(request))
         except phone_review.Look as e:
             return JSONResponse({"detail": phone_review.plain(str(e)), "review": e.review}, e.status)
+
+
+@router.post("/api/profiles/{pid}/jobs/{jid}/keep", status_code=201)
+def keep(pid: int, jid: int, body: Any = Body(None), s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    body = body if isinstance(body, dict) else {}
+    title, day, one = body.get("title"), body.get("day"), body.get("one", False)
+    if not isinstance(title, (str, type(None))) or len(title or "") > doc_add.TITLE_MAX:
+        raise HTTPException(400, phone_add.TITLE_SAID)
+    if not isinstance(day, (str, type(None))):
+        raise HTTPException(400, phone_add.DAY_SAID)
+    if not isinstance(one, bool):
+        raise HTTPException(400, phone_keep.ONE_SAID)
+    with _answered():
+        return phone_keep.keep(db, pid, jid, s, title, day, one)

@@ -559,6 +559,11 @@ def zip_names(db, pid, upload_id):
     return {e["p"]: e["z"] for e in ready_entries(db, pid, upload_id) if "z" in e}
 
 
+def picked(db, pid, upload_id):
+    """The names of a ready upload's files as the person picked them, in that order: a zip's own, not what was in it."""
+    return list(dict.fromkeys(e.get("z") or e["p"] for e in ready_entries(db, pid, upload_id)))
+
+
 @contextlib.contextmanager
 def open_plain(db, pid, upload_id):
     """Decrypted copies of a ready upload's files in a private temporary folder (mode 700, under

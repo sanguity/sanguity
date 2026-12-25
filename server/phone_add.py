@@ -30,6 +30,7 @@ SCAN_FULL_SAID = "There isn't enough space on this phone to save this scan. Your
 COUNT_SAID = "Say how many pages were scanned."
 OTHER_PAGES_SAID = "The pages here aren't all of this scan, or not only this scan's, so nothing was saved. Scan them again."
 AHEAD_SAID = "That day is still to come. Give the date on the paper."
+TITLE_SAID = f"A title is at most {doc_add.TITLE_MAX} characters."
 DAY_SAID = "Give the date on the paper as a day of the calendar."
 ADDING = "phone_adding:"      # the meta row there is for an upload, by its id, from its first moment until its import is queued
 NAME_BYTES, ENDING_BYTES = 200, 20   # the longest a name is kept, and its ending
@@ -228,14 +229,7 @@ def scan(db, pid, who, pages, title=None, day=None):
         raise Refused(COUNT_SAID)
     if pages > doc_add.MAX_PAGES:
         raise Refused(f"One document can have at most {doc_add.MAX_PAGES} pages.")
-    if day is not None:
-        try:
-            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) or datetime.date.fromisoformat(day).year < 1900:
-                raise ValueError
-        except ValueError:
-            raise Refused(DAY_SAID) from None
-        if datetime.date.fromisoformat(day) > clock.today() + datetime.timedelta(1):   # (tomorrow: it may be there already)
-            raise Refused(AHEAD_SAID)
+    paper_day(day)
     path = os.path.join(_temporary() or "", SCAN)
     with _scanning:
         up = None
@@ -273,6 +267,19 @@ def scan(db, pid, who, pages, title=None, day=None):
     with contextlib.suppress(OSError, sqlite3.Error):   # (saved whatever becomes of the note: sweep clears it)
         dbm.meta_set(db, f"{ADDING}{up}", None)
     return {k: got[k] for k in ("doc", "title", "import")}
+
+
+def paper_day(day):
+    """Refused for a paper's day that isn't one, or is still to come; None is no day."""
+    if day is None:
+        return
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) or datetime.date.fromisoformat(day).year < 1900:
+            raise ValueError
+    except ValueError:
+        raise Refused(DAY_SAID) from None
+    if datetime.date.fromisoformat(day) > clock.today() + datetime.timedelta(1):   # (tomorrow: it may be there already)
+        raise Refused(AHEAD_SAID)
 
 
 def _pages(at, many):

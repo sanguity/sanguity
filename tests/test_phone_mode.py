@@ -215,7 +215,7 @@ class Routes(unittest.TestCase):
                           ("DELETE", "/api/profiles/{pid}"),
                           ("POST", "/api/profiles/{pid}/phone/export"), ("DELETE", "/api/profiles/{pid}/phone/export"),
                           ("GET", "/api/profiles/{pid}/jobs/{jid}/review"), ("POST", "/api/profiles/{pid}/jobs/{jid}/review"),
-                          ("POST", "/api/profiles/{pid}/jobs/{jid}/add")})
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/add"), ("POST", "/api/profiles/{pid}/jobs/{jid}/keep")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 

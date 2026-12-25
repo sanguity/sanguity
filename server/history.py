@@ -184,6 +184,7 @@ def _entry(db, pid, imp):
         summary = {**summary, "counts": {**counted(), **watch_store.import_counts(pid, iid)}}
     own = db.execute("SELECT name FROM imports WHERE id=?", (iid,)).fetchone()   # its own name (#38), if given
     return {"id": iid, "name": _kept(lambda: crypto.dec(own["name"]), None, str) if own and own["name"] else None, "at": imp["at"], "origin": origin, "format": imp["format"],
+            **({"kept": note["file"]} if note and isinstance(note.get("file"), str) else {}),   # (phone mode) kept as a document from a file of this name (phone_keep.py)
             "label": (note or {}).get("label") or label(imp["format"], origin), "removal": bool(note and note.get("removed")),
             "by": by, "job": job["id"] if job else None, "upload": job["upload_id"] if job else None,
             "files": names[:FILES_SHOWN], "file_count": len(names),
@@ -208,7 +209,7 @@ def _file(db, pid, e):
     """(phone mode) The name of the file picked for an import (its entry), "MyChart.zip" or "MyChart.zip and 2 more", as its
     job keeps it (phone_add.title), without a folder; None for what was typed or scanned, and where it can't be read."""
     r = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=?", (e["job"], pid)).fetchone() if isinstance(e.get("job"), int) else None
-    name = (_kept(lambda: _read(r["summary"], records._dec), {}, dict) if r and r["summary"] else {}).get("title")
+    name = e["kept"] if isinstance(e.get("kept"), str) else (_kept(lambda: _read(r["summary"], records._dec), {}, dict) if r and r["summary"] else {}).get("title")
     if not isinstance(name, str):
         return None
     name = re.split(r"[/\\]", name)[-1]

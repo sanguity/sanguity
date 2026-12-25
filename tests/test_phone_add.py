@@ -341,14 +341,15 @@ class Add(Adding):
         os.remove(os.path.join(PLAIN, "another-file"))
 
     def test_nothing_is_set_aside(self):
-        """A document that can't be read leaves nothing; one beside a file that was read goes with the import's undo."""
+        """A document that can't be read leaves nothing once it's dismissed; one beside a file that was read goes with the import's undo."""
         pdf = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"
         for name, raw in (("letter.pdf", pdf), ("card.jpg", b"\xff\xd8\xff\xe0" + b"fictional" * 20), ("card.png", b"\x89PNG\r\n\x1a\n" + b"fictional" * 20)):
             with self.subTest(name):
                 pid = new_profile()
                 j = ended(pid, sent(pid, {name: raw}).json()["id"], "preview")
-                self.assertIn(j["state"], ("failed", "discarded"), j)
-                self.assertEqual((j["aside"], held(pid), sealed_files(pid)), (None, [], []))
+                self.assertEqual((j["state"], j["aside"], len(held(pid))), ("preview", None, 1), j)   # (it waits to be kept as a document: tests/test_phone_keep.py)
+                self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
+                self.assertEqual((held(pid), sealed_files(pid)), ([], []))
                 j = self.reviewed(pid, {name: raw, "labs.csv": CSV})
                 self.assertEqual((j["aside"], len(held(pid))), (None, 1))
                 j = saved(pid, j["id"])
