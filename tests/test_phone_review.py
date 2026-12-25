@@ -959,6 +959,20 @@ class Corrections(unittest.TestCase):
             "Files “HGB x” under “Hemoglobin” (for later imports)",
             "This export also brings 2 earlier changes to what isn't here yet: 1 hidden record and 1 correction."))], "the last changes nothing here: it isn't open")
 
+    def test_a_rule_for_a_test_here_is_said_by_itself(self):
+        """A unit choice for a test that's here in another unit, or a lab name shown under one that's here, is no change to what isn't here."""
+        by = {"by": "rosalind", "at": 1770000000}
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin,5,mmol/L,\n"})
+        rule = lambda test: {"test": test, "unit": "ng/mL", "loinc": "", "choice": "apart", "to_unit": "mmol/L", **by}   # noqa: E731
+        labs = [{"name": "QXT serum", "unit": "mmol/L", "panel": "", "n": 1, "pts": [["2026-01-05T09:00:00", 5, None, None]], "txt": []}]
+        x = an_export([visit(1, "Office visit")], {"units": [rule("Quixotin"), rule("Nowhere test")], "refiled": [{"key": None, "name": "QXT serum", "unit": "mmol/L", "as": "Quixotin"}]}, labs=labs)
+        r = review(pid, added(pid, x))
+        notes = {n["said"]: n["open"] for n in r["notes"]}
+        self.assertTrue(notes.get("Keeps “Quixotin” in ng/mL as its own chart (for later imports)"), notes)
+        self.assertTrue(notes.get("Shows “QXT serum” (new) under “Quixotin” (already here)"), notes)
+        self.assertIs(notes.get("This export also brings 1 earlier change to what isn't here yet: 1 unit choice."), False, notes)
+
     def test_what_changes_nothing_here_is_one_note(self):
         """An export into a profile that has none of what it changes: no line for each."""
         by, n = {"by": "rosalind", "at": 1770000000}, 9
