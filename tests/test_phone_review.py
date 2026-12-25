@@ -2151,6 +2151,12 @@ class LeftOut(unittest.TestCase):
         r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
         self.assertEqual({g["name"]: sorted(x["what"] for x in g["rows"]) for g in r["groups"]}.get("Allergies"), ["Allergy: Latex", "Allergy: No known allergies"], r["groups"])
 
+    def test_a_reaction_thats_none_isnt_said(self):
+        rows = [{"type": "Allergy", "name": f"Allergy: {x} ({', '.join(r)})", "substance": x, "reactions": r, "status": "Active", "date": "2026-01-02"}
+                for x, r in (("Penicillin", ["None"]), ("Latex", ["None", "Hives"]), ("Zinc", ["Rash"]))]
+        r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
+        self.assertEqual({g["name"]: sorted(x["what"] for x in g["rows"]) for g in r["groups"]}["Allergies"], ["Allergy: Latex (Hives)", "Allergy: Penicillin", "Allergy: Zinc (Rash)"])
+
     def test_a_problem_of_a_year_alone(self):
         """One whose file has only the year or the month says that, not the day it's kept as."""
         rows = [{"type": kind, "name": f"{name} {t}", "status": "Active", "date": date, **({"dated": t} if t != date else {})}

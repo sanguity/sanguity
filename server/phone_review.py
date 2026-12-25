@@ -385,8 +385,13 @@ def prepared(db, pid, name, data, dups, watch=None, possible=0, own=None, names=
 
 
 def _problem_name(x):
-    """An allergy's or a condition's name; an allergy record's that's only a code of none known, in that code's words."""
-    name, code = x.get("name"), problems._allergy_name(x) if x.get("type") == "Allergy" else None
+    """An allergy's or a condition's name; an allergy record's that's only a code of none known, in that code's words, and its reactions but one
+    recorded as "None"."""
+    name, told = x.get("name"), [r for r in problems.reactions(x) if isinstance(r, str)] if x.get("type") == "Allergy" else []
+    real = [r for r in told if not phone_more.nothing(r)]
+    if len(real) < len(told) and isinstance(name, str) and name.endswith(all_ := f" ({', '.join(told)})"):
+        name = name.removesuffix(all_) + (f" ({', '.join(real)})" if real else "")
+    code = problems._allergy_name(x) if x.get("type") == "Allergy" else None
     return name.replace(code, problems.NKA_CODES[code], 1) if code in problems.NKA_CODES and isinstance(name, str) else name
 
 
