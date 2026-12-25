@@ -85,7 +85,6 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
     due = {at for at, r in now.rows.items() if _ran(now, at, r)}
     called = phone_undo.lost_names(was, now) if was.lost else {}
     parted = any(x[0] is None for i, x in was.called.items() if now.called.get(i) != x)   # (a join has gone, so another can count by that, or takes effect or no longer)
-    away = was.lost - now.lost or was.lost & was.where.keys() - now.where.keys()   # (one in doubt has gone, or is joined into another by now)
     part = lambda r: any(now.rows[x]["key"] == r["key"] for x in due)   # noqa: E731  (whether there's more of a line's schedule that goes on)
     for at, r in sorted(now.rows.items(), key=lambda x: (list(phone_undo.BY_MED).index(x[0][0]), x[0][1])):
         r0, line = was.rows.get(at), at[0] == "med_reminders"
@@ -104,7 +103,7 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
         blind = runs and (was.lost or now.lost) and (seen.unsure & {*records_} or _whose(now, m, of, came, unread)) and (back or seen.changed & {*records_, *seen.unsure})
         # one whose medication couldn't be seen before either, for what can't be read, and has gone with the change
         lost = m0 is m is None and r0 is not None and bool(was.lost) and of != [] and (
-            moved or r["key"] in called or parted or away and (of is None or {0, *was.lost} & {*records_}))
+            r["key"] in called or parted or was.lost - now.lost and (of is None or {0, *was.lost} & {*records_}))
         if not (moved or ran != runs or held or blind or lost or seen.differ(m0, m)):
             continue
         name0 = m0["name"] if m0 else None
