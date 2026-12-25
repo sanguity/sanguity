@@ -1155,6 +1155,8 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   "Any time" with Mark taken, as one with no schedule does.
 - Medications' list says from when a schedule line counts when it hasn't begun, and until when one with an end does: on
   the day a schedule was changed, the old times and the new ones read as if both were to be taken every day.
+- Emergency card and visit summary: a record such as "No known drug allergies except penicillin" is listed among the
+  allergies, in its own words. Beside another clinic's "No known drug allergies", or any other allergy, it could be left out.
 - Emergency card: a line added from an allergy no longer says "Not in the records now" once the allergy is suggested in
   fuller words, with its criticality or what another record says, as after an update from 0.3.7.
 

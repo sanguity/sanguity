@@ -25,7 +25,7 @@ Fictional data only.
 
   python3 tests/test_emergency.py
 """
-import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zipfile, zlib
+import datetime, io, json, os, re, shutil, subprocess, sys, tempfile, time, unittest, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-emergency-test-")
@@ -863,6 +863,45 @@ class Problems(unittest.TestCase):
                          "No known latex allergy (as recorded by Clinic A); No known allergies (as recorded by Clinic B)")
         self.assertEqual(said(rec("No known food or drug allergies", "Clinic A"), food), "No known food or drug allergies (as recorded by Clinic A); No known food allergies (as recorded by Clinic A)")
         self.assertEqual([w for w, _ in problems.none_known({"problems": [*general, food, drug]})], ["No Known Allergies", "No known food allergies", "NKDA"])
+
+    def test_none_known_but_one_is_never_left_out(self):
+        """"No known drug allergies except penicillin" names an allergy: said in its own words, in either order beside a record that
+        only says none is known, beside another allergy, and with none known's code."""
+        rec = lambda words, src, **k: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "src": src, **k}   # noqa: E731
+        names = lambda *rows: [a["name"] for a in problems.allergies({"problems": list(rows)})[0]]   # noqa: E731
+        plain, peanut = rec("No known drug allergies", "Clinic A"), rec("Peanut", "Clinic C")
+        for words in ("No known drug allergies except penicillin", "NKDA except sulfa", "No known allergies other than latex", "NKDA; reacts to latex", "No known drug allergies, but penicillin gave a rash",
+                      "NKDA (penicillin rash as a child)", "No allergies apart from penicillin", "No known drug or penicillin-free food allergies: see note",
+                      "NKDA, latex", "NKDA. Latex allergy", "No known drug, latex allergy", "No known allergies to drugs, latex", "No known drug allergies, food: peanut", "No known drug allergies [penicillin]",
+                      "No known drug allergies \u2014 penicillin", "No known drug allergies\nPenicillin", "No known drug allergies\u00a0/ penicillin"):
+            more = rec(words, "Clinic B")
+            with self.subTest(words):
+                got = " ".join(words.split())
+                self.assertEqual([[" ".join(x.split()) for x in xs] for xs in (names(plain, more), names(more, plain), names(more), names({**more, "code": "409137002"}))], [[got]] * 4)
+                self.assertEqual(len(names(plain, more, peanut)), 2)
+                self.assertEqual(problems.allergies({"problems": [plain, more]})[0][0]["src"], "Clinic B")
+        for words in ("No known drug allergies.", "NKDA", "nka", "NKA, NKDA", "NKDA/NKFA", "No known allergies (NKA)", "NKDA (No Known Drug Allergies)", "NKDA - No known drug allergies", "No known food or drug allergies",
+                      "No known food, drug, or environmental allergies", "No known latex allergy", "No known allergies to medications", "No known allergies to any food or drug", "No known allergies on file", "No Known Medication Allergies", "No known allergy (situation)", "No Known Allergies [NKA]", "No known drug allergies \u2014 NKDA",
+                      "No known allergies/intolerances", "No known allergies & intolerances", "No known allergies (confirmed)",
+                      "No known drug allergies or intolerances", "No allergies recorded", "No known allergy", "No known active allergies"):
+            with self.subTest(words):
+                self.assertEqual((names(rec(words, "Clinic B"), peanut), problems.allergies({"problems": [rec(words, "Clinic B")]})), (["Peanut"], ([], words, "Clinic B")))
+
+        # the code alone speaks only where the words don't; and a reaction is never dropped with the words beside it
+        for words in ("Penicillin", "Patient has no known drug allergies except penicillin", "Allergies: none except penicillin"):
+            self.assertEqual(names(plain, rec(words, "Clinic B", code="409137002")), [words])
+        for words in ("", "None", "None known", "Allergies", "Not on file"):
+            self.assertEqual(problems.allergies({"problems": [rec(words, "Clinic B", code="409137002")]}), ([], "No known drug allergies", "Clinic B"))
+        (a,), nka, _ = problems.allergies({"problems": [plain, rec("NKDA", "Clinic B", reactions=["Hives from penicillin"])]})
+        self.assertEqual((a["name"], a["reactions"], nka), ("NKDA", ["Hives from penicillin"], "No known drug allergies"))
+        self.assertEqual(names(rec("NKDA", "Clinic B", reactions=["None"])), [])
+        # a very long text, as a file may carry, is an allergy's and read at once (it took 13 seconds)
+        long, start = "-" * 60000 + "x", time.monotonic()
+        for p in (rec(long, "Clinic B"), rec("NKDA", "Clinic B", reactions=[long])):
+            self.assertEqual((len(problems.allergies({"problems": [p]})[0]), problems.has_allergy({"problems": [p]})), (1, True))
+        self.assertLess(time.monotonic() - start, 2)
+        self.assertTrue(problems.has_allergy({"problems": [rec("No known drug allergies except penicillin", "Clinic B", code="409137002")]}))
+        self.assertFalse(problems.has_allergy({"problems": [rec("No known food allergies", "Clinic B", code="429625007")]}))
 
     def test_a_high_criticality_is_on_the_card(self):
         line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", **x} for x in k["rows"]]})[0][0])   # noqa: E731
