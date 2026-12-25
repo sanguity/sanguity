@@ -26,7 +26,7 @@ os.environ.update(ENV)
 
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
-from test_phone_labs import loose, phoned   # noqa: E402
+from test_phone_labs import loose, phoned, unmarked   # noqa: E402
 from server import clock, crossmatch, crypto, db as dbm, edits, importers, med_reminders, medications, phone, phone_backup, phone_labs, phone_meds, phone_more, phone_overview, records, series, settings, units   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -154,6 +154,7 @@ def notes_as(card):
     out, worded = [], None
     for i, x in enumerate(card):
         x = re.sub(r"^Outside its reference range( or flagged)?.*?( \([\d,]+\):)$", r"Outside range\1\2", x)
+        x = unmarked(x)
         names, more = named(x.removesuffix("."))
         if not names:
             if worded and "latest given in words" not in x:
@@ -709,7 +710,7 @@ class Headline(Same):
         than the draw's. All as on the page."""
         old, t = "2026-11-10T08:00:00", "2026-11-19T08:00:00"
         zinc = lambda at_: lab("Zinc", "mg/L", [[at_, 12, 1, 9, "", "12"]], txt=[[t, "Hemolyzed"]])   # noqa: E731
-        said, unjudged = "Zinc: latest given in words, before it 12 mg/L ▲ High on Nov {}, 2026", "1 result is in words, so Sanguity can't compare it with a range: Zinc"
+        said, unjudged = "Zinc: latest given in words, before it 12 mg/L, high, on Nov {}, 2026", "1 result is in words, so Sanguity can't compare it with a range: Zinc"
         head, got = self.says(drawn(t, zinc(old), one("Iron", t)))
         self.assertEqual(head, f"No number from Nov 19 is outside its reference range; {said.format(10)}")
         self.assertEqual((got["outside"], got["outside_said"]), ([], None))
