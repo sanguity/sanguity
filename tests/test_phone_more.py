@@ -334,8 +334,8 @@ class Allergies(Case):
         rows = [None if got[k] is None else [(x["name"], x["day"], x["day_said"]) for x in got[k]] for k in ("allergies", "conditions")]
         if got["allergies"] is not None and unread is None:   # held to the card and the summary themselves
             data = records.assemble(DB, pid) or {}
-            data["problems"] = [p for p in data.get("problems") or [] if p.get("type") == "Allergy" or not problems.none_code({"name": p.get("name")})]   # (a condition of none known is none)
-            self.assertEqual([r[0] for r in rows[0]], [plainwords.line(r["name"]) for r in problems.allergies(data)[0] if plainwords.line(r["name"])])
+            data["problems"] = [p for p in data.get("problems") or [] if p.get("type") == "Allergy" or not (problems.none_code(its := {"name": p.get("name")}) or problems._says_none(its))]   # (a condition of none known is none)
+            self.assertEqual([r[0] for r in rows[0]], [plainwords.line(phone_more._allergy_said(r)) for r in problems.allergies(data)[0] if plainwords.line(r["name"])])
             self.assertEqual([r[0] for r in rows[1]], emergency.condition_lines(data))
             card = [x["text"] for x in emergency.suggestions(DB, pid, UID) if x["section"] == "allergies"]
             self.assertEqual(len(card), len(rows[0] or problems.none_known(data)))   # weakened: an allergy's own words can begin with "No known" by now (#2112), so it's told by the list; the card has none known only with no allergy
@@ -429,8 +429,31 @@ class Allergies(Case):
         self.assertEqual(self.named([allergy("No known drug allergies except penicillin"), allergy("Latex")])[:2],
                          ([("Latex", None, None), ("No known drug allergies except penicillin", None, None)], None))   # weakened: listed, where it was only said
         rash = {**allergy("No known allergies"), "reactions": ["Rash"]}
-        self.assertEqual(self.named([rash, allergy("NKDA", src="B")])[:2], ([("No known allergies", None, None)], "NKDA (as recorded by B)."), "one that gives a reaction is an allergy's")
+        self.assertEqual(self.named([rash, allergy("NKDA", src="B")])[:2], ([("No known allergies (Rash)", None, None)], "NKDA (as recorded by B)."), "one that gives a reaction is an allergy's")
         self.assertEqual(self.named([allergy("No known drug allergies except penicillin", status="Resolved")])[:2], ([], "Recorded as resolved or inactive: “No known drug allergies except penicillin”."))
+
+    def test_a_reaction_beside_a_name_that_says_none(self):
+        """An allergy whose words name nothing, or say that none is known, is said with its reactions as the emergency card has them; another by its name."""
+        with_ = lambda name, *reactions, **more: {**allergy(name, **more), "reactions": [*reactions]}   # noqa: E731
+        for name, want in (("NKDA", "NKDA (Hives, Rash)"), ("No known allergies", "No known allergies (Hives, Rash)"), ("None", "None (Hives, Rash)"), ("No reported allergies", "No reported allergies (Hives, Rash)"),
+                           ("716186003", "No known allergies (Hives, Rash)"), ("Penicillin", "Penicillin"), ("No known drug allergies except penicillin", "No known drug allergies except penicillin")):
+            with self.subTest(name):
+                pid = profile(NAME, {"events": [], "problems": [with_(name, "Hives"), with_(name, "Rash", src="B")]})
+                got = self.ok("GET", f"/api/profiles/{pid}/phone/also")
+                self.assertEqual(([x["name"] for x in got["allergies"]], got["allergies_said"], got["allergies_none"]), ([want], None, False))
+                if "(" in want and name != "716186003":   # (the card has a code as it's written)
+                    self.assertEqual([x["text"] for x in emergency.suggestions(DB, pid, UID) if x["section"] == "allergies"], [want])
+                quoted = f"“{want}”" if want.startswith(("No known", "NK")) else want
+                self.assertEqual(self.named([with_(name, "Hives", status="Resolved"), with_(name, "Rash", status="Inactive")])[:2], ([], f"Recorded as resolved or inactive: {quoted}."))
+                got = self.ok("GET", f"/api/profiles/{profile(NAME, {'events': [], 'problems': [with_(name, 'Hives', 'Rash'), allergy(name, status='Resolved'), with_(name, 'Hives', status='Resolved', src='B')]})}/phone/also")
+                self.assertIn(f"{want} is also recorded as resolved by ", got["allergies_said"])
+
+    def test_none_known_as_a_condition(self):
+        """Its words alone say so: it's no condition. One with more in it stays one."""
+        for name in ("No Known Active Allergies", "NKDA", "No known allergies.", "NKDA (No known drug allergies)"):
+            self.assertEqual(self.named([condition(name), condition("Asthma")]), ([], f"{name} (as recorded by Clinic A).", [("Asthma", None, None)], None), name)
+        for name in ("No known drug allergies except penicillin", "None", "Unknown", "NKDA; latex"):
+            self.assertEqual(self.named([condition(name)]), ([], None, [(name, None, None)], None), name)
 
     def test_two_sources_that_say_one(self):
         got = self.named([allergy("Penicillin", "2019-04-02", src="A"), condition("Asthma", "2012-01-01", src="A")],
@@ -537,7 +560,7 @@ class Allergies(Case):
                 if all(p.get("status") == "Active" for p in rows):
                     self.assertEqual(len(got["allergies"]), n["allergies"])
                     if not {"No drug allergies", *problems.NKA_CODES} & {p.get("substance") for p in rows}:   # (the card has these as they're written)
-                        self.assertEqual([x["name"] for x in got["allergies"]], [x["name"] for x in problems.allergies({"problems": rows})[0]])
+                        self.assertEqual([x["name"] for x in got["allergies"]], [phone_more._allergy_said(x) for x in problems.allergies({"problems": rows})[0]])
                         card = [x["text"] for x in emergency.suggestions(DB, pid, UID) if x["section"] == "allergies"]
                         self.assertEqual(len(card), n["allergies"] or len(problems.none_known({"problems": rows})))
                     self.assertTrue(problems.has_allergy({"problems": rows}) or not n["allergies"], "an export has one too")

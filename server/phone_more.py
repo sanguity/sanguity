@@ -299,7 +299,8 @@ def _allergy_rows(data):
     has no words for it) has the code's words."""
     rows, none = [], []
     for p in _list(data.get("problems")):
-        if isinstance(p, dict) and p.get("type") != "Allergy" and problems.none_code({"name": p.get("name"), "status": p.get("status")}):
+        its = {"name": p.get("name"), "status": p.get("status")} if isinstance(p, dict) else {}
+        if its and p.get("type") != "Allergy" and (problems.none_code(its) or problems._says_none(its)):
             p = {**p, "type": "Allergy", "substance": ""}
         elif isinstance(p, dict) and p.get("type") == "Allergy" and (name := problems._allergy_name(p)) in problems.NKA_CODES:
             p = {**p, "code": name, "substance": problems.NKA_CODES[name]}
@@ -390,6 +391,13 @@ def _by_words(rows, words):
     return list(out.values())
 
 
+def _allergy_said(a):
+    """An allergy's name (problems.allergies'); one whose words name nothing, or say that none is known, with its reactions, as the emergency card has
+    them: "NKDA (Hives)"."""
+    bare = problems._no_name(a["name"]) or problems._only_none(a["name"])
+    return a["name"] + (f" ({', '.join(a['reactions'])})" if bare and a["reactions"] else "")
+
+
 def _also_ended(name, said):
     """"Penicillin is also recorded as resolved by Hospital B.": of one that's listed, what other records say. said: [(status, [sources])]."""
     return f"{name} is also recorded " + " and ".join(f"as {status.lower()}" + (f" by {', '.join(srcs)}" if srcs else "") for status, srcs in said) + "."
@@ -408,13 +416,8 @@ def _problems(data, metas):
     rows = [p for p in every if isinstance(p, dict) and id(p) not in alone]
     allergies, conditions = problems.allergies({"problems": rows})[0], problems.conditions({"problems": rows})
     listed = {a["name"].lower() for a in allergies}
-    ended = {}
-    for p in rows:
-        name = problems._allergy_name(p)
-        if p.get("type") != "Allergy" or isnt(p) or not name:
-            continue
-        if name.lower() not in listed:
-            ended.setdefault(name.lower(), f"“{name}”" if problems._NKA.match(name) else name)   # ("No known drug allergies except penicillin")
+    past = problems.allergies({"problems": [{**p, "status": ""} for p in rows if p.get("type") == "Allergy" and not isnt(p) and problems._allergy_name(p).lower() not in listed]})[0]
+    ended = {a["name"].lower(): f"“{_allergy_said(a)}”" if problems._NKA.match(a["name"]) else _allergy_said(a) for a in past}   # ("No known drug allergies except penicillin")
     for p, words in none:
         if over(p):
             ended.setdefault(words.lower(), f"“{words}”")
@@ -424,11 +427,11 @@ def _problems(data, metas):
     for p in rows:
         if p.get("type") != "Allergy" and problems._status(p) not in problems._CURRENT + problems._LEFT_OUT:
             was.setdefault(problems._text(p.get("name")).casefold(), []).append(p)
-    return {"allergies": [[a["name"], a["date"]] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
+    return {"allergies": [[_allergy_said(a), a["date"]] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
             "none": "; ".join(w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for w, srcs in _by_words(current, lambda p: said[id(p)])),
             "ended": sorted(ended.values(), key=lambda w: w.strip("“").lower()),
             "past": [f"{c['name']} ({c['status']})" for c in conditions if not c["active"]],
-            "allergies_ended": [_also_ended(a["name"], a["ended"]) for a in allergies if a.get("ended")],
+            "allergies_ended": [_also_ended(_allergy_said(a), a["ended"]) for a in allergies if a.get("ended")],
             "conditions_ended": [_also_ended(c["name"], _by_words(was[c["name"].casefold()], lambda p: problems._text(p.get("status"))))
                                  for c in conditions if c["active"] and c["name"].casefold() in was],
             "only_none": bool(current) and not (allergies or ended or any(_ALLERGIC.search(problems._text(p.get("name"))) for p in rows if not isnt(p))),
