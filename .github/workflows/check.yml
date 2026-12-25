@@ -70,8 +70,8 @@ jobs:
     # six shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
     # connected sources, the import preview and an export loaded elsewhere, 2 the importers, the slower import tests and
     # off-site backups, 3 the rest, 4 on a full run the performance budgets (in shard 1 they took it past its 20 minutes;
-    # on other runs shard 4 does little), 5 the phone app's, 6 its restore, backup, key, reader and phone mode. A step with
-    # no `if:` runs in every shard, so one added without it is run (six times), never left out.
+    # on other runs shard 4 does little), 5 the phone app's, 6 its restore, undo, backup, key, reader and phone mode. A step
+    # with no `if:` runs in every shard, so one added without it is run (six times), never left out.
     strategy:
       fail-fast: false
       matrix:
@@ -287,7 +287,7 @@ jobs:
         run: python tests/test_phone_add.py
 
       - name: "Undo in the phone app: every table and file as before the import, but for what the person changed since; never stuck"
-        if: matrix.shard == 5
+        if: matrix.shard == 6
         run: python tests/test_phone_undo.py
 
       - name: "Scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked"

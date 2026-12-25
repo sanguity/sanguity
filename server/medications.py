@@ -822,11 +822,14 @@ def renames(pairs):
 
 
 def raw(db, pid):
-    """What whole() reads of the records: the medications', as they came in."""
-    from . import encounters, records
+    """What whole() reads of the records: the medications', as they came in, and those of another kind that a correction joins with a record, as one of a
+    medication's can be."""
+    from . import edits, encounters, records
     data = records.assemble(db, pid, raw=True, marks=not config.PHONE) or {}
     encounters.tidy(data.get("events") or [], data.get("details") or {})
-    events = [e for e in data.get("events") or [] if e.get("k") in MED_KINDS]
+    pairs = {x for r in db.execute("SELECT target, other FROM edits WHERE profile_id=? AND action='merge'", (pid,)) for x in r}
+    events = [e for e in data.get("events") or [] if e.get("k") in MED_KINDS
+              or pairs and e.get("k") not in edits.LAB_KINDS and pairs & {edits.target_hash(k) for k in edits.keys_of(e)}]
     return {"events": events, "details": {k: d for e in events if (d := (data.get("details") or {}).get(k := str(e["id"]))) is not None}}
 
 
@@ -864,7 +867,8 @@ def whole(db, pid, but=(), given=None, lost=None):
     """(of_records' medications and those whose every record a correction hides, as what hangs on one is there again as it's
     shown again; the corrections, but for those, as edits.apply lists them; {record's id: the correction that hides it}). A
     medication with a hidden record says which of them are shown ("shown", oldest first) and which not ("away"), and its
-    "stop", "ended", "ended_by", "later" and "held" are as the first have them; one that isn't shown says what hides it ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
+    "stop", "ended", "ended_by", "later" and "held" are as the first have them; one that others are joined into says which ("within");
+    one that isn't shown says what hides it ("hidden": "records", its records' corrections, or "entry", the person's change of it). but: corrections, by id, to leave
     out; given: kept()'s, where it's at hand; lost: a set that the records in doubt go in (phone_undo.in_doubt), where not all can be
     read. On a phone without what only hangs on them, as of_records, and of the records that can
     be read where not all can be: a damaged one is no reason to leave what the person has set on a medication behind."""
@@ -896,16 +900,26 @@ def kept(db, pid):
     return raw(db, pid), edits._rows(db, pid), listing(db, pid), {}
 
 
+def _last(into, i):
+    """The record that one joined with another is in (into: {a record: the one it's joined into})."""
+    while i in into:
+        i = into[i]
+    return i
+
+
 def _whole(db, pid, but=(), given=None):
     from . import edits, records
     came, rows, entries = given[:3] if given else (raw(db, pid) if but else None, edits._rows(db, pid), listing(db, pid))
     rows = [r for r in rows if r["id"] not in but]
     data = edits.apply(db, pid, copy.deepcopy(came), rows) if came else records.assemble(db, pid, marks=not config.PHONE) or {}
-    hides = {i: x["id"] for x in data.get("edits") or [] if x["action"] == "hide" for i in x["ids"]}
+    fixes = data.get("edits") or []
+    hides = {i: x["id"] for x in fixes if x["action"] == "hide" for i in x["ids"]}
+    into = {x["other_id"]: x["ids"][0] for x in fixes if x["action"] == "merge" and x["found"]}
     listed = [{**r, "hidden": False} for r in entries]
     seen = {m["key"]: m for m in with_entries(history(data), listed)[0]} if hides else {}   # (as the records shown say)
     if hides:
-        data = edits.apply(db, pid, copy.deepcopy(came) if came else raw(db, pid), [r for r in rows if r["action"] != "hide"])
+        apart = {x["id"] for x in data["edits"] if x["action"] == "merge" and not x["found"]}   # (two aren't joined while one of them is hidden)
+        data = edits.apply(db, pid, copy.deepcopy(came) if came else raw(db, pid), [r for r in rows if r["action"] != "hide" and r["id"] not in apart])
     meds, entry = with_entries(history(data), listed)[0], {r["key"] for r in entries if r.get("hidden")}
     for m in meds:
         ids = ids_of(m)
@@ -920,6 +934,8 @@ def _whole(db, pid, but=(), given=None):
                 for k in ("stop", "ended", "ended_by", "later", "held"):
                     m.pop(k, None)
                     m.update({k: now[k]} if k in now else {})
+        if within := [i for i in into if _last(into, i) in ids]:
+            m["within"] = within
     return meds, data.get("edits") or [], hides
 
 
@@ -1078,10 +1094,18 @@ def rekey_old(db):
     return n
 
 
+def sound(rec):
+    """Of what a correction keeps of what it took along (follow()'s, and the lines it stopped, phone_undo.corrected) all that has its form: a
+    phone may hold one that a file brought, with anything there."""
+    return {k: xs for k, v in (rec.items() if isinstance(rec, dict) else ()) if isinstance(v, list)
+            and (xs := [x for x in v if isinstance(x, list) and len(x) == 3 and type(x[0]) is int and isinstance(x[2], str)
+                        and isinstance(x[1], list if k == "paused" else str)])}
+
+
 def merged(a, b):
     """Two of follow()'s records as one: each item's first "from" and last "to" (a rename of a rename)."""
     out = {}
-    for rec in (a or {}, b or {}):
+    for rec in (sound(a), sound(b)) if config.PHONE else (a or {}, b or {}):
         for field, items in rec.items():
             have = {x[0]: x for x in out.setdefault(field, [])}
             for i, frm, t in items:

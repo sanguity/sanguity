@@ -15,7 +15,7 @@ it's damage: on a phone nothing is kept in plain.
 
 Nothing here logs or answers a value or a path; a log line has an error's kind alone.
 """
-import collections, contextlib, errno, json, logging, os, secrets, sqlite3, sys, zipfile
+import bisect, collections, contextlib, errno, json, logging, os, secrets, sqlite3, sys, zipfile
 
 from fastapi.responses import JSONResponse
 
@@ -216,6 +216,69 @@ def watch_opens(db, pid):
         return False
 
 
+def _begins(db, table, room, stop=lambda: False):
+    """The rowids that the table's pages begin at, in order, as the pages that lead to them have it, those that can be read. SQLite
+    goes by the same numbers and gives them to nobody, so they're taken from its file, and from its log what's newer there. They only
+    say where to look: a row is read by SQLite alone. [] where there's no such file.
+
+    Closing the file ends this process's locks on it. SQLite's own connections know of each other without them, so that does no harm
+    where only this process uses the database, and with one copy of SQLite: another process, or a second copy of SQLite in the app,
+    would no longer be kept out."""
+    def number(b):
+        return int.from_bytes(b, "big")
+
+    def page(n):
+        try:
+            f, at = (log_, newer[n]) if n in newer else (file, (n - 1) * size)
+            f.seek(at)
+            return f.read(size)
+        except OSError as e:
+            if passing(e, room):
+                raise
+            return b""   # (of a drive that fails)
+    try:
+        (size,), (pages,) = (db.execute(f"PRAGMA {x}").fetchone() for x in ("page_size", "page_count"))
+        path = next(r[2] for r in db.execute("PRAGMA database_list") if r[1] == "main")
+        root = db.execute("SELECT rootpage FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+        if not path or not root:
+            return []
+        with open(path, "rb") as file, open(path + "-wal" if os.path.exists(path + "-wal") else os.devnull, "rb") as log_:
+            newer, unsaved, head = {}, {}, log_.read(32)
+            # each page in the log has 24 bytes before it: its number, the pages there are where a transaction ends with it, and
+            # the log's own mark, without which it's from before the log was begun again
+            while len(its := log_.read(24)) == 24 and its[8:16] == head[16:24]:
+                unsaved[number(its[:4])] = log_.tell()
+                if number(its[4:8]):
+                    newer.update(unsaved)
+                    unsaved = {}
+                log_.seek(size, 1)
+            out, seen, todo = set(), {root[0]}, [root[0]]   # (a damaged one can lead anywhere: each page is looked at once)
+            while todo and len(out) < 1 << 20:   # (more than a phone's database has pages: a file made to have very many)
+                if stop():
+                    raise Stopped
+                if (p := page(todo.pop()))[:1] != b"\x05":   # one that leads to no other
+                    continue
+                if 0 < (n := number(p[8:12])) <= pages and n not in seen:   # the last it leads to
+                    seen.add(n)
+                    todo.append(n)
+                # where it has another, and the last rowid there; each takes 7 bytes or more with its place, so there are no more than fit
+                for i in range(12, 12 + 2 * min(number(p[3:5]), (size - 12) // 6), 2):
+                    at, last = number(p[i:i + 2]), 0
+                    if 0 < (n := number(p[at:at + 4])) <= pages and n not in seen:
+                        seen.add(n)
+                        todo.append(n)
+                    for k, b in enumerate(p[at + 4:at + 13]):   # seven bits a byte, and all of the ninth
+                        last = last << 8 | b if k == 8 else last << 7 | b & 127
+                        if b < 128:
+                            break
+                    out.add(last - (last >> 63 << 64) + 1)
+            return sorted(n for n in out if n <= sys.maxsize)
+    except (sqlite3.DatabaseError, OSError) as e:
+        if passing(e, room):
+            raise
+        return []
+
+
 class Reader:
     """Reads tables past what's damaged in them. hurt: those with a row or a page that couldn't be read. at: the last row's rowid.
     room: of the walk it's part of (phone_backup.Room), or its own."""
@@ -226,55 +289,107 @@ class Reader:
         there = sum(phone._size(config.DB_PATH + end) for end in ("", "-wal"))
         with contextlib.suppress(sqlite3.DatabaseError):
             there = max(there, db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0])
-        self.left = 2 * there + (1 << 20)
+        self.size, self.left = there, 2 * there + (1 << 20)
 
-    def _next(self, table, what, after):
-        """The table's rows after that rowid, as SQLite reads them: from the table alone, no index."""
-        return self.db.execute(f'SELECT rowid, {what} FROM "{table}" NOT INDEXED WHERE rowid > ? ORDER BY rowid', (after,))
+    def _next(self, table, what, first, most=-1):
+        """The table's rows from that rowid on, as SQLite reads them: from the table alone, no index."""
+        return self.db.execute(f'SELECT rowid, {what} FROM "{table}" NOT INDEXED WHERE rowid >= ? ORDER BY rowid LIMIT ?', (first, most))
+
+    def _passing(self, e):
+        """passing. But SQLite can say that there's no memory of a row whose length is damaged too: it's that where as much can be had as
+        all that's in the database, which any row fits in."""
+        if not isinstance(e, MemoryError):
+            return passing(e, self.room)
+        try:
+            bytes(self.size)
+        except MemoryError:
+            return True
+        return False
 
     def rows(self, table, what="*"):
-        """The rows that can be read. Where one can't, or its page, the next that can is looked for: further and further on, then
-        back to the first."""
-        at = -sys.maxsize - 1
-        while self.left > 0:
+        """The rows that can be read. Where one can't, or its page, the next that can is looked for. Python has read a row further
+        than the one it gives, and loses that one with the error of the next: so what comes after an error is asked for alone."""
+        first, most, begins = -sys.maxsize - 1, -1, None
+        while self.left > 0 and first <= sys.maxsize:
             try:
-                for r in self._next(table, what, at):
-                    if r[0] <= at:   # a page that isn't the next one
+                for r in self._next(table, what, first, most):
+                    # a page that isn't the next one; or, once there was damage, a number that would pass over a page
+                    if r[0] < first or begins and r[0] > first and self._page(table, first, r[0], begins) is not None:
                         break
-                    self.at = at = r[0]
+                    self.at = r[0]
+                    first = r[0] + 1
                     self.left -= 8 + sum(len(v) for v in r if isinstance(v, (str, bytes)))
                     yield tuple(r)[1:]
                     if self.left <= 0:
                         break
                 else:
-                    return
-            except sqlite3.DatabaseError as e:
-                if passing(e, self.room):
+                    if most < 0:
+                        return
+                    most = -1
+                    continue
+            except (sqlite3.DatabaseError, MemoryError) as e:
+                if self._passing(e):
                     raise
             if self.stop():
                 raise Stopped
             self.hurt.add(table)
+            if begins is None:
+                begins = _begins(self.db, table, self.room, self.stop)
+            if most < 0:
+                most = 1
+                continue
             self.left -= 1000   # (looking for the next takes its time too)
-            bad, step = max(at, -1), 1
-            while not self._reads(table, what, bad + step):
-                if bad + step > 1 << 61:
-                    return
-                bad, step = bad + step, step * 2
-            good = bad + step
-            while good - bad > 1:
-                middle = (good + bad) // 2
-                bad, good = (bad, middle) if self._reads(table, what, middle) else (middle, good)
-            at = good
+            first = self._beyond(table, what, first, begins)
         self.hurt.add(table)
 
-    def _reads(self, table, what, after):
+    def _from(self, table, what, first):
+        """The rowid of the first row from that one on, read alone; sys.maxsize with none; None where it can't be. With "rowid" as
+        what that takes no more than its page, whatever the row has."""
         try:
-            r = self._next(table, what, after).fetchone()
-            return r is None or r[0] > after
-        except sqlite3.DatabaseError as e:
-            if passing(e, self.room):
+            r = self._next(table, what, first, 1).fetchone()
+            return sys.maxsize if r is None else r[0] if r[0] >= first else None
+        except (sqlite3.DatabaseError, MemoryError) as e:
+            if self._passing(e):
                 raise
-            return False
+            return None
+
+    def _page(self, table, first, at, begins):
+        """Where the next page after first that can be read begins (begins), if it has a row before at: a damaged page can give a row any
+        number, and all between would be passed over. at None: whatever it has. None where there's none."""
+        for i in range(bisect.bisect_right(begins, first), len(begins)):   # (no copy: it's asked for very many rows)
+            n = begins[i]
+            if at is not None and n >= at:
+                return None
+            if self.stop():
+                raise Stopped
+            self.left -= 100
+            got = self._from(table, "rowid", n)
+            if self.left <= 0 or got is not None and (at is None or got < at):
+                return n
+        return None
+
+    def _beyond(self, table, what, first, begins):
+        """Where to go on after first, whose row can't be read: past that row alone where its page can be, or where the next page
+        that can be begins. A page that leads to others can have lost where they begin, so a row before that place is looked for
+        too, further and further on, then back to the first."""
+        at = self._from(table, "rowid", first)
+        good = self._page(table, first, at, begins)
+        if good is None:
+            good = (sys.maxsize if at is None else at) + 1
+        end, bad, step = good, max(first, -1), 1
+
+        def sooner(n):
+            got = self._from(table, what, n)
+            return got is not None and got < end
+        while bad + step < good and not sooner(bad + step):
+            if bad + step > 1 << 61:
+                return good
+            bad, step = bad + step, step * 2
+        good = min(good, bad + step)
+        while good - bad > 1:
+            middle = (good + bad) // 2
+            bad, good = (bad, middle) if sooner(middle) else (middle, good)
+        return good
 
     def columns(self, table):
         return [r[1] for r in self.db.execute(f'PRAGMA table_info("{table}")')]

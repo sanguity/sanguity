@@ -841,6 +841,32 @@ class Damaged(Made):
             self.assertEqual((len(data["journal"]), len(data["labs"])), (1, 6))
             self.assertEqual(os.listdir(os.path.dirname(path)), [got["name"]], "nothing of the database beside it")
 
+    def test_every_record_beside_the_damaged_pages(self):
+        """Three pages of the records, a whole one between two of them: every record of the others is in the file."""
+        pid = profile(NAME, of(*(ev(i, "visit", "2026-03-01T09:00:00", f"Visit {i} " + "x" * 400) for i in range(1, 401))))
+        root = DB.execute("SELECT rootpage FROM sqlite_master WHERE name='events'").fetchone()[0]
+        with self.copy():
+            with open(config.DB_PATH, "rb") as f:
+                data = f.read()
+            size = int.from_bytes(data[16:18], "big")
+            pages, leaves = [data[i:i + size] for i in range(0, len(data), size)], [root]
+            while pages[leaves[0] - 1][0] == 5:
+                leaves = [x for n in leaves for x in below(pages[n - 1])]
+            with database() as db:
+                kept = db.execute("SELECT id, body FROM events WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
+            on = {r["id"]: next(n for n in leaves if r["body"][:60].encode() in pages[n - 1]) for r in kept}
+            its = list(dict.fromkeys(on.values()))
+            bad = {its[len(its) // 2 - 1], its[len(its) // 2 + 1], its[-1]}
+            with open(config.DB_PATH, "r+b") as f:
+                for n in bad:
+                    f.seek((n - 1) * size)
+                    f.write(b"\xa5" * size)
+            got, path = self.make(pid)
+            self.assertIn("records (visits, reports and the like)", got["said"])
+            whole = [json.loads(crypto.dec(r["body"]))["title"] for r in kept if on[r["id"]] not in bad]
+            self.assertLess(300, len(whole))
+            self.assertCountEqual([e["title"] for e in json.loads(self.opened(path)["data.json"])["events"]], whole)
+
     def test_an_index_that_lost_its_rows(self):
         pid = profile(NAME, CLINIC)
         with self.copy():

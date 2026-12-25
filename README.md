@@ -1420,6 +1420,12 @@ BSD 2-clause licence (`docker/licenses/leptonica-LICENSE.txt`). The image's `/ap
 The list of passwords found in public breaches (`server/passwords/common.txt.gz`) is made from
 [SecLists](https://github.com/danielmiessler/SecLists), under the MIT License ([its text](server/passwords/README.md)).
 
+The codes that say which lab test is which, in `lab-aliases.json`, `lab-test-pages.json`, `condition-presets.json` and the
+app, are [LOINC](https://loinc.org)'s, unchanged; the tests' names and explanations beside them are Sanguity's own. This
+material contains content from LOINC (https://loinc.org). LOINC is copyright © 1995–2026, Regenstrief Institute, Inc. and
+the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at
+https://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.
+
 The recovery phrase's words in `server/wordlist/eff-large.txt` are the [Electronic Frontier
 Foundation](https://www.eff.org/dice)'s large wordlist, unchanged, under the Creative Commons Attribution 3.0 licence.
 

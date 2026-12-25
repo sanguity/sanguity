@@ -36,7 +36,7 @@ def told(db, pid, was, how, memory=None, named=None, own=(), but=(), will=False)
     lost, rows = set(), phone_undo._hanging(phone_undo._rows_kept(db, pid))
     if not (rows or was.rows) or (meds := phone_undo.readable(lambda: phone_undo.medicines(db, pid, lost))) is None:
         return [], [], {}
-    now = phone_undo._State(db, meds, lost, rows)
+    now = phone_undo._State(db, meds, lost, rows, more=phone_undo._ids(was.sets), called=phone_undo._called(db, pid) if was.lost else ())
     notes, pause, again = compared(db, was, now, how, memory, named, own, will, but)
     _pause(db, pid, pause)
     _pause(db, pid, again, paused=0)
@@ -62,25 +62,30 @@ def _whose(state, m, of, came, unread, moved=False):
         return None
     if of is None:
         return "doubt" if moved else None
-    ids, known = m.get("shown") or medications.ids_of(m), [x for x in of[2:] if x not in unread]
+    ids, known = [*(m.get("shown") or medications.ids_of(m)), *m.get("within", ())], [x for x in of[2:] if x not in unread]
     seen = [i for i in ids if i not in unread]
     if len(known) < len(of) - 2 or len(seen) < len(ids) and not phone_undo._its([*of[:2], *known], seen, came):
         return "doubt"
-    if not phone_undo._its([*of[:2], *known], ids, came) or moved and not any(x in state.where for x in known):
+    where = {**state.within, **state.where}
+    if not phone_undo._its([*of[:2], *known], ids, came) or moved and not any(x in where for x in known):
         return "another"
     names = [medications.med_key(x) if isinstance(x, str) else came.get(x) for x in known]
-    return "two" if len(set(names)) > 1 and len({state.where[x]["key"] if x in state.where else k for x, k in zip(known, names)}) > 1 else None
+    return "two" if len(set(names)) > 1 and len({where[x]["key"] if x in where else k for x, k in zip(known, names)}) > 1 else None
 
 
 def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but=()):
     """told()'s of how things were and are (phone_undo._State), or will be (will), with nothing changed: (its notes, the lines to pause, those to run
     again). but: the keys of the medications whose lines that go are said elsewhere (phone_undo._Plan._bared)."""
     from . import medications
-    asit = {**was.came, **now.came}
-    unread = phone_undo._unread(db, was.sets.values(), {**was.where, **now.where}, now.lost)
+    asit = {**now.came, **was.came} if how == "import" else {**was.came, **now.came}   # (the name each came in under, but by this import's own word)
+    names = {**was.came, **was.where, **now.where}
+    unread = phone_undo._unread(db, was.sets.values(), names, now.lost) | {x for x in was.lost if x not in names}   # (one that couldn't be read, and goes)
     seen, back = _Seen(was, now, unread), how != "own" or memory is not None   # (back: a file's, or what's taken back, can bring what can't be seen)
     says, pause, again, gone = _Says(will), [], [], {}
     due = {at for at, r in now.rows.items() if _ran(now, at, r)}
+    called = phone_undo.lost_names(was, now) if was.lost else {}
+    parted = any(x[0] is None for i, x in was.called.items() if now.called.get(i) != x)   # (a join has gone, so another can count by that, or takes effect or no longer)
+    away = was.lost - now.lost or was.lost & was.where.keys() - now.where.keys()   # (one in doubt has gone, or is joined into another by now)
     part = lambda r: any(now.rows[x]["key"] == r["key"] for x in due)   # noqa: E731  (whether there's more of a line's schedule that goes on)
     for at, r in sorted(now.rows.items(), key=lambda x: (list(phone_undo.BY_MED).index(x[0][0]), x[0][1])):
         r0, line = was.rows.get(at), at[0] == "med_reminders"
@@ -96,15 +101,20 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
         held = line and next((x for x in (memory or {}).get(at[1], ()) if (r0 is None or x[1] == r0["print"]) and (how != "own" or seen.changed & {*x[0]})), None)
         # beside what can't be read, a change of it can't be seen
         blind = runs and (was.lost or now.lost) and (seen.unsure & {*records_} or _whose(now, m, of, came, unread)) and (back or seen.changed & {*records_, *seen.unsure})
-        if not (moved or ran != runs or held or blind or seen.differ(m0, m)):
+        # one whose medication couldn't be seen before either, for what can't be read, and has gone with the change
+        lost = m0 is m is None and r0 is not None and bool(was.lost) and of != [] and (
+            moved or r["key"] in called or parted or away and (of is None or {0, *was.lost} & {*records_}))
+        if not (moved or ran != runs or held or blind or lost or seen.differ(m0, m)):
             continue
         name0 = m0["name"] if m0 else None
         if m is None:   # there's no such medication any more
-            if how == "undo" and not moved and m0:
+            words = [*called.values(), *(x for x, _ in was.called.values())]
+            under, until = _worded(at, r, of, words) or r["at"], (_set_as(m0, of, asit) or name0) if m0 else moved and _worded(at, r0, of, words)
+            if lost and not until or how == "undo" and not moved and m0:   # (nothing tells how the one it was under was called, if it was another)
                 if at[0] in ("med_reminders", "med_doses"):
-                    gone.setdefault(name0, {})[at[0]] = True
-            elif moved and m0:
-                says.goes(at, r, _set_as(m0, of, asit) or name0, r["at"] if at[0] == "journal" else of[1] if of and of[0] == r["key"] else r["body"].get("name") or r["at"], none=True)
+                    gone.setdefault(name0 or under, {})[at[0]] = True
+            elif moved and until:
+                says.goes(at, r, until, under, none=True)
             if ran and name0 not in gone:
                 says.stops(name0 or r["body"].get("name") or r["at"], r0, part(r0))
             continue
@@ -112,7 +122,8 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             continue
         ids, left = {*medications.ids_of(m)}, {x for x in (medications.ids_of(m0) if m0 else ()) if x in now.where}
         whole = not was.ok or how != "import" and left and left == ids and all((named or {}).get(x, m["key"]) == m["key"] for x in left)   # (all of it went along)
-        why, why0 = _whose(now, m, of, came, unread, moved and not whole), _whose(was, m0, of, came, unread)
+        why, why0 = (_whose(*x, came, unread, y) and _whose(*x, asit, unread, y)   # (by either name)
+                     for x, y in (((now, m, of), moved and not whole), ((was, m0, of), False)))
         exact = held and not why and ids == {*held[0]} and (not moved or bool(held[0])) or m["key"] in own and runs and not ran
         stop = runs and not exact and bool(why or not ran)
         if stop:
@@ -134,9 +145,10 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
             says.goes(at, r, name, m["name"], off, had=m["key"] in was.by, away=name0)
         elif stop or held and off:
             says.line("held" if held or r0 and r0["paused"] else "had", at, r, m["name"], True)
-        elif not exact and not moved and (went := [now.where[x]["name"] for x in records_ if x in now.where and x in was.where and was.where[x]["key"] == r["key"] != now.where[x]["key"]]):
+        elif not exact and not moved and not (how == "import" and any(x in ids for x in records_)) and (went := [
+                now.where[x]["name"] for x in records_ if x in now.where and x in was.where and was.where[x]["key"] == r["key"] != now.where[x]["key"]]):
             says.stays(at, r, m["name"], went, off)
-        elif not exact and not moved and its.keys() & {*records_} and not ids & {*records_} and medications.med_key(name) != m["key"]:
+        elif not exact and not moved and its.keys() & {*records_} and not {*ids, *m.get("within", ())} & {*records_} and medications.med_key(name) != m["key"]:
             says.goes(at, r, name, m["name"], off)   # (none is left of what it was set on: the person had made that one with this)
         if exact and able and not ran:
             says.line("again", at, r, m["name"])
@@ -148,6 +160,14 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
     for name, what in gone.items():
         says.gone(name, what)
     return says.notes(), pause, again
+
+
+def _worded(at, r, of, words):
+    """The name that the row at ((table, id)) is kept by, as it's worded where it was set (of: _set_on's), in itself or in words; None where it's in none."""
+    from . import medications
+    if at[0] == "journal":
+        return r["at"]
+    return next((x for x in (of[1] if of and of[0] == r["key"] else None, r["body"].get("name"), *words) if x and medications.med_key(x) == r["key"]), None)
 
 
 class _Seen:

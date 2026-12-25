@@ -2352,6 +2352,17 @@ def offsite_check(browser, base, cookies, check, db_path):
         at = js("[...document.querySelectorAll('label[for=ofsF-w1], label[for=ofsF-w2]')].map(l => +l.textContent.split(' ')[1])")
         return words, at
 
+    # whole words, and none the page held before the phrase was made (owner OK 2026-12-25): "profile", "backup" and "theme"
+    # are in the word list too, so by parts of words about 1 run in 130 failed over nothing
+    def kept_words():   # the whole words in the page's storage and address, one with a hyphen as a whole and in its parts
+        text = js("[...Object.entries(localStorage), ...Object.entries(sessionStorage), location.href].flat().join(' ')").lower()
+        text = re.sub(r"\\+[nrt]", " ", text)
+        return {*re.findall(r"[a-z]+", text), *re.findall(r"(?=\b([a-z]+-[a-z]+)\b)", text), "".join(re.findall(r"[a-z]+", text))}
+
+    def leaked(phrase, had):   # its words kept there now, or all of it run together
+        now = kept_words()
+        return sorted(set(phrase) & (now - had)) + ["the whole phrase"] * any("".join(phrase).replace("-", "") in w for w in now)
+
     shapes = []
     try:
         # a backup to send
@@ -2407,6 +2418,7 @@ def offsite_check(browser, base, cookies, check, db_path):
         page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
         page.wait_for_selector("#ofsMake", state="visible", timeout=10000)
         focus2 = js("document.activeElement.id")
+        page_had = kept_words()
         page.click("#ofsMake")
         words, at = phrase_typed()
         read = js("[document.activeElement.id, document.getElementById('ofsWords').tagName]")
@@ -2438,9 +2450,8 @@ def offsite_check(browser, base, cookies, check, db_path):
         page.fill("#ofsF-w1", words[at[0] - 1].upper() + " ")
         page.click("#ofsConfirm")
         page.wait_for_selector("#ofsConfirmed", timeout=10000)
-        stored = js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), location.href])")
         check("…the right words (any case) confirm it: said, the words gone from the dialog, and none in the page's storage or address",
-              js("!document.getElementById('ofsWords')") and not any(w in stored for w in words), stored[:300])
+              js("!document.getElementById('ofsWords')") and not leaked(words, page_had), [leaked(words, page_had), sorted(page_had)])
 
         # ---- how often and how long; Start sending through "Confirm it's you"
         page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
@@ -2534,9 +2545,8 @@ def offsite_check(browser, base, cookies, check, db_path):
         page.wait_for_selector("#ofsSetUp", timeout=10000)
         check("…Turn off, deleting the copies: nothing of this install's left at the storage, the card not set up again",
               said.startswith("Off-site copies are off. Deleted") and ours() == [], [said, ours()])
-        stored = js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), location.href])")
         check("…and none of either phrase's words in the page's storage or address",
-              not any(w in stored for w in words + words2), stored[:300])
+              not leaked(words, page_had) + leaked(words2, page_had), [leaked(words, page_had), leaked(words2, page_had), sorted(page_had)])
         # ---- WebDAV target (#156, off-site 7): setup, test connection with quota, running card, secret never shown
         from fakewebdav import FakeWebDAV, USER as WD_USER, PASSWORD as WD_PW
         wd_fake = FakeWebDAV()
@@ -36094,9 +36104,9 @@ def main():
                 page.wait_for_function("typeof MEDS !== 'undefined' && document.querySelector('#dbody .dose-item')", timeout=20000)
                 check("…corrected: Taken, the note kept", page.inner_text("#dbody .dose-item").startswith("Taken ·") and "later than usual" in page.inner_text("#dbody .dose-item"))
                 page.keyboard.press("Escape")
-                # today's doses: the reminder's times when today is one of its days, else one row for it ("Any time", never
-                # "Today", #440), in order of their times; read from the whole list (the Medications tab's: the Overview
-                # shows the next few, #440)
+                # today's doses: the reminder's times when today is one of its days, else one row for it ("Not today", as at a
+                # weekend here: owner OK 2026-12-25; never "Today", #440), in order of their times; read from the whole list
+                # (the Medications tab's: the Overview shows the next few, #440)
                 js("switchTab('overview')")
                 settle(300)
                 today235 = js("""(() => { const c = todayDoses({id: 'all235'}); if (!c) return null;
@@ -36107,8 +36117,8 @@ def main():
                             ov: [...document.querySelectorAll('#ovDoses .dose-slot')].map(s => s.textContent),
                             week: c.querySelector('.dose-week').textContent, text: c.textContent}; })()""")
                 mine = [r for r in (today235 or {}).get("rows", []) if r[1] == cur["name"]]
-                want = ["8:00\xa0AM", "8:00\xa0PM", "Also"] if today235 and today235["weekday"] else ["Any time"]
-                check("today's medication doses, a row for each of the reminder's times today (or one, “Any time”), the dose logged beside it; no row says “Today” (#440)",
+                want = ["8:00\xa0AM", "8:00\xa0PM", "Also"] if today235 and today235["weekday"] else ["Not today"]
+                check("today's medication doses, a row for each of the reminder's times today (or one, “Not today”), the dose logged beside it; no row says “Today” (#440)",
                       today235 and [r[0] for r in mine] == want and "Taken" in mine[-1][3] and len({r[1] for r in today235["rows"]}) == today235["cur"]
                       and "Today" not in [r[0] for r in today235["rows"]] + today235["ov"] and today235["ov"], today235)
                 check("…one click logs a dose, three choices a row; the week's count; never \"due\"",
