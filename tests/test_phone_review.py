@@ -2001,6 +2001,20 @@ class LeftOut(unittest.TestCase):
                 add(pid, jid)
         self.assertEqual(r["said"], phone_review.ALL_BUT_LEFT)
 
+    def test_a_job_is_named_as_its_review(self):
+        """GET jobs: the kind of the files by the review's title, while it waits and once it's saved."""
+        for name in ("spreadsheet", "mychart"):
+            pid = new_profile()
+            jid = added(pid, SAMPLES[name]())
+            title = review(pid, jid)["title"]
+            for saves in (True, False):
+                self.assertEqual([j["label"] for j in inside("GET", f"/api/profiles/{pid}/jobs").json()], [title])
+                if saves:
+                    add(pid, jid)
+        self.assertEqual({jobs._label(m) for m in importers.importers()} - {*phone_review.TITLES.values()}, set())
+        with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
+            self.assertEqual([jobs._label(m) for m in importers.importers()], [m.LABEL for m in importers.importers()])
+
     def test_dated_after_today(self):
         said_ = phone_review.plain("2 lab results are dated after today (2027-12-02, 2028-01-09, …). If a year is wrong, cancel and correct the file: saved, they would be shown as dated ahead of today.")
         self.assertEqual(said_, "2 lab results are dated after today (Dec 2, 2027; Jan 9, 2028; …). If a year is wrong, cancel and correct the file: saved, they would be shown as dated after today.")

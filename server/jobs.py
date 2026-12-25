@@ -2582,8 +2582,8 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         out["warnings"] = read_warnings + built
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
-        warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
-                           f"read them as {mod.LABEL}.")
+        warnings.insert(0, f"These files also look like {', '.join(_label(registry.get(n)) for n in out['tied'])}; "
+                           f"read them as {_label(mod)}.")
     # (#1383) re-verify any csv_map_used ids returned by the untrusted child against saved_maps
     map_used = None
     if is_csv and isinstance(out.get("csv_map_used"), dict) and saved_maps:
@@ -2655,6 +2655,14 @@ def as_held(r):
     return r
 
 
+def _label(mod):
+    """What an importer's files are called: its LABEL, or in phone mode the title its review has."""
+    if config.PHONE:
+        from . import phone_review
+        return phone_review.TITLES.get(mod.NAME, mod.LABEL)
+    return mod.LABEL
+
+
 def describe(r, stamp=None, uid=None, aside=None):
     """A job for the page; with the profile's records stamp, a preview says whether it was read before they changed
     ("stale"). The cycle records a saved one brought ("cycle") only to uid, who saved it (#534): never to others
@@ -2669,7 +2677,7 @@ def describe(r, stamp=None, uid=None, aside=None):
     out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
             # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
             "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
-            "importer": r["importer"], "label": mod.LABEL if mod else r["importer"],
+            "importer": r["importer"], "label": _label(mod) if mod else r["importer"],
             "counts": summary.get("counts"), "samples": summary.get("samples"), "range": summary.get("range"), "total": summary.get("total"),
             "duplicates": summary.get("duplicates"), "new": summary.get("new"), "skipped": summary.get("skipped"),
             "labs": summary.get("labs"), "lab_targets": summary.get("lab_targets"), "lab_names": summary.get("lab_names"),
