@@ -378,12 +378,31 @@ class _Labs:
         i, n = p.copies[0]
         return p, self.raw[i], self.raw[i]["pts"][n]
 
-    def units(self, recorded):
+    def code(self, s):
+        """Its test's code: its source's, else the one its name has."""
+        return units._code(self.raw[s.labs[0]])
+
+    def coded(self, some):
+        """Whether some are charts recorded by one name that are several tests by their codes: a blood and a urine creatinine."""
+        return any(len({self.code(s) for s in some if s.recorded == name} - {None}) > 1 for name in {s.recorded for s in some})
+
+    def lands(self, s, unit):
+        """Whether a result in unit, with s's code, is on chart s once it's kept: a chart is of a name and a unit, and one is turned into another unit
+        only in its name's first."""
+        forms = lambda s: {common.unit_key(self.raw[i].get("unit")) for i in s.labs}   # noqa: E731
+        key = common.unit_key(unit)
+        if not key or key in forms(s):
+            return True
+        if there := [o for o in self.recorded[s.recorded] if key in forms(o)]:
+            return all(self.code(o) == self.code(s) for o in there)
+        return next((i for i, x in enumerate(self.raw) if isinstance(x, dict) and x.get("name") == s.recorded and not x.get("watch") and x.get("pts")), None) in s.labs
+
+    def units(self, recorded, chart=None):
         """[(when its latest number was, the unit as its report has it)] of the test of the lab recorded so, the latest first, each unit once ("" for
         none), then the one Labs shows it in: of every chart of that test, as one in a unit that can't be turned into the others' has its own,
-        "Neutrophils (K/uL)". By that name, of that chart alone."""
-        there = self.recorded.get(recorded) or ()
-        if there and units.test_of(self.raw[there[0].labs[0]]) == recorded:
+        "Neutrophils (K/uL)". By that name, of that chart alone; and of chart alone, one of several tests of its name (coded)."""
+        there = [chart] if chart else self.recorded.get(recorded) or ()
+        if there and not chart and units.test_of(self.raw[there[0].labs[0]]) == recorded:
             there = [s for s in self.ready if s.test == there[0].test]
         had = {}
         for s in there:
@@ -444,8 +463,8 @@ def _factor(test, unit, to):
     return units.lab_factor(common.canonical_lab(test) or test, unit, to) if unit.strip() and to.strip() else 1
 
 
-def _performed(db, pid, labs, lasts):
-    """{a series' key: the laboratory its last result says did it}. lasts: [(key, its lab in the records, its point)]."""
+def _performed(db, pid, labs, lasts, what="lab"):
+    """{a series' key: the laboratory its last result says did it, or its "specimen" (what)}. lasts: [(key, its lab in the records, its point)]."""
     days = {(s.get("imp"), str(p[0])[:10]) for _, s, p in lasts}
     events = [e for e in labs.page.get("events") or [] if e.get("k") == "labitem" and (e.get("imp"), str(e.get("t"))[:10]) in days]
     got = records.details(db, pid, [e["id"] for e in events]) if events else None
@@ -453,7 +472,7 @@ def _performed(db, pid, labs, lasts):
     rows, out = crossmatch._rows({"events": events, "details": details}), {}
     for key, s, p in lasts:
         for i, _ in crossmatch._at(rows, s, p):
-            if lab := phone_review.line(details[str(i)].get("lab"), 60):
+            if lab := phone_review.line(details[str(i)].get(what), 60):
                 out[key] = lab
     return out
 
@@ -543,12 +562,13 @@ def _result(name, r, s, labs):
     return f"{name} {' '.join(x for x in (p['text'], _unit_said(r['unit'])) if x)}", _range_said(p), _flag(p)
 
 
-def _beside(recorded, r, labs, known):
-    """The sentences after a result: that its unit is missing, or that it's far from the last one, or that no lab is called so."""
-    there = labs.recorded.get(recorded) or []
+def _beside(recorded, r, labs, known, chart=None):
+    """The sentences after a result: that its unit is missing, or that it's far from the last one, or that no lab is called so. chart: the one it's
+    on, of several of its name (coded)."""
+    there = [chart] if chart else labs.recorded.get(recorded) or []
     if not there:
         return [] if known else [NEW_LAB]
-    had = labs.units(recorded)
+    had = labs.units(recorded, chart)
     for s in sorted(there, key=lambda s: not s.unit) if r["x"] is not None else ():
         last, lab, p = labs.last(s)
         v, unit = (series._num(p[1]), str(lab.get("unit") or "")) if last else (None, "")
@@ -586,6 +606,19 @@ def _lab_ask(name, some, labs):
         return f"{s.recorded}: {phone_labs._cut(last.said, 40)}{' ' + s.unit if s.unit and not phone_labs._in_words(last) else ''}, {phone_review._date(last.day)}"
     return phone_review._ask("lab:" + _hash(_fold(name)), f"You have more than one lab called {phone_review.quoted(name)}. Which one is it?",
                              [(s.key, said(s)) for s in some], True, kind="lab")
+
+
+def _chart_ask(name, some, labs, specimens, r, several):
+    """Which of several tests recorded by one name (_Labs.coded) result r, as it was typed, is of: each with its last value, its day and, where that's
+    known, what it was measured in. several: whether there are more results of that name in the form."""
+    q = _lab_ask(name, some, labs)
+    q["ask"]["id"] = "lab:" + _hash(_fold(name), r["value"], r["unit"])
+    if several:
+        q["ask"]["said"] = q["ask"]["said"].replace("Which one is it?", f"Which one is {' '.join(x for x in (phone_review.line(r['value'], 40), _unit_said(r['unit'])) if x)}?")
+    for o, s in zip(q["ask"]["options"], some):
+        if s.key in specimens:   # (its report's own word: the records give all labs of a name one panel)
+            o["said"] += f", {specimens[s.key]}"
+    return q
 
 
 def _unit_asks(c):
@@ -648,6 +681,8 @@ def _here(c, on):
         s, p = of[n], _point(r)
 
         def same(x, q, words):
+            if s.get("loinc") not in (None, units._code(x)):   # (another test of its name: _Labs.coded)
+                return False
             mine = {"name": s["name"], "unit": r["unit"], "key": s.get("key")}
             if x["name"] == s["name"]:   # (one named for its unit is still its test: units.test_of)
                 mine.update(name=units.test_of(x), key=x.get("key"), loinc=x.get("loinc"))
@@ -710,10 +745,22 @@ class _Results(_Typed):
         good = self._good(typed_, at or (self.now.date().isoformat(), ""), head["lab"])
         if good and not stop:   # (with no day, what's here already can't be told)
             self._look(good)
+        elif not good:
+            self.asks = self.charts   # (one picked by mistake can be picked again)
+
+    def _chart(self, n, r, several):
+        """(whether result n's name is of several tests (_Labs.coded), the chart picked for it, or None while that's asked, the question)."""
+        some = self.labs.find(r["test"])
+        if not self.labs.coded(some):
+            return False, None, None
+        lasts = [(s.key, self.labs.raw[i], self.labs.raw[i]["pts"][m]) for s in some for p in s.points[-20:] for i, m in p.copies[:1]]   # (the latest to say it: one typed in doesn't)
+        q = _picked(_chart_ask(r["test"], some, self.labs, _performed(self.db, self.pid, self.labs, lasts, "specimen"), self.sent[n], several), self.answers)
+        return True, next((s for s in some if s.key == q["ask"]["picked"]), None), q
 
     def _good(self, typed_, at, lab):
         """[(place, routes_manual's row)] of the rows with nothing wrong."""
-        out, had, self.no_unit = [], {}, []
+        out, had, self.no_unit, self.charts, self.chart = [], {}, [], [], {}   # chart: {place: the chart picked, None while it's asked}, of those of several
+        names = collections.Counter(_fold(r["test"]) for _, r in typed_)
         bare = collections.Counter(_fold(self._lands(r["test"])) for _, r in typed_ if not r["unit"])
 
         def read(r):
@@ -722,7 +769,8 @@ class _Results(_Typed):
             return row, got
         for n, r in typed_:
             row, got = read(r)
-            if got and got["x"] is not None and not r["unit"] and (unit := self._unit(r, bare)):
+            several, chart, q = self._chart(n, r, names[_fold(r["test"])] > 1) if got else (False, None, None)
+            if got and got["x"] is not None and not r["unit"] and (chart or not several) and (unit := self._unit(r, bare, chart)):
                 r = {**r, "unit": unit}
                 row, got = read(r)
             found = _row_problems(r, got, self.labs.numbers(self._lands(r["test"])), self.maybe.get(n), self.sent[n])
@@ -735,21 +783,30 @@ class _Results(_Typed):
                 if same in had:
                     found = [("test", f"This is the same as result {had[same] + 1}.")]
                 had.setdefault(same, n)
+            stuck = not found and chart and got["x"] is not None and not self.labs.lands(chart, r["unit"])
+            if stuck:
+                its, typed_in = (_unit_said(str(u or "")) for u in (self.labs.raw[chart.labs[0]].get("unit"), r["unit"]))
+                found = [("unit", f"That {phone_review.line(chart.name, 80)} {f'is in {its}' if its else 'has no unit'} here, and in {typed_in} it would be another lab's. "
+                                  + (f"Type it in {its}." if its else "Leave the unit out."))]
+            if several and (stuck or not found):
+                self.chart[n] = chart
+                if q["ask"]["id"] not in {x["ask"]["id"] for x in self.charts}:
+                    self.charts.append(q)
             if not self.bad(n, found):
                 out.append((n, row))
         return out
 
-    def _unit(self, r, bare):
+    def _unit(self, r, bare, chart=None):
         """The unit of a number typed without one, where it's said to be in one its test has: asked (self.no_unit), once it's known which
-        lab it is. bare: how many rows of each lab have no unit."""
-        some = self.labs.find(r["test"])
+        lab it is. bare: how many rows of each lab have no unit. chart: the one picked, of several tests of its name."""
+        some = [chart] if chart else self.labs.find(r["test"])
         if len({s.recorded for s in some}) > 1:
             q = _picked(_lab_ask(r["test"], some, self.labs), self.answers)
             some = [s for s in some if s.key == q["ask"]["picked"]]
             if not some:
                 return ""
         to = some[0].recorded if some else self._lands(r["test"])
-        had = self.labs.units(to)
+        had = self.labs.units(to, chart)
         offered = [u for _, u in had if _unit_said(u) and len(u) <= MOST["unit"]]
         if not offered or offered[0] != next(u for _, u in had if u):   # (the last one can't be typed, or be seen)
             return ""
@@ -764,11 +821,13 @@ class _Results(_Typed):
 
     def _own(self, rows):
         """({row number: the lab it goes in} for those typed by a name Labs has, the rows, that lab's name in place of theirs
-        where they'd go elsewhere by it). Asks which where two labs have it."""
-        own, out, asked = {}, [], {}
-        for k, (_, row) in enumerate(rows, start=1):
-            some, name = self.labs.find(row.test), _fold(row.test)
-            if len({s.recorded for s in some}) > 1:
+        where they'd go elsewhere by it, {row number: (the code, the name) of the chart picked for it}). Asks which where two labs have it."""
+        own, out, asked, codes = {}, [], {}, {}
+        for k, (n, row) in enumerate(rows, start=1):
+            some, name = [chart] if (chart := self.chart.get(n)) else self.labs.find(row.test), _fold(row.test)
+            if chart and (code := self.labs.code(chart)):
+                codes[k] = code, chart.recorded
+            if len({s.recorded for s in some}) > 1 and n not in self.chart:
                 if name not in asked:
                     asked[name] = _picked(_lab_ask(row.test, some, self.labs), self.answers)
                     self.asks.append(asked[name])
@@ -777,15 +836,15 @@ class _Results(_Typed):
                 own[k] = some[0].recorded
             to = own.get(k) or self._lands(row.test)
             out.append(row if (common.canonical_lab(row.test) or row.test) == to else row.model_copy(update={"test": to}))
-        return own, out
+        return own, out, codes
 
     def _check(self, rows):
         """routes_manual.checked's of the rows, as body and c. Whether nothing's wrong with them."""
-        self.asks = []
-        own, named = self._own(rows)
+        self.asks, self.places = [*self.charts], [n for n, _ in rows]
+        own, named, codes = self._own(rows)
         self.asks += self.no_unit
         self.body = routes_manual.Rows.model_construct(rows=named, items=[], units={}, save=True, keep_duplicates=False)
-        self.c = routes_manual.checked(self.db, self.pid, self.body, self.files, own)
+        self.c = routes_manual.checked(self.db, self.pid, self.body, self.files, own, codes)
         self.names = self._names()   # (with nothing asked yet: as what's here already is said)
         # (what's let through here and isn't there: said, never passed over)
         return not any([self.bad(rows[k - 1][0], [("value", f"This result {'; '.join(why)}.")] if why else []) for k, _, why, _ in self.c.got])
@@ -794,14 +853,14 @@ class _Results(_Typed):
         if not self._check(rows):
             return
         q, on = None, self.labs.on(rows[0][1].date)
-        here = sorted(_here(self.c, on))
+        here = sorted(k for k in _here(self.c, on) if self.chart.get(rows[k - 1][0], True))   # (not before it's known which of several it is)
         if here:
             of = f" on {phone_review._date(rows[0][1].date)}" if len(here) == 1 else ""
             q, out = self.left_out([self._words(k)[0] + of for k in here], [[getattr(rows[k - 1][1], f) for f in ("date", "time", "test", "value", "unit")] for k in here])
             if out:
                 rows, here = [r for k, r in enumerate(rows, start=1) if k not in here], []
                 if not rows or not self._check(rows):
-                    self.asks, self.c = [*self.no_unit, q], None
+                    self.asks, self.c = [*self.charts, *self.no_unit, q], None
                     return
         if not phone_review._open(self.asks):   # (which lab it is comes first: its unit is what's asked next)
             self.asks += [_picked(x, self.answers) for x in _unit_asks(self.c)]
@@ -813,12 +872,13 @@ class _Results(_Typed):
         for k, r, *_ in self.c.got:
             head, tail, more, flag = self._words(k)
             i, p, name = self._at(k), _point(r), self.names[self._at(k)]
-            other = next((n for n, r2, p2 in had.get(name, ()) if not _same_value(self.c.lab["labs"][i], p, r, {"name": name, "unit": r2["unit"]},
+            code, asked = self.c.lab["labs"][i].get("loinc"), self.chart.get(rows[k - 1][0], True) is None
+            other = next((n for n, r2, p2 in had.get((name, code), ()) if not _same_value(self.c.lab["labs"][i], p, r, {"name": name, "unit": r2["unit"]},
                                                                                p2 if r2["x"] is not None else [r2["t"], r2["reported"]], r2["x"] is None)), None)
             if other is not None:
                 more.append(f"Result {other + 1} is the same test at the same time.")
-            had.setdefault(name, []).append((rows[k - 1][0], r, p))
-            there = [(x, q_, w) for x, q_, w in on if x["name"] == name and crossmatch.same_time(p[0], q_[0])] if k not in here else []
+            had.setdefault((name, code), []).append((rows[k - 1][0], r, p))
+            there = [(x, q_, w) for x, q_, w in on if x["name"] == name and code in (None, units._code(x)) and crossmatch.same_time(p[0], q_[0])] if k not in here and not asked else []
             if there:   # (another value, or it'd be here already)
                 x, q_, w = there[0]
                 more.append(f"That {'day' if any(crossmatch._when(t)[2] for t in (p[0], q_[0])) else 'time'} has another already: {_value_said(x, q_, w)}.")
@@ -852,7 +912,11 @@ class _Results(_Typed):
         to, unit = self.names[i], self.c.lab["labs"][i]["unit"]
         name = phone_review.line(self.labs.name(to, self.names), phone_labs.NAME)
         head, tail, flag = _result(name, r, {"name": self.tests[i], "unit": unit}, self.labs)
-        return head, tail, _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"]))), flag
+        place = self.places[k - 1]
+        chart = self.chart.get(place)
+        if place in self.chart and not chart:
+            return head, tail, [], flag
+        return head, tail, _beside(to, r, self.labs, bool(common.canonical_lab(r["test"]) or self.labs.find(r["test"])), chart if chart and chart.recorded == to else None), flag
 
 
 # ---------------------------------------------------------------- a visit

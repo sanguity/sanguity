@@ -459,9 +459,10 @@ def _manual(pid, body, request, s, db, attached):
     return save(db, pid, body, s, c, attached, request, _client_ip(request)) if body.save else c.answer
 
 
-def checked(db, pid, body, attached, own=None):
+def checked(db, pid, body, attached, own=None, codes=None):
     """What body's rows and items became, as save() takes it, "answer" the readback; nothing is saved. own: {row number: the
-    series its results go in whatever the list or a remembered match says of its test's name, which is that series' own}."""
+    series its results go in whatever the list or a remembered match says of its test's name, which is that series' own}.
+    codes: {row number: (that series' code, its name)} where it's one of several of its name, told apart by their codes."""
     own = own or {}
     records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
     if any(len(k) > 20 for k in body.units):
@@ -476,6 +477,8 @@ def checked(db, pid, body, attached, own=None):
         lab, _, matches = labmap.apply_remembered(db, pid, MATCHED_AS, raw_lab) if results else ({}, {}, [])
         row_series = _row_series(got, raw_lab, results)
         lab = _as_own(lab, raw_lab, row_series, own)
+        if codes:
+            lab = _with_codes(lab, row_series, codes)
     unit_plan = _unit_plan(db, pid, lab)
     unit_rows = {e["ref"]: sorted({n for i in e["of"] for n in row_series.get(i, ())}) for e in unit_plan["asked"]}
     unit_keys = {e["ref"]: _unit_key(e) for e in unit_plan["asked"]}
@@ -510,6 +513,16 @@ def _as_own(lab, raw_lab, row_series, own):
     """lab with the series a remembered match named, all of whose rows are own's (checked), under the name they came with."""
     back = {f"s:{i}": raw_lab["labs"][i]["name"] for i, ns in row_series.items() if all(n in own for n in ns)}
     return labmap.apply(lab, {ref: name for ref, name in back.items() if lab["labs"][int(ref[2:])]["name"] != name})
+
+
+def _with_codes(lab, row_series, codes):
+    """lab with the series whose rows all go in one series of codes (checked) under its name and with its code, not the one its name was lent."""
+    labs = list(lab["labs"])
+    for i, ns in row_series.items():
+        of = {codes.get(n) for n in ns}
+        if len(of) == 1 and (one := next(iter(of))):
+            labs[i] = {**labs[i], "name": one[1], "loinc": one[0], "key": f"loinc:{one[0]}|{labs[i]['unit']}"}
+    return {**lab, "labs": labs}
 
 
 def save(db, pid, body, s, c, attached, request=None, ip=None):

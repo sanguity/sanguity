@@ -743,6 +743,58 @@ class Yours(unittest.TestCase):
         self.assertEqual(save(pid, rows, answers={a["id"]: zinc})["said"][1], "Metal 91 µg/dL, no reference range")
         self.assertEqual({s.recorded: len(s.points) for s in ready(pid)}, {"Ferritin": 1, "Zinc": 2})
 
+    def creatinines(self):
+        """A blood and a urine creatinine, each with its own code, recorded by one name."""
+        return profile("Creatinines (fictional)", {"labs": [
+            lab("Creatinine", "mg/dL", [["2026-02-01T08:00:00", 1.0, 0.6, 1.2, "", "1.0"]], loinc="2160-0", key="loinc:2160-0|mg/dL"),
+            lab("Creatinine", "g/L", [["2026-03-02T08:00:00", 1.4, None, None, "", "1.4"]], "Urinalysis", loinc="2161-8", key="loinc:2161-8|g/L")],
+            "events": [{"id": 1, "t": "2026-03-02T08:00:00", "k": "labitem", "title": "Creatinine", "sub": "", "hidden": 1}],
+            "details": {"1": {"type": "result", "specimen": "urine", "rows": [["Creatinine", "1.4", "g/L", "", ""]]}}})
+
+    def points(self, pid):
+        return sorted((s.recorded, s.unit, [p.said for p in s.points]) for s in ready(pid))
+
+    def test_two_tests_of_one_name(self):
+        """Told apart by their codes: which it is, is asked, and none is turned into the other's unit."""
+        pid, serum, urine = self.creatinines(), "Creatinine: 1.0 mg/dL, Feb 1, 2026", "Creatinine: 1.4 g/L, Mar 2, 2026, urine"
+        rows = [{"test": "Creatinine", "value": "1.1", "unit": "g/L"}]
+        got = ask(pid, rows)
+        a, = got["asks"]
+        self.assertEqual([a["said"], a["must"], a["picked"], [o["said"] for o in a["options"]]], ["You have more than one lab called “Creatinine”. Which one is it?", True, None, [serum, urine]])
+        self.assertFalse(got["can_save"])
+        way = {o["said"]: o["value"] for o in a["options"]}
+        wrong = ask(pid, rows, answers={a["id"]: way[serum]})
+        self.assertEqual([[p["field"], p["said"]] for p in wrong["problems"]], [["unit", "That Creatinine is in mg/dL here, and in g/L it would be another lab's. Type it in mg/dL."]])
+        self.assertEqual([q["picked"] for q in wrong["asks"]], [way[serum]], "it can be picked again")
+        said = save(pid, rows, answers={a["id"]: way[urine]})["said"][1]
+        self.assertTrue(said.startswith("Creatinine 1.1 g/L"), said)
+        self.assertNotIn("mg/dL", said)
+        self.assertEqual(self.points(pid), [("Creatinine", "g/L", ["1.4", "1.1"]), ("Creatinine", "mg/dL", ["1.0"])])
+        again = ask(pid, rows, answers={q["id"]: next(o["value"] for o in q["options"] if o["said"].endswith("urine")) for q in ask(pid, rows)["asks"] if q["id"].startswith("lab:")})
+        self.assertIn("is already here", again["already"])
+
+    def test_two_tests_of_one_name_without_the_unit(self):
+        """The chart that's picked says which unit is asked about."""
+        pid = self.creatinines()
+        rows = [{"test": "Creatinine", "value": "1.1"}]
+        a, = ask(pid, rows)["asks"]
+        for of, unit, points in (("urine", "g/L", [("Creatinine", "g/L", ["1.4", "1.1"]), ("Creatinine", "mg/dL", ["1.0"])]), ("2026", "mg/dL", [("Creatinine", "g/L", ["1.4"]), ("Creatinine", "mg/dL", ["1.0", "1.1"])])):
+            pid = self.creatinines()
+            first, = ask(pid, rows)["asks"]
+            answers = {first["id"]: next(o["value"] for o in first["options"] if o["said"].endswith(of))}
+            got = ask(pid, rows, answers=answers)
+            self.assertEqual([q["said"] for q in got["asks"]], [first["said"], f"Last time Creatinine was in {unit}. Is this one too?"])
+            save(pid, rows, answers={**answers, **unit_of(got, f"Yes, in {unit}")})
+            self.assertEqual(self.points(pid), points)
+
+    def test_both_of_one_name_in_one_form(self):
+        pid = self.creatinines()
+        rows = [{"test": "Creatinine", "value": "1.1", "unit": "g/L"}, {"test": "Creatinine", "value": "1.2", "unit": "mg/dL"}]
+        asks = ask(pid, rows)["asks"]
+        self.assertEqual([q["said"] for q in asks], [f"You have more than one lab called “Creatinine”. Which one is {x}?" for x in ("1.1 g/L", "1.2 mg/dL")])
+        save(pid, rows, answers={q["id"]: next(o["value"] for o in q["options"] if o["said"].endswith("urine") == ("g/L" in q["said"])) for q in asks})
+        self.assertEqual(self.points(pid), [("Creatinine", "g/L", ["1.4", "1.1"]), ("Creatinine", "mg/dL", ["1.0", "1.2"])])
+
     def test_the_units_are_read_as_written(self):
         got = form(profile("Units"))["units"]
         self.assertEqual(len(got), len(set(got)))
