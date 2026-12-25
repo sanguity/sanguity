@@ -10,12 +10,13 @@
 - A profile whose membership is lost has its reminders, its schedules and its damaged settings said, as any other.
 - Removing a profile deletes nothing before it has worked, and says it where a copy of the database stays. It leaves no row of
   theirs, whatever an index lacks.
+- A table is read past its damaged pages: every row on a page that's whole.
 
 Phone mode, asked as the app does. Fictional data only.
 
   python3 tests/test_phone_losses.py
 """
-import collections, contextlib, logging, os, random, shutil, sqlite3, tempfile, unittest
+import collections, contextlib, itertools, logging, os, random, shutil, sqlite3, tempfile, unittest
 from unittest import mock
 
 import test_phone_more as more   # (first: it points the app at a folder of its own, in phone mode)
@@ -492,6 +493,160 @@ class NoMembership(Whole):
             self.assertEqual(inside("DELETE", f"/api/profiles/{IDS[2]}", {"confirm_name": NAMES[2]}).status_code, 200)
             with database() as db:
                 self.assertEqual(settings.whole_of(db, docviews.KEY, mode.person_id()), {uids[0]: less, uids[1]: view})
+
+
+class PastDamage(unittest.TestCase):
+    """A table read past pages that were written over (phone_damage.Reader): every row on a page that's whole, once and in order."""
+    NUMBERS = {   # the rows' numbers
+        "dense": lambda chance: range(1, 1201),
+        "gaps": lambda chance: list(itertools.accumulate(chance.randint(1, 50) for _ in range(1200))),
+        "a gap of a million": lambda chance: [*range(-40, 560), *range(1_000_560, 1_001_160)]}
+    PATTERNS = {   # which of so many pages, in order, are damaged
+        "one": lambda n: [n // 2], "each side of a whole one": lambda n: [n // 2 - 1, n // 2 + 1], "two neighbours": lambda n: [n // 2, n // 2 + 1],
+        "the first": lambda n: [0], "the last": lambda n: [n - 1], "the first and the last": lambda n: [0, n - 1],
+        "every second": lambda n: range(0, n, 2), "every other second": lambda n: range(1, n, 2), "every third": lambda n: range(0, n, 3),
+        "runs of ten": lambda n: [i for i in range(n) if i // 10 % 2], "all but one": lambda n: [i for i in range(n) if i != n // 3]}
+
+    def made(self, ids, long=lambda i: 300, size=1024):
+        """A database whose table t has these rows, about three in a page: its path."""
+        path = os.path.join(folder := tempfile.mkdtemp(prefix="sanguity-phone-past-"), "a.db")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            db.execute(f"PRAGMA page_size={size}")
+            db.execute("CREATE TABLE t(id INTEGER PRIMARY KEY, v)")
+            db.executemany("INSERT INTO t VALUES(?,?)", ((i, f"{i} ".ljust(long(i), "x")) for i in ids))
+            db.commit()
+        return path
+
+    def tree(self, path):
+        """(a page's size, its root, {each inner page of the table's: those it leads to}, [(a leaf, its rows' numbers)] in order)."""
+        def number(p, at):   # SQLite's, of 1 to 9 bytes: (it, where it ends)
+            n = 0
+            for i in range(8):
+                n = n << 7 | p[at + i] & 127
+                if p[at + i] < 128:
+                    return n, at + i + 1
+            n = n << 8 | p[at + 8]
+            return n - (n >> 63 << 64), at + 9
+
+        def walk(n):
+            p = pages[n - 1]
+            if p[0] == 5:
+                inner[n] = more.below(p)
+                for x in inner[n]:
+                    walk(x)
+            else:
+                cells = [int.from_bytes(p[8 + 2 * i:10 + 2 * i], "big") for i in range(int.from_bytes(p[3:5], "big"))]
+                leaves.append((n, [number(p, number(p, c)[1])[0] for c in cells]))
+        with contextlib.closing(sqlite3.connect(path)) as db, open(path, "rb") as f:
+            (size,), (root,) = db.execute("PRAGMA page_size").fetchone(), db.execute("SELECT rootpage FROM sqlite_master WHERE name='t'").fetchone()
+            data = f.read()
+        pages, inner, leaves = [data[i:i + size] for i in range(0, len(data), size)], {}, []
+        walk(root)
+        return size, root, inner, leaves
+
+    def damage(self, path, size, pages, with_=b"\xa5"):
+        with open(path, "r+b") as f:
+            for n in pages:
+                f.seek((n - 1) * size)
+                f.write(with_ * size)
+
+    def read(self, path):
+        """(the numbers of the rows read, the reader), each row being what was kept under the number the reader says."""
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            read, out = phone_damage.Reader(db), []
+            for i, v in read.rows("t", "id, v"):
+                self.assertEqual((read.at, v.split()[0]), (i, str(i)))
+                out.append(i)
+        return out, read
+
+    def test_every_row_on_a_whole_page(self):
+        for numbers, ids in self.NUMBERS.items():
+            path = self.made(ids := list(ids(random.Random(2026))))
+            size, _, inner, leaves = self.tree(path)
+            self.assertEqual([i for _, on in leaves for i in on], ids)
+            self.assertGreater(len(inner), 2, "pages that lead to others that do")
+            for pattern, which in self.PATTERNS.items():
+                for with_ in (b"\xa5", b"\0"):
+                    with self.subTest(numbers=numbers, pattern=pattern, with_=with_):
+                        bad = {leaves[i][0] for i in which(len(leaves))}
+                        shutil.copy(path, path + "2")
+                        self.damage(path + "2", size, bad, with_)
+                        got, read = self.read(path + "2")
+                        self.assertEqual(got, [i for n, on in leaves if n not in bad for i in on])
+                        self.assertEqual(read.hurt, {"t"})
+            self.assertEqual((self.read(path)[0], self.read(path)[1].hurt), (ids, set()), "the control: nothing damaged")
+
+    def test_a_page_that_leads_to_others(self):
+        """What it led to is lost with it, and no more; with the table's first page all is."""
+        path = self.made(range(1, 1201))
+        size, root, inner, leaves = self.tree(path)
+        for n in inner:
+            with self.subTest(n=n, root=n == root):
+                shutil.copy(path, path + "2")
+                self.damage(path + "2", size, [n])
+                got, read = self.read(path + "2")
+                self.assertEqual(got, [i for x, on in leaves if n != root and x not in inner[n] for i in on])
+                self.assertEqual(read.hurt, {"t"})
+
+    def test_a_value_that_goes_on_in_a_damaged_page(self):
+        """Only the rows it's of are lost, though others are among them on the same page."""
+        path = self.made(ids := list(range(3, 900, 7)), lambda i: 1900 if i % 3 else 60)
+        size, _, inner, leaves = self.tree(path)
+        with open(path, "rb") as f:
+            data = f.read()
+        mine, bad, lost = {*inner, *(n for n, _ in leaves)}, set(), set()
+        for i in [i for i in ids if i % 3][::2]:   # each second of the long ones: the page its value goes on in
+            leaf = next(n for n, on in leaves if i in on)
+            at = data.index(f"{i} xxx".encode(), (leaf - 1) * size, leaf * size)
+            while data[at:at + 1] in b"0123456789 x" and at < leaf * size:   # (its end, on the leaf, has the next page's number)
+                at += 1
+            bad.add(int.from_bytes(data[at:at + 4], "big"))
+            lost.add(i)
+        self.assertFalse(bad & mine)
+        self.damage(path, size, bad)
+        got, read = self.read(path)
+        self.assertEqual((got, read.hurt), ([i for i in ids if i not in lost], {"t"}))
+
+    def test_what_the_log_has(self):
+        """Pages that only the write-ahead log has yet, one that leads to others among them."""
+        path = self.made(range(1, 601))
+        with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
+            self.assertEqual(db.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
+            db.execute("PRAGMA wal_autocheckpoint=0")
+            size, _, _, leaves = self.tree(path)
+            with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as other:   # (the file's own are damaged behind it)
+                other.execute("BEGIN")
+                other.executemany("INSERT INTO t VALUES(?,?)", ((i, f"{i} ".ljust(300, "x")) for i in range(5000, 9000, 7)))
+                other.execute("DELETE FROM t WHERE id BETWEEN 100 AND 130")
+                other.execute("COMMIT")
+            now = {r[0] for r in db.execute("SELECT id FROM t")}
+            with open(path + "-wal", "rb") as f:
+                f.seek(32)
+                logged = set()
+                while head := f.read(24):
+                    logged.add(int.from_bytes(head[:4], "big"))
+                    f.seek(size, 1)
+            bad = {n for n, _ in leaves[1:-1:2]} - logged
+            self.assertGreater(len(bad), 50)
+            self.damage(path, size, bad)
+            got, _ = self.read(path)
+            self.assertEqual(got, sorted(now - {i for n, on in leaves if n in bad for i in on}))
+
+    def test_it_ends(self):
+        """With every page damaged each is tried about once; and it can be stopped there."""
+        path = self.made(range(1, 6001))
+        size, _, _, leaves = self.tree(path)
+        self.damage(path, size, [n for n, _ in leaves])
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            asked, looks = [], []
+            db.set_trace_callback(asked.append)
+            read = phone_damage.Reader(db)
+            self.assertEqual((list(read.rows("t")), read.hurt), ([], {"t"}))
+            self.assertLess(len(asked), len(leaves) + 100)
+            read = phone_damage.Reader(db, lambda: looks.append(1) or len(looks) > 50)
+            self.assertRaises(phone_damage.Stopped, list, read.rows("t"))
+            self.assertEqual(len(looks), 51)
 
 
 class Removing(Whole):
