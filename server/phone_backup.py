@@ -85,6 +85,7 @@ UNREADABLE_SAID = ("The password kept on this phone can't be read, and backups n
 BUSY_SAID = "A backup is already being made."
 NO_ROOM_SAID = "There isn't enough space on this phone. This needs about {need} free, and there's {free}."
 FULL_SAID = "There isn't enough space on this phone. Free some space and try again."
+LOOK_SAID = "There isn't enough space on this phone to show what was saved. Free some space, then look before saving again."   # (once.look)
 NOT_WHOLE_SAID = "The backup didn't come out right, so it wasn't saved. Try again."
 DAMAGED_HERE_SAID = "Some of the records on this phone are damaged, so a backup wasn't made."
 INCOMING = "incoming.sanguity"   # in the temporary folder: the app's copy of the file to restore

@@ -460,6 +460,15 @@ def _full_answer(exc):
     return JSONResponse({"detail": phone_backup.FULL_SAID}, status_code=507)
 
 
+async def _saved_first(resp):
+    """(phone mode) What's answered in place of resp, a 507, which the app takes to mean that nothing was saved, where the request
+    had saved something before the phone was full: a 500, after which it has the person look first (guard)."""
+    if hasattr(resp, "body_iterator"):   # the route's, read to its end so that its request ends
+        async for _ in resp.body_iterator:
+            pass
+    return once.look()
+
+
 async def full_phone(request: Request, exc: Exception):
     """(phone mode) A file there's no room for, or a database that seems damaged for want of it, answered as the database's is
     (read_only_database). Anything else is a bug, or damage, which guard answers."""
@@ -609,6 +618,7 @@ async def guard(request: Request, call_next):
         else:
             refused = route_policy.updating_answer(route_policy.READ_ONLY)
     began = time.monotonic()
+    noted = dbm.saved.set([]) if mode == route_policy.PHONE_MODE and request.method not in ("GET", "HEAD", "OPTIONS") else None
     try:
         if refused is not None:
             resp = refused
@@ -638,8 +648,13 @@ async def guard(request: Request, call_next):
         if resp is None:
             raise
     finally:
+        saved = dbm.saved.get()
+        if noted:
+            dbm.saved.reset(noted)
         if counted:   # (#1598) every write admitted is released, a route that raised too: a leaked count would hold every freeze
             updater.release()
+    if saved and resp.status_code == 507:
+        resp = await _saved_first(resp)
     if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value; at
         # Trace the query's field names, escaped (#1578: a line break in one can't start a line of its own)
         route = getattr(request.scope.get("route"), "path", None) or "(no route)"

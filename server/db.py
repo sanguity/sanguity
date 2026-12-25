@@ -1,5 +1,5 @@
 """SQLite database: schema and small helpers. One connection per request; WAL so readers never block."""
-import os, sqlite3, time
+import contextvars, os, sqlite3, time
 from contextlib import contextmanager
 
 from . import config
@@ -1906,10 +1906,16 @@ _after = {}   # id(connection): what to do once the transaction it's in (transac
 _bumped = {}
 
 
+# (phone mode) A list for each request that writes (main.guard), with an entry for each transaction of its that saved something.
+# Elsewhere, and in a thread of its own such as an import job's, there's none.
+saved = contextvars.ContextVar("saved", default=None)
+
+
 @contextmanager
 def transaction(db):
     """BEGIN IMMEDIATE (take the write lock now, so checks inside see what they will change), then COMMIT, or
     ROLLBACK if anything inside raises. What after_commit was given inside runs once it has committed."""
+    before = db.total_changes
     db.execute("BEGIN IMMEDIATE")
     _after[id(db)] = later = []
     _bumped[id(db)] = moved = set()
@@ -1935,8 +1941,22 @@ def transaction(db):
     finally:
         _after.pop(id(db), None)
         _bumped.pop(id(db), None)
+    if (mine := saved.get()) is not None and db.total_changes != before:
+        mine.append(True)
     for fn in later:
         fn()
+
+
+@contextmanager
+def step(db):
+    """transaction(), for what's only on the way to what was asked for (an upload's files): with it alone nothing of that is
+    saved yet, so it isn't noted (saved)."""
+    was = saved.set(None)
+    try:
+        with transaction(db):
+            yield db
+    finally:
+        saved.reset(was)
 
 
 def _forget(moved):

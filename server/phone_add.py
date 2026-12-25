@@ -295,7 +295,7 @@ def scan_done():
 
 def new_upload(db, pid, uid):
     """An upload with a note of it, so that the next start clears it (sweep) unless it's unnoted by then: its id."""
-    with dbm.transaction(db):
+    with dbm.step(db):
         up = uploads.create(db, pid, uid)
         dbm.meta_set(db, f"{ADDING}{up}", str(pid))
     return up

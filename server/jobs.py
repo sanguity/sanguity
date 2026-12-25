@@ -1180,7 +1180,12 @@ def _save(db, j, stamp=None, rev=None, tried=False):
                 from . import notify
                 notify.imported(db, pid, iid)
     if not cancelled:   # (a cancelled one's preview went once that committed, with its upload: _cancelled)
-        _remove_preview(pid, jid)
+        try:
+            _remove_preview(pid, jid)
+        except OSError as e:
+            if not config.PHONE:
+                raise
+            log.error("import job %s: its preview couldn't be removed: %s", jid, type(e).__name__)   # (it's saved: no failure, whose upload goes)
 
 
 def _remember_choice(db, pid, mod, applied, uid):
