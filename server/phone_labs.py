@@ -45,11 +45,12 @@ Times on the chart are ms since 1970, as on the page's axis.
 import collections
 import datetime
 import decimal
+import functools
 import math
 import re
 import unicodedata
 
-from . import explanations, lab_pages, latest_seen, phone_meds, ranges, records, series, settings, summary
+from . import explanations, lab_pages, latest_seen, ocr, phone_meds, ranges, records, series, settings, summary
 from .importers import common
 
 SHOWS, SPANS = ("all", "outside", "since"), {"1y": 365, "2y": 730, "all": None}   # (core.js PRESET_DAYS)
@@ -762,6 +763,53 @@ def _about(ss, s):
         about = {"said": e["measures"], "why": e["why"], "general": GENERAL,
                  "source": f"{e['credit']}. {REVIEWED if e['reviewed'] is True else NOT_REVIEWED}"}
     return about, None if page is None else pages["pages"][page]
+
+
+# ---------------------------------------------------------------- a search's
+
+FOUND = 10     # labs in a search's answer
+COMMON = 30    # tests whose texts have a word: with more ("blood", "cells") it finds none by it
+DOES = re.compile(r"\bhelps?\b[^.;]*")   # in a text on a test, what it does ("helps control blood sugar"), not what it is
+# (words that say nothing of any test)
+SMALL = frozenset("""after all also and are called can for from has how into its made make makes many measures most mostly much other out some such test tests that
+    the them they this through type uses what when which with""".split())
+
+
+@functools.lru_cache(maxsize=1)
+def _everyday():
+    """What each test is, in the words of the texts on them (explanations.py), as a search reads a text."""
+    return [ocr._flat(DOES.sub(" ", e["measures"])) for e in explanations.index()["labs"]]
+
+
+def search(db, pid, uid, q, keys=None):
+    """[{"key", "name", "under": its latest value and day}], FOUND at most: the labs q (as ocr._flat has it) finds, by the name they're shown or
+    recorded by, then by another the list of labs has for them, then by a word of what the test is (_everyday): "sugar" finds Hemoglobin A1c and
+    Glucose. The most measured first. keys: of these alone."""
+    today, clock, on = settings.local_now(db, uid).date(), series.zone(db, uid), _on(db, uid)
+    ss, texts = series.ready(db, pid, today, uid), explanations.index()
+    word = re.compile(rf"\b{re.escape(q)}")
+    told = {n for n, x in enumerate(_everyday()) if word.search(x)} if len(q) >= ocr.MIN_QUERY else set()
+    says = not SMALL.issuperset(q.split()) and len(told) <= COMMON   # (else it's looked for in the names a lab is shown and recorded by alone)
+    codes, found = {}, []
+    for s in ss:
+        code = codes.setdefault(s.recorded, s.code)   # (as _about has it)
+        if keys is not None and s.key not in keys:
+            continue
+        names = [ocr._flat(x) for x in (s.name, s.recorded)]
+        at = 0 if q in names else 1 if any(map(word.search, names)) else 2 if any(q in x for x in names) else None
+        if at is None:
+            known = says and common.canonical_lab(s.recorded, s.code)
+            at = 3 if known and any(word.search(ocr._flat(x)) for x in (known, *common.lab_defs()[known].get("aliases", []))) else \
+                4 if says and told and _found(texts, code, s.recorded) in told else None
+        if at is not None:
+            found.append((at, -len(s.points) - len(s.texts), _order(s.name), s))
+    out = []
+    for *_, s in sorted(found, key=lambda x: x[:3])[:FOUND]:
+        r, = _rows([s], clock, today)
+        p = r.words or r.last[0]
+        said = _cut(p.said, 60) if _in_words(p) else " ".join(filter(None, (_cut(p.said, 60), _cut(s.unit, 40))))
+        out.append({"key": s.key, "name": _cut(s.name, NAME), "under": f"{said}, {on(p.day)}"})
+    return out
 
 
 # ---------------------------------------------------------------- a lab's page

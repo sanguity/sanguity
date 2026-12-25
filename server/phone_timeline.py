@@ -4,10 +4,13 @@ and one record in words. The screens hold no rule: what's listed, in what order,
 The list is the records page's: not hidden, of a kind that's shown (www/js/core.js visible), newest first (timeline.js
 tlListed), a lab draw with its own results' count out of range (tlAbn), its panels as Labs names them. A search finds what
 that page's does, a record's own words or its documents' text, all of what was typed in one piece; an accent typed or
-not is the same here. tests/test_phone_timeline.py runs the page's own code beside it. A search is logged nowhere.
+not is the same here. It finds more than the page's: what a record's messages, comments, reports, letter and note say
+(_Ready.texts), and the tests themselves (phone_labs.search). tests/test_phone_timeline.py runs the page's own code beside it.
+A search is logged nowhere.
 
 Times are read as the page reads them (dates.js): one with an offset is an instant, and its day the person's; one without
-is their wall clock. Days and times are given as ISO text, for the app to write its way. Texts are plain words: a letter's
+is their wall clock, but for one at exactly noon or midnight, which is how a record with its day alone is kept (crossmatch.py): it's
+said as the day. Days and times are given as ISO text, for the app to write its way. Texts are plain words: a letter's
 or a message's HTML is read for its words alone, so nothing in it is a picture or a way out.
 """
 import base64
@@ -16,7 +19,7 @@ import json
 import re
 from typing import NamedTuple
 
-from . import edits, keydocs, ocr, ranges, records, series, settings, steady, summary, units
+from . import crypto, edits, keydocs, ocr, phone_labs, ranges, records, series, settings, steady, summary, units
 from .importers import common
 from .plainwords import cut, line, no_day, plain
 
@@ -45,15 +48,29 @@ TITLE_MOST, UNDER_MOST = 300, 300   # characters of a row, and of a line's label
 NAME_MOST = 100               # and of a name in a sentence
 QUERY_MOST = 200
 CUT_SAID = "This record is longer than what's shown here."
+NOT_FOUND = "{} has this as you typed it. Searched: the names of records and tests, messages, comments, reports, letters, notes, and the documents Sanguity can read."
+TOO_SHORT = "No record or test has this in its name. Type three letters or more to search messages, comments, reports, letters, notes and documents too."
+STILL_READING = "Some documents are still being read, so there may be more later."
 
 
 class BadCursor(ValueError):
     """An `after` that no page of the list gave."""
 
 
+class NoImport(LookupError):
+    """An import the profile doesn't have."""
+
+
+_DAY_ALONE = re.compile(r".{10}T(?:00|12):00(?::00(?:\.0+)?)?", re.S)   # a time as a record with its day alone is kept
+
+
 class _Times(series._Zone):
     """Times in one person's zone (tz: None for this machine's), read as their lab series' are."""
     def said(self, t):
+        """at(t), but for a day alone as records keep it: the day."""
+        return self.at(t[:10] if isinstance(t, str) and _DAY_ALONE.fullmatch(t) else t)
+
+    def at(self, t):
         """A record's time as the app is given it: "2026-03-02", or "2026-03-02T08:30" on the person's clock; None for one
         that isn't a time, or that's written some other way: the app shows that as the record has it, as the page does."""
         ms = self.instant(t) if isinstance(t, str) and series._TIME.fullmatch(t) else None
@@ -71,6 +88,37 @@ def _list(v):
 
 def _dict(v):
     return v if isinstance(v, dict) else {}
+
+
+def _text(part, v):
+    """A text of a report as it's read: an addendum is kept as its export's JSON ({"text": "..."}), of which the texts are said, a line each."""
+    if part != "addendum" or not isinstance(v, str):
+        return v
+    try:
+        left, out = [json.loads(v)], []
+    except (ValueError, RecursionError):
+        return v
+    if isinstance(left[0], (int, float)):   # (words that happen to be JSON)
+        return v
+    while left:
+        x = left.pop()
+        if isinstance(x, str):
+            out.append(x)
+        elif isinstance(x, dict):   # (one text given twice is said once)
+            left += [y for k, y in reversed(x.items()) if k != "contentAsHtml" or not x.get("contentAsString")]
+        elif isinstance(x, list):
+            left += reversed(x)
+    return "\n".join(out)
+
+
+def _texts(d):
+    """What a record's details (d) say in someone's own words, for a search: [(a text, whether it's HTML)]."""
+    out = [(d.get("note"), False), (d.get("html"), True), *((x, False) for x in _list(d.get("comments")))]
+    out += [(_text(x[0], x[1]), bool(len(x) > 2 and x[2])) for x in _list(d.get("report")) if isinstance(x, list) and len(x) > 1]
+    for m in _list(d.get("messages")):
+        if isinstance(m, dict):
+            out += [(x, False) for x in (m.get("from"), m.get("body"), *_list(m.get("att")))]
+    return out
 
 
 # ---------------------------------------------------------------- the lab results of a draw
@@ -175,8 +223,11 @@ class _Ready:
                 self.listed[i] = [(self.events[x], at[x]) for x in ids if isinstance(x, int) and at.get(x) is not None]
         self.tests = [[ocr._flat(x) for x in (name, self.nice(name), panel, common.panel_name(panel))] if panel != "Vitals" else []
                       for name, panel, _ in joined]   # what a search names a test by (timeline.js tlTestsHit)
+        self.brought = {}   # {a lab's key: the imports it's from}
+        for s in ready:
+            self.brought.setdefault(s.key, set()).update(_list(data.get("labs"))[i].get("imp") for i in s.labs)
         draws = _drawn([(e, at[i]) for i, e in self.events.items() if i in self.listed and at[i] is not None], self.listed, joined, times)
-        self.rows, self.later = [], sum(1 for x in _list(data.get("journal")) if isinstance(x, dict))
+        self.rows, self.later = [], [x.get("imp") for x in _list(data.get("journal")) if isinstance(x, dict)]   # later: the import of each
         for i, e in self.events.items():
             k = e.get("k")
             if e.get("hidden") or at[i] is None or not isinstance(k, str):
@@ -184,7 +235,7 @@ class _Ready:
             if k in KIND_OF:
                 self.rows.append(self._row(e, k, at[i], [(n, joined[n][0], p) for n, p in draws.get(i, ())]))
             elif k in LATER:
-                self.later += 1
+                self.later.append(e.get("imp"))
         self.rows.sort(key=_place)
         for x in self.edits:   # a record of a day alone moved to another: a day still, though it's kept as that day's midnight
             if x.get("action") == "date" and _day_alone(x):
@@ -193,6 +244,24 @@ class _Ready:
                         self.events[i]["t"] = x["value"]["t"][:10]
         self.by_id = {r["id"]: r for r in self.rows}
         self._days, self._beside = None, None   # (_row_result's and _record's look-ups, made at the first: a list needs neither)
+        self._texts = None   # (texts', at the first search)
+
+    def texts(self, db, pid):
+        """{a record's id: what it says in someone's own words (_texts), its reports' too, as ocr._flat has a text}, of those that say any."""
+        if self._texts is None:
+            of, out = {}, {}
+            for r in self.rows:
+                for i in (r["id"], *(x["id"] for x, _ in self.listed.get(r["id"], ()))):
+                    of.setdefault(i, []).append(r["id"])
+            ids = list(of)
+            for n in range(0, len(ids), records.DETAILS_MAX):
+                got = records.details(db, pid, ids[n:n + records.DETAILS_MAX])
+                for i, d in (json.loads(got[0])["details"] if got else {}).items():
+                    if words := "\n".join(filter(None, (ocr._flat(plain(*x)) for x in _texts(_dict(d)) if x[0]))):
+                        for r in of[int(i)]:
+                            out.setdefault(r, []).append(words)
+            self._texts = {i: "\n".join(x) for i, x in out.items()}
+        return self._texts
 
     def days(self, name):
         """[(its import, {day: its one result that day, or {value: the first with it} of several})] of the series of that name,
@@ -244,12 +313,14 @@ class _Ready:
         words = [title, sub, LABEL[k], WAS.get(k, ""), KIND_WORDS.get(k, "")]
         if key := _dict(e.get("keyDoc")).get("kind"):
             words += ["key document", keydocs.KINDS.get(key, ""), KEY_WORDS.get(key, "")]
+        imps = {e.get("imp")}
         if k == "lab":
             items = self.listed[e["id"]]
+            imps |= {x.get("imp") for x, _ in items} | {f[0] for x, _ in items for f in _list(x.get(edits.FOLDED)) if isinstance(f, list) and f and isinstance(f[0], int)}
             titles, names, times = [line(x.get("title")) for x, _ in items], dict.fromkeys(n for _, n, _ in res), {a for _, a in items}
             words += [*titles, *names, *map(self.nice, names), *(name for name, _, _, at in self.labs if at & times)]
             sub = _panels(sub, titles)
-        return {"id": e["id"], "k": k, "kind": KIND_OF[k], "title": title or LABEL[k], "sub": sub, "at": at, "day": self.times.day(at),
+        return {"id": e["id"], "k": k, "kind": KIND_OF[k], "title": title or LABEL[k], "sub": sub, "imps": imps, "at": at, "day": self.times.day(at),
                 "words": ocr._flat(" ".join(words)), "drawn": bool(res), "flags": [(n, p.flag) for n, _, p in res if p.flag],
                 "abn": e["abn"] if isinstance(e.get("abn"), int) and not isinstance(e.get("abn"), bool) else 0}
 
@@ -296,7 +367,7 @@ def day_moved(db, pid, uid, eid, t):
     on the 3rd" says nothing of its hour)."""
     t = (t or "").strip()
     got = _ready(db, pid, uid) if re.fullmatch(r"\d{4}-\d\d-\d\d", t, re.ASCII) else None
-    now = got and got.times.said(got.events.get(eid, {}).get("t"))
+    now = got and got.times.at(got.events.get(eid, {}).get("t"))
     return t + now[10:] if now else t
 
 
@@ -332,31 +403,56 @@ def _doc(doc, x):
     return {"id": doc, "title": cut(line(x.get("title")), TITLE_MOST) or LABEL["document"]}
 
 
-def timeline(db, pid, uid, kind="", q="", after=""):
+def _import(db, pid, uid, imp, n):
+    """{"title": what the import is called, "day": when it was added, "said": how much of it is here, and of which file}. n: how many records of it are listed.
+    Raises NoImport."""
+    from . import history
+    r = db.execute("SELECT i.at, i.origin, i.format, i.name, (SELECT MIN(j.id) FROM jobs j WHERE j.import_id = i.id) AS job FROM imports i WHERE i.id=? AND i.profile_id=?",
+                   (imp, pid)).fetchone()
+    if r is None:
+        raise NoImport(imp)
+    file = line(history._file(db, pid, {"job": r["job"], "format": r["format"]}))
+    title = line(crypto.dec(r["name"]) if r["name"] else "") or records.source_label(r["origin"], r["format"])
+    return {"title": cut(title, NAME_MOST), "day": _Times(summary.time_zone(db, uid)).day(int(r["at"] * 1000)),
+            "said": f"{n:,} record{'' if n == 1 else 's'}" + (f", from {cut(file, NAME_MOST)}" if file else "")}
+
+
+def timeline(db, pid, uid, kind="", q="", after="", added=None):
     """{"groups": [{"month": "2026-12", "rows": [{"id", "kind", "title", "under", "flag", "flag_said", "day",
     "docs"}]}], "next", "counts"}:
     PAGE rows, newest first, under the month each day is in (one that goes on on the next page is there again). next: the
     `after` of the next page, or null. counts: {"all", "kinds": [{"kind", "label", "n"}], "later"}: every row the search
-    finds, whatever kind is chosen, and how many records are of LATER's kinds, whatever is searched for. Raises BadCursor,
-    and KeyError for a kind that isn't one of SHOWN's."""
+    finds, whatever kind is chosen, and how many records are of LATER's kinds, whatever is searched for.
+
+    And "tests", of a search's first page without a kind or among the labs: the tests themselves (phone_labs.search), else []; "none": of a search that finds
+    nothing, not even a test, that and where it looked, else null; "added": null, or with added, the id of an import, _import's of it, and all the rest is of the
+    records that it, or a report in them, came with, or a document of theirs. Raises BadCursor, KeyError for a kind that isn't one of SHOWN's, and NoImport."""
     if kind and kind not in {k for k, _, _ in SHOWN}:
         raise KeyError(kind)
     after = _after(after) if after else None
-    got = _ready(db, pid, uid)
-    if got is None:
-        return {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}}
+    got, listed = _ready(db, pid, uid), _doc_list(db, pid)
+    mine, later = (got.rows, got.later) if got else ([], [])
+    if added is not None:
+        files = {d for d, in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (added, pid))}
+        files = {i for d, x in listed.items() if d in files for i in x["events"]}
+        mine, later = [r for r in mine if added in r["imps"] or r["id"] in files], [i for i in later if i == added]
+    about = None if added is None else _import(db, pid, uid, added, len(mine))
     q = ocr._flat(q[:QUERY_MOST])
+    if got is None:
+        return {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}, "tests": [], "none": _none(db, pid, q, 0, added) if q else None, "added": about}
     tests = {n for n, words in enumerate(got.tests) if any(q in w for w in words)} if q else set()
-    found = _found(db, pid, q) if len(q) >= ocr.MIN_QUERY else frozenset()
-    rows, n = [r for r in got.rows if not q or q in r["words"] or r["id"] in found], {}
+    found, texts = (_found(db, pid, q), got.texts(db, pid)) if len(q) >= ocr.MIN_QUERY else (frozenset(), {})
+    rows, n = [r for r in mine if not q or q in r["words"] or r["id"] in found or q in texts.get(r["id"], "")], {}
     for r in rows:
         n[r["kind"]] = n.get(r["kind"], 0) + 1
-    have = {r["kind"] for r in got.rows}
-    counts = {"all": len(rows), "kinds": [{"kind": k, "label": label, "n": n.get(k, 0)} for k, label, _ in SHOWN if k in have], "later": got.later}
+    have = {r["kind"] for r in mine}
+    counts = {"all": len(rows), "kinds": [{"kind": k, "label": label, "n": n.get(k, 0)} for k, label, _ in SHOWN if k in have], "later": len(later)}
     docs = {}
-    for doc, x in _doc_list(db, pid).items():
+    for doc, x in listed.items():
         for i in x["events"]:
             docs.setdefault(i, []).append(_doc(doc, x))
+    labs = [] if not q or after or kind not in ("", "lab") else \
+        phone_labs.search(db, pid, uid, q, None if added is None else {k for k, imps in got.brought.items() if added in imps})
     rows = [r for r in rows if (not kind or r["kind"] == kind) and (after is None or _place(r) > after)]
     groups, size, last = [], 0, None
     for r in rows[:PAGE]:
@@ -369,7 +465,17 @@ def timeline(db, pid, uid, kind="", q="", after=""):
             groups.append({"month": r["day"][:7], "rows": []})
         groups[-1]["rows"].append(row)
         last = r
-    return {"groups": groups, "next": _cursor(last) if last and last is not rows[-1] else None, "counts": counts}
+    return {"groups": groups, "next": _cursor(last) if last and last is not rows[-1] else None, "counts": counts, "tests": labs,
+            "none": _none(db, pid, q, counts["all"], added) if q and not (rows or labs or after) else None, "added": about}
+
+
+def _none(db, pid, q, others, added):
+    """What's said of a search that found nothing. others: how many records of another kind than the one chosen it did find."""
+    if others:
+        return f"Nothing of this kind has it. {others:,} other record{' does' if others == 1 else 's do'}."
+    if len(q) < ocr.MIN_QUERY:
+        return TOO_SHORT
+    return NOT_FOUND.format("Nothing" if added is None else "Nothing from this import") + (f" {STILL_READING}" if ocr.still_reading(db, pid) else "")
 
 
 # ---------------------------------------------------------------- one record in words
@@ -459,7 +565,7 @@ def _report(got, lines, e, d, **more):
     lines.out += _results(got, e, d, **more)
     for x in _list(d.get("report")):
         if isinstance(x, list) and len(x) > 1 and isinstance(x[0], str):
-            lines.text("Report" if x[0] == "combinedRTFNarrativeImpression" else x[0][:1].upper() + x[0][1:], x[1], bool(len(x) > 2 and x[2]), **more)
+            lines.text("Report" if x[0] == "combinedRTFNarrativeImpression" else x[0][:1].upper() + x[0][1:], _text(x[0], x[1]), bool(len(x) > 2 and x[2]), **more)
     for x in _list(d.get("comments")):
         lines.text("Provider comment", x, **more)
 
@@ -508,7 +614,8 @@ def _said(got, e, d, all_details):
             for label, k in (("Where", "where"), ("Admission", "admission"), ("Transferred from", "transfer_from"), ("Transferred to", "transfer_to")):
                 fact(label, d.get(k))
             date("Admitted", e.get("t"))
-            date("Discharged", e.get("end"))
+            end = e.get("end")   # (one with its day alone is kept to that day's last minute: common.stay)
+            date("Discharged", end[:10] if isinstance(end, str) and re.fullmatch(r".{10}T23:59:00", end) and end != d["discharge"] else end)
             fact("Recorded as", d.get("how"))
         else:
             date("Admitted", d.get("admit"))

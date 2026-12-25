@@ -9,9 +9,14 @@
   POST   /api/phone/backup            {"name"}: the file, in "backup" of the temporary folder; 409 while one is made or with
                                       a password that can't be read, 507 with too little room, 500 if it didn't come out right
   POST   /api/phone/backup/done       {name, saved}: the file is deleted; the first route's answer
-  GET    /api/profiles/{pid}/phone/timeline?kind=&q=&after=   a page of the records, newest first, their months and counts;
-                                      400 for a kind or an after there isn't
-  GET    /api/profiles/{pid}/phone/records/{event}            one of them in words; 404 for one that isn't listed
+  GET    /api/profiles/{pid}/phone/timeline?kind=&q=&after=&added=   a page of the records, newest first, their months and counts;
+                                      400 for a kind or an after there isn't. With q, "tests": [{"key", "name", "under": "5.4 %, Mar 30, 2024"}],
+                                      the labs it finds, 10 at most, on the first page, and "none": the sentence for when nothing is
+                                      found, which says where it looked, else null. added, an import's id: its records
+                                      and documents alone, and "added": {"title", "day", "said": "12 records, from MyChart.zip"}, else
+                                      null; 404 for one that isn't there
+  GET    /api/profiles/{pid}/phone/records/{event}            one of them in words; 404 for one that isn't listed.
+                                      "at" and a line's time are a day alone where the record has no hour
 
 The password is in that one answer and nowhere else. A body's fields are typed loosely, so a refusal never repeats
 what was typed.
@@ -79,11 +84,15 @@ def _json(obj):
 
 
 @router.get("/api/profiles/{pid}/phone/timeline")
-def timeline(pid: int, kind: str = "", q: str = "", after: str = "", s=Depends(user), db=Depends(get_db)):
+def timeline(pid: int, kind: str = "", q: str = "", after: str = "", added: str = "", s=Depends(user), db=Depends(get_db)):
     """What's searched for is logged nowhere."""
     need(db, s, pid, "viewer")
     try:
-        return _json(phone_timeline.timeline(db, pid, s["id"], kind, q, after))
+        if added and not (added.isascii() and added.isdigit() and len(added) < 19):
+            raise phone_timeline.NoImport
+        return _json(phone_timeline.timeline(db, pid, s["id"], kind, q, after, int(added) if added else None))
+    except phone_timeline.NoImport:
+        raise HTTPException(404, "What was added isn't here any more. It may have been undone.") from None
     except phone_timeline.BadCursor as e:
         raise HTTPException(400, str(e)) from None
     except KeyError:
