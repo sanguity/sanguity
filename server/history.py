@@ -185,6 +185,7 @@ def _entry(db, pid, imp):
     own = db.execute("SELECT name FROM imports WHERE id=?", (iid,)).fetchone()   # its own name (#38), if given
     return {"id": iid, "name": _kept(lambda: crypto.dec(own["name"]), None, str) if own and own["name"] else None, "at": imp["at"], "origin": origin, "format": imp["format"],
             **({"kept": note["file"]} if note and isinstance(note.get("file"), str) else {}),   # (phone mode) kept as a document from a file of this name (phone_keep.py)
+            **({"title": _document(db, pid, iid)} if config.PHONE and imp["format"] in BY_FORMAT else {}),
             "label": (note or {}).get("label") or label(imp["format"], origin), "removal": bool(note and note.get("removed")),
             "by": by, "job": job["id"] if job else None, "upload": job["upload_id"] if job else None,
             "files": names[:FILES_SHOWN], "file_count": len(names),
@@ -203,6 +204,23 @@ def _left(db, pid, iid):
     can't be undone."""
     notes, note = phone_undo.left(db, pid, iid)
     return {"note": note, **({"notes": notes} if notes else {}), **({"can_undo": False} if note == phone_undo.CANT_SAID else {})}
+
+
+def _document(db, pid, iid):
+    """(phone mode) The title the one document of an import has now, whatever it was called when it was added; None where there are
+    several, where it's hidden, and where that can't be read."""
+    docs = [r["id"] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=? LIMIT 2", (iid, pid))]
+    title = ((_kept(lambda: (records.document_list(db, pid) or (None, {}))[1], {}, dict).get(docs[0]) or {}).get("title")) if len(docs) == 1 else None
+    return _payments.clean(title, 200) or None if isinstance(title, str) else None
+
+
+def _called(db, pid, e):
+    """(phone mode) What an import (its entry) goes by: "file", _file's, and for one document, which has a "title", that: in "file" for one kept
+    from a file, in "name" for a scan, which came from none."""
+    file, title = _file(db, pid, e), e.get("title")
+    if not isinstance(title, str) or not title:
+        return {"file": file}
+    return {"file": title} if file else {"file": None, "name": title}
 
 
 def _file(db, pid, e):
@@ -226,7 +244,7 @@ def _source(db, cid):
 def entries(db, pid):
     """The profile's imports, newest first: those it has, then (in the same order of time) those undone. "also": how many
     of a live one's allergies, results, problems and other records the file of an import saved since had too
-    (preview.held_by): undone, they go from both, which Undo's question says. "file" (phone mode): _file's. "requests": how
+    (preview.held_by): undone, they go from both, which Undo's question says. "file" and, for one document, "title" and "name" (phone mode): _called's. "requests": how
     many records requests linked to a live one are marked received (they stay so when it's undone, which the question says too)."""
     live = [_entry(db, pid, r) for r in db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE profile_id=?", (pid,))]
     also = {}
@@ -250,7 +268,7 @@ def entries(db, pid):
         gone.append({**e, "state": "undone", "can_undo": False, "undone_at": r["at"], "undone_by": r["by_name"]})
     if config.PHONE:
         for e in live + gone:
-            e["file"] = _file(db, pid, e)
+            e.update(_called(db, pid, e))
     return sorted(live + gone, key=lambda e: (e["at"], e["id"], e["state"] == "active"), reverse=True)
 
 
@@ -574,4 +592,4 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
         from . import profiles as prof
         prof.remove(sources)
     return {**entry, "state": "undone", "can_undo": False, "undone_at": dbm.now(), "undone_by": who["username"],
-            **({"file": _file(db, pid, entry)} if config.PHONE else {})}
+            **(_called(db, pid, entry) if config.PHONE else {})}

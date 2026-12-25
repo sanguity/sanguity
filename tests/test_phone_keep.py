@@ -11,7 +11,7 @@ Fictional data only.
 
   python3 tests/test_phone_keep.py
 """
-import datetime, errno, io, logging, os, tempfile, unittest
+import contextlib, datetime, errno, io, logging, os, tempfile, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # (first: it points the app at a folder of its own, in phone mode)
@@ -226,6 +226,57 @@ class Kept(Keeping):
         a, b, c = keep(pid, jid, once="k" * 20), keep(pid, jid, once="k" * 20), keep(pid, jid)
         self.assertEqual((a.status_code, b.status_code, a.json(), c.status_code), (201, 201, b.json(), 409))
         self.assertEqual(kept(pid)["documents"], 1)
+
+
+class Named(Keeping):
+    """What was added goes by what it is now: one document's present title, before its undo and after."""
+
+    def renamed(self, pid, title):
+        with contextlib.closing(dbm.connect()) as db:
+            event, = db.execute("SELECT id FROM events WHERE profile_id=?", (pid,)).fetchone()
+        r = inside("POST", f"/api/profiles/{pid}/edits", {"action": "rename", "event": event, "title": title})
+        self.assertLess(r.status_code, 300, r.body)
+
+    def entry(self, pid):
+        e, = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]
+        return e
+
+    def test_a_scan(self):
+        pid = new_profile()
+        words.leave(page(301))
+        iid = words.scan(pid, "Letter from the clinic").json()["import"]
+        said = lambda e: (e["name"], e["file"], e["title"], e["label"])   # noqa: E731
+        self.assertEqual(said(self.entry(pid)), ("Letter from the clinic", None, "Letter from the clinic", "Scanned page"))
+        self.renamed(pid, "Cardiology letter")
+        self.assertEqual(said(self.entry(pid)), ("Cardiology letter", None, "Cardiology letter", "Scanned page"))
+        gone = undo(pid, iid).json()
+        self.assertEqual((gone["state"], said(gone)), ("undone", ("Cardiology letter", None, "Cardiology letter", "Scanned page")))
+        self.assertEqual(said(self.entry(pid)), said(gone))
+
+    def test_one_kept_from_a_file(self):
+        pid = new_profile()
+        iid = keep(pid, sent(pid, [("IMG_2041.jpg", JPEG)]), "Letter from the clinic").json()["import"]
+        said = lambda e: (e["name"], e["file"], e["title"])   # noqa: E731
+        self.assertEqual(said(self.entry(pid)), ("Kept from a file", "Letter from the clinic", "Letter from the clinic"))
+        self.renamed(pid, "Cardiology letter")
+        self.assertEqual(said(self.entry(pid)), ("Kept from a file", "Cardiology letter", "Cardiology letter"))
+        self.assertEqual(said(undo(pid, iid).json()), said(self.entry(pid)))
+        self.assertEqual(self.entry(pid)["title"], "Cardiology letter")
+
+    def test_one_thats_hidden(self):
+        """Its title can't be told: by its file's name, or as a scan."""
+        for scanned in (True, False):
+            pid = new_profile()
+            if scanned:
+                words.leave(page(301))
+                words.scan(pid, "Letter")
+            else:
+                keep(pid, sent(pid, [("IMG_2041.jpg", JPEG)]), "Letter")
+            with contextlib.closing(dbm.connect()) as db:
+                event, = db.execute("SELECT id FROM events WHERE profile_id=?", (pid,)).fetchone()
+            self.assertLess(inside("POST", f"/api/profiles/{pid}/edits", {"action": "hide", "event": event}).status_code, 300)
+            e = self.entry(pid)
+            self.assertEqual((e["name"], e["file"], e["title"]), (None, None, None) if scanned else ("Kept from a file", "IMG_2041.jpg", None))
 
 
 class Refused(Keeping):
