@@ -10,7 +10,7 @@ work: this puts its job in words, keeps the answers and hands them over.
 
   {"state": "reading" | "review" | "nothing" | "saving" | "saved" | "failed", "title", "from", "to" (days), "headline",
    "already", "groups": [{"name", "n", "rows": [{"what", "value", "day", "ahead"}], "more"}], "later", "left", "notes": [{"open",
-   "said", "read"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said", "own"}], "picked"}], "button", "can_add",
+   "said", "read", "unread"}], "asks": [{"id", "said", "why", "must", "many", "options": [{"value", "said", "own"}], "picked"}], "button", "can_add",
    "said", "stays", "stays_notes", "import", "keep", "mark"}
 
 "mark": what the answer says and asks, hashed, with what's picked. Add is for that answer alone: one that says something else
@@ -33,7 +33,8 @@ or NOTE characters, rows, notes and asks are capped with the rest counted, a val
 (an option goes by what it means, hashed: _values), and a correction in an export is named by the record it finds here or in the file, never by
 what the export says that record is.
 
-A note with "read" is what was noticed while the files were read, in the reader's words; the others are the app's own.
+A note with "read" is what was noticed while the files were read, in the reader's words; the others are the app's own. One that says a file
+wasn't read has "unread": true, and those come first; the others don't have it.
 
 What an export changes is told by the rows export.restore writes, in a transaction that's undone (_put_back): never by a
 second reading of its rules, which could say something else than what's then saved. The file's records are stored in it as
@@ -42,7 +43,7 @@ well, and all the app's pages built of them once: a file they can't be built of 
 That a file wasn't read is the first of the notes (_unread), also once the others are saved, and "title" never names it. Then whose records the files say they hold, where they do, open unless it's the profile's own person (_whose)
 or the question of two birth dates was answered with the same person.
 
-What changes a record already here is said one by one; what an export changes of nothing that's here is one note, counted by kind (FRESH), but for
+What changes a record already here is said one by one; what an export changes of nothing that's here is one note that isn't open, counted by kind (FRESH), but for
 what's for later files too. What changes a medication already here is said next, each of it, never only counted, whatever name the export has it under (_Meds): its own changes, its doses and
 schedule lines, and what the file's records make of it. Doses later than now are left out, and said to be.
 
@@ -1348,7 +1349,7 @@ def _worded(db, pid, r, summary, job):
         notes.append((True, f"And {_n(fix['more'], 'more change', 'more changes')}, {f'{here:,}' if here else 'none'} to records already here"))
     if fresh_ := fix.get("fresh"):
         n = sum(fresh_.values())
-        notes.append((True, f"This export also brings {_n(n, 'earlier change', 'earlier changes')} to what isn't here yet: {_and([_n(fresh_[k], *w) for k, w in FRESH.items() if fresh_.get(k)])}."))
+        notes.append((False, f"This export also brings {_n(n, 'earlier change', 'earlier changes')} to what isn't here yet: {_and([_n(fresh_[k], *w) for k, w in FRESH.items() if fresh_.get(k)])}."))
     of_move = phone_move.notes(about) if about else []
     out["notes"] = _capped(whose + [(True, x) for x in meds] + _columns_kept(summary) + unseen + _said_as_chosen(phone_.get("chosen") or [], counts) + notes + _said_by_counts(job, s) + _said_of_export(back) + of_move + _said_of_today(phone_, about, settings_today(db, pid)), _said_by_import(job, names, summary), _unread(job, summary, names))
     read = [_said_of(w, names) for w in job.get("warnings") or [] if isinstance(w, str) and w]
@@ -1377,7 +1378,7 @@ def _document(db, pid, r, summary, names):
     keep, many = summary["keep"], summary["keep"]["n"] > 1
     return {"state": "review", "title": "Documents" if many else "Document", "headline": f"Keep {'them as documents' if many else 'it as a document'}?",
             "said": phone_keep.CANT_READ[many], "keep": {k: keep[k] for k in ("n", "pictures", "title")},
-            "notes": _capped([(False, plain(summary["why"], names).removesuffix(phone_keep.NOTHING_SAID))] if summary.get("why") else [])}
+            "notes": _capped([], first=[(False, plain(summary["why"], names).removesuffix(phone_keep.NOTHING_SAID), False)] if summary.get("why") else [])}
 
 
 def _file_names(db, pid, upload_id):
@@ -1545,6 +1546,14 @@ NEITHER = (   # how something was read, or a thing to look at
     "{}: page{}: no results table was read on it.", "{}: page{}: no results table was read on them.")
 
 
+UNREAD = (   # that a whole file wasn't read, of those that say of a loss
+    "Not read in this import: {}", "Not read: {}", "Also not read: {}", "Some files weren't checked, so some may not have been read.{}", "{} inside a zip, so it wasn't opened{}", "{} inside a zip, so they weren't opened{}",
+    "{} so it was not read.", "{} so it wasn't read.", "{} so the file was not read.", "{} isn't valid JSON and was skipped.", "{} can't be read: it says it's written in a text encoding Sanguity doesn't know.",
+    "{} not well-formed XML ({}", "{} is XML but not an HL7 C-CDA ClinicalDocument.", "{} too large for a health summary.",
+    "{} isn't well-formed XML ({}", "{} file can't be read, so {}", "{} files can't be read, so {}", "{} visit record can't be read, so {}", "{} visit records can't be read, so {}",
+    "{} ECG file{} in the export couldn't be read, so {} left out.", "The test results file can't be read, so {}", "The Health Records in this export can't be read, so {}")
+
+
 _KINDS = [(kind, re.sub(_IN_QUOTES, "\0", x)) for kind, those in (("repeat", REPEATS), ("neither", NEITHER)) for x in those]
 
 
@@ -1576,6 +1585,12 @@ def _said_of(note, names=()):
     if got[:2] != ("lost", None) and (held := sorted((n for n in names if n in text and not re.fullmatch(r"\w+", n)), key=len, reverse=True)):   # (an export can hold thousands)
         return of(re.sub("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in held), "\0", text))
     return got
+
+
+def _of_unread(note):
+    """Whether an importer's note says that a whole file wasn't read, whatever the file is called."""
+    text = re.sub(_IN_QUOTES, "\0", note.replace("\0", ""))
+    return any(_reads_as(x, text) for x in UNREAD)
 
 
 def lost(notes, names=()):
@@ -1613,12 +1628,12 @@ def _whose(phone_, asked=False):
 
 
 def _said_by_import(job, names=(), summary=None):
-    """[(open, words)]: the notes of who read the files, open those to look at before adding and those that say something was
-    left out (_said_of), but for _unread's. names: plain's."""
+    """[(open, words, whether that's of a file that wasn't read)]: the notes of who read the files, open those to look at before adding
+    and those that say something was left out (_said_of), those of unread files first, but for _unread's. names: plain's."""
     check, first = set(job.get("check") or []), (summary or {}).get("unread_notes") or []
-    out = [(w in check or _said_of(w, names)[2], w) for w in job.get("warnings") or [] if isinstance(w, str) and w and w not in first]
-    out.sort(key=lambda x: not x[0])
-    out[:NOTES] = [(o, plain(line(w, 2000), names)) for o, w in out[:NOTES]]   # (the rest are only counted: _capped)
+    out = [(w in check or _said_of(w, names)[2], w, _of_unread(w)) for w in job.get("warnings") or [] if isinstance(w, str) and w and w not in first]
+    out.sort(key=lambda x: (not x[2], not x[0]))
+    out[:NOTES] = [(o, plain(line(w, 2000), names), un) for o, w, un in out[:NOTES]]   # (the rest are only counted: _capped)
     return out
 
 
@@ -1647,15 +1662,15 @@ def _columns_taken(summary):
 
 
 def _capped(notes, read=(), first=()):
-    """The app's own notes, each as it is, and of read (_said_by_import's) the first there's room for, told apart ("read"); before
-    them all first, [(open, words, "read")]."""
+    """The app's own notes, each as it is, and of read (_said_by_import's) the first there's room for, told apart ("read"). Those that say a file
+    wasn't read, first ([(open, words, "read")]) and then read's own, are "unread" and come before all others."""
     room = max(NOTES - len(notes) - len(first), NOTES // 4)
-    out = [{"open": o, "said": line(w, NOTE), "read": r} for o, w, r in first]
+    out = [{"open": o, "said": line(w, NOTE), "read": r, "unread": True} for o, w, r in first]
     out += [{"open": o, "said": line(w, NOTE), "read": False} for o, w in notes]
-    out += [{"open": o, "said": line(w, NOTE), "read": True} for o, w in read[:room]]
+    out += [{"open": o, "said": line(w, NOTE), "read": True, **({"unread": True} if un else {})} for o, w, un in read[:room]]
     if len(read) > room:
         out.append({"open": read[room][0], "said": f"And {_n(len(read) - room, 'more note', 'more notes')}", "read": True})
-    return sorted(out, key=lambda x: not x["open"])
+    return sorted(out, key=lambda x: (not x.get("unread"), not x["open"]))
 
 
 def _shown_asks(asks):

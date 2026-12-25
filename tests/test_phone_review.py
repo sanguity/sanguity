@@ -21,7 +21,7 @@ from unittest import mock
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
 from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_log, med_reminders, phone_lines, phone_more, phone_move, phone_review, phone_timeline, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
-from server.importers import csv_labs   # noqa: E402
+from server.importers import csv_labs, epic_mychart   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 ROOT, inside, database = mode.ROOT, mode.inside, mode.database
@@ -952,12 +952,12 @@ class Corrections(unittest.TestCase):
                          self.edit("merge", "fict:visit:2", other="fict:visit:3")],
                "labmaps": [{"importer": "csv", "name": "HGB x", "unit": "g/dL", "loinc": "", "target": "Hemoglobin", "checked": True, "at": 1, "by": "r"}]}
         r = review(pid, added(pid, an_export([visit(3, "New visit", "2026-04-01")], fix)))
-        self.assertEqual([n for n in r["notes"] if n["open"]], [{"open": True, "said": s, "read": False} for s in (
+        self.assertEqual([n for n in r["notes"] if not n["read"]], [{"open": o, "said": s, "read": False} for o, s in zip([True] * 4 + [False], (
             "Hides: “Office visit”, Feb 14, 2026 (already here)",
             "Changes the date to Mar 9, 2026: “Eye exam”, Mar 2, 2026 (already here)",
             "Joins into one: “Eye exam”, Mar 2, 2026 (already here) and “New visit”, Apr 1, 2026 (new)",
             "Files “HGB x” under “Hemoglobin” (for later imports)",
-            "This export also brings 2 earlier changes to what isn't here yet: 1 hidden record and 1 correction.")])
+            "This export also brings 2 earlier changes to what isn't here yet: 1 hidden record and 1 correction."))], "the last changes nothing here: it isn't open")
 
     def test_what_changes_nothing_here_is_one_note(self):
         """An export into a profile that has none of what it changes: no line for each."""
@@ -1038,12 +1038,12 @@ class Meds(unittest.TestCase):
         return pid
 
     def after(self, pid, files):
-        """(the notes of the file's review that are open, the names of what's taken once it's added)."""
+        """(the notes of the file's review that are open, and the counted one of what isn't here; the names of what's taken once it's added)."""
         jid = added(pid, files)
         r = review(pid, jid)
         out = add(pid, jid)
         self.assertEqual(out["state"], "saved", out)
-        return [n["said"] for n in r["notes"] if n["open"]], [m["name"] for m in self.page(pid)["now"]]
+        return [n["said"] for n in r["notes"] if n["open"] or n["said"].startswith("This export also brings ")], [m["name"] for m in self.page(pid)["now"]]
 
     def page(self, pid):
         return inside("GET", f"/api/profiles/{pid}/phone/medications").json()
@@ -1970,7 +1970,28 @@ class LeftOut(unittest.TestCase):
     def test_a_range_that_isnt_used_is_open(self):
         """Nothing is lost, as it's kept as printed, but the result isn't judged by it."""
         for w in ("1 range couldn't be read, so it isn't used for the flag: n.csv line 2 ('adult 3.5-5.1').", "2 ranges couldn't be read, so they aren't used for the flag: q.pdf page 1, q.pdf page 2."):
-            self.assertEqual((self.of([w]), phone_review._said_by_import({"warnings": [w]})), (None, [(True, w)]))
+            self.assertEqual((self.of([w]), phone_review._said_by_import({"warnings": [w]})), (None, [(True, w, False)]))
+
+    def test_a_file_that_wasnt_read(self):
+        """Each sentence that says so of a whole file is told apart, whatever the file is called, and comes first; what a file's own words say isn't one."""
+        whole = {t for t in NOTES["lost"] if phone_review._of_unread(t)}
+        self.assertEqual({t for t in NOTES["lost"] if re.search(r"so (?:it|the file) (?:was not|wasn't) read\.$|^Not read|^\{\} isn't valid JSON|weren't checked|ECG file", t)} - whole, set())
+        for t in ("{}: page{} {} couldn't be read and {} left out.", "{}: column{} not read: {}.", "Skipped {} row{} with a date that couldn't be read: {}.", "{} amount{} in the file couldn't be read, so {} as $0.",
+                  "{}: skipped {} line{} that weren't valid JSON.", "Skipped sections Sanguity doesn't import yet: {}."):
+            self.assertIn(t, {*NOTES["lost"]} - whole)
+        unread = ["1 file can't be read, so it can't be added: “Not here, so it wasn't read..json”.", "3 visit records can't be read, so they can't be added: “a.xml”, “b.xml” and “c.xml”.",
+                  "Not read: a.csv has no column for a date.", "x.zip is a zip inside a zip, so it wasn't opened: add it by itself if it holds records."]
+        others = ["“Not read: x” has no date, so it can't be added.", "Skipped 2 rows with no value: n.csv line 3, n.csv line 4."]
+        got = phone_review._capped([(True, "The app's own.")], phone_review._said_by_import({"warnings": others + unread}))
+        self.assertEqual([n.get("unread", False) for n in got], [True] * 4 + [False] * 3, got)
+        self.assertTrue(all(n["open"] and n["read"] for n in got[:4]))
+        self.assertEqual([t for t in phone_review.UNREAD if not any(phone_review._reads_as(t, w.replace("{}", "2")) for w in (*NOTES["lost"], *unread, *self.refusals()))], [], "of no note")
+
+    @staticmethod
+    def refusals():
+        """What a health summary is refused with, which is a note where others are read; and the counts of files."""
+        return {t for f in NOTES_FROM for t in notes_in(f)[1]} | {f"2 {x}, so they can't be added." for x in (*epic_mychart.UNREAD, *epic_mychart.UNREAD_VISIT)} \
+            | {"Also not read: a.csv.", "a.zip, b.zip are zips inside a zip, so they weren't opened: add them."}
 
     def test_no_name_makes_a_loss_less(self):
         """What a file is called, or says in quotes, never counts: not as a repeat, nor as a number."""

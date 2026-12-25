@@ -134,7 +134,7 @@ class Offered(Keeping):
         jid = sent(pid, [("labs.csv", CSV), ("letter.jpg", JPEG)])
         r = review(pid, jid)
         self.assertEqual((r["state"], r["keep"], r["can_add"]), ("review", None, True))
-        self.assertIn({"open": True, "said": "Not read in this import: “letter.jpg”. Add it again by itself to keep it as a document.", "read": False}, r["notes"])
+        self.assertIn({"open": True, "said": "Not read in this import: “letter.jpg”. Add it again by itself to keep it as a document.", "read": False, "unread": True}, r["notes"])
         self.assertEqual(sum("letter.jpg" in n["said"] for n in r["notes"]), 1, r["notes"])
         self.assertEqual(keep(pid, jid).status_code, 409)
 
@@ -282,6 +282,19 @@ class Named(Keeping):
 class NotRead(Keeping):
     """That a file wasn't read is said before all else, before it's added and after; what was added isn't called by it."""
 
+    def test_in_the_readers_own_words(self):
+        """A file of an export that's damaged: "unread" too, and first, before it's added and once it's saved."""
+        with open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "fhir", "bundle", "patient-everything.json"), "rb") as f:
+            whole = f.read()
+        pid = new_profile()
+        jid = sent(pid, [("a.json", whole), ("half.json", whole[:len(whole) // 2])])
+        r = review(pid, jid)
+        self.assertEqual((r["state"], [(n["open"], n["read"], "half.json" in n["said"]) for n in r["notes"] if n.get("unread")]), ("review", [(True, True, True)]), r["notes"])
+        self.assertTrue(r["notes"][0].get("unread"))
+        self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": r["mark"]}).status_code, 200)
+        until(lambda: review(pid, jid)["state"] == "saved")
+        self.assertEqual(review(pid, jid)["notes"][0], r["notes"][0])
+
     def test_two_kinds_and_a_note(self):
         with open(os.path.join(mode.ROOT, "tests", "fixtures", "importers", "ccda", "maple-grove-ccd", "maple-grove-ccd.xml"), "rb") as f:
             summary_ = f.read()
@@ -293,11 +306,14 @@ class NotRead(Keeping):
                 ("Not read in this import: My labs.csv. Sanguity reads one kind of file at a time: add it again by itself.", True),
                 ("Not read in this import: “notes.txt”. Sanguity couldn't tell what it is.", True)]
         self.assertEqual([(n["said"], n["open"]) for n in r["notes"]][:3], want)
+        self.assertEqual({n["said"] for n in r["notes"] if n.get("unread")}, {w for w, _ in want})
         self.assertEqual([sum(name in n["said"] for n in r["notes"]) for name in ("letter.jpg", "My labs", "notes.txt")], [1, 1, 1], r["notes"])
         self.assertEqual(inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["title"], "A summary.xml")
         self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": r["mark"]}).status_code, 200)
         until(lambda: review(pid, jid)["state"] == "saved")
-        self.assertEqual([(n["said"], n["open"]) for n in review(pid, jid)["notes"]][:3], want)
+        after = review(pid, jid)["notes"]
+        self.assertEqual([(n["said"], n["open"]) for n in after][:3], want)
+        self.assertEqual({n["said"] for n in after if n.get("unread")}, {w for w, _ in want})
         e, = inside("GET", f"/api/profiles/{pid}/imports").json()["imports"]
         self.assertEqual(e["file"], "A summary.xml")
 
