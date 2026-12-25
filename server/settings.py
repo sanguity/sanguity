@@ -30,7 +30,7 @@ table once at start-up (migrate_files), then deleted (#934). A setup build's set
 only seeds a linked profile's settings the first time the build is loaded into it, filling what isn't set; after
 that a rebuild never changes settings, and says so in the log when the build's settings.json differs from them.
 """
-import collections, contextlib, copy, datetime, hashlib, json, os, re, sqlite3, threading, time, urllib.parse
+import collections, contextlib, copy, datetime, functools, hashlib, json, os, re, sqlite3, threading, time, urllib.parse
 
 from . import clock, config, crypto, db as dbm, nesting, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
@@ -994,6 +994,7 @@ def time_zone(v):
     return v
 
 
+@functools.lru_cache(maxsize=None)   # (read once: an export with many logged doses asks for each)
 def _zones():
     try:
         import zoneinfo
