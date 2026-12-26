@@ -996,7 +996,7 @@ class OneLab(Same):
         self.assertEqual(inside("GET", f"/api/profiles/{other}/phone/labs").status_code, 200)
 
     def test_the_fixed_words_are_the_pages(self):
-        says = json.loads(re.search(r"^const EXPLAIN_SAYS = (\{.*\});", made.js("explain.js"), re.M).group(1))
+        says = json.loads(re.search(r"^const EXPLAIN_SAYS = (\{.*\});", made.js("util-app.js"), re.M).group(1))
         self.assertEqual((phone_labs.GENERAL, phone_labs.REVIEWED, phone_labs.NOT_REVIEWED), (says["general"], says["reviewed"], says["notReviewed"]))
         self.assertEqual(phone_labs.SPECIMENS, set(page_js("[...EXPLAIN_SPECIMENS]", ["explain.js"])))
 

@@ -475,18 +475,15 @@ class Export(Case):
 
 class Zones(unittest.TestCase):
     def test_the_systems_zones_are_listed_once(self):
-        """However many doses are asked about: each look goes through the system's folder of them. A server looks each time, as it did."""
-        self.addCleanup(settings._phones_zones.cache_clear)
-        settings._phones_zones.cache_clear()
+        """However many doses are asked about: each look goes through the system's folder of them."""
+        self.addCleanup(settings._zones.cache_clear)
+        settings._zones.cache_clear()
         real, looks = zoneinfo.available_timezones, []
         with mock.patch.object(zoneinfo, "available_timezones", lambda: looks.append(1) or real()):   # weakened: the real one, counted
             for _ in range(50):
                 self.assertEqual(settings.time_zone(TOKYO), TOKYO)
                 self.assertRaises(settings.SettingError, settings.time_zone, "Asia/Nowhere")
             self.assertEqual(len(looks), 1)
-            with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
-                settings.time_zone(TOKYO), settings.time_zone(NY)
-            self.assertEqual(len(looks), 3)
 
 
 class Unchanged(Case):

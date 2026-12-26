@@ -73,7 +73,7 @@ def seen_as(units="reported", zone="America/New_York", fmt="mdy"):
 PRE = made.AROUND + f"""
 el = (tag, attrs, ...kids) => {{ const x = {{tag, attrs: attrs || {{}}, kids: kids.flat(Infinity).filter(k => k != null && k !== false), dataset: {{}}}};
   x.append = (...k) => x.kids.push(...k.flat(Infinity).filter(y => y != null && y !== false)); return x; }};
-var MILESTONES = [], EXPLAIN = {{}}, DEFAULT_SETTINGS = {{overview: {{keyLabs: {json.dumps(DEFAULT_KEYS)}}}}}, MEDS = [], HEAD = null, icon = () => null, primaryMs = () => null,
+var MILESTONES = [], DEFAULT_SETTINGS = {{overview: {{keyLabs: {json.dumps(DEFAULT_KEYS)}}}}}, MEDS = [], HEAD = null, icon = () => null, primaryMs = () => null,
   explainTermsButton = () => null, explainButton = () => null, aboutWords = () => null, shownTabs = () => ["labs", "medications"], tabHead = (head, ...lead) => {{ HEAD = [head, lead]; }},
   matchMedia = () => ({{matches: false, addEventListener() {{}}}}), todayDoses = () => null, supplyLoad = () => {{}};
 """
