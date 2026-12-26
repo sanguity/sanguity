@@ -30,18 +30,27 @@ import make_samples   # noqa: E402
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 SAID = os.path.join(FIXTURES, "phone-review")
 NOW = "2026-12-24T18:00:00+00:00"
+RUNS = clock.time
 HEAD = "Date,Test,Result,Unit,Range\n"
+
+
+def stand(instant):
+    """The clock stands at instant: running on, a slow machine's minute would pass between two answers that are compared."""
+    clock.start(instant)
+    at = clock.offset(instant, lambda: 0)
+    clock.time = lambda: at
 
 
 def setUpModule():
     mode.setUpModule()
     sandbox.reader = reader.in_thread   # as the phone app does
-    clock.start(NOW)
+    stand(NOW)
     with database() as db:
         settings.put(db, "dates.timeZone", "America/Chicago", uid=mode.person_id())
 
 
 def tearDownModule():
+    clock.time = RUNS
     clock.start(None)
     sandbox.reader = None
     mode.tearDownModule()
@@ -1294,13 +1303,12 @@ class Meds(unittest.TestCase):
 
     def test_doses_later_than_now(self):
         """Left out, at the save as at the review: none can be logged here before it's taken. Now is the person's."""
-        clock.start(NOW)   # (noon to the minute, however long the tests before it took)
         pid, k = self.here(), {"med": "fictipril", "status": "taken", "slot": "23:58"}
         doses = [{**k, "t": t, "by": "phone", "at": 1760000000 + n} for n, t in enumerate(("2026-12-24T12:00", "2026-12-24T12:01", "2026-12-24T23:58", "2027-06-01T23:58"))]
         jid = added(pid, an_export([visit(900, "Flu shot")], doses=doses))
         self.assertIn("3 logged doses of this export can't be kept: they are dated later than now.", said(review(pid, jid)))
-        clock.start("2026-12-25T18:00:00+00:00")   # (saved a day later: still as its review said)
-        self.addCleanup(clock.start, NOW)
+        stand("2026-12-25T18:00:00+00:00")   # (saved a day later: still as its review said)
+        self.addCleanup(stand, NOW)
         r = add(pid, jid)
         self.assertIn("3 logged doses of this export were left out: dated later than now.", said(r))
         self.assertEqual([sealed(x["body"])["t"] for x in rows_of(pid)["med_doses"].values()], ["2026-12-24T12:00"])
