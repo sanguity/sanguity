@@ -280,7 +280,7 @@ def phone_doses(watch, tz=None):
         dose = r[3] if len(r) > 3 and isinstance(r[3], (int, float)) and not isinstance(r[3], bool) else None
         unit = str(r[4]) if len(r) > 4 and r[4] else ""
         out.append({"t": x.strftime("%Y-%m-%dT%H:%M"), "name": str(r[1] or "")[:300], "status": PHONE[r[2]],
-                    "dose": f"{med_reminders.number(dose)} {unit}".strip() if dose is not None else "", "app": str(r[5]) if len(r) > 5 and r[5] else "phone",
+                    "dose": med_reminders.said({"amount": float(f"{dose:.12g}"), "unit": unit}) if dose is not None else "", "app": str(r[5]) if len(r) > 5 and r[5] else "phone",
                     "amount": dose, "unit": unit})
     return out
 

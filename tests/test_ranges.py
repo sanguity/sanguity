@@ -1526,7 +1526,7 @@ class Api(unittest.TestCase):
 
 
 # the page around the functions under test: el() as text, the rest of the page's globals they reach
-SAY_PAGE = """var DAY = 864e5, SERIES = [], EV = [], MILESTONES = [], DATA = {labNames: {}}, EXPLAIN = {},
+SAY_PAGE = """var DAY = 864e5, SERIES = [], EV = [], MILESTONES = [], DATA = {labNames: {}},
   CFG = {overview: {keyLabs: ["Vitamin D, 25-OH", "C. difficile toxin"]}, labNicknames: {}, units: {}}, DEFAULT_SETTINGS = {overview: {keyLabs: []}},
   el = (tag, attrs, ...kids) => { const x = {tag, a: attrs || {}, k: kids.flat(Infinity).filter(c => c != null), dataset: {}};
     x.append = (...c) => x.k.push(...c.flat(Infinity).filter(y => y != null)); return x; },

@@ -84,12 +84,12 @@ function switchTab(t, view, push) {
 }
 /* the records bar: its period, on every tab and view with time that follows it (#171); each tab's own filters are in
    the tab (the Timeline's kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192).
-   Not on a profile with nothing a period could leave out (periodless), nor on the Overview, Documents (a Year facet instead, documents.js), Words (static explanations, words.js) or Costs' Summary (its own Year, #1301, #1381):
+   Not on a profile with nothing a period could leave out (periodless), nor on the Overview, Documents (a Year facet instead, documents.js) or Costs' Summary (its own Year, #1301, #1381):
    called as a tab is switched to and as Costs draws a view. Shown again, its Since buttons are fitted to the row,
    which they can't be while it's hidden (core.js presetsFit) */
 function periodBar() {
   const f = $(".filters"), t = state.tab, was = f.style.display === "none";
-  const off = periodless() || t === "overview" || t === "documents" || t === "words" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
+  const off = periodless() || t === "overview" || t === "documents" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
   f.style.display = off ? "none" : "";
   if (was && !off && booted) presetsFit();
 }
@@ -110,7 +110,7 @@ let tabsAllIn = false;   // (#1321, cold-load 2) every tab's scripts in: tabFile
    and, once the page is ready, in the background (boot, below). Each file is fetched once and run once, in this order
    (an inserted script with async off runs in the order inserted); one that failed is asked for again next time. Every
    file is in sw.js's FILES, so the service worker keeps them for offline use (tests/test_pwa.py) */
-const TAB_FILES = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"], "health": ["growth", "health"], "costs": ["costs"], "words": ["words"]};
+const TAB_FILES = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"], "health": ["growth", "health"], "costs": ["costs"]};
 const tabGot = {}, tabDone = new Set();   // file: its promise; the files that have run
 const tabIn = t => (TAB_FILES[t] || []).every(f => tabDone.has(f));
 function tabFiles(t) {
@@ -219,7 +219,6 @@ function renderAll() {
   else if (state.tab === "health") renderHealth();
   else if (state.tab === "medications") renderMedications();   // medications.js (#275)
   else if (state.tab === "documents") renderDocuments();   // documents.js (documents 1, #1399)
-  else if (state.tab === "words") renderWords();           // words.js (#1520 slice 11)
   else renderOverview();
   phoneBar();   // on a phone, Body's and Labs' period beside Show (core.js, #615)
   if (tabIn("labs")) labAgain();   // a lab's panel in the drawer, for the period now shown (lab-panel.js, #296)
@@ -228,7 +227,7 @@ function renderAll() {
 /* the parts of the records each tab shows (store.js, #271): when one changes (a dose logged, an entry or an edit
    saved), the tab shown is drawn again in place, its scroll and focus kept; the others are drawn when they're opened */
 const TAB_SHOWS = {overview: ["events", "labs", "medications"], health: ["events"], medications: ["events", "medications"],
-  timeline: ["events", "medications", "journal"], documents: ["events"], words: ["labs"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
+  timeline: ["events", "medications", "journal"], documents: ["events"], labs: ["events", "labs", "medications", "journal"], costs: ["events", "costs"]};
 storeOn(STORE_PARTS, parts => {
   if (parts.has("medications")) doseOffer();
   if (booted) periodBar();   // the first record, or none left
@@ -398,7 +397,7 @@ const loaded = (() => {
     hLoad();
     renderProfileMenu();
     if (sgConnected(ME)) syncWarning(PROFILE.id);   // (#1096) none while connected sources are off
-    explainLoad();   // a lab's explanation and its page (explain.js, #163, #1520), alongside the records
+    explainLoad();   // a lab's explanation and its page (util-app.js, #163, #1520), alongside the records
     const r = await api(`profiles/${PROFILE.id}/data`);
     if (r.status === 401) { location.replace("login.html"); return; }
     if (r.status >= 500) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || noAnswer(r)); }

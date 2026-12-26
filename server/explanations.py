@@ -300,7 +300,7 @@ def checked_ok(url):
 def unit_key(u):
     """The key a unit is compared by: units.py's spelling of it, for no lab in particular (mEq/L stays its own), as the
     page shows it (units.said, www/js/util-app.js unitSaid: "10*3/uL" is 10³/µL, "Cel" °C, "kg/m2" kg/m²), so the page
-    finds it from the unit it shows (explain.js explainUnitKey, #1520 slice 7). "" for what isn't a unit."""
+    finds it from the unit it shows (util-app.js explainUnitKey, #1520 slice 7). "" for what isn't a unit."""
     return common.unit_for("", units.said(u)) if isinstance(u, str) else ""
 
 
@@ -543,8 +543,8 @@ def _unit_spellings(e):
 def index():
     """What the page reads (GET /api/explanations): each entry's text and credit, and the codes, spellings, panel
     names, units and places that find it. Nothing else: no checked address, allow or house rules. The spellings are
-    lower-case, but for an entry's first: its lab's name as the app shows it (_lab_name), which Words in your records
-    lists it by (www/js/words.js)."""
+    lower-case, but for an entry's first: its lab's name as the app shows it (_lab_name), which Help's glossary lists
+    it by (www/js/words.js)."""
     doc = load()
     credit = {k: v["credit"] for k, v in doc["sources"].items()}
     labs, codes, names = [], {}, {}
