@@ -17,7 +17,7 @@ import base64, contextlib, datetime, json, logging, re, sqlite3, threading, unic
 from fastapi import HTTPException
 
 from . import (bidi, clock, crypto, cycle_tracking, db as dbm, doc_add, ecg, edits, encounters, insurance, med_reminders, medications, ocr, person, phone, phone_backup,
-               phone_damage, phone_meds, phone_reminders, phone_taking, phone_timeline as pt, plainwords, problems, records, series, settings, steady, summary, uploads, watch_store)
+               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, plainwords, problems, records, series, settings, steady, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line, no_day
 
@@ -260,6 +260,7 @@ def changes(db, pid, uid, after=""):
 
 
 def _changes(db, pid, uid, after):
+    from . import phone_taking   # (it needs the app's routes, which need this)
     book = _Edits(db, pid, uid, _dates(db, uid))
     taken = [((-at, 2, -i), x) for at, i, x in phone_taking.changed(db, pid)]   # (a file's medications marked as stopped or started again)
     names = {m["key"]: m for m in medications.of_records(db, pid) if m.get("key")} if taken else {}
