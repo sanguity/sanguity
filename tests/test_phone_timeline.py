@@ -734,6 +734,7 @@ class Search(unittest.TestCase):
 class Added(unittest.TestCase):
     """See what's new: one import's records and documents alone."""
     def setUp(self):
+        seen_as()   # (the day an import is of, at any hour this runs)
         self.pid = profile("Rosa (fictional)")
         self.first = bring(self.pid, of(*(ev(i, "visit", f"2025-01-{i:02d}", f"Older {i}") for i in range(1, 6)), report(8, "2026-02-14T08:30:00", "BMP", [["Potassium", "5.4", "mmol/L", "", ""]]),
                                         ev(9, "lab", "2026-02-14T08:30:00", "1 lab result", "BMP", {"type": "labday", "ids": [8]}), ev(10, "claim", "2025-01-01", "Claim")))

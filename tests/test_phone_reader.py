@@ -503,8 +503,8 @@ class Walled(Reading):
             pid = new_profile()
             saved(pid, read(pid, sent(pid, {"export.zip": zipped(folder_files(MYCHART))})))
             up = sent(pid, {"apple_health_export/export.xml": HEALTH})
-            exported(pid)
             read(pid, up)
+            exported(pid)
             life(folder_files(os.path.join(ROOT, "tests", "fixtures", "importers", "payments-csv", "actual-budget")))
             ocr.pdf_count(test_handed.a_pdf())
         targets = {json.loads(j)["target"] for j in given_}
