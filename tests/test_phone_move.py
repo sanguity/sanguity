@@ -1242,7 +1242,7 @@ class Undo(unittest.TestCase):
                         finish(False)
                         raise KeyError("no")
                     with mock.patch.object(watch_store, "forget_import", stops):   # weakened: the real one, and the app's end right after it
-                        self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{out['import']}/undo").status_code, 500)
+                        self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{out['import']}/undo").status_code, 409 if hurt else 500)   # (once a loss was noted, such an error is taken for damage)
                 self.assertEqual(self.kept_of(pid), was)
                 undone(pid, out["import"])
                 self.assertEqual(self.kept_of(pid)[0], ({"2026-03-05": 9000} if hurt else {}, 0))

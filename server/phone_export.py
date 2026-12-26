@@ -214,7 +214,8 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
     now, watch = settings.local_now(db, s["id"]), True
     if damaged:
         try:
-            watch_store.load(db, pid)
+            if not watch_store.whole(db, pid):   # (what can be read of it goes in)
+                lost.tables.add(WATCH)
         except ERRORS:
             watch = False
             lost.tables.add(WATCH)

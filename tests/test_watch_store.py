@@ -3,7 +3,8 @@ daily.json, served by /api/profiles/{pid}/watch, included in "Export everything"
 
   python3 -m pytest tests/test_watch_store.py
 """
-import atexit, io, json, os, shutil, sys, tempfile, unittest, zipfile
+import atexit, errno, io, json, os, shutil, sys, tempfile, unittest, zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -17,7 +18,7 @@ if "server.config" not in sys.modules:   # alone; run with tests/test_api.py, th
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, cycle_tracking, db as dbm, export, main, manage, profiles as prof, records, watch_store   # noqa: E402
+from server import accounts, atrest, config, crypto, cycle_tracking, db as dbm, ecg, export, history, main, manage, profiles as prof, records, watch_store   # noqa: E402
 from server.importers import apple_health   # noqa: E402
 
 EXPORT_XML = os.path.join(ROOT, "tests", "fixtures", "apple_health", "apple_health_export", "export.xml")
@@ -306,6 +307,171 @@ class Store(unittest.TestCase):
         finally:
             manage.APPLE_HEALTH_MAX_BYTES = saved
         self.assertIn("GB unpacked", str(e.exception.code))
+
+
+def flip(path):
+    with open(path, "r+b") as f:
+        f.seek(-3, 2)
+        x = f.read(1)
+        f.seek(-3, 2)
+        f.write(bytes([x[0] ^ 4]))
+
+
+class Damaged(unittest.TestCase):
+    """A file of watch data that's damaged, cut short, empty, gone or can't be read stops no start, whatever was cut short beside it,
+    and leaves nothing behind an undo that can't be done for it."""
+    DAYS, KEY = {"a": "2024-03-01", "b": "2024-03-02"}, "ecg:" + "a" * 16
+    WAYS = {"one wrong bit": flip, "cut short": lambda p: os.truncate(p, os.path.getsize(p) // 2), "empty": lambda p: os.truncate(p, 0),
+            "unreadable": lambda p: os.chmod(p, 0), "gone": os.remove}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx, cls.db = TestClient(main.app).__enter__(), dbm.connect()
+        cls.uid, _ = accounts.create(cls.db, "watchstore-piet", password=PW)
+
+    tearDownClass = Store.__dict__["tearDownClass"]
+
+    def two(self):
+        """(a profile, its two imports), each with a day of steps and cycle records, and one with a recording."""
+        pid, ids = prof.create_profile(self.db, "Watch test", owner_id=self.uid), []
+        cycle_tracking.turn(self.db, pid, True, self.uid)
+        for n, day in enumerate(self.DAYS.values()):
+            with dbm.transaction(self.db):
+                ids.append(records.store(self.db, pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload", fmt="apple-health"))
+                waves = {self.KEY: {"key": self.KEY, "samples": [1, 2]}} if not n else None
+                watch_store.save_import(self.db, pid, summary({"steps": {day: 1000}}, ecg=[{"key": self.KEY, "start": day}] if not n else [], ecg_waves=waves,
+                                                              cycle=[{"kind": "flow", "day": day, "value": "light", "app": "Apple Health", "source": "Test"}]), import_id=ids[-1])
+        return pid, *ids
+
+    def files(self, pid, a):
+        mark = os.path.join(watch_store.imports_dir(pid), watch_store.STALE + "0a1b2c3d")
+        crypto.write_file(mark, b"")
+        return {"merged": watch_store.own_path(pid), "one import's": watch_store.layer_path(pid, a), "a mark": mark,
+                "cycle records": cycle_tracking.imported_path(pid, a), "a recording": os.path.join(watch_store.waves_dir(pid), ecg.file_name(self.KEY))}
+
+    def shown(self, pid):
+        return "".join(c for c, day in self.DAYS.items() if day in pts(watch_store.load(self.db, pid) or {"metrics": []}, "steps"))
+
+    def started(self):
+        """The server stopped and started again."""
+        type(self).ctx.__exit__(None, None, None)
+        type(self).ctx = TestClient(main.app).__enter__()
+        self.assertEqual(self.ctx.get("/api/me").status_code, 401)
+
+    def left(self, pid):
+        return [n for n in os.listdir(watch_store.imports_dir(pid)) if n.startswith(".")]
+
+    def undo(self, pid, iid):
+        return history.undo(self.db, pid, iid, {"id": self.uid, "username": "watchstore-piet"})
+
+    def cut_short(self, pid, iid):
+        """The server stopped in the middle of the undo."""
+        with mock.patch.object(watch_store, "rebuild", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):   # weakened: the server's end there
+            self.undo(pid, iid)
+        os.rename(watch_store.layer_path(pid, iid), os.path.join(watch_store.imports_dir(pid), f"{watch_store.UNDOING}{iid}-0a1b2c3d"))   # (as it was then)
+
+    def test_a_start_and_an_undo(self):
+        those = []
+        for way, damage in self.WAYS.items():
+            for what in ("merged", "one import's", "a mark", "cycle records", "a recording"):
+                pid, a, b = self.two()
+                path = self.files(pid, a)[what]
+                with open(path, "rb") as f:
+                    whole = f.read()
+                damage(path)
+                those.append(((what, way), pid, a, b, path, whole))
+        olive, _, hers = self.two()   # what was cut short of someone else's is put right all the same
+        self.cut_short(olive, hers)
+        self.started()
+        self.assertEqual((self.shown(olive), self.left(olive)), ("ab", []))
+        refused = {("one import's", way) for way in self.WAYS if way != "gone"}
+        for name, pid, a, b, path, whole in those:
+            with self.subTest(name):
+                if name in refused:   # (the other's days would be lost by it)
+                    with self.assertRaises(watch_store.BAD):
+                        self.undo(pid, b)
+                    self.assertEqual(self.shown(pid), "ab")
+                    self.assertTrue(os.path.exists(path))
+                    self.assertEqual(self.db.execute("SELECT COUNT(*) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0], 2)
+                else:
+                    self.undo(pid, b)
+                    self.assertEqual(self.shown(pid), "" if name == ("one import's", "gone") else "a")
+        self.started()
+        for name, pid, a, b, path, whole in those:
+            with self.subTest(name, when="after"):
+                if name in refused:
+                    self.assertEqual(self.shown(pid), "ab")
+                    self.assertEqual(self.left(pid), [n for n in self.left(pid) if n.startswith(watch_store.STALE)])
+                    os.path.exists(path) and os.chmod(path, 0o600)
+                    with dbm.transaction(self.db):   # the damaged one itself can be
+                        self.db.execute("DELETE FROM imports WHERE id=?", (a,))
+                        finish = watch_store.forget_import(self.db, pid, a)
+                    finish(True)
+                    self.assertEqual(self.shown(pid), "b")
+                    self.assertEqual(self.left(pid), [n for n in self.left(pid) if n.startswith(watch_store.STALE)])
+        self.started()
+        for name, pid, *_ in those:
+            with self.subTest(name, when="last"):
+                self.assertEqual(self.left(pid), [])
+
+    def test_an_undo_cut_short_beside_one(self):
+        """The start goes on, and the one at which the file can be read again puts all of it right."""
+        for way, damage in self.WAYS.items():
+            if way == "gone":
+                continue
+            with self.subTest(way):
+                pid, a, b = self.two()
+                self.cut_short(pid, b)
+                path = watch_store.layer_path(pid, a)
+                with open(path, "rb") as f:
+                    whole = f.read()
+                damage(path)
+                self.started()
+                self.assertTrue(self.left(pid))
+                self.assertEqual(self.shown(pid), "ab")
+                os.chmod(path, 0o600)
+                with open(path, "wb") as f:
+                    f.write(whole)
+                self.started()
+                self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+
+    def test_an_undo_taken_back_beside_one(self):
+        """The damaged import's own undo, which isn't saved in the end: only the merged file has its days, and it keeps them."""
+        pid, a, _ = self.two()
+        flip(watch_store.layer_path(pid, a))
+        finish = []
+        with self.assertRaises(ZeroDivisionError), dbm.transaction(self.db):
+            self.db.execute("DELETE FROM imports WHERE id=?", (a,))
+            finish.append(watch_store.forget_import(self.db, pid, a))
+            self.assertEqual(self.shown(pid), "b")
+            1 / 0
+        finish[0](False)
+        self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+        self.assertTrue(os.path.isfile(watch_store.layer_path(pid, a)))
+
+    def test_a_full_disk(self):
+        """A start that can't write the merged file goes on, and the next one that can does it."""
+        pid, a, b = self.two()
+        self.cut_short(pid, b)
+        with mock.patch.object(watch_store, "_write", side_effect=OSError(errno.ENOSPC, "full")):   # weakened: a full disk's own error
+            self.started()
+        self.assertTrue(self.left(pid))
+        self.started()
+        self.assertEqual((self.shown(pid), self.left(pid)), ("ab", []))
+
+    def test_what_isnt_sealed_yet(self):
+        """A file from before encryption that can't be read: a start passes it over, the command that seals all with a new key doesn't."""
+        pid, a, _ = self.two()
+        path = watch_store.layer_path(pid, a)
+        with open(path, "wb") as f:
+            f.write(b"{}")
+        os.chmod(path, 0)
+        self.started()
+        with self.assertRaises(OSError):
+            atrest.seal_everything(self.db)
+        os.chmod(path, 0o600)
+        self.started()
+        self.assertTrue(crypto.file_is_encrypted(path))
 
 
 if __name__ == "__main__":

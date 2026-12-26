@@ -679,10 +679,11 @@ def _why_not(e, outside, what="the restore"):
 
 def _discard(folder=None):
     """Delete folder, if it's there, and whatever a stop left of the last one. It's renamed first: a stop leaves it whole
-    under its own name, or gone from there."""
+    under its own name, or gone from there. What the phone can't delete of the last one stays, with this one put in it: it must
+    never keep the next start from going on."""
     shutil.rmtree(DISCARDED, ignore_errors=True)
     if folder is not None and os.path.lexists(folder):
-        _rename(folder, DISCARDED)
+        _rename(folder, os.path.join(DISCARDED, secrets.token_hex(4)) if os.path.lexists(DISCARDED) else DISCARDED)
         shutil.rmtree(DISCARDED, ignore_errors=True)
 
 

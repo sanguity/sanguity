@@ -183,8 +183,9 @@ class _Book:
         self.meds = [self._med(m) for m in self.data.get("medications") or [] if isinstance(m, dict) and m.get("key")]
         try:
             sent = med_log.phone_doses(watch_store.load(db, pid), zone or clock.HERE)
-        except (OSError, ValueError):   # an unreadable watch file, as supply.estimate
-            sent = []
+            self.sent_lacks = watch_store.lacks(pid)
+        except watch_store.BAD:   # as supply.estimate: whatever a watch's file does, the reminders come
+            sent, self.sent_lacks = [], True
         of = med_log.phone_med(self.data.get("medications"))
         self.sent = [{**d, "id": None, "med": of(d["name"], d["t"][:10]), "slot": None, "asneeded": False, "phone": True} for d in sent if d["name"]]
         self.take(self.data.get("doses") or [])
@@ -255,13 +256,18 @@ def _unsure(b, m):
     return medications.unsure(m, [_lead(m), *_beside(b, m)], b.iso) if _current(b, m) else None
 
 
+# where some of what a watch or phone sent can't be read (watch_store.lacks), of the medications taken now
+SENT_LACKS = "Some watch and phone data can't be read, so a dose logged on a watch may not show here, though it was taken."
+
+
 def _unsure_said(b):
     """What the list says of the medications taken now that _unsure is of: each of its sentences once, with the names of one or two, else how many."""
     of = {}
     for m in b.meds:
         of.setdefault(_unsure(b, m), []).append(bidi.quoted(m["called"]))
+    lacks = [SENT_LACKS] if b.sent_lacks and any(_current(b, m) for m in b.meds) else []
     whose = lambda names: names[0] if len(names) == 1 else f"each of {_and(names)}" if len(names) == 2 else f"{len(names):,} of these medications"   # noqa: E731
-    return [f"For {whose(of[x])}, {x[0].lower()}{x[1:]}" for x in UNSURE if x in of]
+    return lacks + [f"For {whose(of[x])}, {x[0].lower()}{x[1:]}" for x in UNSURE if x in of]
 
 
 def _todays(b, m):
@@ -874,7 +880,7 @@ def _one(b, m, left, after=None, listings=0, changes=0, fills=0, lost=()):
             log["yesterday"] = {**_to_log(b, m, before), "open": [{k: r[k] for k in ("id", "at", "at_said", "amount_said", "what", "seen", "before_said")}
                                                                   for r in _scheduled(b, m, before, True)[0] if not r["state"]]}
     return {"key": ref(m["key"]), "name": m["called"], "kind_said": "Your own entry" if m.get("own") else "Medication history", "current": _current(b, m),
-            "dose_said": _listed(b, m) or None, "unsure_said": _unsure(b, m), "found": (found := _found(b, m)),
+            "dose_said": _listed(b, m) or None, "unsure_said": " ".join(filter(None, (b.sent_lacks and _current(b, m) and SENT_LACKS, _unsure(b, m)))) or None, "found": (found := _found(b, m)),
             "since_said": _since_said(b, m) if _current(b, m) and not (found and _begun(b, m) and household.started(m, b.iso)) else None,   # (each day once)
             "facts": _facts(b, m), "change": _change(b, m), "again": _again(b, m), "listings": _paged(_listings(b, m), listings),
             "changes": _paged([{"day": c["t"], "said": f"{line(c['from'])} → {line(c['to'])}", "when": b.dates.on(c["t"])} for c in m.get("changes") or []], changes),

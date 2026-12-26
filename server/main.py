@@ -167,7 +167,7 @@ async def lifespan(app):
             step(settings_import.take, db)
             if (gone := phone.clean_up(lambda: prof.sweep(db))):   # what a profile's deletion stopped part-way left (#932)
                 print(f"Removed {gone} folder(s) of deleted profiles that a stop part-way left.", flush=True)
-            sealed = step(atrest.seal_everything, db) or {"files": 0, "fields": 0}
+            sealed = step(atrest.seal_everything, db, True) or {"files": 0, "fields": 0}
             step(records.backfill_key_hashes, db)   # source keys' hashes for rows from before schema version 13
             if (rekeyed := step(records.rekey_stamped, db)):   # keyed by a meta.source stamped per write, before #1022 (version 44)
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "

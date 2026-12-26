@@ -110,6 +110,8 @@ def is_damage(db, pid, e):
     room = phone_backup.Room()
     if passing(e, room):
         return False
+    if any(isinstance(x, watch_store.Unread) for x in chain(e)):   # (what's shown of it may be whole all the same)
+        return True
     if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in chain(e)) or any_unread(db, pid, room) or _faulty(db, room):
         _met.add(pid)
         return True
@@ -223,10 +225,16 @@ def file_opens(path, stop=lambda: False):
     return True
 
 
+def meets(pid):
+    """Something of the profile's was met that can't be read (met)."""
+    _met.add(pid)
+
+
 def watch_opens(db, pid):
-    """Whether the profile's watch summary, and the cycle records while they're kept, can be read, as far as they're there."""
+    """Whether all of the profile's watch summary, and the cycle records while they're kept, can be read, as far as they're there."""
     try:
-        watch_store.load(db, pid)
+        if not watch_store.whole(db, pid):
+            return False
         folder = cycle_tracking.imported_dir(pid)
         return (not os.path.isdir(folder) or not cycle_tracking.is_on(db, pid)
                 or all(file_opens(os.path.join(folder, n)) for n in os.listdir(folder) if n.endswith(".json")))

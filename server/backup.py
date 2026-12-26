@@ -56,7 +56,7 @@ folder can't be written, it goes to DATA_DIR/watch-restored-<time>/ for the oper
 deleted as a before-restore folder is, RESTORE_KEEP_DAYS after the restore (#603: it may hold a profile deleted since,
 and the backup still has it).
 """
-import contextlib, datetime, glob, hashlib, hmac, io, json, logging, os, re, secrets, shutil, sqlite3, tarfile, tempfile, time
+import contextlib, datetime, errno, glob, hashlib, hmac, io, json, logging, os, re, secrets, shutil, sqlite3, tarfile, tempfile, time
 
 from . import config, crypto, db as dbm, offsite
 
@@ -592,6 +592,12 @@ def _missing(db_path, files):
 _WATCH_FILE = re.compile(r"profiles/[0-9]+/watch/.+", re.S)   # a profile's watch data: no row names its files
 
 
+def _held_whole(f):
+    """What's in the open file f, read whole: a drive that fails part-way does so before any of it is in the archive."""
+    with f:
+        return io.BytesIO(f.read())
+
+
 class _Hashed:
     """An open file as it's read from its start: h, the SHA-256 of what was read so far, and size, how much that is."""
     def __init__(self, f):
@@ -627,7 +633,7 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=No
     keep backups there. name: the file's name (new_name()); progress(done, total): bytes archived so far;
     lacks: a dict given the files its database names that are gone from the data folder ({name: kind}); unread: one given
     those that are in the backup as they are, but are damaged, and the watch data's. Asked for, each file is opened as it's
-    hashed, so none is read once more for it."""
+    hashed, so none is read once more for it; and a file of watch data that can't be read at all is left out, in lacks, and stops nothing."""
     dest = dest or config.BACKUP_DIR
     os.makedirs(dest, exist_ok=True)
     if not os.path.isfile(config.DB_PATH):
@@ -679,20 +685,27 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=No
             # removed while the files are read. One that is, or a file the snapshot names that isn't there: the
             # snapshot is taken again, after that removal, and the files new since read too. The database goes in last.
             with tempfile.TemporaryDirectory(prefix=SNAPSHOT, dir=dest) as work:
-                copy, archived = os.path.join(work, "sanguity.db"), set()
+                copy, archived, shut = os.path.join(work, "sanguity.db"), set(), set()
                 for _ in range(SNAPSHOT_TRIES):
                     before = _data_files()
                     schema, counts = _snapshot(copy)   # counts: what a check of this backup expects to find (#200)
                     listed = _data_files()
-                    for rel in sorted(set(listed) - archived):
+                    for rel in sorted(set(listed) - archived - shut):
                         try:
                             f = open(listed[rel], "rb")   # one open file: the hash is of exactly what goes in
+                            if unread is not None and _WATCH_FILE.fullmatch(rel):
+                                f = _held_whole(f)
                         except FileNotFoundError:
                             continue   # removed since the list was made: taken again below
+                        except OSError as e:
+                            if unread is None or not _WATCH_FILE.fullmatch(rel) or e.errno in (errno.ENOMEM, errno.EMFILE, errno.ENFILE):
+                                raise
+                            shut.add(rel)
+                            continue
                         with f:
                             add_file(rel, f)
                         archived.add(rel)
-                    gone = (set(before) | set(listed)) - archived
+                    gone = (set(before) | set(listed)) - archived - shut
                     missing = _missing(copy, archived)
                     if not gone and not missing:
                         break
@@ -700,6 +713,8 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=No
                     if lacks is not None:
                         lacks.update(missing)
                     log.warning("backup %s: its database names %d file(s) that aren't in it", name, len(missing))
+                if shut and lacks is not None:
+                    lacks.update(dict.fromkeys(sorted(shut), "watch"))
                 if damaged:   # (only where they're asked for)
                     names = _missing(copy, ())
                     unread.update({n: names.get(n, "watch") for n in sorted(damaged) if n in names or _WATCH_FILE.fullmatch(n)})
