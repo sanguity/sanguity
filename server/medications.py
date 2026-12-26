@@ -1188,7 +1188,7 @@ def back(db, pid, moved):
 # Stopped taking (#1161): the person marks a current medication stopped, on a day (today by default) and with a reason
 # in their own words or none: its stop, reason and status (Stopped) as a change's or an own entry's fields, so it leaves
 # Current and its schedule ends there (med_reminders.ends: Today, the calendar feed, notifications). Started again
-# adds a period after it, "again": [{from, to ("" while taken), reason}], each a span after the medication's own, the
+# adds a period after it, "again": [{from, to ("" while taken), reason, "anew"?}], each a span after the medication's own, the
 # history before kept; stopping it again ends the latest. A stop stays on the listing it was made on (#1191): records
 # that list the medication again after its day are a new time it's taken, and stopping that one adds a period from
 # where it began, ended that day. Both are kept by the medication's key, as every change is, so
@@ -1417,7 +1417,8 @@ def again(m, periods):
     title and dose of the span before it; "again": true; its reason when it stopped again), its stop the latest
     span's. A listing of the records that starts within a period is taken in it (#1191: listed again while it was
     taken again, or the listing a later stop was made on): it ends where the period ends, and one starting on the
-    period's first day, taken then, stands for it. One that starts before it and is taken still ends there too."""
+    period's first day stands for it, but not a stop that was there already when it was started again (its "anew":
+    started_again()). One that starts before it and is taken still ends there too."""
     spans = m.get("spans") or []
     if not spans or not periods:
         return m
@@ -1428,7 +1429,7 @@ def again(m, periods):
     for a in periods:
         to = a.get("to") or None
         inside = [s for s in spans if not s.get("again") and not unlisted(s) and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
-        stands = any(s["from"] == a["from"] and (till(s) > a["from"] or to == a["from"]) for s in inside)   # (not one that stopped that day: it was started again)
+        stands = any(s["from"] == a["from"] and (a.get("anew") is not True or till(s) > a["from"]) for s in inside)
         known = None   # _longest(inside), asked again only once one of them was ended (with thousands of listings, asking for each takes long)
         for s in inside:
             if to and (s["to"] is None or s["to"] > to or till(s) > to or s is (known := known or _longest(inside))):
@@ -1768,7 +1769,7 @@ def check_again(v):
             raise EntryError(f"The reason is too long (at most {FIELD_MAX['reason']} characters).")
         if (x["to"] and x["to"] < x["from"]) or (end is not None and x["from"] < end) or (i < len(v) - 1 and not x["to"]):
             raise EntryError("The times it was started again overlap.")
-        out.append(x if x["to"] else {"from": x["from"], "to": "", "reason": ""})
+        out.append({**(x if x["to"] else {"from": x["from"], "to": "", "reason": ""}), **({"anew": True} if a.get("anew") is True else {})})
         end = x["to"]
     return out
 
@@ -1866,7 +1867,8 @@ def mark_stopped(db, pid, who, key, day, reason="", ahead=None, zone=None):
 
 def started_again(db, pid, who, key, day):
     """(#1161) Started again: the medication of this key, stopped, taken again from day (on or after it stopped), the
-    history before it kept. -> what its entry had of TAKING before"""
+    history before it kept. "anew" in the time it adds: the records list a stop on that very day, which gives way to it
+    (again()); one listed later stands. -> what its entry had of TAKING before"""
     m = _med_now(db, pid, key)
     spans = m.get("spans") or []
     if not spans or m.get("stop") is None and current(m, clock.today().isoformat()):
@@ -1882,12 +1884,11 @@ def started_again(db, pid, who, key, day):
     body = dict(body or {"key": key})
     if len(body.get("again") or []) >= AGAIN_MAX:
         raise EntryError("It has been started again too many times to keep another.")
-    past = body.get("again") or []
-    if past and not past[-1]["to"]:   # (started before, and over since by the records' own end)
+    past = [a for a in body.get("again") or [] if a["from"] <= day]   # (one to come gives way)
+    if past and not "" < past[-1]["to"] <= day:   # (started before, and over since by the records' own end)
         past = [*past[:-1], {**past[-1], "to": max(ended, past[-1]["from"])}]
-    if past and day < past[-1]["to"]:
-        raise EntryError(f"It stopped on {past[-1]['to']}: give that day or a later one.")
-    body["again"] = [*past, {"from": day, "to": "", "reason": ""}]
+    halted = any(s["from"] == day and not s.get("again") and not unlisted(s) and not till(s) > day for s in spans)   # (it says stopped, that very day)
+    body["again"] = [*past, {"from": day, "to": "", "reason": "", **({"anew": True} if halted else {})}]
     _keep(db, pid, who, key, eid, body)
     return before
 

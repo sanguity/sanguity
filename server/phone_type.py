@@ -1116,7 +1116,7 @@ def own_medication(db, uid, sent, held=None):
         raise Refused(400, UNREAD)
     out = {k: _text(sent, k) if k in medications.FIELDS else v for k, v in sent.items() if k not in medications.FIELDS or v is not None}
     if isinstance(out.get("again"), list):   # (its times started again, as its Remove said them)
-        out["again"] = [{k: _text(a, k) for k in ("from", "to", "reason")} if isinstance(a, dict) else a for a in out["again"]]
+        out["again"] = [{**{k: _text(a, k) for k in ("from", "to", "reason")}, **({"anew": True} if a.get("anew") is True else {})} if isinstance(a, dict) else a for a in out["again"]]
     try:
         start = datetime.date.fromisoformat(out.get("start") or "")
     except ValueError:   # (medications.check says it)

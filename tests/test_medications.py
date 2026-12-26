@@ -2551,6 +2551,32 @@ class InTheRecords(unittest.TestCase):
         finally:
             db.close()
 
+    def test_your_own_started_again_the_day_it_began_and_stopped(self):
+        """It's taken from that day; so it is once its stop was undone and once it was removed and put back."""
+        from server import clock, export, phone_type, profiles
+        day = clock.today().isoformat()
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid, who, key = profiles.create_profile(db, "One day (fictional)", owner_id=uid), {"id": uid, "username": "robin"}, "own:abcdef12"
+            now = lambda: medications.current(medications._med_now(db, pid, key), day)   # noqa: E731
+            with dbm.transaction(db):
+                medications._save(db, pid, who, {"key": key, "own": True, "name": "Fictorin", "start": day, "stop": day, "status": "Stopped"})
+                self.assertFalse(now())
+                medications.started_again(db, pid, who, key, day)
+                self.assertTrue(now())
+                was = medications.mark_stopped(db, pid, who, key, day)
+                self.assertFalse(now())
+                medications.put_taking(db, pid, who, key, json.loads(json.dumps(was)))
+                self.assertTrue(now())
+                (row,) = medications.listing(db, pid)
+                self.assertEqual(row["again"], [{"from": day, "to": "", "reason": "", "anew": True}])
+                self.assertEqual(export._med_entry(row)["again"], row["again"])
+                self.assertEqual(phone_type.own_medication(db, uid, {"key": key, "again": row["again"]})["again"], row["again"])
+            profiles.delete_profile(db, pid)
+        finally:
+            db.close()
+
     def test_put_back_as_listed_after_started_again(self):   # #1531
         """Stopped taking, Started again and stopped again on a medication of the records, then Put back as listed: the
         times it was started again go with the change, so it's current as the records list it (Current, the visit

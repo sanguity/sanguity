@@ -130,7 +130,7 @@ class Offered(Case):
                     line(pid, KEY, ("08:00",), until=until, on=on)
                     self.assertEqual(form(pid)["under"], "Its history is kept." + under)
                     self.assertEqual(plain(self.did(pid, "stop", "2026-12-20"))["done_said"], f"Marked “{NAME}” as stopped on Dec 20, 2026." + planned)
-            for until, goes_on in ((None, True), ("2026-12-05", False), ("2026-12-08", True), ("2027-01-20", True)):
+            for until, goes_on in ((None, True), ("2026-12-05", False), ("2026-12-08", False), ("2026-12-11", True), ("2027-01-20", True)):
                 with self.subTest(until=until):
                     pid = simple(None)
                     line(pid, KEY, ("08:00",), until=until)
@@ -617,13 +617,107 @@ class ListedSince(Case):
                 self.assertEqual(entries(self.pid), was)
                 self.loads()
 
-    def test_started_again_the_day_a_file_says_it_stopped(self):
+    def gone(self):
+        """The last file that lists it, taken away."""
+        with database() as db, dbm.transaction(db):
+            self.assertEqual(db.execute("DELETE FROM events WHERE id=(SELECT MAX(id) FROM events WHERE profile_id=?)", (self.pid,)).rowcount, 1)
+            records._bump(db, self.pid)
+
+    def test_a_stop_listed_on_the_day_it_was_started_again(self):
+        """There when that was marked, it gives way, also once its file was taken away and added again; one that comes after it stands. Each through a stop,
+        its undo and an export."""
+        for first in (True, False):
+            with self.subTest(first=first), now(NOON):
+                self.pid = simple()
+                self.did(self.pid, "stop", "2026-12-05")
+                if first:
+                    self.lists("2026-12-08", "Stopped")
+                was = entries(self.pid)
+                self.did(self.pid, "again", "2026-12-08")
+                self.assertEqual(entries(self.pid)[0]["again"], [{"from": "2026-12-08", "to": "", "reason": "", **({"anew": True} if first else {})}])
+                if not first:
+                    self.assertEqual(names(self.pid, "now"), [NAME])
+                    self.lists("2026-12-08", "Stopped")
+                now_ = lambda: (names(self.pid, "now"), form(self.pid)["can"])   # noqa: E731
+                self.assertEqual(now_(), ([NAME], "stop") if first else ([], "again"))
+                self.loads()
+                self.gone()
+                self.assertEqual(now_(), ([NAME], "stop"))
+                self.lists("2026-12-08", "Stopped")
+                self.assertEqual(now_(), ([NAME], "stop") if first else ([], "again"))
+                if first:
+                    kept = entries(self.pid)
+                    for day in ("2026-12-10", "2026-12-08", "2026-12-14"):
+                        self.did(self.pid, "stop", day)
+                        self.assertEqual(entries(self.pid)[0]["again"], [{"from": "2026-12-08", "to": day, "reason": "", "anew": True}])
+                        self.assertEqual(names(self.pid, "now"), [NAME] * (day > "2026-12-11"))
+                        self.loads()
+                        self.assertEqual(undo(self.pid, changes(self.pid)["rows"][0]["undo"]["id"])[0], 200)
+                        self.assertEqual((entries(self.pid), now_()), (kept, ([NAME], "stop")))
+                self.assertEqual(undo(self.pid, changes(self.pid)["rows"][0]["undo"]["id"])[0], 200)
+                self.assertEqual(entries(self.pid), was)
+
+    def test_a_start_and_a_stop_to_come_on_one_day(self):
         with now(NOON):
             self.did(self.pid, "stop", "2026-12-05")
-            self.lists("2026-12-08", "Stopped")
-            self.did(self.pid, "again", "2026-12-08")
+            self.lists("2026-12-11", "Stopped")
+            self.did(self.pid, "again", "2026-12-11")
+        with now("2026-12-10T12:00"):   # (another zone's yesterday)
+            self.did(self.pid, "stop", "2026-12-11")
             self.assertEqual((names(self.pid, "now"), form(self.pid)["can"]), ([NAME], "stop"))
             self.loads()
+
+    def test_started_again_before_a_stop_to_come(self):
+        """Over since, as a file lists a stop on the day it was started again: that time ends there, and it can be started again from today."""
+        with now(NOON):
+            for _ in range(2):   # (a first and a second time before it)
+                self.did(self.pid, "stop", "2026-12-05")
+                self.did(self.pid, "again", "2026-12-05")
+            self.did(self.pid, "stop", "2026-12-06")
+            self.did(self.pid, "again", "2026-12-08")
+            self.did(self.pid, "stop", "2026-12-20", "Later")
+            self.lists("2026-12-08", "Stopped")
+            self.assertEqual((names(self.pid, "now"), form(self.pid)["can"]), ([], "again"))
+            was = entries(self.pid)
+            self.did(self.pid, "again", form(self.pid)["day"]["value"])
+            self.assertEqual(names(self.pid, "now"), [NAME])
+            self.assertEqual([(a["from"], a["to"]) for a in entries(self.pid)[0]["again"]][-2:], [("2026-12-08", "2026-12-08"), ("2026-12-11", "")])
+            self.loads()
+            self.assertEqual(undo(self.pid, changes(self.pid)["rows"][0]["undo"]["id"])[0], 200)
+            self.assertEqual(entries(self.pid), was)
+
+    def test_an_entry_that_doesnt_say_so(self):
+        """One saved before, or with something else there, reads as it did: the listing stands."""
+        with now(NOON):
+            self.lists("2026-12-08", "Stopped")
+            for more in ({"anew": 1}, {"anew": "yes"}, {"anew": None}, {"anew": [True]}, {}):
+                with self.subTest(more):
+                    with database() as db, dbm.transaction(db):
+                        db.execute("DELETE FROM med_entries WHERE profile_id=?", (self.pid,))
+                        medications._save(db, self.pid, phone.session(db), {"key": KEY, "stop": "2026-12-05", "status": "Stopped", "again": [{"from": "2026-12-08", "to": "", "reason": "", **more}]})
+                        self.assertEqual(medications.check_again([{"from": "2026-12-08", "to": "", "reason": "", **more}]), [{"from": "2026-12-08", "to": "", "reason": ""}])
+                    self.assertEqual((names(self.pid, "now"), form(self.pid)["can"]), ([], "again"))
+            self.did(self.pid, "again", "2026-12-08")
+            self.assertEqual(names(self.pid, "now"), [NAME])
+            self.loads()
+
+    def test_a_schedule_that_stays_off(self):
+        """Started again before a day it's listed as stopped, a line stays off, and that's said, but not of one that's over, or that goes on."""
+        off = " Its schedule stays off until you turn it on."
+        with now(NOON):
+            for how, listed_, said in (({}, "2026-12-10", off), ({"on": False}, "2026-12-10", off), ({"paused": True}, "2026-12-10", off), ({"until": "2026-12-09"}, "2026-12-10", ""), ({}, None, "")):
+                with self.subTest(how, listed=listed_):
+                    self.pid = simple(None)
+                    line(self.pid, KEY, ("08:00",), **how)
+                    self.did(self.pid, "stop", "2026-12-01")
+                    if listed_:
+                        self.lists(listed_, "Stopped")
+                    was = form(self.pid)["was"]
+                    for _ in range(2):   # (sent again, its answer lost, the same is said)
+                        status, got = send(self.pid, "again", "2026-12-06", was=was)
+                        self.assertEqual((status, got["done_said"]), (201, f"Marked “{NAME}” as started again on Dec 6, 2026.{said}"))
+                    self.assertEqual("stays off until" in page_of(self.pid, REF)["schedule"][0]["state_said"], bool(said))
+                    self.assertEqual(len(got["today"]), not how and not listed_)
 
     def test_what_its_undo_says(self):
         """Taken by that listing already, there's only the stop to take away."""

@@ -15,7 +15,7 @@ import datetime, hashlib, json, re
 from . import activity, bidi, calendar, crypto, db as dbm, med_reminders, medications, phone_lines, phone_meds, phone_own, phone_type, phone_undo, plainwords, settings, stale
 
 BACK = "back"   # in a change's body: a note for each of the last STEPS, the latest last: {"of": _print of what it had once that was saved, "was": what it had of TAKING
-                # before, but for "again", with "marked"; "n": how many times it had been started again, "last": the last of those}
+                # before, but for "again", with "marked"; "n": how many of its times started again are as they were, "rest": those after them, as they were}
 STEPS = 20
 STOP, AGAIN = "stop", "again"
 WAYS = {STOP: {"button": "Stopped taking", "label": "The day it stopped", "save": "Mark as stopped"},
@@ -78,7 +78,8 @@ def form(db, pid, b, m):
     if which == STOP:
         under = "Its history is kept." + _ends(b, m)
     else:
-        asleep = any(med_reminders.ends(r, m)[1] == "stopped" and (r.get("until") or first) >= first for r in b.lines_of(m))
+        by = max(first, b.iso)   # (the day it offers)
+        asleep = any(med_reminders.ends(r, m)[1] == "stopped" and (r.get("until") or by) >= by for r in b.lines_of(m))
         under = "The time before is kept." + (" A schedule that ended with it goes on from that day." if asleep else "")
     way = WAYS[which]
     return {"can": which, "button": way["button"], "under": under,
@@ -160,15 +161,19 @@ def save(db, pid, s, ip, name, sent):
             except medications.EntryError as e:   # (its days are written as they're kept: one that this machine's day alone refuses)
                 raise _refuse(409, phone_own.CHANGED) if re.search(r"\d{4}-", str(e)) or "already" in str(e) else _refuse(400, str(e)) from None
             eid, body = medications.of_key(db, pid, m["key"])
-            again = had.get("again") or []
-            note = {"of": _print(body), "was": {k: had[k] for k in ("stop", "reason", "status", "marked") if k in had}, "n": len(again), "last": again[-1] if again else None}
+            again, now = had.get("again") or [], body.get("again") or []
+            n = next((i for i, (x, y) in enumerate(zip(again, now)) if x != y), min(len(again), len(now)))
+            note = {"of": _print(body), "was": {k: had[k] for k in ("stop", "reason", "status", "marked") if k in had}, "n": n, "rest": again[n:]}
             medications._save(db, pid, s, {**body, BACK: [*_notes(had), note][-STEPS:]}, eid)
             activity.log(db, "medication", s, pid, medications.log_detail(f"taking.{which}"), ip)
             notes = phone_lines.told(db, pid, before, "own", own=(m["key"],))[0]
     said = _said(b.dates, phone_meds.called(m), which, day) + "."
     if which == STOP and day > b.iso:
         said += _ends(b, m, day)
-    return {"page": name, "done_said": said, **({"notes": phone_lines.listed(notes)} if notes else {}), **phone_meds._today(phone_meds._Book(db, pid, s["id"]))}
+    b = phone_meds._Book(db, pid, s["id"])
+    if which == AGAIN and (m := b.med(name)) and any(phone_meds.asleep(b, m, r) and not (r["paused"] and any(n for n, _ in notes)) for r in b.lines_of(m, paused=True)):   # (what's paused by this, the notes say)
+        said += " Its schedule stays off until you turn it on."
+    return {"page": name, "done_said": said, **({"notes": phone_lines.listed(notes)} if notes else {}), **phone_meds._today(b)}
 
 
 # ---------------------------------------------------------------- in Changes, and undone
@@ -189,7 +194,7 @@ def _last_one(body):
 def _notes(body):
     """body's BACK, where its last is of the state it has; else none of it."""
     notes = body.get(BACK)
-    return notes if isinstance(notes, list) and notes and isinstance(notes[-1], dict) and notes[-1].get("of") == _print(body) else []
+    return notes if isinstance(notes, list) and notes and isinstance(notes[-1], dict) and notes[-1].get("of") == _print(body) and isinstance(notes[-1].get("rest"), list) else []
 
 
 def _back(body):
@@ -197,7 +202,7 @@ def _back(body):
     out, notes, again = {k: v for k, v in body.items() if k not in (*medications.TAKING, "marked", BACK)}, _notes(body), body.get("again") or []
     if notes:
         note = notes[-1]
-        some = [*again[:note["n"] - 1], note["last"]] if note["n"] else []
+        some = [*again[:note["n"]], *note["rest"]]
         return {**out, **note["was"], **({"again": some} if some else {}), **({BACK: notes[:-1]} if notes[1:] else {})}
     if not again:
         return out
