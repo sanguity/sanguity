@@ -300,6 +300,8 @@ def logged_elsewhere(b):
     """Whether a dose of a schedule that goes on was logged in another time zone in the last day, or in the last week for one with doses
     on some days of it only."""
     for key, ds in b.doses.items():
+        if not any("moment" in d for d in ds):
+            continue
         lines = [r for r in b.lines if r.get("med") == key and r.get("times") and not r.get("paused") and not r.get("asneeded")
                  and (med_reminders.ends(r, next((m for m in b.meds if m["key"] == key), None))[0] or b.iso) >= b.iso]
         back = DAY * (1 if all(len(r.get("days") or ()) == 7 for r in lines) else 7)
@@ -613,7 +615,8 @@ def _past(b, m, k):
 
 def _facts(b, m):
     own, last = m.get("own") or {}, _lead(m) or {}
-    out = [("Why it stopped", m.get("stop") and last.get("reason")), ("RxNorm", ", ".join(m.get("rxnorm") or []))]
+    changed = (m.get("change") or {}).get("reason")   # (_change says that one)
+    out = [("Why it stopped", m.get("stop") and last.get("reason") != changed and last.get("reason")), ("RxNorm", ", ".join(m.get("rxnorm") or []))]
     out += [(label, own.get(k)) for k, label in FIELDS if k not in ("name", "start", "stop", "reason") and not _past(b, m, k)]
     return [{"label": label, "said": said} for label, said in ((label, _lines(said)) for label, said in out) if said]
 
@@ -900,7 +903,7 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
     m = b.med(name)
     if m is None:
         return None
-    from . import phone_taking
+    from . import phone_taking   # (as in phone_more)
     return {**_one(b, m, supply.estimate(db, pid, b.today) if _current(b, m) else {}, after, listings, changes, fills, damaged(db, pid, b)),
             "taking": phone_taking.form(db, pid, b, m)}
 
@@ -944,6 +947,11 @@ def _come(b, t):
     return t <= f"{b.iso}T{b.hm}" or datetime.fromisoformat(t).replace(tzinfo=b.dates.zone).timestamp() <= b.instant
 
 
+def _given(a):
+    """A schedule line's amount as a dose logged from it has it: none for 0, which an older export may hold of a small one."""
+    return {"amount": a.get("amount") or None, "unit": "" if a.get("amount") == 0 else a.get("unit") or ""}
+
+
 def _asked(b, dose, state, at, seen):
     """(its medication, its row or None for one with no time, the dose to log) of what the phone sent. The day is the id's
     own: today, or yesterday if a medication's page showed it as that (".y"). One shown as today's is taken on no other day:
@@ -980,7 +988,7 @@ def _asked(b, dose, state, at, seen):
             t = at or (row["at"] if state == "taken" and row["at"] < b.hm else b.hm)
         sched = med_log.scheduled(b.lines_of(m), date.fromisoformat(day), m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))
         a = [a for hm, a in sched if hm == row["at"]][int(slot.split(".")[1]) - 1] or {}
-        return m, row, {"t": f"{day}T{t}", "slot": row["at"], "asneeded": False, "amount": a.get("amount"), "unit": a.get("unit") or ""}
+        return m, row, {"t": f"{day}T{t}", "slot": row["at"], "asneeded": False, **_given(a)}
     row, need = ({"id": _to_log(b, m, day)["id"]}, None) if page else _untimed(b, m, bool(rows))   # medlog.js doseForm(m, null): As needed only from its row
     if row["id"] != dose and (not page or row["id"][:-1] != dose[:-1]) or not page and not on_today(b, m):
         raise Refused(409, CHANGED, **_today(b))
@@ -989,7 +997,7 @@ def _asked(b, dose, state, at, seen):
     if (before or page == ".y") and not at:   # (shown as yesterday's: in a zone further east, it can be today by now)
         raise Refused(400, WHEN)
     usual = need and need.get("dose") or {}
-    return m, None, {"t": f"{day}T{at or b.hm}", "slot": None, "asneeded": bool(need), "amount": usual.get("amount"), "unit": usual.get("unit") or ""}
+    return m, None, {"t": f"{day}T{at or b.hm}", "slot": None, "asneeded": bool(need), **_given(usual)}
 
 
 def _zone(b):

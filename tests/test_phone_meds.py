@@ -338,7 +338,8 @@ def as_phone(page, today):
         supply_said = p["supply"] and [supply_(t) for t in p["supply"]]
         if p["kind"] == "Your own entry" and not p["fills"] and supply_said == [phone_meds.NO_FILL]:   # (the phone has nothing to say of it)
             supply_said = None
-        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"],
+        facts = [x for x in p["facts"] if x[0] != "Why it stopped" or [x[0], x[1]] not in [c[:2] for c in p["change"]]]   # (said once, among what was changed)
+        return {**p, "facts": facts, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"],
                 "supply": supply_said, "low": p["low"] and not any(map(ran_out, supply_said or ()))}
     return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
             "ended": [named(m) for m in page["ended"]], "pages": {k: page_(k, p) for k, p in page["pages"].items()}}
@@ -1126,6 +1127,38 @@ class Doses(unittest.TestCase):
             did = tap(p, x["id"], state, **more, **({"seen": page(p)["dose"]["seen"]} if more.get("at") == "07:15" else {})).json()["logged_id"]
             amounts += [r["said"].split(" · ")[2:] for r in page(p)["rows"] if r["id"] == did]
         self.assertEqual(amounts, [["1 tablet"], ["1 tablet"], ["1 tablet"], ["2 puffs"], []])
+
+    def test_a_dose_whose_schedule_gives_0(self):
+        """As an older export may: taken, late or skipped, it's logged with no amount, and what's left is counted as before. One typed as 0 is refused."""
+        none = {"amount": 0.0, "unit": "tablet"}
+
+        def zero(pid, key, times, need=False):
+            with database() as db, dbm.transaction(db):
+                s = phone.session(db)
+                r = med_reminders.check(db, pid, key, list(times), DAILY, "2026-12-01", None, NY, None, None, need, None)
+                med_reminders.add(db, pid, s, {**r, "amounts": [none] * len(times), "dose": none if need else None}, True)
+        for state, more in (("taken", {}), ("late", {"at": "11:40"}), ("skipped", {})):
+            with self.subTest(state):
+                pid = simple(None)
+                zero(pid, "fictionamide", ("08:00",))
+                row = meds_of(pid)["today"][0]
+                self.assertEqual(row["amount_said"], "0 tablet")
+                with database() as db:
+                    was = supply.estimate(db, pid, datetime.date(2026, 12, 11))
+                got = tap(pid, row["id"], state, **more)
+                self.assertEqual(got.status_code, 201, got.json())
+                self.assertEqual([r["state"] for r in got.json()["today"]], [state])
+                with database() as db:
+                    self.assertEqual([(d["status"], d["slot"], d["amount"], d["unit"]) for d in med_log.listing(db, pid)], [(state, "08:00", None, "")])
+                    self.assertEqual(supply.estimate(db, pid, datetime.date(2026, 12, 11)), was)
+        need = profile()
+        bring(need, listed(med("Needalin 100 mcg inhaler", "2026-01-01")))
+        zero(need, "needalin", (), True)
+        self.assertEqual(tap(need, meds_of(need)["any_time"][0]["id"]).status_code, 201)
+        with database() as db:
+            self.assertEqual([(d["amount"], d["unit"]) for d in med_log.listing(db, need)], [(None, "")])
+            with self.assertRaises(med_log.DoseError):
+                med_log.check(db, need, "needalin", "2026-12-11T08:00", "taken", amount=none)
 
     def test_one_key_logs_once(self):
         pid = simple(None)

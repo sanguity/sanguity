@@ -289,6 +289,23 @@ class Refused(Case):
             self.did(pid, "stop", "2026-12-05", "a" * 500)
             self.assertEqual(len(entries(pid)[0]["reason"]), 500)
 
+    def test_its_page_says_the_reason_once(self):
+        """Among what the person changed, where that has it; else by itself: of an entry of their own, or of the last time where the first has another."""
+        def said(pid):
+            m = made.page_of(pid, meds_of(pid)["ended"][0]["key"])
+            return [[(x["label"], x["said"]) for x in m[k] or () if x["label"] == "Why it stopped"] for k in ("change", "facts")]
+        with now(NOON):
+            pid = simple()
+            self.did(pid, "stop", "2026-12-05", "Made her dizzy")
+            self.assertEqual(said(pid), [[("Why it stopped", "Made her dizzy")], []])
+            self.did(pid, "again", "2026-12-07")
+            self.did(pid, "stop", "2026-12-09", "Ran its course")
+            self.assertEqual(said(pid), [[("Why it stopped", "Made her dizzy")], [("Why it stopped", "Ran its course")]])
+            pid = made.profile()
+            with database() as db, dbm.transaction(db):
+                medications._save(db, pid, phone.session(db), {"key": "own:abcdef12", "own": True, "name": "Ownol", "start": "2026-06-01", "stop": "2026-12-01", "status": "Stopped", "reason": "Ran its course"})
+            self.assertEqual(said(pid), [[], [("Why it stopped", "Ran its course")]])
+
     def test_a_body_of_any_shape(self):
         """Nothing saved, no error of the engine's own, and no word of what was sent."""
         with now(NOON):
