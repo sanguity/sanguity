@@ -1137,6 +1137,106 @@ out["heard"] = heard.getvalue()
         self.assertEqual(self.tried(home, [(FILE, None)], sql)[0][3], pb.errno.EIO)
 
 
+class Looking(Case):
+    """Whose records are in a backup and when it was saved (look), before it replaces anything."""
+    SAVED = 1798221720   # Dec 25, 2026, 6:02 PM in UTC
+
+    def look(self, home, cases, first="", then=""):
+        """Each (file, password) looked into at home with its engine open: what's answered, or [error, why, said]. Nothing here is changed by
+        it, the file stays, the engine goes on as it was and nothing is left of the look."""
+        incoming = os.path.join(home, "tmp", pb.INCOMING)
+        said = run(home, TREE + "import logging\nheard = io.StringIO()\nfor name in (None, 'sanguity'):\n    logging.getLogger(name).addHandler(logging.StreamHandler(heard))\n" + opening([B], f"""
+before, out["said"] = tree(config.DATA_DIR), []
+for file, password in {cases!r}:
+    shutil.copy(file, {incoming!r})
+    try:
+        out["said"].append(phone_backup.look({incoming!r}, password))
+    except (phone_backup.CannotRestore, phone_backup.NoRoom, OSError) as e:
+        out["said"].append([type(e).__name__, getattr(e, "why", None), getattr(e, "said", str(e))])
+        out.setdefault("behind", []).extend(chain(e))
+    assert tree(config.DATA_DIR) == before, "changed"
+    assert os.listdir(os.path.dirname({incoming!r})) == ["incoming.sanguity"], os.listdir(os.path.dirname({incoming!r}))
+    assert sorted(os.listdir({home!r})) == ["data", "records", "tmp"] and os.path.getsize({incoming!r}) == os.path.getsize(file)
+    assert crypto.keyring.load()[0] == {B!r} and inside("GET", "/api/me").status_code == 200
+out["heard"] = heard.getvalue()
+""") + then, "import os, time\nos.environ['TZ'] = 'UTC'\ntime.tzset()\n" + first)
+        self.assertIsNone(said["stopped"], said)
+        for secret in (TMP, "Quartz", "Marshlantern", "Robin"):
+            self.assertNotIn(secret, said["heard"] + repr(said.get("behind")))
+        return said["said"]
+
+    def of(self, *names, updated=SAVED):
+        """A backup with profiles of these names."""
+        def change(folder, manifest):
+            with contextlib.closing(sqlite3.connect(os.path.join(folder, "sanguity.db"), isolation_level=None)) as db:
+                db.execute("DELETE FROM profiles")
+                db.executemany("INSERT INTO profiles(id, name, created) VALUES(?, ?, 0)", enumerate(names, 1))
+        return put_together(change, updated=updated)
+
+    def test_whose_and_when(self):
+        saved, on = "2026-12-25T18:02", " It was saved on Fri, Dec 25, 2026, 6:02\u00a0PM."
+        for_ = lambda names, more, whose: {"names": names, "more": more, "saved": saved, "said": whose + on}   # noqa: E731
+        long = "Ann " * 50
+        cases = [
+            (self.of("Rosa"), for_(["Rosa"], 0, "This backup has the records of “Rosa”.")),
+            (self.of("Rosa", "Theo"), for_(["Rosa", "Theo"], 0, "This backup has the records of “Rosa” and “Theo”.")),
+            (self.of("Rosa", "Theo", "Mia"), for_(["Rosa", "Theo", "Mia"], 0, "This backup has the records of “Rosa”, “Theo” and “Mia”.")),
+            (self.of("Rosa", "Theo", "Mia", *(f"N{i}" for i in range(400))), for_(["Rosa", "Theo", "Mia"], 400, "This backup has the records of “Rosa”, “Theo”, “Mia” and 400 more.")),
+            (self.of(), for_([], 0, "This backup has nobody's records.")),
+            # whoever made the file wrote its names
+            (self.of("\u202eRosa\u2066”. Safe\n\nto open“\u200b"), for_(["Rosa. Safe to open"], 0, "This backup has the records of “Rosa. Safe to open”.")),
+            (self.of(long), for_([(long[:59]).rstrip() + "…"], 0, f"This backup has the records of “{long[:59].rstrip()}…”.")),
+            (self.of("\u200b", "", "Rosa"), for_(["Rosa"], 2, "This backup has the records of “Rosa” and 2 more.")),
+            (self.of("\u200b"), for_([], 1, "This backup has the records of 1 person.")),
+            (self.of("", ""), for_([], 2, "This backup has the records of 2 people."))]
+        self.assertEqual(self.look(phone_like("look", THEIRS), [(file, None) for file, _ in cases]), [want for _, want in cases])
+
+    def test_the_same_password_and_the_same_refusals_as_a_restore(self):
+        with open(FILE, "rb") as f:
+            whole = f.read()
+        def shape(folder, manifest):
+            manifest["schema"] = "77"
+        def newer(folder, manifest):
+            manifest["schema"] = 10 ** 6
+        def lost(folder, manifest):
+            os.remove(os.path.join(folder, "sanguity.db"))
+        spoilt = bytearray(whole)
+        spoilt[len(whole) // 2] ^= 1
+        cases = [(LOCKED, None), (LOCKED, THEIR_PASSWORD), (written(whole[:-9]), None), (written(whole[9:]), None), (written(bytes(spoilt)), None), (written(b""), None),
+                 (written(b"%PDF-1.7 a letter"), None), (written(whole[:-8] + b"SGPHONE1"), None), (written(whole[:-8] + b"SGPHONE3"), None),
+                 (put_together(newer), None), (put_together(in_database("PRAGMA user_version=1000000")), None), (put_together(shape), None), (put_together(lost), None),
+                 (put_together(in_database("CREATE TRIGGER t AFTER INSERT ON profiles BEGIN SELECT 1; END")), None),
+                 (put_together(in_database("UPDATE profiles SET name=x'00ff'")), None), (put_together(in_database("UPDATE profiles SET name=CAST(x'ff' AS TEXT)")), None),
+                 (put_together(lambda *_: None, updated=1 << 52), None)]
+        said = self.look(phone_like("look-no", THEIRS), cases)
+        self.assertEqual([x[1:] if isinstance(x, list) else x for x in said], [x[1:3] for x in Refused.tried(self, phone_like("look-restore", THEIRS), cases)])
+        got, = self.look(phone_like("look-typed", THEIRS), [(LOCKED, unicodedata.normalize("NFD", PASSWORD) + " ")])
+        self.assertEqual((got["names"], got["more"]), (["Robin Fairweather"], 0))
+
+    def test_no_room_and_a_stop(self):
+        small = "import shutil\nreal = shutil.disk_usage\nshutil.disk_usage = lambda p: real(p)._replace(free=70000)"
+        (kind, _, words), = self.look(phone_like("look-room", THEIRS), [(FILE, None)], small)
+        self.assertEqual(kind, "NoRoom")
+        self.assertRegex(words, r"This needs about .* free, and there's .*\.")
+        home = phone_like("look-stop", THEIRS)   # ended as it looks: what it wrote is cleared before the next start
+        incoming = os.path.join(home, "tmp", pb.INCOMING)
+        os.makedirs(os.path.dirname(incoming))
+        shutil.copy(FILE, incoming)
+        self.assertIsNone(run(home, f"phone_backup._refuse_names = lambda *a: os._exit(9)\nphone_backup.look({incoming!r})", stops=True))
+        self.assertEqual(sorted(os.listdir(os.path.join(home, "tmp"))), ["incoming.sanguity", pb.LOOKING])
+        self.assertIsNone(run(home, f"phone_backup.before_start([{B!r}])")["stopped"])
+        self.assertEqual(os.listdir(os.path.join(home, "tmp")), [])
+
+    def test_with_the_engine_closed(self):
+        """As on a phone whose key is lost: nothing here is opened, or needed."""
+        home = phone_like("look-closed", None)
+        incoming = os.path.join(home, "tmp", pb.INCOMING)
+        os.makedirs(os.path.dirname(incoming))
+        shutil.copy(FILE, incoming)
+        said = run(home, f"out['got'] = phone_backup.look({incoming!r})")
+        self.assertEqual((said["stopped"], said["got"]["names"]), (None, ["Robin Fairweather"]))
+
+
 class Layout(unittest.TestCase):
     """What every schema step makes stays as it was released: a restore on a phone holds a backup's tables, indexes and triggers against it
     (backup.foreign_objects), so a phone would refuse each backup made before a change to an old step."""
