@@ -139,7 +139,7 @@ PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pa
 # every part, smoke too
 QUICK = ("smoke",)
 PART = None   # this run's --part
-SLIM = False   # --slim: serve comment-free copies of www/js and www/css (tools/slim.py, #1321)
+SLIM = False   # --slim: serve www/ as the published image does (tools/slim.py, tools/join.py, #1321)
 
 
 # (review of flakes 18-21) what the filters below drop of `problems`, which holds the checks' FAILs as well: only the
@@ -814,21 +814,18 @@ class AppLog(logging.Handler):
 
 
 class SlimPages:
-    """(#1321, cold-load 3a) main.app serving www/'s scripts and stylesheets with every comment blanked (tools/slim.py),
-    as the published image does (--slim)."""
+    """(#1321, cold-load 3a) main.app serving www/ as the published image does (--slim): the scripts and stylesheets with
+    every comment blanked (tools/slim.py), each page's scripts joined into a few files (tools/join.py)."""
     def __init__(self, app):
-        from tools import slim
-        self.app, self.files = app, {}
-        for sub, ext, fn in (("js", ".js", slim.slim_js), ("css", ".css", slim.slim_css)):
-            folder = os.path.join(ROOT, "www", sub)
-            for name in os.listdir(folder):
-                if name.endswith(ext):
-                    with open(os.path.join(folder, name), encoding="utf-8", newline="") as f:
-                        self.files[f"/{sub}/{name}"] = fn(f.read()).encode("utf-8")
+        from tools import join
+        self.app, self.files = app, {"/" + p: s.encode("utf-8") for p, s in join.published(os.path.join(ROOT, "www")).items()}
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("method") != "GET" or scope["path"] not in self.files:
+        path = "/index.html" if scope.get("path") == "/" else scope.get("path")
+        if scope["type"] != "http" or scope.get("method") != "GET" or path not in self.files:
             return await self.app(scope, receive, send)
+        if path.startswith("/js/joined-"):   # not in www/: another script's answer, with its contents
+            scope = {**scope, "path": "/js/util.js", "raw_path": b"/js/util.js"}
         start, body = None, []
 
         async def held(msg):
@@ -840,7 +837,7 @@ class SlimPages:
             if msg.get("more_body"):
                 return
             if start["status"] == 200:
-                data = self.files[scope["path"]]
+                data = self.files[path]
                 headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
                 headers.append((b"content-length", str(len(data)).encode()))
             else:
@@ -62818,7 +62815,7 @@ if __name__ == "__main__":
     ap.add_argument("--checks", metavar="A_CHECK,B_CHECK", help="replay: what every part shares, then only these check functions, in this order (--list-checks lists them)")
     ap.add_argument("--until", metavar="A_CHECK", help="stop once this check function has run (with --part: that part's checks up to it)")
     ap.add_argument("--list-checks", action="store_true", help="print the check functions --checks and --until take, a line each, and stop")
-    ap.add_argument("--slim", action="store_true", help="serve www/'s scripts and stylesheets as the published image does, their comments blanked (tools/slim.py, #1321)")
+    ap.add_argument("--slim", action="store_true", help="serve www/ as the published image does: comments blanked (tools/slim.py), each page's scripts joined (tools/join.py, #1321)")
     args = ap.parse_args()
     SLIM = args.slim
     if args.parts or args.list_checks:
