@@ -110,7 +110,7 @@ def _owed(db):
         if isinstance(got, list):   # (as the first of #1205 kept it: the profiles alone)
             return {int(p): None for p in got}
         return {int(p): (tuple(int(x) for x in lim) if lim is not None else None) for p, lim in got.items()}
-    except (ValueError, TypeError, AttributeError, crypto.KeyError_):
+    except (ValueError, TypeError, AttributeError, RecursionError, crypto.KeyError_):
         return {}
 
 
@@ -338,7 +338,7 @@ def _refusals(db):
     try:
         got = json.loads(crypto.dec(v)) if v else {}
         return {str(k): int(n) for k, n in got.items()} if isinstance(got, dict) else {}
-    except (ValueError, TypeError, AttributeError, crypto.KeyError_):
+    except (ValueError, TypeError, AttributeError, RecursionError, crypto.KeyError_):
         return {}
 
 
@@ -738,7 +738,7 @@ def restored(db, start=True):
     if v:
         try:
             pids = {int(p) for p in json.loads(crypto.dec(v))}
-        except (ValueError, TypeError, crypto.KeyError_):
+        except (ValueError, TypeError, RecursionError, crypto.KeyError_):
             pids = set()
         with dbm.transaction(db):
             for pid in pids:

@@ -81,7 +81,7 @@ def take(db, say=print, now=None):
     if have:
         try:
             m = json.loads(have)
-        except ValueError:
+        except (ValueError, RecursionError):
             m = {}
         m = m if isinstance(m, dict) else {}
         before, adjusted = (x if isinstance(x, dict) else {} for x in (m.get("seen"), m.get("adjusted")))

@@ -327,7 +327,7 @@ def some_samples():
 
 
 def unread_pdf(upload):
-    """Whether an upload is one PDF of no layout that's known: a server sets it aside, and a phone offers to keep it (test_phone_keep.py)."""
+    """Whether an upload is one PDF of no layout that's known: a server sets it aside, and a phone offers to keep it."""
     if len(upload) != 1 or not all(n.lower().endswith(".pdf") for n in upload):
         return False
     with tempfile.TemporaryDirectory(dir=TMP) as d:
@@ -408,7 +408,8 @@ def as_phone(v):
     return {k: as_phone(x) for k, x in v.items()} | named
 
 
-NOT_NAMED = re.compile(r"Not read in this import: “.+”\. Sanguity couldn't tell what (?:it is|they are)\.")   # (files beside those that were read: a server says nothing of them)
+_LEFT = r"“(?:notes\.txt|not-ccda\.xml|all-sources\.json|expected-all\.json|expected\.json|sources\.json)”"
+NOT_NAMED = re.compile(rf"Not read in this import: {_LEFT}(?:(?:, | and ){_LEFT})*\. Sanguity couldn't tell what (?:it is|they are)\.")   # (files in the samples that nothing reads: a server says nothing of them)
 UNREAD_KIND = re.compile(r"[\d,]+ [a-z ]+ (?:isn't|aren't) read by this version, so (?:it|they) can't be added\.")   # (nor of what an Apple Health file has that nothing reads)
 
 
@@ -490,6 +491,18 @@ class Same(Reading):
                                                 {"ecg.zip": zipped({"apple_health_export/export.xml": b"<HealthData></HealthData>",
                                                                     "apple_health_export/electrocardiograms/ecg_1.csv": (ECG_HEAD + "1.5\n2.5\n" * 400).encode()})},
                                                 {"bad.zip": zipped({"a.csv": CSV})[:-40]}], reader.in_thread)
+        for u in filter(unread_pdf, some_samples()):   # each alone, as a server keeps such a one apart in an upload of its own, which moves the ids that follow
+            with self.subTest(files=list(u)):
+                (name,) = u
+                with the_same_database():
+                    there = life(u)
+                with the_same_database(), phone():
+                    here = life(u)
+                self.assertEqual((there[0]["state"], there[0]["aside"]["files"], here[0]["state"], here[0]["aside"], here[0]["message"]), ("failed", [name], "preview", None, None))
+                self.assertRegex(there[0]["message"], f"^{re.escape(name)} (?:isn't a lab report layout Sanguity knows|has no text in it)")
+                differs = {"state", "aside", "message", "stage", "label"}
+                self.assertEqual(*(as_seen({k: x for k, x in of[0].items() if k not in differs}) for of in (here, there)))
+                self.assertEqual(as_seen(here[-1]), as_seen(there[-1]), "nothing of it is in the records")
         read_by = {x["importer"] for life_ in server for x in life_ if isinstance(x, dict) and "state" in x and x["state"] == "done"}
         self.assertEqual(read_by, {m.NAME for m in reg.importers()} - {"scan-labs"}, "an importer whose records weren't saved")
         self.assertTrue(any("choice" in x and x["choice"] for life_ in server for x in life_ if isinstance(x, dict)))

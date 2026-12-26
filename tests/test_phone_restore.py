@@ -576,6 +576,25 @@ with open(os.path.join(phone_backup.RESTORING, "sanguity.db"), "rb") as f:
             with contextlib.closing(sqlite3.connect(os.path.join(data(home), "sanguity.db"))) as db:
                 self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
 
+    def test_a_note_nested_very_deep_is_none(self):
+        """The phone opens, now and later, and what goes by the note works."""
+        deep, put = "[" * 100_000, "INSERT OR REPLACE INTO meta(k, v) VALUES('{}', ?)"
+        asks = """
+from server import cycle_tracking, watch_keys
+made = inside("POST", "/api/profiles", {"name": "Ann"})
+pid = [p["id"] for p in inside("GET", "/api/me").json()["profiles"]][0]
+out["read"] = [watch_keys.deleted(db), cycle_tracking._owed(db), cycle_tracking._refusals(db), dbm.meta_get(db, "cycle_restored")]
+out["did"] = [made.status_code] + [inside(*x).status_code for x in (("GET", f"/api/profiles/{pid}/phone/profile"), ("POST", f"/api/profiles/{pid}/phone/export"))]
+"""
+        for key, sealed in (("settings.taken_from_environment", False), ("watch_deleted", False), ("cycle_owed", True), ("cycle_restored", True), ("cycle_refused", True)):
+            with self.subTest(key):
+                home = phone_like("deep-" + key, None)
+                file = put_together(on_first(put.format(key), *([deep] if sealed else []), plain=() if sealed else (deep,)))
+                said = run(home, restoring(home, file, then="phone_backup.before_start(keys)\n" + opening([A], asks)))
+                self.assertEqual((said["stopped"], said.get("did")), (None, [200, 200, 200]), said)
+                self.assertEqual(said["read"], [{}, {}, {}, None])
+                self.assertIsNone(run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A]))["stopped"])
+
     def test_a_setting_that_cant_be_read_costs_that_setting_alone(self):
         home = phone_like("setting", None)
         own = "INSERT INTO settings(key, user_id, {}, changed) SELECT '{}', id, ?, 0 FROM users"

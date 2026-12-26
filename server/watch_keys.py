@@ -140,7 +140,7 @@ DELETED = "watch_deleted"   # meta: {slot: token}, the slots of deleted profiles
 def deleted(db):
     try:
         v = json.loads(dbm.meta_get(db, DELETED) or "{}")
-    except ValueError:
+    except (ValueError, RecursionError):
         v = {}
     return v if isinstance(v, dict) else {}
 
