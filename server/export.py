@@ -112,6 +112,10 @@ watch: False leaves the watch summary out, where it can't be read (phone_export.
     if data is not None and not shown and prep:   # (visit-prep 8) their own tables too
         data["prep"] = prep
     from . import jobs   # (jobs imports this module)
+    stored, unplaced = uploads.stored_files(db, pid), 0
+    if config.PHONE:   # only what's surely this person's, and what of it stands or waits
+        goes, unsure = jobs.placed(db, pid)
+        unplaced, stored = sum(u[0] in unsure for u in stored), [u for u in stored if u[0] in goes]
     held, unread = jobs.held_back(db, pid), jobs.not_read(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
     watch = watch_store.load(db, pid, left) if watch else None   # the merged summary (receiver + imports), or None
     waves = {}   # ECG samples (#225): file name -> where they are, for each recording the summary lists
@@ -121,7 +125,8 @@ watch: False leaves the watch summary out, where it can't be read (phone_export.
         if path:
             waves[name[:-8]] = path
     return {"pid": pid, "name": p["name"], "docs": docs, "names": _doc_names(db, pid, data, docs), "activity": log,
-            "data": data, "left": len(left), "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held and (u[0], os.path.basename(u[2])) not in unread],
+            "data": data, "left": len(left), "uploads": [u for u in stored if u[0] not in held and (u[0], os.path.basename(u[2])) not in unread],
+            "unplaced": unplaced,   # (phone mode) added files left out as it can't be told whose they are
             "settings": settings.to_file(db, pid, reader), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161

@@ -31,6 +31,8 @@ NOT_WHOLE_SAID = "The export didn't come out right, so it wasn't saved. Try agai
 NONE_SAID = "These records couldn't be saved in a file. A backup you saved before may still have them."
 LOST_SAID = "Some of this couldn't be read, so it isn't in the file: {}."
 MAY_SAID = "Some records may be missing from the file: part of what this phone keeps is damaged, and it doesn't show what was there."
+UNPLACED_SAID = ("1 of the added files is left out, as it isn't sure whose it is: part of what this phone keeps is damaged. It's still on this phone.",
+                 "{:,} of the added files are left out, as it isn't sure whose they are: part of what this phone keeps is damaged. They're still on this phone.")
 TOO_SAID = " Other things may be missing too."
 # what's said of a table with rows that couldn't be read; of any other with something of the person's, OTHER
 KINDS = {"events": "records (visits, reports and the like)", "series": "lab results", "results": "lab results",
@@ -80,16 +82,17 @@ def done(pid):
 
 class _Lost:
     """What couldn't be read: tables with some of the profile's rows; how many files; may: whether there may be more that the
-    damage doesn't show."""
+    damage doesn't show; unplaced: how many added files can't be told whose they are (jobs.placed)."""
     def __init__(self, tables=(), may=False):
-        self.tables, self.files, self.may = set(tables), 0, may
+        self.tables, self.files, self.may, self.unplaced = set(tables), 0, may, 0
 
     def said(self):
         """In words, None for nothing."""
         names = {KINDS.get(t, OTHER) for t in self.tables if t in KINDS or t in phone_more.IN_ALSO}   # (of any other nothing is the person's)
         kinds = [k for k in (*dict.fromkeys(KINDS.values()), OTHER) if k in names]
         kinds += [f"{self.files:,} file{'' if self.files == 1 else 's'}"] * bool(self.files)
-        return LOST_SAID.format(_listed(kinds)) + TOO_SAID * self.may if kinds else MAY_SAID if self.may else None
+        said = LOST_SAID.format(_listed(kinds)) + TOO_SAID * self.may if kinds else MAY_SAID if self.may else None
+        return " ".join(filter(None, (said, UNPLACED_SAID[self.unplaced > 1].format(self.unplaced) if self.unplaced else None))) or None
 
 
 def make(db, pid, s):
@@ -221,6 +224,7 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
     p = export.plan(db, pid, cycle=True, activity=True, reader=s["id"], watch=watch)
     _without_unread(db, pid, p, lost, mine, damaged)
     lost.may = lost.may or again and lost.said() is None
+    lost.unplaced = p["unplaced"] if damaged or not phone.may_clear() else 0   # (on a sound phone: files that are being added now)
     p["incomplete"] = lost.said()
     p["readme"] = lambda now, names, gone: readme(p, now, names, gone)
     for e in p["activity"]:

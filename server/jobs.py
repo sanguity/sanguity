@@ -132,6 +132,8 @@ def recover(db, may=True):
         if kept != r["summary"]:
             db.execute("UPDATE jobs SET summary=? WHERE id=?", (kept, r["id"]))
     if not may:
+        for r in stopped:
+            _put_by(db, r["profile_id"], r["upload_id"], r["id"])
         return n
     for r in stopped:
         _drop_upload(db, r["profile_id"], r["upload_id"], r["id"])
@@ -2230,8 +2232,7 @@ def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=No
                                            **({"waited": waited} if waited else {})}, ip,
                  actor=actor or (None if who else "removed account"))
     others = _used_elsewhere(db, r["upload_id"], jid)
-    if not others:
-        _take_upload(db, pid, r["upload_id"], jid)
+    _take_upload(db, pid, r["upload_id"], jid)   # (which asks the same)
     if state == "preview" and r["aside"]:   # (#1863) the files it set aside, offered only while it waited
         _take_upload(db, pid, r["aside"], jid)
     dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))   # never the upload's after it
@@ -2292,6 +2293,56 @@ def not_read(db, pid):
     return {(i, f) for i, its in of.items() for f in its}
 
 
+def placed(db, pid):
+    """(phone mode) ({the ready uploads whose files may be in an export of the profile}, {those that can't be placed}). In it goes what is
+    of an import of the profile's own that stands, or that waits at its review, or of a document of its; not what was dismissed, undone or never
+    read, nor the photos and PDFs that were kept as documents, as they came. Such files are gone from a sound phone, but one whose
+    database lost something deletes none (phone.may_clear). There a row can be gone too, another's by now or as it was before, so what says
+    whose a file is has to agree: the upload, its job, and the import or something it brought. Where that doesn't, nobody is given it."""
+    def of(sql, *a):
+        return {r[0] for r in db.execute(sql, a)}
+    undone = of("SELECT import_id FROM import_undos WHERE profile_id=?", pid)
+    stands = of("SELECT id FROM imports WHERE profile_id=?", pid)
+    # (an import whose own row was lost: an undo takes all of these along)
+    others = of("SELECT id FROM imports WHERE profile_id!=?", pid)
+    stands |= set().union(*(of(f"SELECT DISTINCT import_id FROM {t} WHERE profile_id=?", pid) for t in ("events", "series", "results", "documents"))) - others
+    stands -= undone | {None}
+    jobs_ = {}
+    for r in db.execute("SELECT * FROM jobs"):
+        jobs_.setdefault(r["upload_id"], []).append(r)
+    docs = []
+    for r in db.execute("SELECT path, import_id FROM documents WHERE profile_id=?", (pid,)):
+        with contextlib.suppress(crypto.KeyError_, ValueError):
+            if r["import_id"] is None or r["import_id"] in stands:
+                docs.append(os.path.realpath(crypto.dec(r["path"])))
+    goes, unsure = set(), set()
+    for u in db.execute("SELECT id, put_back FROM uploads WHERE profile_id=? AND state='ready'", (pid,)).fetchall():
+        root = os.path.realpath(uploads.folder(pid, u["id"])) + os.sep
+        found = {_places(r, pid, stands) for r in jobs_.get(u["id"], ())}
+        if True in found or u["put_back"] or any(p.startswith(root) for p in docs):
+            goes.add(u["id"])
+        elif not found or None in found:
+            unsure.add(u["id"])
+    return goes, unsure
+
+
+def _places(r, pid, stands):
+    """(placed) Whether job r's upload may be in an export of the profile; None where that can't be told."""
+    if r["profile_id"] != pid:
+        return None
+    if r["state"] == "preview":
+        return True if _waits_to_be_kept(r["summary"]) or os.path.isfile(preview_path(pid, r["id"])) else None   # (the first: held_back's)
+    # (a done one's: a payments file goes as its rows are chosen, and a scan's copy is a document's own)
+    if r["state"] != "done" or r["import_id"] is None or r["importer"] in registry.chooses() or r["importer"] and getattr(registry.get(r["importer"]), "READS_SCAN", False):
+        return False
+    try:
+        if "kept" in (json.loads(crypto.dec(r["summary"])) if r["summary"] else {}):   # phone_keep's
+            return False
+    except (crypto.KeyError_, ValueError, TypeError):
+        return None
+    return True if r["import_id"] in stands else None
+
+
 FIRST_PULL_CANCELLED = "Its source was disconnected before this first pull was saved, so nothing from it was kept."
 
 
@@ -2341,12 +2392,22 @@ def _used_elsewhere(db, upload_id, jid):
     version saved and kept the file of does (uploads.kept_from_before). On a phone where nothing may be deleted by what
     the database says (phone.may_clear) every upload is taken to be used, as another job could be missing from it: a later
     start that may removes what's nobody's."""
-    if not phone.may_clear():
-        return True
+    return not phone.may_clear() or _known_elsewhere(db, upload_id, jid)
+
+
+def _known_elsewhere(db, upload_id, jid):
+    """_used_elsewhere, by what the database says alone."""
     marks = ",".join("?" * len(registry.chooses()))
     return db.execute(f"""SELECT 1 FROM jobs WHERE upload_id=? AND id != ? AND (state IN ('queued', 'running', 'preview')
                          OR state='done' AND import_id IS NOT NULL AND IFNULL(importer, '') NOT IN ({marks or "''"})) LIMIT 1""",
                       (upload_id, jid, *registry.chooses())).fetchone() is not None or uploads.kept_from_before(db, upload_id)
+
+
+def _put_by(db, pid, upload_id, jid):
+    """(phone mode) Where nothing may be deleted, the upload of a job that ended without an import counts as discarded all the same, unless
+    another job uses it: its files, and the list of them, stay on the phone, for a start that may remove them (uploads.cleanup)."""
+    if not phone.may_clear() and not _known_elsewhere(db, upload_id, jid):
+        db.execute("UPDATE uploads SET state='discarded' WHERE id=? AND profile_id=? AND state='ready'", (upload_id, pid))
 
 
 def _drop_upload(db, pid, upload_id, jid):
@@ -2365,7 +2426,7 @@ def _take_upload(db, pid, upload_id, jid):
     a database error) never stops the job ending: what it changed is undone (a savepoint), and it's discarded once the
     job's end has committed, as before #1826."""
     if _used_elsewhere(db, upload_id, jid):
-        return
+        return _put_by(db, pid, upload_id, jid)
     db.execute("SAVEPOINT take_upload")
     try:
         uploads.take_out(db, pid, upload_id)

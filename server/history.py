@@ -552,7 +552,11 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
                 ups += [u for (u,) in db.execute("SELECT id FROM uploads WHERE profile_id=? AND put_back=? AND state != 'discarded'",
                                                  (pid, uploads.LOADED)).fetchall() if u not in ups and not uploads.in_use(db, pid, u)]
             for u in ups:
-                if may and not _still_used(db, pid, iid, u):
+                if _still_used(db, pid, iid, u):
+                    continue
+                if not may:   # (its files and the list of them stay on the phone)
+                    db.execute("UPDATE uploads SET state='discarded' WHERE id=? AND profile_id=?", (u, pid))
+                else:
                     db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=? AND profile_id=?", (u, pid))
                     db.execute("DELETE FROM upload_files WHERE upload_id=?", (u,))
                     discard.append(u)

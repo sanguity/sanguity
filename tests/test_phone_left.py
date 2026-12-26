@@ -5,18 +5,22 @@ said as it read (common.Reading, importers._left_by, jobs._left_of), never worke
 - Every importer's fixtures, alone and with a second file, a photo and a letter beside them, loose and in a zip, and two of one kind: the records are the same
   without each file that's said not to have been read, and every file whose removal changes them is in the export, whole.
 - The mixes that went wrong: files a look at their beginning doesn't know, two exports, a link into another zip, many letters.
+- An export holds the files of its own person's imports that stand or wait, also on a phone whose records were damaged once; how many
+  can't be placed is said.
 - An export leaves out no data, nothing of an import made before this was noted, and nothing that may be linked.
 
 Fictional data only.
 
   python3 tests/test_phone_left.py
 """
-import contextlib, io, itertools, json, os, tempfile, unittest, zipfile
+import contextlib, io, itertools, json, os, sqlite3, tempfile, unittest, zipfile
 
 import test_phone_keep as keeping   # (first: it points the app at a folder of its own, in phone mode)
 from test_phone_keep import CCD, CSV, JPEG, LABS, LETTER, Keeping, inside, layered, new_profile, review, sent, until, zipped
 
-from server import crypto, db as dbm, export, handed, importers, jobs, uploads   # noqa: E402
+from test_phone_words import ended   # noqa: E402
+
+from server import config, crypto, db as dbm, export, handed, importers, jobs, phone, phone_damage, uploads   # noqa: E402
 from server.importers import common   # noqa: E402
 
 setUpModule, tearDownModule = keeping.setUpModule, keeping.tearDownModule
@@ -231,6 +235,113 @@ class Exported(Left):
         data = {"events": [], "details": {}, "labs": [], "costs": []}
         self.assertEqual(importers._left_by(files, importers.get("csv"), common.Reading(), data, ["A note."], {}),
                          ({"unread": [], "left": {}, "told": [], "unsure": [], "reasons": []}, ["A note."]))
+
+
+class Whose(Left):
+    """An export holds the files of its own person's imports that stand or wait, and no others: also on a phone whose records were once
+    noted as damaged, where no file is deleted."""
+    def damage(self, *sql, tables=("jobs",)):
+        """The phone noted as one that lost something, sql done as storage damage does it."""
+        with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db:   # (its foreign keys off)
+            for q, *args in sql:
+                db.execute(q, args)
+            db.commit()
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertTrue(phone_damage.note(db, phone_damage.Left({self.pid: set(tables)}, False, False, set())))
+        self.assertFalse(phone.may_clear())
+        self.addCleanup(self.sound)
+
+    def sound(self):
+        phone_damage.begins()
+        with contextlib.closing(dbm.connect()) as db, db:
+            dbm.meta_set(db, phone_damage.LOST_META, None)
+
+    def exported(self):
+        """({the added files in the export}, what's said of what isn't)."""
+        r = inside("POST", f"/api/profiles/{self.pid}/phone/export")
+        self.assertEqual(r.status_code, 200, r.body)
+        with zipfile.ZipFile(os.path.join(tempfile.gettempdir(), r.json()["path"])) as z:
+            readme = z.read("README.txt").decode()
+            self.assertFalse([n for n in z.namelist() if b"somewhere-secret" in z.read(n)])
+            names = sorted(n.split("/", 2)[2] for n in z.namelist() if n.startswith("uploads/"))
+        inside("POST", f"/api/profiles/{self.pid}/phone/export/done")
+        self.assertIn(r.json()["said"] or "", readme)
+        return names, r.json()["said"]
+
+    def setUp(self):
+        super().setUp()
+        self.pid = new_profile()
+
+    def stays(self, name, raw):
+        """A file added and saved: its import."""
+        return keeping.add_all(self.pid, [(name, raw)])["import"]
+
+    def test_dismissed_undone_and_kept(self):
+        """What the person dismissed or undid isn't in it, nor what couldn't be read, nor a kept photo as it came; nor is that said."""
+        for hurt in (False, True):
+            with self.subTest(hurt=hurt):
+                self.pid = new_profile()
+                if hurt:
+                    self.damage()
+                self.stays("mine.csv", CSV)
+                waits = sent(self.pid, [("waits.csv", A_B.replace(b"A,B\n1,2", b"Date,Test,Result,Unit\n2025-05-01,Zinc,80,ug/dL"))])
+                self.assertEqual(review(self.pid, waits)["state"], "review")
+                jid = sent(self.pid, [("olive.csv", CSV.replace(b"Ferritin", b"Iron"))])
+                self.assertEqual(inside("POST", f"/api/profiles/{self.pid}/jobs/{jid}/discard").status_code, 200)
+                jid = sent(self.pid, [("olive.jpg", keeping.MARKED)])
+                self.assertEqual(inside("POST", f"/api/profiles/{self.pid}/jobs/{jid}/discard").status_code, 200)
+                self.assertEqual(review(self.pid, sent(self.pid, [("notes.txt", b"nothing of note")]))["state"], "failed")
+                iid = self.stays("olives too.csv", CSV.replace(b"Ferritin", b"Copper"))
+                self.assertEqual(keeping.undo(self.pid, iid).status_code, 200)
+                self.assertEqual(keeping.keep(self.pid, sent(self.pid, [("photo.jpg", keeping.MARKED)])).status_code, 201)
+                names, said = self.exported()
+                self.assertEqual((sorted(n for n in names if n.endswith(("csv", "txt"))), said), (["mine.csv", "waits.csv"], None))
+                with ended():
+                    pass
+                self.assertEqual(self.exported(), (names, said))
+
+    def test_what_cant_be_placed(self):
+        """A file whose row says nothing of whose it is any more, or something that can't be: it's left out, that's said, and it stays."""
+        lost = "{} of the added files {} left out, as it isn't sure whose {}: part of what this phone keeps is damaged. {} still on this phone."
+        one, two = lost.format("1", "is", "it is", "It's"), lost.format("2", "are", "they are", "They're")
+        other = new_profile()
+        self.stays("mine.csv", CSV)
+        for name, sql, said in (
+                ("no job", ["DELETE FROM jobs WHERE upload_id=?"], one),
+                ("another's job", [f"UPDATE jobs SET profile_id={other} WHERE upload_id=?"], one),
+                ("another's import", [f"UPDATE imports SET profile_id={other} WHERE id=(SELECT import_id FROM jobs WHERE upload_id=?)"], one),
+                ("no import", ["DELETE FROM events WHERE import_id=(SELECT import_id FROM jobs WHERE upload_id=?)", "DELETE FROM results WHERE import_id=(SELECT import_id FROM jobs WHERE upload_id=?)",
+                               "DELETE FROM series WHERE import_id=(SELECT import_id FROM jobs WHERE upload_id=?)", "DELETE FROM imports WHERE id=(SELECT import_id FROM jobs WHERE upload_id=?)"], one),
+                ("undone, and its job as before", [f"INSERT INTO import_undos(profile_id, import_id, at, by_name, entry) SELECT profile_id, import_id, 0, 'x', '{crypto.enc('{}')}' FROM jobs WHERE upload_id=?"], one),
+                ("a review with nothing to review", ["UPDATE jobs SET state='preview', import_id=NULL WHERE upload_id=?"], one),
+                ("its import's row alone", ["DELETE FROM imports WHERE id=(SELECT import_id FROM jobs WHERE upload_id=?)"], None)):
+            with self.subTest(name):
+                self.pid = new_profile()
+                self.stays("mine.csv", CSV)
+                iid = self.stays("other.csv", CSV.replace(b"Ferritin", b"Iron"))
+                with contextlib.closing(dbm.connect()) as db:
+                    (up,), = db.execute("SELECT upload_id FROM jobs WHERE import_id=?", (iid,)).fetchall()
+                self.damage(*((q, up) for q in sql))
+                names, told = self.exported()
+                self.assertEqual((names, (told or "").endswith(said or ""), "left out" in (told or "")), (["mine.csv"] + ["other.csv"] * (not said), True, bool(said)), told)
+                self.assertTrue(os.listdir(uploads.folder(self.pid, up)))
+        self.pid = new_profile()
+        for n in ("a.csv", "b.csv"):
+            self.stays(n, CSV.replace(b"Ferritin", n[0].encode() * 5))
+        self.damage(("DELETE FROM jobs WHERE profile_id=?", self.pid))
+        self.assertEqual(self.exported(), ([], two))
+
+    def test_a_loss_beside_a_file_that_wasnt_read(self):
+        """The way out is open: an import that left a file unread, whose upload lost its row, or the list of its files."""
+        for sql in ("DELETE FROM uploads WHERE profile_id=?", "UPDATE uploads SET manifest='made up' WHERE profile_id=?"):
+            with self.subTest(sql):
+                self.pid = new_profile()
+                keeping.add_all(self.pid, [("labs.csv", CSV), ("letter.jpg", JPEG)])
+                self.assertEqual(self.exported(), (["labs.csv"], None))
+                self.damage((sql, self.pid), tables=("uploads",))
+                names, said = self.exported()
+                self.assertEqual(names, [])
+                self.assertIn("added files", said)
 
 
 SECOND = {"csv": ("second.csv", CSV), "ccda": ("second.xml", CCD), "pdf-labs": ("second.pdf", LABS["quest"]), "fhir": ("second.json", bundle(seen(1, "Second"), last=True))}
