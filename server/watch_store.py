@@ -190,7 +190,7 @@ def layers(db, pid):
     database may have lost one, phone.may_clear, all: what isn't merged isn't shown, nor in an export)."""
     d, ids = imports_dir(pid), []
     for n in os.listdir(d) if os.path.isdir(d) else ():
-        if n.endswith(".json") and n[:-5].isdigit():
+        if n.endswith(".json") and n[:-5].isdecimal():
             ids.append(int(n[:-5]))
     if not ids:
         return []
@@ -504,7 +504,7 @@ def drop_gone(db, pid, undoing=False, first=lambda: None):
         return False
     live = set(layers(db, pid))
     gone = [name for name in os.listdir(d) if (undoing and name.startswith((UNDOING, STALE, SAVING)))
-            or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live)]
+            or (name.endswith(".json") and name[:-5].isdecimal() and int(name[:-5]) not in live)]
     if gone:
         first()
     for name in gone:
@@ -534,7 +534,7 @@ def summaries(pid):
     """(phone mode) The files of the imports' own watch data there are, whether or not the import is."""
     from . import cycle_tracking
     return {os.path.join(d, n) for d in (imports_dir(pid), cycle_tracking.imported_dir(pid)) if os.path.isdir(d)
-            for n in os.listdir(d) if n.endswith(".json") and n[:-5].isdigit()}
+            for n in os.listdir(d) if n.endswith(".json") and n[:-5].isdecimal()}
 
 
 def _aside(path, name=UNSAVED):
@@ -619,11 +619,11 @@ def _tidy_cycle(db, pid):
     from . import cycle_tracking
     d = cycle_tracking.imported_dir(pid)
     names = os.listdir(d) if os.path.isdir(d) else []
-    ids = [int(x[:-5]) for x in names if x.endswith(".json") and x[:-5].isdigit()]
+    ids = [int(x[:-5]) for x in names if x.endswith(".json") and x[:-5].isdecimal()]
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
                                      (pid, json.dumps(ids)))} if ids else set()
     for x in names:
-        if not (x.endswith(".json") and x[:-5].isdigit() and int(x[:-5]) in live):
+        if not (x.endswith(".json") and x[:-5].isdecimal() and int(x[:-5]) in live):
             _remove(os.path.join(d, x))
 
 

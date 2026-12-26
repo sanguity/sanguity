@@ -17,7 +17,7 @@ if "server.config" not in sys.modules:   # alone; run with tests/test_api.py, th
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, export, main, manage, profiles as prof, records, watch_store   # noqa: E402
+from server import accounts, atrest, config, crypto, cycle_tracking, db as dbm, export, main, manage, profiles as prof, records, watch_store   # noqa: E402
 from server.importers import apple_health   # noqa: E402
 
 EXPORT_XML = os.path.join(ROOT, "tests", "fixtures", "apple_health", "apple_health_export", "export.xml")
@@ -178,6 +178,16 @@ class Store(unittest.TestCase):
                 watch_store.migrate(self.db)
                 self.assertEqual(watch_store.load(self.db, pid), was if how != "committed" else {**was, "metrics": [{**was["metrics"][0], "pts": [["2024-01-01", 10]]}]})
                 self.assertEqual(sorted(os.listdir(watch_store.imports_dir(pid))), [f"{i}.json" for i in (ids if how != "committed" else ids[:1])])
+
+    def test_a_name_that_is_no_number(self):
+        """A file called "²", which counts as a digit and is no number, stops neither a start nor a read."""
+        pid = self.profile()
+        for d in (watch_store.imports_dir(pid), cycle_tracking.imported_dir(pid)):
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, "².json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+        self.assertEqual(watch_store.layers(self.db, pid), [])
+        watch_store.migrate(self.db)
 
     def test_days_typed_in_are_marked(self):
         """#783: a daily measure's days typed in on Sources (an import of origin "manual") are listed as its "typed", so
