@@ -7,8 +7,14 @@
  "already": null,
  "groups": [],
  "later": "Also in the file, and kept, but this version can't show it: 3 ECGs, 2 irregular rhythm notifications, 1 day of activity.",
- "left": null,
- "notes": [],
+ "left": "1 thing can't be added. See below.",
+ "notes": [
+  {
+   "said": "1 high heart rate notification isn't read by this version, so it can't be added.",
+   "open": true,
+   "read": true
+  }
+ ],
  "asks": [],
  "button": "Add 6 records",
  "can_add": true,

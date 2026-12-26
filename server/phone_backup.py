@@ -30,7 +30,7 @@ may write the records another way (an update, a new folder): where nothing was n
 A restore (restore, then before_start, both with the engine stopped) never changes the data in use: it leaves the old data
 or the new, whole, whenever the phone stops it. Where the file's keys open the person's own records here, only the key was
 lost: those stay, as they may be newer than the backup, and nothing is unpacked. Unless the person chose that the backup
-takes their place (replace): that's never decided here, not from damage either. Beside the data folder, on the same file
+takes their place (replace): that's never decided here, not from damage either; look says whose records a backup has, for the app to ask with. Beside the data folder, on the same file
 system:
   RESTORING   the backup, unpacked, checked and made ready to open. READY is written in it last, with the ids of its keys:
               without that it's half made, and cleared
@@ -51,8 +51,8 @@ import tempfile, threading, unicodedata, zlib
 
 from argon2 import exceptions as argon2_errors, low_level
 
-from . import (accounts, atrest, backup, clock, config, crypto, db as dbm, offsite, phone, profiles, route_policy, security,
-               uploads, watch_keys)
+from . import (accounts, atrest, backup, bidi, clock, config, crypto, db as dbm, offsite, phone, plainwords, profiles, route_policy,
+               security, uploads, watch_keys)
 
 MAGIC = b"SGPHONE2"   # its last character is the layout's version
 TAIL = 4 + len(MAGIC)   # bytes after the keys' part: its length, then MAGIC
@@ -89,12 +89,14 @@ LOOK_SAID = "There isn't enough space on this phone to show what was saved. Free
 NOT_WHOLE_SAID = "The backup didn't come out right, so it wasn't saved. Try again."
 DAMAGED_HERE_SAID = "Some of the records on this phone are damaged, so a backup wasn't made."
 INCOMING = "incoming.sanguity"   # in the temporary folder: the app's copy of the file to restore
+LOOKING = "looking"   # and there too: what look() takes out of it, only while it asks
+NAMED, NAME_MOST = 3, 60   # of whose records are in a backup: so many by name, at most so long
 RESTORING, REPLACED, DISCARDED = (config.DATA_DIR + end for end in (".restoring", ".replaced", ".discarded"))
 READY = "ready.json"   # {"keys": the ids of the keys the restored data opens with, the current one's first, hex}
 NEEDS_SAID = "This backup has a password."
 WRONG_SAID = "That password doesn't open this backup. Capital letters and spaces count."
 TEST_SAID = "This backup is from an early test version of Sanguity, and can't be opened any more."
-NOT_OURS_SAID = "This file isn't a Sanguity backup from a phone. If it holds health records, tap Start, then Add records, to add it."
+NOT_OURS_SAID = "This file isn't a Sanguity backup from a phone. If it holds health records, use Add records in Sanguity to add it."
 DAMAGED_SAID = ("This backup is damaged or isn't all there, so it can't be used. Nothing on this phone was changed. Try "
                 "another copy of it.")
 NEWER_SAID = "This backup was made by a newer version of Sanguity. Update the app, then try again."
@@ -858,6 +860,16 @@ def _screen_opens(db):
                 or settings.stored(db, "install").get("offsite.kind", "off") != "off")
 
 
+def _pepper_reads(db):
+    """Whether the next start can read the pepper the database has (atrest.load_pepper)."""
+    if not backup._pepper(db, "main"):
+        return False
+    try:
+        return bool(atrest.read_pepper(dbm.meta_get(db, "pepper")))
+    except ValueError:
+        return False
+
+
 def _check(db):
     """The database of a backup, a copy of its own, checked to be a phone's own and nothing more, to name no file outside its
     folder and to open on the first screen; brought up to date on the way, and less the settings that can't be read. A restore
@@ -878,7 +890,7 @@ def _check(db):
         raise CannotRestore("file", DAMAGED_SAID)
     _drop_unreadable(db)
     person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone.person_id(db),)).fetchone()
-    if (phone._not_own(db) or not person or not backup._pepper(db, "main")   # or one the engine wouldn't open
+    if (phone._not_own(db) or not person or not _pepper_reads(db)   # or one the engine wouldn't open
             or not _screen_opens(db)):
         raise CannotRestore("file", DAMAGED_SAID)
 
@@ -1027,6 +1039,80 @@ def restore(path, password=None, replace=False):
     return held["keys"], kept, records
 
 
+def _refuse_names(db):
+    """Raises CannotRestore for a backup's database that a later version made, and BackupError for one with something in it a phone never makes."""
+    try:
+        dbm._refuse_newer(db)
+    except SystemExit:
+        raise CannotRestore("newer", NEWER_SAID) from None
+    backup._refuse_foreign(db, phone._version(db))
+
+
+def _whose_said(names, more):
+    """The backup's people in a sentence. Whoever made the file wrote the names."""
+    if not names:
+        return f"This backup has the records of {more:,} {'person' if more == 1 else 'people'}." if more else "This backup has nobody's records."
+    of = [bidi.quoted(n) for n in names] + ([f"{more:,} more"] if more else [])
+    return f"This backup has the records of {' and '.join(x for x in (', '.join(of[:-1]), of[-1]) if x)}."
+
+
+_looking = threading.Lock()   # held while look() has its folder
+
+
+@phone._no_path
+def look(path, password=None):
+    """Whose records the backup file at path has and when it was saved, so the app can ask before it takes the place of what's here: {"names": at
+    most NAMED, "more": how many people besides, "saved": "YYYY-MM-DDTHH:MM" on the phone's clock, "said"}. password: as it was typed.
+
+    Nothing here is asked, opened or changed, and no key handed over, so the engine may be open. The file stays. Only its database is taken out, into
+    a folder that goes again. Raises what restore does, for the file or the password; restore then checks all that's in it, and may still refuse."""
+    outside, error, folder = sys.exception(), None, os.path.join(tempfile.gettempdir(), LOOKING)
+    with _looking:
+        try:
+            with open(path, "rb") as f:
+                held, pieces = _open_file(f, password)
+                if held["updated"] > offsite.CALENDAR_END:
+                    raise CannotRestore("file", DAMAGED_SAID)
+                shutil.rmtree(folder, ignore_errors=True)
+                os.mkdir(folder, 0o700)
+                names, more = _people_in(pieces, os.fstat(f.fileno()).st_size, folder)
+            saved = f"{datetime.datetime.fromtimestamp(held['updated']):%Y-%m-%dT%H:%M}"
+        except (OSError, MemoryError, CannotRestore, Refused, *_BAD) as e:
+            error = _why_not(e, outside, "the look into a backup")
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    if error:
+        raise error
+    return {"names": names, "more": more, "saved": saved, "said": f"{_whose_said(names, more)} It was saved on {plainwords.moment_said(saved)}."}
+
+
+def _people_in(pieces, size, folder):
+    """(the first names, how many more people there are) of the archive in pieces, of a file of size bytes, its database taken out into folder."""
+    archive, path = os.path.join(folder, "archive"), os.path.join(folder, "sanguity.db")
+
+    def room(need):
+        if (free := _free()) < need:
+            raise NoRoom(need, free)
+    room(size)
+    with open(archive, "xb") as out:
+        for piece in pieces:
+            out.write(piece)
+    if _from_newer(archive):
+        raise CannotRestore("newer", NEWER_SAID)
+    manifest = backup.verify(archive)
+    with tarfile.open(archive, "r:gz") as tar:
+        member = tar.getmember("sanguity.db")
+        room(member.size)
+        backup._extract_checked(tar, member, path, manifest)
+    with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
+        _refuse_names(db)
+        rows = db.execute("SELECT typeof(name), substr(name, 1, 1000) FROM profiles NOT INDEXED ORDER BY id LIMIT 1000").fetchall()
+        if any(kind != "text" for kind, _ in rows):
+            raise CannotRestore("file", DAMAGED_SAID)
+        names = [plainwords.cut(n, NAME_MOST) for _, name in rows if (n := bidi.quoted(plainwords.line(name), 1000)[1:-1])][:NAMED]
+        return names, db.execute("SELECT count(*) FROM profiles NOT INDEXED").fetchone()[0] - len(names)
+
+
 def _keys_of(folder):
     """The ids of the keys a whole restore in folder opens with, the current one's first; [] with none there that hasn't opened
     yet."""
@@ -1080,14 +1166,15 @@ def _nobodys():
 
 
 def _clear_temporary():
-    """What a stop left in the temporary folder: a backup half made, and the file to restore. By TMPDIR where it's set, as
+    """What a stop left in the temporary folder: a backup half made, what was taken out of one to look at, and the file to restore. By TMPDIR where it's set, as
     on a full phone Python finds no temporary folder it can use, and what's left there would keep it full."""
     folder = os.environ.get("TMPDIR")
     if not folder:
         with contextlib.suppress(FileNotFoundError):
             folder = tempfile.gettempdir()
     if folder:
-        shutil.rmtree(os.path.join(folder, FOLDER), ignore_errors=True)
+        for name in (FOLDER, LOOKING):
+            shutil.rmtree(os.path.join(folder, name), ignore_errors=True)
         with contextlib.suppress(OSError):
             os.remove(os.path.join(folder, INCOMING))
 

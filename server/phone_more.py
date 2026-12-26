@@ -84,7 +84,7 @@ EXPORT_SAID = "Anyone with this file can read these records."
 
 DAMAGED_SAID = phone_damage.DAMAGED_SAID
 ZONE_SAID = "Your phone is on another time zone now. Doses stay at the same clock times."
-DOSES_SAID = "Doses you logged before count for the nearest time here, so check Today. Before a long trip, ask your doctor or pharmacist how to move your times."
+DOSES_SAID = phone_meds.DOSES_SAID
 ZONE_META = "phone.zone"   # meta, plain: {"year", "offsets"}: the phone's clock against UTC over a year, as of the last opening
 
 
@@ -133,7 +133,7 @@ def _cursor(place):
 def _after(text):
     m = None
     with contextlib.suppress(ValueError):
-        m = re.fullmatch(r"(-?\d{1,18})\.([01])\.(-?\d{1,18})", base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True).decode())
+        m = re.fullmatch(r"(-?\d{1,18})\.([012])\.(-?\d{1,18})", base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True).decode())
     if not m:
         raise BadCursor("Start the list again from the top.")
     return tuple(map(int, m.groups()))
@@ -251,17 +251,22 @@ def _same_row(book, r):
 
 def changes(db, pid, uid, after=""):
     """{"rows": [{"id", "said", "under", "day", "undo": {"kind", "id"}, "again"}], "next", "said", "unread"}: ROWS of what was changed by
-    hand, newest first. day: when it was changed. undo: kind "edit" is DELETE …/edits/{id}, "same" DELETE …/same/{id}; again:
+    hand, newest first. day: when it was changed. undo: kind "edit" is DELETE …/edits/{id}, "same" DELETE …/same/{id}, "taking" DELETE …/phone/medications/taking/{id}; again:
     what that does. said: why the list is empty, else null. unread: that some couldn't be read, else null. Raises BadCursor."""
     after = _after(after) if after else None
-    got, unread = _seen(db, pid, ("edits", "same_results"), lambda there: _changes(there, pid, uid, after))
+    got, unread = _seen(db, pid, ("edits", "same_results", "med_entries"), lambda there: _changes(there, pid, uid, after))
     got = got or {"rows": [], "next": None, "said": None}
     return {**got, "said": None if unread else got["said"], "unread": unread}
 
 
 def _changes(db, pid, uid, after):
+    from . import phone_taking   # (it needs the app's routes, which need this)
     book = _Edits(db, pid, uid, _dates(db, uid))
-    places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid))]
+    taken = [((-at, 2, -i), x) for at, i, x in phone_taking.changed(db, pid)]   # (a file's medications marked as stopped or started again)
+    names = {m["key"]: m for m in medications.of_records(db, pid) if m.get("key")} if taken else {}
+    today = settings.local_now(db, uid).date().isoformat()
+    places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid)),
+              *((p, lambda p=p, x=x: {**phone_taking.row(names, book.dates, today, x, CAME_SAID), "day": _made(book.dates, -p[0])}) for p, x in taken)]
     some = bool(places)
     places = sorted((p for p in places if after is None or p[0] > after), key=lambda p: p[0])
     rows, size, last = [], 0, None
@@ -873,17 +878,8 @@ def _doses_go_on(db, uid):
 
 
 def _logged_elsewhere(db, uid):
-    """Whether a dose of a schedule that goes on was logged in another time zone in the last day, or in the last week for one with doses
-    on some days of it only."""
-    for pid, *_ in phone_damage.people(db)[0]:
-        b = phone_meds._Book(db, pid, uid)
-        for key, ds in b.doses.items():
-            lines = [r for r in b.lines if r.get("med") == key and r.get("times") and not r.get("paused") and not r.get("asneeded")
-                     and (med_reminders.ends(r, next((m for m in b.meds if m["key"] == key), None))[0] or b.iso) >= b.iso]
-            back = phone_meds.DAY * (1 if all(len(r.get("days") or ()) == 7 for r in lines) else 7)
-            if lines and any("moment" in d and d["moment"] >= b.instant - back for d in ds):
-                return True
-    return False
+    """Whether anyone's dose was logged elsewhere of late (phone_meds.logged_elsewhere)."""
+    return any(phone_meds.logged_elsewhere(phone_meds._Book(db, pid, uid)) for pid, *_ in phone_damage.people(db)[0])
 
 
 def _noted(db):

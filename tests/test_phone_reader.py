@@ -35,7 +35,7 @@ import pypdf   # noqa: E402
 from server import accounts, config, crypto, cycle_tracking, db as dbm, doc_add, ecg, export, handed, importers as reg, jobs, journal_photos, ocr, phone_review   # noqa: E402
 from server import profiles as prof, reader, records, sandbox, unitreview, uploads   # noqa: E402
 
-from server.importers import _ofx, _payments, csv_labs   # noqa: E402
+from server.importers import _ofx, _payments, csv_labs, pdf_labs   # noqa: E402
 from server.importers.fhir import Decimal   # noqa: E402
 from server.phone import PERSON_META   # noqa: E402
 import given, job_fakes   # noqa: E402,F401  (job_fakes: named to the readers)
@@ -326,6 +326,17 @@ def some_samples():
     return [dict(u) for u in every[:fixtures] + every[fixtures::SOME]]
 
 
+def unread_pdf(upload):
+    """Whether an upload is one PDF of no layout that's known: a server sets it aside, and a phone offers to keep it."""
+    if len(upload) != 1 or not all(n.lower().endswith(".pdf") for n in upload):
+        return False
+    with tempfile.TemporaryDirectory(dir=TMP) as d:
+        (name, body), = upload.items()
+        with open(path := os.path.join(d, "one.pdf"), "wb") as f:
+            f.write(body)
+        return pdf_labs.detect({name: path}) <= 0.3
+
+
 SOME = 15
 WHO = {"id": 1, "username": "rosalind"}   # the one account there is
 COLUMNS = {"mapped.csv": b"When,What,How much,Of\n2025-04-01,Ferritin,41,ng/mL\n2025-05-02,Ferritin,43,ng/mL\n"}   # columns to match by hand
@@ -397,11 +408,13 @@ def as_phone(v):
     return {k: as_phone(x) for k, x in v.items()} | named
 
 
-NOT_NAMED = "Not read in this import: “notes.txt”. Sanguity couldn't tell what it is."   # (a portal's export holds it: a server says nothing of it)
+_LEFT = r"“(?:notes\.txt|not-ccda\.xml|all-sources\.json|expected-all\.json|expected\.json|sources\.json)”"
+NOT_NAMED = re.compile(rf"Not read in this import: {_LEFT}(?:(?:, | and ){_LEFT})*\. Sanguity couldn't tell what (?:it is|they are)\.")   # (files in the samples that nothing reads: a server says nothing of them)
+UNREAD_KIND = re.compile(r"[\d,]+ [a-z ]+ (?:isn't|aren't) read by this version, so (?:it|they) can't be added\.")   # (nor of what an Apple Health file has that nothing reads)
 
 
 def no_mark(v):
-    """What a phone says, v, without NOT_NAMED and the mark of a problem's date whose file gives no day, "dated": "2010", which only a phone keeps (common.dated)."""
+    """What a phone says, v, without NOT_NAMED, UNREAD_KIND and the mark of a problem's date whose file gives no day, "dated": "2010", which only a phone keeps (common.dated)."""
     if isinstance(v, list):
         return [no_mark(x) for x in v]
     if not isinstance(v, dict):
@@ -409,7 +422,8 @@ def no_mark(v):
     if isinstance(v.get("dated"), str):
         assert re.fullmatch(r"\d{4}(-\d\d)?", v["dated"]) and v["date"].startswith(v["dated"]), v
         v = {k: x for k, x in v.items() if k != "dated"}
-    return {k: no_mark(x) for k, x in v.items() if x != [NOT_NAMED]} | ({"warnings": [x for x in v["warnings"] if x != NOT_NAMED]} if NOT_NAMED in (v.get("warnings") or ()) else {})
+    more = [x for x in v.get("warnings") or () if isinstance(x, str) and (NOT_NAMED.fullmatch(x) or UNREAD_KIND.fullmatch(x))]
+    return {k: no_mark(x) for k, x in v.items() if k == "warnings" or not (isinstance(x, list) and len(x) == 1 and isinstance(x[0], str) and NOT_NAMED.fullmatch(x[0]))} | ({"warnings": [x for x in v["warnings"] if x not in more]} if more else {})
 
 
 def life(files):
@@ -473,10 +487,22 @@ class Same(Reading):
         return server
 
     def test_same_answers(self):
-        server = self.compare(some_samples() + [{"labs.zip": zipped({"a/labs.csv": CSV, "a/b.txt": b"words"})}, COLUMNS,
+        server = self.compare([u for u in some_samples() if not unread_pdf(u)] + [{"labs.zip": zipped({"a/labs.csv": CSV, "a/b.txt": b"words"})}, COLUMNS,
                                                 {"ecg.zip": zipped({"apple_health_export/export.xml": b"<HealthData></HealthData>",
                                                                     "apple_health_export/electrocardiograms/ecg_1.csv": (ECG_HEAD + "1.5\n2.5\n" * 400).encode()})},
                                                 {"bad.zip": zipped({"a.csv": CSV})[:-40]}], reader.in_thread)
+        for u in filter(unread_pdf, some_samples()):   # each alone, as a server keeps such a one apart in an upload of its own, which moves the ids that follow
+            with self.subTest(files=list(u)):
+                (name,) = u
+                with the_same_database():
+                    there = life(u)
+                with the_same_database(), phone():
+                    here = life(u)
+                self.assertEqual((there[0]["state"], there[0]["aside"]["files"], here[0]["state"], here[0]["aside"], here[0]["message"]), ("failed", [name], "preview", None, None))
+                self.assertRegex(there[0]["message"], f"^{re.escape(name)} (?:isn't a lab report layout Sanguity knows|has no text in it)")
+                differs = {"state", "aside", "message", "stage", "label"}
+                self.assertEqual(*(as_seen({k: x for k, x in of[0].items() if k not in differs}) for of in (here, there)))
+                self.assertEqual(as_seen(here[-1]), as_seen(there[-1]), "nothing of it is in the records")
         read_by = {x["importer"] for life_ in server for x in life_ if isinstance(x, dict) and "state" in x and x["state"] == "done"}
         self.assertEqual(read_by, {m.NAME for m in reg.importers()} - {"scan-labs"}, "an importer whose records weren't saved")
         self.assertTrue(any("choice" in x and x["choice"] for life_ in server for x in life_ if isinstance(x, dict)))

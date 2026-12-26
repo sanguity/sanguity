@@ -231,8 +231,7 @@ def keep(db, pid, jid, who, title=None, day=None, one=False):
             raise Refused(f"These photos are too big together: a document can be at most {doc_add.max_bytes() // config.MB} MB.{NOTHING_SAID}", 413)
         if 2 * sum(n for *_, n in files) > phone_add._free():   # (read in the clear, sealed again)
             raise Refused(FULL_SAID, 507)
-        t, docs = doc_add._when(None), []
-        t = day + t[10:] if day else t
+        t, docs = day or doc_add._when(None), []   # (a day alone: no time was given)
         with sandbox.named(("keep", jid)), _checked(files, one) as found:
             for names, kind, data in found:
                 called = doc_add.titled(title or "") if len(found) == 1 else ""

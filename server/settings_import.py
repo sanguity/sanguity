@@ -72,6 +72,15 @@ def salvage(s, text):
     return None, f"not taken: {text[:40]!r} isn't a value it takes, so what it had stays"
 
 
+def _mark(db):
+    """MARK's value, {} with none or one that's no object."""
+    try:
+        m = json.loads(dbm.meta_get(db, MARK) or "{}")
+    except (ValueError, RecursionError):
+        return {}
+    return m if isinstance(m, dict) else {}
+
+
 def take(db, say=print, now=None):
     """As the app starts: the first time, copy what the environment sets into the database, log it, and record it;
     every time after, warn about each one changed since, and each that couldn't be taken as it's set ("adjusted",
@@ -79,11 +88,8 @@ def take(db, say=print, now=None):
     seen = _set()
     have = dbm.meta_get(db, MARK)
     if have:
-        try:
-            m = json.loads(have)
-        except ValueError:
-            m = {}
-        before, adjusted = m.get("seen") or {}, m.get("adjusted") or {}
+        m = _mark(db)
+        before, adjusted = (x if isinstance(x, dict) else {} for x in (m.get("seen"), m.get("adjusted")))
         for n, t in seen.items():
             if n in adjusted:
                 say(f"Warning: {n} in the environment couldn't be taken in as it's set: {adjusted[n]}. Put it right on "
@@ -136,22 +142,20 @@ def notice(db):
     """General's word, once: {"at", "names": [{"name", "label", "note"?}]} of what was taken from the environment, and
     of what couldn't be taken as it was set (its note: what was used instead), until an admin has seen it (seen());
     else None."""
-    try:
-        m = json.loads(dbm.meta_get(db, MARK) or "null")
-    except ValueError:
-        return None
-    adjusted = (m or {}).get("adjusted") or {}
-    if not m or m.get("shown") or not (m.get("names") or adjusted):
+    m = _mark(db)
+    adjusted, named = m.get("adjusted"), m.get("names")
+    adjusted, named = adjusted if isinstance(adjusted, dict) else {}, named if isinstance(named, list) else []
+    if m.get("shown") or not (named or adjusted):
         return None
     labels = {s.env: s.label for s in settings.SETTINGS.values() if s.env}
     labels.update({n: f"{d.label} ({d.group})" for n, d in server_settings.DEFS.items()})
-    names = list(m.get("names") or []) + [n for n in adjusted if n not in (m.get("names") or [])]
+    names = named + [n for n in adjusted if n not in named]
     return {"at": m.get("at"), "names": [{"name": n, "label": labels.get(n, n), **({"note": adjusted[n]} if n in adjusted else {})}
                                          for n in names]}
 
 
 def seen(db):
     """General's word has been read: not shown again."""
-    m = json.loads(dbm.meta_get(db, MARK) or "{}")
+    m = _mark(db)
     if m and not m.get("shown"):
         dbm.meta_set(db, MARK, json.dumps({**m, "shown": True}))

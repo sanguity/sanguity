@@ -256,6 +256,8 @@ def _unsure(b, m):
     return medications.unsure(m, [_lead(m), *_beside(b, m)], b.iso) if _current(b, m) else None
 
 
+# where a dose logged in another time zone counts, on the Overview once the zone has changed (phone_more.notices) and here (listing)
+DOSES_SAID = "Doses you logged before count for the nearest time here, so check Today. Before a long trip, ask your doctor or pharmacist how to move your times."
 # where some of what a watch or phone sent can't be read (watch_store.lacks), of the medications taken now
 SENT_LACKS = "Some watch and phone data can't be read, so a dose logged on a watch may not show here, though it was taken."
 
@@ -292,6 +294,39 @@ def _logged(b, d, slot=None):
     other = "" if slot is None else f"for yesterday's {_hm_said(slot[11:16])}" if slot[:10] < b.iso else f"for {_hm_said(slot[11:16])} tomorrow"
     said = _dots(med_log.LABEL[d["status"]], ("" if day >= b.iso else "yesterday " if "moment" not in d or day == _shift(b.iso, -1) else f"{b.dates.date(s)}, ") + b.dates.time(s) + d.get("there", ""), _amount(d), other)
     return {"id": d["id"], "state": d["status"], "logged_at": d["t"], "said": said + (f" · from {line(d['app'])}" if d.get("phone") else "")}
+
+
+def logged_elsewhere(b):
+    """Whether a dose of a schedule that goes on was logged in another time zone in the last day, or in the last week for one with doses
+    on some days of it only."""
+    for key, ds in b.doses.items():
+        if not any("moment" in d for d in ds):
+            continue
+        lines = [r for r in b.lines if r.get("med") == key and r.get("times") and not r.get("paused") and not r.get("asneeded")
+                 and (med_reminders.ends(r, next((m for m in b.meds if m["key"] == key), None))[0] or b.iso) >= b.iso]
+        back = DAY * (1 if all(len(r.get("days") or ()) == 7 for r in lines) else 7)
+        if lines and any("moment" in d and d["moment"] >= b.instant - back for d in ds):
+            return True
+    return False
+
+
+def _ago(seconds):
+    """"6 hours and 5 minutes ago"."""
+    h, m = divmod(int(seconds) // 60, 60)
+    return (" and ".join(filter(None, (h and _n(h, "hour"), m and _n(m, "minute")))) or "less than a minute") + " ago"
+
+
+def _there_said(b, d, times, at):
+    """What a row ticked by a dose logged in another time zone says of it, so nobody takes the tick for this time's own dose: "This is the dose you
+    logged at 8:00 PM New York time on Dec 29, 2026."; and how long ago it was taken, where another time was about as near. None for any other
+    dose. times: those of the days around; at: the row's."""
+    if "moment" not in d:
+        return None
+    mine, how = phone_zones.persons(d), "marked skipped" if d["status"] == "skipped" else "logged"
+    said = f"This is the dose {'you ' if mine else ''}{how} at {d['there'].strip(' ()')} on {b.dates.on(d['was'][:10])}."
+    if d["status"] == "skipped" or d["moment"] > b.instant or not phone_zones.as_near(d["moment"], at, times, b.dates.zone):
+        return said
+    return f"{said} {'You took it' if mine else 'It was taken'} {_ago(b.instant - d['moment'])}."
 
 
 def _before(b, far, times, at):
@@ -341,6 +376,7 @@ def _scheduled(b, m, day, page=False):
         was = _logged(b, d) if d else {"id": None, "state": None, "logged_at": None, "said": None}
         rows.append({"id": _id(day, f"T{at}.{n}", what, m, ".y" if page else ""), "key": ref(m["key"]), "name": m["called"], "at": at, "at_said": _hm_said(at),
                      "amount_said": amount or None, "state": was["state"], "logged_at": was["logged_at"], "said": was["said"], "logged_id": was["id"],
+                     "there_said": _there_said(b, d, times, f"{day}T{at}") if d else None,
                      "before_said": None if d or not far.far else _before(b, far, times, f"{day}T{at}"),
                      "what": what, "seen": seen})
     also = [_logged(b, d) for d in other if d["t"][:10] == day] \
@@ -579,7 +615,8 @@ def _past(b, m, k):
 
 def _facts(b, m):
     own, last = m.get("own") or {}, _lead(m) or {}
-    out = [("Why it stopped", m.get("stop") and last.get("reason")), ("RxNorm", ", ".join(m.get("rxnorm") or []))]
+    changed = (m.get("change") or {}).get("reason")   # (_change says that one)
+    out = [("Why it stopped", m.get("stop") and last.get("reason") != changed and last.get("reason")), ("RxNorm", ", ".join(m.get("rxnorm") or []))]
     out += [(label, own.get(k)) for k, label in FIELDS if k not in ("name", "start", "stop", "reason") and not _past(b, m, k)]
     return [{"label": label, "said": said} for label, said in ((label, _lines(said)) for label, said in out) if said]
 
@@ -716,10 +753,17 @@ def _left(n, unit):   # supplyAmount: whole, rounded down
     return f"{k} {u[0] if k == 1 else u[1]}".strip()
 
 
+def _ran_out(e):
+    """Whether the count ended before today."""
+    return bool(e["end"]) and e["days_left"] < 0
+
+
 def _supply_short(b, e):
-    """supplyCurrentSays: "about 5 days left", or None with no end, turned off or ended; one counted from a fill's quantity says so."""
+    """supplyCurrentSays: "about 5 days left", what ended before today said as past, or None with no end, turned off or ended; one counted from a fill's quantity says so."""
     if not e or e["off"] or e["ended"] or not e["end"]:
         return None
+    if _ran_out(e):
+        return f"by this count, ran out about {b.dates.on(e['end'])}"
     return f"about {_n(e['days_left'], 'day')} left" + (", by the schedule and the doses logged" if e["basis"] == "units" else "") if e["days_left"] >= 1 else f"counted to {b.dates.on(e['end'])}"
 
 
@@ -750,8 +794,10 @@ def _supply_lines(b, e, row):
         out = [words["ended"].replace("{day}", on(e["end"])) + "."]
     elif not e["end"]:
         out = [f"About {_left(e['left'], e['unit'])} left, by the doses logged."]
+    elif _ran_out(e):
+        out = [f"By this count it ran out about {on(e['end'])}, {_n(-n, 'day')} ago."]
     else:
-        out = [f"By this count, enough until about {on(e['end'])}, {'today' if not n else _n(n, 'day') + ' from now' if n > 0 else _n(-n, 'day') + ' ago'}."]
+        out = [f"By this count, enough until about {on(e['end'])}, {_n(n, 'day') + ' from now' if n else 'today'}."]
     if from_ := _supply_from(b, e, row):
         out.append(from_[0].upper() + from_[1:] + ".")
     o = e["other"]
@@ -768,7 +814,8 @@ def _supply_lines(b, e, row):
 
 
 def _low(e):
-    return bool(e) and e["low"] and not e["off"]
+    """Whether it's running low: never what ran out, by the count."""
+    return bool(e) and e["low"] and not e["off"] and not _ran_out(e)
 
 
 # ---------------------------------------------------------------- the answers
@@ -805,7 +852,7 @@ def _damaged_said(lines):
 
 def listing(db, pid, uid, now=0, ended=0):
     """Profile pid's Medications as person uid sees them; now, ended: where to start in those (now_next, ended_next);
-    ended_n: how many ended in all; unsure_said: what the records don't say of some taken now, and of which (_unsure_said). Today's doses are never
+    ended_n: how many ended in all; doses_said: where a dose logged elsewhere of late counts; unsure_said: what the records don't say of some taken now, and of which (_unsure_said). Today's doses are never
     cut. Whether they may is the caller's to check (main.need)."""
     b = _Book(db, pid, uid)
     est = supply.estimate(db, pid, b.today) if any(_current(b, m) for m in b.meds) else {}
@@ -818,7 +865,7 @@ def listing(db, pid, uid, now=0, ended=0):
         {"key": ref(m["key"]), "name": m["called"], "under": _dots(_listed(b, m), _since_said(b, m)), "schedule_said": _schedule_said(b, m, ref(m["key"]) in of),
          "supply_said": _supply_short(b, est.get(m["key"])), "low_said": supply.WORDS["running_low"] if _low(est.get(m["key"])) else None, "paused_said": _paused_said(b, m)} for m in current],
         "now_next": now_next, "ended": [{"key": ref(m["key"]), "name": m["called"], "under": _ended_said(b, m)} for m in over], "ended_next": ended_next,
-        "ended_n": len(past), "unsure_said": _unsure_said(b), "damaged": _damaged_said(lost)}
+        "ended_n": len(past), "doses_said": DOSES_SAID if logged_elsewhere(b) else None, "unsure_said": _unsure_said(b), "damaged": _damaged_said(lost)}
 
 
 def _filed(x):
@@ -854,8 +901,11 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
     each of those, for the ones that follow."""
     b = _Book(db, pid, uid)
     m = b.med(name)
-    return None if m is None else _one(b, m, supply.estimate(db, pid, b.today) if _current(b, m) else {}, after, listings, changes, fills,
-                                         damaged(db, pid, b))
+    if m is None:
+        return None
+    from . import phone_taking   # (as in phone_more)
+    return {**_one(b, m, supply.estimate(db, pid, b.today) if _current(b, m) else {}, after, listings, changes, fills, damaged(db, pid, b)),
+            "taking": phone_taking.form(db, pid, b, m)}
 
 
 def sound(db, pid, uid):
@@ -897,6 +947,11 @@ def _come(b, t):
     return t <= f"{b.iso}T{b.hm}" or datetime.fromisoformat(t).replace(tzinfo=b.dates.zone).timestamp() <= b.instant
 
 
+def _given(a):
+    """A schedule line's amount as a dose logged from it has it: none for 0, which an older export may hold of a small one."""
+    return {"amount": a.get("amount") or None, "unit": "" if a.get("amount") == 0 else a.get("unit") or ""}
+
+
 def _asked(b, dose, state, at, seen):
     """(its medication, its row or None for one with no time, the dose to log) of what the phone sent. The day is the id's
     own: today, or yesterday if a medication's page showed it as that (".y"). One shown as today's is taken on no other day:
@@ -933,7 +988,7 @@ def _asked(b, dose, state, at, seen):
             t = at or (row["at"] if state == "taken" and row["at"] < b.hm else b.hm)
         sched = med_log.scheduled(b.lines_of(m), date.fromisoformat(day), m.get("stop"), m["gaps"], m.get("start"), m.get("ended"), m.get("ended_by"))
         a = [a for hm, a in sched if hm == row["at"]][int(slot.split(".")[1]) - 1] or {}
-        return m, row, {"t": f"{day}T{t}", "slot": row["at"], "asneeded": False, "amount": a.get("amount"), "unit": a.get("unit") or ""}
+        return m, row, {"t": f"{day}T{t}", "slot": row["at"], "asneeded": False, **_given(a)}
     row, need = ({"id": _to_log(b, m, day)["id"]}, None) if page else _untimed(b, m, bool(rows))   # medlog.js doseForm(m, null): As needed only from its row
     if row["id"] != dose and (not page or row["id"][:-1] != dose[:-1]) or not page and not on_today(b, m):
         raise Refused(409, CHANGED, **_today(b))
@@ -942,7 +997,7 @@ def _asked(b, dose, state, at, seen):
     if (before or page == ".y") and not at:   # (shown as yesterday's: in a zone further east, it can be today by now)
         raise Refused(400, WHEN)
     usual = need and need.get("dose") or {}
-    return m, None, {"t": f"{day}T{at or b.hm}", "slot": None, "asneeded": bool(need), "amount": usual.get("amount"), "unit": usual.get("unit") or ""}
+    return m, None, {"t": f"{day}T{at or b.hm}", "slot": None, "asneeded": bool(need), **_given(usual)}
 
 
 def _zone(b):

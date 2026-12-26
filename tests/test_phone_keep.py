@@ -379,6 +379,21 @@ class Kept(Keeping):
         keep(pid, sent(pid, [("letter.png", PNG)]))
         self.assertEqual(said(), "2 documents so far")
 
+    def test_a_day_alone_has_no_time(self):
+        """Its record on the Timeline says the day that was given, and no time, which nobody gave; whether one, several or a scan's."""
+        pid = new_profile()
+        keep(pid, sent(pid, [("letter.jpg", JPEG)]), "Letter", "2026-03-11")
+        keep(pid, sent(pid, [("a.jpg", page(301)), ("b.jpg", page(302))]), "Pages", "2026-03-10", one=True)
+        keep(pid, sent(pid, [("c.png", PNG), ("d.pdf", LETTER)]), None, "2024-02-29")
+        words.leave(page(303))
+        r = words.scan(pid, "Scan", "2026-03-12")
+        self.assertEqual(r.status_code, 201, r.body)
+        months = inside("GET", f"/api/profiles/{pid}/phone/timeline").json()["groups"]
+        said = [inside("GET", f"/api/profiles/{pid}/phone/records/{x['id']}").json() for m in months for x in m["rows"]]
+        self.assertEqual([(x["title"], x["day"], x["at"]) for x in said],
+                         [("Scan", "2026-03-12", None), ("Letter", "2026-03-11", None), ("Pages", "2026-03-10", None), ("c", "2024-02-29", None), ("d", "2024-02-29", None)])
+        self.assertEqual({x["title"]: x["day"] for x in listed(pid)}, {x["title"]: x["day"] for x in said})
+
     def test_as_its_file_is_called_and_today(self):
         pid = new_profile()
         got = keep(pid, sent(pid, [("Letter from the clinic.jpg", JPEG)])).json()

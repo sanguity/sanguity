@@ -312,6 +312,16 @@ class NothingDeleted(Whole):
             self.assertTrue(phone.may_clear())
 
 
+class Note(unittest.TestCase):
+    def test_one_of_any_shape_says_nothing(self):
+        for odd in ("null", "[]", "not json", '{"unsure": [1e999]}', '{"unsure": [-1e999]}', '{"tables": {"1": ["events"]}, "unsure": [1e999]}', '{"unsure": [null]}', '{"tables": {"x": []}}',
+                    '{"tables": 5}'):
+            with self.subTest(odd), contextlib.closing(sqlite3.connect(":memory:")) as db:
+                db.execute("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)")
+                db.execute("INSERT INTO meta VALUES(?, ?)", (phone_damage.LOST_META, odd))
+                self.assertEqual(phone_damage.noted(db), ({}, set()))
+
+
 class Opens(Whole):
     def damaged(self, seed, each, tables):
         """each times for every one of the tables, a page of its or of an index of its damaged one way."""

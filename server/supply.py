@@ -431,7 +431,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None, d
         try:
             watch = watch_store.load(db, pid) or {}
             phone_doses = med_log.phone_doses(watch, phone.zone(db) or ZoneInfo(str(watch.get("tz") or "UTC")))
-        except (OSError, ValueError, ZoneInfoNotFoundError):   # an unreadable watch file, or a zone this server doesn't know
+        except (OSError, ValueError, OverflowError, ZoneInfoNotFoundError):   # an unreadable watch file, an amount past any number, or a zone this server doesn't know
             phone_doses = []
     if own is None:   # (refill 3) the person's own numbers: the records' "supply", by key
         own = {r["med"]: r for r in data.get("supply") or [] if isinstance(r, dict) and r.get("med")}

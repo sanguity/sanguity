@@ -2520,6 +2520,63 @@ class InTheRecords(unittest.TestCase):
         profiles.delete_profile(db, pid)
         db.close()
 
+    def test_a_time_it_was_started_again_ends_every_listing(self):
+        """One listed before it and taken still ends with it: listed since the stop, or the records' own stop taken back since. """
+        iso = lambda n: (date(2026, 11, 20) + timedelta(days=n)).isoformat()   # noqa: E731
+        five = med("a", iso(-300), "Fictorin 5 mg tablet", instructions="1 daily", status="Active")
+        for rows, entry in (((five, med("b", iso(-5), "Fictorin 5 mg tablet", status="Active")), {"stop": iso(-6), "status": "Stopped"}), ((five,), {})):
+            for to in (iso(-1), iso(3)):
+                (m,), _ = medications.with_entries(medications.history(records_of(*rows)), [{"id": 1, "key": "fictorin", "own": False, "hidden": False, **entry, "again": [{"from": iso(-3), "to": to, "reason": ""}]}])
+                self.assertEqual([medications.current(m, iso(n)) for n in (0, 4)], [to > iso(0), False])
+                self.assertEqual(m["stop"], to)
+
+    def test_started_again_after_an_end_the_records_gave(self):
+        """Started again on the day of a listing with an end of its own, and once more after that end: two times, the first over at that end."""
+        from server import clock, profiles
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid = profiles.create_profile(db, "Started twice (fictional)", owner_id=uid)
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(med("a", iso(-20), "Fictorin 5 mg tablet", status="Active", end=iso(-9))), "connection:9", fmt="fhir")
+            who = {"id": uid, "username": "robin"}
+            with dbm.transaction(db):
+                medications._save(db, pid, who, {"key": "fictorin", "again": [{"from": iso(-20), "to": "", "reason": ""}]})
+            with dbm.transaction(db):
+                medications.started_again(db, pid, who, "fictorin", iso(-2))
+            (body,) = medications.listing(db, pid)
+            self.assertEqual(medications.check_again(body["again"]), [{"from": iso(-20), "to": iso(-9), "reason": ""}, {"from": iso(-2), "to": "", "reason": ""}])
+            profiles.delete_profile(db, pid)
+        finally:
+            db.close()
+
+    def test_your_own_started_again_the_day_it_began_and_stopped(self):
+        """It's taken from that day; so it is once its stop was undone and once it was removed and put back."""
+        from server import clock, export, phone_type, profiles
+        day = clock.today().isoformat()
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid, who, key = profiles.create_profile(db, "One day (fictional)", owner_id=uid), {"id": uid, "username": "robin"}, "own:abcdef12"
+            now = lambda: medications.current(medications._med_now(db, pid, key), day)   # noqa: E731
+            with dbm.transaction(db):
+                medications._save(db, pid, who, {"key": key, "own": True, "name": "Fictorin", "start": day, "stop": day, "status": "Stopped"})
+                self.assertFalse(now())
+                medications.started_again(db, pid, who, key, day)
+                self.assertTrue(now())
+                was = medications.mark_stopped(db, pid, who, key, day)
+                self.assertFalse(now())
+                medications.put_taking(db, pid, who, key, json.loads(json.dumps(was)))
+                self.assertTrue(now())
+                (row,) = medications.listing(db, pid)
+                self.assertEqual(row["again"], [{"from": day, "to": "", "reason": "", "anew": True}])
+                self.assertEqual(export._med_entry(row)["again"], row["again"])
+                self.assertEqual(phone_type.own_medication(db, uid, {"key": key, "again": row["again"]})["again"], row["again"])
+            profiles.delete_profile(db, pid)
+        finally:
+            db.close()
+
     def test_put_back_as_listed_after_started_again(self):   # #1531
         """Stopped taking, Started again and stopped again on a medication of the records, then Put back as listed: the
         times it was started again go with the change, so it's current as the records list it (Current, the visit

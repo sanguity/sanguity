@@ -25,7 +25,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, clock, config, crypto, db as dbm, export, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, stale, supply   # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, export, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, stale, supply, watch_store   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -436,6 +436,14 @@ class Profile(unittest.TestCase):
         phone = [{"t": "2026-12-02T12:00", "name": "Fictorin 10 mg tablet", "status": "taken", "amount": 4, "unit": "tablet", "dose": "4 tablet", "app": "phone"}]
         self.assertEqual(supply.estimate(db, self.pid, T, phone_doses=phone)["fictorin"]["left"], 17.0)
         self.assertEqual(supply.estimate(db, self.pid, T)["fictorin"]["left"], 19.0, "no watch file: none from the phone")
+
+    def test_a_phones_dose_of_an_amount_past_any_number(self):
+        """The count is as with no watch file."""
+        db = dbm.connect()
+        want = supply.estimate(db, self.pid, T, phone_doses=[])
+        sent = {"med_doses": [["2026-12-02T12:00:00Z", "Fictorin 10 mg tablet", "taken", 10 ** 400, "tablet"]]}
+        with mock.patch.object(watch_store, "load", lambda db, pid: sent):
+            self.assertEqual(supply.estimate(db, self.pid, T), want)
 
     def test_inside_a_transaction_it_reads_afresh(self):
         db = dbm.connect()

@@ -176,7 +176,7 @@ Account events (no profile), readable by admins:
 Entries keep the actor's username as it was, so they read the same after an account is gone. A profile's entries
 go with the profile. Entries older than ACTIVITY_DAYS are pruned (at most once a day, when something is logged).
 """
-import json
+import json, re
 
 from . import config, crypto, db as dbm
 
@@ -239,7 +239,8 @@ _prune_said = []   # (#1735) a clean-up skipped was said, once until one runs
 
 def _prune_now_and_then(db):
     now = dbm.now()
-    last = int(dbm.meta_get(db, "activity_pruned") or 0)
+    last = str(dbm.meta_get(db, "activity_pruned"))
+    last = int(last) if re.fullmatch("[0-9]{1,15}", last) else 0   # (one that's no time is as none)
     if now - last < 86400:
         return
     from . import settings

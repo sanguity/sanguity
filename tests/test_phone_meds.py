@@ -320,13 +320,17 @@ def as_phone(page, today):
     named = lambda r: {**r, "name": STRONG.get(r["name"], r["name"])}   # noqa: E731
     what = lambda r: {**named(r), "what": r["what"] and re.sub(r"^[^,]+", lambda m: STRONG.get(m[0], m[0]), r["what"])}   # noqa: E731
 
+    ran_out = lambda t: t.startswith("By this count it ran out about ")   # noqa: E731
+
     def now_(m):
         paused = m["sched"] and all(" (paused)" in x for x in m["sched"].removesuffix(" · no reminders").split("; "))
         sched = m["sched"] and (m["sched"].removesuffix(" · no reminders") if paused else m["sched"]).replace(" (paused)", "")
-        return {**named(m), "sched": sched, "listed": m["listed"].removeprefix(STRONG.get(m["name"], "\0") + " · ")}
+        when = m["when"].replace(" · counted to ", " · by this count, ran out about ") if any(ran_out(supply_(t)) for t in page["pages"][m["key"]]["supply"] or ()) else m["when"]
+        return {**named(m), "when": when, "sched": sched, "listed": m["listed"].removeprefix(STRONG.get(m["name"], "\0") + " · ")}
 
     def supply_(t):
-        t = re.sub(r"^Counted to (.*), (?:about )?(\d+ days?|today)( from today| ago)?\.$", lambda m: f"By this count, enough until about {m[1]}, {m[2]}{(m[3] or '').replace('from today', 'from now')}.", t)
+        t = re.sub(r"^Counted to (.*), (\d+ days? ago)\.$", r"By this count it ran out about \1, \2.", t)
+        t = re.sub(r"^Counted to (.*), (?:about )?(\d+ days?|today)( from today)?\.$", lambda m: f"By this count, enough until about {m[1]}, {m[2]}{(m[3] or '').replace('from today', 'from now')}.", t)
         return t.replace("Not counted: no fill in the records.", phone_meds.NO_FILL)
 
     def page_(key, p):
@@ -334,7 +338,9 @@ def as_phone(page, today):
         supply_said = p["supply"] and [supply_(t) for t in p["supply"]]
         if p["kind"] == "Your own entry" and not p["fills"] and supply_said == [phone_meds.NO_FILL]:   # (the phone has nothing to say of it)
             supply_said = None
-        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
+        facts = [x for x in p["facts"] if x[0] != "Why it stopped" or [x[0], x[1]] not in [c[:2] for c in p["change"]]]   # (said once, among what was changed)
+        return {**p, "facts": facts, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"],
+                "supply": supply_said, "low": p["low"] and not any(map(ran_out, supply_said or ()))}
     return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
             "ended": [named(m) for m in page["ended"]], "pages": {k: page_(k, p) for k, p in page["pages"].items()}}
 
@@ -776,6 +782,21 @@ class Page(Same):
         with database() as db:
             self.assertEqual([a["unit"] for a in med_reminders.listing(db, pid)[0]["amounts"]] + [d["unit"] for d in med_log.listing(db, pid)], ["tablets"] * 3)
 
+    def test_a_supply_that_ran_out(self):
+        """By the count alone: it's said in the past, and never as running low; the day it ends is still "today", and running low."""
+        settle()
+        pid = profile()
+        bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-01-01"), rx("Fictionamide 10 mg tablet", "2026-11-05", daysSupply="30")))
+        for day, page, short, low in (("2026-12-04", "By this count, enough until about Dec 5, 2026, 1 day from now.", "about 1 day left", True),
+                                      ("2026-12-05", "By this count, enough until about Dec 5, 2026, today.", "counted to Dec 5, 2026", True),
+                                      ("2026-12-06", "By this count it ran out about Dec 5, 2026, 1 day ago.", "by this count, ran out about Dec 5, 2026", False),
+                                      ("2026-12-25", "By this count it ran out about Dec 5, 2026, 20 days ago.", "by this count, ran out about Dec 5, 2026", False),
+                                      ("2027-01-05", "Counted to Dec 5, 2026; no fill in the records since.", None, False)):
+            with self.subTest(day), now(f"{day}T12:00"):
+                (m,), got = meds_of(pid)["now"], page_of(pid, phone_meds.ref("fictionamide"))["supply"]
+                self.assertEqual((got["lines"][0], bool(got["low_said"]), m["supply_said"], bool(m["low_said"])), (page, low, short, low))
+        self.agrees({"ran out": pid}, moments=("2026-12-05T12:00", "2026-12-25T12:00"))
+
     def test_no_pharmacy_of_ones_own(self):
         """A medication typed in with no fill says nothing of its supply; one of the records does, and one's own with a count of what's left."""
         settle()
@@ -857,7 +878,7 @@ class Page(Same):
 
     def test_no_records(self):
         pid = profile()
-        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0, "unsure_said": [], "damaged": None})
+        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0, "doses_said": None, "unsure_said": [], "damaged": None})
 
     def test_with_no_zone_or_format_set(self):
         """Then it's this machine's zone, as the page takes the browser's, and the month first."""
@@ -1106,6 +1127,38 @@ class Doses(unittest.TestCase):
             did = tap(p, x["id"], state, **more, **({"seen": page(p)["dose"]["seen"]} if more.get("at") == "07:15" else {})).json()["logged_id"]
             amounts += [r["said"].split(" · ")[2:] for r in page(p)["rows"] if r["id"] == did]
         self.assertEqual(amounts, [["1 tablet"], ["1 tablet"], ["1 tablet"], ["2 puffs"], []])
+
+    def test_a_dose_whose_schedule_gives_0(self):
+        """As an older export may: taken, late or skipped, it's logged with no amount, and what's left is counted as before. One typed as 0 is refused."""
+        none = {"amount": 0.0, "unit": "tablet"}
+
+        def zero(pid, key, times, need=False):
+            with database() as db, dbm.transaction(db):
+                s = phone.session(db)
+                r = med_reminders.check(db, pid, key, list(times), DAILY, "2026-12-01", None, NY, None, None, need, None)
+                med_reminders.add(db, pid, s, {**r, "amounts": [none] * len(times), "dose": none if need else None}, True)
+        for state, more in (("taken", {}), ("late", {"at": "11:40"}), ("skipped", {})):
+            with self.subTest(state):
+                pid = simple(None)
+                zero(pid, "fictionamide", ("08:00",))
+                row = meds_of(pid)["today"][0]
+                self.assertEqual(row["amount_said"], "0 tablet")
+                with database() as db:
+                    was = supply.estimate(db, pid, datetime.date(2026, 12, 11))
+                got = tap(pid, row["id"], state, **more)
+                self.assertEqual(got.status_code, 201, got.json())
+                self.assertEqual([r["state"] for r in got.json()["today"]], [state])
+                with database() as db:
+                    self.assertEqual([(d["status"], d["slot"], d["amount"], d["unit"]) for d in med_log.listing(db, pid)], [(state, "08:00", None, "")])
+                    self.assertEqual(supply.estimate(db, pid, datetime.date(2026, 12, 11)), was)
+        need = profile()
+        bring(need, listed(med("Needalin 100 mcg inhaler", "2026-01-01")))
+        zero(need, "needalin", (), True)
+        self.assertEqual(tap(need, meds_of(need)["any_time"][0]["id"]).status_code, 201)
+        with database() as db:
+            self.assertEqual([(d["amount"], d["unit"]) for d in med_log.listing(db, need)], [(None, "")])
+            with self.assertRaises(med_log.DoseError):
+                med_log.check(db, need, "needalin", "2026-12-11T08:00", "taken", amount=none)
 
     def test_one_key_logs_once(self):
         pid = simple(None)

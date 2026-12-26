@@ -369,7 +369,7 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
             del pages
             named = title_of(title or files[0])
             if paper:   # (a title that was typed is no path: "Results 5/3")
-                named, t = paper[0], paper[1] + t[10:] if paper[1] else t
+                named, t = paper[0], paper[1] or t
             docs = [_written(db, pid, who, made, files[0], named, "pdf", data, t)]
         else:   # each file checked, then written to its own upload, before the next is read: one held at a time
             docs, by_sha = [], {}
