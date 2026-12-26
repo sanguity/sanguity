@@ -278,7 +278,10 @@ median of two runs). **level 5** (slice 4, below, with the last two asked early)
   script is fetched anew at each visit; the pages themselves are never kept, so an update shows at once. The Overview's
   ready drops from 3,972 to 3,302 ms (deep links: Labs' charts 3,986 ms, Costs 3,587 ms). Whole loads: Settings 2,479 → 2,133 ms, Sources 2,510 →
   2,071, Sharing 2,642 → 2,184, the guide 1,736 → 1,556, Household 1,547 → 1,404, Help 1,608 → 1,586. The first paints
-  are the same. The `release-image` job compares every joined file, page and the worker's list with the tool's.
+  are the same. With the service worker installing meanwhile, everything over one such line, the big profile's Overview
+  is ready in 7.6 s instead of 10.0 on a first visit and 4.3 s instead of 6.4 on the next; the worker has more to keep
+  (each page has files of its own) but is done no later, as it takes the page's own from the browser's copy (16.1 s,
+  before 17.7). The `release-image` job compares every joined file, page and the worker's list with the tool's.
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
