@@ -520,6 +520,80 @@ class OnceDamaged(Walk):
         self.assertEqual(inside("POST", f"/api/profiles/{r.pid}/imports/{iid}/undo").status_code, 409)   # (they'd be lost by it)
         self.assertEqual(shown(r.pid), {"abc"})
 
+    def twice(self, r):
+        """What Robin adds next, undone and added again: its numbers."""
+        got = []
+        for _ in range(2):
+            got.append(brought(r.pid, files_of(events=[visit(7, "Another exam")], watch=watch_of("c", KEY_C)))[1]["import"])
+            self.assertEqual(shown(r.pid), {"abc"})
+            undone(r.pid, got[-1])
+        self.assertEqual(shown(r.pid), {"ab"})
+        return got
+
+    def test_another_persons_activity_whose_rows_were_lost(self):
+        """The rows of Olive's imports and the count of them are lost: what Robin adds and undoes hides none of her days, from her files or her merged one."""
+        for left in ("files", "merged"):
+            with self.subTest(left):
+                self.setUp()
+                r, olive = robin(), robin()
+                self.lost(f"DELETE FROM imports WHERE id IN ({olive.a}, {olive.b})", "DELETE FROM sqlite_sequence WHERE name='imports'")
+                if left == "merged":
+                    gone(watch_store.imports_dir(olive.pid))
+                self.assertFalse({olive.a, olive.b} & set(self.twice(r)))
+                self.assertEqual((shown(olive.pid), exported(olive.pid)[0]), ({"ab"}, "ab"))
+                brought(olive.pid, files_of(watch=watch_of("c", KEY_C)))
+                self.assertEqual(shown(olive.pid), {"abc"})
+
+    def test_another_persons_records_whose_import_was_lost(self):
+        """Her export still has them, and what Robin adds and undoes takes none of them."""
+        r, olive = robin(), new_profile()
+        iid = brought(olive, files_of(events=[visit(1, "Her exam"), visit(2, "Her other exam")]))[1]["import"]
+        self.lost(f"DELETE FROM imports WHERE id={iid}", "DELETE FROM sqlite_sequence WHERE name='imports'", f"UPDATE jobs SET import_id=NULL WHERE import_id={iid}")
+        hers = lambda: made.DB.execute("SELECT id, body FROM events WHERE profile_id=? AND import_id=?", (olive, iid)).fetchall()   # noqa: E731
+        was = [tuple(x) for x in hers()]
+        self.assertEqual(len(was), 2)
+        self.assertNotIn(iid, self.twice(r))
+        self.assertEqual([tuple(x) for x in hers()], was)
+
+    def test_a_number_no_phone_could_have_reached(self):
+        """One that a damaged row names, or the count, stops no later import, nor makes numbers that a backup can't be brought back with."""
+        most = 2**63 - 1
+        self.addCleanup(made.DB.execute, "UPDATE sqlite_sequence SET seq=1000 WHERE name='imports'")   # (what the tests after count from)
+        for sql in ("UPDATE jobs SET import_id={}", "UPDATE sqlite_sequence SET seq={} WHERE name='imports'",
+                    "INSERT INTO import_undos(profile_id, import_id, at, by_name, entry) VALUES((SELECT MAX(id) FROM profiles), {}, 0, 'x', 'x')",
+                    "INSERT INTO imports(id, profile_id, at, origin, format) VALUES({}, (SELECT MAX(id) FROM profiles), 0, 'upload', 'sanguity')"):
+            for number in (most, 2**53):
+                with self.subTest(sql, number=number):
+                    self.setUp()
+                    made.DB.execute("UPDATE sqlite_sequence SET seq=1000 WHERE name='imports'")
+                    r = robin()
+                    brought(r.pid, files_of(events=[visit(1, "Exam")]))
+                    self.lost(sql.format(number))
+                    got = []
+                    for _ in range(2):
+                        with dbm.transaction(made.DB):
+                            got.append(records.store(made.DB, r.pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload", fmt="sanguity"))
+                    self.assertEqual(got, [r.b + 2, r.b + 3])
+
+    def test_a_number_that_cant_be_asked_for_now(self):
+        """A table that's busy, or memory that's short, ends the save, to be tried again; one that's damaged doesn't."""
+        r = robin()
+        self.lost()
+
+        class Db:
+            def __init__(self, code):
+                self.code = code
+
+            def execute(self, sql, *a):
+                if "import_undos" in sql and "MAX" in sql:
+                    e = sqlite3.OperationalError("made up")
+                    e.sqlite_errorcode = self.code
+                    raise e
+                return made.DB.execute(sql, *a)
+        for code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_NOMEM):
+            self.assertRaises(sqlite3.OperationalError, watch_store.new_number, Db(code), r.pid)
+        self.assertEqual(watch_store.new_number(Db(sqlite3.SQLITE_CORRUPT), r.pid), r.b + 1)
+
     def test_an_undone_import_stays_undone(self):
         """Its file couldn't be looked at as it was undone, and can be again."""
         r = robin()
