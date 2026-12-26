@@ -300,6 +300,20 @@ class Whose(Left):
                     pass
                 self.assertEqual(self.exported(), (names, said))
 
+    def test_one_that_waits_for_its_columns(self):
+        """A spreadsheet whose columns aren't known waits as the others do: it's in the export, on a sound phone and on one that lost something."""
+        self.stays("mine.csv", CSV)
+        jid = sent(self.pid, [("odd.csv", b"When,What,How much,Of\n2025-04-01,Ferritin,41,ng/mL\n")])
+        self.assertTrue(summary(jid)["columns"])
+        for _ in range(2):
+            self.assertEqual(self.exported(), (["mine.csv", "odd.csv"], None))
+            with ended():
+                pass
+        self.damage()
+        self.assertEqual(self.exported(), (["mine.csv", "odd.csv"], None))
+        self.assertEqual(inside("POST", f"/api/profiles/{self.pid}/jobs/{jid}/discard").status_code, 200)
+        self.assertEqual(self.exported(), (["mine.csv"], None))
+
     def test_what_cant_be_placed(self):
         """A file whose row says nothing of whose it is any more, or something that can't be: it's left out, that's said, and it stays."""
         lost = "{} of the added files {} left out, as it isn't sure whose {}: part of what this phone keeps is damaged. {} still on this phone."

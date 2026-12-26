@@ -2274,8 +2274,12 @@ def held_back(db, pid):
 
 def _waits_to_be_kept(summary):
     """(phone mode) Whether a waiting job's sealed summary is _offer_keep's; so too one that can't be read: nothing tells what its files are."""
+    return _waits_for(summary, "keep")
+
+
+def _waits_for(summary, what):
     try:
-        return bool(json.loads(crypto.dec(summary)).get("keep")) if summary else False
+        return bool(json.loads(crypto.dec(summary)).get(what)) if summary else False
     except (crypto.KeyError_, ValueError):
         return True
 
@@ -2294,11 +2298,13 @@ def not_read(db, pid):
 
 
 def placed(db, pid):
-    """(phone mode) ({the ready uploads whose files may be in an export of the profile}, {those that can't be placed}). In it goes what is
+    """(phone mode) ({the ready uploads whose files may be in an export of the profile}, {those that can't be placed}, {those no job has}). In it goes what is
     of an import of the profile's own that stands, or that waits at its review, or of a document of its; not what was dismissed, undone or never
     read, nor the photos and PDFs that were kept as documents, as they came. Such files are gone from a sound phone, but one whose
     database lost something deletes none (phone.may_clear). There a row can be gone too, another's by now or as it was before, so what says
-    whose a file is has to agree: the upload, its job, and the import or something it brought. Where that doesn't, nobody is given it."""
+    whose a file is has to agree: the upload, its job, and the import or something it brought. Where that doesn't, nobody is given it. On a sound
+    phone it's the person's own whatever else is so of it. One that no job has is only being added there."""
+    sound = phone.may_clear()
     def of(sql, *a):
         return {r[0] for r in db.execute(sql, a)}
     undone = of("SELECT import_id FROM import_undos WHERE profile_id=?", pid)
@@ -2315,23 +2321,26 @@ def placed(db, pid):
         with contextlib.suppress(crypto.KeyError_, ValueError):
             if r["import_id"] is None or r["import_id"] in stands:
                 docs.append(os.path.realpath(crypto.dec(r["path"])))
-    goes, unsure = set(), set()
+    goes, unsure, none = set(), set(), set()
     for u in db.execute("SELECT id, put_back FROM uploads WHERE profile_id=? AND state='ready'", (pid,)).fetchall():
         root = os.path.realpath(uploads.folder(pid, u["id"])) + os.sep
-        found = {_places(r, pid, stands) for r in jobs_.get(u["id"], ())}
+        found = {_places(r, pid, stands, sound) for r in jobs_.get(u["id"], ())}
         if True in found or u["put_back"] or any(p.startswith(root) for p in docs):
             goes.add(u["id"])
-        elif not found or None in found:
+        elif not found:
+            none.add(u["id"])
+        elif None in found:
             unsure.add(u["id"])
-    return goes, unsure
+    return goes, unsure, none
 
 
-def _places(r, pid, stands):
+def _places(r, pid, stands, sound):
     """(placed) Whether job r's upload may be in an export of the profile; None where that can't be told."""
     if r["profile_id"] != pid:
         return None
     if r["state"] == "preview":
-        return True if _waits_to_be_kept(r["summary"]) or os.path.isfile(preview_path(pid, r["id"])) else None   # (the first: held_back's)
+        # (the first: held_back's. One that waits for its columns to be matched has no preview file yet)
+        return True if sound or _waits_to_be_kept(r["summary"]) or _waits_for(r["summary"], "columns") or os.path.isfile(preview_path(pid, r["id"])) else None
     # (a done one's: a payments file goes as its rows are chosen, and a scan's copy is a document's own)
     if r["state"] != "done" or r["import_id"] is None or r["importer"] in registry.chooses() or r["importer"] and getattr(registry.get(r["importer"]), "READS_SCAN", False):
         return False
@@ -2340,7 +2349,7 @@ def _places(r, pid, stands):
             return False
     except (crypto.KeyError_, ValueError, TypeError):
         return None
-    return True if r["import_id"] in stands else None
+    return True if sound or r["import_id"] in stands else None
 
 
 FIRST_PULL_CANCELLED = "Its source was disconnected before this first pull was saved, so nothing from it was kept."

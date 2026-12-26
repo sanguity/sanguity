@@ -224,7 +224,7 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
     p = export.plan(db, pid, cycle=True, activity=True, reader=s["id"], watch=watch)
     _without_unread(db, pid, p, lost, mine, damaged)
     lost.may = lost.may or again and lost.said() is None
-    lost.unplaced = p["unplaced"] if damaged or not phone.may_clear() else 0   # (on a sound phone: files that are being added now)
+    lost.unplaced = p["unplaced"] + (p["jobless"] if damaged or not phone.may_clear() else 0)   # (on a sound phone: files that are being added now)
     p["incomplete"] = lost.said()
     p["readme"] = lambda now, names, gone: readme(p, now, names, gone)
     for e in p["activity"]:
