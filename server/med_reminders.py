@@ -34,8 +34,9 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 On a phone (phone mode) the phone app's Today and reminders take the times as the phone's own clock, whatever a line's zone
 (phone_reminders.py).
 """
-import decimal, json, math, re
+import json, math, re
 from datetime import date, datetime, time as Time, timedelta, timezone
+from decimal import Decimal
 
 from . import bidi, calendar, clock, config, crypto, med_log, medications, stale
 
@@ -45,6 +46,7 @@ TIMES_MAX = 24        # doses a day on one line
 UNIT_MAX = 40
 AMOUNT_MAX = 100000
 KEPT = 6              # (phone mode) decimals an amount can have: one with more is refused, never rounded
+AMOUNT_MIN = 0.000001   # (a smaller one the page would write as 1e-7)
 REMINDER_MINUTES = 15   # how long each event lasts in a calendar: a short mark, not a block of time
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -88,22 +90,20 @@ def current(db, pid):
 
 
 def over(n):
-    """(phone mode) Whether the number n has more decimals than an amount keeps there (KEPT)."""
+    """(phone mode) Whether the number n has more decimals than an amount can have there (KEPT)."""
     return config.PHONE and round(float(n), KEPT) != n
 
 
-def number(n):
-    """An amount's number, said: 2.0 is "2". In phone mode each of its digits, however many (0.000025, 1234.5678)."""
-    return f"{n:g}" if not config.PHONE else str(int(n)) if float(n).is_integer() else f"{decimal.Decimal(repr(n)):f}"
-
-
-def amount(v, what="amount"):
-    """{amount, unit} as kept: amount a number above 0 (None: none given), unit up to UNIT_MAX characters; or
-    ReminderError. v: {amount, unit}, or None. Rounded to 4 decimals, in phone mode kept as given (over)."""
+def amount(v, what="amount", kept=False):
+    """{amount, unit} as kept: amount a number above 0 as it was given, never rounded (#2115: 0.00025 mg was kept as
+    0.0003), None: none given; unit up to UNIT_MAX characters; or ReminderError. v: {amount, unit}, or None. kept: an
+    export's, as it was kept, so 0 too (one under 0.00005 was rounded to it)."""
     v = v if isinstance(v, dict) else {}
     n, unit = v.get("amount"), v.get("unit")
-    if n is not None and (isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n <= AMOUNT_MAX or n != n):
+    if n is not None and (isinstance(n, bool) or not isinstance(n, (int, float)) or not (0 < n <= AMOUNT_MAX or kept and n == 0)):
         raise ReminderError(f"Give the {what} as a number above 0.", "amount")
+    if n is not None and 0 < n < AMOUNT_MIN:
+        raise ReminderError(f"The {what} must be at least {number(AMOUNT_MIN)}.", "amount")
     if unit is not None and not isinstance(unit, str):
         raise ReminderError("Give the unit as words: tablets, ml.", "amount")
     if n is not None and over(n):
@@ -111,7 +111,13 @@ def amount(v, what="amount"):
     unit = " ".join((unit or "").split())
     if len(unit) > UNIT_MAX:
         raise ReminderError(f"The unit is too long (at most {UNIT_MAX} characters).", "amount")
-    return {"amount": None if n is None else round(float(n), KEPT if config.PHONE else 4), "unit": unit}
+    return {"amount": None if n is None else float(n), "unit": unit}
+
+
+def number(n):
+    """A number written out in full, as the page writes it (doserow.js mrAmt): "0.00004", "1234.567", "2"."""
+    s = format(Decimal(repr(float(n))), "f")
+    return s.rstrip("0").rstrip(".") if "." in s else s
 
 
 def said(a):
@@ -123,15 +129,18 @@ def said(a):
 
 def together(amounts):
     """The doses at one time, said: "2 tablets"; "1 tablet and 5 ml"; two alike "2 doses of 1 tablet" (not "1 tablet
-    and 1 tablet"), "2 doses" with none given; "" for one with none. amounts: said() of each."""
+    and 1 tablet"), "2 doses" with none given; "1 tablet and a dose without an amount" (#2115); "" for one with none.
+    amounts: said() of each."""
     if len(amounts) > 1 and len(set(amounts)) == 1:
         return f"{len(amounts)} doses" + (f" of {amounts[0]}" if amounts[0] else "")
-    return " and ".join(a for a in amounts if a)
+    none = amounts.count("")
+    return " and ".join([a for a in amounts if a]
+                        + ([f"{none} doses without an amount" if none > 1 else "a dose without an amount"] if none and len(amounts) > 1 else []))
 
 
-def line(times, amounts, days, start, until, asneeded=False, dose=None):
+def line(times, amounts, days, start, until, asneeded=False, dose=None, kept=False):
     """A schedule line's times (in order, with their amounts), days, from, until, As needed and its usual amount, as
-    kept; or ReminderError."""
+    kept; or ReminderError. kept: an export's (amount)."""
     if asneeded:
         times, amounts = [], []
     elif not isinstance(times, list) or not times:
@@ -144,14 +153,14 @@ def line(times, amounts, days, start, until, asneeded=False, dose=None):
         amounts = [None] * len(times)
     if not isinstance(amounts, list) or len(amounts) != len(times):
         raise ReminderError("Give an amount, or none, for each time.", "amount")
-    pairs = sorted(zip(times, (amount(x) for x in amounts)), key=lambda p: p[0])   # stable: two at a time keep their order
+    pairs = sorted(zip(times, (amount(x, kept=kept) for x in amounts)), key=lambda p: p[0])   # stable: two at a time keep their order
     if not isinstance(days, list) or not days or not all(d in DAYS for d in days):
         raise ReminderError("Pick at least one day of the week.", "days")
     a = _date(start, "from")
     b = _date(until, "until") if until else None
     if b and b < a:
         raise ReminderError("The until date is before the from date.", "until")
-    usual = amount(dose, "usual amount") if asneeded and dose else None
+    usual = amount(dose, "usual amount", kept) if asneeded and dose else None
     return {"times": [t for t, _ in pairs], "amounts": [x for _, x in pairs], "days": [d for d in DAYS if d in days],
             "from": a.isoformat(), "until": b.isoformat() if b else None, "asneeded": bool(asneeded),
             "dose": usual if usual and (usual["amount"] is not None or usual["unit"]) else None}

@@ -133,6 +133,8 @@ def compared(db, was, now, how, memory=None, named=None, own=(), will=False, but
                 if at[0] in ("med_reminders", "med_doses"):
                     its_ = gone.setdefault(name0 or under, {})
                     its_[at[0]] = its_.get(at[0], True) and r.get("mine", False)
+                    if ran and r0["remind"] and not r0["body"].get("asneeded"):
+                        its_["rang"] = True
             elif moved and until:
                 says.goes(at, r, until, under, none=True)
             if ran and name0 not in gone:
@@ -298,7 +300,7 @@ class _Says:
         self.all.setdefault((("Part of the schedule of " if part else "The schedule of ", (name,), f"{' and its reminders' if rings else ''} {be}."), None), None)
 
     def gone(self, name, what):
-        """what: {the table of what stays: whether the person made all of it}."""
+        """what: {the table of what stays: whether the person made all of it; "rang": True where a line of it reminded}."""
         does = "goes too" if self.will else "isn't among your medications any more"
         if "med_reminders" not in what:
             its = "Its logged doses stay"
@@ -306,7 +308,8 @@ class _Says:
             its = "The schedule you made for it and its logged doses stay" if what["med_reminders"] else "Its schedule and logged doses stay"
         else:
             its = "The schedule you made for it stays" if what["med_reminders"] else "Its schedule stays"
-        self.all.setdefault((((name,), f" {does}. {its}."), None), None)
+        rang = "" if not what.get("rang") else ", but its reminders stop" if self.will else ", but its reminders have stopped"
+        self.all.setdefault((((name,), f" {does}. {its}{rang}."), None), None)
 
     @staticmethod
     def _names(parts, to, most, other):

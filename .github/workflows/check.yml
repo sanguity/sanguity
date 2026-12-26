@@ -251,7 +251,7 @@ jobs:
         run: python tests/test_phone_schedule.py
 
       - name: "The phone app's Timeline and one record in words: the same rows, lines and results as the page's own code gives; its search and corrections"
-        if: matrix.shard == 5
+        if: matrix.shard == 6
         run: python tests/test_phone_timeline.py
 
       - name: "One person's lab series, ready to show: the same names, units, values, ranges, flags and places as the page's own code gives"
@@ -267,7 +267,7 @@ jobs:
         run: python tests/test_phone_reader.py
 
       - name: "The phone app's review of an import: in words, true to the web page's counts, nothing saved while a question is open; what an export changes named with its record"
-        if: matrix.shard == 5
+        if: matrix.shard == 6
         run: python tests/test_phone_review.py
 
       - name: "Results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is"
@@ -316,7 +316,7 @@ jobs:
 
 
       - name: "Activity data in the phone app that's damaged, cut short, gone or can't be read: the app opens, and reminders, medications, exports and backups work"
-        if: matrix.shard == 5
+        if: matrix.shard == 6
         run: python tests/test_phone_activity.py
 
       - name: "A whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked"

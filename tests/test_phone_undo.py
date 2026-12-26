@@ -179,7 +179,7 @@ def earlier(pid):
 
 
 TENSES = {"will then be": "is now", "will be paused": "is paused", "Check then that": "Check that", "you already have:": "you already had:", "you already have.": "you already had.", "won't start again by itself": "isn't started again by itself", "will run again": "runs again",
-        "will stay paused": "stays paused", "” goes too. ": "” isn't among your medications any more. ", "and its reminders stop": "and its reminders have stopped", "” stops": "” has stopped"}
+        "will stay paused": "stays paused", "” goes too. ": "” isn't among your medications any more. ", "its reminders stop": "its reminders have stopped", "” stops": "” has stopped"}
 
 HERE = {"It": "It's", "They": "They're", "it": "it's", "they": "they're"}
 PAUSED = "(is|are|will be) paused"   # (what stays paused isn't paused by it)
@@ -610,8 +610,8 @@ class Medications(Undo):
                 with dbm.transaction(db):
                     db.execute("INSERT INTO med_doses(profile_id, body, created_name, created) VALUES(?, ?, 'me', 1)",
                                (pid, records._enc({"med": own["key"] if more == "Fictin" else medications.med_key(more), "name": m["name"], "t": f"{NEW}T08:00", "status": "taken"})))
-                said = f"“{more}” isn't among your medications any more. The schedule you made for it and its logged doses stay."
-                self.assertEqual(self.told(pid, iid), (said.replace("isn't among your medications any more", "goes too"),) * 2)
+                said = f"“{more}” isn't among your medications any more. The schedule you made for it and its logged doses stay, but its reminders have stopped."
+                self.assertEqual(self.told(pid, iid), (said.replace("isn't among your medications any more", "goes too").replace("have stopped", "stop"),) * 2)
                 self.assertEqual(self.undo(pid, iid), said)
                 self.assertEqual(self.note(pid, iid), said)
                 self.assertEqual(len(rows_of(pid, "med_reminders")), 2)
@@ -1433,8 +1433,8 @@ class Medications(Undo):
         (m,) = self.medications(pid)
         self.scheduled(pid, m["key"])
         self.dosed(pid, "Otheramide")
-        said = "“Otheramide 5 mg” isn't among your medications any more. The schedule you made for it and its logged doses stay."
-        self.assertEqual(self.told(pid, iid), (said.replace("isn't among your medications any more", "goes too"),) * 2)
+        said = "“Otheramide 5 mg” isn't among your medications any more. The schedule you made for it and its logged doses stay, but its reminders have stopped."
+        self.assertEqual(self.told(pid, iid), (said.replace("isn't among your medications any more", "goes too").replace("have stopped", "stop"),) * 2)
         self.assertEqual(self.undo(pid, iid), said)
 
 
@@ -1454,7 +1454,7 @@ class Rings(Undo):
         self.added(pid, an_export([self.O]))
         iid = self.added(pid, an_export([self.F]))
         i = self.line(pid, "Fictionamide 5 mg")
-        self.assertEqual(self.undo(pid, iid), "“Fictionamide 5 mg” isn't among your medications any more. The schedule you made for it stays.")
+        self.assertEqual(self.undo(pid, iid), "“Fictionamide 5 mg” isn't among your medications any more. The schedule you made for it stays, but its reminders have stopped.")
         self.assertEqual((self.reminders(pid), self.lines(pid)[i]), (0, ("fictionamide", 0)))
         return pid, i
 
@@ -2124,7 +2124,7 @@ class Rings(Undo):
                     self.damaged(pid, hurt[0], e if hurt[0] == "events" else min(rows_of(pid, "edits")), hurt[1])
                     then, note = self.told(pid, iid)
                     said = self.undo(pid, iid)
-                    self.assertEqual((then.endswith(gone.replace("isn't among your medications any more", "goes too")), note), (True, then))
+                    self.assertEqual((then.endswith(gone.replace("isn't among your medications any more", "goes too").replace("have stopped", "stop")), note), (True, then))
                     self.assertEqual((said, self.lines(pid)[i], self.reminders(pid)), (gone, ("newinol", 0), 0))
         for mine in (True, False):
             for hurt in (("events", "body"), ("edits", "target_key")):

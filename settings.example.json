@@ -19,7 +19,7 @@
     "EXT": "Outside lab"
   },
   "tabs": {
-    "order": ["overview", "health", "medications", "timeline", "documents", "words", "labs", "costs"],
+    "order": ["overview", "health", "medications", "timeline", "documents", "labs", "costs"],
     "hidden": []
   },
   "visitWorkouts": [

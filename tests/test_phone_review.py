@@ -1985,7 +1985,8 @@ def notes_of_lines():
             "two": [(dose, {}, ["Bb", "Cc"], "Dd", False), (dose, {}, ["Bb"], "Dd", False), *((("med_reminders", 1), line_, of, "Dd", True) for of in (["Dd"], ["Bb"], ["Bb", "Cc"]))], "doubt": [(dose, {}, "Aa", to, False) for to in ("Aa", "Bb")], "stays": [(dose, {}, "Aa", ["Bb"], False)],
             "line": [(what, dose, {}, "Aa") for what in ("had", "held", "again")] + [("had", ("med_reminders", 1), line_, "Aa", True)],
             "stops": [("Aa", {**line_, "remind": on}, part) for on in (0, 1) for part in (False, True)],
-            "gone": [("Aa", dict.fromkeys(x, mine)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses")) for mine in (True, False)]}
+            "gone": [("Aa", dict.fromkeys(x, mine)) for x in (("med_reminders",), ("med_doses",), ("med_reminders", "med_doses")) for mine in (True, False)]
+            + [("Aa", {"med_reminders": mine, "rang": True, **more}) for mine in (True, False) for more in ({}, {"med_doses": True})]}
     if set(ways) != {k for k in vars(phone_lines._Says) if not k.startswith("_")} - {"notes"}:
         raise AssertionError("another sentence: say it here")
     with mock.patch.object(phone_review, "_scheduled", lambda body: "1 logged dose"):   # weakened: a stand-in for a count, as only the sentences round it are gathered

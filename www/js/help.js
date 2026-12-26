@@ -2,8 +2,8 @@
    util-app.js exportWhere's, the one the getting-started guide's step 2 shows. This asks who's signed in (signed out, to
    sign in; a password to replace or a second factor to set up first, there), fills the profile menu, carries the
    profile shown into the links to Sources and the guide (nav.js's SgNav.carry, as the menus' links: #397), and
-   focuses a section's heading when the address names one (#about, #records, #safe, #ask: the palette's way to them).
-   Reads no records; plain script, one global scope. */
+   focuses a section's heading when the address names one (#about, #records, #words, #safe, #ask: the palette's way to
+   them). What does this word mean? is words.js's, started here. Reads no records; plain script, one global scope. */
 "use strict";
 
 /* the heading of the section the address names, focused (the browser has scrolled to the section). On the page's
@@ -35,6 +35,7 @@ async function helpStart() {
   if (me.demo) for (const e of document.querySelectorAll("main [data-nodemo]")) e.hidden = true;   // (demo mode) Sources isn't served
   { const w = plainHttpWarning(); if (w) { const b = document.getElementById("insecure"); b.textContent = w; b.hidden = false; } }
   helpCarry(SgNav.profiles(me.profiles));
+  explainLoad().then(wordsStart);
   const pick = document.getElementById("profile");
   if (pick) pick.addEventListener("change", () => helpCarry(pick.value));
 }

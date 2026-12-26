@@ -16,7 +16,7 @@ PAGES = ["index", "login", "setup", "account", "import", "settings", "providers"
 # (#1321, cold-load 2) the records page's scripts that load when their tab is first opened (app.js TAB_FILES), in
 # index.html's order: Labs' charts call Body's (trends.js chartCard → health.js vitalLink)
 TAB_SCRIPTS = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"],
-               "health": ["growth", "health"], "costs": ["costs"], "words": ["words"]}
+               "health": ["growth", "health"], "costs": ["costs"]}
 # (#1321) the records page's scripts in their order, early.js and theme.js first: its markup's, with TAB_FILES' in their places. One a
 # line: a script added to the records page (its markup, the first load, unless it only draws a waiting tab) is a line here
 RECORDS_SCRIPTS = [
@@ -85,12 +85,11 @@ RECORDS_SCRIPTS = [
     "health-data",
     "health",
     "ins-desk",
-    "words",
     "app",
 ]
 # (#1321) where a first-load script names a tab script's name, and why that's safe: {(file, place): names}
 TAB_CROSSINGS = {
-    ("app.js", "renderAll"): {"labAgain", "renderCosts", "renderHealth", "renderWords"},   # only once the tab's scripts are in (tabIn), else tabWait
+    ("app.js", "renderAll"): {"labAgain", "renderCosts", "renderHealth"},   # only once the tab's scripts are in (tabIn), else tabWait
     ("app.js", "load"): {"renderCharts"},   # #optMarks and #optSmooth's onchange: in #view-labs, hidden while Labs waits
     ("charts.js", "load"): {"drawChart", "drawTrack", "hRange", "hSpan", "hmLabs", "labAxisDraw", "labMatch", "renderCharts",
                             "renderHealth", "renderHeatmap"},   # panZoom's callbacks, on charts a tab's own scripts drew

@@ -1110,7 +1110,7 @@ class Amounts(Case):
                 watch = {"med_doses": [["2026-12-01T08:00:00-05:00", "Fictipril", "taken", n, "mg"]]}
                 self.assertEqual(med_log.phone_doses(watch)[0]["dose"], words)
         with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
-            self.assertEqual((med_reminders.amount({"amount": 0.00025})["amount"], med_reminders.said({"amount": 1234.5678, "unit": "mg"})), (0.0003, "1234.57 mg"))
+            self.assertEqual((med_reminders.amount({"amount": 0.00025})["amount"], med_reminders.said({"amount": 1234.5678, "unit": "mg"})), (0.00025, "1234.5678 mg"))
 
 
 class Refused(Case):

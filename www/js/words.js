@@ -1,17 +1,18 @@
-/* Sanguity · Words in your records (#1520 slice 11): one searchable, plain-language page (#words) built from the same
-   explanations index the popovers use (GET explanations, server/explanations.py, loaded by explain.js). Sections sit in
-   spec order: Results, Panels, Labs (A–Z by the name the person sees, else the app's own name for it, the index's; only
-   labs this profile has by default, with a Show all labs toggle), Units, Costs, Record kinds.
+/* Sanguity · What does this word mean? (#1520): Help's section #words, a plain-language glossary built from the same
+   explanations index the ? popovers use (GET explanations, server/explanations.py, loaded by util-app.js). A search box
+   first: a word typed shows what it means, the entry named by it first and in full, the others closed under it. Below it the same
+   entries by kind (result words, groups of tests, labs, units, U.S. insurance words, kinds of record), each kind closed
+   and each entry closed in it, so nothing is listed until it's asked for.
 
-   Never shows a value, date, flag, range or count from any record: the only thing read from SERIES is which labs this
-   profile has (non-watch series, matched by explainFind) and each lab's shown name (nice(s.name)). Every text node is
-   built with el(..., {text}); external Read more links open in a new tab with rel=noopener noreferrer. Plain script,
-   loaded on demand with its tab (app.js TAB_FILES); all files share one global scope. */
+   About words in general: it reads no records and holds nothing of anyone's. Every text node is built with
+   el(..., {text}); Read more links open in a new tab with rel=noopener noreferrer. Plain script, one global scope. */
 "use strict";
 const WORDS_ORDER = ["results", "panels", "labs", "units", "costs", "records"];
-const WORDS_HEADINGS = {results: "Results", panels: "Panels", labs: "Labs", units: "Units", costs: "Costs", records: "Record kinds"};
-const WORDS_NOTES = {costs: "These are words U.S. health insurance uses."};   // a line under a section's heading
-const wordsState = {q: "", allLabs: false};
+const WORDS_HEADINGS = {results: "Words beside results", panels: "Groups of tests", labs: "Lab tests", units: "Units", costs: "Insurance and bills", records: "Kinds of record"};
+const WORDS_KIND = {results: "Word beside a result", panels: "Group of tests", labs: "Lab test", units: "Unit", costs: "U.S. health insurance", records: "Kind of record"};   // said by a match
+const WORDS_NOTES = {costs: "These are words U.S. health insurance uses."};   // a line first in the group
+const WORDS_FIRST = 8;   // the matches shown before Show all (one or two more are just shown)
+const wordsState = {q: "", all: false};
 
 const wordsCap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 function wordsLabPage(n, names, codesByLab) {
@@ -38,8 +39,8 @@ function wordsPanelPage(url, title) {
 }
 const wordsAlpha = (a, b) => a.title.localeCompare(b.title, "en", {sensitivity: "base"});
 
-/* build the six sections in spec order from EXPLAIN (and SERIES names only, for profile labs). Returns [] when EXPLAIN is null */
-function wordsSections({allLabs = false} = {}) {
+/* the six kinds in their order, from EXPLAIN, each {id, title, note, items}. [] when EXPLAIN is null */
+function wordsSections() {
   if (!EXPLAIN) return [];
   const byGroup = {results: [], costs: [], records: []};
   for (const [id, t] of Object.entries(EXPLAIN.terms || {})) {
@@ -68,29 +69,10 @@ function wordsSections({allLabs = false} = {}) {
     if (!labCodesByIdx.has(n)) labCodesByIdx.set(n, []);
     labCodesByIdx.get(n).push(c);
   }
-  // group non-watch series by their matched explanation entry, keeping only the shown name (never pts, dates, flags or ranges)
-  const profileLabs = new Map();
-  for (const s of (typeof SERIES !== "undefined" && Array.isArray(SERIES) ? SERIES : [])) {
-    if (!s || s.watch) continue;
-    const n = explainFind(EXPLAIN, s.name);
-    if (n == null || !EXPLAIN.labs || !EXPLAIN.labs[n]) continue;
-    const shown = nice(s.name);
-    if (!profileLabs.has(n)) profileLabs.set(n, {shown: [], raw: []});
-    const rec = profileLabs.get(n);
-    if (!rec.shown.includes(shown)) rec.shown.push(shown);
-    if (!rec.raw.includes(s.name)) rec.raw.push(s.name);
-  }
-  const labEntries = EXPLAIN.labs || [];
-  const labIndices = allLabs ? labEntries.map((_, n) => n) : [...profileLabs.keys()];
-  const labs = labIndices.map(n => {
-    const e = labEntries[n], names = labNamesByIdx.get(n) || [], mine = profileLabs.get(n);
-    const title = mine ? mine.shown[0] : names[0] || "";   // (the app's name for it, first in the index)
-    const aliases = [...new Set([...(mine ? mine.shown.slice(1) : []), ...names])];
-    const page = mine && typeof testPage === "function"
-      ? (mine.raw.map(r => testPage(r)).find(p => p && /^https:\/\//.test(p.url || "")) || wordsLabPage(n, names, labCodesByIdx))
-      : wordsLabPage(n, names, labCodesByIdx);
-    return {id: `lab-${n}`, title, aliases, measures: e.measures, why: e.why, credit: e.credit || "",
-      reviewed: e.reviewed === true, page: page || null, inProfile: !!mine};
+  const labs = (EXPLAIN.labs || []).map((e, n) => {
+    const names = labNamesByIdx.get(n) || [];   // (the app's name for it, first in the index)
+    return {id: `lab-${n}`, title: names[0] || "", aliases: names, measures: e.measures, why: e.why, credit: e.credit || "",
+      reviewed: e.reviewed === true, page: wordsLabPage(n, names, labCodesByIdx)};
   }).sort(wordsAlpha);
 
   const unitMap = new Map();
@@ -108,157 +90,94 @@ function wordsSections({allLabs = false} = {}) {
   return WORDS_ORDER.map(id => ({id, title: WORDS_HEADINGS[id], note: WORDS_NOTES[id], items: map[id]}));
 }
 
+/* what was typed, as it's looked for: small letters, single spaces, and none of the quotes, brackets, commas or question
+   mark around a word; and a word's singular ("cells" finds "cell") */
+const wordsTyped = q => String(q || "").toLowerCase().split(/\s+/).map(w => w.replace(/^["'“”‘’«(\[]+|["'“”‘’»)\].,;:!?]+$/g, "")).filter(Boolean);
+const wordsSingular = w => w.length < 4 ? w : /ies$/.test(w) ? w.slice(0, -3) + "y" : w.replace(/(ch|sh|x|ss)es$/, "$1").replace(/([^s])s$/, "$1");
+
 /* case-insensitive multi-word filter across title, aliases, text, measures and why; not the credit nor the review line,
    which most entries share */
 function wordsFilter(sections, q) {
-  const words = String(q || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = wordsTyped(q), whole = words.join(" ");
   if (!words.length) return sections;
   const out = [];
   for (const sec of sections) {
     const items = sec.items.filter(it => {
       const hay = [it.title, ...(it.aliases || []), it.text, it.measures, it.why].filter(Boolean).join(" ").toLowerCase();
-      // a unit by the way it's written too: "10³/µL" is the index's "k/ul" (explain.js explainUnitKey)
+      // a unit by the way it's written too: "10³/µL" is the index's "k/ul" (util-app.js explainUnitKey)
       const unit = w => { const k = sec.id === "units" && w.includes("/") ? explainUnitKey(w) : ""; return k && it.aliases.some(a => a.includes(k)); };
-      return words.every(w => hay.includes(w) || unit(w));
+      return unit(whole) || words.every(w => hay.includes(w) || hay.includes(wordsSingular(w)) || unit(w));
     });
     if (items.length) out.push({...sec, items});
   }
   return out;
 }
 
-function wordsItemNode(it, secId) {
+/* the entries a search finds, best first: named just so, named beginning so, a word of a name beginning so, in a name,
+   then those that only mention it; [{it, sec}] */
+function wordsHits(sections, q) {
+  const words = wordsTyped(q), asked = [...new Set([words.join(" "), words.map(wordsSingular).join(" ")])];
+  if (!words.length) return [];
+  const rank = it => Math.min(...asked.map(w => rankAs(it, w)));
+  const rankAs = (it, w) => {
+    const names = [it.title, ...(it.aliases || [])].map(n => n.toLowerCase());
+    return names.includes(w) ? 0 : names[0].startsWith(w) ? 1 : names.some(n => n.split(/[\s(]+/).some((_, k, a) => a.slice(k).join(" ").startsWith(w))) ? 2 : names.some(n => n.includes(w)) ? 3 : 4;
+  };
+  return wordsFilter(sections, q).flatMap(sec => sec.items.map(it => ({it, sec: sec.id, n: rank(it)}))).sort((a, b) => a.n - b.n);
+}
+
+/* what an entry says, under its name */
+function wordsSays(it, secId) {
   const link = it.page && /^https:\/\//.test(it.page.url || "")
-    ? el("p", {class: "words-more"}, el("a", {class: "ex-more", href: it.page.url, target: "_blank", rel: "noopener noreferrer",
+    ? el("p", {class: "words-more"}, el("a", {href: it.page.url, target: "_blank", rel: "noopener noreferrer",
       "aria-label": `${EXPLAIN_SAYS.more} ${it.page.site}: “${it.page.title}”, opens in a new tab`},
       el("span", {text: `${EXPLAIN_SAYS.more} ${it.page.site}`}), icon("external-link")))
     : null;
   const review = typeof it.reviewed === "boolean" ? (it.reviewed ? EXPLAIN_SAYS.reviewed : EXPLAIN_SAYS.notReviewed) : "";
-  const metaParts = [it.credit ? it.credit.replace(/\.$/, "") + "." : "", review].filter(Boolean);
-  const body = secId === "labs"
-    ? [el("p", {class: "words-k", text: EXPLAIN_SAYS.measures}), el("p", {text: it.measures}),
-       el("p", {class: "words-k", text: EXPLAIN_SAYS.why}), el("p", {text: it.why})]
-    : [el("p", {text: it.text})];
-  return el("article", {class: "words-item"},
-    el("h3", {text: it.title}),
-    secId === "units" && it.said.length ? el("p", {class: "words-aka", text: it.said.join(", ")}) : null,
-    ...body,
-    metaParts.length ? el("p", {class: "words-meta", text: metaParts.join(" ")}) : null,
-    link);
+  const meta = [it.credit ? it.credit.replace(/\.$/, "") + "." : "", review].filter(Boolean);
+  return [secId === "units" && it.said.length ? el("p", {class: "words-aka", text: it.said.join(", ")}) : null,
+    ...(secId === "labs"
+      ? [el("p", {class: "words-k", text: EXPLAIN_SAYS.measures}), el("p", {text: it.measures}),
+         el("p", {class: "words-k", text: EXPLAIN_SAYS.why}), el("p", {text: it.why})]
+      : [el("p", {text: it.text})]),
+    meta.length ? el("p", {class: "words-meta", text: meta.join(" ")}) : null, link].filter(Boolean);
 }
 
-function wordsClearSearch() {
-  wordsState.q = "";
-  const inp = $("#wordsQ");
-  if (inp) { inp.value = ""; inp.focus(); }
-  wordsDraw();
-}
+/* an entry closed under its name (and its kind, where they're mixed) */
+const wordsOne = (it, secId, kind) => el("details", {class: "words-one"}, el("summary", {}, el("span", {text: it.title}), ...(kind ? [" ", el("span", {class: "words-n", text: kind})] : [])),
+  el("div", {class: "words-item"}, ...wordsSays(it, secId)));
 
-function wordsAllLabsToggle() {
-  wordsState.allLabs = !wordsState.allLabs;
-  wordsDraw();
-  $("#wordsAllLabs")?.focus();
-}
-
+/* the matches, under the search box: the best one in full, the others closed; how many is said (role=status) */
 function wordsDraw() {
-  const body = $("#wordsBody"), count = $("#wordsCount"), clear = $("#wordsClear");
-  if (!body || !count) return;
-  if (clear) clear.hidden = !wordsState.q.trim();
-  const full = wordsSections({allLabs: wordsState.allLabs});
-  const totalAllLabs = EXPLAIN && Array.isArray(EXPLAIN.labs) ? EXPLAIN.labs.length : 0;
-  const mineCount = full.find(s => s.id === "labs")?.items.filter(x => x.inProfile).length ?? 0;
-  const totalAll = full.reduce((n, s) => n + s.items.length, 0);
-  const q = wordsState.q.trim();
-  const shown = wordsFilter(full, q);
-  const shownCount = shown.reduce((n, s) => n + s.items.length, 0);
-  const extraLabMatches = !wordsState.allLabs && q
-    ? (wordsFilter(wordsSections({allLabs: true}), q).find(s => s.id === "labs")?.items.length || 0)
-    : 0;
-  const shownHasLabs = shown.some(s => s.id === "labs");
-  const word = n => `${n} ${n === 1 ? "entry" : "entries"}`;
-
-  if (q) {
-    count.textContent = shownCount ? `${shownCount} of ${word(totalAll)}` : `No matches for “${q}”.`;
-  } else {
-    count.textContent = word(totalAll);
-  }
-
-  if (q && !shown.length) {
-    const labMsg = extraLabMatches
-      ? el("p", {class: "hint", text: `${extraLabMatches} ${extraLabMatches === 1 ? "lab" : "labs"} outside this profile ${extraLabMatches === 1 ? "matches" : "match"} “${q}”.`})
-      : null;
-    const showAllBtn = extraLabMatches
-      ? el("button", {type: "button", class: "btn small", id: "wordsAllLabs", "aria-pressed": "false",
-          text: "Show all labs", onclick: wordsAllLabsToggle})
-      : null;
-    body.replaceChildren(el("div", {class: "card words-empty"},
-      el("p", {text: `No words match “${q}”.`}),
-      labMsg,
-      el("div", {class: "words-sec-acts"},
-        showAllBtn,
-        el("button", {type: "button", class: "btn small", text: "Clear search", onclick: wordsClearSearch}))));
-    return;
-  }
-
-  const list = shown.slice();
-  if (q && !shownHasLabs && extraLabMatches > 0) {
-    const labsPos = WORDS_ORDER.indexOf("labs");
-    const insertAt = list.findIndex(s => WORDS_ORDER.indexOf(s.id) > labsPos);
-    const stub = {id: "labs", title: WORDS_HEADINGS.labs, items: [], extraLabMatches};
-    if (insertAt < 0) list.push(stub); else list.splice(insertAt, 0, stub);
-  }
-
-  const nodes = list.map(sec => {
-    const hd = el("div", {class: "words-sec-hd"},
-      el("h2", {id: `words-h-${sec.id}`, text: sec.title}),
-      sec.id === "labs" ? el("div", {class: "words-sec-acts"},
-        el("span", {class: "words-sec-n", text: wordsState.allLabs
-          ? `${totalAllLabs} total`
-          : `${mineCount} in this profile`}),
-        el("button", {type: "button", class: "btn small", id: "wordsAllLabs", "aria-pressed": wordsState.allLabs ? "true" : "false",
-          text: wordsState.allLabs ? "Show profile labs only" : "Show all labs",
-          onclick: wordsAllLabsToggle})) : null);
-    let inner;
-    if (!sec.items.length) {
-      const msg = sec.extraLabMatches
-        ? `No labs in this profile match “${q}”. ${sec.extraLabMatches} other ${sec.extraLabMatches === 1 ? "lab matches" : "labs match"}.`
-        : sec.id === "panels"
-          ? "No panel explanations are included yet."
-          : sec.id === "labs"
-            ? "No labs in this profile have an explanation yet. Use Show all labs to browse every lab."
-            : "No entries yet.";
-      inner = el("p", {class: "hint", text: msg});
-    } else {
-      inner = el("div", {class: "words-grid"}, ...sec.items.map(it => wordsItemNode(it, sec.id)));
-    }
-    return el("section", {class: "card words-sec", "aria-labelledby": `words-h-${sec.id}`}, hd,
-      sec.note ? el("p", {class: "hint", text: sec.note}) : null, inner);
-  });
-  body.replaceChildren(...nodes);
+  const box = $("#wordsFound"), count = $("#wordsCount"), q = wordsState.q.trim();
+  const hits = wordsHits(wordsSections(), q), shown = wordsState.all || hits.length < WORDS_FIRST + 3 ? hits : hits.slice(0, WORDS_FIRST), [best, ...rest] = shown;
+  count.textContent = !q ? "" : hits.length ? `${hits.length} ${hits.length === 1 ? "match" : "matches"} for “${q}”` : `No match for “${q}”. Try a shorter word, or look under the kinds below.`;
+  box.replaceChildren(...(best ? [el("article", {class: "words-item"}, el("h3", {text: best.it.title}), el("p", {class: "words-meta", text: WORDS_KIND[best.sec]}), ...wordsSays(best.it, best.sec))] : []),
+    ...rest.map(({it, sec}) => wordsOne(it, sec, WORDS_KIND[sec])),
+    ...(shown.length < hits.length ? [el("button", {type: "button", class: "btn small", id: "wordsAll", text: `Show all ${hits.length}`,
+      onclick: () => { wordsState.all = true; wordsDraw(); box.children[WORDS_FIRST].querySelector("summary").focus(); }})] : []));
 }
 
-function renderWords() {
-  const root = $("#view-words");
-  if (!root) return;
-  tabHead(null, "Plain-language notes on what the tests, units and words in Sanguity mean. They describe each word in general, not any result in these records.");
+/* one kind, closed; its entries are made as it's first opened, each closed too */
+function wordsKind(sec) {
+  const d = el("details", {class: "words-kind"}, el("summary", {}, el("span", {text: sec.title}), " ", el("span", {class: "words-n", text: String(sec.items.length)})));
+  d.addEventListener("toggle", () => {
+    if (!d.open || d.childElementCount > 1) return;
+    if (sec.note) d.append(el("p", {class: "hint", text: sec.note}));
+    d.append(...sec.items.map(it => wordsOne(it, sec.id)));
+  });
+  return d;
+}
+
+/* Help's section, once the explanations are in (help.js) */
+function wordsStart() {
   if (!EXPLAIN) {
-    root.replaceChildren(el("div", {class: "card words-empty"},
-      el("p", {text: "Explanations aren't available right now. Your records still work as usual."})));
+    $("#wordsAsk").hidden = $("#wordsTools").hidden = true;
+    $("#wordsKinds").replaceChildren(el("p", {class: "words-empty", text: "The list of words isn't available right now. Your records still work as usual."}));
     return;
   }
-  if (!root.querySelector("#wordsQ")) {
-    const inp = el("input", {
-      id: "wordsQ", class: "search", type: "search", value: wordsState.q,
-      placeholder: "Search words, labs, units…", "aria-label": "Search words in your records",
-      autocomplete: "off", spellcheck: "false",
-      oninput: ev => { wordsState.q = ev.target.value; wordsDraw(); },
-    });
-    const clear = el("button", {type: "button", class: "btn small", id: "wordsClear", text: "Clear", hidden: !wordsState.q.trim(), onclick: wordsClearSearch});
-    const tools = el("div", {class: "words-tools", role: "search"},
-      el("span", {class: "search-box words-search"}, icon("search"), inp),
-      clear,
-      el("p", {class: "words-count", id: "wordsCount", role: "status"}));
-    const body = el("div", {id: "wordsBody", class: "words-body"});
-    root.replaceChildren(tools, body);
-  }
-  wordsDraw();
+  const inp = $("#wordsQ");
+  inp.disabled = false;
+  inp.addEventListener("input", () => { wordsState.q = inp.value; wordsState.all = false; wordsDraw(); });
+  $("#wordsKinds").replaceChildren(el("h3", {text: "Or look by kind"}), ...wordsSections().filter(s => s.items.length).map(wordsKind));
 }

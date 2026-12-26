@@ -1366,6 +1366,10 @@ class Reminders(unittest.TestCase):
         self.assertIn("Fictionamide 10 mg tablet · 2 doses of 1 tablet", said)
         self.assertIn("Fictionamide 10 mg tablet · 2 doses", said)
         self.assertFalse([x for x in said if "1 tablet and 1 tablet" in x], said)
+        # one of two without an amount is said too (#2115): it read as one dose
+        self.set(times=["11:00", "11:00"], amounts=[{"amount": 1, "unit": "tablet"}, None])
+        self.assertIn("Fictionamide 10 mg tablet · 1 tablet and a dose without an amount",
+                      [unescape(e["SUMMARY"][1]) for e in self.reminders(self.feed(details="full")[1])])
         bad = [({"amounts": [{"amount": 1}]}, "each time"), ({"amounts": [{"amount": 0}]}, "above 0"), ({"amounts": [{"amount": -2}]}, "above 0"),
                ({"amounts": [{"amount": 1, "unit": "x" * 41}]}, "too long"), ({"times": ["08:00"] * 25}, "At most")]
         for body, word in bad:
