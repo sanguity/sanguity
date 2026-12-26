@@ -198,7 +198,10 @@ class NginxGzip:
             data, hs = b"".join(body), {k.lower(): v for k, v in start["headers"]}
             if start["status"] == 200 and path in self.slim:
                 data = self.slim[path]
-            headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+            mine = {b"content-length", *([b"cache-control"] if path.startswith("/js/joined-") else [])}   # (a joined file's is main.py's own)
+            headers = [(k, v) for k, v in start["headers"] if k.lower() not in mine]
+            if len(mine) > 1 and start["status"] == 200:
+                headers.append((b"cache-control", main.FONT_CACHE.encode()))
             kind = hs.get(b"content-type", b"").split(b";")[0].decode().strip()
             if kind in self.types and len(data) >= self.least and b"content-encoding" not in hs:
                 data = gzip.compress(data, nginx_level(path))

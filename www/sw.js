@@ -88,9 +88,10 @@ self.addEventListener("install", e => {
   // the API never reaches this worker where the browser can route around it (#453): a request it would only pass on
   // still waits for the worker first, and one made as the page is left (settings.js saveLeft, keepalive) was lost then
   if (e.addRoutes && self.URLPattern) e.waitUntil(e.addRoutes({condition: {urlPattern: new URLPattern({pathname: SCOPE.pathname + "api/*"})}, source: "network"}).catch(() => {}));
-  // each file on its own: one missing file mustn't stop the rest from being kept
+  // each file on its own: one missing file mustn't stop the rest from being kept. A joined file (JOINED) the browser has
+  // already isn't fetched again
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(FILES.map(f =>
-    fetch(new Request(new URL(f, SCOPE), {cache: "no-store", credentials: "same-origin"}))
+    fetch(new Request(new URL(f, SCOPE), {cache: JOINED.test(f) ? "default" : "no-store", credentials: "same-origin"}))
       .then(r => r.ok && c.put(new URL(f, SCOPE), r)).catch(() => {}))))
     .then(() => self.skipWaiting()));
 });
@@ -108,15 +109,25 @@ self.addEventListener("fetch", e => {
   e.respondWith(fromNetworkThenKept(req, path));
 });
 
+// a page's scripts in the published image (tools/join.py, #1321): each file's name has a digest of its contents
+const JOINED = /js\/joined-[\w-]+\.[0-9a-f]{12}\.js/;
+// whether page r can be kept: only with its joined scripts, which this worker's list has. A page newer than this worker
+// is left to the worker that comes with it, so a connection lost in between never leaves a page without its scripts
+const keepsWhole = async r => ((await r.text()).match(new RegExp(JOINED, "g")) || []).every(f => FILES.includes(f));
+
 async function fromNetworkThenKept(req, path) {
   const key = new URL(path, SCOPE).href;   // without the query (?profile=...): the file is the same
+  if (JOINED.test(path)) {   // the same name is the same file, and a kept page's may be gone from an updated server
+    const kept = await caches.match(key);
+    if (kept) return kept;
+  }
   try {
     const r = await fetch(req);
     // a proxy answering for a server that's off or restarting: the kept file, where there is one (pwa.js SgOffline.down)
     if (r.status >= 502 && r.status <= 504) return await caches.match(key, {cacheName: SHELL}) || r;
     if (r.ok && r.type === "basic" && !r.redirected) {
-      const copy = r.clone();
-      caches.open(SHELL).then(c => c.put(key, copy)).catch(() => {});
+      const copy = r.clone(), whole = /(^|\.html)$/.test(path) ? keepsWhole(r.clone()) : Promise.resolve(true);
+      whole.then(ok => ok && caches.open(SHELL).then(c => c.put(key, copy))).catch(() => {});
     }
     return r;
   } catch (err) {
