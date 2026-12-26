@@ -13,10 +13,16 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
              the strengths or directions "dose_said" lists, or that watch and phone data can't be read, or null), "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply" (null, as "supply_said", also of one's own that no pharmacy filled and with no count of what's left), "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
              seen, "open": [{id, at, at_said, amount_said, what, seen, before_said}]}}, "own": null, or for one of their own {"id", "fields",
-             "was", "remove": {"asks", "refused"}} (phone_own.py), "damaged"}; a line of the schedule and a logged dose have
+             "was", "remove": {"asks", "refused"}} (phone_own.py), "taking": null, or for one that came from a file {"can": "stop" or
+             "again", "button", "under", "day": {"label", "first" (null: any), "value", "last"}, "why": {"label", "most"} | null, "save", "was"} (phone_taking.py), "damaged"}; a line of the schedule and a logged dose have
              "from_said": "From a file" or "From a file, by “…”" where an import brought it, else null, or for a dose what else is
              said of where it's from; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
+  POST   /api/profiles/{pid}/phone/medications/{key}/taking   {"can", "day", "why", "was"}: one that came from a file marked as stopped or as started
+             again: 201 {"page", "done_said", "notes"?, and "day", "today", "any_time", "week_said" as they are now}; a refusal is {"detail", "field": "day" | "why" |
+             null}; 409 when it was changed since, but for the same sent again; 404 also for one of their own, whose form has it
+  DELETE /api/profiles/{pid}/phone/medications/taking/{which}   the last of those taken back, which as Changes names it (phone_more.py): {"ok", "notes"?}; 409
+             when it was changed since that was read, 404 when it's not there any more
   POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?, early?}: 201 with "day", "today", "any_time" and
              "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day (also
              for the page's "dose" of the day before, whatever time is given), the schedule changed or gives no dose today, it's logged already or
@@ -69,11 +75,11 @@ A body's fields are typed loosely, so a refusal never repeats what was sent, but
 """
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import phone_meds, phone_own, phone_schedule
+from . import phone_meds, phone_own, phone_schedule, phone_taking
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -94,6 +100,24 @@ def medication(pid: int, key: str, after: str = "", listings: From = 0, changes:
     if out is None:
         raise HTTPException(404, phone_meds.NO_MED)
     return {**out, "own": phone_own.page(db, pid, s["id"], key)}
+
+
+@router.post("/api/profiles/{pid}/phone/medications/{key}/taking", status_code=201)
+def taking(pid: int, key: str, request: Request, body: Any = Body(None), s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_taking.save(db, pid, s, _client_ip(request), key, body)
+    except phone_meds.Refused as e:
+        return _refused(e)
+
+
+@router.delete("/api/profiles/{pid}/phone/medications/taking/{which}")
+def undo_taking(pid: int, which: str, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        return phone_taking.undo(db, pid, s, _client_ip(request), which)
+    except phone_meds.Refused as e:
+        return _refused(e)
 
 
 class DoseIn(BaseModel):

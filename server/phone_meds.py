@@ -898,8 +898,11 @@ def one(db, pid, uid, name, after=None, listings=0, changes=0, fills=0):
     each of those, for the ones that follow."""
     b = _Book(db, pid, uid)
     m = b.med(name)
-    return None if m is None else _one(b, m, supply.estimate(db, pid, b.today) if _current(b, m) else {}, after, listings, changes, fills,
-                                         damaged(db, pid, b))
+    if m is None:
+        return None
+    from . import phone_taking
+    return {**_one(b, m, supply.estimate(db, pid, b.today) if _current(b, m) else {}, after, listings, changes, fills, damaged(db, pid, b)),
+            "taking": phone_taking.form(db, pid, b, m)}
 
 
 def sound(db, pid, uid):

@@ -17,7 +17,7 @@ import base64, contextlib, datetime, json, logging, re, sqlite3, threading, unic
 from fastapi import HTTPException
 
 from . import (bidi, clock, crypto, cycle_tracking, db as dbm, doc_add, ecg, edits, encounters, insurance, med_reminders, medications, ocr, person, phone, phone_backup,
-               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, plainwords, problems, records, series, settings, steady, summary, uploads, watch_store)
+               phone_damage, phone_meds, phone_reminders, phone_taking, phone_timeline as pt, plainwords, problems, records, series, settings, steady, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line, no_day
 
@@ -133,7 +133,7 @@ def _cursor(place):
 def _after(text):
     m = None
     with contextlib.suppress(ValueError):
-        m = re.fullmatch(r"(-?\d{1,18})\.([01])\.(-?\d{1,18})", base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True).decode())
+        m = re.fullmatch(r"(-?\d{1,18})\.([012])\.(-?\d{1,18})", base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True).decode())
     if not m:
         raise BadCursor("Start the list again from the top.")
     return tuple(map(int, m.groups()))
@@ -251,17 +251,21 @@ def _same_row(book, r):
 
 def changes(db, pid, uid, after=""):
     """{"rows": [{"id", "said", "under", "day", "undo": {"kind", "id"}, "again"}], "next", "said", "unread"}: ROWS of what was changed by
-    hand, newest first. day: when it was changed. undo: kind "edit" is DELETE …/edits/{id}, "same" DELETE …/same/{id}; again:
+    hand, newest first. day: when it was changed. undo: kind "edit" is DELETE …/edits/{id}, "same" DELETE …/same/{id}, "taking" DELETE …/phone/medications/taking/{id}; again:
     what that does. said: why the list is empty, else null. unread: that some couldn't be read, else null. Raises BadCursor."""
     after = _after(after) if after else None
-    got, unread = _seen(db, pid, ("edits", "same_results"), lambda there: _changes(there, pid, uid, after))
+    got, unread = _seen(db, pid, ("edits", "same_results", "med_entries"), lambda there: _changes(there, pid, uid, after))
     got = got or {"rows": [], "next": None, "said": None}
     return {**got, "said": None if unread else got["said"], "unread": unread}
 
 
 def _changes(db, pid, uid, after):
     book = _Edits(db, pid, uid, _dates(db, uid))
-    places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid))]
+    taken = [((-at, 2, -i), x) for at, i, x in phone_taking.changed(db, pid)]   # (a file's medications marked as stopped or started again)
+    names = {m["key"]: m for m in medications.of_records(db, pid) if m.get("key")} if taken else {}
+    today = settings.local_now(db, uid).date().isoformat()
+    places = [*((p, lambda xs=xs: book.row(xs)) for p, xs in book.places()), *((p, lambda r=r: _same_row(book, r)) for p, r in _decided(db, pid)),
+              *((p, lambda p=p, x=x: {**phone_taking.row(names, book.dates, today, x, CAME_SAID), "day": _made(book.dates, -p[0])}) for p, x in taken)]
     some = bool(places)
     places = sorted((p for p in places if after is None or p[0] > after), key=lambda p: p[0])
     rows, size, last = [], 0, None

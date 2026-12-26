@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""Stopped taking and Started again for a medication that came from a file, on the phone (server/phone_taking.py), asked as the app
+asks: what its page offers, what's saved and said, that Today and the reminders follow at once, and its Undo in Changes.
+
+- Offered: which of the two, from which day, by the page's own rule (www/js/medmine.js mmTakingForm), and never for one of their own.
+- Saved: as the server's own two buttons save it (medications.mark_stopped, started_again); the same sent again is saved once.
+- Refused: a day that can't be, a page that's out of date, a body of any shape, another's medication; nothing is changed by it.
+- Undone: what was there before is there again, however often it was stopped and started, for an entry of an export too.
+
+Fictional data only.
+
+  python3 tests/test_phone_taking.py
+"""
+import contextlib, json, unittest
+from unittest import mock
+
+import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
+import test_phone_meds as made
+import test_phone_reminders as rem
+
+from server import db as dbm, export, med_reminders, medications, phone, phone_meds, phone_own, phone_taking, records   # noqa: E402
+
+database, inside, line, simple, tap, meds_of, page_of = mode.database, mode.inside, made.line, made.simple, made.tap, made.meds_of, made.page_of
+KEY, NAME = "fictionamide", "Fictionamide 10 mg tablet"
+REF = phone_meds.ref(KEY)
+NOON = "2026-12-11T12:00"
+
+
+def setUpModule():
+    made.setUpModule()
+
+
+def tearDownModule():
+    made.tearDownModule()
+
+
+@contextlib.contextmanager
+def now(wall):
+    """The app's clock stopped then, what it saves dated by it."""
+    with made.now(wall), mock.patch.object(dbm, "now", lambda: int(made.at(wall))):   # weakened: the time it is, which the rows are dated by
+        yield
+
+
+def plain(v):
+    return json.loads(json.dumps(v, ensure_ascii=False).replace("\u00a0", " "))
+
+
+def send(pid, can, day, why=None, was="", key=REF, once=None, **more):
+    r = inside("POST", f"/api/profiles/{pid}/phone/medications/{key}/taking", {"can": can, "day": day, "why": why, "was": was, **more}, {"x-sanguity-once": once} if once else None)
+    return r.status_code, plain(r.json())
+
+
+def form(pid, key=REF):
+    return page_of(pid, key)["taking"]
+
+
+def changes(pid):
+    r = inside("GET", f"/api/profiles/{pid}/phone/changes")
+    if r.status_code != 200:
+        raise AssertionError(r.body)
+    return r.json()
+
+
+def undo(pid, which):
+    r = inside("DELETE", f"/api/profiles/{pid}/phone/medications/taking/{which}")
+    return r.status_code, plain(r.json())
+
+
+def entries(pid):
+    """What's kept of the changes to a file's medications, but for what the phone alone notes there."""
+    with database() as db:
+        return [{k: v for k, v in b.items() if k not in ("marked", phone_taking.BACK)} for _, b in medications._rows(db, pid)]
+
+
+def names(pid, part):
+    return [m["name"] for m in meds_of(pid)[part]]
+
+
+class Case(rem.Case):
+    maxDiff = 3000
+
+    def did(self, pid, can, day, why=None, **kw):
+        """The form filled in and saved: the answer."""
+        status, got = send(pid, can, day, why, form(pid, kw.get("key", REF))["was"], **kw)
+        self.assertEqual(status, 201, got)
+        return got
+
+    def coming(self):
+        """The days and times of the reminders of the next day or so."""
+        return [r["at"][:10] for r in rem.whole()["reminders"] if r["profile"] is not None][:2]
+
+
+class Offered(Case):
+    def test_stopped_taking(self):
+        with now(NOON):
+            pid = simple()
+            self.assertEqual(form(pid), {
+                "can": "stop", "button": "Stopped taking", "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+                "day": {"label": "The day it stopped", "first": "2026-06-01", "value": "2026-12-11", "last": "2027-12-12"},
+                "why": {"label": "Why it stopped (optional)", "most": 500}, "save": "Mark as stopped", "was": ""})
+
+    def test_started_again(self):
+        with now(NOON):
+            pid = simple()
+            self.did(pid, "stop", "2026-12-05")
+            got = form(pid)
+            self.assertEqual({k: v for k, v in got.items() if k != "was"}, {
+                "can": "again", "button": "Started again", "under": "The time before is kept. A schedule that ended with it goes on from that day.",
+                "day": {"label": "The day it started again", "first": "2026-12-05", "value": "2026-12-11", "last": "2027-12-12"}, "why": None, "save": "Mark as started again"})
+            self.assertTrue(got["was"])
+
+    def test_what_it_says_of_a_schedule(self):
+        """No more than there is: none, one without reminders, one that's paused or over."""
+        with now(NOON):
+            for how, want in ((None, ""), ({"on": False}, " Its schedule ends that day."), ({"paused": True}, " Its schedule ends that day."), ({"until": "2026-12-03"}, "")):
+                pid = simple(None)
+                if how is not None:
+                    line(pid, KEY, ("08:00",), **how)
+                self.assertEqual(form(pid)["under"], "Its history is kept." + want, how)
+
+    def test_the_first_day(self):
+        """The latest day it's taken since, in every strength; none where the records have none; one still to begin from its beginning."""
+        for rows, first, value in (
+                ([made.med(NAME, "2026-01-01"), made.med("Fictionamide 20 mg tablet", "2026-12-01")], "2026-12-01", "2026-12-11"),
+                ([made.med(NAME, "0001-01-01")], None, "2026-12-11"),
+                ([made.med(NAME, "2027-02-01")], "2027-02-01", "2027-02-01")):
+            with now(NOON):
+                pid = made.profile()
+                made.bring(pid, made.listed(*rows))
+                self.assertEqual((form(pid)["can"], form(pid)["day"]["first"], form(pid)["day"]["value"]), ("stop", first, value))
+
+    def test_ended_by_the_records(self):
+        with now(NOON):
+            pid = made.profile()
+            made.bring(pid, made.listed(made.med(NAME, "2020-01-01", end="2020-03-01"), made.rx("Fillonly cream", "2025-02-01", daysSupply="10")))
+            self.assertEqual((form(pid)["can"], form(pid)["day"]["first"]), ("again", "2020-03-01"))
+            self.assertIsNone(form(pid, phone_meds.ref("fillonly")), "pharmacy fills alone")
+
+    def test_none_for_one_of_their_own(self):
+        """It has its own form, and no other way in."""
+        with now(NOON):
+            pid = made.profile()
+            r = inside("POST", f"/api/profiles/{pid}/medications/own", {"name": "Magnesium", "start": "2026-05-01"}).json()
+            self.assertIsNone(form(pid, r["page"]))
+            self.assertEqual(send(pid, "stop", "2026-12-10", key=r["page"]), (404, {"detail": "No such medication.", "field": None}))
+            self.assertTrue(page_of(pid, r["page"])["current"])
+            self.assertEqual(changes(pid)["rows"], [])
+
+    def test_in_the_persons_dates(self):
+        made.settle(fmt="dmy")
+        with now(NOON):
+            pid = simple()
+            self.assertEqual(self.did(pid, "stop", "2026-12-05")["done_said"], f"Marked “{NAME}” as stopped on 5 Dec 2026.")
+
+
+class Saved(Case):
+    def test_it_stops_at_once(self):
+        with now(NOON):
+            pid, other = simple(), simple()
+            self.assertEqual((len(meds_of(pid)["today"]), {r["profile"] for r in rem.whole()["reminders"]} - {None}), (2, {pid, other}))
+            status, got = send(pid, "stop", "2026-12-10", " Made her\u202e dizzy ", form(pid)["was"])
+            self.assertEqual((status, got["page"], got["done_said"]), (201, REF, f"Marked “{NAME}” as stopped on Dec 10, 2026."))
+            self.assertEqual([x["said"] for x in got["notes"]], [f"The schedule of “{NAME}” and its reminders have stopped."])
+            self.assertEqual((got["day"], got["today"], got["any_time"]), ("2026-12-11", [], []))
+            self.assertEqual((names(pid, "now"), names(pid, "ended"), meds_of(pid)["today"]), ([], [NAME], []))
+            self.assertEqual(meds_of(pid)["ended"][0]["under"], "Jun 1, 2026 – Dec 10, 2026 · Why it stopped: Made her dizzy")
+            self.assertEqual({r["profile"] for r in rem.whole()["reminders"]} - {None}, {other}, "another profile's go on")
+            self.assertEqual(entries(pid), [{"key": KEY, "stop": "2026-12-10", "status": "Stopped", "reason": "Made her dizzy"}])
+
+    def test_as_a_server_saves_it(self):
+        """The entry, and what the records then say, are those of the web page's two buttons, over stops and starts and a listing that came since."""
+        with now(NOON):
+            a, b = simple(), simple()
+            for can, day, why in (("stop", "2026-12-01", "Ran out"), ("again", "2026-12-03", ""), ("stop", "2026-12-09", ""), ("again", "2026-12-09", ""), ("stop", "2026-12-20", "Planned")):
+                self.did(a, can, day, why)
+                with database() as db, dbm.transaction(db):
+                    who = phone.session(db)
+                    if can == "stop":
+                        medications.mark_stopped(db, b, who, KEY, day, why)
+                    else:
+                        medications.started_again(db, b, who, KEY, day)
+                self.assertEqual(entries(a), entries(b))
+                self.assertEqual([{k: v for k, v in page_of(p, REF).items() if k not in ("schedule", "taking")} for p in (a,)], [{k: v for k, v in page_of(b, REF).items() if k not in ("schedule", "taking")}])
+
+    def test_a_day_still_to_come(self):
+        with now(NOON):
+            pid = simple()
+            got = self.did(pid, "stop", "2026-12-13")
+            self.assertEqual(got["done_said"], f"Marked “{NAME}” as stopped on Dec 13, 2026. Its schedule ends that day, and its reminders stop.")
+            self.assertNotIn("notes", got)
+            self.assertEqual((len(got["today"]), names(pid, "now")), (2, [NAME]))
+            self.assertEqual(form(pid)["can"], "stop", "it can be given another day")
+            days = {r["at"][:10] for r in rem.whole()["reminders"] if r["profile"] is not None}
+            self.assertLessEqual(max(days), "2026-12-14")   # (the evening of the 13th is the 14th's by UTC)
+        with now("2026-12-14T07:00"):
+            self.assertEqual((names(pid, "ended"), meds_of(pid)["today"], form(pid)["can"]), ([NAME], [], "again"))
+
+    def test_today(self):
+        """Stopped today: nothing more is asked for, and what's logged stays."""
+        with now(NOON):
+            pid = simple()
+            tap(pid, meds_of(pid)["today"][0]["id"])
+            got = self.did(pid, "stop", "2026-12-11")
+            self.assertEqual([x["said"] for x in got["notes"]], [f"The schedule of “{NAME}” and its reminders have stopped."])
+            self.assertEqual([r for r in rem.whole()["reminders"] if r["profile"] is not None], [])
+            self.assertEqual(len(made.logged(pid)), 1)
+
+    def test_started_again(self):
+        with now(NOON):
+            pid = simple()
+            self.did(pid, "stop", "2026-12-05", "Ran out")
+            got = self.did(pid, "again", "2026-12-11")
+            self.assertEqual((got["done_said"], [x["said"][:43] for x in got["notes"]]), (f"Marked “{NAME}” as started again on Dec 11, 2026.", [f"The schedule of “{NAME}” runs"[:43]]))
+            self.assertEqual([r["at"] for r in got["today"]], ["08:00", "20:00"])
+            self.assertEqual(self.coming(), ["2026-12-12", "2026-12-12"])   # (8:00 PM in New York, by UTC; then the morning's)
+            page = page_of(pid, REF)
+            self.assertEqual((page["current"], page["taking"]["can"], page["taking"]["day"]["first"]), (True, "stop", "2026-12-11"))
+            self.assertEqual(entries(pid)[0]["reason"], "Ran out", "the time before is kept")
+
+    def test_a_paused_line_stays_paused(self):
+        with now(NOON):
+            pid = simple(None)
+            line(pid, KEY, ("08:00",), paused=True)
+            self.did(pid, "stop", "2026-12-05")
+            got = self.did(pid, "again", "2026-12-11")
+            self.assertEqual((got["today"], [x["paused"] for x in self.lines(pid)]), ([], [True]))
+
+    @staticmethod
+    def lines(pid):
+        with database() as db:
+            return med_reminders.listing(db, pid)
+
+    def test_sent_again(self):
+        """With the same mark the first answer; without, saved already, as its answer may have been lost. Something else is refused."""
+        with now(NOON):
+            pid = simple()
+            was = form(pid)["was"]
+            first = send(pid, "stop", "2026-12-05", "Ran out", was, once="k1")
+            self.assertEqual(send(pid, "stop", "2026-12-05", "Ran out", was, once="k1"), first)
+            kept = entries(pid)
+            status, got = send(pid, "stop", "2026-12-05", "Ran out ", was)
+            self.assertEqual((status, got["done_said"], "notes" in got), (201, first[1]["done_said"], False))
+            changed = (409, {"detail": phone_own.CHANGED, "field": None})
+            self.assertEqual([send(pid, *x, was) for x in (("stop", "2026-12-06", "Ran out"), ("stop", "2026-12-05", "Dizzy"), ("again", "2026-12-06", ""))], [changed] * 3)
+            self.assertEqual(entries(pid), kept)
+            was = form(pid)["was"]
+            self.assertEqual(send(pid, "again", "2026-12-08", None, was)[0], 201)
+            kept = entries(pid)
+            self.assertEqual((send(pid, "again", "2026-12-08", None, was)[0], entries(pid)), (201, kept))
+            self.assertEqual(send(pid, "again", "2026-12-09", None, was), changed)
+
+    def test_a_page_out_of_date(self):
+        """The records themselves say it's over since: nothing is saved on what the page said."""
+        with now(NOON):
+            pid = simple()
+            was = form(pid)["was"]
+            made.bring(pid, made.listed(made.med(NAME, "2026-12-01", status="Stopped", end="2026-12-02")))
+            self.assertEqual(form(pid)["can"], "again")
+            self.assertEqual(send(pid, "stop", "2026-12-05", None, was), (409, {"detail": phone_own.CHANGED, "field": None}))
+            self.assertEqual(entries(pid), [])
+
+
+class Refused(Case):
+    def test_the_day(self):
+        with now(NOON):
+            pid = simple()
+            far = "That day is more than a year away. Check the year."
+            for day, said in ((None, "Give the day."), ("", "Give the day."), (5, "Give the day."), ([], "Give the day."), ("12/05/2026", "Give the day."), ("2026-12-5", "Give the day."),
+                              ("2026-12-05\n", "Give the day."), ("\u0662026-12-05", "Give the day."), ("2026-02-30", "That day doesn't exist."), ("0000-01-01", "That day doesn't exist."),
+                              ("2026-05-31", "It was taken from Jun 1, 2026: give that day or a later one."), ("0001-01-01", "It was taken from Jun 1, 2026: give that day or a later one."),
+                              ("2027-12-13", far), ("9999-12-31", far)):
+                self.assertEqual(send(pid, "stop", day), (400, {"detail": said, "field": "day"}), day)
+            self.assertEqual(entries(pid), [])
+            self.did(pid, "stop", "2026-12-05")
+            kept = entries(pid)
+            self.assertEqual(send(pid, "again", "2026-12-04", None, form(pid)["was"]), (400, {"detail": "It stopped on Dec 5, 2026: give that day or a later one.", "field": "day"}))
+            self.assertEqual(entries(pid), kept)
+            pid = made.profile()
+            made.bring(pid, made.listed(made.med(NAME, "2020-01-01", end="2020-03-01")))
+            self.assertRegex(send(pid, "again", "2020-02-01")[1]["detail"], r"^It (stopped|was last listed) on Mar 1, 2020: give that day or a later one\.$")
+
+    def test_the_reason(self):
+        with now(NOON):
+            pid = simple()
+            self.assertEqual(send(pid, "stop", "2026-12-05", "a" * 501), (400, {"detail": "The reason is too long (at most 500 characters).", "field": "why"}))
+            for odd in (5, ["x"], {"a": 1}, True):
+                self.assertEqual(send(pid, "stop", "2026-12-05", odd)[0], 400)
+            self.assertEqual(entries(pid), [])
+            self.did(pid, "stop", "2026-12-05", "a" * 500)
+            self.assertEqual(len(entries(pid)[0]["reason"]), 500)
+
+    def test_a_body_of_any_shape(self):
+        """Nothing saved, no error of the engine's own, and no word of what was sent."""
+        with now(NOON):
+            pid = simple()
+            path = f"/api/profiles/{pid}/phone/medications/{REF}/taking"
+            for body in (None, [], "secretword", 7, {}, {"can": "secretword", "day": "2026-12-05", "was": ""}, {"can": ["stop"], "day": "2026-12-05", "was": ""}, {"day": "2026-12-05", "was": ""},
+                         {"can": "stop", "day": "2026-12-05", "was": 5}, {"can": "stop", "day": "2026-12-05", "was": ["x"]}, {"can": "stop", "day": "2026-12-05"},
+                         {"can": "stop", "day": "secretword", "why": ["secretword"], "was": "secretword"}):
+                r = inside("POST", path, body)
+                self.assertIn(r.status_code, (400, 409), body)
+                self.assertEqual(set(r.json()), {"detail", "field"})
+                self.assertNotIn("secretword", r.text if hasattr(r, "text") else r.body.decode())
+            self.assertEqual(entries(pid), [])
+
+    def test_none_so_named(self):
+        with now(NOON):
+            pid, other = simple(), made.profile()
+            none = (404, {"detail": "No such medication.", "field": None})
+            self.assertEqual([send(pid, "stop", "2026-12-05", key="0" * 16), send(other, "stop", "2026-12-05"), send(pid, "stop", "2026-12-05", key=KEY)], [none] * 3)
+            self.assertEqual(send(999999, "stop", "2026-12-05")[0], 404)
+
+    def test_too_many_times(self):
+        with now(NOON):
+            pid = simple(None)
+            with database() as db, dbm.transaction(db):
+                medications._save(db, pid, phone.session(db), {"key": KEY, "stop": "2026-06-02", "status": "Stopped", "again": [{"from": "2026-06-03", "to": "2026-06-03", "reason": ""}] * medications.AGAIN_MAX})
+            status, got = send(pid, "again", "2026-12-05", None, form(pid)["was"])
+            self.assertEqual((status, got["detail"]), (400, "It has been started again too many times to keep another."))
+
+    def test_none_answers_without_the_mark(self):
+        with now(NOON):
+            pid = simple()
+        for method, path in (("POST", f"/api/profiles/{pid}/phone/medications/{REF}/taking"), ("DELETE", f"/api/profiles/{pid}/phone/medications/taking/1.{'0' * 20}")):
+            self.assertEqual(mode.client.request(method, path, headers={"X-Sanguity": "1"}, json={"can": "stop", "day": "2026-12-05", "was": ""}).status_code, 404)
+        self.assertEqual(entries(pid), [])
+
+
+class Undone(Case):
+    def test_in_changes(self):
+        with now(NOON):
+            pid, before = simple(), None
+            before = (meds_of(pid), page_of(pid, REF))
+            self.did(pid, "stop", "2026-12-05", "Made her dizzy")
+            row, = changes(pid)["rows"]
+            self.assertEqual({k: v for k, v in row.items() if k not in ("id", "undo")}, {
+                "said": f"Marked “{NAME}” as stopped on Dec 5, 2026", "under": "Medication · Why it stopped: Made her dizzy", "day": "2026-12-11", "again": "Undo lists it as taken again."})
+            self.assertEqual((row["id"].startswith("taking-"), row["undo"]["kind"]), (True, "taking"))
+            status, got = undo(pid, row["undo"]["id"])
+            self.assertEqual((status, got["ok"], [x["said"][:43] for x in got["notes"]]), (200, True, [f"The schedule of “{NAME}” runs"[:43]]))
+            self.assertEqual((meds_of(pid), page_of(pid, REF)), before)
+            self.assertEqual((entries(pid), changes(pid)["rows"], changes(pid)["said"]), ([], [], "You haven't changed anything here."))
+            self.assertEqual(undo(pid, row["undo"]["id"]), (404, {"detail": "This isn't among your changes any more.", "field": None}))
+
+    def test_each_step_back(self):
+        """One at a time, the last first, each as it was, though a stop was given anew over one planned."""
+        with now(NOON):
+            pid, was = simple(), []
+            steps = (("stop", "2026-12-20", "Planned"), ("stop", "2026-12-05", "Sooner"), ("again", "2026-12-06", ""), ("stop", "2026-12-30", "Planned again"), ("stop", "2026-12-08", ""), ("again", "2026-12-11", ""))
+            for can, day, why in steps:
+                was.append((entries(pid), page_of(pid, REF)["current"], [r["at"] for r in rem.whole()["reminders"]]))
+                self.did(pid, can, day, why)
+            for n, (kept, current, reminders) in reversed(list(enumerate(was))):
+                rows = changes(pid)["rows"]
+                self.assertEqual(len(rows), 1, "the last alone")
+                self.assertEqual(undo(pid, rows[0]["undo"]["id"])[0], 200)
+                self.assertEqual(entries(pid) or [], kept, steps[n])
+                self.assertEqual((page_of(pid, REF)["current"], [r["at"] for r in rem.whole()["reminders"]]), (current, reminders), steps[n])
+            self.assertEqual(changes(pid)["rows"], [])
+
+    def test_what_undo_says(self):
+        with now(NOON):
+            pid = simple()
+            said = lambda: (lambda r: (r["said"], r["again"]))(changes(pid)["rows"][0])   # noqa: E731
+            self.did(pid, "stop", "2026-12-20")
+            self.assertEqual(said(), (f"Marked “{NAME}” as stopped on Dec 20, 2026", "Undo takes that day away, so it's taken on."))
+            self.did(pid, "stop", "2026-12-05")
+            self.assertEqual(said()[1], "Undo puts back the day it was to stop, Dec 20, 2026.")
+            self.did(pid, "again", "2026-12-06")
+            self.assertEqual(said(), (f"Marked “{NAME}” as started again on Dec 6, 2026", "Undo lists it as stopped again."))
+
+    def test_changed_since_the_list(self):
+        with now(NOON):
+            pid = simple()
+            self.did(pid, "stop", "2026-12-05")
+            row, = changes(pid)["rows"]
+            self.did(pid, "again", "2026-12-06")
+            kept = entries(pid)
+            self.assertEqual(undo(pid, row["undo"]["id"]), (409, {"detail": phone_own.CHANGED, "field": None}))
+            for odd in ("1", "x", "1.x", "0." + "0" * 20, "9" * 40 + "." + "0" * 20, "%00", "..", "1.%2e"):
+                self.assertEqual(undo(pid, odd)[0], 404, odd)
+            other = simple()
+            self.assertEqual(undo(other, changes(pid)["rows"][0]["undo"]["id"])[0], 404, "another profile's")
+            self.assertEqual(entries(pid), kept)
+
+    def test_the_rest_of_the_entry_stays(self):
+        """An export's change of the same medication, its name and a stop of its own: only the stop goes, and it says where it's from."""
+        with now(NOON):
+            pid = simple()
+            kept = {"key": KEY, "name": "Renamol", "note": "With food", "stop": "2026-12-02", "status": "Stopped", "reason": "Ran out"}
+            with database() as db, dbm.transaction(db):
+                medications._save(db, pid, {"id": None, "username": "phone"}, kept)
+            row, = changes(pid)["rows"]
+            self.assertEqual((row["said"], row["under"]), ("Marked “Renamol” as stopped on Dec 2, 2026", "Medication · Why it stopped: Ran out · Came with an export"))
+            self.did(pid, "again", "2026-12-04")
+            row, = changes(pid)["rows"]
+            self.assertEqual(row["under"], "Medication")
+            self.assertEqual((undo(pid, row["undo"]["id"])[0], entries(pid)), (200, [kept]))
+            self.assertEqual(undo(pid, changes(pid)["rows"][0]["undo"]["id"])[0], 200)
+            self.assertEqual((entries(pid), changes(pid)["rows"]), ([{"key": KEY, "name": "Renamol", "note": "With food"}], []))
+
+    def test_what_a_server_did_is_undone_a_step_at_a_time(self):
+        """Nothing notes what was before: a start goes, then its stop is taken away."""
+        with now(NOON):
+            pid = simple()
+            with database() as db, dbm.transaction(db):
+                medications._save(db, pid, phone.session(db), {"key": KEY, "stop": "2026-07-01", "status": "Stopped", "again": [{"from": "2026-08-01", "to": "2026-09-01", "reason": "x"}, {"from": "2026-10-01", "to": "", "reason": ""}]})
+            seen = []
+            while rows := changes(pid)["rows"]:
+                seen.append(rows[0]["said"].split(" as ")[1])
+                self.assertEqual(undo(pid, rows[0]["undo"]["id"])[0], 200)
+                self.assertLess(len(seen), 6)
+            self.assertEqual(seen, ["started again on Oct 1, 2026", "stopped on Sep 1, 2026", "started again on Aug 1, 2026", "stopped on Jul 1, 2026"])
+            self.assertEqual(entries(pid), [])
+
+    def test_its_file_is_gone(self):
+        """It's still listed, by the name it has, and can be taken off."""
+        with now(NOON):
+            pid = simple()
+            self.did(pid, "stop", "2026-12-05")
+            self.did(pid, "again", "2026-12-06")
+            with database() as db, dbm.transaction(db):
+                db.execute("DELETE FROM events WHERE profile_id=?", (pid,))
+                records._bump(db, pid)
+            row, = changes(pid)["rows"]
+            self.assertEqual((row["said"], row["under"], row["again"]), ("Marked “fictionamide” as started again on Dec 6, 2026", "Medication · It isn't among your medications now", "Undo takes this off the list."))
+            self.assertEqual(undo(pid, row["undo"]["id"])[0], 200)
+            self.assertEqual(undo(pid, changes(pid)["rows"][0]["undo"]["id"])[0], 200)
+            self.assertEqual(entries(pid), [])
+
+    def test_among_the_other_changes(self):
+        """In the order they were made, over the pages of the list."""
+        with now(NOON):
+            pid = made.profile()
+            some = [f"{a}{b}olol 5 mg" for a in ("Ba", "Ce", "Di", "Fo", "Gu", "Ha", "Je", "Ki") for b in ("bab", "cec", "did", "fof", "gug", "hah", "jej")]
+            made.bring(pid, made.listed(*(made.med(n, "2026-01-01") for n in some)))
+            keys = [m["key"] for m in made.whole(pid)[0]["now"]]
+            self.assertEqual(len(keys), len(some))
+            for k in keys:
+                self.did(pid, "stop", "2026-12-05", key=k)
+            got = changes(pid)
+            rows = got["rows"] + inside("GET", f"/api/profiles/{pid}/phone/changes?after={got['next']}").json()["rows"]
+            self.assertEqual((len(rows), len({r["id"] for r in rows})), (len(some), len(some)))
+
+
+class Damaged(Case):
+    def spoil(self, pid, body="not sealed"):
+        with database() as db, dbm.transaction(db):
+            db.execute("UPDATE med_entries SET body=? WHERE profile_id=?", (body, pid))
+
+    def test_a_change_that_cant_be_read(self):
+        """The page and the list are still answered; nothing is saved over it, and it's said."""
+        with now(NOON):
+            pid = simple()
+            self.did(pid, "stop", "2026-12-05")
+            row, = changes(pid)["rows"]
+            self.spoil(pid)
+            got = changes(pid)
+            self.assertEqual((got["rows"], bool(got["unread"])), ([], True))
+            status, said = undo(pid, row["undo"]["id"])
+            self.assertEqual((status, said["detail"]), (409, "This medication's change is damaged and can't be read, so nothing was changed."))
+            status, said = send(pid, "stop", "2026-12-04")
+            self.assertEqual((status, said["damaged"]), (409, True), "as any answer made of the records")
+            with database() as db:
+                self.assertEqual(db.execute("SELECT count(*), min(body) FROM med_entries WHERE profile_id=?", (pid,)).fetchone()[:], (1, "not sealed"))
+
+    def test_an_entry_that_holds_what_none_does(self):
+        """A note of what was before that isn't one, or no key: the list is answered, and what's undone goes by the entry alone."""
+        with now(NOON):
+            for body in ({"key": 7, "stop": "2026-12-01"}, {"key": KEY, "stop": "2026-12-05", "status": "Stopped", phone_taking.BACK: "x"}, {"key": KEY, "stop": "2026-12-05", "status": "Stopped", phone_taking.BACK: {"of": 1}},
+                         {"key": KEY, "stop": "2026-12-05", "status": "Stopped", phone_taking.BACK: [{"of": "x", "was": {"stop": "2026-12-20"}, "n": 0, "last": None}]}):
+                pid = simple()
+                with database() as db, dbm.transaction(db):
+                    medications._save(db, pid, phone.session(db), body)
+                r = inside("GET", f"/api/profiles/{pid}/phone/changes")
+                self.assertEqual(r.status_code, 200, body)
+                self.assertEqual([undo(pid, x["undo"]["id"])[0] for x in r.json()["rows"]], [200] * (body["key"] == KEY), body)
+                self.assertEqual(entries(pid), [] if body["key"] == KEY else [body])
+
+
+class Exported(Case):
+    def test_what_the_phone_notes_stays_here(self):
+        """An export has the stop as a server's has, and brings it back; nothing of how to undo it."""
+        with now(NOON):
+            pid = simple()
+            self.did(pid, "stop", "2026-12-20", "One")
+            self.did(pid, "stop", "2026-12-05", "Two")
+            with database() as db:
+                x, = medications.listing(db, pid)
+                self.assertEqual(export._med_entry(json.loads(json.dumps(x))), {"key": KEY, "own": False, "stop": "2026-12-05", "status": "Stopped", "reason": "Two"})
+            self.assertNotIn(phone_taking.BACK, x)
+
+
+if __name__ == "__main__":
+    unittest.main()
