@@ -7256,7 +7256,10 @@ def news_imports_check(browser, base, cookies, check):
         check("…no word of meaning in it, and axe finds nothing serious, light and dark", not [w for w in DENY if w in words] and not serious, serious)
         pg.keyboard.press("Escape")
         pg.wait_for_function("!document.getElementById('histNews').open", timeout=5000)
-        back = js(f"document.activeElement === document.querySelector('#import-{up} .news-open')")
+        # (the dialog gives focus back in its close event, a task after it's closed: up to 2 s for it)
+        back = js(f"""async () => {{ const it = () => document.activeElement === document.querySelector('#import-{up} .news-open');
+          for (let i = 0; i < 100 && !it(); i++) await new Promise(r => setTimeout(r, 20));
+          return it(); }}""")
         check("…Escape closes it, focus back on its What it brought", back, back)
         # ---- the list drawn again while it's open (another save told it): closed, focus on the import's row, its button gone
         pg.click(f"#import-{up} .news-open")
