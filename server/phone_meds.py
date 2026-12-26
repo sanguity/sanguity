@@ -716,10 +716,17 @@ def _left(n, unit):   # supplyAmount: whole, rounded down
     return f"{k} {u[0] if k == 1 else u[1]}".strip()
 
 
+def _ran_out(e):
+    """Whether the count ended before today."""
+    return bool(e["end"]) and e["days_left"] < 0
+
+
 def _supply_short(b, e):
-    """supplyCurrentSays: "about 5 days left", or None with no end, turned off or ended; one counted from a fill's quantity says so."""
+    """supplyCurrentSays: "about 5 days left", what ended before today said as past, or None with no end, turned off or ended; one counted from a fill's quantity says so."""
     if not e or e["off"] or e["ended"] or not e["end"]:
         return None
+    if _ran_out(e):
+        return f"by this count, ran out about {b.dates.on(e['end'])}"
     return f"about {_n(e['days_left'], 'day')} left" + (", by the schedule and the doses logged" if e["basis"] == "units" else "") if e["days_left"] >= 1 else f"counted to {b.dates.on(e['end'])}"
 
 
@@ -750,8 +757,10 @@ def _supply_lines(b, e, row):
         out = [words["ended"].replace("{day}", on(e["end"])) + "."]
     elif not e["end"]:
         out = [f"About {_left(e['left'], e['unit'])} left, by the doses logged."]
+    elif _ran_out(e):
+        out = [f"By this count it ran out about {on(e['end'])}, {_n(-n, 'day')} ago."]
     else:
-        out = [f"By this count, enough until about {on(e['end'])}, {'today' if not n else _n(n, 'day') + ' from now' if n > 0 else _n(-n, 'day') + ' ago'}."]
+        out = [f"By this count, enough until about {on(e['end'])}, {_n(n, 'day') + ' from now' if n else 'today'}."]
     if from_ := _supply_from(b, e, row):
         out.append(from_[0].upper() + from_[1:] + ".")
     o = e["other"]
@@ -768,7 +777,8 @@ def _supply_lines(b, e, row):
 
 
 def _low(e):
-    return bool(e) and e["low"] and not e["off"]
+    """Whether it's running low: never what ran out, by the count."""
+    return bool(e) and e["low"] and not e["off"] and not _ran_out(e)
 
 
 # ---------------------------------------------------------------- the answers

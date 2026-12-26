@@ -320,13 +320,17 @@ def as_phone(page, today):
     named = lambda r: {**r, "name": STRONG.get(r["name"], r["name"])}   # noqa: E731
     what = lambda r: {**named(r), "what": r["what"] and re.sub(r"^[^,]+", lambda m: STRONG.get(m[0], m[0]), r["what"])}   # noqa: E731
 
+    ran_out = lambda t: t.startswith("By this count it ran out about ")   # noqa: E731
+
     def now_(m):
         paused = m["sched"] and all(" (paused)" in x for x in m["sched"].removesuffix(" · no reminders").split("; "))
         sched = m["sched"] and (m["sched"].removesuffix(" · no reminders") if paused else m["sched"]).replace(" (paused)", "")
-        return {**named(m), "sched": sched, "listed": m["listed"].removeprefix(STRONG.get(m["name"], "\0") + " · ")}
+        when = m["when"].replace(" · counted to ", " · by this count, ran out about ") if any(ran_out(supply_(t)) for t in page["pages"][m["key"]]["supply"] or ()) else m["when"]
+        return {**named(m), "when": when, "sched": sched, "listed": m["listed"].removeprefix(STRONG.get(m["name"], "\0") + " · ")}
 
     def supply_(t):
-        t = re.sub(r"^Counted to (.*), (?:about )?(\d+ days?|today)( from today| ago)?\.$", lambda m: f"By this count, enough until about {m[1]}, {m[2]}{(m[3] or '').replace('from today', 'from now')}.", t)
+        t = re.sub(r"^Counted to (.*), (\d+ days? ago)\.$", r"By this count it ran out about \1, \2.", t)
+        t = re.sub(r"^Counted to (.*), (?:about )?(\d+ days?|today)( from today)?\.$", lambda m: f"By this count, enough until about {m[1]}, {m[2]}{(m[3] or '').replace('from today', 'from now')}.", t)
         return t.replace("Not counted: no fill in the records.", phone_meds.NO_FILL)
 
     def page_(key, p):
@@ -334,7 +338,8 @@ def as_phone(page, today):
         supply_said = p["supply"] and [supply_(t) for t in p["supply"]]
         if p["kind"] == "Your own entry" and not p["fills"] and supply_said == [phone_meds.NO_FILL]:   # (the phone has nothing to say of it)
             supply_said = None
-        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
+        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"],
+                "supply": supply_said, "low": p["low"] and not any(map(ran_out, supply_said or ()))}
     return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
             "ended": [named(m) for m in page["ended"]], "pages": {k: page_(k, p) for k, p in page["pages"].items()}}
 
@@ -775,6 +780,21 @@ class Page(Same):
         self.assertEqual(page["log"]["rows"][0]["said"], "Taken · Dec 11, 2026, 8:05\u00a0AM · 1 tablet")
         with database() as db:
             self.assertEqual([a["unit"] for a in med_reminders.listing(db, pid)[0]["amounts"]] + [d["unit"] for d in med_log.listing(db, pid)], ["tablets"] * 3)
+
+    def test_a_supply_that_ran_out(self):
+        """By the count alone: it's said in the past, and never as running low; the day it ends is still "today", and running low."""
+        settle()
+        pid = profile()
+        bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-01-01"), rx("Fictionamide 10 mg tablet", "2026-11-05", daysSupply="30")))
+        for day, page, short, low in (("2026-12-04", "By this count, enough until about Dec 5, 2026, 1 day from now.", "about 1 day left", True),
+                                      ("2026-12-05", "By this count, enough until about Dec 5, 2026, today.", "counted to Dec 5, 2026", True),
+                                      ("2026-12-06", "By this count it ran out about Dec 5, 2026, 1 day ago.", "by this count, ran out about Dec 5, 2026", False),
+                                      ("2026-12-25", "By this count it ran out about Dec 5, 2026, 20 days ago.", "by this count, ran out about Dec 5, 2026", False),
+                                      ("2027-01-05", "Counted to Dec 5, 2026; no fill in the records since.", None, False)):
+            with self.subTest(day), now(f"{day}T12:00"):
+                (m,), got = meds_of(pid)["now"], page_of(pid, phone_meds.ref("fictionamide"))["supply"]
+                self.assertEqual((got["lines"][0], bool(got["low_said"]), m["supply_said"], bool(m["low_said"])), (page, low, short, low))
+        self.agrees({"ran out": pid}, moments=("2026-12-05T12:00", "2026-12-25T12:00"))
 
     def test_no_pharmacy_of_ones_own(self):
         """A medication typed in with no fill says nothing of its supply; one of the records does, and one's own with a count of what's left."""
