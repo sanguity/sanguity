@@ -19,7 +19,7 @@ from test_phone_mode import TMP, inside
 
 import pypdf   # noqa: E402
 
-from server import clock, crypto, db as dbm, doc_add, export, importers, journal_photos, ocr, pdfdoc, phone_add, phone_keep, phone_words, reader, sandbox   # noqa: E402
+from server import clock, crypto, db as dbm, doc_add, export, importers, journal_photos, ocr, pdfdoc, phone_add, phone_keep, phone_words, reader, sandbox, uploads   # noqa: E402
 import test_phone_words as words   # noqa: E402
 from test_phone_words import JPEG, NOTHING, PNG, kept, layered, listed, page, reading, text, until   # noqa: E402
 
@@ -657,6 +657,31 @@ class Refused(Keeping):
                 self.assertEqual((r.status_code, r.json()["detail"]), (507, phone_keep.FULL_SAID))
                 self.assertEqual(kept(pid), before)
                 self.assertEqual(keep(pid, jid).status_code, 201)
+
+    def test_its_copy_here_is_damaged(self):
+        """One changed byte of a file that waits, a file that's gone, the list of them: said, with what to do; it waits still, and can be thrown away."""
+        for what in ("changed", "gone", "list"):
+            with self.subTest(what):
+                pid = new_profile()
+                jid = sent(pid, [("letter.jpg", JPEG)])
+                with contextlib.closing(dbm.connect()) as db, db:
+                    (up,), = db.execute("SELECT upload_id FROM jobs WHERE id=?", (jid,)).fetchall()
+                    at = os.path.join(uploads.folder(pid, up), uploads.ready_entries(db, pid, up)[0]["f"])
+                    if what == "list":
+                        db.execute("UPDATE uploads SET manifest=? WHERE id=?", (crypto.FIELD + "AAAA", up))
+                if what == "changed":
+                    with open(at, "r+b") as f:
+                        f.seek(-9, 2)
+                        byte = f.read(1)
+                        f.seek(-9, 2)
+                        f.write(bytes([byte[0] ^ 1]))
+                elif what == "gone":
+                    os.remove(at)
+                for _ in range(2):
+                    r = keep(pid, jid)
+                    self.assertEqual((r.status_code, r.json()["detail"]), (400, "This phone's copy of what you picked is damaged, so nothing was saved. Add it again from where you have it."))
+                self.assertEqual(kept(pid)["documents"], 0)
+                self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/discard").status_code, 200)
 
     def test_its_profile_removed_meanwhile(self):
         for module, step in ((phone_keep, "_checked"), (doc_add, "_written")):

@@ -21,6 +21,7 @@ BESIDE_SAID = "Add a photo or a PDF again by itself to keep it as a document."
 NOTHING_SAID = " Nothing was saved."
 FULL_SAID = "There isn't enough space on this phone to keep this. Nothing was saved. Free some space, then save again."
 UNREAD_SAID = "What you picked couldn't be read, so nothing was saved. Try again."
+DAMAGED_SAID = "This phone's copy of what you picked is damaged, so nothing was saved. Add it again from where you have it."
 NOT_THIS_SAID = "This import can't be kept as a document."
 ONE_SAID = "Say whether the photos are pages of one document."
 OVER_PAGE, OVER_JOIN = 64, 4096   # bytes a picture without its metadata may be longer than it was; a joined page, with what the PDF says of it
@@ -273,6 +274,9 @@ def keep(db, pid, jid, who, title=None, day=None, one=False):
             raise Refused(str(e) + NOTHING_SAID, 409 if isinstance(e, sandbox.Stopped) else 503 if isinstance(e, sandbox.NoReader) else 400) from None
         if isinstance(e, ValueError) and jobs.said_by_the_app(e):   # the reader's own words
             raise Refused(str(e).removesuffix(NOTHING_SAID) + NOTHING_SAID) from None
+        if isinstance(e, (crypto.KeyError_, FileNotFoundError)):   # (one of its files, or the list of them)
+            log.error("import job %s: its files couldn't be kept: a copy is damaged or gone", jid)
+            raise Refused(DAMAGED_SAID) from None
         if isinstance(e, OSError):
             log.error("import job %s: its files couldn't be kept: %s", jid, type(e).__name__)   # never its words: they hold a path
             raise Refused(UNREAD_SAID) from None
