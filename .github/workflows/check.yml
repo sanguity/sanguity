@@ -316,7 +316,7 @@ jobs:
 
 
       - name: "Activity data in the phone app that's damaged, cut short, gone or can't be read: the app opens, and reminders, medications, exports and backups work"
-        if: matrix.shard == 7
+        if: matrix.shard == 5
         run: python tests/test_phone_activity.py
 
       - name: "A whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked"

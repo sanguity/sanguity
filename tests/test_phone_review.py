@@ -1294,6 +1294,7 @@ class Meds(unittest.TestCase):
 
     def test_doses_later_than_now(self):
         """Left out, at the save as at the review: none can be logged here before it's taken. Now is the person's."""
+        clock.start(NOW)   # (noon to the minute, however long the tests before it took)
         pid, k = self.here(), {"med": "fictipril", "status": "taken", "slot": "23:58"}
         doses = [{**k, "t": t, "by": "phone", "at": 1760000000 + n} for n, t in enumerate(("2026-12-24T12:00", "2026-12-24T12:01", "2026-12-24T23:58", "2027-06-01T23:58"))]
         jid = added(pid, an_export([visit(900, "Flu shot")], doses=doses))
