@@ -77,13 +77,19 @@ def folder(*parts):
 
 
 def settled(pid, jid):
-    """Once the import's worker has left the job alone."""
+    """Once the import's worker has left the job alone, and its thread is through with it: what a save leaves to tidy goes after the job's state
+    says so. (For 10 seconds: a test may hold it.)"""
     for _ in range(1200):
         with database() as db:
             if db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0] not in ("queued", "running"):
-                return jid
+                break
         time.sleep(0.05)
-    raise AssertionError("the import didn't end")
+    else:
+        raise AssertionError("the import didn't end")
+    end = time.monotonic() + 10
+    while jid in jobs._ips and time.monotonic() < end:
+        time.sleep(0.01)
+    return jid
 
 
 def added(pid, files, importer=None):
