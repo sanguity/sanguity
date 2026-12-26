@@ -504,14 +504,16 @@ class Settings(unittest.TestCase):
         with contextlib.closing(dbm.connect()) as db:
             mark = dbm.meta_get(db, settings_import.MARK)
             try:
-                for odd in ("null", "[]", "5", '"seen"', "true", "not json", '{"seen": [1], "adjusted": null}', '{"seen": "x", "adjusted": "SESSION_IDLE_MINUTES"}',
+                for odd in ("null", "[]", "5", '"seen"', "true", "not json", "[" * 100_000, '{"names": 5, "adjusted": [1]}', '{"seen": [1], "adjusted": null}', '{"seen": "x", "adjusted": "SESSION_IDLE_MINUTES"}',
                             '{"seen": 7, "adjusted": ["SESSION_IDLE_MINUTES"]}'):
                     dbm.meta_set(db, settings_import.MARK, odd)
                     said = []
-                    with self.subTest(odd), mock.patch.dict(os.environ, {"SESSION_IDLE_MINUTES": "90"}):
+                    with self.subTest(odd[:60]), mock.patch.dict(os.environ, {"SESSION_IDLE_MINUTES": "90"}):
+                        self.assertIsNone(settings_import.notice(db), "nor is anything said on General")
                         self.assertEqual(settings_import.take(db, say=said.append), [])
                         self.assertTrue(any("SESSION_IDLE_MINUTES is set in the environment" in s for s in said), said)
                         self.assertEqual(dbm.meta_get(db, settings_import.MARK), odd)
+                        settings_import.seen(db)
             finally:
                 dbm.meta_set(db, settings_import.MARK, mark)
 

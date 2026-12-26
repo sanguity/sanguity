@@ -595,6 +595,22 @@ out["did"] = [made.status_code] + [inside(*x).status_code for x in (("GET", f"/a
                 self.assertEqual(said["read"], [{}, {}, {}, None])
                 self.assertIsNone(run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A]))["stopped"])
 
+    def test_an_install_setting_nested_very_deep_is_one_that_doesnt_read_back(self):
+        """The phone opens, now and later: an ordinary one is at its default, one that guards something at its strictest."""
+        asks = """
+from server import settings
+out["read"] = [settings.install_value(k) for k in ("activity.days", "outside.blocked", "outside.none", "outside.directory")]
+out["did"] = [inside("POST", "/api/profiles", {"name": "Ann"}).status_code, inside("GET", "/api/me").status_code]
+"""
+        for key, want in (("activity.days", [365, [], False, True]), ("outside.blocked", [365, [], True, True]), ("outside.directory", [365, [], False, False])):
+            with self.subTest(key):
+                home = phone_like("deep-" + key, None)
+                file = put_together(on_first(f"INSERT INTO settings(key, value, changed) VALUES('{key}', ?, 0)", plain=("[" * 100_000,)))
+                said = run(home, restoring(home, file, then="phone_backup.before_start(keys)\n" + opening([A], asks)))
+                self.assertEqual((said["stopped"], said.get("did"), said.get("read")), (None, [200, 200], want), said)
+                said = run(home, f"phone_backup.before_start([{A!r}])\n" + opening([A], asks))
+                self.assertEqual((said["stopped"], said.get("read")), (None, want), said)
+
     def test_a_setting_that_cant_be_read_costs_that_setting_alone(self):
         home = phone_like("setting", None)
         own = "INSERT INTO settings(key, user_id, {}, changed) SELECT '{}', id, ?, 0 FROM users"

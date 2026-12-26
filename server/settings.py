@@ -1837,7 +1837,7 @@ def _read_rows(rows):
             continue
         try:
             out[key] = s.clean(json.loads(value))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             failed[key] = UNREAD_SAID.get(key, "its default is in force meanwhile")   # (#1735) said too: not in force
             if key in STRICTEST or key == "outside.blocked":
                 out[key], failed[key] = _read_back(key, value)
@@ -1856,7 +1856,7 @@ def _read_back(key, text):
         return strictest()[key], "its strictest value is in force meanwhile"
     try:
         raw = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         raw = None
     if not isinstance(raw, list):   # (_read_saved turns "No outside connections at all" on: its strictest)
         return None, "it isn't a list of hosts, so No outside connections at all is on meanwhile"
