@@ -5,9 +5,10 @@
                                       # (docker/app.Dockerfile, after tools/slim.py)
 
 A browser asks for six files at a time over HTTP/1.1, so a page of fifty scripts waits on a slow connection for one
-round trip after another. Each app page's deferred scripts (a run of LEAST or more in its markup) become PARTS files,
-whole scripts in the page's own order, so the code runs as before. share.html keeps its own: the sharing port serves
-an exact list of files (server/route_policy.py SHARING_PAGES).
+round trip after another. Each app page's deferred scripts (a run of LEAST or more in its markup) become a few files,
+whole scripts in the page's own order, so the code runs as before. A script that can leave the page as it loads (LEAVES)
+ends its file: the browser then runs no file after it, but would run the rest of the same one. share.html keeps its own
+scripts: the sharing port serves an exact list of files (server/route_policy.py SHARING_PAGES).
 
 A joined file's name has a digest of what's in it (js/joined-index-1.0a1b2c3d4e5f.js): other contents are another
 address, so nginx.conf lets a browser keep it. Its first line says at which line each script starts, to find a
@@ -18,9 +19,10 @@ name any more; its kept copy's name gets a digest of them, so an update's worker
 Anything it doesn't recognise stops it with what and where, and the image isn't built. Only the standard library."""
 import hashlib, os, re, sys
 
-PARTS = 4
+PARTS = 3   # after the last of LEAVES
 LEAST = 9
 NOT = {"share.html"}
+LEAVES = {"moved.js", "pwa.js"}   # an old address, to its new one; signed out, to the sign-in page (the page emptied)
 _TAG = re.compile(r'<script src="js/([\w-]+\.js)" defer></script>[ \t]*(?:\r?\n)?')
 _ANY = re.compile(r'<script\b[^>]*\bsrc="(?:\.\./)*js/([\w-]+\.js)"')
 
@@ -34,12 +36,16 @@ def _digest(text):
 
 
 def _parts(names, sizes):
-    """names in PARTS runs, in their order, about as large as each other"""
-    total, at, out = sum(sizes[n] for n in names) or 1, 0, [[] for _ in range(PARTS)]
-    for n in names:
+    """names in runs, in their order: one to each of LEAVES, then the rest in PARTS about as large as each other"""
+    ends, first = [i + 1 for i, n in enumerate(names) if n in LEAVES], []
+    for a, b in zip([0, *ends], ends):
+        first.append(names[a:b])
+    rest = names[ends[-1] if ends else 0:]
+    total, at, out = sum(sizes[n] for n in rest) or 1, 0, [[] for _ in range(PARTS)]
+    for n in rest:
         out[min(PARTS - 1, at * PARTS // total)].append(n)
         at += sizes[n]
-    return [x for x in out if x]
+    return [x for x in [*first, *out] if x]
 
 
 def _one(names, files):

@@ -29,7 +29,7 @@ def small(names, **over):
                      + "".join(f'  "js/{n}.js",\n' for n in (*names, "early", "tab")) + "];\n", **over}
 
 
-NAMES = [f"s{i}" for i in range(12)]
+NAMES = ["s0", "pwa", *(f"s{i}" for i in range(1, 12))]
 
 
 class Joined(unittest.TestCase):
@@ -37,7 +37,7 @@ class Joined(unittest.TestCase):
         files = small(NAMES)
         got = join.join(files)
         srcs = re.findall(r'<script src="([^"]+)" defer></script>', got["index.html"])
-        self.assertEqual(len(srcs), join.PARTS)
+        self.assertEqual(len(srcs), join.PARTS + 1)
         text = "".join(got[s].split("\n", 1)[1] for s in srcs)
         self.assertEqual(text, "".join(files[f"js/{n}.js"] + ";\n" for n in (*NAMES, "app")), "every script, whole, in the page's order")
         self.assertIn('<script src="js/early.js"></script>\n<main></main>\n', got["index.html"], "the rest of the page is as it was")
@@ -157,9 +157,15 @@ class Www(unittest.TestCase):
         self.assertEqual(self.joined, {"index.html", "settings.html", "sources.html", "sharing.html", "guide.html", "household.html", "help.html"})
         for page in self.joined:
             parts = [s for s in re.findall(r'<script src="([^"]+)" defer></script>', self.got[page])]
-            self.assertEqual([(JOINED.fullmatch(s)[1], JOINED.fullmatch(s)[2]) for s in parts], [(page[:-5], str(i)) for i in range(1, 5)])
+            self.assertEqual([(JOINED.fullmatch(s)[1], JOINED.fullmatch(s)[2]) for s in parts], [(page[:-5], str(i)) for i in range(1, len(parts) + 1)])
+            self.assertIn(len(parts), (4, 5), page)
             names = [n for s in parts for n in re.findall(r"([\w-]+\.js) \d+", self.got[s].split("\n", 1)[0])]
             self.assertEqual(names, self.pages[page], "every script of the page, in its order")
+            # a script that can leave the page as it loads ends its file, so nothing runs after it: a page opened signed
+            # out (#422) is emptied by pwa.js, which goes to the sign-in page; moved.js goes to an old address's new one
+            ends = [re.findall(r"([\w-]+\.js) \d+", self.got[s].split("\n", 1)[0])[-1] for s in parts]
+            self.assertEqual({"moved.js", "pwa.js"} & set(names) - set(ends), set(), page)
+            self.assertIn("pwa.js", ends, page)
             text = "".join(self.got[s].split("\n", 1)[1] for s in parts)
             self.assertEqual(text, "".join(re.sub(r"(?<!\n)\Z", "\n", self.got["js/" + n]) + ";\n" for n in names), page)
         self.assertNotIn("share.html", self.got)
@@ -206,7 +212,7 @@ class Www(unittest.TestCase):
             for tool in ("slim.py", "join.py"):
                 r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", tool), www], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(r.stdout, "28 joined scripts for 7 pages\n")
+            self.assertEqual(r.stdout, f"{sum(bool(JOINED.fullmatch(p)) for p in self.got)} joined scripts for 7 pages\n")
             for path, text in self.got.items():
                 with open(os.path.join(www, path), encoding="utf-8", newline="") as f:
                     self.assertEqual(f.read(), text, path)
