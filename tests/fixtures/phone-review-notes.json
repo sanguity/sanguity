@@ -49,6 +49,7 @@
  ],
  "lost": [
   "Not read in this import: {}. Sanguity reads one kind of file at a time: add {}.",
+  "Not read in this import: “{}”. Sanguity reads one file of this kind from an export.",
   "Some files weren't checked, so some may not have been read. Sanguity reads one kind of file at a time: add any you're missing again by themselves.",
   "{} {} inside a zip, so {}'t opened: add {} records.",
   "{}: {}. Something about {}, such as a missing column, keeps Sanguity from reading {}.",

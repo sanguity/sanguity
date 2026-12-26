@@ -617,14 +617,17 @@ def _left_of(files, entries, keeps, missed, linked_, extra):
         picked.setdefault(e.get("z") or e["p"], set()).add(e["p"])
     unread = {*(p for x in missed for p in x[1]), *left, *told}
     images = {p for p in unread if phone_keep._kind(files[p])}
-    extra["left_out"] = [e["f"] for e in entries if e["p"] in unread.difference(unsure, linked_) and (e["p"] in images or left.get(e["p"]) == "none" and registry.paper(e["p"]))]
+    sure = unread.difference(unsure, linked_, (p for p, how in left.items() if how == "late"))   # (one not looked into may hold results)
+    extra["left_out"] = [e["f"] for e in entries if e["p"] in sure and (e["p"] in images or left.get(e["p"]) == "none" and registry.paper(e["p"]))]
     can = {p for p in images if left.get(p) == "none" and not junk(p)}
     keeps["cant"] = phone_keep.refused({p: f for p, f in files.items() if p in can or keeps["offer"]}, pdfs=True)
     cant, can = {p: w for p, w in keeps["cant"].items() if p in can}, can - set(keeps["cant"])
+    enough = {p for p in told if left.get(p) == "none" and p not in can}   # (its importer's note says why, and there's nothing to do with it)
+    cant = {p: w for p, w in cant.items() if p not in enough}
     whole, inner = [], []   # the zips that would be kept whole; what's named by itself of the others
     said = {"late": [], "none": [], registry.ALONE: []}   # by what becomes of them: names of files, and of zips of which nothing is known
     for n, of in picked.items():
-        ps = [p for p in sorted(of) if p in left and not junk(p)]
+        ps = [p for p in sorted(of) if p in left and p not in enough and not junk(p)]
         hows = {left[p] for p in ps}
         if n in of:   # (picked by itself)
             if ps and n not in can and n not in cant:
@@ -2277,7 +2280,7 @@ def _waits_to_be_kept(summary):
 
 
 def not_read(db, pid):
-    """(phone mode) {(upload, sealed file's name)} of the pictures, PDFs and papers that every import of their upload, waiting or saved, was sure it didn't
+    """(phone mode) {(upload, sealed file's name)} of the pictures, PDFs and papers that every import of their upload, waiting or saved, looked into and was sure it didn't
     read or link (_left_of): they were neither added nor kept, so Export everything leaves them out. Nothing else is: not data, and not
     a file of an import that says nothing of it, as those made before this was noted."""
     of = {}

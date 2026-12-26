@@ -185,7 +185,7 @@ def parse(files, org=None, tag=None):
     panels = {p.get("id"): p for p in panels}
     ccd_rel = next((root + c for c in CCDS if root + c in files), None)
     ccd = _ccd(files, ccd_rel) if ccd_rel else None
-    common.passed_over(*reads(files))
+    common.passed_over(*(r for r in reads(files) if r[len(root):] not in CCDS and not r.lower().endswith((".csv", ".tsv"))))   # (those hold records)
     common.took(root + RESULTS, root + PANELS, *([ccd_rel] if ccd_rel else []))
     warnings = []
     left = common.LeftOut(warnings)

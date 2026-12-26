@@ -46,7 +46,7 @@ import zipfile
 from datetime import datetime, timezone
 
 from . import ccda, common
-from .common import file_size, opened, passed_over, text_results, took, under
+from .common import NotRead, file_size, opened, passed_over, text_results, took, under
 from .common import (TooDeep, TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, pounds, range_edge, range_text, read_member, report_flag, resolve_name,
                      series_name, specimen_base, stay, strip_html, unit_split, units_not_known)
@@ -84,6 +84,11 @@ def _roots(files):
             if m:
                 roots[m["root"]].setdefault(part, rel)
     return {r: p for r, p in sorted(roots.items()) if set(p) & {"results", "messages", "letters"}}
+
+
+def _more(files, roots):
+    """The files of a kind each export (roots: _roots's) is read for one of, past that one."""
+    return [rel for rel in sorted(files) for part, rx in PARTS.items() if (m := rx.match(rel)) and roots.get(m["root"], {}).get(part, rel) != rel]
 
 
 def exports(files):
@@ -859,7 +864,11 @@ def parse(files, org=None, tag=None):
         raise ValueError("This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or "
                          "letters/ folder with the JSON files the export tool writes.")
     out = _Out()
-    passed_over(*reads(files))
+    more = _more(files, roots)
+    passed_over(*(r for r in reads(files) if r not in more and not r.lower().endswith((".csv", ".tsv"))))   # (those hold records)
+    for rel in more:
+        name = re.sub("[“”]", '"', rel if len(roots) > 1 else rel.rsplit("/", 1)[-1])
+        out.left.add(None, None, NotRead(f"Not read in this import: “{name if len(name) <= 80 else '…' + name[-79:]}”. Sanguity reads one file of this kind from an export.", rel, why=True))
     for root, parts in roots.items():
         _export(out, files, root, parts, org, tag)
     out.left.say()

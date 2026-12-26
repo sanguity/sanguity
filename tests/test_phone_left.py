@@ -141,11 +141,52 @@ class Mixes(Left):
                   [f"Not read in this import: {five} 7 more. {keep_}", "Not read in this import: “x.zip”. Add it again by itself to keep what's in it as documents."], {"quest.pdf"})
 
     def test_letters_not_looked_into(self):
-        """Beside a spreadsheet only the first few are: of the others only that is said."""
+        """Beside a spreadsheet only the first few are: of the others only that is said, and they stay in the export."""
         got = self.told([("labs.csv", CSV), ("v.zip", zipped(letters(8))), *letters(7, "a ")], [
             "Not read in this import: “a letter 01.pdf”, “a letter 02.pdf”, “a letter 03.pdf”, “a letter 04.pdf” and “a letter 05.pdf”. Add each again by itself to keep it as a document.",
-            "Not read in this import: “a letter 06.pdf”, “a letter 07.pdf” and “v.zip”. Sanguity didn't look into them: add them again by themselves."], {"labs.csv"})
+            "Not read in this import: “a letter 06.pdf”, “a letter 07.pdf” and “v.zip”. Sanguity didn't look into them: add them again by themselves."],
+                        {"labs.csv", "a letter 06.pdf", "a letter 07.pdf", *(n for n, _ in letters(8))})
         self.assertEqual(len(summary(got[1])["unread_files"]), 15)
+
+    def test_reports_not_looked_into(self):
+        """Lab reports past the first few, and those of a zip whose first told what it is, may each be the only copy there is."""
+        reports = [(f"q{i}.pdf", LABS["quest"].replace(b"\xcf\xd3", b"\xcf" + bytes([0xd0 + i]), 1)) for i in range(7)]   # (each its own bytes)
+        pid, _, notes = self.added([("v.zip", zipped([("ccd.xml", CCD), *reports, *letters(1)]))])
+        self.assertEqual(notes, ["Not read in this import: “q4.pdf”, “q5.pdf” and “q6.pdf”. Sanguity didn't look into them: add them again by themselves.",
+                                 "Not read in this import: “q0.pdf”, “q1.pdf”, “q2.pdf” and “q3.pdf”, from a zip. Add each by itself to have it read.",
+                                 "Not read in this import: “letter 01.pdf”, from a zip. Add it by itself to keep it as a document."])
+        self.assertEqual(sorted(uploaded(pid)), ["ccd.xml", "q4.pdf", "q5.pdf", "q6.pdf"])
+        pid, _, _ = self.added([("labs.csv", CSV), ("v.zip", zipped(reports[:3]))])
+        self.assertEqual(sorted(map(os.path.basename, uploaded(pid))), ["labs.csv", "q0.pdf", "q1.pdf", "q2.pdf"])
+
+    def test_more_than_one_of_a_kind_in_a_portals_export(self):
+        """A second file of a kind an export is read for one of, and a spreadsheet in its folders: named, and not among the import's files."""
+        chart, care = tree("epic-mychart/willowbrook-export"), tree("carespace/full")
+        raw = dict(chart)
+        for its, more, want in (
+                (chart, [("test-results/z_test_results_raw.json", raw["test-results/willowbrook_test_results_raw.json"]), ("messages/z_messages.json", raw["messages/willowbrook_messages.json"]), ("test-results/more.csv", CSV)],
+                 ["“z_messages.json”. Sanguity reads one file of this kind from an export.", "“z_test_results_raw.json”. Sanguity reads one file of this kind from an export.", "“more.csv”, from a zip. Add it by itself to have it read."]),
+                (care, [("carespace_ccd.xml", CCD), ("api/more.csv", CSV)], ["“more.csv” and “carespace_ccd.xml”, from a zip. Add each by itself to have it read."])):
+            with self.subTest(want[0]):
+                before = self.added([("export.zip", zipped(its))])[2]
+                pid, jid, notes = self.added([("export.zip", zipped([*its, *more]))])
+                self.assertEqual(sorted(n for n in notes if n not in before), sorted(f"Not read in this import: {w}" for w in want))
+                self.assertLessEqual({n for n, _ in more}, set(uploaded(pid)))
+                r = review(pid, jid)
+                self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/add", {"mark": r["mark"]}).status_code, 200)
+                until(lambda: review(pid, jid)["state"] == "saved")
+                shown = inside("GET", f"/api/profiles/{pid}/imports").json()
+                files = next(x["files"] for x in (shown["imports"] if isinstance(shown, dict) else shown) if x.get("job") == jid)
+                self.assertIn(its[0][0], files)
+                self.assertTrue({n for n, _ in more}.isdisjoint(files), files)
+
+    def test_documents_without_a_date(self):
+        """Those named in a MyChart export's own note are told, as the others, that they can be kept."""
+        undated = [(f"documents/u{i}.pdf", layered(f"Dear Rosalind, undated letter {i}.")) for i in range(1, 5)]
+        pid, _, notes = self.added([("export.zip", zipped([*tree("epic-mychart/willowbrook-export"), *undated, ("documents/v.docx", b"PK"), ("documents/a.pdf", b"%PDF-1.4")]))])
+        self.assertIn("Not read in this import: “u1.pdf”, “u2.pdf”, “u3.pdf” and “u4.pdf”, from a zip. Add each by itself to keep it as a document.", notes)
+        self.assertFalse([n for n in notes if n.startswith("Not read") and "a.pdf" in n], "damaged, so nothing can be done with it: its export's note is enough")
+        self.assertFalse(any("/u" in p for p in uploaded(pid)))
 
     def test_its_own_reason_once(self):
         """A spreadsheet that lacks its columns, and a file that's cut short, have one note each."""

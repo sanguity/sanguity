@@ -469,11 +469,13 @@ def _left_by(files, mod, reading, data, notes, zips):
     what its records link; never by looking at its files again. Only what would become of a file that wasn't read, added by itself, is looked at:
     {"unread": [[name, its paths, how, told]], what was picked that nothing was read of and that some importer would take
     (unread()'s); "left": {path: ALONE, "none", or "late" where that wasn't looked into}, every other file that wasn't read; "told": those of which a note
-    of mod's says so; "unsure": those of all these that may be one a record names; "reasons": mod's notes that each
+    of mod's says so; "unsure": those of all these that may be one a record names, or that weren't each looked into; "reasons": mod's notes that each
     say why one file wasn't read}, and the warnings that are left. One that said nothing of its reading leaves nothing: it isn't known."""
     from . import pdf_labs
     why = {w.file: w for w in notes if isinstance(w, NotRead) and w.why}
     told = {**reading.told, **why}.keys() & files.keys()
+    # the pictures and PDFs a note of several names: what can be done with each is said too
+    many = {r for r, words in reading.told.items() if words is None and r not in why and r.lower().endswith((".pdf", ".jpg", ".jpeg", ".png"))}
     read = (reading.read | {d["url"].split("#", 1)[0] for d in data["details"].values()
                             if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str)}) - told
     if not read:
@@ -482,7 +484,7 @@ def _left_by(files, mod, reading, data, notes, zips):
     # a PDF its reader looked at and took nothing from holds no lab report, and nothing else reads one
     empty = {r for r in files if r not in read and r.lower().endswith(".pdf")} if mod is pdf_labs else set()
     mods, picked, probed = importers(), {}, {True: 0, False: 0}
-    things, left, taken = [], {}, set()   # taken: those a note is of that another importer would take
+    things, left, taken, unsure = [], {}, set(), set(reading.unsure)   # taken: those a note is of that another importer would take
 
     def becomes(at, its):
         """(the importer that would take these by themselves, how), or (None, "none") or (None, "late")."""
@@ -509,6 +511,9 @@ def _left_by(files, mod, reading, data, notes, zips):
         if not some and told.isdisjoint(its):   # nothing of it was read, nor said
             hit, how = becomes(name[:-4] + "/" if name not in its else name[:name.rfind("/") + 1], its)
             if hit is not None:
+                pdfs = [r for r in its if r.lower().endswith(".pdf")]
+                if len(pdfs) > (1 if hit is pdf_labs else pdf_labs.DETECT_PDFS):   # (the look ends at the first report it knows)
+                    unsure.update(pdfs)
                 things.append([name, sorted(its), how, hit is mod and how != ALONE])
                 continue
             if name in its or how == "late" or len(its) == 1 and not min(its).lower().endswith(".zip"):
@@ -517,13 +522,13 @@ def _left_by(files, mod, reading, data, notes, zips):
         for rel in sorted(its):
             if rel in read or some and rel in around:
                 continue
-            if rel in told and rel not in why:   # (what's said of it stands)
+            if rel in told - many and rel not in why:   # (what's said of it stands)
                 continue
             if rel.lower().endswith(".zip"):
                 things.append([rel.rsplit("/", 1)[-1], [rel], ZIP, False])
                 continue
             hit, how = becomes(rel[:rel.rfind("/") + 1], {rel: its[rel]})
-            if rel in told and (hit in (None, mod) or how == UNFIT):
+            if rel in told - many and (hit in (None, mod) or how == UNFIT):
                 continue
             taken.add(rel)
             if rel == name and hit is not None:
@@ -533,7 +538,7 @@ def _left_by(files, mod, reading, data, notes, zips):
     notes = [w for w in notes if not isinstance(w, NotRead) or w.why and w.file not in taken]
     said = [str(w) for w in notes if isinstance(w, NotRead) or w in reading.told.values()]
     left_ = set(left).union(told - taken, *(x[1] for x in things))
-    return {"unread": sorted(things), "left": left, "told": sorted(told - taken), "unsure": sorted(reading.unsure & left_), "reasons": said}, notes
+    return {"unread": sorted(things), "left": left, "told": sorted(told - (taken - many)), "unsure": sorted(unsure & left_), "reasons": said}, notes
 
 
 def unread_said(things, unchecked=False):
