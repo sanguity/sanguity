@@ -4,11 +4,12 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
              logged_at, said, logged_id, before_said, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said,
-             paused_said (what a paused schedule does to it, or null)}], "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "unsure_said": [sentence, with the names of one or two medications it's of, or how many], "damaged"};
+             paused_said (what a paused schedule does to it, or null)}], "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "unsure_said": [sentence, with the names of one or two medications it's of, or how many;
+             first, where some watch and phone data can't be read, that doses may be missing for it], "damaged"};
              ?now=<now_next>, ?ended=<ended_next>: the ones that follow. An any_time row whose schedule gives no dose today has
              "Not today" or "Paused" as its at_said and null as its do_said: nothing to press, and a dose sent for it is a 409
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "found" and "since_said" (null where the other says that day), "unsure_said" (what the records don't say of
-             the strengths or directions "dose_said" lists, or null), "listings", "changes", "fills" (each {"rows",
+             the strengths or directions "dose_said" lists, or that watch and phone data can't be read, or null), "listings", "changes", "fills" (each {"rows",
              "next"}), "schedule", "supply" (null, as "supply_said", also of one's own that no pharmacy filled and with no count of what's left), "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
              seen, "open": [{id, at, at_said, amount_said, what, seen, before_said}]}}, "own": null, or for one of their own {"id", "fields",
              "was", "remove": {"asks", "refused"}} (phone_own.py), "damaged"}; a line of the schedule and a logged dose have
