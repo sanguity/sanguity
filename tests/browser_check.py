@@ -813,14 +813,27 @@ class AppLog(logging.Handler):
         APP_LOG.append(self.format(record))
 
 
+def published_www():
+    """what the published image serves of www/ where it isn't www/'s own file (tools/join.py): {path: text}"""
+    from tools import join
+    return join.published(os.path.join(ROOT, "www"))
+
+
+def script_at(page, name):
+    """the path page asks for its script name (js/app.js) at: its own, or with --slim the joined file it's in (tools/join.py)"""
+    if not SLIM:
+        return f"js/{name}.js"
+    files = published_www()
+    return next(src for src in re.findall(r'<script src="([^"]+)" defer>', files[page]) if re.search(rf"[ ,]{re.escape(name)}\.js \d", files[src].split("\n", 1)[0]))
+
+
 class SlimPages:
     """(#1321, cold-load 3a) main.app serving www/ as the published image does (--slim): the scripts and stylesheets with
     every comment blanked (tools/slim.py), each page's scripts joined into a few files (tools/join.py)."""
     def __init__(self, app):
         from server.main import FONT_CACHE
-        from tools import join
         self.kept = FONT_CACHE.encode()
-        self.app, self.files = app, {"/" + p: s.encode("utf-8") for p, s in join.published(os.path.join(ROOT, "www")).items()}
+        self.app, self.files = app, {"/" + p: s.encode("utf-8") for p, s in published_www().items()}
 
     async def __call__(self, scope, receive, send):
         path = "/index.html" if scope.get("path") == "/" else scope.get("path")
@@ -8863,7 +8876,7 @@ def early_requests_check(browser, base, cookies, check):
         if hold_app:
             def _hold(r):
                 held_app.append(r)
-            pg.route("**/js/app.js", _hold)
+            pg.route("**/" + script_at("index.html", "app"), _hold)
 
         def on_req(r):
             if "/api/" in r.url and is_records(r.frame.url):
@@ -8889,14 +8902,14 @@ def early_requests_check(browser, base, cookies, check):
                 pg.wait_for_function("() => !!performance.getEntriesByName('sanguity:ready')[0]", timeout=20000)
                 # give any immediate post-ready microtasks a tick without counting post-ready API calls
                 left = pg.evaluate("() => (typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing')")
-                timing = pg.evaluate(r"""() => {
+                timing = pg.evaluate(r"""src => {
                     const res = performance.getEntriesByType('resource');
-                    const app = res.find(r => /\/js\/app\.js(\?|$)/.test(r.name));
+                    const app = res.find(r => new URL(r.name).pathname.endsWith('/' + src));
                     const start = sub => { const e = res.find(r => r.name.includes(sub)); return e ? e.startTime : null; };
                     return {appEnd: app ? app.responseEnd : null,
                             settings: start('/api/settings/user'), me: start('/api/me'),
                             data: start('/data')};
-                }""")
+                }""", script_at("index.html", "app"))
             elif wait_for == "missing":
                 pg.wait_for_selector("#profileMissing", timeout=15000)
                 left, timing = pg.evaluate("() => typeof sgEarlyEnd === 'function' ? sgEarlyEnd.left : 'missing'"), None
@@ -26298,7 +26311,7 @@ def main():
                 got = route.fetch()
                 time1028.sleep(1.5)
                 route.fulfill(response=got)
-            p1028.route("**/js/outside.js", late1028)
+            p1028.route("**/" + script_at("settings.html", "outside"), late1028)
             ctx1028.new_cdp_session(p1028).send("Emulation.setCPUThrottlingRate", {"rate": 4})
             p1028.goto(base + "/settings.html?profile=1#outside")
             try:
@@ -61427,10 +61440,12 @@ def main():
             # the worker keeps the app's own files, and nothing from the API
             kept = dict(ph.evaluate("caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.keys()).then(rs => [k, rs.map(r => r.url)]))))"))
             with open(os.path.join(ROOT, "www", "sw.js"), encoding="utf-8") as f:   # its name as sw.js has it now (v5: #354)
-                shell_name = re.search(r'const SHELL = "([^"]+)"', f.read()).group(1)
+                sw1321 = f.read()
+            sw1321 = published_www()["sw.js"] if SLIM else sw1321   # (the published image's worker)
+            shell_name = re.search(r'const SHELL = "([^"]+)"', sw1321).group(1)
             shell = kept.get(shell_name, [])
             check("PWA: the app's pages, scripts, fonts and icons are kept",
-                  any(u.endswith("/js/app.js") for u in shell) and any(u.endswith("/icons/icon-192.png") for u in shell)
+                  any(u.endswith("/" + script_at("index.html", "app")) for u in shell) and any(u.endswith("/icons/icon-192.png") for u in shell)
                   and sum("/fonts/" in u and u.endswith(".woff2") for u in shell) == 2, len(shell))
             check("PWA: nothing from /api/ is kept, and no records until they're turned on",
                   not any("/api/" in u for u in shell) and "sanguity-offline" not in kept, list(kept))
