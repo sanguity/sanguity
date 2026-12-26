@@ -77,10 +77,14 @@ def join(files):
     for page in pages:
         html = files[page]
         tags = list(_TAG.finditer(html))
-        if page in NOT or len(tags) < LEAST:
+        if page in NOT:
             continue
-        if html.count(" defer></script>") != len(tags) or any(html[a.end():b.start()].strip() for a, b in zip(tags, tags[1:])):
-            raise JoinError(f"{page}: its deferred scripts aren't one run of <script src=\"js/name.js\" defer></script>")
+        if len(re.findall(r"<script\b[^>]*\sdefer\b", html)) != len(tags):
+            raise JoinError(f"{page}: a deferred script not written <script src=\"js/name.js\" defer></script>")
+        if len(tags) < LEAST:
+            continue
+        if any(html[a.end():b.start()].strip() for a, b in zip(tags, tags[1:])):
+            raise JoinError(f"{page}: its deferred scripts aren't one run")
         names = [t[1] for t in tags]
         if len(set(names)) != len(names) or [n for n in names if "js/" + n not in files]:
             raise JoinError(f"{page}: a script twice, or one that isn't there")

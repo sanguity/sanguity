@@ -376,9 +376,12 @@ class Pwa(unittest.TestCase):
         self.assertTrue(all(re.fullmatch(r"[\w-]+-v\d[\d.]*-[\w-]+\.woff2|[\w-]+-OFL\.txt", n) for n in os.listdir(os.path.join(WWW, "fonts"))),
                         "each font's file name has its version (so the long cache never serves an old one), beside its licence")
         # (#1321) a page's joined scripts: each named by its contents (tools/join.py), so kept a year too, by nginx and the
-        # app alike; one that isn't there never is (nginx: no "always" on its Cache-Control)
+        # app alike; one that isn't there never is
         loc, joined = re.search(r'location ~ "([^"]+)" \{(.*?)\n    \}', self.nginx, re.S).groups()
-        self.assertIn('add_header Cache-Control "public, max-age=31536000, immutable";', joined)
+        self.assertIn("add_header Cache-Control $sg_joined_cache always;", joined)
+        by_status = re.search(r"map \$status \$sg_joined_cache \{(.*?)\n\}", self.nginx, re.S).group(1)
+        self.assertEqual(dict(re.findall(r'(\w+) +"([^"]+)";', by_status)),
+                         {"default": "no-store", "200": "public, max-age=31536000, immutable", "304": "public, max-age=31536000, immutable"})
         self.assertIn('add_header X-Content-Type-Options "nosniff" always;', joined)
         self.assertIn("gzip_comp_level 5;", joined)
         for path, kept in {"/js/joined-index-1.0123456789ab.js": True, "/js/joined-index.js": False, "/js/app.js": False,

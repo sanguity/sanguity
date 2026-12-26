@@ -5,7 +5,7 @@ worker's list with them, and anything it doesn't recognise stops it.
 
   python3 tests/test_join.py    # needs node on the PATH for the whole-www test
 """
-import collections, hashlib, os, re, shutil, subprocess, sys, tempfile, unittest
+import collections, hashlib, json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WWW = os.path.join(ROOT, "www")
@@ -72,7 +72,9 @@ class Joined(unittest.TestCase):
         for why, over in {
             'starts with "use strict"': {"js/s4.js": "const a = 1;\n"},
             "aren't one run": {"index.html": files["index.html"].replace(tag, tag + "<p></p>\n")},
-            "aren't one run ": {"index.html": files["index.html"].replace(tag, tag.replace("<script", '<script type="module"'))},
+            "not written": {"index.html": files["index.html"].replace(tag, tag.replace("<script", '<script type="module"'))},
+            "not written ": {"index.html": re.sub(r'<script (src="[^"]+") defer>', r"<script defer \1>", files["index.html"])},
+            "not written  ": {"index.html": files["index.html"].replace('.js" defer', '.js?v=1" defer')},
             "a script twice": {"index.html": files["index.html"].replace(tag, tag + tag)},
             "isn't there": {"index.html": files["index.html"].replace(tag, tag.replace("s4", "nowhere"))},
             "no TAB_FILES": {"js/app.js": '"use strict";\n'},
@@ -82,6 +84,66 @@ class Joined(unittest.TestCase):
             with self.subTest(why), self.assertRaises(join.JoinError) as cm:
                 join.join({**files, **over})
             self.assertIn(why.strip(), str(cm.exception))
+
+
+# the published image's sw.js, run with a cache and a server of the test's own: HAD (the shell's kept copies by path),
+# SERVER (path: [status, text], none: no connection), ASKED (each fetch: [path, cache mode])
+WORKER = r"""
+const {AT, HAD, SERVER, DO} = JSON.parse(require("fs").readFileSync(0, "utf8")), ASKED = [], ON = {}, B = "https://s.example.test/";
+const rel = u => String(u.url || u).slice(B.length), kept = new Map(Object.entries(HAD));
+const one = {match: async k => kept.has(rel(k)) ? new Response(kept.get(rel(k))) : undefined, put: async (k, r) => { kept.set(rel(k), await r.text()); }};
+globalThis.caches = {open: async () => one, match: k => one.match(k), keys: async () => [], delete: async () => true};
+globalThis.self = {registration: {scope: B}, location: {href: B + "sw.js"}, addEventListener: (t, f) => { ON[t] = f; }, skipWaiting() {}, clients: {claim() {}}};
+globalThis.Request = class { constructor(url, o) { this.url = String(url); Object.assign(this, o); } };
+globalThis.fetch = async r => { ASKED.push([rel(r), r.cache || ""]); const got = SERVER[rel(r)]; if (!got) throw new TypeError("no connection");
+  const a = new Response(got[1], {status: got[0]}); Object.defineProperty(a, "type", {value: "basic"}); a.clone = () => { const c = new Response(got[1], {status: got[0]}); return c; }; return a; };
+(0, eval)(require("fs").readFileSync(AT, "utf8"));
+(async () => {
+  const out = [];
+  for (const path of DO) {
+    let w; const wait = [];
+    if (path === "install") { ON.install({waitUntil: p => wait.push(p)}); await Promise.all(wait); continue; }
+    ON.fetch({request: {method: "GET", url: B + path}, respondWith: p => { w = p; }});
+    const r = await w; out.push([r.status, await r.text()]); await new Promise(ok => setTimeout(ok, 20));
+  }
+  console.log(JSON.stringify({out, kept: Object.fromEntries(kept), ASKED}));
+})();
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs on CI and wherever node is installed (same pattern as tests/test_slim.py)
+class Worker(unittest.TestCase):
+    """what the service worker does with the joined files while the server is updated under it"""
+    def run_worker(self, do, had, server):
+        got = join.published(WWW)
+        with tempfile.TemporaryDirectory(prefix="sanguity-join-sw-") as tmp:
+            at = os.path.join(tmp, "sw.js")
+            with open(at, "w", encoding="utf-8") as f:
+                f.write(got["sw.js"])
+            r = subprocess.run(["node", "-e", WORKER], input=json.dumps({"AT": at, "HAD": had, "SERVER": server, "DO": do}), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout), got
+
+    def test_a_kept_pages_scripts_are_served_when_an_updated_server_has_others(self):
+        old = "js/joined-index-1.aaaaaaaaaaaa.js"
+        ran, _ = self.run_worker([old, "js/app.js"], {old: "kept", "js/app.js": "kept"}, {old: [404, ""], "js/app.js": [200, "new"]})
+        self.assertEqual(ran["out"], [[200, "kept"], [200, "new"]], "a joined file's name is its contents; any other script is asked for first")
+        self.assertEqual(ran["ASKED"], [["js/app.js", ""]])
+
+    def test_a_page_is_kept_only_with_the_scripts_it_names(self):
+        page = join.published(WWW)["index.html"]
+        newer = re.sub(r"(js/joined-index-2\.)[0-9a-f]{12}", r"\1bbbbbbbbbbbb", page)
+        for path in ("index.html", ""):
+            for text, keeps in ((page, True), ("<p>none joined</p>", True), (newer, False)):
+                ran, _ = self.run_worker([path], {path: "before"}, {path: [200, text]})
+                self.assertEqual(ran["out"], [[200, text]], "the page itself is always the server's")
+                self.assertEqual(ran["kept"][path], text if keeps else "before")
+
+    def test_the_install_takes_joined_files_the_browser_has(self):
+        ran, got = self.run_worker(["install"], {}, {})
+        asked = dict(ran["ASKED"])
+        self.assertEqual({p for p in asked if JOINED.fullmatch(p)}, {p for p in got if JOINED.fullmatch(p)})
+        self.assertEqual({p: how for p, how in asked.items() if how != ("default" if JOINED.fullmatch(p) else "no-store")}, {})
 
 
 class Www(unittest.TestCase):

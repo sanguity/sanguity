@@ -67,7 +67,7 @@ def main():
                 st == 200 and len(b) > 1000 and "javascript" in (h.get("Content-Type") or "") and "immutable" in (h.get("Cache-Control") or "")
                 and h.get("X-Content-Type-Options") == "nosniff" for st, h, b in got), [(p, g[0], g[1].get("Cache-Control")) for p, g in zip(joined, got)])
             st, h, _ = req("/js/joined-index-1.000000000000.js", signed_in=False)
-            check("…one that isn't there isn't kept as missing", st == 404 and "immutable" not in (h.get("Cache-Control") or ""), (st, h.get("Cache-Control")))
+            check("…one that isn't there isn't kept as missing", st == 404 and h.get("Cache-Control") == "no-store", (st, h.get("Cache-Control")))
         for old in ("/data.json", "/settings.json", "/files/demo-report.pdf", "/records/", "/watch/daily.json"):
             check(f"{old} is not served", req(old, signed_in=False)[0] == 404)
 
