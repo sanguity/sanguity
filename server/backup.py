@@ -438,12 +438,21 @@ def watch_words(per_slot, uploads=None):
     return out
 
 
-def _data_files(folder=None):
+def _data_files(folder=None, shut=None):
     """{name in the archive: path} of the files a backup takes from DATA_DIR (or folder, laid out as it) besides the database: everything
-    under profiles/ and build/ but a .tmp (a file being replaced right now; the finished one is there already)."""
+    under profiles/ and build/ but a .tmp (a file being replaced right now; the finished one is there already). shut: a set given the
+    folders of watch data that can't be listed, as no row names what's in them."""
     out, folder = {}, folder or config.DATA_DIR
+
+    def unlisted(e):
+        rel = os.path.relpath(e.filename, folder).replace(os.sep, "/")
+        if shut is None or isinstance(e, FileNotFoundError) or not _WATCH_FILE.fullmatch(rel + "/x"):
+            return
+        if e.errno in _PASSES:
+            raise e
+        shut.add(rel)
     for top in CONTENTS:
-        for root, dirs, names in os.walk(os.path.join(folder, top)):
+        for root, dirs, names in os.walk(os.path.join(folder, top), onerror=unlisted):
             for n in names:
                 if not n.endswith(".tmp"):
                     path = os.path.join(root, n)
@@ -590,6 +599,7 @@ def _missing(db_path, files):
 
 
 _WATCH_FILE = re.compile(r"profiles/[0-9]+/watch/.+", re.S)   # a profile's watch data: no row names its files
+_PASSES = (errno.ENOMEM, errno.EMFILE, errno.ENFILE)   # what says nothing of a file: the phone is out of memory or open files
 
 
 def _held_whole(f):
@@ -633,7 +643,8 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=No
     keep backups there. name: the file's name (new_name()); progress(done, total): bytes archived so far;
     lacks: a dict given the files its database names that are gone from the data folder ({name: kind}); unread: one given
     those that are in the backup as they are, but are damaged, and the watch data's. Asked for, each file is opened as it's
-    hashed, so none is read once more for it; and a file of watch data that can't be read at all is left out, in lacks, and stops nothing."""
+    hashed, so none is read once more for it; and a file of watch data that can't be read at all, or a folder of it that can't be listed, is
+    left out, in lacks, and stops nothing."""
     dest = dest or config.BACKUP_DIR
     os.makedirs(dest, exist_ok=True)
     if not os.path.isfile(config.DB_PATH):
@@ -689,7 +700,8 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=No
                 for _ in range(SNAPSHOT_TRIES):
                     before = _data_files()
                     schema, counts = _snapshot(copy)   # counts: what a check of this backup expects to find (#200)
-                    listed = _data_files()
+                    closed = None if unread is None else set()
+                    listed = _data_files(shut=closed)
                     for rel in sorted(set(listed) - archived - shut):
                         try:
                             f = open(listed[rel], "rb")   # one open file: the hash is of exactly what goes in
@@ -698,7 +710,7 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=No
                         except FileNotFoundError:
                             continue   # removed since the list was made: taken again below
                         except OSError as e:
-                            if unread is None or not _WATCH_FILE.fullmatch(rel) or e.errno in (errno.ENOMEM, errno.EMFILE, errno.ENFILE):
+                            if unread is None or not _WATCH_FILE.fullmatch(rel) or e.errno in _PASSES:
                                 raise
                             shut.add(rel)
                             continue
@@ -713,6 +725,7 @@ def create(dest=None, keep=None, name=None, progress=None, lacks=None, unread=No
                     if lacks is not None:
                         lacks.update(missing)
                     log.warning("backup %s: its database names %d file(s) that aren't in it", name, len(missing))
+                shut |= closed or set()
                 if shut and lacks is not None:
                     lacks.update(dict.fromkeys(sorted(shut), "watch"))
                 if damaged:   # (only where they're asked for)
