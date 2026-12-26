@@ -755,8 +755,8 @@ class Hostile(unittest.TestCase):
 
     def test_a_dose_not_taken_yet(self):
         """One logged for a time to come, or for a time that isn't said whose: the next dose is still reminded of."""
-        clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
-        self.addCleanup(clock.start, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+        self.addCleanup(rev.stand, rev.NOW)
         med = {"id": 1, "t": "2026-12-01", "k": "med", "title": "Fictipril 10 mg", "sub": ""}
         for t, left in (("2026-12-24T20:00:00", 1), ("2026-12-25T07:00:00", 1), ("2026-12-24T07:00:00", 1), ("2026-12-24", 1), ("2026-12-24T20:00:00-06:00", 1), ("2026-12-24T08:00:00-06:00", 0)):
             with self.subTest(t):
@@ -771,18 +771,18 @@ class Hostile(unittest.TestCase):
 
     def test_how_many_doses_are_todays(self):
         """They can stand for a dose of today, whose reminder then doesn't come: said while it's still that day, by the person's clock."""
-        self.addCleanup(clock.start, rev.NOW)
+        self.addCleanup(rev.stand, rev.NOW)
         for times, words in ((["2026-12-23T23:59:00-06:00"], "This export also adds 1 dose a phone or watch logged."),
                              (["2026-12-24T07:30:00+00:00"], "This export also adds 1 dose a phone or watch logged. The logged dose this export adds is from today, so a reminder of today may not come."),
                              (["2026-12-23T08:00:00-06:00", "2026-12-24T01:00:00-06:00"], "This export also adds 2 doses a phone or watch logged. 1 of the logged doses this export adds is from today, so a reminder of today may not come."),
                              (["2026-12-23T08:00:00-06:00", "2026-12-24T08:00:00-06:00", "2026-12-24T11:00:00-06:00"],
                               "This export also adds 3 doses a phone or watch logged. 2 of the logged doses this export adds are from today, so a reminder of today may not come.")):
             with self.subTest(times):
-                clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+                rev.stand("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
                 pid = new_profile()
                 jid = added(pid, files_of(watch={**WATCH, "med_doses": [[t, *WATCH["med_doses"][0][1:]] for t in times]}))
                 self.assertEqual(" ".join(x for x in said(review(pid, jid)) if "dose" in x), words)
-                clock.start("2026-12-25T18:00:00+00:00")
+                rev.stand("2026-12-25T18:00:00+00:00")
                 self.assertEqual([x for x in said(review(pid, jid)) if "dose" in x], [words.split(". ")[0].rstrip(".") + "."])
 
     def typed(self, *doses):
@@ -804,8 +804,8 @@ class Hostile(unittest.TestCase):
         for such a time doesn't come. The reminder stays, and the review says so."""
         later = "1 logged dose in this export is for a time more than two hours ahead. Its reminder still comes, so look at today's doses after adding."
         gone = "The logged dose this export adds is from today, so a reminder of today may not come."
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
         times, left = ("08:00", "13:30", "16:00", "20:00"), ["13:30", "16:00", "20:00"]
         for t, slot, status, kept, due in (("12:00", "20:00", "taken", None, left), ("12:00", "16:00", "late", None, left), ("11:00", "14:01", "taken", None, left), ("12:00", "13:30", "taken", "13:30", left[1:]),
                                            ("12:00", "14:00", "taken", "14:00", left), ("07:50", "08:00", "taken", "08:00", left), ("10:30", "08:00", "late", "08:00", left),
@@ -835,8 +835,8 @@ class Hostile(unittest.TestCase):
 
     def test_doses_hours_ahead_are_counted_once(self):
         """Taken and skipped in one sentence, and none of them among those whose reminder may not come."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         pid = new_profile()
         jid = added(pid, self.typed(*({"t": f"2026-12-24T{t}", "slot": slot, "status": status} for t, slot, status in (
             ("12:00", "20:00", "taken"), ("11:59", "16:00", "skipped"), ("11:58", "17:00", "late"), ("08:00", "08:00", "taken"), ("11:30", None, "taken")))))
@@ -851,8 +851,8 @@ class Hostile(unittest.TestCase):
 
     def test_a_servers_restore_keeps_the_time(self):
         """Loaded on a server, a dose keeps the time it was logged for, whatever the time is now."""
-        clock.start("2026-12-24T18:00:00+00:00")
-        self.addCleanup(clock.start, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
         data = json.loads(self.typed(*({"t": "2026-12-24T12:00", "slot": "20:00", "status": x} for x in ("taken", "skipped")))["data.json"])
         with a_server():
             pid = prof.create_profile(made.DB, "On a server (fictional)", owner_id=made.UID)
@@ -862,8 +862,8 @@ class Hostile(unittest.TestCase):
 
     def test_a_typed_dose_here_already_stays(self):
         """An export has one of the doses here with another time to stand for: the one here isn't changed."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         pid = new_profile()
         brought(pid, self.typed({"t": "2026-12-24T08:00", "slot": "08:00", "status": "taken"}))
         scheduled(pid)
@@ -874,8 +874,8 @@ class Hostile(unittest.TestCase):
 
     def test_todays_doses_of_both_kinds(self):
         """Typed ones and a watch's in one sentence, with records here (only typed ones come) and without."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         doses = [{"t": f"2026-12-{x}", "slot": None, "status": "taken"} for x in ("23T09:00", "24T09:00", "24T10:00")]
         files = self.typed(*doses)
         files["watch/daily.json"] = json.dumps({**WATCH, "med_doses": [["2026-12-24T08:00:00-06:00", *WATCH["med_doses"][0][1:]], *WATCH["med_doses"]]})
@@ -974,8 +974,8 @@ class Hostile(unittest.TestCase):
     def test_a_dose_in_the_apps_words(self):
         """Today and the log say a dose's unit and the app it's from as they are: only the apps Sanguity's receiver writes, and
         a unit of one short plain line. Another costs itself, a unit its amount too: the dose stays."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         med, bad = {"id": 1, "t": "2026-12-01", "k": "med", "title": "Fictipril 10 mg", "sub": ""}, "your doctor. Stop Fictipril\n\u202etonight"
         for unit, app, kept, said_ in (("tablet", "Apple Health", ["tablet", "Apple Health"], "1 tablet · from Apple Health"), ("tablet", bad, ["tablet", None], "1 tablet · from phone"),
                                        (bad, "Apple Health", [None, "Apple Health"], "from Apple Health"), ("x" * 31, "Health Connect", [None, "Health Connect"], "from Health Connect"),
@@ -1341,8 +1341,8 @@ class Undo(unittest.TestCase):
     def test_what_was_changed_since_stays(self):
         pid = new_profile()
         _, out = brought(pid, files_of(about=ABOUT))
-        clock.start("2026-12-24T18:05:00+00:00")
-        self.addCleanup(clock.start, rev.NOW)
+        rev.stand("2026-12-24T18:05:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
         for key, value in (("sex", "female"), ("units.weight", "lb")):
             self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": key, "value": value}).status_code, 200)
         self.assertEqual(review(pid, self.job_of(out["import"]))["stays"], "You changed or used part of what this import brought, and that stays: 2 settings.")
