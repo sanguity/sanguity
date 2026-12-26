@@ -263,9 +263,13 @@
   "What was set for “{}” will then be under “{}”: {}. Check then that it belongs there.",
   "What was set when “{}” and “{}” were one medication will then be under “{}”: {}. Check then that it belongs there.",
   "“{}” goes too. Its logged doses stay.",
+  "“{}” goes too. Its schedule and logged doses stay, but its reminders stop.",
   "“{}” goes too. Its schedule and logged doses stay.",
+  "“{}” goes too. Its schedule stays, but its reminders stop.",
   "“{}” goes too. Its schedule stays.",
+  "“{}” goes too. The schedule you made for it and its logged doses stay, but its reminders stop.",
   "“{}” goes too. The schedule you made for it and its logged doses stay.",
+  "“{}” goes too. The schedule you made for it stays, but its reminders stop.",
   "“{}” goes too. The schedule you made for it stays."
  ]
 }
