@@ -48870,6 +48870,7 @@ def main():
                     if how == "mouse":
                         page.click(undo_toast)
                     else:
+                        page.wait_for_selector(undo_toast, timeout=10000)   # (the toast comes one request after the message)
                         page.keyboard.press("Alt+n")
                         page.keyboard.press("Enter")
                     page.wait_for_function(f"{ov_msg}.startsWith('Undone')", timeout=10000)
@@ -49037,6 +49038,7 @@ def main():
                     if how == "mouse":
                         page.click(undo_toast)
                     else:
+                        page.wait_for_selector(undo_toast, timeout=10000)   # (the toast comes one request after the message)
                         page.keyboard.press("Alt+n")
                         page.keyboard.press("Enter")
                     page.wait_for_function(f"{ov_msg}.startsWith('Undone')", timeout=10000)
