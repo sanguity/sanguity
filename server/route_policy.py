@@ -384,6 +384,8 @@ PHONE: dict[Route, Verdict] = {
     # an import's review in words, its answers, and its save (phone_review.py)
     ("GET", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW,
     ("POST", "/api/profiles/{pid}/jobs/{jid}/add"): ALLOW,
+    # what holds no records but is a photo or a PDF, kept as a document (phone_keep.py)
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/keep"): ALLOW,
     ("GET", "/api/phone/reminders"): ALLOW,   # when the phone's own notifications come, over all profiles (phone_reminders.py)
     # Medications and today's doses (phone_meds.py)
     ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,

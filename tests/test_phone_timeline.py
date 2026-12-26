@@ -23,11 +23,12 @@ sys.path[:0] = [os.path.join(ROOT, "tools")]
 import make_samples   # noqa: E402
 from pagejs import page_js   # noqa: E402
 from server.importers import common   # noqa: E402
-from server import crypto, db as dbm, edits, importers, journal, labmap, ocr, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, series, settings   # noqa: E402
+from server import crypto, db as dbm, edits, importers, journal, labmap, medications, ocr, phone, phone_timeline as pt, plainwords, profiles as prof, records, route_policy as rp, series, settings   # noqa: E402
 
 END = "2026-11-15"   # the ten-year fixture's last day, as tests/test_performance.py has it
 WAYS = [("reported", "America/New_York"), ("conventional", "Europe/London"), ("si", "Asia/Tokyo")]
 KINDS = [k for k, _, _ in pt.SHOWN]
+NOTHING = pt.NOT_FOUND.format("Nothing")
 NOT_FOUND = {"detail": rp.NOT_FOUND_SAID}
 
 
@@ -182,6 +183,10 @@ def report(i, t, title, rows, facts=None, **kw):
     return ev(i, "labitem", t, title, "Dr. Avery Lin · Final", {"type": "result", "order": title, "provider": "Dr. Avery Lin", "status": "Final", "rows": rows, **(facts or {})}, hidden=1, **kw)
 
 
+def xr(i, t, title, **facts):
+    return ev(i, "imaging", t, title, "Dr. Avery Lin", {"type": "result", "rows": [], **facts})
+
+
 def lab(name, unit, pts, panel="", txt=(), **kw):
     return {"name": name, "unit": unit, "panel": panel, "pts": [[*p, *[""] * (7 - len(p))] for p in pts], "txt": [list(t) for t in txt], **kw}
 
@@ -282,7 +287,7 @@ class Agrees(unittest.TestCase):
         """Each profile's list as the page has it, for each search; -> (rows, results) held to it. spelled: the results whose
         unit is written another way than there, the one difference there may be: the page's draw keeps each report's own
         spelling ("260 K/µL"), where this says it as Labs does, and as the page's Labs does ("260 10³/µL")."""
-        pages, runs, mine, n, m, other = [], [], [], 0, 0, set()
+        pages, runs, mine, said_there, n, m, other = [], [], [], [], 0, 0, set()
         for name, pid in pids.items():
             pages.append((records.served(DB, pid) or b'{"events":[],"details":{},"labs":[],"imports":{}}').decode())
             for units, zone in ways:
@@ -290,14 +295,18 @@ class Agrees(unittest.TestCase):
                 runs.append({"page": len(pages) - 1, "zone": zone, "cfg": settings.merged(DB, pid, UID), "qs": queries, "kinds": KINDS, "results": results,
                              "docs": {q.strip().lower(): ocr.search(DB, pid, q) for q in queries}})
                 lists = [[dict(r) for r in self.all(pid, q)] for q in queries]
+                wrote = got.texts(DB, pid) if (got := pt._ready(DB, pid, UID)) else {}
+                said_there.append([{r["id"] for r in a if len(q) >= ocr.MIN_QUERY and ocr._flat(q) in wrote.get(r["id"], "")} for q, a in zip(queries, lists)])
                 panels = {r["id"]: pt.record(DB, pid, UID, r["id"])["lines"] for r in lists[0] if r["kind"] == "lab"} if results else {}
                 draws = {i: [x for x in lines if "flag" in x] for i, lines in panels.items()}
                 runs[-1]["facts"] = {i: [[x["group"], x["label"], x["said"], x.get("date", False)] for x in lines if x.get("group") and x["label"] in FACTS]
                                      for i, lines in panels.items()}
                 mine.append(((name, units, zone), lists, draws))
-        for (at, lists, draws), page in zip(mine, on_the_page(pages, runs), strict=True):
-            for q, a, b in zip(queries, lists, page["lists"], strict=True):
-                b = [{**r, **{k: CALLED.get(r[k], r[k]) for k in ("title", "under")}} for r in in_order(b)]
+        for (at, lists, draws), wrote, page in zip(mine, said_there, on_the_page(pages, runs), strict=True):
+            whole = {r["id"]: r["abn"] for r in page["lists"][queries.index("")]}   # (a search there counts the tests it names alone, beside the day's title)
+            for q, a, words, b in zip(queries, lists, wrote, page["lists"], strict=True):
+                a = [r for r in a if r["id"] not in words or r["id"] in {x["id"] for x in b}]   # weakened: what's found by a message, a comment or a report alone, the page doesn't find
+                b = [{**r, **{k: CALLED.get(r[k], r[k]) for k in ("title", "under")}, "abn": whole[r["id"]]} for r in in_order(b)]
                 self.assertEqual([{**{k: v for k, v in r.items() if k not in ("docs", "flag", "flag_said")}, "abn": as_there(r)} for r in a], b, (at, q))
                 n += len(a)
             for i, want in page["draws"]:
@@ -348,7 +357,7 @@ class Agrees(unittest.TestCase):
         self.assertEqual((under["4 lab results"], flags["4 lab results"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", ("flagged", "2 outside range or flagged")))
         self.assertEqual((under["2 lab results"], flags["2 lab results"]), ("Outside panel", ("flagged", "2 outside range")), "her own range judges the magnesium")
         found, = (r for r in every(pid, q="hemoglobin") if r["title"] == "4 lab results")
-        self.assertEqual((found["under"], found["flag"], found["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "1 outside range"))
+        self.assertEqual((found["under"], found["flag"], found["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "2 outside range or flagged"), "the day's own, as in the list")
         page = pt.record(DB, pid, UID, found["id"])
         self.assertEqual((page["under"], page["flag"], page["flag_said"]), ("CBC w/o diff, Vitamin D, 25-hydroxy", "flagged", "2 outside range or flagged"))
         self.assertEqual({r["id"] for r in every(pid, q="lab draw")}, {r["id"] for r in every(pid) if r["kind"] == "lab"}, "found by what the page calls it too")
@@ -368,7 +377,7 @@ class Agrees(unittest.TestCase):
         said = {r["title"]: r["flag_said"] for r in every(pid)}
         self.assertEqual(said, {"2 lab results": "2 outside range or flagged", "Chest X-ray": "2 outside range or flagged", "Pap smear": "1 outside range or flagged",
                                 "1 lab result": "1 outside range or flagged"})
-        for q, want in (("zinc", "1 flagged"), ("copper", "1 outside range")):
+        for q, want in (("zinc", "2 outside range or flagged"), ("copper", "2 outside range or flagged")):
             self.assertEqual([r["flag_said"] for r in every(pid, q=q)], [want], q)
 
     def test_a_unit_written_two_ways(self):
@@ -528,12 +537,12 @@ class Pages(unittest.TestCase):
         self.assertEqual([r["title"] for r in rows(visits)], ["Office visit", "Visit"])
         self.assertEqual(visits["counts"], got["counts"], "whatever kind is chosen")
         found = ask(pid, q="iron")["counts"]
-        self.assertEqual((found["all"], found["later"], {x["kind"]: x["n"] for x in found["kinds"]}["visit"]), (3, 2, 0))
+        self.assertEqual((found["all"], found["later"], {x["kind"]: x["n"] for x in found["kinds"]}["visit"]), (4, 2, 0), "a letter's words too")
         for kind in ("claim", "journal", "none"):
             self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/timeline?kind={kind}").status_code, 400)
 
     def test_no_records(self):
-        self.assertEqual(ask(profile("Empty")), {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}})
+        self.assertEqual(ask(profile("Empty")), {"groups": [], "next": None, "counts": {"all": 0, "kinds": [], "later": 0}, "tests": [], "none": None, "added": None})
 
     def test_the_day_near_midnight(self):
         """Drawn at 23:30 five hours behind UTC: May 1 there, May 2 further east; without an offset, the day written."""
@@ -610,7 +619,7 @@ class Search(unittest.TestCase):
         for q in ("OFFICE   visit", " office visit "):
             self.assertEqual(titles(q), both, q)
         for q in ("perez", "Pérez", "PÉREZ", "pe\u0301rez"):
-            self.assertEqual(titles(q), both, q)
+            self.assertEqual(titles(q), ["Iron", *both], q)   # (who wrote the message, too)
         self.assertEqual(titles("resume"), both[:2])
         self.assertEqual(titles("visit office"), [], "all of it in one piece, as on the page")
         self.assertEqual(titles("%"), [])
@@ -638,6 +647,78 @@ class Search(unittest.TestCase):
             DB.execute("DELETE FROM documents WHERE id=?", (doc,))
             self.assertEqual(titles("walrus"), [], "its document gone")
 
+    def test_what_somebody_wrote_is_found(self):
+        """Rosa's "recheck" is in a message and in a laboratory's comment; it's in no title."""
+        pid = profile("Rosa (fictional)", of(
+            ev(1, "message", "2026-02-15T10:00:00", "Your potassium", "2 messages", {"type": "conversation", "messages": [
+                {"from": "Dr. Rowan Ellis", "t": "2026-02-15T10:00:00", "body": "<div>Mildly high; we'll <b>recheck</b>.</div>", "att": ["Plan.pdf"]}]}),
+            report(2, "2026-02-14T08:30:00", "BMP", [["Potassium", "5.4", "mmol/L", "3.5-5.1", "H"]], {"comments": ["Hemolyzed: recheck advised."]}),
+            ev(3, "lab", "2026-02-14T08:30:00", "1 lab result", "BMP", {"type": "labday", "ids": [2]}),
+            xr(4, "2026-02-14T11:20:00", "XR Chest", report=[["narrative", "<p>Lungs are clear.</p>", 1], ["addendum", '{\n "text": "Compared with no prior study."\n}', 0]]),
+            ev(5, "letter", "2026-02-13", "Letter", "", {"type": "letter", "html": "<style>p{}</style><p>Drink&nbsp;more <b>water</b></p>"}),
+            ev(6, "visit", "2026-02-12", "Visit", "", {"type": "visit", "note": "Bring the diary"}),
+            labs=[lab("Potassium", "mmol/L", [["2026-02-14T08:30:00", 5.4, 3.5, 5.1, "H", "5.4"]], "BMP")]))
+        for q, found in (("recheck", ["Your potassium", "1 lab result"]), ("RÉCHECK", ["Your potassium", "1 lab result"]), ("hemolyzed: recheck", ["1 lab result"]), ("rowan", ["Your potassium"]),
+                         ("plan.pdf", ["Your potassium"]), ("lungs are", ["XR Chest"]), ("compared with", ["XR Chest"]), ("drink more water", ["Letter"]), ("diary", ["Visit"])):
+            got = ask(pid, q=q)
+            self.assertEqual(([r["title"] for r in rows(got)], got["none"]), (found, None), q)
+        for q in ("<b>", "style", "text\"", "ellis mildly", "nbsp"):
+            got = ask(pid, q=q)
+            self.assertEqual((rows(got), got["none"]), ([], NOTHING), q)
+        self.assertEqual(ask(pid, q="zz")["none"], pt.TOO_SHORT)
+        self.assertEqual(ask(pid, q="recheck", kind="letter")["none"], "Nothing of this kind has it. 2 other records do.")
+        self.assertIsNone(ask(pid)["none"])
+        self.assertEqual(ask(profile("Empty"), q="recheck")["none"], NOTHING)
+
+    def test_whats_kept_beside_the_records_is_named_where_it_is(self):
+        """An allergy, a condition, a medication typed in or an appointment is no record of the Timeline's: where nothing there has the words, what does is said."""
+        problems = [{"type": "Allergy", "name": f"Allergy: {x}", "substance": x, "status": s} for x, s in (("Penicillin G", "Active"), ("Latex", "Resolved"), ("Sulfa", "Refuted"))]
+        pid = profile("Beside (fictional)", {**of(ev(1, "visit", "2026-02-12", "Office visit")), "problems": [*problems, {"type": "Diagnosis", "name": "Asthma", "status": "Active"}, {"type": "Diagnosis", "name": "Latex eczema", "status": "Resolved"}],
+                                             "upcoming": [{"t": "2027-02-01T10:00", "title": "Eye exam"}]})
+        with dbm.transaction(DB):
+            medications.add_own(DB, pid, phone.session(DB), medications.check({"name": "Mineol", "start": "2026-01-01"}, True))
+        none = "No record or document has it."
+        more = "under More, Also saved"
+        for q, said in (("penicillin", f"Penicillin G is among the allergies, {more}. {none}"), ("ASTHMA", f"Asthma is among the conditions, {more}. {none}"),
+                        ("latex", f"Latex is among the allergies, {more}. Latex eczema is among the conditions, {more}. {none}"),
+                        ("mineol", f"Mineol is among your medications, under Medications. {none}"), ("eye exam", f"Eye exam is among the appointments, which this version can't list. {none}"),
+                        ("sulfa", NOTHING), ("walrus", NOTHING), ("gl", pt.TOO_SHORT), ("eye", f"Eye exam is among the appointments, which this version can't list. {none}"), ("ey", f"Eye exam is among the appointments, which this version can't list. {pt.TOO_SHORT}")):
+            got = ask(pid, q=q)
+            self.assertEqual((rows(got), got["none"]), ([], said), q)
+        self.assertIsNone(ask(pid, q="visit")["none"])
+        imp = DB.execute("SELECT id FROM imports WHERE profile_id=?", (pid,)).fetchone()[0]
+        self.assertEqual(ask(pid, q="mineol", added=imp)["none"], "Mineol is among your medications, under Medications. No record or document from this import has it.")
+        many = profile("Many (fictional)", {"events": [], "problems": [{"type": "Allergy", "name": f"Allergy: Pollen {i}", "substance": f"Pollen {i}", "status": "Active"} for i in range(5)]})
+        self.assertEqual(ask(many, q="pollen")["none"], f"Pollen 0, Pollen 1, Pollen 2 and 2 more are among the allergies, {more}. {none}")
+        self.assertIn("allergies, conditions, medications and appointments", NOTHING)
+
+    def test_a_kind_without_it_where_a_test_has_it(self):
+        pid = profile("Kinds (fictional)", {**of(ev(1, "visit", "2026-02-12", "Office visit")), "labs": [lab("Glucose", "mg/dL", [["2024-03-30T08:00:00", 99, 70, 99, "", "99"]])]})
+        self.assertEqual(ask(pid, q="sugar", kind="visit")["none"], "Nothing of this kind has it. 1 test does.")
+
+    def test_the_tests_themselves(self):
+        """Walter's "sugar": his A1c and his glucose, by what Sanguity's own texts say they are; "a1c": the test, not only the days it's in."""
+        pid = profile("Walter (fictional)", {"events": [], "labs": [
+            lab("Hemoglobin A1c", "%", [["2023-03-30T08:00:00", 5.6, 4, 5.6, "", "5.6"], ["2024-03-30T08:00:00", 5.4, 4, 5.6, "", "5.4"]]),
+            lab("Glucose", "mg/dL", [["2024-03-30T08:00:00", 99, 70, 99, "", "99"]]), lab("Magnesium", "mg/dL", [["2024-03-30T08:00:00", 2, None, None, "", "2"]]),
+            lab("Hemoglobin", "g/dL", [["2024-03-30T08:00:00", 14, None, None, "", "14"]]), lab("Culture", "", [], txt=[["2024-03-30T08:00:00", "No growth"]])]})
+        found = lambda q, **more: [(x["name"], x["under"]) for x in ask(pid, q=q, **more)["tests"]]   # noqa: E731
+        a1c, glucose = ("Hemoglobin A1c", "5.4 %, Mar 30, 2024"), ("Glucose", "99 mg/dL, Mar 30, 2024")
+        self.assertEqual(found("sugar"), [a1c, glucose], "not magnesium, which helps control it")
+        self.assertIsNone(ask(pid, q="sugar")["none"])
+        for q in ("a1c", "A1C", "hba1c", "glycated", "sugar in the blood"):
+            self.assertEqual(found(q), [a1c], q)
+        self.assertEqual(found("hemoglobin"), [("Hemoglobin", "14 g/dL, Mar 30, 2024"), a1c], "the one of just that name first")
+        self.assertEqual(found("cult"), [("Culture", "No growth, Mar 30, 2024")])
+        for q in ("blood", "test", "which", "the", "cholesterol", "helps"):
+            self.assertEqual(found(q), [], q)
+        self.assertEqual((found("sugar", kind="lab"), found("sugar", kind="visit"), found("sugar", after=pt._cursor({"at": 0, "id": 1})), found("")), ([a1c, glucose], [], [], []))
+        key = ask(pid, q="a1c")["tests"][0]["key"]
+        self.assertEqual(inside("GET", f"/api/profiles/{pid}/phone/labs/{urllib.parse.quote(key)}").json()["name"], "Hemoglobin A1c")
+        many = profile("Many", {"events": [], "labs": [lab(f"Marker {i}", "", [["2024-03-30T08:00:00", i, None, None, "", str(i)]]) for i in range(12)]})
+        self.assertEqual(len(ask(many, q="marker")["tests"]), 10)
+        self.assertEqual(ask(many, q="sugar")["tests"], [], "only labs that are here")
+
     def test_a_search_is_logged_nowhere(self):
         pid, _ = self.with_text("zebrafish")
         n = DB.execute("SELECT COUNT(*) FROM activity").fetchone()[0]
@@ -648,6 +729,52 @@ class Search(unittest.TestCase):
             inside("GET", f"/api/profiles/{pid}/phone/timeline?q=zebrafish&after=zebrafish")
         self.assertNotIn("zebrafish", "\n".join(heard.output))
         self.assertEqual(DB.execute("SELECT COUNT(*) FROM activity").fetchone()[0], n)
+
+
+class Added(unittest.TestCase):
+    """See what's new: one import's records and documents alone."""
+    def setUp(self):
+        seen_as()   # (the day an import is of, at any hour this runs)
+        self.pid = profile("Rosa (fictional)")
+        self.first = bring(self.pid, of(*(ev(i, "visit", f"2025-01-{i:02d}", f"Older {i}") for i in range(1, 6)), report(8, "2026-02-14T08:30:00", "BMP", [["Potassium", "5.4", "mmol/L", "", ""]]),
+                                        ev(9, "lab", "2026-02-14T08:30:00", "1 lab result", "BMP", {"type": "labday", "ids": [8]}), ev(10, "claim", "2025-01-01", "Claim")))
+        self.new = bring(self.pid, of(*(ev(i, "visit", "2024-05-03T09:30:00", f"New {i}", detail={"type": "visit", "note": "A new diary"}) for i in range(1, 131)), ev(140, "letter", "2026-03-01", "Letter")))
+        self.path = f"/api/profiles/{self.pid}/phone/timeline?added="
+
+    def test_only_what_it_brought(self):
+        got = ask(self.pid, added=self.new)
+        day = pt._Times(zoneinfo.ZoneInfo("America/New_York")).day(int(DB.execute("SELECT at FROM imports WHERE id=?", (self.new,)).fetchone()[0] * 1000))
+        self.assertEqual(got["added"], {"title": records.source_label("upload", "fhir"), "day": day, "said": "131 records"})
+        self.assertEqual((len(rows(got)), got["counts"]["all"], [k["kind"] for k in got["counts"]["kinds"]], got["counts"]["later"]), (100, 131, ["visit", "letter"], 0))
+        all_ = every(self.pid, added=self.new)
+        self.assertEqual((len(all_), {r["title"][:3] for r in all_}), (131, {"New", "Let"}), "over its pages")
+        self.assertEqual(len(every(self.pid, added=self.new, kind="visit", q="diary")), 130)
+        self.assertEqual(ask(self.pid, added=self.new, q="older")["none"], pt.NOT_FOUND.format("Nothing from this import"))
+        self.assertEqual((ask(self.pid)["added"], ask(self.pid)["counts"]["all"]), (None, 137))
+        self.assertEqual(ask(self.pid, added=self.first)["counts"]["later"], 1)
+        with dbm.transaction(DB):
+            records.rename_import(DB, self.pid, self.new, "Rosa's\u202e clinic")
+        self.assertEqual(ask(self.pid, added=self.new)["added"]["title"], "Rosa's clinic")
+
+    def test_a_document_on_a_record_that_was_here(self):
+        doc = f"{self.pid:032x}"
+        bring(self.pid, of(ev(1, "document", "2025-03-01", "With a scan", "", {"type": "file", "ext": "pdf", "url": f"/api/profiles/{self.pid}/documents/{doc}"})))
+        with dbm.transaction(DB):
+            DB.execute("INSERT INTO documents(id, profile_id, import_id, path, ext) VALUES(?, ?, ?, ?, 'pdf')", (doc, self.pid, self.new, crypto.enc(os.path.join(TMP, "records", "none.pdf"))))
+        self.assertIn("With a scan", [r["title"] for r in every(self.pid, added=self.new)])
+        self.assertEqual(ask(self.pid, added=self.new)["counts"]["all"], 132)
+
+    def test_one_that_isnt_there(self):
+        other = bring(profile("Olive (fictional)"), of(ev(1, "visit", "2026-01-01", "Hers")))
+        for i in (other, 10 ** 12, 10 ** 30, "0", "-1", "x", "1.0", "١"):
+            r = inside("GET", self.path + urllib.parse.quote(str(i)))
+            self.assertEqual((r.status_code, r.json()), (404, {"detail": "What was added isn't here any more. It may have been undone."}), i)
+        self.assertEqual(inside("GET", self.path).status_code, 200, "none asked for")
+
+    def test_one_with_nothing_on_the_timeline(self):
+        i = bring(self.pid, {"problems": [{"name": "Asthma", "type": "Problem"}]})
+        got = ask(self.pid, added=i)
+        self.assertEqual((got["groups"], got["added"]["said"], got["counts"]["kinds"]), ([], "0 records", []))
 
 
 class Record(unittest.TestCase):
@@ -703,6 +830,33 @@ class Record(unittest.TestCase):
         for t in ("After-visit letter", "Office visit", "Iron"):
             self.assertNotIn("example.org", json.dumps(opened(self.pid, t)))
 
+    def test_nothing_that_cant_be_seen_in_a_name_or_a_value(self):
+        """Characters with no width and line breaks a file has in a name, a value or a unit are on none of these screens; what's stored has them still."""
+        odd = lambda x: f"{x[0]}\u200b\u2060{x[1:]}\ufeff\u202e"   # noqa: E731
+        name, unit = odd("Zinc") + "\nLow", odd("mg/L")
+        pid = profile("Odd", of(report(1, "2026-03-02T08:30:00", odd("Panel"), [[name, odd("12"), unit, "1-9", "H"], [odd("Culture"), odd("Seen"), "", "", ""]], {"provider": odd("Dr. Lin")}),
+                                ev(2, "lab", "2026-03-02T08:30:00", odd("Draw"), odd("Panel"), {"type": "labday", "ids": [1]}),
+                                ev(3, "visit", "2026-03-01", odd("Visit"), odd("Clinic"), {"type": "visit", "dx": odd("Anemia") + "\n" + odd("Fever")}),
+                                labs=[lab(name, unit, [["2026-03-02T08:30:00", 12, 1, 9, "H", odd("12")]], odd("Panel")), lab(odd("Culture"), "", [], odd("Panel"), [["2026-03-02T08:30:00", odd("Seen")]])]))
+        path = f"/api/profiles/{pid}/phone/"
+        labs = inside("GET", path + "labs").json()
+        keys = [x["key"] for g in labs["groups"] for x in g["labs"]]
+        self.assertEqual(sorted(x["name"] for g in labs["groups"] for x in g["labs"]), ["Culture", "Zinc Low"])
+        answers = [labs, *(inside("GET", f"{path}labs/{urllib.parse.quote(k)}").json() for k in keys), ask(pid), ask(pid, q="zinc"), ask(pid, q="culture"),
+                   *(inside("GET", f"{path}records/{r['id']}").json() for r in rows(ask(pid))), *(inside("GET", path + x).json() for x in ("overview", "type"))]
+
+        def texts(x):
+            return [x] if isinstance(x, str) else [t for y in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()) for t in texts(y)]
+        every_ = [t for a in answers for t in texts(a)]
+        self.assertEqual([t for t in every_ if re.search("[\u200b\u2060\ufeff\u202e]", t)], [])
+        self.assertEqual([t for t in every_ if "\n" in t], ["Anemia\nFever"], "a diagnosis keeps its lines")
+        self.assertLessEqual({"Zinc Low", "12 mg/L", "Seen", "Dr. Lin", "Visit", "Clinic"}, set(every_))
+        self.assertIn(odd("Visit"), [e["title"] for e in json.loads(records.page(DB, pid)[0])["events"]])
+        typed = inside("POST", path + "type", {"kind": "labs", "day": "2026-03-04", "rows": [{"test": "Zinc Low", "value": "11"}]}).json()
+        self.assertEqual((typed["asks"][0]["said"], typed["asks"][0]["options"][0]["said"]), ("Last time Zinc Low was in mg/L. Is this one too?", "Yes, in mg/L"))
+        said_ = inside("POST", path + "type", {"kind": "labs", "day": "2026-03-04", "rows": [{"test": "Zinc Low", "value": "11", "unit": "mg/L"}]}).json()["said"][1]
+        self.assertEqual(said_, "Zinc Low 11 mg/L, no reference range")
+
     def test_no_words_of_a_letter_lost_unsaid(self):
         read = lambda html: said(opened(profile("Letters", of(ev(1, "letter", "2026-04-22", "Letter", "", {"type": "letter", "html": html}))), "Letter"), "Letter")   # noqa: E731
         self.assertEqual(read("<html><head><meta charset='utf-8'><title>x</title><body><p>Take iron daily</p>"), ["Take iron daily"], "a head left open")
@@ -741,6 +895,30 @@ class Record(unittest.TestCase):
         fill, med = [inside("GET", f"/api/profiles/{self.pid}/phone/records/{r['id']}").json() for r in every(self.pid, kind="med")]
         self.assertEqual((said(fill, "Pharmacy"), said(fill, "Days' supply"), said(fill, "Filled")), (["Corner Pharmacy"], ["30"], ["2026-03-06"]))
         self.assertEqual((said(med, "Started"), said(med, "Stopped"), said(med, "Note")), (["2026-03-05"], ["2026-06-01"], []))
+
+    def test_no_hours_that_nobody_recorded(self):
+        """Rosa's stay: her file has its days alone, kept from the first's midnight to the last's 23:59; and a day alone is kept at noon."""
+        days = common.stay("2026-03-08", "2026-03-11", "Willowbrook Medical Center", "Willowbrook", "Visit list")
+        hours = common.stay("2026-04-08", "2026-04-11", "Willowbrook Medical Center", "", "Visit list", exact=("2026-04-08T21:15:00", "2026-04-11T23:59:00"))
+        late = {"t": "2026-05-08T12:00:00", "title": "Late", "sub": "", "end": "2026-05-11T23:59:00", "detail": {"type": "stay", "admit": "2026-05-08T12:00:00", "discharge": "2026-05-11T23:59:00"}}
+        of_ = [ev(i, "stay", s["t"], s["title"], s["sub"], s["detail"], end=s["end"]) for i, s in enumerate((days, hours, late), 1)]
+        of_ += [ev(4, "visit", "2026-06-01T12:00:00", "Noon", "", {"type": "visit"}), ev(5, "visit", "2026-06-02T00:00:00", "Midnight", "", {"type": "visit"}),
+                ev(6, "visit", "2026-06-03T12:00:00-04:00", "Noon there", "", {"type": "visit"}), ev(7, "visit", "2026-06-04T12:01:00", "After noon", "", {"type": "visit"}),
+                xr(8, "2026-06-05T12:00:00", "XR", collected="2026-06-05T12:00:00")]
+        pid = profile("Rosa (fictional)", of(*of_))
+        when = lambda title: [said(r := opened(pid, title), "Admitted"), said(r, "Discharged"), r["at"], r["day"], r["end"]]   # noqa: E731
+        self.assertEqual(when("Hospital stay · Willowbrook"), [["2026-03-08"], ["2026-03-11"], None, "2026-03-08", "2026-03-11"])
+        self.assertEqual(when("Hospital stay"), [["2026-04-08T21:15"], ["2026-04-11"], "2026-04-08T21:15", "2026-04-08", "2026-04-11"])
+        self.assertEqual(when("Late"), [["2026-05-08"], ["2026-05-11T23:59"], None, "2026-05-08", "2026-05-11"])
+        self.assertEqual([opened(pid, t)["at"] for t in ("Noon", "Midnight", "Noon there", "After noon", "XR")], [None, None, "2026-06-03T12:00", "2026-06-04T12:01", None])
+        self.assertEqual(said(opened(pid, "XR"), "Collected"), ["2026-06-05"])
+
+    def test_an_addendum_as_text(self):
+        for kept, wanted in (('{\n "text": "Compared with no prior study."\n}', "Compared with no prior study."), ('"Compared."', "Compared."), ("Compared {twice}.", "Compared {twice}."), ("12", "12"),
+                             ('{"date": "Feb 15", "body": {"contentAsString": "One.", "contentAsHtml": "<p>One.</p>"}, "n": 1}', "Feb 15\nOne."), ('{"contentAsHtml": "<p>Two.</p>"}', "Two."),
+                             ('[{"text": "One."}, {"text": "Two."}]', "One.\nTwo."), ("[" * 100_000, "[" * 100_000), ("{}", None), ('{"text": "{"}', "{")):
+            rec = opened(profile("Rosa (fictional)", of(xr(1, "2026-02-14T11:20:00", "XR", report=[["addendum", kept, 0]]))), "XR")
+            self.assertEqual(said(rec, "Addendum"), [wanted] if wanted else [], kept[:40])
 
     def test_no_start_and_no_end_written_as_a_day(self):
         """The first and the last day there is, where a record has none: neither is said."""

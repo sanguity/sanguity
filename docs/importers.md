@@ -51,6 +51,13 @@ named without the advice to add it by itself. A `parse` that leaves out one of s
 says. The first five such notes are shown open where the file is this format's or can't be read by itself either;
 the others are among the closed notes, or dropped where the file only needs to be added by itself.
 
+`parse` also says which files it read, as it reads them (the phone app names the others, and leaves the pictures and
+papers among them out of an export, by this alone): `common.took(path)` for each file it took something from, whatever
+`detect` or `reads` make of it; `common.told(path, words)` for one it couldn't read, `words` the warning that says so
+(`NotRead` with `why` says the same); `common.passed_over(*paths)` for what's always around an export and holds nothing
+it reads; `common.unsure(*paths)` for files of which one may be what a record names. A document a record links counts
+as read. Of an importer that calls none of these, nothing is said to be unread.
+
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
 its words are the job's failure, instead of the list of formats. `csv_labs` has one: an upload of spreadsheets alone

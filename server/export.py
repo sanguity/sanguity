@@ -48,7 +48,7 @@ What doesn't come back from an export (the Sharing page says so): the activity l
 who is shared on it, share links, calendar feeds, connected sources and their sign-ins, the watch receiver's key,
 and which import each record came from (they load as one import, "Sanguity data or export").
 """
-import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
+import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile, zlib
 
 from . import (appeals, bidi, calendar, clock, config, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, nesting, oop,
                profiles as prof, records, settings, unitchoices, uploads, visitprep, watch_store)
@@ -112,7 +112,12 @@ watch: False leaves the watch summary out, where it can't be read (phone_export.
     if data is not None and not shown and prep:   # (visit-prep 8) their own tables too
         data["prep"] = prep
     from . import jobs   # (jobs imports this module)
-    held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
+    stored, unplaced, jobless = uploads.stored_files(db, pid), 0, 0
+    if config.PHONE:   # only what's surely this person's, and what of it stands or waits
+        goes, unsure, none = jobs.placed(db, pid)
+        unplaced, jobless = sum(u[0] in unsure for u in stored), sum(u[0] in none for u in stored)
+        stored = [u for u in stored if u[0] in goes]
+    held, unread = jobs.held_back(db, pid), jobs.not_read(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
     watch = watch_store.load(db, pid, left) if watch else None   # the merged summary (receiver + imports), or None
     waves = {}   # ECG samples (#225): file name -> where they are, for each recording the summary lists
     for e in (watch or {}).get("ecg") or []:
@@ -121,7 +126,8 @@ watch: False leaves the watch summary out, where it can't be read (phone_export.
         if path:
             waves[name[:-8]] = path
     return {"pid": pid, "name": p["name"], "docs": docs, "names": _doc_names(db, pid, data, docs), "activity": log,
-            "data": data, "left": len(left), "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held],
+            "data": data, "left": len(left), "uploads": [u for u in stored if u[0] not in held and (u[0], os.path.basename(u[2])) not in unread],
+            "unplaced": unplaced, "jobless": jobless,   # (phone mode) added files left out as it can't be told whose they are; as no job has them
             "settings": settings.to_file(db, pid, reader), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161
@@ -285,7 +291,8 @@ def _uploads_part(stored, part):
 
 def stream(p, exported_by, now=None, uid=None):
     """uid: the account exporting, whose uploaded Apple Health exports are read one at a time (cycle_tracking.handed_out), on a
-    lock of their own (uploads.account_handouts): a slow download never holds up the account's upload finishes."""
+    lock of their own (uploads.account_handouts): a slow download never holds up the account's upload finishes. A phone's
+    writes its own README.txt (p["readme"], phone_export.readme)."""
     now = now or clock.now()   # the exporting person's wall-clock time (settings.local_now)
     stamp = now.timetuple()[:6]
     sink = _Sink()
@@ -346,7 +353,7 @@ def stream(p, exported_by, now=None, uid=None):
     for name, path in sorted((p.get("waves") or {}).items()):   # each ECG's samples, as plain JSON (#225)
         try:
             raw = gzip.decompress(crypto.read_file(path))
-        except (OSError, ValueError, EOFError, crypto.KeyError_):
+        except (OSError, ValueError, EOFError, zlib.error, crypto.KeyError_):
             continue
         yield add_bytes(f"watch/ecg/{name}.json", raw)
     if p.get("cycle"):   # ticked in for this export (#183)
@@ -376,6 +383,11 @@ def stream(p, exported_by, now=None, uid=None):
         yield from add_file(name, path, False)
     if p["activity"] is not None:   # an owner's export only (#589)
         yield add_bytes("activity.json", json.dumps(p["activity"], indent=1).encode())
+    if p.get("readme"):
+        yield add_bytes("README.txt", p["readme"](now, zf.namelist(), len(missing) + sum(gone.values())).encode())
+        zf.close()
+        yield sink.take()
+        return
     got = p["data"] or {}
     fixes = got.get("corrections") or {}
     readme = f"""Sanguity export: {p['name']}

@@ -46,7 +46,7 @@ import zipfile
 from datetime import datetime, timezone
 
 from . import ccda, common
-from .common import file_size, opened, text_results, under
+from .common import NotRead, file_size, opened, passed_over, text_results, took, under
 from .common import (TooDeep, TooLarge, load_json, canonical_lab, comparator, ext_alias, finite_json, inferred_stays, iso, lab_day_sub, lab_day_title,
                      says_impossible_dates, loinc_of, not_finite_left_out, pounds, range_edge, range_text, read_member, report_flag, resolve_name,
                      series_name, specimen_base, stay, strip_html, unit_split, units_not_known)
@@ -84,6 +84,11 @@ def _roots(files):
             if m:
                 roots[m["root"]].setdefault(part, rel)
     return {r: p for r, p in sorted(roots.items()) if set(p) & {"results", "messages", "letters"}}
+
+
+def _more(files, roots):
+    """The files of a kind each export (roots: _roots's) is read for one of, past that one."""
+    return [rel for rel in sorted(files) for part, rx in PARTS.items() if (m := rx.match(rel)) and roots.get(m["root"], {}).get(part, rel) != rel]
 
 
 def exports(files):
@@ -201,6 +206,7 @@ def _load_json(files, rel, out):
     if not isinstance(doc, dict):
         out.left.add(f"{rel} isn't the JSON object an Epic export writes, so it was left out.", 1, *UNREAD, names=[rel])
         return None
+    took(rel)
     return doc
 
 
@@ -230,14 +236,14 @@ def _results(out, tr, rel, org, tag, infer_stays):
     group_of = {k: g for g in groups if isinstance(g, dict) for k in g.get("resultList") or []}
     lab_days = collections.defaultdict(lambda: {"n": 0, "abn": 0, "orders": set(), "ids": []})
     admissions, inpatient_ts = collections.defaultdict(list), []
-    undated = 0
+    undated = []
     for rkey, d in results.items():
         g = group_of.get(rkey, {})
         for r in (d or {}).get("results") or []:
             m = r.get("orderMetadata") or {}
             t = iso(m.get("prioritizedInstantISO"))
             if not t:
-                undated += 1
+                undated.append(d.get("orderName") or r.get("name"))
                 continue
             kind = KIND.get(m.get("resultType"), "study")
             if g.get("isInpatient"):
@@ -301,9 +307,9 @@ def _results(out, tr, rel, org, tag, infer_stays):
             else:
                 out.add(t, kind if kind != "lab" else "study", d.get("orderName") or r.get("name") or "Result", sub, det,
                         abn=abn_here or None, key=key)
-    if undated:
-        out.left.add(f"{undated} result{'s' if undated != 1 else ''} in {rel} had no date and "
-                     f"{'were' if undated != 1 else 'was'} left out.", undated, "result has no date", "results have no date")
+    if n := len(undated):
+        out.left.add(f"{n} result{'s' if n != 1 else ''} in {rel} had no date and "
+                     f"{'were' if n != 1 else 'was'} left out.", n, "result has no date", "results have no date", each=undated)
     by_id = {e["id"]: e for e in out.events}
     for day, ld in lab_days.items():   # one visible "lab draw" event per day, linking to that day's results
         first = min((by_id[i] for i in ld["ids"]), key=lambda e: e["t"])
@@ -332,14 +338,14 @@ def _messages(out, msg, long_full, org):
                 return u.get("name") or ""
         return a.get("displayName") or ""
 
-    undated = 0
+    undated = []
     for hid, c in (msg.get("details") or {}).items():
         full = long_full.get(hid)
         msgs = (full or c).get("messages") or []
         xu = (full or {}).get("users") or c.get("users") or {}
         msgs = sorted(msgs, key=lambda x: x.get("deliveryInstantISO") or "")
         dated = [(iso(x.get("deliveryInstantISO")), x) for x in msgs]
-        undated += sum(not t and not common.says_a_date(x.get("deliveryInstantISO")) for t, x in dated)   # (one not on the calendar is said apart)
+        undated += [c.get("subject") for t, x in dated if not t and not common.says_a_date(x.get("deliveryInstantISO"))]   # (one not on the calendar is said apart)
         msgs = [x for t, x in dated if t]   # one with no date or not on the calendar (#1360) is left out, the rest kept
         if not msgs:
             continue
@@ -356,12 +362,12 @@ def _messages(out, msg, long_full, org):
                 det, end=iso(msgs[-1].get("deliveryInstantISO")) if len(msgs) > 1 else None,
                 key=_hkey(t, "conversation", subject, org))
     if undated:
-        out.left.add(None, undated, "message has no date", "messages have no date")   # (a server says nothing of them)
+        out.left.add(None, len(undated), "message has no date", "messages have no date", each=undated)   # (a server says nothing of them)
 
 
 def _letters(out, let):
     deps = let.get("departments") or {}
-    undated = 0
+    undated = []
     for l in let.get("letters") or []:
         body = (l.get("detail") or {}).get("bodyHTML") or ""
         txt = strip_html(body).strip()
@@ -376,13 +382,13 @@ def _letters(out, let):
             title = "Insurance authorization" + (f": {what}" if what else "") + (f" ({auth.group(1).strip()})" if auth else "")
         t, dep = iso(l.get("dateISO")), (deps.get(l.get("depId")) or {}).get("name", "")
         if not t:
-            undated += 1
+            undated.append(title if title != "Letter" else dep or None)
             continue
         out.add(t, "letter", title, dep, {"type": "letter", "html": body},
                 key=_hkey(t, "letter", dep, hashlib.sha256(body.encode("utf-8")).hexdigest()))
-    if undated:
-        out.left.add(f"{undated} letter{'s' if undated != 1 else ''} had no date and {'were' if undated != 1 else 'was'} left out.",
-                     undated, "letter has no date", "letters have no date")
+    if n := len(undated):
+        out.left.add(f"{n} letter{'s' if n != 1 else ''} had no date and {'were' if n != 1 else 'was'} left out.",
+                     n, "letter has no date", "letters have no date", each=undated)
 
 
 def _documents(out, files, root, org):
@@ -422,7 +428,7 @@ def _too_many(out, pre):
 
 
 def _cda_files(out, files, root):
-    """(name, bytes) of each C-CDA document under visit-records/, loose or inside a zip, one at a time. A zip's are
+    """(its file in the upload, name, bytes) of each C-CDA document under visit-records/, loose or inside a zip, one at a time. A zip's are
     held to the zip-bomb rule a zip that was sent is held to (common.read_member, #1186: they weren't, so a 40 KB
     export unpacked 40 MB of XML here), MAX_ZIP_MEMBERS and MAX_ZIP_BYTES, counted by what is unpacked."""
     pre, members, total = root + "visit-records/", 0, 0
@@ -434,7 +440,7 @@ def _cda_files(out, files, root):
             if len(raw) > MAX_VISIT_BYTES:
                 _too_large(out, rel)
                 continue
-            yield rel, raw
+            yield rel, rel, raw
         elif low.endswith(".zip"):
             try:
                 with opened(files[rel]) as f, zipfile.ZipFile(f) as z:
@@ -463,7 +469,7 @@ def _cda_files(out, files, root):
                         if total > MAX_ZIP_BYTES:
                             _too_many(out, pre)
                             return
-                        yield name, raw
+                        yield rel, name, raw
             except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, EOFError, OSError, RuntimeError) as e:
                 cause = e.__context__ if isinstance(e, zipfile.BadZipFile) else e   # (zipfile says a disk's error at its end so)
                 if isinstance(cause, OSError) and cause.errno not in (None, errno.EINVAL):
@@ -475,7 +481,7 @@ def _cda_docs(out, files, root):
     """Each C-CDA visit record as a ccda.Doc, parsed as it's reached and let go once it's been read: an export's visit
     records take the memory of the largest of them, not of them all (#1186: every tree was kept, about 25 times its
     XML)."""
-    for name, raw in _cda_files(out, files, root):
+    for rel, name, raw in _cda_files(out, files, root):
         if ccda._score(raw[:ccda.HEAD_BYTES]) == 0:     # not a C-CDA (an XDM METADATA.XML, a stylesheet...): not a record
             continue
         try:
@@ -484,6 +490,7 @@ def _cda_docs(out, files, root):
             out.left.add(str(e), 1, *UNREAD_VISIT, names=[name])
             continue
         del raw
+        took(rel)
         yield doc
         del doc   # before the next is parsed
 
@@ -491,7 +498,7 @@ def _cda_docs(out, files, root):
 def _cda_orgs(files, root):
     """The health system each visit record names (ccda.header_org: its header alone, parsed up to its body)."""
     sink = types.SimpleNamespace(warnings=[], left=common.LeftOut([]))   # what reading them says is said when they're read for their records
-    for name, raw in _cda_files(sink, files, root):
+    for _, name, raw in _cda_files(sink, files, root):
         if ccda._score(raw[:ccda.HEAD_BYTES]):
             yield ccda.header_org(raw)
 
@@ -857,6 +864,11 @@ def parse(files, org=None, tag=None):
         raise ValueError("This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or "
                          "letters/ folder with the JSON files the export tool writes.")
     out = _Out()
+    more = _more(files, roots)
+    passed_over(*(r for r in reads(files) if r not in more and not r.lower().endswith((".csv", ".tsv"))))   # (those hold records)
+    for rel in more:
+        name = re.sub("[“”]", '"', rel if len(roots) > 1 else rel.rsplit("/", 1)[-1])
+        out.left.add(None, None, NotRead(f"Not read in this import: “{name if len(name) <= 80 else '…' + name[-79:]}”. Sanguity reads one file of this kind from an export.", rel, why=True))
     for root, parts in roots.items():
         _export(out, files, root, parts, org, tag)
     out.left.say()

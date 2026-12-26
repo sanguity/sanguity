@@ -16,7 +16,7 @@ In phone mode an export's settings, watch data and home readings come with its r
 import json, posixpath
 
 from .. import config
-from .common import Check, NOT_FINITE, finite_json, load_json, opened, under, whose
+from .common import Check, NOT_FINITE, finite_json, load_json, opened, took, under, whose
 
 NAME = "sanguity"
 LABEL = "Sanguity data or export"
@@ -191,6 +191,9 @@ def parse(files):
     from .. import export, kinds, one_import
     if problems := kinds.wrong({"events": [], "details": {}, "labs": [], "costs": [], **{k: data[k] for k in kinds.KEPT if isinstance(data.get(k), list)}}):
         raise ValueError(f"{rel} can't be loaded: " + "; ".join(problems[:5]) + ".")   # (before their own checks, which count on these kinds)
+    if config.PHONE:
+        from .. import phone_move
+        warnings += phone_move.too_fine(data)
     export.check_parts(data)
     one_import.join(data)   # (#2041) before the records' imports go
     _numbered(data)
@@ -215,7 +218,6 @@ def parse(files):
         warnings.append(f"{gone} photo{'s' if gone != 1 else ''} of the journal {'are' if gone != 1 else 'is'} named in "
                         f"{rel} but not in the upload; the entries are kept without them.")
     if config.PHONE:   # what an export holds besides comes too
-        from .. import phone_move
         warnings += phone_move.read(files, base, data, spent, _exported(files, rel))
     elif _exported(files, rel) and (out := _left_out(files, base)):   # (#2042) said, never left out quietly
         warnings.append(Check(f"This export's {out} aren't added by an upload. The command in the export's README.txt "
@@ -227,4 +229,7 @@ def parse(files):
         warnings.append(f"{outside} document link{'s point' if outside != 1 else ' points'} outside the upload (to the "
                         "server's record folders); upload an export from the app to bring the documents along.")
     _whose(files, base)
+    # an export whole, its uploads of other formats among it, which went out with it so as not to be lost; else what the records name
+    took(rel, *own(files), *(ph["file"] for e in data.get("journal") or [] for ph in e.get("photos") or [] if isinstance(ph, dict) and isinstance(ph.get("file"), str)),
+         *(c[side] for c in data.get("insurance") or [] if isinstance(c, dict) for side in ("front", "back") if isinstance(c.get(side), str)))
     return {"data": data, "warnings": warnings}

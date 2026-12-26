@@ -46,7 +46,7 @@ from fastapi.testclient import TestClient   # noqa: E402
 from starlette.requests import Request   # noqa: E402
 from starlette.websockets import WebSocketDisconnect   # noqa: E402
 
-from server import accounts, config, crypto, db as dbm, jobs, main, net, phone, phone_words, route_policy as rp, security as sec   # noqa: E402
+from server import accounts, config, crypto, db as dbm, jobs, main, net, phone, phone_more, phone_words, route_policy as rp, security as sec   # noqa: E402
 import given   # noqa: E402  (a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -54,8 +54,12 @@ client = TestClient(main.app, raise_server_exceptions=False)   # a caller withou
 NOT_FOUND = {"detail": rp.NOT_FOUND_SAID}
 
 
+own_name = phone_more.own_name
+
+
 def setUpModule():
     crypto.keyring.hand_over([KEY])
+    phone_more.own_name = lambda *_: None   # weakened: every test's person has the same name; the rule itself is TwoOfOneName's in tests/test_phone_more.py
     client.__enter__()   # the app's own start, in phone mode
     phone_words.pause()   # documents' words are read where a test asks for it (test_phone_words.py)
 
@@ -215,7 +219,7 @@ class Routes(unittest.TestCase):
                           ("DELETE", "/api/profiles/{pid}"),
                           ("POST", "/api/profiles/{pid}/phone/export"), ("DELETE", "/api/profiles/{pid}/phone/export"),
                           ("GET", "/api/profiles/{pid}/jobs/{jid}/review"), ("POST", "/api/profiles/{pid}/jobs/{jid}/review"),
-                          ("POST", "/api/profiles/{pid}/jobs/{jid}/add")})
+                          ("POST", "/api/profiles/{pid}/jobs/{jid}/add"), ("POST", "/api/profiles/{pid}/jobs/{jid}/keep")})
         for pair in rp.api_pairs(main.app) - set(rp.PHONE):
             self.assertIs(rp.verdict("phone", *pair), rp.HIDDEN, pair)
 

@@ -149,6 +149,59 @@ def whose(name="", born=""):
         out.append((name, born))
 
 
+# What an importer says of an upload's files as parse() reads them: which it took something from, which its notes say it
+# couldn't read, and the rest of what it knows. The phone app names the files that weren't read, and leaves pictures and
+# papers among them out of an export, by this alone (importers._left_by), never by looking at the files again.
+
+class Reading:
+    """read: the files something was taken from, or whose place in the upload was; told: {a file its notes say wasn't read:
+    those words, or None where they say it of several}; own: the files around one that was read which it knows and needs none of, so there's
+    nothing to say of them; unsure: those that may be one a record names, or not."""
+
+    def __init__(self):
+        self.read, self.told, self.own, self.unsure = set(), {}, set(), set()
+
+
+_reading = contextvars.ContextVar("reading", default=None)   # the Reading of the parse that runs, or None: nobody asks
+
+
+@contextlib.contextmanager
+def reading_heard():
+    """While an upload is parsed: the Reading its importer notes (took, told, passed_over, unsure)."""
+    out = Reading()
+    at = _reading.set(out)
+    try:
+        yield out
+    finally:
+        _reading.reset(at)
+
+
+def took(*rels):
+    """An importer's note that it read these files of the upload (Reading.read)."""
+    if (of := _reading.get()) is not None:
+        of.read.update(rels)
+
+
+def told(rel, words=None):
+    """An importer's note that words, one of its warnings, say why it didn't read this file (Reading.told). -> words. A
+    common.NotRead with why says the same by itself."""
+    if (of := _reading.get()) is not None:
+        of.told[rel] = words
+    return words
+
+
+def passed_over(*rels):
+    """An importer's note that these files are around the ones it read, and hold nothing it reads (Reading.own)."""
+    if (of := _reading.get()) is not None:
+        of.own.update(rels)
+
+
+def unsure(*rels):
+    """An importer's note that one of these files may be the one a record names (Reading.unsure)."""
+    if (of := _reading.get()) is not None:
+        of.unsure.update(rels)
+
+
 def withdrawn_said(results, reports=0):
     """The note on the results, and the reports with none, that a file marks cancelled or entered in error: [] or [one]."""
     parts = [f"{n} {what}{'s' if n != 1 else ''}" for n, what in ((results, "result"), (reports, "report")) if n]
@@ -574,34 +627,49 @@ class LeftOut:
     def __init__(self, warnings, kinds=None):
         self.warnings, self.kinds = warnings, {} if kinds is None else kinds
 
-    def add(self, said, n, one, many="", names=(), so=("it can't be added", "they can't be added")):
+    def add(self, said, n, one, many="", names=(), so=("it can't be added", "they can't be added"), each=()):
         """said: a server's note, None where it says nothing. n things, of which the phone says `one` ("letter has no date") or `many`; with n None
-        `one` is its whole note."""
+        `one` is its whole note. each: what each of the n is called, in the file: up to NAMED of them are said by it, "“Potassium” has no date"."""
         import sys
         config = sys.modules.get("server.config")   # (as zip_ratio has it)
         if not (config and config.PHONE):
             self.warnings += [said] if said else []
             return
-        kind = self.kinds.setdefault((one, many, so), [0, []])
+        if each := [x if isinstance(x, str) else "" for x in each]:
+            names = [" ".join(re.sub("[“”]", '"', x).split()) for x in each]
+        kind = self.kinds.setdefault((one, many, so), [0, [], bool(each), []])   # (whether the names are the things' own; the files')
         kind[0] += n or 0
-        kind[1].extend(re.sub("[“”]", '"', x.rsplit("/", 1)[-1]) for x in names)
+        kind[3].extend(() if each else names)
+        kind[1].extend(names if each else (re.sub("[“”]", '"', x.rsplit("/", 1)[-1]) for x in names))
 
     def say(self):
-        for (one, many, so), (n, names) in self.kinds.items():
+        for (one, many, so), (n, names, called, files) in self.kinds.items():
             if not n:
                 self.warnings.append(one)
                 continue
+            if called and not all(names):   # (some have no name: only counted)
+                names = []
+            if called and names and n == len(names) <= NAMED:   # "result has no date": of which only what's lacking is said
+                some = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names]
+                self.warnings.append(" and ".join(x for x in (", ".join(some[:-1]), some[-1]) if x) + f" {'has' if n == 1 else 'have'}{(one if n == 1 else many).split('has' if n == 1 else 'have', 1)[1]}, so {so[n != 1]}.")
+                continue
+            for x in files[:3]:
+                told(x)
             named = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names[:3]] + ([f"{len(names) - 3:,} more"] if len(names) > 3 else [])
             self.warnings.append(f"{n:,} {one if n == 1 else many}, so {so[n != 1]}"
                                  + (": " + " and ".join(x for x in (", ".join(named[:-1]), named[-1]) if x) if named else "."))
         self.kinds.clear()
 
 
+NAMED = 3   # of what can't be added, at most: more are counted, with these
+_EACH = re.compile(r"((?:\0|“[^”]*”)(?:(?:, | and )(?:\0|“[^”]*”))*) (?:has|have) no [a-z ]+, so (?:it|they) can't be added\.")
 _CANT_ADD = re.compile(r"([^\s,]\S{0,11}) [^“]*, so (?:it|they) can't be added\b")
 
 
 def cant_add(note):
     """How many things a note of LeftOut.say's says can't be added; None for any other note."""
+    if m := _EACH.fullmatch(note):   # (each by its name)
+        return len(re.findall("\0|“[^”]*”", m[1]))
     m = _CANT_ADD.match(note)
     n = m[1].replace(",", "") if m else ""
     return int(n) if n.isdecimal() else None
@@ -651,8 +719,15 @@ class TooLarge(ValueError):
     """A file refused before it's read, for the memory reading it would take (#1186): the whole upload's refusal."""
 
 
+def more_memory():
+    """What a file that's refused so would take, in words; on a phone there's no server whose memory it is."""
+    import sys
+    config = sys.modules.get("server.config")   # (as zip_ratio has it)
+    return "more memory" if config and config.PHONE else "more of the server's memory"
+
+
 def json_too_large(rel):
-    return TooLarge(f"{rel} would take more of the server's memory to read than a health record does (with the "
+    return TooLarge(f"{rel} would take {more_memory()} to read than a health record does (with the "
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
 
 
@@ -1743,11 +1818,27 @@ def dose_text(number, of=None):
     return f"{n} of {m}" if n and m else n
 
 
-def allergy(substance, reactions=(), severity="", criticality="", status="", date=None, src="", code=None, system=None):
+def partly(written):
+    """A date a file gives without its day ("2010", "201003" or "2010-03"), as "2010" or "2010-03"; None for any other."""
+    m = re.fullmatch(r"(\d{4})(?:-?(0[1-9]|1[0-2]))?", written.strip(), re.ASCII) if isinstance(written, str) else None
+    return m and "-".join(filter(None, m.groups()))
+
+
+def dated(date, written):
+    """{"dated": "2010"}, for the phone app: what's kept beside a problem's date whose file gives no day (written, its date as the file
+    has it), so that no day is said that the file doesn't have. {} for any other, and on a server."""
+    import sys
+    config = sys.modules.get("server.config")   # (as LeftOut has it)
+    part = partly(written) if config and config.PHONE and date else None
+    return {"dated": part} if part else {}
+
+
+def allergy(substance, reactions=(), severity="", criticality="", status="", date=None, src="", code=None, system=None, written=None):
     """An entry of `problems` for an allergy or intolerance, as the C-CDA and FHIR importers both write it: name
     "Allergy: <substance> (<reactions>)", type "Allergy", and the parts as recorded: substance, reactions (a list),
     severity of the reaction ("Mild", "Moderate", "Severe"), criticality (the risk the record gives: "High", "Low"),
-    the substance's code and its system."""
+    the substance's code and its system. written: its date as the file has it; one without a day is kept beside date by
+    the phone app (dated)."""
     substance = _line(substance) or "Allergy"
     reactions = list(dict.fromkeys(r for r in (_line(x) for x in reactions or ()) if r))
     p = {"name": f"Allergy: {substance}" + (f" ({', '.join(reactions)})" if reactions else ""), "type": "Allergy",
@@ -1760,7 +1851,7 @@ def allergy(substance, reactions=(), severity="", criticality="", status="", dat
             p[k] = v[:1].upper() + v[1:]
     if _line(code):
         p["code"], p["system"] = _line(code), _line(system) or None
-    return p
+    return {**p, **dated(date, written)}
 
 
 # ---- family history (#1134): who in the family had what, as the records say it. HL7 v3 RoleCode's family codes

@@ -26,8 +26,8 @@ import collections, hashlib, io, json, logging, os, re, subprocess, sys, time, w
 from datetime import datetime
 
 from . import pdf_layouts
-from .common import (Check, Handed, canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, opened, range_part, range_text, series_name,
-                     value_number, whose)
+from .common import (Check, Handed, NotRead, canonical_lab, comparator, kept_flag, lab_day_sub, lab_day_title, loinc_of, opened, range_part, range_text, series_name,
+                     took, value_number, whose)
 
 NAME = "pdf-labs"
 LABEL = "Lab report PDF (Quest, Labcorp)"
@@ -203,6 +203,23 @@ def _pdfs(files):
             return None
         out.append((rel, path))
     return out
+
+
+def alone(files):
+    """(phone mode) The PDFs of an upload that may hold other files too: what parse() reads of it. The upload itself where that's all it holds."""
+    out = {rel: path for rel, path in files.items() if rel.lower().endswith(".pdf")}
+    return files if _pdfs(files) is not None else out
+
+
+def any_known(files, most=None):
+    """(phone mode) Whether a layout recognises the first page of any of the PDFs (of the first `most`), whatever else is among the files."""
+    for rel, path in (_pdfs(alone(files)) or [])[:most]:
+        try:
+            if _is_pdf(path) and len(_layout_for(_lines((_pages(rel, path, read=1, timeout=DETECT_TIMEOUT) or [""])[0] or ""))) == 1:
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def _is_pdf(path):
@@ -459,9 +476,20 @@ def _labels():
     return ", ".join(lay.LABEL for lay in pdf_layouts.layouts())
 
 
+def _phone():
+    config = sys.modules.get("server.config")   # (as common.LeftOut has it)
+    return bool(config and config.PHONE)
+
+
+class _NoReport(str):
+    """_refusal's words: the PDF opens and has text or pages, and just isn't a report that's known."""
+
+
 def _refusal(rel, pages):
     """Why a PDF was refused: no text at all (a scan), or a layout no template knows."""
     if not any((t or "").strip() for t in pages):
+        if _phone():
+            return f"{rel} has no text in it: it looks like a scan or a photo of a report, and Sanguity reads results only from a PDF with text."
         return (f"{rel} has no text in it: it looks like a scan or a photo of a report. Upload files can't read scanned reports yet: "
                 f"add it as a document and choose “Read lab results from this…” in it, download the report from the lab's patient portal "
                 f"as a PDF, or type the results in.")
@@ -504,17 +532,18 @@ def parse(files):
                 raise _NotRead(f"{rel} isn't a PDF, whatever its name says.")
             pages = _pages(rel, path)
         except ValueError as e:
-            refused.append(str(e))
+            refused.append((rel, str(e)))
             continue
         hits = _layout_for(_lines(pages[0] if pages else ""))
         if len(hits) != 1:
-            refused.append(_refusal(rel, pages) if not hits else
-                           f"{rel} looks like more than one lab's layout ({', '.join(h.LABEL for h in hits)}), so it wasn't read.")
+            refused.append((rel, _NoReport(_refusal(rel, pages)) if not hits else
+                            f"{rel} looks like more than one lab's layout ({', '.join(h.LABEL for h in hits)}), so it wasn't read."))
             continue
         lay = hits[0]
         digest = _sha16(path)
         if digest in seen:
             warnings.append(f"{rel} is the same file as {seen[digest]} and was read once.")
+            took(rel)
             continue
         seen[digest] = rel
         owns = []
@@ -529,14 +558,16 @@ def parse(files):
                         f"{'them' if many else 'it'}")
                 warnings.append(Check(f"{said}, so any results there were left out. Check {'them' if many else 'it'} in the PDF.") if may else said + ".")
         if not results:
-            refused.append(f"{rel} looks like a {lay.LABEL} report, but no results could be read from it."
-                           + ("" if problems["unmatched"] or problems["undated"] else " It has no collection date or results table."))
+            refused.append((rel, f"{rel} looks like a {lay.LABEL} report, but no results could be read from it."
+                            + ("" if problems["unmatched"] or problems["undated"] else " It has no collection date or results table.")))
             continue
         _whose(pages)
         reports.append({"rel": rel, "layout": lay, "results": results, "meta": meta, "digest": digest})
+        took(rel)
     if not reports:
-        raise ValueError(" ".join(refused))
-    warnings = [f"Not read: {r}" for r in refused] + warnings
+        raise ValueError(" ".join(r for _, r in refused))
+    # (on a phone one that just holds no results is told what can be done with it instead: importers.left_over)
+    warnings = [NotRead(f"Not read: {r}", rel, why=not isinstance(r, _NoReport)) if _phone() else f"Not read: {r}" for rel, r in refused] + warnings
     return {"data": _build(reports, warnings), "warnings": warnings}
 
 

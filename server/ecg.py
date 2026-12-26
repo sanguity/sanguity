@@ -42,6 +42,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import handed
+from .importers.common import told, took
 
 KEY_RE = re.compile(r"^(ecg|rhythm):([0-9a-f]{16})$")
 NAME_RE = re.compile(r"^[0-9a-f]{16}$")   # a waveform's file name, less .json.gz
@@ -229,7 +230,9 @@ def from_export(files, max_bytes=8 * 2**20):
             ev, wave = from_csv(raw.decode("utf-8"))
         except (OSError, UnicodeDecodeError, ValueError, csv.Error):
             bad += 1
+            told(p)
             continue
+        took(p)
         events[ev["key"]] = ev
         if wave:
             waves[ev["key"]] = wave

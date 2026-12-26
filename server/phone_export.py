@@ -12,6 +12,9 @@ database of its own in FOLDER (phone_damage.Rescue), its fields sealed as they a
 that can't be read is left out. Whatever is missing is said, in the answer and in the zip's README: which kinds of thing,
 and, where the damage doesn't show what was lost, that something may be.
 
+The zip's README is for whoever gets the file: how to open it on a phone of their own, and what in it can be read without the
+app (readme). A person renamed since is named in it as now, also in the log of what was done.
+
 Nothing here logs or answers a name of the records, a value or a path, but for the export's own name.
 """
 import contextlib, logging, os, shutil, sqlite3, tempfile, threading, zipfile
@@ -28,6 +31,8 @@ NOT_WHOLE_SAID = "The export didn't come out right, so it wasn't saved. Try agai
 NONE_SAID = "These records couldn't be saved in a file. A backup you saved before may still have them."
 LOST_SAID = "Some of this couldn't be read, so it isn't in the file: {}."
 MAY_SAID = "Some records may be missing from the file: part of what this phone keeps is damaged, and it doesn't show what was there."
+UNPLACED_SAID = ("1 of the added files is left out, as it isn't sure whose it is: part of what this phone keeps is damaged. It's still on this phone.",
+                 "{:,} of the added files are left out, as it isn't sure whose they are: part of what this phone keeps is damaged. They're still on this phone.")
 TOO_SAID = " Other things may be missing too."
 # what's said of a table with rows that couldn't be read; of any other with something of the person's, OTHER
 KINDS = {"events": "records (visits, reports and the like)", "series": "lab results", "results": "lab results",
@@ -77,16 +82,17 @@ def done(pid):
 
 class _Lost:
     """What couldn't be read: tables with some of the profile's rows; how many files; may: whether there may be more that the
-    damage doesn't show."""
+    damage doesn't show; unplaced: how many added files can't be told whose they are (jobs.placed)."""
     def __init__(self, tables=(), may=False):
-        self.tables, self.files, self.may = set(tables), 0, may
+        self.tables, self.files, self.may, self.unplaced = set(tables), 0, may, 0
 
     def said(self):
         """In words, None for nothing."""
         names = {KINDS.get(t, OTHER) for t in self.tables if t in KINDS or t in phone_more.IN_ALSO}   # (of any other nothing is the person's)
         kinds = [k for k in (*dict.fromkeys(KINDS.values()), OTHER) if k in names]
         kinds += [f"{self.files:,} file{'' if self.files == 1 else 's'}"] * bool(self.files)
-        return LOST_SAID.format(_listed(kinds)) + TOO_SAID * self.may if kinds else MAY_SAID if self.may else None
+        said = LOST_SAID.format(_listed(kinds)) + TOO_SAID * self.may if kinds else MAY_SAID if self.may else None
+        return " ".join(filter(None, (said, UNPLACED_SAID[self.unplaced > 1].format(self.unplaced) if self.unplaced else None))) or None
 
 
 def make(db, pid, s):
@@ -208,7 +214,8 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
     now, watch = settings.local_now(db, s["id"]), True
     if damaged:
         try:
-            watch_store.load(db, pid)
+            if not watch_store.whole(db, pid):   # (what can be read of it goes in)
+                lost.tables.add(WATCH)
         except ERRORS:
             watch = False
             lost.tables.add(WATCH)
@@ -218,7 +225,12 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
     p = export.plan(db, pid, cycle=True, activity=True, reader=s["id"], watch=watch)
     _without_unread(db, pid, p, lost, mine, damaged)
     lost.may = lost.may or again and lost.said() is None
+    lost.unplaced = p["unplaced"] + (p["jobless"] if damaged or not phone.may_clear() else 0)   # (on a sound phone: files that are being added now)
     p["incomplete"] = lost.said()
+    p["readme"] = lambda now, names, gone: readme(p, now, names, gone)
+    for e in p["activity"]:
+        if e["action"] == "rename":   # (its detail is the names the person had)
+            e["detail"] = {}
     part, name = os.path.join(folder, PART), export.filename(p["name"], now)
     with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
         with contextlib.closing(export.stream(p, s["username"], now, uid=s["id"])) as pieces:
@@ -236,6 +248,46 @@ def _packed(db, pid, s, mine, folder, lost, damaged=False, again=False):
                             raise Stopped
         crypto.replace_synced(f, part, os.path.join(folder, name))
     return name
+
+
+# what opens without the app, by its folder in the zip
+READABLE = (("documents/", "the documents: letters, reports and photos, each in a folder of its own"),
+            ("journal/photos/", "the photos in the journal"),
+            ("insurance/", "the photos of the insurance cards"),
+            ("uploads/", "the files that were added, as they came"))
+FOR_THE_APP = (("data.json", "the records, doses, reminders and notes"), ("settings.json", "the settings"),
+               ("watch/", "watch and phone data"), ("cycle/", "cycle records"), ("activity.json", "what was done in the app, and when"))
+
+
+ON_A_SERVER = """On a Sanguity server
+
+  For whoever runs one, to load all of this into an empty profile, or in place of one's records:
+  python -m server.manage create-profile "Name" USERNAME      (prints the new profile's number)
+  python -m server.manage import PROFILE_NUMBER /path/to/this.zip
+  In Docker, copy this zip to the backups folder first, and give its place in the container:
+  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip"""
+
+
+def readme(p, now, names, gone):
+    """The zip's README.txt, for a person with a phone. names: what's in the zip; gone: how many files its records name that
+    weren't there. Its first line is what reads an export back (importers/sanguity.py _whose)."""
+    def listed(parts):
+        return "\n".join(f"  {at:<18} {what}" for at, what in parts if any(n.startswith(at) for n in names))
+    files, left = listed(READABLE), p.get("left") or 0
+    missing = [f"This export isn't complete. {p['incomplete']}"] if p.get("incomplete") else []
+    missing += [f"{gone:,} file{' that belongs' if gone == 1 else 's that belong'} to these records couldn't be found, so {'it isn' if gone == 1 else 'they aren'}'t in it."] * bool(gone and not missing)   # (told there already)
+    missing += [f"{left:,} value{'' if left == 1 else 's'} couldn't be read, so {'it isn' if left == 1 else 'they aren'}'t in it."] * bool(left)
+    return "\n\n".join(x for x in (
+        f"Sanguity export: {p['name']}\nMade on a phone on {now:%Y-%m-%d} at {now:%H:%M}.",
+        "This file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\n"
+        "and delete copies you no longer need.",
+        *missing,
+        "To open it on another phone\n\n"
+        "  Install Sanguity, make a person, tap Add records and choose this file.\n"
+        "  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.",
+        "Without the app\n\n" + (f"  Open the zip file on a computer or in your phone's files. These can be read there:\n\n{files}" if files else
+                                  "  There are no documents or photos in this file, so there's little in it to read without Sanguity."),
+        f"The rest is for Sanguity to read:\n\n{listed(FOR_THE_APP)}", ON_A_SERVER) if x) + "\n"
 
 
 # ---------------------------------------------------------------- what can still be read

@@ -185,6 +185,8 @@ def parse(files, org=None, tag=None):
     panels = {p.get("id"): p for p in panels}
     ccd_rel = next((root + c for c in CCDS if root + c in files), None)
     ccd = _ccd(files, ccd_rel) if ccd_rel else None
+    common.passed_over(*(r for r in reads(files) if r[len(root):] not in CCDS and not r.lower().endswith((".csv", ".tsv"))))   # (those hold records)
+    common.took(root + RESULTS, root + PANELS, *([ccd_rel] if ccd_rel else []))
     warnings = []
     left = common.LeftOut(warnings)
     if ccd is not None:
@@ -218,14 +220,14 @@ def parse(files, org=None, tag=None):
     # ---- lab results
     by_day = collections.defaultdict(lambda: collections.defaultdict(list))
     first_t = {}
-    no_date = no_name = 0
+    no_date, no_name = [], 0
     for r in results:
         v, ref = r.get("value") or {}, r.get("referenceRange") or {}
         if not isinstance(v, dict):
             v = {"value": v}
         t = r.get("observationDateTz") or r.get("observationDate")
         if not t or not says_a_date(t):
-            no_date += 1
+            no_date.append(r.get("name"))
             continue
         if not ymd(t) or not iso(t):   # not on the calendar or the clock (#1360): left out, said once by the parse's own warning
             continue
@@ -260,9 +262,9 @@ def parse(files, org=None, tag=None):
         else:
             s["txt"].append([iso(t), raw])
         panel_votes[name][pan] += 1
-    if no_date:
-        left.add(f"{no_date} lab result{'s' if no_date != 1 else ''} had no date and {'were' if no_date != 1 else 'was'} left out.",
-                 no_date, "result has no date", "results have no date")
+    if n := len(no_date):
+        left.add(f"{n} lab result{'s' if n != 1 else ''} had no date and {'were' if n != 1 else 'was'} left out.",
+                 n, "result has no date", "results have no date", each=no_date)
     if no_name:
         left.add(f"{no_name} lab result{'s' if no_name != 1 else ''} had no test name and {'were' if no_name != 1 else 'was'} left out.",
                  no_name, "result has no test name", "results have no test name")

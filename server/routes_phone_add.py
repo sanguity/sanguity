@@ -3,6 +3,7 @@ routes every import has (routes_jobs.py, routes_imports.py). Let through by rout
 
   POST /api/profiles/{pid}/phone/add   {"names": ["MyChart.zip", …]}: the files the app left in its temporary folder, in that
                                        order, as one import: 202 {"id": its job}. In words otherwise, with nothing left of it.
+                                       A backup made on a phone among them: 409 {"detail", "backup": true}, for the app to offer to bring it back.
                                        X-Sanguity-Once: a new key for each, to stop it by
   POST /api/phone/reading/stop         {"job": id}, or {"once": key} of an add that hasn't been answered yet: that import alone
                                        is ended, whether it's being read or waits: {"stopped": true}, or false when there's
@@ -20,13 +21,13 @@ its message is "You stopped it. Nothing was saved." either way. Only a failed on
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from . import db as dbm, doc_add, jobs, once, phone_add, phone_words, sandbox
 from .main import get_db, need, user
 
 ONCE_MOST = 100   # characters of a key, as once.py takes it
 NOT_ONE_SAID = "Say which one to stop."
-TITLE_SAID = f"A title is at most {doc_add.TITLE_MAX} characters."
 router = APIRouter()
 
 
@@ -70,6 +71,8 @@ def add(pid: int, request: Request, folder=Depends(_taken), sent: bytes = Depend
     with sandbox.named(("once", request.headers.get(once.HEADER))) as its:
         try:
             jid = phone_add.add(db, pid, s, _body(sent).get("names"), folder)
+        except phone_add.Backup as e:
+            return JSONResponse({"detail": str(e), "backup": True}, e.status)
         except phone_add.Refused:
             if its.stopped:   # whatever of it was stopped, and whatever that says
                 raise HTTPException(409, sandbox.STOPPED_SAID) from None
@@ -85,7 +88,7 @@ def scan(pid: int, sent: bytes = Depends(_sent), s=Depends(user), db=Depends(get
     body = _body(sent)
     title, day = body.get("title"), body.get("day")
     if not isinstance(title, (str, type(None))) or len(title or "") > doc_add.TITLE_MAX:
-        raise HTTPException(400, TITLE_SAID)
+        raise HTTPException(400, phone_add.TITLE_SAID)
     if not isinstance(day, (str, type(None))):
         raise HTTPException(400, phone_add.DAY_SAID)
     try:

@@ -18,7 +18,7 @@ import test_phone_mode as mode   # sets phone mode's environment, before the app
 import test_phone_meds as made
 from pagejs import DOM_PAGE, page_js
 
-from server import clock, db as dbm, history, med_log, med_reminders, medications, phone, phone_meds, phone_schedule, records   # noqa: E402
+from server import clock, config, db as dbm, history, med_log, med_reminders, medications, phone, phone_meds, phone_schedule, records   # noqa: E402
 
 inside, database, now, line, bring, listed, med, meds_of = mode.inside, mode.database, made.now, made.line, made.bring, made.listed, made.med, made.meds_of
 NOON, ONE, DAILY, KEY = made.NOON, made.ONE, made.DAILY, "fictionamide"
@@ -192,7 +192,7 @@ class Page(Case):
         seen, runs, mine = set(), [], []
         for key, p in page.items():
             got = of(pid, key)
-            self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(made.own_clock(said), can) for said, _, can in p["lines"]]), key)
+            self.assertEqual((got["new"] is not None, [(x["said"], x["can"]) for x in got["lines"]]), (p["add"], [(made.own_clock(made.ends_with_it(said, state, "")), can) for said, state, can in p["lines"]]), key)
             for x, (_, state, _) in zip(got["lines"], p["lines"]):
                 self.assertTrue(state.startswith(re.split(" or |, and| until", x["state_said"])[0]), (state, x["state_said"]))
                 seen.add(x["state"])
@@ -393,6 +393,71 @@ class Set(Case):
         self.assertEqual(self.move(pid, "09:30"), ends, "by the time it was for")
 
     TOMORROW = "Schedule saved. It counts from tomorrow: today's dose is already logged."
+
+    def test_a_time_without_an_amount(self):
+        """Where one time has an amount and another none, the line says so of each; with none at all, or all, it's as the page says it."""
+        for times, said in ((at(("08:00", 1, "tablet"), "20:00"), "1 tablet at 8:00 AM, and 8:00 PM without an amount, every day"),
+                            (at("08:00", ("20:00", 1, "tablet")), "8:00 AM without an amount, and 1 tablet at 8:00 PM, every day"),
+                            (at(("08:00", 1, "tablet"), ("14:00", None, "tablet"), ("20:00", 2, "tablets")), "1 tablet at 8:00 AM, 2:00 PM without an amount, and 2 tablets at 8:00 PM, every day"),
+                            (at(("08:00", 1, "tablet"), "08:00"), "1 tablet and a dose without an amount at 8:00 AM, every day"),
+                            (at(("08:00", 1, "tablet"), "20:00", "20:00"), "1 tablet at 8:00 AM, and 2 doses at 8:00 PM without an amount, every day"),
+                            (at("08:00", "20:00"), "8:00 AM and 8:00 PM every day"), (at(("08:00", 1, "tablet"), ("20:00", 1, "tablet")), "1 tablet at 8:00 AM and 1 tablet at 8:00 PM every day")):
+            with self.subTest(said):
+                self.alone()
+                pid = made.simple(None)
+                got = ask("POST", pid, {**of(pid)["new"], "times": times}).json()
+                self.assertEqual((got["lines"][0]["said"].replace("\u00a0", " "), [t["amount"] for t in got["lines"][0]["times"]]), (said + ", from Dec 11, 2026, no end date", [t["amount"] for t in times]))
+                self.assertEqual(meds_of(pid)["now"][0]["schedule_said"].replace("\u00a0", " "), said)
+
+    def test_until_the_medication_stops(self):
+        """A line of one that has a stop day ends then, and says so: also with a later end of its own, once it's over, and where it would begin only after."""
+        stop, whole = "Dec 20, 2026", "1 tablet at 8:00 AM every day, from Dec 11, 2026"
+        for start, until, today, want in (("2026-12-11", None, NOON, f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", "2027-03-01", NOON, f"{whole} until {stop}, when the medicine stops"),
+                                          ("2026-12-11", "2026-12-20", NOON, f"{whole} until {stop}"), ("2026-12-11", "2026-12-15", NOON, f"{whole} until Dec 15, 2026"),
+                                          ("2026-12-11", None, "2026-12-19T23:50", f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", None, "2026-12-20T12:00", f"{whole} until {stop}, when the medicine stops"), ("2026-12-11", None, "2026-12-21T12:00", f"{whole} until {stop}, when the medicine stopped"),
+                                          ("2026-12-25", None, NOON, f"1 tablet at 8:00 AM every day, from Dec 25, 2026, after the medicine stops on {stop}")):
+            with self.subTest(start=start, until=until, today=today):
+                self.alone()
+                pid = made.profile()
+                with database() as db, dbm.transaction(db):
+                    medications.add_own(db, pid, phone.session(db), medications.check({"name": "Amoxifict", "start": "2026-12-01", "stop": "2026-12-20"}, True))
+                with database() as db:
+                    key, = med_reminders.current(db, pid)
+                got = ask("POST", pid, {**of(pid, key)["new"], "times": at(("08:00", 1, "tablet")), "from": start, "until": until}, key=key).json()["lines"][0]
+                self.assertEqual((got["until"], got["from"]), (until, start), "the form keeps what's typed")
+                with now(today):
+                    said = [of(pid, key)["lines"][0]["said"], made.page_of(pid, phone_meds.ref(key))["schedule"][0]["said"]]
+                self.assertEqual([x.replace("\u00a0", " ") for x in said], [want] * 2)
+                if until is None and start == "2026-12-11":
+                    with now(today):
+                        state = of(pid, key)["lines"][0]["state_said"]
+                    self.assertEqual(state, {"2026-12-20T12:00": "Ends today: this medication stops today", "2026-12-21T12:00": f"Ended {stop}: this medication stopped then"}.get(today, state))
+        for ahead, want in ((False, "Ended Dec 11, 2026: this medication stopped then"), (True, "Ends today: this medication stops today")):   # (pressed today, its doses are off Today already; or given before for today)
+            self.alone()
+            pid = made.simple(("08:00",))
+            with database() as db:
+                medications.mark_stopped(db, pid, phone.session(db), KEY, "2026-12-11", "", ahead)
+            self.assertEqual((of(pid)["lines"][0]["state_said"], bool(meds_of(pid)["today"])), (want, ahead))
+        for end, want in (("2027-02", "no end date"), ("2027-02-30", "until Mar 2, 2027, when the medicine stops"), ("9999-12-31", "no end date")):   # (a file's: a month alone ends nothing here, so the doses go on)
+            with self.subTest(end):
+                self.alone()
+                pid = made.profile()
+                bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-06-01", end=end)))
+                made.line(pid, KEY, ["08:00"])
+                self.assertTrue(re.search(rf"(?:, | ){want}$", of(pid)["lines"][0]["said"]), of(pid)["lines"][0]["said"])
+
+    def test_a_unit_with_characters_that_arent_seen(self):
+        """The form has a file's unit as it's read, and sent back unchanged it's the one that's kept: nothing of the line has changed."""
+        pid, odd = made.simple(None), "tab\u202e\u200blets"
+        made.line(pid, KEY, ["08:00"], [{"amount": 2, "unit": odd}], start="2026-12-01")
+        made.line(pid, KEY, dose={"amount": 2, "unit": odd})
+        for x, change, k in zip(of(pid)["lines"], ({"until": "2027-01-31"}, {"until": "2027-01-31"}), ("times", "usual"), strict=True):
+            self.assertEqual([t["unit"] for t in x["times"]] or [x["usual"]["unit"]], ["tablets"])
+            self.assertNotIn("\u202e", x["said"])
+            r = ask("PUT", pid, {**x, **change}, x["id"])
+            self.assertEqual((r.status_code, r.json()["done_said"], len(r.json()["lines"])), (200, "Schedule saved.", 2), r.body)
+        kept = stored(pid)
+        self.assertEqual((kept[0]["amounts"][0]["unit"], kept[1]["dose"]["unit"]), (odd, odd))
 
     def test_a_change_counts_from_today(self):
         """New times, amounts or days: the days before keep the line they had, as one that ended, with what was taken of them."""
@@ -1027,6 +1092,27 @@ class MovedBack(Case):
                     self.assertTrue(all(len(t) < 2 for t in self.days(pid).values()), self.days(pid))
 
 
+class Amounts(Case):
+    def test_kept_and_said_as_typed(self):
+        """An amount with up to 6 decimals is the one the schedule, today's row and the logged dose, typed or a watch's, say."""
+        for typed, n, words in (("0.00025", 0.00025, "0.00025 mg"), ("0.000025", 0.000025, "0.000025 mg"), ("1234.567891", 1234.567891, "1234.567891 mg"), ("99999.123456", 99999.123456, "99999.123456 mg"),
+                                ("2", 2, "2 mg"), ("0,5", 0.5, "0.5 mg"), ("0.250000", 0.25, "0.25 mg")):
+            with self.subTest(typed):
+                pid = made.simple(None)
+                r = ask("POST", pid, {**of(pid)["new"], "times": at(("08:00", typed, "mg"))}).json()["lines"][0]
+                self.assertEqual((r["times"][0]["amount"], r["said"].split(" at ")[0]), (n, words))
+                (row,) = meds_of(pid)["today"]
+                self.assertIn(words, json.dumps(row))
+                self.assertEqual(made.tap(pid, row["id"]).status_code, 201)
+                with made.database() as db:
+                    (d,) = med_log.listing(db, pid)
+                    self.assertEqual((d["amount"], med_reminders.said(d)), (n, words))
+                watch = {"med_doses": [["2026-12-01T08:00:00-05:00", "Fictipril", "taken", n, "mg"]]}
+                self.assertEqual(med_log.phone_doses(watch)[0]["dose"], words)
+        with mock.patch.object(config, "PHONE", False):   # weakened: config.PHONE is the switch under test, read at call time
+            self.assertEqual((med_reminders.amount({"amount": 0.00025})["amount"], med_reminders.said({"amount": 1234.5678, "unit": "mg"})), (0.0003, "1234.57 mg"))
+
+
 class Refused(Case):
     def test_the_engines_own(self):
         """What the page's form can't send, or leaves to the server: refused in the engine's words, and nothing sent is said."""
@@ -1037,8 +1123,9 @@ class Refused(Case):
                                   ({"times": ["zebra"]}, whole, "times"), ({"times": [{"at": 800}]}, whole, "times"), ({"times": "zebra"}, "Give at least one time of day.", "times"),
                                   ({"times": at("07:00", ("08:00", 100001, ""))}, "Amount at time 2 is too big. Give an amount of 100,000 or less.", "amount"),
                                   ({"times": at(("08:00", 10 ** 400, ""))}, "Amount at time 1 is too big. Give an amount of 100,000 or less.", "amount"),
-                                  ({"times": at("07:00", ("08:00", "0.00001", ""))}, "Amount at time 2 isn't a number above 0.", "amount"),
-                                  ({"asneeded": True, "usual": {"amount": 0.00004}}, "The usual amount isn't a number above 0.", "amount"), ({"times": at(("08:00", True, ""))}, "Amount at time 1 isn't a number above 0.", "amount"),
+                                  ({"times": at("07:00", ("08:00", "0.0000001", ""))}, "Amount at time 2 has more decimals than are kept (6).", "amount"),
+                                  ({"times": at(("08:00", "0,1234567", ""))}, "Amount at time 1 has more decimals than are kept (6).", "amount"),
+                                  ({"asneeded": True, "usual": {"amount": 0.0000004}}, "The usual amount has more decimals than are kept (6).", "amount"), ({"times": at(("08:00", True, ""))}, "Amount at time 1 isn't a number above 0.", "amount"),
                                   ({"times": at(("08:00", ["zebra"], ""))}, "Amount at time 1 isn't a number above 0.", "amount"), ({"times": at(("08:00", 1, 7))}, "Give the unit as words: tablets, ml.", "amount"),
                                   ({"times": at(("08:00", 1, "zebra" * 9))}, "The unit is too long (at most 40 characters).", "amount"),
                                   ({"asneeded": True, "usual": {"amount": 100001}}, "The usual amount is too big. Give an amount of 100,000 or less.", "amount"),

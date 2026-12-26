@@ -20,7 +20,7 @@
    "more": 0
   }
  ],
- "later": "Saved, but not shown in this version: 4 claims",
+ "later": "Also in the file, and kept, but this version can't show it: 4 claims.",
  "left": "Some things can't be added. See below.",
  "notes": [
   {
@@ -44,5 +44,6 @@
  "can_add": true,
  "said": null,
  "stays": null,
- "import": null
+ "import": null,
+ "keep": null
 }

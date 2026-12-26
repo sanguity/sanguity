@@ -166,7 +166,7 @@ class _Budget(ET.TreeBuilder):
     def _spend(self, n):
         self.left -= n
         if self.left < 0:
-            raise ValueError(f"{self.rel} would take more of the server's memory to read than a health summary does "
+            raise ValueError(f"{self.rel} would take {common.more_memory()} to read than a health summary does "
                              f"(over {MAX_TREE // 1024 ** 2} MB), so it was not read.")
 
     def start(self, tag, attrs):
@@ -264,17 +264,22 @@ def cda_time(v):
     return common.real(s + (f"{tz[:3]}:{tz[3:]}" if tz and hh else ""))   # None for 20260230: not another day (#1360)
 
 
-def _when(el, which="low"):
-    """Time of an element's effectiveTime: its value, or its low (or high) bound."""
+def _written(el, which="low"):
+    """An element's effectiveTime as the document has it: its value, or its low (or high) bound."""
     for et in _all(el, "h:effectiveTime"):
         if et.get(XSI_TYPE, "").endswith(("PIVL_TS", "EIVL_TS")):   # a dosing frequency, not a date
             continue
         if et.get("value"):
-            return cda_time(et.get("value"))
+            return et.get("value")
         b = _f(et, "h:" + which)
         if b is not None and b.get("value"):
-            return cda_time(b.get("value"))
+            return b.get("value")
     return None
+
+
+def _when(el, which="low"):
+    """Time of an element's effectiveTime."""
+    return cda_time(_written(el, which))
 
 
 def _own_time(el, t_org):
@@ -769,6 +774,7 @@ def _problems(doc, out):
             _withdraw(out, "problem", _idkey(act), name, _when(obs) or _when(act))
         p = {"name": name, "type": typ.capitalize() if typ.islower() else typ,
              "date": (_when(obs) or _when(act) or "")[:10] or None, "status": status, "src": doc.src}
+        p.update(common.dated(p["date"], _written(obs if _when(obs) else act)))
         if v.get("code"):
             p["code"] = v.get("code")
             p["system"] = CODE_SYSTEMS.get(v.get("codeSystem"), v.get("codeSystem"))
@@ -818,7 +824,8 @@ def _allergies(doc, out):
         agent_code = agent.get("code") if agent is not None and not agent.get("nullFlavor") else None
         p = common.allergy(name, reactions, severity=said(SEVERITY), criticality=said(CRITICALITY), status=status,
                            date=(_when(obs) or _when(act) or "")[:10] or None, src=doc.src, code=agent_code,
-                           system=CODE_SYSTEMS.get(agent.get("codeSystem"), agent.get("codeSystem")) if agent_code else None)
+                           system=CODE_SYSTEMS.get(agent.get("codeSystem"), agent.get("codeSystem")) if agent_code else None,
+                           written=_written(obs if _when(obs) else act))
         key = (p["name"].lower(), p["date"])
         if key not in out.seen_problems:
             out.seen_problems.add(key)
@@ -974,9 +981,10 @@ def parse(files):
             except ValueError as e:
                 if len(picked) == 1:
                     raise
-                errors.append(str(e))
+                errors.append(common.told(rel, str(e)))
                 continue
             read += 1
+            common.took(rel)
             yield doc
             del doc
 

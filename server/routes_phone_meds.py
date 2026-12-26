@@ -4,21 +4,24 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
              logged_at, said, logged_id, before_said, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said,
-             paused_said (what a paused schedule does to it, or null)}], "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "unsure_said": [sentence, with the names of one or two medications it's of, or how many], "damaged"};
+             paused_said (what a paused schedule does to it, or null)}], "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "unsure_said": [sentence, with the names of one or two medications it's of, or how many;
+             first, where some watch and phone data can't be read, that doses may be missing for it], "damaged"};
              ?now=<now_next>, ?ended=<ended_next>: the ones that follow. An any_time row whose schedule gives no dose today has
              "Not today" or "Paused" as its at_said and null as its do_said: nothing to press, and a dose sent for it is a 409
   GET    /api/profiles/{pid}/phone/medications/{key}   its page: {..., "found" and "since_said" (null where the other says that day), "unsure_said" (what the records don't say of
-             the strengths or directions "dose_said" lists, or null), "listings", "changes", "fills" (each {"rows",
-             "next"}), "schedule", "supply", "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
+             the strengths or directions "dose_said" lists, or that watch and phone data can't be read, or null), "listings", "changes", "fills" (each {"rows",
+             "next"}), "schedule", "supply" (null, as "supply_said", also of one's own that no pharmacy filled and with no count of what's left), "log": {"week_said", "rows", "next", "dose"?: {day, id, seen}, "yesterday"?: {day, id,
              seen, "open": [{id, at, at_said, amount_said, what, seen, before_said}]}}, "own": null, or for one of their own {"id", "fields",
              "was", "remove": {"asks", "refused"}} (phone_own.py), "damaged"}; a line of the schedule and a logged dose have
              "from_said": "From a file" or "From a file, by “…”" where an import brought it, else null, or for a dose what else is
              said of where it's from; ?after=<log's next>, ?listings=, ?changes= and
              ?fills=<its next>: the ones that follow; 404 for none so named
-  POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?}: 201 with "day", "today", "any_time" and
+  POST   /api/profiles/{pid}/phone/doses               {dose, state, at?, seen?, early?}: 201 with "day", "today", "any_time" and
              "week_said" as they are now, "logged_id" and "logged_said"; 409 when nothing was logged, as it's a new day (also
              for the page's "dose" of the day before, whatever time is given), the schedule changed or gives no dose today, it's logged already or
-             others came in between ("doses"), with those as they are now
+             others came in between ("doses"), with those as they are now; and, with "early": true in the answer, when a row marked "taken" with no
+             time given is for more than two hours from now: a question, "This dose is for 8:00 PM. Did you take it now?". The same body with
+             "early": true, under a new key, logs it as taken now. Never asked of "late" or "skipped", with a time, or of a dose with none or yesterday's
   DELETE /api/profiles/{pid}/phone/doses/{did}         a logged one (logged_id) taken back: as the POST, without logged_id
 
 logged_at and a logged dose's day are the phone's present clock's; one logged in another time zone says its time there in "said"
@@ -45,7 +48,9 @@ Its schedule (phone_schedule.py), under /api/profiles/{pid}/phone/medications/{k
                  "until", "asneeded", "usual": {"amount", "unit"} | null, "on", "paused", "was"}], "new": the form's fields as a
                  new line starts, or null where none can be set, "units", "days": [{"id", "said"}]}. can: which of "edit",
                  "remind", "pause" and "remove" the line has; on: Remind me; usual: an As needed line's usual amount. One with the state
-                 "damaged" can't be read, and can only be removed
+                 "damaged" can't be read, and can only be removed. said: "1 tablet at 8:00 AM, and 8:00 PM without an amount, every day, from Dec 1, 2026
+                 until Dec 10, 2026, when the medicine stops": a time without an amount beside one that has it, and the medication's own stop, where that
+                 comes before the line's end or it has none ("until" stays null; "stopped" once it has)
   POST           a line's fields as the form has them: 201
   PUT /{rid}     the same with the line's "was"; 409 when it was changed since, but for the same line sent
                  again, answered as saved
@@ -55,6 +60,8 @@ Its schedule (phone_schedule.py), under /api/profiles/{pid}/phone/medications/{k
 Each change answers as the GET with "done_said" and "day", "today", "any_time" and "week_said" as they are now; so does a 404
 or 409, without "done_said". A refused one is {"detail", "field": "times" | "amount" | "days" | "from" | "until" | null}. An
 amount is a number or the text typed, "1,5".
+
+Every text is without the characters nobody sees (plainwords.line); a unit sent back as it was shown is the one that's kept.
 
 A body's fields are typed loosely, so a refusal never repeats what was sent, but for the number of an amount whose comma is in the way.
 """
@@ -92,6 +99,7 @@ class DoseIn(BaseModel):
     state: Any = None
     at: Any = None
     seen: Any = None
+    early: Any = None
 
 
 def _refused(e):
@@ -102,7 +110,7 @@ def _refused(e):
 def log_dose(pid: int, body: DoseIn, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     try:
-        return phone_meds.log(db, pid, s, _client_ip(request), body.dose, body.state, body.at, body.seen)
+        return phone_meds.log(db, pid, s, _client_ip(request), body.dose, body.state, body.at, body.seen, body.early)
     except phone_meds.Refused as e:
         return _refused(e)
 

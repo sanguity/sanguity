@@ -372,7 +372,7 @@ def as_seen(v):
 
 # an importer's note of what it leaves out (common.LeftOut), on a server, and in the app
 LEFT_OUT = re.compile(r"(?:(\d+) (?:lab )?(?:results?|letters?|files?|entr(?:y|ies)) .*|\S+ (?:couldn't be read|isn't the JSON object) .*)(?:was|were) left out\.", re.S)
-CANT_ADD = re.compile(r"([\d,]+) .*, so (?:it can't be added|they can't be added|it's added once|each is added once)\b.*", re.S)
+CANT_ADD = re.compile(r"(?:([\d,]+) |“.*” (?:has|have) no ).*, so (?:it can't be added|they can't be added|it's added once|each is added once)\b.*", re.S)
 
 
 def counted(job, note):
@@ -382,7 +382,8 @@ def counted(job, note):
     left = [m for w in job["warnings"] or [] if (m := note.fullmatch(w))]
     kept = [w for w in job["warnings"] or [] if not note.fullmatch(w)]
     said = re.sub(r"(Nothing in the Epic MyChart export could be read\.) .*", r"\1", job["message"]) if job.get("message") else job.get("message")
-    return {**job, "warnings": kept, "message": said, "left out": sum(int((m[1] or "1").replace(",", "")) for m in left)}
+    many = lambda m: int(m[1].replace(",", "")) if m[1] else len(re.findall("“[^”]*”", m[0])) or 1   # noqa: E731  (a few are named, not counted)
+    return {**job, "warnings": kept, "message": said, "left out": sum(map(many, left))}
 
 
 def as_phone(v):
@@ -394,6 +395,21 @@ def as_phone(v):
     of = v.get("format") if "origin" in v else v.get("importer")
     named = {"label": phone_review.TITLES[of]} if "label" in v and isinstance(of, str) and of in phone_review.TITLES else {}
     return {k: as_phone(x) for k, x in v.items()} | named
+
+
+NOT_NAMED = "Not read in this import: “notes.txt”. Sanguity couldn't tell what it is."   # (a portal's export holds it: a server says nothing of it)
+
+
+def no_mark(v):
+    """What a phone says, v, without NOT_NAMED and the mark of a problem's date whose file gives no day, "dated": "2010", which only a phone keeps (common.dated)."""
+    if isinstance(v, list):
+        return [no_mark(x) for x in v]
+    if not isinstance(v, dict):
+        return v
+    if isinstance(v.get("dated"), str):
+        assert re.fullmatch(r"\d{4}(-\d\d)?", v["dated"]) and v["date"].startswith(v["dated"]), v
+        v = {k: x for k, x in v.items() if k != "dated"}
+    return {k: no_mark(x) for k, x in v.items() if x != [NOT_NAMED]} | ({"warnings": [x for x in v["warnings"] if x != NOT_NAMED]} if NOT_NAMED in (v.get("warnings") or ()) else {})
 
 
 def life(files):
@@ -447,13 +463,13 @@ class Same(Reading):
             for i, (u, there) in enumerate(zip(uploads_, server)):
                 with self.subTest(i=i, files=list(u)[:5]):
                     if there == ["bad.zip can't be unpacked (File is not a zip file)."]:   # the one a phone says otherwise: the name in quotes, none of Python's words
-                        there = ["“bad.zip” can't be unpacked."]
+                        there = ["“bad.zip” can't be unpacked. It may be incomplete: get it again, then add it. Nothing was saved."]
                     there = [{**x, "message": x["message"].replace("This export.xml declares", "This “export.xml” declares")} if isinstance(x, dict) and x.get("message") else x for x in there]   # (a reader's own reason: the same)
                     for name in u:   # (a failed read that names a file)
                         there = [{**x, "message": re.sub(rf"(?<!“){re.escape(name)} (?=contains a DOCTYPE|couldn't be read)", f"“{name}” ", x["message"])}
                                  if isinstance(x, dict) and x.get("state") == "failed" else x for x in there]
                     there = json.loads(json.dumps(there).replace("Columns found: words.", "Columns found: \\u201cwords\\u201d."))   # (and the columns it lists)
-                    self.assertEqual(as_seen([counted(x, CANT_ADD) for x in life(u)]), as_seen([counted(x, LEFT_OUT) for x in as_phone(there)]))
+                    self.assertEqual(as_seen([counted(no_mark(x), CANT_ADD) for x in life(u)]), as_seen([counted(x, LEFT_OUT) for x in as_phone(there)]))
         return server
 
     def test_same_answers(self):
@@ -487,8 +503,8 @@ class Walled(Reading):
             pid = new_profile()
             saved(pid, read(pid, sent(pid, {"export.zip": zipped(folder_files(MYCHART))})))
             up = sent(pid, {"apple_health_export/export.xml": HEALTH})
-            exported(pid)
             read(pid, up)
+            exported(pid)
             life(folder_files(os.path.join(ROOT, "tests", "fixtures", "importers", "payments-csv", "actual-budget")))
             ocr.pdf_count(test_handed.a_pdf())
         targets = {json.loads(j)["target"] for j in given_}
@@ -714,7 +730,9 @@ class Walled(Reading):
                 given_.clear()
                 read(pid, up)
                 for value in (b"fictionword", b"c0de", b"Fictional choice"):
-                    self.assertEqual([value in j for j in given_], [goes], (list(files), value))
+                    looked = [j for j in given_ if json.loads(j)["target"] == "server.phone_keep:looking"]   # (a picture beside, or alone: whether it could be kept)
+                    self.assertEqual([value in j for j in given_ if j not in looked], [goes], (list(files), value))
+                    self.assertFalse([j for j in looked if value in j])
 
     def test_a_bank_file_without_an_ending(self):
         """Its accounts are offered and what was chosen before is applied, as on a server."""

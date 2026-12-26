@@ -34,7 +34,7 @@ from fastapi import HTTPException
 
 from . import activity, calendar, db as dbm, household, med_reminders as mr, phone_lines, phone_meds, phone_reminders, phone_type, phone_zones, stale
 from .importers.common import number_text
-from .plainwords import no_day, no_end, no_start
+from .plainwords import line as plain_line, no_day, no_end, no_start
 
 NO_LINE = "No such reminder."   # as routes_meds
 GONE = "This medication isn't listed now: no doses on Today and no reminders until it is"
@@ -108,7 +108,7 @@ class _Schedule:
 
 def _amount(a):
     n = (a or {}).get("amount")
-    return {"amount": int(n) if n is not None and float(n).is_integer() else n, "unit": (a or {}).get("unit") or ""}
+    return {"amount": int(n) if n is not None and float(n).is_integer() else n, "unit": plain_line((a or {}).get("unit"))}
 
 
 def _new(b, m):
@@ -134,7 +134,7 @@ def lines(db, pid, uid, name):
 
 def _number(v, what):
     """mrNum: an amount as typed, "1,5", or a number; None for none. what: names it in a refusal, as the page does. Here one
-    that would be kept as 0 isn't above 0 either, one too big is said to be, and one that can't be read for its comma says how to write it,
+    with more decimals than are kept is refused, one too big is said to be, and one that can't be read for its comma says how to write it,
     as a result typed in does."""
     if v is None or isinstance(v, str) and not v.strip():
         return None
@@ -146,8 +146,8 @@ def _number(v, what):
         raise _refuse(f"{what} isn't a number above 0.", "amount")
     if n > mr.AMOUNT_MAX:
         raise _refuse(f"{what} is too big. Give an amount of {mr.AMOUNT_MAX:,} or less.", "amount")
-    if not mr.amount({"amount": n})["amount"]:
-        raise _refuse(f"{what} isn't a number above 0.", "amount")
+    if mr.over(n):
+        raise _refuse(f"{what} has more decimals than are kept ({mr.KEPT}).", "amount")
     return n
 
 
@@ -163,9 +163,11 @@ def _checked(db, pid, sch, sent, keep=None, was=None):
     and the form, which shows none, sends none."""
     need, on = _flag(sent.asneeded), _flag(sent.on)
     times, amounts, usual = [], [], None
+    had = {plain_line(a["unit"]): a["unit"] for a in (*was["amounts"], was["dose"]) if a and a.get("unit")} if was else {}
+    unit = lambda x: had.get(x, x) if isinstance(x, str) else x   # noqa: E731  (one with characters nobody sees is shown without: sent back so, it's the same)
     if need:
         given = sent.usual if isinstance(sent.usual, dict) else {}
-        usual = {"amount": _number(given.get("amount"), "The usual amount"), "unit": given.get("unit")}
+        usual = {"amount": _number(given.get("amount"), "The usual amount"), "unit": unit(given.get("unit"))}
     else:
         rows = [(i, t) for i, t in enumerate(sent.times if isinstance(sent.times, list) else [], 1) if not isinstance(t, dict) or t.get("at")]
         if not rows:   # (one left empty is passed over, as on the page)
@@ -174,7 +176,7 @@ def _checked(db, pid, sch, sent, keep=None, was=None):
             t = t if isinstance(t, dict) else {}
             at = t.get("at")
             times.append(at if isinstance(at, str) and phone_meds._HM.fullmatch(at) else "")   # ("": check says how to give one)
-            amounts.append({"amount": _number(t.get("amount"), f"Amount at time {i}"), "unit": t.get("unit")})
+            amounts.append({"amount": _number(t.get("amount"), f"Amount at time {i}"), "unit": unit(t.get("unit"))})
     if not sent.days:
         raise _refuse("Pick at least one day.", "days")
     none = was is not None and no_start(was["from"]) and sent.start in (None, "")

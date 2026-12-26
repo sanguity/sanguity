@@ -71,6 +71,11 @@ MYCHART = zipped(folder_files(os.path.join(IMPORTERS, "epic-mychart", "willowbro
 PDF = next(raw for name, raw in sorted(folder_files(os.path.join(IMPORTERS, "pdf-labs", "quest")).items()) if name.endswith(".pdf"))
 
 
+def picture(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
 def leave(files):
     """Plain copies as the app leaves them."""
     os.makedirs(ADDING, exist_ok=True)
@@ -101,7 +106,15 @@ def ended(pid, jid, *states):
         if time.monotonic() > end:
             raise AssertionError(j)
         time.sleep(0.02)
+    settled(jid)
     return j
+
+
+def settled(jid):
+    """Its import's thread is through with it: the files of one that ends go after its state says so. (For 10 seconds: a test may hold it.)"""
+    end = time.monotonic() + 10
+    while jid in jobs._ips and time.monotonic() < end:
+        time.sleep(0.01)
 
 
 def pressed(pid, jid):
@@ -242,7 +255,7 @@ class Add(Adding):
         for files, status, words in (
                 ({"empty.csv": b""}, 400, "is empty"),
                 ({"notes.zip": b"this is no zip"}, 400, "isn't a zip file"),
-                ({"broken.zip": MYCHART[:4000]}, 400, "can't be unpacked"),
+                ({"MyChart half.zip": MYCHART[:4000]}, 400, "“MyChart half.zip” can't be unpacked. It may be incomplete: get it again, then add it. Nothing was saved."),
                 ({}, 400, phone_add.NONE_SAID)):
             with self.subTest(list(files)):
                 self.refused(pid, files, status, words)
@@ -341,14 +354,15 @@ class Add(Adding):
         os.remove(os.path.join(PLAIN, "another-file"))
 
     def test_nothing_is_set_aside(self):
-        """A document that can't be read leaves nothing; one beside a file that was read goes with the import's undo."""
+        """A document that can't be read leaves nothing once it's dismissed; one beside a file that was read goes with the import's undo."""
         pdf = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"
-        for name, raw in (("letter.pdf", pdf), ("card.jpg", b"\xff\xd8\xff\xe0" + b"fictional" * 20), ("card.png", b"\x89PNG\r\n\x1a\n" + b"fictional" * 20)):
+        for name, raw in (("letter.pdf", pdf), ("card.jpg", picture(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.jpg"))), ("card.png", picture(os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png")))):
             with self.subTest(name):
                 pid = new_profile()
                 j = ended(pid, sent(pid, {name: raw}).json()["id"], "preview")
-                self.assertIn(j["state"], ("failed", "discarded"), j)
-                self.assertEqual((j["aside"], held(pid), sealed_files(pid)), (None, [], []))
+                self.assertEqual((j["state"], j["aside"], len(held(pid))), ("preview", None, 1), j)   # (it waits to be kept as a document: tests/test_phone_keep.py)
+                self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{j['id']}/discard").status_code, 200)
+                self.assertEqual((held(pid), sealed_files(pid)), ([], []))
                 j = self.reviewed(pid, {name: raw, "labs.csv": CSV})
                 self.assertEqual((j["aside"], len(held(pid))), (None, 1))
                 j = saved(pid, j["id"])

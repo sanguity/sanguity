@@ -1,9 +1,11 @@
 """Keeping everything at rest encrypted with the current key: the start-up check and migration, and
 server.manage reencrypt after a key rotation (see crypto.py). Also the pepper for password and recovery-code
 hashes (load_pepper), and the files kept readable only by the app's own user (keep_private, #935)."""
-import base64, contextlib, glob, os, secrets, stat
+import base64, contextlib, glob, logging, os, re, secrets, stat
 
 from . import config, crypto, db as dbm, offsite, security as sec
+
+log = logging.getLogger("sanguity")
 
 
 def keep_private(walk=True):
@@ -23,6 +25,9 @@ def keep_private(walk=True):
             except OSError:   # gone meanwhile, or not the app's to change (a mount point's owner): left as it is
                 pass
     return n
+
+
+_WATCH = re.compile(r"[/\\]profiles[/\\][0-9]+[/\\]watch[/\\]")   # a profile's own watch data (watch_store.py)
 
 
 def _files():
@@ -174,29 +179,40 @@ def load_pepper(db):
 SEALED_META = "phone.sealed"   # meta, plain: the schema version whose steps' plain fields a phone has sealed
 
 
-def seal_everything(db):
+def seal_everything(db, starting=False):
     """Encrypt whatever is still plaintext, or encrypted with an older key, with the current key. Safe to repeat.
     Returns {"files": n, "fields": n} changed. A phone's records were never in plain, so there a file or a field that isn't
     sealed is damaged, and stays as it is: sealed, it would open, and nothing could say again that it's no record. So does one
     that doesn't open, which would stop every start and close the way to all the others. But a schema step may leave a new
-    column in plain: until the first time this has gone through after one (SEALED_META), plain fields are sealed there too."""
+    column in plain: until the first time this has gone through after one (SEALED_META), plain fields are sealed there too.
+    starting: as the app starts, a file of a profile's activity data that can't be read or written stays as it is, for the next start, and stops nothing;
+    server.manage reencrypt, after which an older key may go, stops there."""
     stepped = config.PHONE and dbm.meta_get(db, SEALED_META) != str(len(dbm.SCHEMA))
     damaged = contextlib.suppress(crypto.KeyError_, ValueError) if config.PHONE else contextlib.nullcontext()
     files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
-        with open(path, "rb") as f:
-            head = f.read(8)
-            st = os.fstat(f.fileno())
+        optional = starting and _WATCH.search(path) is not None
+        try:
+            with open(path, "rb") as f:
+                head = f.read(8)
+                st = os.fstat(f.fileno())
+        except OSError as e:
+            if not optional:
+                raise
+            log.error("a file of watch data couldn't be looked at: %s", type(e).__name__)
+            continue
         if crypto.file_is_current(head) or config.PHONE and head[:4] not in (crypto.MAGIC, crypto.STREAM):
             continue
         changed = False
-        with damaged:
+        with contextlib.suppress(crypto.KeyError_, ValueError, OSError) if optional else damaged:
             if head[:4] == crypto.STREAM:   # an upload's file, possibly large: a chunk at a time
                 crypto.reseal_stream(path)
             else:
                 crypto.write_file(path, crypto.read_file(path))
             changed = True
         if not changed:
+            if optional and not config.PHONE:
+                log.error("a file of watch data couldn't be encrypted with the current key, as it's damaged or there's no room: an older key can't go yet")
             continue
         if path.startswith(build):
             # (#1544) a setup build file keeps its times, as a restore puts them back (#1104): they are the build's

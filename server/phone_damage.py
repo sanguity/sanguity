@@ -6,7 +6,8 @@ backup.
 - readable: the profile's rows that can be read, as a database of their own (Rescue), for the export and for More.
 - answer: what a route that names a profile answers instead of an unexpected error, where that profile has such a record.
 - left_out and note: what a table lost, kept in the database before its indexes are made again: the export says it, and
-  nothing is deleted by what such a database says (phone.may_clear). A person who may be missing is said once (person_said).
+  nothing is deleted by what such a database says (phone.may_clear). A person who may be missing is said once (person_said), that records are damaged
+  at each opening while the note is there, unless what was lost is no record of theirs (_theirs).
 - clear_copies: a removed profile's records in the copies from before an update, gone once the removal has worked.
 
 A damaged page can give the same rows for ever, or another's, without an error of SQLite's. So a table is read in the order
@@ -56,8 +57,8 @@ WHOLE = ("meta", "users")
 # passed over by their readers on a phone, and said where they belong: Medications (its "damaged"), phone.told and the fields
 PASSED_OVER = frozenset(("med_reminders", "settings"))
 # meta, plain: what tables lost, as the indexes had it before they were made again (note): {"tables": {profile id: [tables]}, "unsure":
-# [profile ids], "person": "new" or "said" where one may be missing, "others": [tables that are no profile's], "told": whether that was
-# said}. While it's there nothing is deleted by what the database says (phone.may_clear)
+# [profile ids], "person": "new" or "said" where one may be missing, "others": [tables that are no profile's]}.
+# While it's there nothing is deleted by what the database says (phone.may_clear)
 LOST_META = "phone.lost"
 COPIES_META = "phone.copies"   # meta, plain: the copies made before an update still have a removed profile (clear_copies)
 # a row without this field is still of use
@@ -73,9 +74,9 @@ _NOT_READING = (sqlite3.SQLITE_IOERR_SHMOPEN, sqlite3.SQLITE_IOERR_SHMSIZE, sqli
 log = logging.getLogger("sanguity")
 
 _met = set()   # the profiles whose record that can't be read has been met since the app opened
-_gone = set()   # those that this opening's check found to have lost some (note)
+_gone = set()   # those noted to have lost some, or to have some of another's (note, opened)
 _person = False   # whether this opening is the one to say that a person may be missing (opened)
-_others = False   # and that something was lost that's no profile's
+_others = False   # whether something is noted as lost that's no profile's (_others_lost), or a person, once that was said
 Left = collections.namedtuple("Left", "tables unsure person others")   # left_out's
 
 
@@ -109,6 +110,8 @@ def is_damage(db, pid, e):
     room = phone_backup.Room()
     if passing(e, room):
         return False
+    if any(isinstance(x, watch_store.Unread) for x in chain(e)):   # (what's shown of it may be whole all the same)
+        return True
     if any(isinstance(x, sqlite3.Error) and phone_backup._corrupt(x) for x in chain(e)) or any_unread(db, pid, room) or _faulty(db, room):
         _met.add(pid)
         return True
@@ -139,13 +142,30 @@ def begins():
 
 
 def opened(db):
-    """The start has worked, so whoever opens the app is told now if a person may be missing, or something was lost that's no
-    profile's, once: it's noted that they were."""
+    """The start has worked, so whoever opens the app is told now if a person may be missing, once: it's noted that they were. That
+    records are damaged is said at each opening, for as long as the note of it is there (_theirs)."""
     global _person, _others
-    kept = _kept(db)
-    _person, _others = kept.get("person") == "new", bool(kept.get("others")) and not kept.get("told")
-    if _person or _others:
-        dbm.meta_set(db, LOST_META, json.dumps({**kept, **({"person": "said"} if _person else {}), **({"told": True} if _others else {})}))
+    kept, (tables, unsure) = _kept(db), noted(db)
+    _gone.update((pid for pid, lost in tables.items() if _theirs(lost)), unsure)
+    _person, _others = kept.get("person") == "new", _others_lost(kept) or kept.get("person") == "said"
+    if _person:
+        dbm.meta_set(db, LOST_META, json.dumps({**kept, "person": "said"}))
+
+
+def _theirs(tables):
+    """Whether a loss in any of these tables may be of what the person has: not of the list of what was added, nor of a table with none
+    of their records (phone_more.NO_RECORDS) that the export has no word for. With the people, who may see what, or meta, where this
+    is noted, more may be gone than shows. So is one of a name unknown. That's what's said: whichever it is, the note of it stays, and
+    nothing is deleted (phone.may_clear)."""
+    from . import phone_export, phone_more
+    none = {"jobs", *phone_more.NO_RECORDS} - {"users", "memberships", "meta", *phone_export.KINDS}
+    return any(not isinstance(t, str) or t not in none for t in tables)
+
+
+def _others_lost(kept):
+    """Whether what's noted as lost of no profile's is to be said (_theirs)."""
+    others = kept.get("others")
+    return _theirs(others) if isinstance(others, list) else bool(others)
 
 
 def person_said():
@@ -205,10 +225,16 @@ def file_opens(path, stop=lambda: False):
     return True
 
 
+def meets(pid):
+    """Something of the profile's was met that can't be read (met)."""
+    _met.add(pid)
+
+
 def watch_opens(db, pid):
-    """Whether the profile's watch summary, and the cycle records while they're kept, can be read, as far as they're there."""
+    """Whether all of the profile's watch summary, and the cycle records while they're kept, can be read, as far as they're there."""
     try:
-        watch_store.load(db, pid)
+        if not watch_store.whole(db, pid):
+            return False
         folder = cycle_tracking.imported_dir(pid)
         return (not os.path.isdir(folder) or not cycle_tracking.is_on(db, pid)
                 or all(file_opens(os.path.join(folder, n)) for n in os.listdir(folder) if n.endswith(".json")))
@@ -676,7 +702,7 @@ def left_out(db, wrong):
                 entries, at = list(_entries(db, table, name, what, max(read.left, 0))), cols.index("profile_id") + 1
                 lacks = {(r[0], r[at]) for r in entries if r[0] not in there}
                 gone = lacks if gone is None else gone & lacks   # an index can be the damaged one: the others then agree with the table
-                found |= {r[at] for r in entries if r[0] in there and there[r[0]] != r}
+                found |= {p for r in entries if r[0] in there and there[r[0]] != r for p in (r[at], there[r[0]][at])}   # (one may now seem the other's)
         except (sqlite3.DatabaseError, ValueError) as e:
             if passing(e, read.room):
                 raise
@@ -697,13 +723,12 @@ def note(db, lost):
             others = kept.get("others")
             person = "new" if lost.person else kept.get("person")
             others = {t for t in (others if isinstance(others, list) else ()) if isinstance(t, str)}
-            told, others = kept.get("told") is True and lost.others <= others, sorted(others | lost.others)
+            others = sorted(others | lost.others)
             here = {r[0] for r in db.execute("SELECT id FROM profiles NOT INDEXED")}
-            _gone.update(here if unsure else tables)
+            _gone.update(here if unsure else [pid for pid, lost in tables.items() if _theirs(lost)])
             every = {str(p): sorted(was.get(p, set()) | tables.get(p, set())) for p in sorted(was.keys() | tables.keys())}
             dbm.meta_set(db, LOST_META, json.dumps({"tables": every, "unsure": sorted(before | (here if unsure else set())),
-                                                    **({"person": person} if person else {}), **({"others": others} if others else {}),
-                                                    **({"told": True} if told else {})}))
+                                                    **({"person": person} if person else {}), **({"others": others} if others else {})}))
             db.commit()
         return True
     except sqlite3.Error as e:

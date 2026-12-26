@@ -20,8 +20,8 @@ from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
-from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_log, med_reminders, phone_lines, phone_move, phone_review, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
-from server.importers import csv_labs   # noqa: E402
+from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_log, med_reminders, phone_lines, phone_more, phone_move, phone_review, phone_timeline, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
+from server.importers import csv_labs, epic_mychart   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 ROOT, inside, database = mode.ROOT, mode.inside, mode.database
@@ -30,18 +30,27 @@ import make_samples   # noqa: E402
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 SAID = os.path.join(FIXTURES, "phone-review")
 NOW = "2026-12-24T18:00:00+00:00"
+RUNS = clock.time
 HEAD = "Date,Test,Result,Unit,Range\n"
+
+
+def stand(instant):
+    """The clock stands at instant: running on, a slow machine's minute would pass between two answers that are compared."""
+    clock.start(instant)
+    at = clock.offset(instant, lambda: 0)
+    clock.time = lambda: at
 
 
 def setUpModule():
     mode.setUpModule()
     sandbox.reader = reader.in_thread   # as the phone app does
-    clock.start(NOW)
+    stand(NOW)
     with database() as db:
         settings.put(db, "dates.timeZone", "America/Chicago", uid=mode.person_id())
 
 
 def tearDownModule():
+    clock.time = RUNS
     clock.start(None)
     sandbox.reader = None
     mode.tearDownModule()
@@ -501,7 +510,7 @@ class Asks(unittest.TestCase):
         self.assertEqual(r, review(pid, jid))
         r = add(pid, jid)   # read again with them: nothing is saved yet
         self.assertEqual((r["state"], r["import"], r["headline"], r["button"]), ("review", None, "4 new records", "Add 4 records"))
-        self.assertEqual(r["later"], "Saved, but not shown in this version: 4 payments")
+        self.assertEqual(r["later"], "Also in the file, and kept, but this version can't show it: 4 payments.")
         with database() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM imports WHERE profile_id=?", (pid,)).fetchone()[0], 0)
         self.assertEqual(add(pid, jid)["state"], "saved")
@@ -814,9 +823,16 @@ class Python(unittest.TestCase):
         def unpacked():
             a, b = [1]
         for fn in (unpacked, lambda: int("x"), lambda: [].index(4), lambda: json.loads("{")):
-            self.assertEqual(jobs._explain(self.raised(fn), "parsing"), "The importer stopped with an error while reading these files. Nothing was saved. The details are in the app's log.")
+            self.assertEqual(jobs._explain(self.raised(fn), "parsing"), "The importer stopped with an error while reading these files. Nothing was saved.")
         e = self.raised(lambda: csv_labs.parse({}, []))
         self.assertEqual(jobs._explain(e, "parsing"), f"{str(e).strip()} Nothing was saved.")
+
+    def test_a_file_too_big_to_read(self):
+        """Its refusal names no server's memory here, before anything puts it otherwise."""
+        from server.importers import ccda, common
+        self.assertIn("a.json would take more memory to read than a health record does", str(common.json_too_large("a.json")))
+        with self.assertRaisesRegex(ValueError, r"^a\.xml would take more memory to read than a health summary does"):
+            ccda._Budget("a.xml")._spend(ccda.MAX_TREE + 1)
 
     def test_a_reader_that_meets_one(self):
         """Through the reader: its own refusal is said, and Python's is the general sentence."""
@@ -952,13 +968,61 @@ class Corrections(unittest.TestCase):
                          self.edit("merge", "fict:visit:2", other="fict:visit:3")],
                "labmaps": [{"importer": "csv", "name": "HGB x", "unit": "g/dL", "loinc": "", "target": "Hemoglobin", "checked": True, "at": 1, "by": "r"}]}
         r = review(pid, added(pid, an_export([visit(3, "New visit", "2026-04-01")], fix)))
-        self.assertEqual([n for n in r["notes"] if n["open"]], [{"open": True, "said": s, "read": False} for s in (
+        self.assertEqual([n for n in r["notes"] if not n["read"]], [{"open": o, "said": s, "read": False} for o, s in zip([True] * 4 + [False], (
             "Hides: “Office visit”, Feb 14, 2026 (already here)",
             "Changes the date to Mar 9, 2026: “Eye exam”, Mar 2, 2026 (already here)",
             "Joins into one: “Eye exam”, Mar 2, 2026 (already here) and “New visit”, Apr 1, 2026 (new)",
-            "Renames to “Check-up”: “New visit”, Apr 1, 2026 (new)",
-            "Hides: “Gone”, Jan 1, 2020 (not in these records)",
-            "Files “HGB x” under “Hemoglobin” (for later imports)")])
+            "Files “HGB x” under “Hemoglobin” (for later imports)",
+            "This export also brings 2 earlier changes to what isn't here yet: 1 hidden record and 1 correction."))], "the last changes nothing here: it isn't open")
+
+    def test_a_rule_for_a_test_here_is_said_by_itself(self):
+        """A unit choice for a test that's here in another unit, or a lab name shown under one that's here, is no change to what isn't here."""
+        by = {"by": "rosalind", "at": 1770000000}
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + "2025-03-14,Quixotin,5,mmol/L,\n"})
+        rule = lambda test: {"test": test, "unit": "ng/mL", "loinc": "", "choice": "apart", "to_unit": "mmol/L", **by}   # noqa: E731
+        labs = [{"name": "QXT serum", "unit": "mmol/L", "panel": "", "n": 1, "pts": [["2026-01-05T09:00:00", 5, None, None]], "txt": []}]
+        x = an_export([visit(1, "Office visit")], {"units": [rule("Quixotin"), rule("Nowhere test")], "refiled": [{"key": None, "name": "QXT serum", "unit": "mmol/L", "as": "Quixotin"}]}, labs=labs)
+        r = review(pid, added(pid, x))
+        notes = {n["said"]: n["open"] for n in r["notes"]}
+        self.assertTrue(notes.get("Keeps “Quixotin” in ng/mL as its own chart (for later imports)"), notes)
+        self.assertTrue(notes.get("Shows “QXT serum” (new) under “Quixotin” (already here)"), notes)
+        self.assertIs(notes.get("This export also brings 1 earlier change to what isn't here yet: 1 unit choice."), False, notes)
+
+    def test_a_test_here_by_another_spelling_or_its_code(self):
+        by = {"by": "rosalind", "at": 1770000000}
+        pid = new_profile()
+        saved(pid, {"a.csv": HEAD + '2025-03-14,"Quixotin, Serum",5,mmol/L,\n'})
+        saved(pid, an_export([visit(1, "Office visit")], labs=[{"name": "Glucose", "key": "loinc:2345-7", "loinc": "2345-7", "unit": "mg/dL", "panel": "", "n": 1, "pts": [["2026-01-04T09:00:00", 95, None, None]], "txt": []}]))
+        rule = lambda test, unit, loinc="": {"test": test, "unit": unit, "loinc": loinc, "choice": "apart", "to_unit": "mg/dL", **by}   # noqa: E731
+        labs = [{"name": n, "unit": "mmol/L", "panel": "", "n": 1, "pts": [["2026-01-05T09:00:00", 5, None, None]], "txt": []} for n in ("QXT serum", "GLX serum")]
+        x = an_export([visit(2, "Another visit")], {"units": [rule("Quixotin Serum", "ng/mL"), rule("quixotin  serum", "mmol/L"), rule("Glucose [Mass/volume] in Serum", "mmol/L", "2345-7"), rule("Nowhere test", "mmol/L", "99999-9")],
+                                                      "refiled": [{"key": None, "name": n, "unit": "mmol/L", "as": to} for n, to in (("QXT serum", "Quixotin Serum"), ("GLX serum", "Nowhere test"))]}, labs=labs)
+        got = said(review(pid, added(pid, x)))
+        for want in ("Keeps “Quixotin Serum” in ng/mL as its own chart (for later imports)", "Keeps “quixotin serum” in mmol/L as its own chart (already here)",
+                     "Keeps “Glucose [Mass/volume] in Serum” in mmol/L as its own chart (for later imports)", "Shows “QXT serum” (new) under “Quixotin Serum” (already here)",
+                     "This export also brings 2 earlier changes to what isn't here yet: 1 unit choice and 1 lab name."):
+            self.assertIn(want, got)
+
+    def test_what_changes_nothing_here_is_one_note(self):
+        """An export into a profile that has none of what it changes: no line for each."""
+        by, n = {"by": "rosalind", "at": 1770000000}, 9
+        x = an_export([{"id": i, "k": "med", "t": "2026-01-05T09:00:00", "title": f"Ficti{chr(96 + i)}pril 5 mg tablet"} for i in range(1, n + 1)]
+                      + [visit(100 + i, f"Visit {i}") for i in range(3)], {"edits": [self.edit("rename", f"fict:visit:{100 + i}", title="Check-up") for i in range(3)]},
+                      supply=[{"med": f"ficti{chr(96 + i)}pril", "usual_days": 30, **by} for i in range(1, n + 1)])
+        want = "This export also brings 12 earlier changes to what isn't here yet: 9 medications' supply settings and 3 corrections."
+        pid = new_profile()
+        jid = added(pid, x)
+        r = review(pid, jid)
+        self.assertEqual([y for y in said(r) if "supply" in y or "Check-up" in y], [want])
+        self.assertEqual(add(pid, jid)["state"], "saved")
+        # (and where one of them is here, that one is said)
+        pid = new_profile()
+        saved(pid, an_export([{"id": 1, "k": "med", "t": "2026-01-05T09:00:00", "title": "Fictiapril 5 mg tablet"}]))
+        got = said(review(pid, added(pid, x)))
+        self.assertEqual([y for y in got if "supply" in y or "Check-up" in y],
+                         ["Changes the supply settings of a medication (usually 30 days and no reminder): “Fictiapril 5 mg tablet” (already here)",
+                          "This export also brings 11 earlier changes to what isn't here yet: 8 medications' supply settings and 3 corrections."])
 
     def test_an_export_of_corrections_alone(self):
         """What changes only what's here already isn't nothing: it's said, and the button doesn't speak of new records."""
@@ -987,7 +1051,7 @@ class Corrections(unittest.TestCase):
         r = review(pid, added(pid, an_export([visit(i, f"Visit {i}") for i in range(1, 601)], fix)))
         got = said(r)
         self.assertEqual(got[0], "Hides: “Kept visit”, Feb 14, 2026 (already here)")
-        self.assertEqual(got[phone_review.CORRECTIONS], f"And {601 - phone_review.CORRECTIONS} more changes, none to records already here")
+        self.assertEqual(got[1], "This export also brings 600 earlier changes to what isn't here yet: 600 hidden records.")
         self.assertLess(len(json.dumps(r)), 20_000)
 
     def test_a_result_moved(self):
@@ -1019,12 +1083,12 @@ class Meds(unittest.TestCase):
         return pid
 
     def after(self, pid, files):
-        """(the notes of the file's review that are open, the names of what's taken once it's added)."""
+        """(the notes of the file's review that are open, and the counted one of what isn't here; the names of what's taken once it's added)."""
         jid = added(pid, files)
         r = review(pid, jid)
         out = add(pid, jid)
         self.assertEqual(out["state"], "saved", out)
-        return [n["said"] for n in r["notes"] if n["open"]], [m["name"] for m in self.page(pid)["now"]]
+        return [n["said"] for n in r["notes"] if n["open"] or n["said"].startswith("This export also brings ")], [m["name"] for m in self.page(pid)["now"]]
 
     def page(self, pid):
         return inside("GET", f"/api/profiles/{pid}/phone/medications").json()
@@ -1206,7 +1270,7 @@ class Meds(unittest.TestCase):
             doses=[{**k(m, n), "t": f"2026-12-23T0{n}:00", "status": "taken"} for n, m in enumerate(("newtol", "newtol", "fictipril 5mg"))],
             reminders=[{**k("fictipril 5mg", 1), "times": ["12:00"], "days": list("mo tu we th fr sa su".split()), "from": "2026-11-01"}],
             supply=[{**k("fictipril 5mg", 1), "usual_days": 30}], journal=[{"id": 1, "kind": "side_effect", "t": "2026-12-20T10:00", "title": "Rash", **k("Nothing here", 1)}]))
-        for want in ("Changes the supply settings of a medication (usually 30 days and no reminder): “fictipril 5mg” (not in these records)", "This export also adds 3 logged doses and 1 medication reminder.",
+        for want in ("This export also brings 1 earlier change to what isn't here yet: 1 medication's supply settings.", "This export also adds 3 logged doses and 1 medication reminder.",
                      "The logged doses it also adds are for “Newtol 5 mg” and “fictipril 5mg”.", "The medication reminders it also adds are for “fictipril 5mg”.",
                      "The side effects among its journal entries are for “nothing here”."):
             self.assertIn(want, notes)
@@ -1243,8 +1307,8 @@ class Meds(unittest.TestCase):
         doses = [{**k, "t": t, "by": "phone", "at": 1760000000 + n} for n, t in enumerate(("2026-12-24T12:00", "2026-12-24T12:01", "2026-12-24T23:58", "2027-06-01T23:58"))]
         jid = added(pid, an_export([visit(900, "Flu shot")], doses=doses))
         self.assertIn("3 logged doses of this export can't be kept: they are dated later than now.", said(review(pid, jid)))
-        clock.start("2026-12-25T18:00:00+00:00")   # (saved a day later: still as its review said)
-        self.addCleanup(clock.start, NOW)
+        stand("2026-12-25T18:00:00+00:00")   # (saved a day later: still as its review said)
+        self.addCleanup(stand, NOW)
         r = add(pid, jid)
         self.assertIn("3 logged doses of this export were left out: dated later than now.", said(r))
         self.assertEqual([sealed(x["body"])["t"] for x in rows_of(pid)["med_doses"].values()], ["2026-12-24T12:00"])
@@ -1278,6 +1342,7 @@ LATER = {"claim": ("claim", "claims"), "milestones": ("other record", "other rec
          "insurance_plans": ("insurance plan", "insurance plans"), "followups": ("follow-up", "follow-ups"), "records_requests": ("records request", "records requests"),
          "claim_appeals": ("appeal", "appeals"), "doc_tags": ("document tag", "document tags"), "doc_rules": ("document rule", "document rules"),
          "journal_photos": ("photo", "photos"), "outOfPocket.payments": ("payment", "payments"),
+         "upcoming": ("appointment", "appointments"), "familyHistory": ("family history entry", "family history entries"), "clinicWeights": ("weight", "weights"),
          "own med": ("medication of your own", "medications of your own"), "own relative": ("family history entry of your own", "family history entries of your own"),
          "shared prep": ("visit prep item", "visit prep items"), "own prep": ("visit prep note of your own", "visit prep notes of your own"),
          "visit_preps": ("appointment's visit prep with no items", "appointments' visit preps with no items")}
@@ -1357,12 +1422,9 @@ class Promise(unittest.TestCase):
                 if name == "problems":
                     groups["Allergies"] += sum(p.get("type") == "Allergy" for p in items)
                     groups["Conditions"] += sum(p.get("type") != "Allergy" for p in items)
-                elif name in ("upcoming", "familyHistory", "clinicWeights"):
-                    groups[{"upcoming": "Appointments", "familyHistory": "Family history", "clinicWeights": "Vital signs"}[name]] += len(items)
                 else:
                     later[name] += len(items)
         counts = job["counts"]
-        groups["Vital signs"] += counts.get("bp_readings", 0) + counts.get("temp_readings", 0)
         self.assertEqual({g["name"]: g["n"] for g in r["groups"]}, {k: n for k, n in groups.items() if n})
         for t, rows in new.items():
             own = "own med" if t == "med_entries" else "own relative" if t == "family_entries" else None
@@ -1384,8 +1446,8 @@ class Promise(unittest.TestCase):
             if n:
                 self.assertRegex(text, rf"(?<![\d,]){n:,} {LATER[k][n != 1]}\b")
         said_ = sum(int(n.replace(",", "")) for n in re.findall(r"(\d[\d,]*) \w", r["later"] or ""))
-        watch = sum(counts.get(k, 0) for k in ("watch_days", "workouts", "ecgs", "rhythm", "glucose_readings", "cgm_days", "heights", "cycle"))
-        shown = {"med_doses", "med_reminders", "own med", "own relative"}   # (in a note: they have a screen)
+        watch = sum(counts.get(k, 0) for k in ("watch_days", "workouts", "ecgs", "rhythm", "glucose_readings", "cgm_days", "heights", "cycle", "bp_readings", "temp_readings"))
+        shown = {"med_doses", "med_reminders", "own med"}   # (in a note: they have a screen)
         self.assertEqual(said_, watch + sum(n for k, n in later.items() if k not in shown and not (k == "exercise" and counts.get("workouts"))), r["later"])
         head = re.match(r"([\d,]+) new record", r["headline"])
         if head and "may be the same" not in text:
@@ -1397,7 +1459,8 @@ class Promise(unittest.TestCase):
         old = {e["id"] for e in had.get("events") or []}
         ruled = sum(len(old & set(e["ids"])) for e in now.get("edits") or [] if e["id"] in ids)
         refiled = sum(len(sealed(x["value"])["series"]) for x in new["labmap_changes"])
-        self.assertEqual(len(lines), len(made) + ruled + refiled, lines)
+        fresh = sum(int(n.replace(",", "")) for x in r["notes"] for n in re.findall(r"^This export also brings ([\d,]+) earlier change", x["said"]))   # (of nothing that's here)
+        self.assertEqual(len(lines) + fresh, len(made) + ruled + refiled, lines)
         # and each record that was here and reads otherwise now is named in one, as it was
         shows = {e["id"]: (e.get("k"), e.get("title"), e.get("t")) for e in now.get("events") or []}
         for e in had.get("events") or []:
@@ -1472,7 +1535,7 @@ class Promise(unittest.TestCase):
         r = self.kept(pid, files)
         got = said(r)
         for line in ("Moves to Procedures, now and in later files: every “Infusion” from one source (2 records already here, 1 new)",
-                     "Moves to Procedures: “Infusion”, Mar 14, 2026 (already here)", "Moves to Procedures: “Infusion”, May 1, 2026 (new)",
+                     "Moves to Procedures: “Infusion”, Mar 14, 2026 (already here)",
                      "Says it wasn't a hospital stay and renames it to “Overdose, brought in by police”: “Hospital stay”, Jan 7, 2026 (already here)",
                      "Hides from the family history: “Mother (Ann)” (already here)", "Shows “Plumbine” under “Lead” (already here)",
                      "Changes a medication (how it's taken “Half a tablet”): “Atorvastatin 20 mg tablet” (already here)",
@@ -1482,7 +1545,7 @@ class Promise(unittest.TestCase):
             self.assertIn(line, got)
         self.assertIn("2 visit prep notes of your own", r["later"])
         self.assertNotIn("stay as they are", " ".join(got))
-        self.assertIn({"what": "Weight", "value": "150.0 lb", "day": "2026-05-01", "ahead": False}, next(g for g in r["groups"] if g["name"] == "Vital signs")["rows"])
+        self.assertRegex(r["later"], r"\d weights?\b")
 
     def test_a_rule_whose_records_come_from_elsewhere(self):
         """An export's records come back under another source than its rule's: those it moved are moved one by one."""
@@ -1498,7 +1561,7 @@ class Promise(unittest.TestCase):
         two = [{"action": "rename", "key": "fict:visit:3", "value": {"title": t, **more}, "at": 1770000000, "by": "r"} for t, more in (("Check-up", {"holds": ["a"]}), ("Overdose", {}))]
         r = self.kept(pid, an_export([], {"edits": [*two, two[1]]}))
         self.assertEqual(said(r), ["Renames to “Overdose”: “Office visit”, Jan 5, 2026 (already here)",
-                                   "Renames to “Check-up”: A record (not in these records)"])   # (it held what no visit does)
+                                   "This export also brings 1 earlier change to what isn't here yet: 1 correction."])   # (it held what no visit does)
 
     def test_a_stay_that_wasnt_one_and_its_new_name(self):
         pid = self.one_here()
@@ -1519,7 +1582,7 @@ class Promise(unittest.TestCase):
                {"action": "hide", "key": "fict:visit:77", "value": {"was": {"k": "visit", "t": "2020-01-01", "title": "Nothing is changed (already here)"}}, "at": 1, "by": "r"}]
         r = self.kept(pid, an_export([], {"edits": fix}))
         self.assertEqual(said(r), ["Renames to “A and nothing else is changed B”: “Office visit”, Jan 5, 2026 (already here)",
-                                   "Hides: “Nothing is changed (already here)”, Jan 1, 2020 (not in these records)"])
+                                   "This export also brings 1 earlier change to what isn't here yet: 1 hidden record."])
 
     def test_more_than_a_profile_keeps(self):
         """What can't be put back is said at the review, with nothing to press."""
@@ -1536,7 +1599,7 @@ class Promise(unittest.TestCase):
         more = {"prep": [{"appt": appt, "items": []}], "followups": [{"id": 1, "text": "Call back", "at": 1770000000, "by": "rosalind"}]}
         r = self.kept(pid, an_export([visit(1, "Office visit")], **more))
         self.assertEqual(len(rows_of(pid)["visit_preps"]), 1)
-        self.assertEqual(r["later"], "Saved, but not shown in this version: 1 follow-up and 1 appointment's visit prep with no items")
+        self.assertEqual(r["later"], "Also in the file, and kept, but this version can't show it: 1 follow-up, 1 appointment's visit prep with no items.")
         r = self.kept(new := new_profile(), an_export([visit(1, "Office visit")], prep=more["prep"]))   # nothing beside it: not put back, nor said
         self.assertEqual((r["later"], rows_of(new)["visit_preps"]), (None, {}))
 
@@ -1702,22 +1765,40 @@ class Promise(unittest.TestCase):
             self.assertEqual([x for x in begun if not x.startswith(("SELECT", "PRAGMA"))], [])
             with mock.patch.object(dbm, "copied", side_effect=MemoryError):   # weakened: a phone with no room for a copy
                 same, every, held = counted(asked)
-        self.assertEqual((same, one["back"]["fix"]["more"]), (one, 1180))
+        self.assertEqual((same, one["back"]["fix"]["more"] + sum(one["back"]["fix"]["fresh"].values())), (one, 1180))
         self.assertLess(held - least, back / 10)   # nothing more is done while it's held
         self.assertLess(every - least, 3 * back)
 
     def test_weights_alone(self):
+        """What has no screen isn't among the groups, and is said before it's added; the number to add is of it only where there's nothing else."""
+        weights = [["2026-05-01T09:00:00", 150.0, "Fict Clinic"], ["2026-05-02T09:00:00", 151.0, "Fict Clinic"]]
+        r = self.kept(new_profile(), an_export([], clinicWeights=weights))
+        self.assertEqual((r["headline"], r["button"], r["groups"], r["later"]),
+                         ("2 new records", "Add 2 records", [], "Also in the file, and kept, but this version can't show it: 2 weights."))
         pid = new_profile()
-        files = an_export([], clinicWeights=[["2026-05-01T09:00:00", 150.0, "Fict Clinic"], ["2026-05-02T09:00:00", 151.0, "Fict Clinic"]])
-        r = self.kept(pid, files)
-        self.assertEqual((r["headline"], r["button"], [(g["name"], g["n"]) for g in r["groups"]]), ("2 new records", "Add 2 records", [("Vital signs", 2)]))
-        def show(units):
-            with database() as db:
-                settings.put(db, "units", units, uid=mode.person_id())
-        self.addCleanup(show, {})
-        show({"weight": "kg"})
-        r = review(new := new_profile(), added(new, files))
-        self.assertEqual(r["groups"][0]["rows"][0]["value"], "68.5 kg")
+        jid = added(pid, an_export([{"id": 1, "k": "visit", "t": "2026-05-01T09:00:00", "title": "Office visit"}], clinicWeights=weights))
+        r = review(pid, jid)
+        self.assertEqual((r["headline"], r["button"], [(g["name"], g["n"]) for g in r["groups"]], r["later"]),
+                         ("1 new record", "Add 1 record", [("Visits", 1)], "Also in the file, and kept, but this version can't show it: 2 weights."))
+        r = add(pid, jid)
+        self.assertEqual((r["headline"], r["later"]), ("1 record added", "Saved, but not shown in this version: 2 weights"))
+
+    def test_a_name_asked_of_in_a_profile_without_tests(self):
+        """None of its tests is the person's yet: the file's two names of one test."""
+        rows = HEAD + "2025-03-14,Hepatitis C Antibody,0.1,s/co,\n2025-04-14,HEPATITIS C ANTIBODY,0.2,s/co,\n2025-05-14,Hepatitis C Ab,0.3,s/co,\n"
+        pid = new_profile()
+        got = [a["said"] for a in review(pid, added(pid, {"a.csv": rows}))["asks"] if a["id"].startswith("name:")]
+        self.assertTrue(got)
+        self.assertEqual([x for x in got if not re.fullmatch(r"Which test is “[^”]*”\?", x)], [])
+        saved(pid, {"b.csv": HEAD + "2025-03-14,Hepatitis C Antibody,0.1,s/co,\n"})
+        got = [a["said"] for a in review(pid, added(pid, {"a.csv": rows}))["asks"] if a["id"].startswith("name:")]
+        self.assertEqual([x for x in got if not x.endswith(": which of your tests is it?")], [])
+
+    def test_every_group_has_a_screen(self):
+        """None is of what More's Also counts as kept without one."""
+        kinds = {k for _, ks in phone_review.SHOWN for k in ks} - {"results", "vitals", "problems", "allergies"}   # (Labs, and named in Also)
+        self.assertEqual(kinds - set(phone_timeline.KIND_OF), set())
+        self.assertEqual(kinds & set(phone_more.EVENTS), set())
 
     def own(self, *texts, bad=None):
         items = [{"id": i, "kind": "question", "text": t, "at": 1770000000 + i, "by": "rosalind"} for i, t in enumerate(texts)]
@@ -1728,7 +1809,7 @@ class Promise(unittest.TestCase):
         jid = added(pid, self.own("One?", "Two?"))
         r = review(pid, jid)
         self.assertEqual((r["state"], r["headline"], r["button"], r["can_add"], r["later"]),
-                         ("review", "More from your export", "Add these", True, "Saved, but not shown in this version: 2 visit prep notes of your own"))
+                         ("review", "More from your export", "Add these", True, "Also in the file, and kept, but this version can't show it: 2 visit prep notes of your own."))
         self.assertEqual(rows_of(pid)["visit_prep_items"], {}, "saved before Add")
         r = self.kept(pid, self.own("One?", "Two?"))
         r = review(pid, jid)   # the same, in a review that waited
@@ -1742,7 +1823,7 @@ class Promise(unittest.TestCase):
                 db.execute("DELETE FROM memberships WHERE profile_id=?", (pid,))
             jid = added(pid, {**self.own("One?", "Two?"), **more})
             r = review(pid, jid)
-            self.assertEqual((r["state"], r["later"]), ("review", "Saved, but not shown in this version: 2 visit prep notes of your own"))
+            self.assertEqual((r["state"], r["later"]), ("review", "Also in the file, and kept, but this version can't show it: 2 visit prep notes of your own."))
             r = add(pid, jid)
             self.assertEqual((r["state"], r["later"]), ("saved", "Saved, but not shown in this version: 2 visit prep notes of your own"))
             with database() as db:
@@ -1845,7 +1926,7 @@ class True_(unittest.TestCase):
     def test_no_key_of_the_job_goes_along(self):
         pid = new_profile()
         r = review(pid, added(pid, SAMPLES["mychart"]()))
-        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "left", "notes", "asks", "button", "can_add", "said", "stays", "import", "mark"})
+        self.assertEqual(set(r), {"state", "title", "from", "to", "headline", "already", "groups", "later", "left", "notes", "asks", "button", "can_add", "said", "stays", "import", "keep", "mark"})
         self.assertTrue(all(set(g) == {"name", "n", "rows", "more"} and all(set(x) == {"what", "value", "day", "ahead"} for x in g["rows"]) for g in r["groups"]))
 
 
@@ -1915,7 +1996,7 @@ class LeftOut(unittest.TestCase):
 
     def of(self, warnings, back=None, told=0, aside=(), names=()):
         notes = [phone_review._said_of(w, names) for w in warnings]
-        return phone_review._left(notes, {"aside": {"files": list(aside)}}, back or {}, told)
+        return phone_review._left(notes, list(aside), back or {}, told)
 
     def test_counted_where_each_note_has_a_number(self):
         self.assertEqual(self.of(["1 letter has no date, so it can't be added."]), "1 thing" + self.LEFT)
@@ -1934,7 +2015,28 @@ class LeftOut(unittest.TestCase):
     def test_a_range_that_isnt_used_is_open(self):
         """Nothing is lost, as it's kept as printed, but the result isn't judged by it."""
         for w in ("1 range couldn't be read, so it isn't used for the flag: n.csv line 2 ('adult 3.5-5.1').", "2 ranges couldn't be read, so they aren't used for the flag: q.pdf page 1, q.pdf page 2."):
-            self.assertEqual((self.of([w]), phone_review._said_by_import({"warnings": [w]})), (None, [(True, w)]))
+            self.assertEqual((self.of([w]), phone_review._said_by_import({"warnings": [w]})), (None, [(True, w, False)]))
+
+    def test_a_file_that_wasnt_read(self):
+        """Each sentence that says so of a whole file is told apart, whatever the file is called, and comes first; what a file's own words say isn't one."""
+        whole = {t for t in NOTES["lost"] if phone_review._of_unread(t)}
+        self.assertEqual({t for t in NOTES["lost"] if re.search(r"so (?:it|the file) (?:was not|wasn't) read\.$|^Not read|^\{\} isn't valid JSON|weren't checked|ECG file", t)} - whole, set())
+        for t in ("{}: page{} {} couldn't be read and {} left out.", "{}: column{} not read: {}.", "Skipped {} row{} with a date that couldn't be read: {}.", "{} amount{} in the file couldn't be read, so {} as $0.",
+                  "{}: skipped {} line{} that weren't valid JSON.", "Skipped sections Sanguity doesn't import yet: {}."):
+            self.assertIn(t, {*NOTES["lost"]} - whole)
+        unread = ["1 file can't be read, so it can't be added: “Not here, so it wasn't read..json”.", "3 visit records can't be read, so they can't be added: “a.xml”, “b.xml” and “c.xml”.",
+                  "Not read: a.csv has no column for a date.", "x.zip is a zip inside a zip, so it wasn't opened: add it by itself if it holds records."]
+        others = ["“Not read: x” has no date, so it can't be added.", "Skipped 2 rows with no value: n.csv line 3, n.csv line 4."]
+        got = phone_review._capped([(True, "The app's own.")], phone_review._said_by_import({"warnings": others + unread}))
+        self.assertEqual([n.get("unread", False) for n in got], [True] * 4 + [False] * 3, got)
+        self.assertTrue(all(n["open"] and n["read"] for n in got[:4]))
+        self.assertEqual([t for t in phone_review.UNREAD if not any(phone_review._reads_as(t, w.replace("{}", "2")) for w in (*NOTES["lost"], *unread, *self.refusals()))], [], "of no note")
+
+    @staticmethod
+    def refusals():
+        """What a health summary is refused with, which is a note where others are read; and the counts of files."""
+        return {t for f in NOTES_FROM for t in notes_in(f)[1]} | {f"2 {x}, so they can't be added." for x in (*epic_mychart.UNREAD, *epic_mychart.UNREAD_VISIT)} \
+            | {"Also not read: a.csv.", "a.zip, b.zip are zips inside a zip, so they weren't opened: add them."}
 
     def test_no_name_makes_a_loss_less(self):
         """What a file is called, or says in quotes, never counts: not as a repeat, nor as a number."""
@@ -2021,6 +2123,20 @@ class LeftOut(unittest.TestCase):
         self.assertEqual(r["left"], "1,205 things" + self.LEFT)
         self.assertFalse([x for x in got if "/" in x], got)
 
+    def test_what_has_no_date_is_named(self):
+        """Up to three by their names; more are counted, with the first three; without a name, counted."""
+        def of(names):
+            return {"x/letters/letters.json": json.dumps({"letters": [{"dateISO": None, "detail": {"bodyHTML": n}} for n in names]
+                                                          + [{"dateISO": "2026-02-14T10:00:00Z", "detail": {"bodyHTML": "Hello"}}]})}
+        a, b, c, d = (f"About your {x} at the clinic next month" for x in ("first visit", "second visit", "“last” visit", "other visit"))
+        for names, want, left in (([a], f"“{a}” has no date, so it can't be added.", 1), ([a, b], f"“{a}” and “{b}” have no date, so they can't be added.", 2),
+                                  ([a, b, c], f"“{a}”, “{b}” and “{c.translate({8220: 34, 8221: 34})}” have no date, so they can't be added.", 3),
+                                  ([a, b, a, d, a], f"5 letters have no date, so they can't be added: “{a}”, “{b}”, “{a}” and 2 more", 5),
+                                  ([a, ""], "2 letters have no date, so they can't be added.", 2)):
+            r = review(pid := new_profile(), added(pid, of(names)))
+            self.assertEqual([n["said"] for n in r["notes"] if "no date" in n["said"]], [want])
+            self.assertEqual((r["left"], [n["open"] for n in r["notes"] if "no date" in n["said"]]), (f"{left} thing{'s' * (left > 1)}{self.LEFT}", [True]))
+
     def test_messages_without_a_date(self):
         """Counted over all conversations, one that keeps none among them; one whose date isn't on the calendar has its own note."""
         says = lambda *days: {"messages": [{"deliveryInstantISO": d, "body": "Hello"} for d in days]}   # noqa: E731
@@ -2079,6 +2195,21 @@ class LeftOut(unittest.TestCase):
         rows = [{"type": "Allergy", "name": f"Allergy: {x}", "substance": x, "status": "Active", "date": "2026-01-02"} for x in ("716186003", "Latex")]
         r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
         self.assertEqual({g["name"]: sorted(x["what"] for x in g["rows"]) for g in r["groups"]}.get("Allergies"), ["Allergy: Latex", "Allergy: No known allergies"], r["groups"])
+
+    def test_a_reaction_thats_none_isnt_said(self):
+        rows = [{"type": "Allergy", "name": f"Allergy: {x} ({', '.join(r)})", "substance": x, "reactions": r, "status": "Active", "date": "2026-01-02"}
+                for x, r in (("Penicillin", ["None"]), ("Latex", ["None", "Hives"]), ("Zinc", ["Rash"]))]
+        r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
+        self.assertEqual({g["name"]: sorted(x["what"] for x in g["rows"]) for g in r["groups"]}["Allergies"], ["Allergy: Latex (Hives)", "Allergy: Penicillin", "Allergy: Zinc (Rash)"])
+
+    def test_a_problem_of_a_year_alone(self):
+        """One whose file has only the year or the month says that, not the day it's kept as."""
+        rows = [{"type": kind, "name": f"{name} {t}", "status": "Active", "date": date, **({"dated": t} if t != date else {})}
+                for kind, name in (("Allergy", "Allergy: Latex"), ("Diagnosis", "Asthma")) for t, date in (("2010", "2010-07-01"), ("2011-03", "2011-03-15"), ("2012-01-04", "2012-01-04"))]
+        r = review(pid := new_profile(), added(pid, an_export([visit(1, "Checkup")], problems=rows)))
+        got = {g["name"]: {(x["what"], x["value"], x["day"]) for x in g["rows"]} for g in r["groups"]}
+        self.assertEqual(got.get("Allergies"), {("Allergy: Latex 2010", "Noted 2010", None), ("Allergy: Latex 2011-03", "Noted Mar 2011", None), ("Allergy: Latex 2012-01-04", None, "2012-01-04")})
+        self.assertEqual(got.get("Conditions"), {("Asthma 2010", "Since 2010", None), ("Asthma 2011-03", "Since Mar 2011", None), ("Asthma 2012-01-04", None, "2012-01-04")})
 
     def test_two_kinds_of_one_title(self):
         """A bank's OFX and QIF are both a statement here: nothing says that these files look like what they're read as."""

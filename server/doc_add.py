@@ -190,6 +190,12 @@ def _pdf(name, data, deadline=None):
         got = _counted(data, seconds=min(60, left))
         if got == "unreadable" and _monotonic() >= deadline:   # cut off by the Add's budget, not found damaged
             raise _too_long()
+    of_count(name, got)
+    return Checked(name, "pdf", data, 0)
+
+
+def of_count(name, got):
+    """Refused for a PDF that can't be added by what counting its pages gave (ocr.pdf_count's)."""
     if got == "nopypdf":
         raise Refused("This server can't check PDFs: its PDF reader is missing.", 503)
     if got == "encrypted":
@@ -197,7 +203,6 @@ def _pdf(name, data, deadline=None):
                       "add that.")
     if type(got) is not int or got < 1:
         raise _broken_pdf(name)
-    return Checked(name, "pdf", data, 0)
 
 
 _BLANK = "\u115f\u1160\u2800\u3164\uffa0"   # letters and signs that show nothing

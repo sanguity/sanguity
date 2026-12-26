@@ -64,7 +64,7 @@ KEYS_MOST = 1 << 13   # bytes: 64 keys come to about 3.2 KB, so a longer keys' p
 PASSWORD_META = "phone.password"   # meta, sealed (atrest.seal_everything reseals it): the password for the next backups
 PASSWORD_LEAST = 12   # characters; config.PASSWORD_MAX at most
 FOLDER = "backup"
-SAVED_META = "phone.saved"   # meta, plain: {"at": seconds, "revs": {profile id: records_rev}, "held": _held's} as the last saved
+SAVED_META = "phone.saved"   # meta, plain: {"at": seconds, "revs": {profile id: records_rev}, "held": _held's, "lacks": _lacks_said's} as the last saved
                              # copy was taken
 # tables whose changes are nothing new to back up: what was opened, read (a document's words are read again from it), signed in
 # to, asked or run. An upload isn't a record
@@ -94,7 +94,7 @@ READY = "ready.json"   # {"keys": the ids of the keys the restored data opens wi
 NEEDS_SAID = "This backup has a password."
 WRONG_SAID = "That password doesn't open this backup. Capital letters and spaces count."
 TEST_SAID = "This backup is from an early test version of Sanguity, and can't be opened any more."
-NOT_OURS_SAID = "This file isn't a Sanguity backup from a phone."
+NOT_OURS_SAID = "This file isn't a Sanguity backup from a phone. If it holds health records, tap Start, then Add records, to add it."
 DAMAGED_SAID = ("This backup is damaged or isn't all there, so it can't be used. Nothing on this phone was changed. Try "
                 "another copy of it.")
 NEWER_SAID = "This backup was made by a newer version of Sanguity. Update the app, then try again."
@@ -286,8 +286,8 @@ def asks_from(db):
 
 
 def status(db):
-    """Whether a password is kept, readable or not; the day the last saved backup was made; and whether to ask for a backup
-    (asks_from)."""
+    """Whether a password is kept, readable or not; the day the last saved backup was made;
+    whether to ask for a backup (asks_from); and what that last one lacks, as make said it, or None."""
     saved = _saved(db)
     try:
         # (one saved less than ASK_DAYS ago is asked for by nobody, without a look at every row)
@@ -297,7 +297,7 @@ def status(db):
             raise
         ask = True   # it can't be told, and making one says what's wrong
     day = saved and datetime.datetime.fromtimestamp(saved["at"]).date().isoformat()
-    return {"password": dbm.meta_get(db, PASSWORD_META) is not None, "saved": day, "ask": ask}
+    return {"password": dbm.meta_get(db, PASSWORD_META) is not None, "saved": day, "ask": ask, "lacks_said": saved and saved.get("lacks")}
 
 
 # ---------------------------------------------------------------- the file
@@ -468,6 +468,15 @@ def _open_part(part, typed):
     return held, text
 
 
+def is_one(f):
+    """Whether the open file f, whoever made it, is a phone's backup, of this layout or another, or one cut short, by its first and its last
+    bytes: no more of it is read, and nothing is opened."""
+    head = f.read(len(crypto.STREAM))
+    f.seek(max(0, f.seek(0, os.SEEK_END) - len(MAGIC)))
+    tail = f.read(len(MAGIC))
+    return head == crypto.STREAM or len(tail) == len(MAGIC) and tail[:-1] == MAGIC[:-1] and b"1" <= tail[-1:] <= b"9"
+
+
 def _open_file(f, typed):
     """The open file f, whoever made it, opened with the password as typed, which only a file with one looks at: (what its
     keys' part holds, with the "password" that opened it, None for none; the archive's bytes, a piece at a time). Raises
@@ -507,15 +516,25 @@ def _opens_to(path, text, keys, at, sha256):
     return (held["password"], held["keys"], held["updated"], h.hexdigest()) == (text, keys, at, sha256)
 
 
+def _lacks_said(missing, unread=()):
+    """What a backup hasn't got of what the records name, in words, or None: the files that are gone (missing) and those in it as
+    they are on this phone, damaged (unread), each {name: kind} as backup.create gives them."""
+    out = [f"Missing on this phone, so not in this backup: {backup.missing_words(missing)}."] if missing else []
+    if unread:
+        out.append(f"Damaged on this phone, and as damaged in this backup: {backup.missing_words(unread)}.")
+    return " ".join(out) or None
+
+
 def _write(db, text, at, name):
     """The backup made at FOLDER/name, with the password text, None for none, whole and read back, with nothing else left
-    there: SAVED_META's "revs" and "held", read before the copy is taken, so a change meanwhile counts as new. Raises
+    there: SAVED_META's "revs" and "held", read before the copy is taken, so a change meanwhile counts as new, and its "lacks". Raises
     _Damaged for records a restore wouldn't take."""
     folder = _folder()
     os.makedirs(folder, mode=0o700)   # one still there couldn't be cleared: an error
     _refuse_damaged(db)
-    noted = {"revs": _revs(db), "held": _held(db)}
-    archive, sealed = backup.create(dest=folder), os.path.join(folder, "sealed")
+    noted, lacks, unread = {"revs": _revs(db), "held": _held(db)}, {}, {}
+    archive, sealed = backup.create(dest=folder, lacks=lacks, unread=unread), os.path.join(folder, "sealed")
+    noted["lacks"] = _lacks_said(lacks, unread)
     _comes_back(archive, folder)
     sha256 = offsite.sha256_of(archive)
     current, keys = crypto.keyring.load()
@@ -575,7 +594,8 @@ def _comes_back(archive, folder):
 
 
 def make(db):
-    """Make a backup and offer it, in place of one offered before. Whatever stops it, nothing of it is left."""
+    """Make a backup and offer it, in place of one offered before: {"name"}, and "said" where it lacks something (_lacks_said).
+    Whatever stops it, nothing of it is left."""
     global _offered
     if not _making.acquire(blocking=False):
         raise Refused(409, BUSY_SAID)
@@ -604,7 +624,7 @@ def make(db):
             raise error
         with _lock:
             _offered = {"name": name, "at": at, **noted}
-        return {"name": name}
+        return {"name": name, **({"said": noted["lacks"]} if noted["lacks"] else {})}
     finally:
         _making.release()
 
@@ -619,7 +639,7 @@ def done(db, name, saved):
             _clear()
             if saved is True:
                 with dbm.transaction(db):
-                    dbm.meta_set(db, SAVED_META, json.dumps({k: _offered[k] for k in ("at", "revs", "held")}))
+                    dbm.meta_set(db, SAVED_META, json.dumps({k: _offered[k] for k in ("at", "revs", "held", "lacks")}))
             _offered = None   # last: the app can say so again if the note failed
     return status(db)
 
@@ -659,10 +679,11 @@ def _why_not(e, outside, what="the restore"):
 
 def _discard(folder=None):
     """Delete folder, if it's there, and whatever a stop left of the last one. It's renamed first: a stop leaves it whole
-    under its own name, or gone from there."""
+    under its own name, or gone from there. What the phone can't delete of the last one stays, with this one put in it: it must
+    never keep the next start from going on."""
     shutil.rmtree(DISCARDED, ignore_errors=True)
     if folder is not None and os.path.lexists(folder):
-        _rename(folder, DISCARDED)
+        _rename(folder, os.path.join(DISCARDED, secrets.token_hex(4)) if os.path.lexists(DISCARDED) else DISCARDED)
         shutil.rmtree(DISCARDED, ignore_errors=True)
 
 
@@ -864,7 +885,7 @@ def _check(db):
 
 def _make_ready(text, at):
     """RESTORING's database, checked (_check), made the one to open: with no sign-in, the password that opened the file (text,
-    None for none) in place of its own, and the backup itself as the last one saved."""
+    None for none) in place of its own, and the backup itself as the last one saved, with what it lacks (a damaged file isn't looked for)."""
     path = os.path.join(RESTORING, "sanguity.db")
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
@@ -877,9 +898,11 @@ def _make_ready(text, at):
     with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA secure_delete=ON")   # as dbm.connect's: the password it had is zeroed, not only let go
+        here = backup._data_files(RESTORING)
+        lacks = _lacks_said({n: kind for n, kind in backup.named_files(db).items() if n not in here})
         with dbm.transaction(db):
             dbm.meta_set(db, PASSWORD_META, None if text is None else crypto.enc(text))
-            dbm.meta_set(db, SAVED_META, json.dumps({"at": at, "revs": _revs(db), "held": _held(db)}))
+            dbm.meta_set(db, SAVED_META, json.dumps({"at": at, "revs": _revs(db), "held": _held(db), "lacks": lacks}))
 
 
 def _all_on_disk():

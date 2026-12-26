@@ -31,7 +31,7 @@ import re
 from . import csv_labs as _csv
 from ._claims import DENIED as _DENIED, Claims, currency_cell, currency_of, currency_said, hkey, nice_drug, stage
 from ._payments import REREAD
-from .common import MAX_MONEY, Check, NotRead, column, number_text, too_much_money
+from .common import MAX_MONEY, Check, NotRead, column, number_text, too_much_money, took
 
 NAME = "claims-csv"
 LABEL = "Insurance claims spreadsheet (EOB CSV)"
@@ -267,6 +267,7 @@ def parse(files, mapping=None, insurer=None):
         currency = currency_column(header, cols)
         _not_read(warn, rel, header, cols, rows, {currency_read(currency, rows)})
         found.append((rel, rows, cols, currency))
+        took(rel)
     if not found:
         if errors:
             raise ValueError(" ".join(e for _, e in errors))

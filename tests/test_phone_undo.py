@@ -2729,42 +2729,34 @@ class FullPhone(Undo):
 
 
     def test_the_files_of_an_undo(self):
-        """No room for the watch data left, a file: before the undo is saved it's refused in words, with all as before; once it's
-        saved it's answered as done, and the next start tidies up what it couldn't."""
+        """No room for the watch data left, a file: it's written once the undo is saved, which is answered as done, and the next start tidies up
+        what it couldn't."""
         def health(day):
             return {"export.xml": f'<?xml version="1.0"?>\n<!DOCTYPE HealthData>\n<HealthData locale="en_US">\n <Record type="HKQuantityTypeIdentifierStepCount" unit="count" '
                                   f'value="900" sourceName="Test Phone" startDate="{day} 08:00:00 -0500" endDate="{day} 08:10:00 -0500"/>\n</HealthData>\n'.encode()}
-        real = crypto.write_file
-        for fails in (1, 2):
-            with self.subTest(fails):
-                pid, writes = new_profile(), []
-                self.added(pid, health("2026-05-01"))
-                iid, before = self.added(pid, health("2026-05-02")), everything(pid)
+        real, pid, writes = crypto.write_file, new_profile(), []
+        self.added(pid, health("2026-05-01"))
+        iid = self.added(pid, health("2026-05-02"))
 
-                def full(path, data):
-                    writes.append(path)
-                    if len(writes) == fails:
-                        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), path)
-                    return real(path, data)
-                with mock.patch.object(crypto, "write_file", full):   # weakened: the real one, but for one write on a full phone
-                    r = undone(pid, iid)
-                self.assertEqual(len(writes), fails)
-                if fails == 1:
-                    self.assertEqual((r.status_code, r.json()), (507, {"detail": phone_backup.FULL_SAID}))
-                    self.assertEqual(everything(pid), before)
-                    self.undo(pid, iid)
-                else:
-                    self.assertEqual((r.status_code, r.json()["state"]), (200, "undone"), r.body)
-                with mode.database() as db:
-                    days = lambda: [d for m in watch_store.load(db, pid)["metrics"] for d, _ in m["pts"]]   # noqa: E731
-                    aside = lambda: [n for n in os.listdir(watch_store.imports_dir(pid)) if n.startswith(watch_store.UNDOING)]   # noqa: E731
-                    self.assertEqual((days(), len(aside())), (["2026-05-01"], fails - 1))
-                    waves = watch_store.waves_dir(pid)   # a recording only the undone import had
-                    os.makedirs(waves, exist_ok=True)
-                    with open(os.path.join(waves, "0" * 16 + ".json.gz"), "wb"):
-                        pass
-                    watch_store.migrate(db)
-                    self.assertEqual((days(), aside(), len(os.listdir(waves))), (["2026-05-01"], [], 2 - fails), "made again at a start")
+        def full(path, data):
+            writes.append(path)
+            if len(writes) == 1:
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), path)
+            return real(path, data)
+        with mock.patch.object(crypto, "write_file", full):   # weakened: the real one, but for one write on a full phone
+            r = undone(pid, iid)
+        # weakened: no file is written any more before the undo is saved, so there's no refusal for want of room to see
+        self.assertEqual((len(writes), r.status_code, r.json()["state"]), (1, 200, "undone"), r.body)
+        with mode.database() as db:
+            days = lambda: [d for m in watch_store.load(db, pid)["metrics"] for d, _ in m["pts"]]   # noqa: E731
+            aside = lambda: [n for n in os.listdir(watch_store.imports_dir(pid)) if n.startswith(watch_store.UNDOING)]   # noqa: E731
+            self.assertEqual((days(), len(aside())), (["2026-05-01"], 1))
+            waves = watch_store.waves_dir(pid)   # a recording only the undone import had
+            os.makedirs(waves, exist_ok=True)
+            with open(os.path.join(waves, "0" * 16 + ".json.gz"), "wb"):
+                pass
+            watch_store.migrate(db)
+            self.assertEqual((days(), aside(), len(os.listdir(waves))), (["2026-05-01"], [], 0), "made again at a start")
 
     def test_any_other_file(self):
         """A request that ends on a file there's no room for says so; one that ends on another fault of a file is a fault still."""

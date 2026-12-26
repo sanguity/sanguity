@@ -33,7 +33,7 @@ import functools
 import math
 import re
 
-from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, phone_more, records, series, settings, units, whats_new
+from . import crossmatch, edits, phone_backup, phone_labs, phone_meds, phone_more, plainwords, records, series, settings, units, whats_new
 from .watch_store import import_counts
 
 DAY_MS = series.DAY_MS
@@ -65,7 +65,7 @@ def _n(k, one, many):
 
 
 def _text(v):
-    return " ".join(v.split()) if isinstance(v, str) else ""
+    return " ".join(plainwords.line(v).split())
 
 
 def _and(xs):
@@ -345,23 +345,27 @@ def _outside(b, clock, ss, cfg, draw, end, counted, hidden):
         notes.append(phone_labs.not_compared(worded))
     if out and unranged:
         notes.append(unranged.removeprefix("; ") + ".")
-    if more := len(labs(out) - labs(shown)):
+    left, others, flagged = _left_out(b, clock, upto, test, rows, out, len(before) - len(beside))
+    # the heading's number is Labs' own; what of it neither the list nor a sentence here has is counted as Labs'
+    every = len(phone_labs.outside(phone_labs._rows(ss, clock, b.today), phone_labs._flagged_before(ss, clock, b.today)))
+    if more := len(labs(out) - labs(shown)) + max(0, every - len(labs(out)) - others - len(beside)):
         notes.append(f"{more:,} more in Labs.")
-    if left := _left_out(b, clock, upto, test, rows, out, len(before) - len(beside)):
+    if left:
         notes.append(left)
-    odd = " or flagged" if any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
+    odd = " or flagged" if flagged or any(isinstance(o["p"], series.Text) or o["p"].flag == "flagged" for o in out) else ""
 
     def row(o):
         s, p = o["s"], o["p"]
         return {"id": ids[id(s)] + ("-words" if isinstance(p, series.Text) else ""), "key": s.key, "name": phone_labs._cut(s.name, phone_labs.NAME),
                 "value": phone_labs._value(s, p, b.today), "said": o["said"] + (", not repeated since" if o["old"] else "")}
     return {"outside": [row(o) for o in shown], "outside_notes": notes,
-            "outside_said": f"Outside range{odd} ({len(labs(out)):,})" if out else None}, {id(o["p"]) for o in out}, [x[1:] for x in before], worded
+            "outside_said": f"Outside range{odd} ({max(every, len(labs(out))):,})" if out else None}, {id(o["p"]) for o in out}, [x[1:] for x in before], worded
 
 
 def _left_out(b, clock, upto, test, rows, out, before):
-    """ovLeftOut: how many labs the list leaves out are outside their range at their latest result, or flagged on their report;
-    before: how many were flagged before a latest result in words."""
+    """(ovLeftOut: how many labs the list leaves out are outside their range at their latest result, or flagged on their report, in a
+    sentence, or None; how many that names; whether one of them is only flagged). before: how many were flagged before a latest
+    result in words."""
     had, listed = {(o["s"].recorded, o["s"].unit) for o in out}, {o["test"] for o in out}
     n = [_reds(r) for name, r in rows.items() if name not in listed and r.words and r.words.flag]
     for s in upto:
@@ -379,7 +383,7 @@ def _left_out(b, clock, upto, test, rows, out, before):
                     f"at {its} latest result{'' if k == 1 else 's'}")
     if before:
         said.append(f"{before:,} other lab{' was' if before == 1 else 's were'} flagged before a latest result in words")
-    return "; ".join(said) + "." if said else None
+    return "; ".join(said) + "." if said else None, k + before, 1 in n
 
 
 # ---------------------------------------------------------------- today's doses
@@ -423,6 +427,15 @@ def _counted(kinds, results=0, documents=0, watch_days=0, workouts=0, readings=0
     return [_n(*x) for x in of if x[0]]
 
 
+def _attached(db, pid, b, shown, imports=None):
+    """How many files the profile (imports: those they brought) has beside its records: one that's the own file of a record that's counted (shown: whether an
+    event is) is that record, a letter, not another thing."""
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    mine = {e.get("id") for e in b.data.get("events") or [] if isinstance(e, dict) and not e.get("hidden") and shown(e)}
+    return sum(1 for doc, imp in db.execute("SELECT id, import_id FROM documents WHERE profile_id=?", (pid,))
+               if (imports is None or imp in imports) and mine.isdisjoint((listed.get(doc) or {}).get("events") or ()))
+
+
 def _new(db, pid, uid, b):
     """What came since the person last said they'd seen it here (whats_new's marker, PUT …/news/seen), but what they typed in
     themselves, as latest_seen has it: on a phone nobody else brings any. An import of kinds with no screen alone isn't said."""
@@ -434,16 +447,17 @@ def _new(db, pid, uid, b):
     if not ids:
         return None
     rows, got = whats_new._rows(db, pid, ids), whats_new._brought(b.data, set(ids), b.today)
-    newest, known, names, kinds, results, documents = None, b.data.get("imports") or {}, [], collections.Counter(), 0, 0
+    newest, known, names, kinds, results = None, b.data.get("imports") or {}, [], collections.Counter(), 0
     for i in sorted(ids, reverse=True):
         mine = {k: n for k, n in got[i]["kinds"].items() if k not in NO_SCREEN}
         if mine or got[i]["results"] or rows[i]["documents"]:
             newest, x = newest or i, known.get(str(i)) or {}
             names.append(_text(x.get("name")) or _text(rows[i]["label"]) or _text(x.get("label")) or records.source_label(rows[i]["origin"], rows[i]["format"]))
             kinds.update(mine)
-            results, documents = results + got[i]["results"], documents + rows[i]["documents"]
+            results += got[i]["results"]
     if not names:
         return None
+    documents = _attached(db, pid, b, lambda e: e.get("imp") in got and e.get("k") not in (*NO_SCREEN, *whats_new.NOT_COUNTED), set(ids))
     more = len(names) - NAMED
     return {"said": "New: " + ", ".join(phone_labs._cut(n, NAME) for n in names[:NAMED]) + (f", and {more:,} more" if more > 0 else ""),
             "under": ", ".join(_counted(kinds, results, documents)), "import": newest}
@@ -494,7 +508,7 @@ def _held(db, pid, b):
     watch, own = collections.Counter(), lambda k: len(_list(b.data.get(k)))
     for i in b.data.get("imports") or {}:
         watch.update(import_counts(pid, int(i)))
-    files = db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0]
+    files = _attached(db, pid, b, lambda e: e.get("k") not in whats_new.NOT_COUNTED)
     more = [(draws, "set of lab results", "sets of lab results"), *((n, *phone_more.WORDS[k]) for k, n in phone_more.problem_counts(b.data).items()),
             (own("familyHistory"), "relative in the family history", "relatives in the family history"), (entries, "journal entry", "journal entries")]
     return _and([*_counted(kinds, documents=files, **watch), *(_n(*x) for x in more if x[0])])
@@ -523,6 +537,6 @@ def overview(db, pid, uid):
         else:
             head, under, empty = EMPTY, EMPTY_UNDER, True
         out = {"day": b.iso, "notices": [], "headline": head, "under": under, "empty": empty,
-               **listed, "doses": _doses(b, lost),
+               **listed, "allergies": None, "doses": _doses(b, lost),
                "new": _new(db, pid, uid, b), "next": coming, "backup": _backup(db, b)}
-    return {**out, "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)
+    return {**out, "allergies": phone_more.allergies_said(db, pid, uid), "notices": phone_more.notices(db, uid)}   # (in no transaction: it may note the zone)

@@ -22,13 +22,13 @@ import collections, contextlib, datetime, io, itertools, json, logging, os, rand
 from unittest import mock
 
 import test_phone_timeline as tl   # (first: it points the app at a folder of its own, in phone mode)
-from test_phone_mode import KEY, TMP, client, database, inside
+from test_phone_mode import KEY, ROOT, TMP, client, database, inside, own_name
 from test_phone_timeline import CLINIC, OUTSIDE, ev, of, profile, put
 
 from server import (atrest, clock, config, cycle_tracking, costplan, crossmatch, crypto, csvmap, db as dbm, doccat, edits, emergency, export, followups,   # noqa: E402
                     insurance, journal, journal_photos, labmap, lookmarks, med_log, med_reminders, medications, phone, phone_backup, phone_damage, phone_export,
                     phone_more, phone_timeline as pt, plainwords, problems, profiles as prof, records, route_policy as rp, settings, unitchoices, watch_store)
-from server.importers import OPTIONAL_KEYS   # noqa: E402
+from server.importers import OPTIONAL_KEYS, ccda, common, fhir   # noqa: E402
 from test_phone_backup import picture   # noqa: E402
 from test_phone_key import start, unmatched   # noqa: E402
 
@@ -350,6 +350,164 @@ class Allergies(Case):
         self.assertEqual(self.named([allergy("Latex", "0001-01-01")], [condition("Asthma", "0001-01-01"), condition("Migraine", "9999")]),
                          ([("Latex", None, None)], None, [("Asthma", None, None), ("Migraine", None, None)], None), "the first day there is means none")
         self.assertEqual(self.named([allergy("Latex", "31 June"), allergy("Zinc", "2019-02-31")])[0], [("Latex", None, None), ("Zinc", None, None)], "no day it can't tell")
+
+    def test_the_reaction_how_bad_it_is_and_a_year_alone(self):
+        """As a health summary has them: "2010" is no first of January."""
+        with open(os.path.join(ROOT, "tests/fixtures/importers/ccda/harbor-view-ccd/harbor-view-ccd.xml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('<low value="2010"/>', text)
+        for written, day, said in (("2010", None, "Noted 2010"), ("201003", None, "Noted Mar 2010"), ("20100104", "2010-01-04", "Noted Jan 4, 2010")):
+            path = os.path.join(TMP, "summary.xml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text.replace('<low value="2010"/>', f'<low value="{written}"/>'))
+            pid = profile(NAME)
+            tl.bring(pid, ccda.parse({"summary.xml": path})["data"], "ccda")
+            self.assertEqual(self.ok("GET", f"/api/profiles/{pid}/phone/also")["allergies"],
+                             [{"name": "Penicillin G", "reactions_said": "Hives", "severity_said": "Moderate · Criticality: High", "day": day, "day_said": said}])
+        for written, kept, said in (("2010", "2010-07-01", "Noted 2010"), ("2010-03", "2010-03-15", "Noted Mar 2010"), ("2010-03-15", "2010-03-15", "Noted Mar 15, 2010")):
+            got = common.allergy("Latex", date=kept, written=written)
+            self.assertEqual(self.named([got])[0], [("Latex", None if got.get("dated") else kept, said)])
+        for odd in (5, "2011", "soon", ["2010"]):   # (a file's own: never another day than the one it's kept by)
+            pid = profile(NAME, {"events": [], "problems": [allergy("Latex", "2010-07-01", dated=odd)]})
+            self.assertEqual(self.ok("GET", f"/api/profiles/{pid}/phone/also")["allergies"][0]["day_said"], "Noted Jul 1, 2010")
+        config.PHONE = False
+        self.addCleanup(setattr, config, "PHONE", True)
+        self.assertNotIn("dated", common.allergy("Latex", date="2010-07-01", written="2010"), "a server's records are as they were")
+
+    def test_a_condition_of_a_year_alone(self):
+        """The same of a condition's day, by a health summary and by a portal's records."""
+        with open(os.path.join(ROOT, "tests/fixtures/importers/ccda/maple-grove-ccd/maple-grove-ccd.xml"), encoding="utf-8") as f:
+            text = f.read()
+        low = '<effectiveTime><low value="%s"/></effectiveTime>'
+        self.assertEqual(text.count(low % "20250115"), 2, "the concern's and the condition's own")
+        ways = {"ccda": (ccda, "summary.xml", lambda t: text.replace(low % "20250115", low % t.replace("-", ""))),
+                "fhir": (fhir, "bundle.json", lambda t: json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
+                    "resourceType": "Condition", "id": "c1", "code": {"text": "Essential hypertension"}, "onsetDateTime": t}}]}))}
+        for kind, (mod, name, made) in ways.items():
+            for written, day, said in (("2010", None, "Since 2010"), ("2010-03", None, "Since Mar 2010"), ("2010-01-04", "2010-01-04", "Since Jan 4, 2010")):
+                with self.subTest(kind, written=written):
+                    path = os.path.join(TMP, name)
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(made(written))
+                    pid, data = profile(NAME), mod.parse({name: path})["data"]
+                    tl.bring(pid, data, kind)
+                    got = self.ok("GET", f"/api/profiles/{pid}/phone/also")["conditions"]
+                    self.assertEqual([c for c in got if c["name"] == "Essential hypertension"], [{"name": "Essential hypertension", "day": day, "day_said": said}])
+                    with mock.patch.object(config, "PHONE", False):
+                        server = mod.parse({name: path})["data"]["problems"]
+                    self.assertEqual(server, [{k: v for k, v in p.items() if k != "dated"} for p in data["problems"]], "a server's records are as they were")
+
+    def test_the_overviews_line(self):
+        line = lambda *rows: self.ok("GET", f"/api/profiles/{profile(NAME, {'events': [], 'problems': list(rows)})}/phone/overview")["allergies"]   # noqa: E731
+        some = [allergy(x) for x in ("Penicillin", "Latex", "Zinc", "Bee venom", "Peanut")]
+        self.assertEqual(line(*some[:2]), {"said": "Allergies: Latex, Penicillin"})
+        self.assertEqual(line(*some), {"said": "Allergies: Bee venom, Latex, Peanut and 2 more"})
+        for none in ((), [allergy("No known allergies")], [allergy("Latex", status="Resolved")], [allergy("Latex", status="Refuted")], [condition("Asthma")]):
+            self.assertIsNone(line(*none), "nothing's said: not that there's none")
+        self.assertEqual(line(allergy("No known drug allergies except penicillin")), {"said": "Allergies: “No known drug allergies except penicillin”"})
+
+    def line(self, *rows):
+        got = self.ok("GET", f"/api/profiles/{profile(NAME, {'events': [], 'problems': list(rows)})}/phone/overview")["allergies"]
+        return got and got["said"].removeprefix("Allergies: ")
+
+    def test_the_overviews_line_names_no_nothing(self):
+        for name in ("None", "None known", "Not on file", "Unknown", "n/a", "Allergies", "Negative", "Nil", "Nil known", "nkma", "Unknown allergies", "Allergies not recorded"):
+            self.assertIsNone(self.line(allergy(name)), name)
+            self.assertEqual(self.line(allergy(name), allergy("Latex")), "Latex", name)
+            self.assertEqual(self.line(allergy(name, reactions=["Hives"]), allergy("Latex")), "Latex, one without a name (Hives)", name)
+        for name in ("No active allergies", "Denies allergies", "Not allergic to latex", "None to latex", "Patient denies any"):
+            self.assertEqual(self.line(allergy(name)), f"“{name}”")
+        self.assertEqual(self.line(allergy("Nonoxynol"), allergy("Nopal")), "Nonoxynol, Nopal")
+
+    def test_the_overviews_line_has_an_allergy_from_the_problem_list(self):
+        self.assertEqual(self.line(condition("Allergy to penicillin")), "“Allergy to penicillin”")
+        self.assertEqual(self.line(condition("Allergy to penicillin"), allergy("Latex")), "Latex, “Allergy to penicillin”")
+        self.assertEqual(self.line(condition("Peanut anaphylaxis")), "“Peanut anaphylaxis”")
+        for name in ("Allergy to penicillin", "Penicillin allergy", "Allergy to Penicillins (disorder)", "Anaphylaxis due to penicillin"):
+            self.assertEqual(self.line(condition(name), allergy("Penicillin")), "Penicillin", name)
+        self.assertEqual(self.line(condition("Allergy to penicillin"), condition("Penicillin allergy")), "“Allergy to penicillin”", "one of the two")
+        self.assertEqual(self.line(condition("Drug allergy (penicillin)"), condition("Drug allergy (latex)"), allergy("Zinc")), "Zinc, “Drug allergy (latex)”, “Drug allergy (penicillin)”")
+        self.assertEqual(self.line(condition("No longer allergic to penicillin"), allergy("Penicillin")), "Penicillin, “No longer allergic to penicillin”")
+        self.assertEqual(self.line(condition("Allergy to penicillin"), allergy("Penicillin", status="Resolved")), "“Allergy to penicillin”")
+        for none in (condition("Allergy to penicillin", status="Resolved"), condition("Allergy to penicillin", status="Refuted"), condition("Allergies"), condition("No known allergies")):
+            self.assertIsNone(self.line(none), none)
+
+    def test_the_overviews_line_has_no_disease_from_the_problem_list(self):
+        """An allergy that's listed is never put out of the line by a condition, and a condition that names nothing it's to is none."""
+        ill = [condition(x) for x in ("Allergic asthma", "Allergic conjunctivitis", "Allergic rhinitis due to pollen", "Allergic contact dermatitis", "Hypersensitivity pneumonitis",
+                                      "Dentin hypersensitivity", "Encounter for allergy testing", "Family history of allergy to penicillin", "Allergy to penicillin ruled out",
+                                      "Multiple allergies", "Allergic reaction", "Anaphylaxis", "Seasonal allergies", "Allergy to substance (finding)")]
+        self.assertEqual(self.line(*ill, allergy("Penicillin")), "Penicillin")
+        self.assertIsNone(self.line(*ill))
+        self.assertEqual(self.line(*(condition(f"Allergy to {x}") for x in ("ants", "bees", "cats")), allergy("Zinc")), "Zinc, “Allergy to ants”, “Allergy to bees” and 1 more")
+        for name in ("Allergic reaction to bee venom", "Anaphylaxis due to peanut", "Hypersensitivity to latex", "Hypersensitivity reaction due to latex", "Allergy status to penicillin", "Personal history of allergy to penicillin", "Shellfish allergy", "Food allergies"):
+            self.assertEqual(self.line(condition(name)), f"“{name}”")
+
+    def test_the_overviews_line_names_a_condition_in_doubt(self):
+        """Every one with an allergy word, however a record has it, but one that's wholly a disease, a test, somebody else's, ruled out, or names nothing."""
+        for name in ("Anaphylactic reaction due to peanuts, initial encounter", "Anaphylactic shock due to shellfish, subsequent encounter",
+                    "Anaphylaxis caused by hymenoptera venom", "Allergic reaction caused by penicillin", "Latex allergy, unspecified", "Allergies: penicillin",
+                    "Allergy, penicillin", "Penicillin allergic", "Penicillin hypersensitivity", "Penicillin allergy with rash", "Penicillin allergy, childhood",
+                    "Peanut anaphylaxis, severe", "Anaphylaxis after bee sting", "Egg allergy with asthma", "Allergy to penicillin, confirmed by testing",
+                    "Penicillin allergy (skin test positive)", "Penicillin allergy documented by family", "Allergy to nickel (contact dermatitis)",
+                    "Allergic rhinitis and penicillin allergy", "Asthma due to aspirin allergy", "Allergic rhinitis due to pollen, allergy to peanut",
+                    "Allergic contact dermatitis due to nickel", "Penicillin allergy; allergy testing", "Family history of asthma, penicillin allergy",
+                    "Anaphylaxis to peanut, cardiac cause ruled out", "Allergy to penicillin, sequela (disorder)",
+                    "Penicillin allergy not ruled out", "Allergy to penicillin not ruled out", "Penicillin allergy cannot be ruled out",
+                    "Penicillin allergy can't be ruled out", "Penicillin allergy couldn't be ruled out", "Penicillin allergy never ruled out",
+                    "Penicillin allergy to be ruled out", "Allergy to penicillin yet to be ruled out", "Ruled out asthma; penicillin allergy",
+                    "Ruled out cardiac cause, anaphylaxis to peanut", "Anaphylaxis to peanut and cardiac cause ruled out", "Anaphylaxis to peanut cardiac cause ruled out",
+                    "Asthma, allergic to penicillin", "Rhinitis, allergic to cats", "Allergic asthma, allergic to penicillin", "Dermatitis, allergic, due to penicillin",
+                    "Contact dermatitis, allergic, nickel", "Allergic contact dermatitis, nickel", "Allergic asthma due to aspirin",
+                    "Allergic conjunctivitis due to neomycin eye drops", "Allergic rhinitis due to latex", "Allergic rhinitis due to pollen and latex",
+                    "Encounter for allergy to penicillin", "Positive penicillin allergy skin test", "Peanut IgE positive on allergy testing", "Allergy test positive",
+                    "Allergy testing confirmed",
+                    "Family history of asthma and penicillin allergy", "Family history of atopy. Penicillin allergy", "Family history of asthma (penicillin allergy)",
+                    "No known drug allergies except penicillin", "Allergies: NKDA, latex", "Allergies reviewed: penicillin"):
+            with self.subTest(name):
+                self.assertEqual(self.line(condition(name)), f"“{name}”")
+        for name in ("Allergic rhinitis", "Allergic rhinitis due to pollen", "Allergic rhinitis due to dust mites", "Allergic rhinitis due to animal hair and dander",
+                    "Rhinitis, allergic", "Seasonal allergic rhinitis, unspecified", "Allergic rhinitis, seasonal", "Allergic rhinitis, cause unspecified",
+                    "Allergic rhinitis due to other allergen", "Nonallergic rhinitis", "Allergic conjunctivitis", "Allergic rhinoconjunctivitis", "Allergic asthma",
+                    "Mild persistent allergic asthma (disorder)", "Allergic dermatitis", "Allergic contact dermatitis", "Allergic contact dermatitis, unspecified",
+                    "Hypersensitivity pneumonitis", "Dentin hypersensitivity", "Dentinal hypersensitivity", "Carotid sinus hypersensitivity", "Visceral hypersensitivity",
+                    "Encounter for allergy testing", "Allergy test", "Allergy testing, initial encounter", "Allergy test negative", "Allergy shots",
+                    "Encounter for allergy immunotherapy", "Family history of allergy to penicillin", "Penicillin allergy ruled out", "Allergy to penicillin ruled out",
+                    "Ruled out penicillin allergy",
+                    "Allergy", "Allergies", "Multiple allergies", "Allergic reaction", "Allergy, unspecified, initial encounter", "Allergic reaction, subsequent encounter",
+                    "No allergies", "No known drug allergies", "Allergies: NKDA", "Allergies: nil", "Allergies: none", "Allergies: no known drug allergies",
+                    "Allergies reviewed", "Allergies not recorded"):
+            with self.subTest(name):
+                self.assertIsNone(self.line(condition(name)))
+        for name in ("Anaphylactic reaction due to peanuts, initial encounter", "Peanut allergy, unspecified", "Allergic reaction caused by peanut", "Peanut allergic"):
+            self.assertEqual(self.line(condition(name), allergy("Peanut")), "Peanut", name)
+        for long in ("a" * 100_000 + " allergy", "asthma due to " * 8000 + "allergy", "Allergy" + ", unspecified" * 8000 + " to latex"):   # (a file's: named, and in no time)
+            self.assertEqual(self.line(condition(long)), f"“{phone_more.cut(long, 60)}”")
+        self.assertEqual(self.line(condition("No allergy to penicillin"), condition("Penicillin allergy")), "“No allergy to penicillin”, “Penicillin allergy”", "one that says no takes none away")
+
+    def test_the_overviews_line_takes_anaphylaxis_as_severe(self):
+        self.assertEqual(self.line(allergy("Bee venom"), allergy("Latex", severity="Severe"), allergy("Peanut", reactions=["Anaphylactic shock"]), allergy("Ant", reactions=["No anaphylaxis"])), "Latex, Peanut, Ant and 1 more")
+        self.assertEqual(self.line(condition("Allergy to ants"), condition("Anaphylaxis due to peanut"), allergy("Zinc")), "“Anaphylaxis due to peanut”, Zinc, “Allergy to ants”")
+        many = [allergy(x) for x in ("Bee venom", "Latex", "Mango")]
+        self.assertEqual(self.line(*many, allergy("Zinc", severity="Severe"), condition("Peanut anaphylaxis")), "Zinc, “Peanut anaphylaxis”, Bee venom and 2 more")
+        self.assertEqual(self.line(*many, allergy("Peanut"), condition("Peanut anaphylaxis")), "Peanut, Bee venom, Latex and 1 more", "one that's listed is as severe as the condition says")
+        self.assertEqual(self.line(*many, condition("Allergy to peanut"), condition("Peanut anaphylaxis")), "“Peanut anaphylaxis”, Bee venom, Latex and 1 more", "of two to the same, the severe one")
+
+    def test_the_overviews_line_has_the_severe_ones_first(self):
+        rows = [allergy("Bee venom"), allergy("Latex"), allergy("Mango", severity="Mild"), allergy("Peanut", criticality="High"), allergy("Zinc", severity="Severe")]
+        self.assertEqual(self.line(*rows), "Peanut, Zinc, Bee venom and 2 more")
+
+    def test_the_overviews_line_says_that_some_cant_be_read(self):
+        for bad in ({"type": "Allergy"}, allergy("\u200b")):
+            self.assertEqual(self.line(allergy("Latex"), bad), "Latex and some that can't be read")
+            self.assertEqual(self.line(bad), "some that can't be read")
+        self.assertEqual(self.line(*map(allergy, ("A1", "A2", "A3", "A4")), 5), "A1, A2, A3, 1 more and some that can't be read")
+        self.assertEqual(self.line(allergy("Latex"), {"type": "Problem", "name": " "}), "Latex", "a condition that can't be is none of these")
+        self.assertIsNone(self.line({"type": "Problem", "name": " "}))
+
+    def test_a_reaction_of_none_is_none(self):
+        pid = profile(NAME, {"events": [], "problems": [allergy("Latex", reactions=["None"]), allergy("Zinc", reactions=["None", "Hives"]), allergy("None", reactions=["None known"])]})
+        self.assertEqual([(x["name"], x["reactions_said"]) for x in self.ok("GET", f"/api/profiles/{pid}/phone/also")["allergies"]], [("Latex", None), ("None", None), ("Zinc", "Hives")])
 
     def test_one_that_was_taken_back_is_none(self):
         for status in ("Refuted", "refuted", "Entered in Error", "entered-in-error"):
@@ -682,6 +840,58 @@ class Profile(Case):
         self.assertIn("1 file", self.get(pid)["removing"]["said"])
 
 
+class TwoOfOneName(Case):
+    """Each person on the phone has a name of their own."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.object(phone_more, "own_name", own_name))   # weakened: the real one back (test_phone_mode.setUpModule)
+
+    def test_a_new_one(self):
+        self.ok("POST", "/api/profiles", {"name": "Theo Zz"})
+        for name in ("Theo Zz", " theo  ZZ ", "THEO ZZ"):
+            self.no(409, "There's already a Theo Zz on this phone. Give this one another name, like “Theo Zz B.”.", "POST", "/api/profiles", {"name": name})
+        self.ok("POST", "/api/profiles", {"name": "Theo Zz B."})
+        self.no(409, "There's already a Theo Zz on this phone. Give this one another name, like “Theo Zz C.”.", "POST", "/api/profiles", {"name": "Theo Zz"})
+        self.ok("POST", "/api/profiles", {"name": "Anna Zz"})
+        self.no(409, "There's already an Anna Zz on this phone. Give this one another name, like “Anna Zz B.”.", "POST", "/api/profiles", {"name": "anna zz"})
+
+    def test_that_looks_the_same(self):
+        self.ok("POST", "/api/profiles", {"name": "José Zz"})
+        for name in ("José\u200b Zz", "Jo\u2060sé Zz", "Jo\u00adsé Zz", "José Zz\u3164", "Ｊｏｓé Ｚｚ", "Jose\u0301 Zz", "\ufeffJosé\u2800 Zz"):
+            with self.subTest(ascii(name)):
+                self.no(409, "There's already a José Zz on this phone. Give this one another name, like “José Zz B.”.", "POST", "/api/profiles", {"name": name})
+        self.ok("POST", "/api/profiles", {"name": "Jose Zz"})
+
+    def test_a_name_that_doesnt_show(self):
+        pid = self.ok("POST", "/api/profiles", {"name": "Ida Zz"})["id"]
+        for name in ("\u200b", "\u3164\u2800", "\u2060 \u00ad", "\ufeff\uffa0", "\u200e\u200d"):
+            with self.subTest(ascii(name)):
+                self.no(400, "Type a name.", "POST", "/api/profiles", {"name": name})
+                self.no(400, "Type a name.", "PUT", f"/api/profiles/{pid}/phone/profile", {"key": "name", "value": name})
+
+    def test_a_suggestion_can_be_used(self):
+        long_ = "Zz" * 40
+        self.ok("POST", "/api/profiles", {"name": long_})
+        said = inside("POST", "/api/profiles", {"name": long_}).json()["detail"]
+        other = re.search("like “(.*)”", said)[1]
+        self.assertLessEqual(len(other), 80)
+        self.ok("POST", "/api/profiles", {"name": other})
+
+    def test_a_new_name(self):
+        a, b = (self.ok("POST", "/api/profiles", {"name": n})["id"] for n in ("Mia Zz", "Leo Zz"))
+        at = f"/api/profiles/{b}/phone/profile"
+        self.no(400, "There's already a Mia Zz on this phone. Give this one another name, like “Mia Zz B.”.", "PUT", at, {"key": "name", "value": "mia zz"})
+        self.assertEqual(DB.execute("SELECT name FROM profiles WHERE id=?", (b,)).fetchone()[0], "Leo Zz")
+        self.ok("PUT", at, {"key": "name", "value": "LEO zz"})
+        # (two that share one from before: each can be changed otherwise, and written another way)
+        DB.execute("UPDATE profiles SET name='Mia Zz' WHERE id=?", (b,))
+        self.ok("PUT", at, {"key": "sex", "value": "female"})
+        self.ok("PUT", at, {"key": "name", "value": "Mia Zz"})
+        self.ok("PUT", at, {"key": "name", "value": "Mia ZZ"})
+        self.ok("PUT", f"/api/profiles/{a}/phone/profile", {"key": "name", "value": "Mia Quill"})
+
+
 class Removing(Case):
     def test_that_one_alone_and_then_the_last(self):
         pid, other = profile(NAME, CLINIC), profile(OTHER, CLINIC)
@@ -761,6 +971,39 @@ class Export(Made):
         self.assertEqual(len(json.loads(records.served(DB, new))["events"]), len(json.loads(records.served(DB, pid))["events"]))
         self.assertEqual(self.ok("DELETE", f"/api/profiles/{pid}/phone/export"), {"ok": True})
         self.assertEqual(left(), [])
+
+    def test_its_readme_is_for_a_phone(self):
+        """Whoever gets it reads how to open it on a phone and what can be read without the app: nothing of the web app's."""
+        pid = profile(NAME, CLINIC)
+        said = self.opened(self.make(pid)[1])["README.txt"].decode()
+        self.assertTrue(said.startswith(f"Sanguity export: {NAME}\n"))   # (what reads an export back goes by it)
+        for x in ("Install Sanguity, make a person, tap Add records and choose this file.", "Without the app",
+                  "There are no documents or photos in this file"):
+            self.assertIn(x, said)
+        for x in ("documents/ ", "journal/photos/", "insurance/", "cycle/", "watch/"):
+            self.assertNotIn(x, said, "it isn't in this one")
+        said, last = said.split("\nOn a Sanguity server\n")
+        for x in ("python -m server.manage import PROFILE_NUMBER", "docker compose exec app"):
+            self.assertIn(x, last, "a server's upload page sends whoever has it to this")
+        for x in ("python", "docker", "server", "Costs", "Waiting for you", "import page", "profile", "install)", " by phone", "corrections"):
+            self.assertNotIn(x, said)
+        said = self.opened(self.make(rich(OTHER, "Robinia"))[1])["README.txt"].decode()
+        for x in ("documents/ ", "journal/photos/ ", "insurance/ ", "watch/ "):
+            self.assertIn(f"\n  {x}", said)
+
+    def test_the_present_name_alone(self):
+        """A person renamed since is named in it as now, also in the log of what was done."""
+        pid = self.ok("POST", "/api/profiles", {"name": "Theobald"})["id"]
+        with dbm.transaction(DB):
+            journal.add(DB, pid, WHO, {"kind": "note", "t": "2026-03-03T10:00", "note": "Slept well"})
+        for name in ("Miranda", "Mia Fairweather"):
+            self.ok("PUT", f"/api/profiles/{pid}/phone/profile", {"key": "name", "value": name})
+        got, path = self.make(pid)
+        files = self.opened(path)
+        for old in ("Theobald", "Miranda"):
+            self.assertEqual([n for n, b in files.items() if old.encode() in b or old.lower() in n.lower()] + [got["name"]] * (old.lower() in got["name"]), [])
+        self.assertEqual([e["detail"] for e in json.loads(files["activity.json"]) if e["action"] == "rename"], [{}, {}])
+        self.assertIn("mia-fairweather", got["name"])
 
     def test_another_profiles_isnt_cleared_and_a_start_clears_all(self):
         pid, other = profile(NAME, CLINIC), profile(OTHER)
@@ -1247,7 +1490,8 @@ class Unread(Made):
                 self.assertIs(phone.mend_indexes(), True)
                 self.assertIs(phone.may_clear(), False, "the loss is noted, at each later opening too")
                 with database() as db:
-                    self.assertEqual([x["id"] for x in phone_more.notices(db, UID)], [] if opening else ["damaged"])
+                    phone_damage.opened(db)
+                    self.assertEqual([x["id"] for x in phone_more.notices(db, UID)], ["damaged"])
                     self.assertEqual(phone._wrong_indexes(db), set())
                 lacks, said = self.lacks(pid, whole)
                 self.assertEqual((sum(lacks.values()), said), (1, words))

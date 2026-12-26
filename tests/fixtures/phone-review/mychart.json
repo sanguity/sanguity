@@ -3,7 +3,7 @@
  "title": "MyChart export",
  "from": "2026-02-14",
  "to": "2026-03-12",
- "headline": "20 new records",
+ "headline": "18 new records",
  "already": null,
  "groups": [
   {
@@ -30,25 +30,6 @@
     }
    ],
    "more": 4
-  },
-  {
-   "name": "Vital signs",
-   "n": 2,
-   "rows": [
-    {
-     "what": "Weight",
-     "value": "160.1 lb",
-     "day": "2026-03-08",
-     "ahead": false
-    },
-    {
-     "what": "Weight",
-     "value": "162.5 lb",
-     "day": "2026-02-14",
-     "ahead": false
-    }
-   ],
-   "more": 0
   },
   {
    "name": "Visits",
@@ -152,17 +133,17 @@
    "more": 0
   }
  ],
- "later": null,
+ "later": "Also in the file, and kept, but this version can't show it: 2 weights.",
  "left": "3 things can't be added. See below.",
  "notes": [
   {
    "open": true,
-   "said": "1 result has no date, so it can't be added.",
+   "said": "“Undated order” has no date, so it can't be added.",
    "read": true
   },
   {
    "open": true,
-   "said": "1 letter has no date, so it can't be added.",
+   "said": "“Willowbrook Hematology” has no date, so it can't be added.",
    "read": true
   },
   {
@@ -172,9 +153,10 @@
   }
  ],
  "asks": [],
- "button": "Add 20 records",
+ "button": "Add 18 records",
  "can_add": true,
  "said": null,
  "stays": null,
- "import": null
+ "import": null,
+ "keep": null
 }

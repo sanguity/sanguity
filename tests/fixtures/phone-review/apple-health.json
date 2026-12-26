@@ -6,7 +6,7 @@
  "headline": "6 new records",
  "already": null,
  "groups": [],
- "later": "Saved, but not shown in this version: 3 ECGs, 2 irregular rhythm notifications and 1 day of activity",
+ "later": "Also in the file, and kept, but this version can't show it: 3 ECGs, 2 irregular rhythm notifications, 1 day of activity.",
  "left": null,
  "notes": [],
  "asks": [],
@@ -14,5 +14,6 @@
  "can_add": true,
  "said": null,
  "stays": null,
- "import": null
+ "import": null,
+ "keep": null
 }

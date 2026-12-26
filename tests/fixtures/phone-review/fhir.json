@@ -3,7 +3,7 @@
  "title": "Health records file",
  "from": "2025-04-10",
  "to": "2025-10-02",
- "headline": "10 new records",
+ "headline": "9 new records",
  "already": null,
  "groups": [
   {
@@ -44,8 +44,8 @@
     },
     {
      "what": "Allergy: Penicillin G (Hives)",
-     "value": null,
-     "day": "2010-07-01",
+     "value": "Noted 2010",
+     "day": null,
      "ahead": false
     }
    ],
@@ -101,22 +101,9 @@
     }
    ],
    "more": 0
-  },
-  {
-   "name": "Appointments",
-   "n": 1,
-   "rows": [
-    {
-     "what": "Annual physical",
-     "value": null,
-     "day": "2027-02-12",
-     "ahead": false
-    }
-   ],
-   "more": 0
   }
  ],
- "later": null,
+ "later": "Also in the file, and kept, but this version can't show it: 1 appointment.",
  "left": null,
  "notes": [
   {
@@ -126,9 +113,10 @@
   }
  ],
  "asks": [],
- "button": "Add 10 records",
+ "button": "Add 9 records",
  "can_add": true,
  "said": null,
  "stays": null,
- "import": null
+ "import": null,
+ "keep": null
 }

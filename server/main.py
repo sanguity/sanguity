@@ -167,7 +167,7 @@ async def lifespan(app):
             step(settings_import.take, db)
             if (gone := phone.clean_up(lambda: prof.sweep(db))):   # what a profile's deletion stopped part-way left (#932)
                 print(f"Removed {gone} folder(s) of deleted profiles that a stop part-way left.", flush=True)
-            sealed = step(atrest.seal_everything, db) or {"files": 0, "fields": 0}
+            sealed = step(atrest.seal_everything, db, True) or {"files": 0, "fields": 0}
             step(records.backfill_key_hashes, db)   # source keys' hashes for rows from before schema version 13
             if (rekeyed := step(records.rekey_stamped, db)):   # keyed by a meta.source stamped per write, before #1022 (version 44)
                 print(f"Keyed {rekeyed} record(s) from a FHIR server that stamps each write by the server itself, as they "
@@ -198,6 +198,8 @@ async def lifespan(app):
                       "(Settings, and each profile's page), and each file was deleted.", flush=True)
             if may() and (kept := step(watch_store.migrate, db)):   # (it deletes the files of imports the database lacks)
                 print(f"Kept the imported watch data of {kept} profile(s) as an import that can't be undone.", flush=True)
+            if config.PHONE and not may():
+                step(watch_store.cut_short, db)   # (it deletes none of theirs)
             if step(settings.keep_sources_on, db):   # (#1096) once: an install with a registered app or a connection
                 print("Connected sources are experimental and off by default now; this install has a connected-source app "
                       "or a connection, so they stay on (Settings → Install → Connected sources).", flush=True)
@@ -2232,6 +2234,9 @@ def new_profile(body: ProfileIn, request: Request, s=Depends(user), db=Depends(g
         now = db.execute("SELECT is_admin FROM users WHERE id=?", (s["id"],)).fetchone()
         if not may_create_profiles(db, {**dict(s), "is_admin": now["is_admin"] if now else 0}):
             raise HTTPException(403, "On this server only an admin can create a profile: ask one to make it and share it with you.")
+        if config.PHONE:
+            from . import phone_more
+            phone_more.own_name(db, name)
         pid = prof.create_profile(db, name, owner_id=s["id"])
         activity.log(db, "create", s, pid, ip=_client_ip(request))
         return pid
@@ -2343,6 +2348,9 @@ def rename_profile(pid: int, body: ProfileIn, request: Request, s=Depends(user),
     with dbm.transaction(db):
         old = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
         if name != old:
+            if config.PHONE:
+                from . import phone_more
+                phone_more.own_name(db, name, pid)
             db.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
             activity.log(db, "rename", s, pid, {"from": old, "to": name}, _client_ip(request))
     return {"ok": True}

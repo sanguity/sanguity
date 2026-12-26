@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_type.py
 """
-import datetime, json, logging, os, re, shutil, sys, time, unittest, uuid
+import datetime, itertools, json, logging, os, random, re, shutil, sys, time, unittest, uuid
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
@@ -89,6 +89,11 @@ def ready(pid):
 
 def shown(pid):
     return {s.name: s for s in ready(pid)}
+
+
+def unit_of(got, wanted):
+    """The answers to what's asked of results without a unit: the option of these words."""
+    return {q["id"]: next(o["value"] for o in q["options"] if o["said"] == wanted) for q in got["asks"] if q["id"].startswith("no-unit:")}
 
 
 def count(pid):
@@ -184,6 +189,110 @@ class Said(unittest.TestCase):
         name, = [x["name"] for x in form(pid)["yours"]]
         self.assertEqual(save(pid, [{"test": name, "value": "91", "unit": "ug/dL"}])["said"][1], "Zinc 91 µg/dL, no reference range")
         self.assertEqual([len(s.points) for s in ready(pid)], [2])
+
+
+class NoUnit(unittest.TestCase):
+    """A result typed without its unit, of a test that had one last time: it's asked, never left to be another chart of that name."""
+    A1C = {"test": "a1c", "value": "6,5"}
+
+    def setUp(self):
+        self.pid = profile("Walter (fictional)", [lab("Hemoglobin A1c", "%", [["2024-03-30T08:00:00", 5.4, 4, 5.6, "", "5.4"]])])
+
+    def test_yes_is_as_if_it_was_typed(self):
+        got = ask(self.pid, [self.A1C])
+        self.assertEqual([[q["said"], q["must"], q["many"], [o["said"] for o in q["options"]], q["picked"]] for q in got["asks"]],
+                         [["Last time Hemoglobin A1c was in %. Is this one too?", True, False, ["Yes, in %", "No unit"], None]])
+        self.assertEqual([got["can_save"], got["problems"]], [False, []])
+        save(self.pid, [self.A1C], 409)
+        yes = {"answers": unit_of(got, "Yes, in %")}
+        said, typed = ask(self.pid, [self.A1C], **yes), ask(self.pid, [self.A1C | {"unit": "%"}])
+        self.assertEqual([said[k] for k in ("said", "flags", "already", "can_save", "button")], [typed[k] for k in ("said", "flags", "already", "can_save", "button")])
+        self.assertEqual([typed["asks"], said["can_save"]], [[], True])
+        save(self.pid, [self.A1C], **yes)
+        self.assertEqual([(s.name, s.unit, [p.said for p in s.points]) for s in ready(self.pid)], [("Hemoglobin A1c", "%", ["5.4", "6.5"])])
+        again = ask(self.pid, [self.A1C], **yes)
+        self.assertEqual(again["already"], "Hemoglobin A1c 6.5 % on Nov 18, 2026 is already here.")
+
+    def test_no_unit_is_a_chart_of_its_own_and_said(self):
+        no = {"answers": unit_of(ask(self.pid, [self.A1C]), "No unit")}
+        got = save(self.pid, [self.A1C], **no)
+        self.assertIn("No unit: last time it was in %.", got["said"][1])
+        self.assertEqual(sorted(s.unit for s in ready(self.pid)), ["", "%"])
+        self.assertEqual(len(ask(self.pid, [self.A1C | {"value": "6.7"}])["asks"]), 1, "the last one with a unit counts")
+
+    def test_the_answer_is_for_that_result_alone(self):
+        yes = unit_of(ask(self.pid, [self.A1C]), "Yes, in %")
+        self.assertIsNone(ask(self.pid, [self.A1C | {"value": "48"}], answers=yes)["asks"][0]["picked"])
+        for r in ({"test": "Hemoglobin A1c", "value": "6.5", "unit": "%"}, {"test": "Ferritin", "value": "40"}, {"test": "a1c", "value": "Normal"}):   # (not asked: the answer is none)
+            got = ask(self.pid, [r], answers=yes)
+            self.assertEqual([got["asks"], got["can_save"]], [[], True], r)
+        both = ask(self.pid, [self.A1C, self.A1C | {"value": "6.6"}])["asks"]
+        self.assertEqual([q["said"] for q in both], ["Last time Hemoglobin A1c was in %. Is 6.5 too?", "Last time Hemoglobin A1c was in %. Is 6.6 too?"])
+
+    def test_the_same_result_with_and_without_its_unit(self):
+        rows = [self.A1C, self.A1C | {"unit": "%"}]
+        self.assertEqual(self.said(rows, "Yes, in %"), [{"row": 1, "field": "test", "said": "This is the same as result 1."}])
+        self.assertEqual(self.said(rows, "No unit"), [])
+
+    def said(self, rows, wanted):
+        return ask(self.pid, rows, answers=unit_of(ask(self.pid, rows), wanted))["problems"]
+
+    def two(self, *labs):
+        return profile("Two units (fictional)", [lab(name, unit, [[f"{d}T08:00:00", v, None, None, "", str(v)] for d, v in pts]) for name, unit, pts in labs])
+
+    def test_a_test_in_two_units(self):
+        """Which it is, is asked, the latest first: a unit that can't be turned into the other has a chart of its own, by a name with that unit."""
+        a1c = "Hemoglobin A1c"
+        for said, options, value, *labs in (
+                ("You have Neutrophils in K/µL and in %. Which unit is it in?", ["In K/µL", "In %"], "3.4", ("Neutrophils", "%", [("2024-03-01", 55)]), ("Neutrophils", "K/uL", [("2026-03-01", 3.2)])),
+                ("You have Neutrophils in % and in K/µL. Which unit is it in?", ["In %", "In K/µL"], "3.4", ("Neutrophils", "%", [("2024-03-01", 55), ("2026-05-01", 56)]), ("Neutrophils", "K/uL", [("2026-03-01", 3.2)])),
+                (f"You have {a1c} in mmol/mol and in %. Which unit is it in?", ["In mmol/mol", "In %"], "40", (a1c, "%", [("2024-03-01", 5.4)]), (a1c, "mmol/mol", [("2026-03-01", 38)])),
+                ("You have Glucose in mmol/L and in mg/dL. Which unit is it in?", ["In mmol/L", "In mg/dL"], "5.5", ("Glucose", "mg/dL", [("2024-03-01", 99)]), ("Glucose", "mmol/L", [("2026-03-01", 5.2)]))):
+            with self.subTest(said):
+                pid, row = self.two(*labs), {"test": labs[0][0], "value": value}
+                got = ask(pid, [row])
+                self.assertEqual([[q["said"], q["must"], [o["said"] for o in q["options"]], q["picked"]] for q in got["asks"]], [[said, True, [*options, "No unit"], None]])
+                self.assertFalse(got["can_save"])
+                for way, unit in ((f"In {units.said(x[1])}", x[1]) for x in labs):
+                    a, b = ask(pid, [row], answers=unit_of(got, way)), ask(pid, [row | {"unit": unit}])
+                    self.assertEqual(*([x[k] for k in ("said", "flags", "problems", "button")] for x in (a, b)), way)
+                    self.assertEqual(len(a["asks"]), len(b["asks"]) + 1)
+                none = ask(pid, [row], answers=unit_of(got, "No unit"))["said"][1]
+                self.assertIn(f"No unit: last time it was in {options[0][3:]}.", none)
+                self.assertNotIn("Last time it was 55", none)
+
+    def test_the_last_one_said_is_the_newest(self):
+        pid = self.two(("Neutrophils", "%", [("2024-03-01", 55)]), ("Neutrophils", "K/uL", [("2026-03-01", 3.2)]))
+        said = ask(pid, [{"test": "Neutrophils", "value": "3.4", "unit": "%"}])["said"][1]
+        self.assertIn("An earlier one was 55 %.", said)
+        self.assertNotIn("ast time", said)
+
+    def test_the_newest_had_no_unit(self):
+        pid = self.two(("Hemoglobin A1c", "%", [("2024-03-01", 5.4)]), ("Hemoglobin A1c", "", [("2026-03-01", 5.5)]))
+        got = ask(pid, [self.A1C])
+        self.assertEqual([q["said"] for q in got["asks"]], ["The last Hemoglobin A1c with a unit was in %. Is this one too?"])
+        self.assertIn("No unit: the last one with a unit was in %.", ask(pid, [self.A1C], answers=unit_of(got, "No unit"))["said"][1])
+        self.assertEqual([q["said"] for q in ask(pid, [self.A1C, self.A1C | {"value": "6.6"}])["asks"]],
+                         [f"The last Hemoglobin A1c with a unit was in %. Is {v} too?" for v in ("6.5", "6.6")])
+
+    def test_a_unit_too_long_to_type_isnt_asked_about(self):
+        long = "milligrams per decilitre of blood"
+        self.assertGreater(len(long), phone_type.MOST["unit"])
+        got = ask(self.two(("Zzyzx factor", long, [("2026-03-01", 5)])), [{"test": "Zzyzx factor", "value": "6"}])
+        self.assertEqual([got["asks"], got["can_save"]], [[], True])
+        got = ask(self.two(("Zzyzx factor", "\u3164", [("2026-03-01", 5)])), [{"test": "Zzyzx factor", "value": "6"}])
+        self.assertEqual([got["asks"], got["can_save"]], [[], True], "nor one that can't be seen")
+
+    def test_a_unit_is_said_without_what_cant_be_seen(self):
+        pid = self.two(("Zzyzx factor", "mg\u200b/\u3164dL", [("2026-03-01", 5)]))
+        got = ask(pid, [{"test": "Zzyzx factor", "value": "6"}])
+        got = ask(pid, [{"test": "Zzyzx factor", "value": "6"}], answers=unit_of(got, "Yes, in mg/dL"))
+        self.assertIn("Zzyzx factor 6 mg/dL,", got["said"][1])
+        self.assertNotRegex(json.dumps(got, ensure_ascii=False), "[\u200b\u3164]")
+
+    def test_never_had_one(self):
+        pid = profile("No unit at all", [lab("INR", "", [["2026-01-01T08:00:00", 1.0, None, None, "", "1.0"]])])
+        self.assertEqual(ask(pid, [{"test": "INR", "value": "1.1"}])["asks"], [])
 
 
 class Slips(unittest.TestCase):
@@ -474,7 +583,7 @@ class Slips(unittest.TestCase):
         self.assertEqual(line(value="114", unit="g/L", low="117", high="155"), "Hemoglobin 114 g/L, below 117–155")   # (the same in another unit)
         self.assertIn("Last time it was 11.2 g/dL", line(unit="g/L"))
         self.assertIn("Last time it was 11.2 g/dL", line(value="0"))
-        self.assertEqual(line(unit=""), "Hemoglobin 11.4, below 11.7–15.5. No unit: last time it was in g/dL.")
+        self.assertEqual(line(unit=""), "Hemoglobin 11.4, below 11.7–15.5. No unit: last time it was in g/dL. It starts another chart of this lab.")
 
     def test_two_values_for_one_time(self):
         two = [HB, HB | {"value": "11.5"}, {"test": "Culture", "value": "Negative"}, {"test": "Culture", "value": "Positive"}]
@@ -542,9 +651,9 @@ class Yours(unittest.TestCase):
                                 lab("Copper", "ug/dL", [["2026-03-01T08:00:00", 90, None, None, "", "90"]])])
         got = form(pid)
         self.assertEqual(got["yours"], [
-            {"name": "Culture", "unit": "", "hint": None}, {"name": "Platelets", "unit": "K/uL", "hint": "Last time: 150–400 K/µL"},
-            {"name": "Hemoglobin", "unit": "g/dL", "hint": "Last time: 11.7–15.5 g/dL"}, {"name": "Copper", "unit": "ug/dL", "hint": "Last time: µg/dL"},
-            {"name": "Zinc", "unit": "ug/dL", "hint": "Last time: ≥ 60 µg/dL"}, {"name": "INR", "unit": "", "hint": None}])
+            {"name": "Culture", "unit": "", "hint": None}, {"name": "Platelets", "unit": "K/uL", "hint": "Range last time: 150–400 K/µL"},
+            {"name": "Hemoglobin", "unit": "g/dL", "hint": "Range last time: 11.7–15.5 g/dL"}, {"name": "Copper", "unit": "ug/dL", "hint": "Unit last time: µg/dL"},
+            {"name": "Zinc", "unit": "ug/dL", "hint": "Range last time: ≥ 60 µg/dL"}, {"name": "INR", "unit": "", "hint": None}])
         listed = [x["name"] for g in phone_labs.labs(made.DB, pid, made.UID)["groups"] for x in g["labs"]]
         self.assertEqual(sorted(set(listed)), sorted(x["name"] for x in got["yours"]))
         self.assertFalse({"Hemoglobin", "Platelets", "Platelet Count"} & set(got["labs"]))
@@ -555,16 +664,17 @@ class Yours(unittest.TestCase):
         pid = profile("Hint")
         save(pid, [{**HB, "low": "", "high": ""}], day="2026-03-01", lab="Willow Creek")
         save(pid, [{**HB, "value": "114", "unit": "g/L", "low": "117", "high": "155"}], day="2026-06-01", lab="Quest")
-        self.assertEqual(form(pid)["yours"], [{"name": "Hemoglobin", "unit": "g/L", "hint": "Last time: 117–155 g/L, Quest"}])
+        self.assertEqual(form(pid)["yours"], [{"name": "Hemoglobin", "unit": "g/L", "hint": "Range last time: 117–155 g/L, Quest"}])
 
     def test_the_hint_after_a_result_without_a_unit(self):
         pid = profile("No unit", [hb(12.1, 11.2)])
         was = form(pid)["yours"]
-        self.assertEqual(was[0]["hint"], "Last time: 11.7–15.5 g/dL")
+        self.assertEqual(was[0]["hint"], "Range last time: 11.7–15.5 g/dL")
         for day in ("2026-11-10", "2026-11-11"):
-            save(pid, [{"test": "Hemoglobin", "value": "11.9"}], day=day)
+            rows = [{"test": "Hemoglobin", "value": "11.9"}]
+            save(pid, rows, day=day, answers=unit_of(ask(pid, rows, day=day), "No unit"))
         self.assertEqual(form(pid)["yours"], was)
-        self.assertIn("No unit: last time it was in g/dL.", ask(pid, [{"test": "Hemoglobin", "value": "11.8"}])["said"][1])
+        self.assertIn("No unit: the last one with a unit was in g/dL.", ask(pid, [{"test": "Hemoglobin", "value": "11.8"}])["said"][1])
         pid = profile("No unit first", [lab("Hemoglobin", "", [["2026-01-04T08:00:00", 11.9, None, None, "", "11.9"]]), hb(12.1, 11.2)])
         self.assertIn("No unit: last time it was in g/dL.", ask(pid, [{"test": "Hemoglobin", "value": "11.8"}])["said"][1])
 
@@ -632,6 +742,220 @@ class Yours(unittest.TestCase):
         zinc = next(o["value"] for o in a["options"] if o["said"].startswith("Zinc"))
         self.assertEqual(save(pid, rows, answers={a["id"]: zinc})["said"][1], "Metal 91 µg/dL, no reference range")
         self.assertEqual({s.recorded: len(s.points) for s in ready(pid)}, {"Ferritin": 1, "Zinc": 2})
+
+    def creatinines(self):
+        """A blood and a urine creatinine, each with its own code, recorded by one name."""
+        return profile("Creatinines (fictional)", {"labs": [
+            lab("Creatinine", "mg/dL", [["2026-02-01T08:00:00", 1.0, 0.6, 1.2, "", "1.0"]], loinc="2160-0", key="loinc:2160-0|mg/dL"),
+            lab("Creatinine", "g/L", [["2026-03-02T08:00:00", 1.4, None, None, "", "1.4"]], "Urinalysis", loinc="2161-8", key="loinc:2161-8|g/L")],
+            "events": [{"id": 1, "t": "2026-03-02T08:00:00", "k": "labitem", "title": "Creatinine", "sub": "", "hidden": 1}],
+            "details": {"1": {"type": "result", "specimen": "urine", "rows": [["Creatinine", "1.4", "g/L", "", ""]]}}})
+
+    def points(self, pid):
+        return sorted((s.recorded, s.unit, [p.said for p in s.points]) for s in ready(pid))
+
+    def test_two_tests_of_one_name(self):
+        """Told apart by their codes: which it is, is asked, and none is turned into the other's unit."""
+        pid, serum, urine = self.creatinines(), "Creatinine: 1.0 mg/dL, Feb 1, 2026", "Creatinine: 1.4 g/L, Mar 2, 2026, urine"
+        rows = [{"test": "Creatinine", "value": "1.1", "unit": "g/L"}]
+        got = ask(pid, rows)
+        a, = got["asks"]
+        self.assertEqual([a["said"], a["must"], a["picked"], [o["said"] for o in a["options"]]], ["You have more than one lab called “Creatinine”. Which one is it?", True, None, [serum, urine]])
+        self.assertFalse(got["can_save"])
+        way = {o["said"]: o["value"] for o in a["options"]}
+        wrong = ask(pid, rows, answers={a["id"]: way[serum]})
+        self.assertEqual([[p["field"], p["said"]] for p in wrong["problems"]], [["unit", "That Creatinine is in mg/dL here, and in g/L it would be another lab's. Type it in mg/dL."]])
+        self.assertEqual([q["picked"] for q in wrong["asks"]], [way[serum]], "it can be picked again")
+        said = save(pid, rows, answers={a["id"]: way[urine]})["said"][1]
+        self.assertTrue(said.startswith("Creatinine 1.1 g/L"), said)
+        self.assertNotIn("mg/dL", said)
+        self.assertEqual(self.points(pid), [("Creatinine", "g/L", ["1.4", "1.1"]), ("Creatinine", "mg/dL", ["1.0"])])
+        again = ask(pid, rows, answers={q["id"]: next(o["value"] for o in q["options"] if o["said"].endswith("urine")) for q in ask(pid, rows)["asks"] if q["id"].startswith("lab:")})
+        self.assertIn("is already here", again["already"])
+
+    def test_two_tests_of_one_name_without_the_unit(self):
+        """The chart that's picked says which unit is asked about."""
+        pid = self.creatinines()
+        rows = [{"test": "Creatinine", "value": "1.1"}]
+        a, = ask(pid, rows)["asks"]
+        for of, unit, points in (("urine", "g/L", [("Creatinine", "g/L", ["1.4", "1.1"]), ("Creatinine", "mg/dL", ["1.0"])]), ("2026", "mg/dL", [("Creatinine", "g/L", ["1.4"]), ("Creatinine", "mg/dL", ["1.0", "1.1"])])):
+            pid = self.creatinines()
+            first, = ask(pid, rows)["asks"]
+            answers = {first["id"]: next(o["value"] for o in first["options"] if o["said"].endswith(of))}
+            got = ask(pid, rows, answers=answers)
+            self.assertEqual([q["said"] for q in got["asks"]], [first["said"], f"Last time Creatinine was in {unit}. Is this one too?"])
+            save(pid, rows, answers={**answers, **unit_of(got, f"Yes, in {unit}")})
+            self.assertEqual(self.points(pid), points)
+
+    def told_apart(self, name, other, **code):
+        """Two tests of one name as an import names them now: the second told apart in its name."""
+        return profile("Told apart (fictional)", {"labs": [
+            lab(name, "mg/dL", [["2026-02-01T08:00:00", 1.0, 0.6, 1.2, "", "1.0"]]), lab(other, "g/L", [["2026-03-02T08:00:00", 1.4, None, None, "", "1.4"]], **code)]})
+
+    def test_one_the_importer_told_apart_by_its_name(self):
+        """By its code or by what it was measured in: which it is, is asked where the plain name is typed, never where the chart's own whole name is."""
+        blood = common.canonical_lab("Glucose")
+        for name, typed, other, code, plain in (("Creatinine", "creatinine", common.series_name("Creatinine", "2161-8"), {"loinc": "2161-8", "key": "loinc:2161-8"}, "Creatinine"),
+                                                (blood, "Glucose", common.series_name("Glucose", None, "Urinalysis"), {}, "Glucose (urine)")):
+            self.assertNotIn(other, (name, plain if code else None))
+            for value, unit, on_blood, on_other in (("1.1", "g/L", "110", "1.1"), ("140", "mg/dL", "140", "1.40")):
+                with self.subTest(other, unit=unit):
+                    rows, pid = [{"test": typed, "value": value, "unit": unit}], self.told_apart(name, other, **code)
+                    got = ask(pid, rows)
+                    a, = got["asks"]
+                    self.assertEqual([a["said"], a["picked"], [o["said"] for o in a["options"]], got["can_save"]],
+                                     [f"You have more than one lab called “{typed}”. Which one is it?", None, [f"{name}: 1.0 mg/dL, Feb 1, 2026", f"{plain}: 1.4 g/L, Mar 2, 2026"], False])
+                    save(pid, rows, answers={a["id"]: a["options"][1]["value"]})
+                    self.assertEqual(self.points(pid), sorted([(name, "mg/dL", ["1.0"]), (other, "g/L", ["1.4", on_other])]))
+                    pid = self.told_apart(name, other, **code)
+                    a, = ask(pid, rows)["asks"]
+                    save(pid, rows, answers={a["id"]: a["options"][0]["value"]})
+                    self.assertEqual(self.points(pid), sorted([(name, "mg/dL", ["1.0", on_blood]), (other, "g/L", ["1.4"])]))
+                    pid = self.told_apart(name, other, **code)
+                    self.assertEqual(ask(pid, [{"test": other, "value": value, "unit": unit}])["asks"], [])
+                    save(pid, [{"test": other, "value": value, "unit": unit}])
+                    self.assertEqual(self.points(pid), sorted([(name, "mg/dL", ["1.0"]), (other, "g/L", ["1.4", on_other])]))
+            pid = self.told_apart(name, other, **code)
+            a, = ask(pid, [{"test": typed, "value": "1.2"}])["asks"]
+            got = ask(pid, [{"test": typed, "value": "1.2"}], answers={a["id"]: a["options"][1]["value"]})
+            self.assertIn("was in g/L. Is this one too?", got["asks"][1]["said"])
+
+    def test_a_unit_that_has_a_chart_here(self):
+        """A test with a chart for each of two units that can't be converted: the unit, typed or picked, says which, and nothing more is asked."""
+        t = "2026-02-01T08:00:00"
+        for first, (unit, other) in itertools.product(("K/µL", "%"), (("K/µL", "%"), ("%", "K/µL"))):
+            two = sorted([lab("Neutrophils", "K/µL", [[t, 4.1, None, None, "", "4.1"]]), lab("Neutrophils", "%", [[t, 60, None, None, "", "60"]])], key=lambda s: s["unit"] != first)
+            for typed in ("", unit):
+                with self.subTest(first=first, unit=unit, typed=typed):
+                    pid, rows, answers = profile("Two charts (fictional)", {"labs": two}), [{"test": "Neutrophils", "value": "4.3", "unit": typed}], {}
+                    if not typed:
+                        a, = ask(pid, rows)["asks"]
+                        answers = {a["id"]: next(o["value"] for o in a["options"] if o["said"] == f"In {unit}")}
+                    got, was = ask(pid, rows, answers=answers), {s.unit: s.recorded for s in ready(pid)}
+                    self.assertEqual((len(got["asks"]), got["can_save"]), (len(answers), True))
+                    self.assertTrue(got["said"][1].startswith(f"{was[unit]} 4.3 {unit}"), got["said"])
+                    save(pid, rows, answers=answers)
+                    self.assertEqual({(s.recorded, s.unit): len(s.points) for s in ready(pid)}, {(was[unit], unit): 2, (was[other], other): 1})
+            for units_ in ((unit, other), (other, unit)):   # (both in one form, as a differential has them)
+                pid, was = profile("Both (fictional)", {"labs": two}), {"K/µL": "Neutrophils (K/µL)", "%": "Neutrophils (%)", first: "Neutrophils"}
+                rows = [{"test": "Neutrophils", "value": "4.3" if u == "K/µL" else "61", "unit": u} for u in units_]
+                self.assertEqual(ask(pid, rows)["asks"], [])
+                save(pid, rows)
+                self.assertEqual({(s.recorded, s.unit): len(s.points) for s in ready(pid)}, {(was[u], u): 2 for u in units_})
+        pid = profile("One chart (fictional)", {"labs": two[:1]})
+        self.assertEqual(len(ask(pid, [{"test": "Neutrophils", "value": "4.3", "unit": "K/µL"}])["asks"]), 1, "a new chart is said first")
+
+    def on(self, pid):
+        return sorted((s.recorded, s.unit, len(s.points)) for s in ready(pid))
+
+    def test_a_chart_with_a_code_the_list_has_not(self):
+        """The records' code goes with what's typed for that chart, so it's on it and no other's begun beside it."""
+        t, name = "2026-02-01T08:00:00", "Lipoprotein (a)"
+        of = lambda unit, code=None: lab(name, unit, [[t, 9, None, None, "", "9"]], **({"loinc": code, "key": f"loinc:{code}|{unit}"} if code else {"key": f"csv:{name}|{unit}"}))   # noqa: E731
+        row = {"test": name, "value": "52", "unit": "nmol/L"}
+        for a in ("30522-7", None):
+            with self.subTest(a):
+                pid = profile("Coded (fictional)", {"labs": [of("mg/dL", a), of("nmol/L", "30522-7")]})
+                was = {s.unit: s.recorded for s in ready(pid)}
+                got = ask(pid, [row])
+                self.assertEqual((got["asks"], got["said"][1].split(",")[0]), ([], f"{was['nmol/L']} 52 nmol/L"))
+                save(pid, [row])
+                self.assertEqual(self.on(pid), sorted([(was["mg/dL"], "mg/dL", 1), (was["nmol/L"], "nmol/L", 2)]))
+
+        labs = {"labs": [of("mg/dL", "30522-7"), of("nmol/L", "30522-7"), {**of("nmol/L"), "key": "csv:beside"}]}   # (one with it and one without, in one unit: two charts)
+        for n in (0, 1):
+            pid = profile("One of the two (fictional)", labs)
+            a, = ask(pid, [row])["asks"]
+            self.assertEqual([a["said"], a["picked"], [o["said"].split(":")[0] for o in a["options"]]], [f"You have more than one lab called “{name}”. Which one is it?", None, [f"{name} (nmol/L)", name]])
+            save(pid, [row], answers={a["id"]: a["options"][n]["value"]})
+            self.assertEqual(self.on(pid), sorted([(name, "mg/dL", 1), (f"{name} (nmol/L)", "nmol/L", 2 - n), (name, "nmol/L", 1 + n)]))
+
+    def test_one_chart_by_its_name_and_by_its_tests(self):
+        name, t = "Creatinine (LOINC 2161-8)", "2026-02-01T08:00:00"
+        pid = profile("Named for its unit (fictional)", {"labs": [lab(name, u, [[t, 9, None, None, "", "9"]], loinc="2161-8", key=f"loinc:2161-8|{u}") for u in ("g/L", "umol/L")]})
+        save(pid, [{"test": name, "value": "71.5", "unit": "umol/L"}, {"test": f"{name} (umol/L)", "value": "44", "unit": "umol/L"}])
+        self.assertEqual(self.on(pid), [(name, "g/L", 1), (f"{name} (umol/L)", "µmol/L", 3)])
+
+    def test_a_chart_without_a_unit(self):
+        t = "2026-02-01T08:00:00"
+        rows = [{"test": "Neutrophils", "value": "61", "unit": "%"}, {"test": "Neutrophils", "value": "2.2", "unit": ""}]
+        for typed in (rows, rows[::-1]):
+            pid = profile("No unit (fictional)", {"labs": [lab("Neutrophils", u, [[t, 9, None, None, "", "9"]], key=f"csv:neutrophils|{u}") for u in ("%", "")]})
+            save(pid, typed, answers=unit_of(ask(pid, typed), "No unit"))
+            self.assertEqual(self.on(pid), [("Neutrophils", "", 2), ("Neutrophils", "%", 2)])
+
+    def test_wherever_it_goes_is_said(self):
+        """Random records of one test, with a code, another or none, in two units and none, and what's typed for them: each result is on the chart it's said to be on,
+        of the test that was picked; a chart is begun only where that's said, and none in a unit that has one but where it's said."""
+        tests = (("Lipoprotein (a)", ("mg/dL", "nmol/L"), "30522-7"), ("Neutrophils", ("K/µL", "%"), "770-8"), ("Creatinine (LOINC 2161-8)", ("g/L", "µmol/L"), "2161-8"),
+                 ("Fictin", ("mg/L", "U"), "99999-1"), ("Hemoglobin", ("g/dL", "%"), "718-7"))
+        for seed in range(int(os.environ.get("TYPE_WALK", 24))):
+            r = random.Random(seed)
+            name, its, code = r.choice(tests)
+            other = r.random() < .3
+
+            def an_import(n, month):
+                out = []
+                for i, unit in enumerate(r.sample((*its, ""), n)):
+                    c, v = r.choice((None, code, "88888-8" if other else code)), r.choice((3, 5, 7))
+                    out.append(lab(name, unit, [[f"2026-0{month}-0{i + 1}T08:00:00", v, None, None, "", str(v)]], key=f"loinc:{c}|{unit}|{i}" if c else f"csv:{name}|{unit}|{i}", **({"loinc": c} if c else {})))
+                return {"labs": out}
+            pid = profile("Walk (fictional)", an_import(r.choice((1, 2, 2, 3)), 1))
+            for step in range(2):
+                before = {s.key: s for s in ready(pid)}
+                rows = [{"test": r.choice([name, *(s.recorded for s in before.values())]), "value": f"{r.randint(2, 9)}.{step}{n}1", "unit": r.choice((*its, "")).replace("µ", r.choice("µu"))}
+                        for n in range(r.randint(1, 3))]
+                answers = {}
+                while (left := [q for q in ask(pid, rows, answers=answers)["asks"] if q["must"] and q["picked"] is None]):
+                    answers[left[0]["id"]] = r.choice(left[0]["options"])["value"]
+                got = ask(pid, rows, answers=answers)
+                with self.subTest(seed=seed, step=step, rows=rows, said=got["said"]):
+                    if got["can_save"]:
+                        save(pid, rows, answers=answers)
+                        after = {s.key: s for s in ready(pid)}
+                        where = [next(s for s in after.values() if x["value"] in [p.said for p in s.points]) for x in rows]
+                        self.assertEqual([w.startswith(f"{s.name} {x['value']}") for w, s, x in zip(got["said"][1:], where, rows, strict=True)], [True] * len(rows))
+                        was = {(s.recorded, s.unit) for s in before.values()}
+                        begun = [(s.recorded, s.unit) not in was for s in where]
+                        asked = any("own chart" in o["said"] for q in got["asks"] for o in q["options"] if o["value"] == q["picked"])
+                        for new, w in zip(begun, got["said"][1:], strict=True):
+                            self.assertTrue(phone_type.NEW_CHART in w or asked if new else phone_type.NEW_CHART not in w, w)
+                        self.assertFalse(any(new and s.unit in {u for _, u in was} and phone_type.NEW_CHART not in w for new, s, w in zip(begun, where, got["said"][1:], strict=True)))
+                        picked = [before[q["picked"]] for q in got["asks"] if q["picked"] in before]
+                        if len(rows) == len(picked) == 1:
+                            self.assertEqual(*((s.code or common.loinc_of(name) or "") for s in (where[0], picked[0])))
+                    else:
+                        self.assertTrue(got["problems"])
+                if not step and r.random() < .5:
+                    bring(pid, an_import(1, 2))
+
+    def test_two_alike_of_one_name_in_one_form(self):
+        """Meant for two tests: typed by its whole name, the other is told from the first. Where neither has a name of its own there's none to type."""
+        for other, code in (("Glucose (urine)", {}), (common.series_name("Creatinine", "2161-8"), {"loinc": "2161-8", "key": "loinc:2161-8"})):
+            name = "Creatinine" if code else common.canonical_lab("Glucose")
+            row = {"test": "Creatinine" if code else "Glucose", "value": "1.4", "unit": "g/L"}
+            pid = self.told_apart(name, other, **code)
+            a, = ask(pid, [row, row])["asks"]
+            urine = {a["id"]: a["options"][1]["value"]}
+            self.assertEqual(ask(pid, [row, row], answers=urine)["problems"],
+                             [{"row": 1, "field": "test", "said": f"This is the same as result 1. If one of them is another test, pick that one above, and type “{other}” for the other."}])
+            self.assertEqual(ask(pid, [row, row | {"test": other}], answers=urine)["can_save"], False, "both are that one still")
+            for picked in ({}, {a["id"]: a["options"][0]["value"]}):
+                self.assertEqual(ask(pid, [row, row], answers=picked)["problems"],
+                                 [{"row": 1, "field": "test", "said": f"This is the same as result 1. If it's another test, type its whole name, like “{other}”."}])
+            self.assertEqual(ask(pid, [row, row | {"test": other}], answers=picked)["problems"], [])
+            save(pid, [row, row | {"test": other}], answers=picked)
+            self.assertEqual([len(said) for _, _, said in self.points(pid)], [2, 2], "one on each")
+        row = {"test": "Creatinine", "value": "1.4", "unit": "g/L"}
+        self.assertEqual(ask(self.creatinines(), [row, row])["problems"], [{"row": 1, "field": "test", "said": "This is the same as result 1."}])
+
+    def test_both_of_one_name_in_one_form(self):
+        pid = self.creatinines()
+        rows = [{"test": "Creatinine", "value": "1.1", "unit": "g/L"}, {"test": "Creatinine", "value": "1.2", "unit": "mg/dL"}]
+        asks = ask(pid, rows)["asks"]
+        self.assertEqual([q["said"] for q in asks], [f"You have more than one lab called “Creatinine”. Which one is {x}?" for x in ("1.1 g/L", "1.2 mg/dL")])
+        save(pid, rows, answers={q["id"]: next(o["value"] for o in q["options"] if o["said"].endswith("urine") == ("g/L" in q["said"])) for q in asks})
+        self.assertEqual(self.points(pid), [("Creatinine", "g/L", ["1.4", "1.1"]), ("Creatinine", "mg/dL", ["1.0", "1.2"])])
 
     def test_the_units_are_read_as_written(self):
         got = form(profile("Units"))["units"]

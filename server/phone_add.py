@@ -30,6 +30,8 @@ SCAN_FULL_SAID = "There isn't enough space on this phone to save this scan. Your
 COUNT_SAID = "Say how many pages were scanned."
 OTHER_PAGES_SAID = "The pages here aren't all of this scan, or not only this scan's, so nothing was saved. Scan them again."
 AHEAD_SAID = "That day is still to come. Give the date on the paper."
+BACKUP_SAID = "This is a Sanguity backup. Bringing it back replaces everything on this phone."
+TITLE_SAID = f"A title is at most {doc_add.TITLE_MAX} characters."
 DAY_SAID = "Give the date on the paper as a day of the calendar."
 ADDING = "phone_adding:"      # the meta row there is for an upload, by its id, from its first moment until its import is queued
 NAME_BYTES, ENDING_BYTES = 200, 20   # the longest a name is kept, and its ending
@@ -41,6 +43,12 @@ class Refused(Exception):
     def __init__(self, said, status=400):
         super().__init__(said)
         self.status = status
+
+
+class Backup(Refused):
+    """One of the files is a backup made on a phone: it's brought back, not added."""
+    def __init__(self):
+        super().__init__(BACKUP_SAID, 409)
 
 
 # ---------------------------------------------------------------- the plain copies
@@ -175,7 +183,7 @@ def title(names):
 
 def add(db, pid, who, names, folder):
     """The files in folder (taken()'s), named by names, as an import of profile pid, queued: its job's id. who: the
-    account's row. Refused in words, with nothing left of it, for whatever stops it."""
+    account's row. Backup where one of them is a phone's backup; Refused in words, with nothing left of it, for whatever stops it."""
     if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
         raise Refused(NONE_SAID)
     if folder is None:
@@ -184,6 +192,10 @@ def add(db, pid, who, names, folder):
     try:
         with _folder(folder) as at:
             files = [(name, _size(at, n)) for n, name in enumerate(apart(names))]
+            for n in range(len(files)):
+                with _open(at, n) as f:
+                    if phone_backup.is_one(f):
+                        raise Backup
             uploads.fits(files)
             need = sum(size for _, size in files)   # each is sealed, then read, and its plain copy gone in between
             if need > (free := _free()):
@@ -228,14 +240,7 @@ def scan(db, pid, who, pages, title=None, day=None):
         raise Refused(COUNT_SAID)
     if pages > doc_add.MAX_PAGES:
         raise Refused(f"One document can have at most {doc_add.MAX_PAGES} pages.")
-    if day is not None:
-        try:
-            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) or datetime.date.fromisoformat(day).year < 1900:
-                raise ValueError
-        except ValueError:
-            raise Refused(DAY_SAID) from None
-        if datetime.date.fromisoformat(day) > clock.today() + datetime.timedelta(1):   # (tomorrow: it may be there already)
-            raise Refused(AHEAD_SAID)
+    paper_day(day)
     path = os.path.join(_temporary() or "", SCAN)
     with _scanning:
         up = None
@@ -273,6 +278,19 @@ def scan(db, pid, who, pages, title=None, day=None):
     with contextlib.suppress(OSError, sqlite3.Error):   # (saved whatever becomes of the note: sweep clears it)
         dbm.meta_set(db, f"{ADDING}{up}", None)
     return {k: got[k] for k in ("doc", "title", "import")}
+
+
+def paper_day(day):
+    """Refused for a paper's day that isn't one, or is still to come; None is no day."""
+    if day is None:
+        return
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) or datetime.date.fromisoformat(day).year < 1900:
+            raise ValueError
+    except ValueError:
+        raise Refused(DAY_SAID) from None
+    if datetime.date.fromisoformat(day) > clock.today() + datetime.timedelta(1):   # (tomorrow: it may be there already)
+        raise Refused(AHEAD_SAID)
 
 
 def _pages(at, many):

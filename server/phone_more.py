@@ -12,12 +12,12 @@ there is, so a new one has to be put in its place.
 
 A record that can't be read closes none of this: the lists are then made of what can be (_seen), and "unread" says so.
 """
-import base64, contextlib, datetime, json, logging, re, sqlite3, threading
+import base64, contextlib, datetime, json, logging, re, sqlite3, threading, unicodedata
 
 from fastapi import HTTPException
 
-from . import (clock, crypto, cycle_tracking, db as dbm, ecg, edits, encounters, insurance, med_reminders, person, phone, phone_backup,
-               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, problems, records, series, settings, steady, summary, uploads, watch_store)
+from . import (bidi, clock, crypto, cycle_tracking, db as dbm, doc_add, ecg, edits, encounters, insurance, med_reminders, medications, ocr, person, phone, phone_backup,
+               phone_damage, phone_meds, phone_reminders, phone_timeline as pt, plainwords, problems, records, series, settings, steady, summary, uploads, watch_store)
 from .phone_timeline import BadCursor, LABEL, _dict, _list, _side
 from .plainwords import cut, line, no_day
 
@@ -27,6 +27,8 @@ ROWS, ROWS_BYTES = 50, 180_000   # changes in one answer, and what they may come
 NONE_SAID = "You haven't changed anything here."
 CAME_SAID, GONE_SAID, HIDDEN_SAID = "Came with an export", "Its record isn't here now", "The record is hidden"
 
+LINE_UNREAD = "some that can't be read"
+BESIDE_UNREAD = "Some allergies, conditions, medications or appointments can't be read, so they weren't searched."
 UNREAD_SAID = "Some of this couldn't be read, so it may not all be here."
 SHUT_SAID = "Damaged. Set it again."
 ALSO_SAID = "Saved, but this version can't show them. They're in every backup and export."
@@ -392,11 +394,122 @@ def _by_words(rows, words):
     return list(out.values())
 
 
+_NOTHING = re.compile(r"\W*(?:negative|nil(?: known)?|nkma|unknown allerg(?:y|ies)|(?:allerg(?:y|ies) )?not (?:recorded|known|on file)|allerg(?:y|ies) unknown)\W*", re.I)
+
+
+def nothing(words):
+    """Whether an allergy's or a reaction's words name nothing: those of problems._no_name, and more ("Negative", "Allergies not recorded")."""
+    return problems._no_name(words) or len(words) <= 200 and bool(_NOTHING.fullmatch(words))
+
+
+def _reactions(a):
+    """An allergy's reactions; one recorded as "None" is none."""
+    return [r for r in a["reactions"] if not nothing(r)]
+
+
 def _allergy_said(a):
     """An allergy's name (problems.allergies'); one whose words name nothing, or say that none is known, with its reactions, as the emergency card has
     them: "NKDA (Hives)"."""
-    bare = problems._no_name(a["name"]) or problems._only_none(a["name"])
-    return a["name"] + (f" ({', '.join(a['reactions'])})" if bare and a["reactions"] else "")
+    bare = nothing(a["name"]) or problems._only_none(a["name"])
+    return a["name"] + (f" ({', '.join(_reactions(a))})" if bare and _reactions(a) else "")
+
+
+_SAYS_NO = re.compile(r"\W*(?:no|none|not|den(?:y|ies|ied)|patient)\b", re.I)   # a name that begins so is the record's sentence, not a substance
+_TAGS = re.compile(r"\((?:disorder|finding|situation)\)", re.I)
+# what's no more of a condition's name than how it was coded: "Latex allergy, unspecified", "…, initial encounter"
+_CODED = re.compile(r"(?:,\s*(?:(?:initial|subsequent) encounter|sequela|(?:cause )?unspecified|unspecified (?:seasonality|trigger))\s*)+$", re.I)
+_HOW = r"(?:seasonal|perennial|chronic|mild|moderate|severe|intermittent|persistent)"
+_ILL = r"(?:rhinitis|conjunctivitis|rhinoconjunctivitis|asthma|(?:contact )?dermatitis)"
+_AIR = r"(?:pollens?|dust(?: mites?)?|(?:animal )?dander|mou?lds?|grass(?:es)?|trees?|weeds?|animal (?:\(cat\) \(dog\) )?hair|other allergens?)"
+_OTHER = r"(?!(?:and|or|but|with|in|of|to|be|not|no|never|cannot|can|could|yet|still|unable|cause|causes|\w+ly)\b)[\w-]+"   # a word of what it's to, and none that turns it round
+_ONE = rf"(?:(?:{_OTHER} ){{1,2}}allerg(?:y|ies)|(?:allergy|allergic reaction|anaphylaxis|hypersensitivity) to {_OTHER}(?: {_OTHER})?)"
+# the names with an allergy word that are no allergy to something, each the whole of a name: whatever says more than one of these is named (_names_one)
+_NOT_ONE = tuple(re.compile(x, re.I) for x in (
+    # a disease, with what's in the air as its cause and no other
+    rf"(?:{_HOW} )*(?:(?:non[- ]?)?allergic (?:{_HOW} )*{_ILL}|{_ILL}, (?:non[- ]?)?allergic|(?:hypersensitivity pneumonitis|(?:dentin(?:e|al)?|carotid sinus|visceral) hypersensitivity))"
+    rf"(?:,? {_HOW})*(?: due to {_AIR}(?:(?:,|,? and|,? or) {_AIR})*)?",
+    # a visit or a test
+    r"(?:encounter for )?(?:negative )?allergy (?:test(?:s|ing)?|shots?|immunotherapy)(?:[:,]? negative| \(negative\))?",
+    # somebody else's
+    r"family history of (?!.*\b(?:and|but|with|plus|also|personal|patient|has)\b)[\w'’-]+(?: [\w'’-]+)*",
+    # none after all
+    rf"{_ONE}(?: (?:was|is|has been))? ruled out|ruled out {_ONE}",
+    # none known, or that they were asked about
+    r"allerg(?:y|ies)[:,]? (?:nk[df]?a|nil(?: known)?|none(?: known)?|no known|reviewed)"))
+_LISTED = re.compile(r"allerg(?:y|ies): ?", re.I)
+_ABOUT = re.compile(r"\b(?:allerg\w*|anaphyla\w*|hypersensitiv\w*|to|of|due|caused|by|after|from|with|and|reactions?|disorders?|conditions?|shock|status|personal|history|substances?|seasonal|multiple|severe|mild|moderate|known|other|unspecified|unknown|"
+                    r"active|current|possible|suspected|acute|chronic)\b|[^\w\s]", re.I)   # of a condition's name, all but what it's to
+
+
+def _plain_or_quoted(name):
+    """A name within the app's own sentence: in quotes where its words would read as the app's ("No active allergies")."""
+    name = cut(line(name), 60)
+    return f"“{name}”" if _SAYS_NO.match(name) or problems._NKA.match(name) else name
+
+
+def _told_by(name):
+    """A name without what its code list adds."""
+    name = " ".join(_TAGS.sub(" ", name).split())
+    return name[:-200] + _CODED.sub("", name[-200:])
+
+
+def _to(name):
+    """The words of what an allergy is to, for telling one substance named twice: "Allergy to Penicillins (disorder)" is "Penicillin"'s."""
+    return frozenset(w.removesuffix("s") for w in _ABOUT.sub(" ", _told_by(name)).casefold().split())
+
+
+def _anaphylaxis(words):
+    return "anaphyla" in words.casefold() and not problems._NOT.search(words)
+
+
+def _names_one(name):
+    """Whether a condition is named as an allergy to something: every one with an allergy word, but where that's all it says, or its whole name is one
+    of the forms of _NOT_ONE or says that none is known. One too many is a nuisance, one too few is harm."""
+    if not _ALLERGIC.search(name) or not _to(name):
+        return False
+    name = _told_by(name).rstrip(" .,;:")
+    if len(name) > 200:   # (no form's)
+        return True
+    none = _LISTED.sub("", name, count=1) if _LISTED.match(name) else name
+    return not (any(x.fullmatch(name) for x in _NOT_ONE) or nothing(none) or problems._only_none(none))
+
+
+def _in_a_line(allergies, conditions, unread):
+    """[each allergy as the Overview's line names it]: those listed (problems.allergies'), but one that names nothing and gives no reaction; and
+    the conditions that name what an allergy is to (_names_one), "Allergy to penicillin", in quotes as they're recorded, where no other is to the same. First the
+    severe ones, by the record's words for it or an anaphylaxis; of these and of the rest, those listed before the conditions. unread: whether an allergy can't be read."""
+    named = sorted(((not _anaphylaxis(name), name, _to(name)) for c in conditions if c["active"] and _names_one(name := line(c["name"]))), key=lambda x: x[0])
+    out, had, worst = [], set(), {to for mild, _, to in named if not mild}
+    for a in allergies:
+        name, reactions = line(a["name"]), _reactions(a)
+        nameless = nothing(name)
+        if name and (reactions or not nameless):
+            said = f"one without a name ({', '.join(reactions)})" if nameless else _allergy_said(a)
+            severe = problems.grave(a["severity"]) or problems.high(a["criticality"]) or any(map(_anaphylaxis, reactions)) or _to(name) in worst
+            out.append((not severe, False, nameless, name.casefold(), _plain_or_quoted(said)))
+            had.add(_to(name))
+    for mild, name, to in named:
+        if to not in had:
+            out.append((mild, True, False, name.casefold(), f"“{cut(name, 60)}”"))
+            had.add(to)
+    return [said for *_, said in sorted(out)] + ([LINE_UNREAD] if unread and (out or unread != "maybe") else [])
+
+
+def _dated(p):
+    """A row with its date as its file wrote it, "2010" where it has a year alone (importers' "dated"), not the day it's kept as."""
+    written, date = p.get("dated"), p.get("date")
+    return {**p, "date": written} if isinstance(written, str) and isinstance(date, str) and _PARTLY.fullmatch(written) and date.startswith(written) else p
+
+
+def written_alone(p):
+    """(a problem's date as its file has it, "Since 2010") where that has no day ("Noted 2010" of an allergy); None for any other."""
+    q = _dated(p)
+    return None if q is p else (q["date"], _since(None, "Noted" if p.get("type") == "Allergy" else "Since", q["date"])["day_said"])
+
+
+def _level(a):
+    """How bad an allergy is by its records, as the doctor summary has it ("Severe · Criticality: High"); that some say it ended is said apart."""
+    return summary.allergy_level({k: v for k, v in a.items() if k != "ended"})
 
 
 def _also_ended(name, said):
@@ -406,16 +519,19 @@ def _also_ended(name, said):
 
 def _problems(data, metas):
     """What a profile's records say of its allergies and conditions, by the rules of the emergency card and the doctor summary (problems.py), but that no allergy
-    record that wasn't taken back goes unsaid: {"allergies", "conditions": [[name, date]], "none": the records that wholly say none is known, each in its words
+    record that wasn't taken back goes unsaid: {"allergies", "conditions": [[name, date]] (an allergy's
+    reactions and how bad it is after them), "none": the records that wholly say none is known, each in its words
     with those who recorded these; "ended", "past": those not current; "allergies_ended", "conditions_ended":
-    of those listed, what other records say ended; "only_none": whether none known is all they say of allergies, "unread": whether a row can't be read}. metas: the imports' own."""
+    of those listed, what other records say ended; "only_none": whether none known is all they say of allergies, "unread": whether a row can't be read;
+    "line": _in_a_line's; "names": {"allergies", "conditions"}, every name there is, ended or not}. metas: the imports' own."""
     left, isnt = [], lambda p: bool(problems._WRONG.match(problems._text(p.get("status"))))   # taken back
     for m in metas:
         records.meta_of(m, left)
     every, none = _allergy_rows(data)
     alone, over = {id(p) for p, _ in none}, lambda p: bool(problems._ENDED.match(problems._text(p.get("status"))))
     rows = [p for p in every if isinstance(p, dict) and id(p) not in alone]
-    allergies, conditions = problems.allergies({"problems": rows})[0], problems.conditions({"problems": rows})
+    as_written = {"problems": [_dated(p) for p in rows]}
+    allergies, conditions = problems.allergies(as_written)[0], problems.conditions(as_written)
     listed = {a["name"].lower() for a in allergies}
     past = problems.allergies({"problems": [{**p, "status": ""} for p in rows if p.get("type") == "Allergy" and not isnt(p) and problems._allergy_name(p).lower() not in listed]})[0]
     ended = {a["name"].lower(): f"“{_allergy_said(a)}”" if problems._NKA.match(a["name"]) else _allergy_said(a) for a in past}   # ("No known drug allergies except penicillin")
@@ -424,11 +540,15 @@ def _problems(data, metas):
             ended.setdefault(words.lower(), f"“{words}”")
     said = {id(p): words for p, words in none}
     current = [p for p, _ in none if not over(p)]
+    blind = any(p.get("type") == "Allergy" and not isnt(p) and not over(p) and not line(problems._allergy_name(p)) and not problems._reacted(p) for p in rows)
+    dropped = any(x[:2] == ("meta", "problems") for x in left)   # (a row that's nothing readable may be an allergy or a condition)
+    nameless = [{"name": "None", "reactions": problems.reactions(p), "severity": problems._text(p.get("severity")), "criticality": problems._text(p.get("criticality"))}
+                for p in rows if p.get("type") == "Allergy" and not isnt(p) and not over(p) and not line(problems._allergy_name(p)) and problems._reacted(p)]
     was = {}   # {a current condition: the rows that say it isn't}
     for p in rows:
         if p.get("type") != "Allergy" and problems._status(p) not in problems._CURRENT + problems._LEFT_OUT:
             was.setdefault(problems._text(p.get("name")).casefold(), []).append(p)
-    return {"allergies": [[_allergy_said(a), a["date"]] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
+    return {"allergies": [[_allergy_said(a), a["date"], "" if _allergy_said(a) != a["name"] else ", ".join(_reactions(a)), _level(a)] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
             "none": "; ".join(w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for w, srcs in _by_words(current, lambda p: said[id(p)])),
             "ended": sorted(ended.values(), key=lambda w: w.strip("“").lower()),
             "past": [f"{c['name']} ({c['status']})" for c in conditions if not c["active"]],
@@ -436,24 +556,51 @@ def _problems(data, metas):
             "conditions_ended": [_also_ended(c["name"], _by_words(was[c["name"].casefold()], lambda p: problems._text(p.get("status"))))
                                  for c in conditions if c["active"] and c["name"].casefold() in was],
             "only_none": bool(current) and not (allergies or ended or any(_ALLERGIC.search(problems._text(p.get("name"))) for p in rows if not isnt(p))),
-            "unread": any(x[:2] == ("meta", "problems") for x in left)
-            or any(not isnt(p) and not line(problems._allergy_name(p) if p.get("type") == "Allergy" else problems._text(p.get("name"))) for p in rows)}
+            "line": _in_a_line([*allergies, *nameless], conditions, blind or dropped and "maybe"),
+            "names": {k: list(dict.fromkeys(n for p in every if isinstance(p, dict) and not isnt(p) and (p.get("type") == "Allergy") == (k == "allergies")
+                                            and (n := line(problems._allergy_name(p) if k == "allergies" else problems._text(p.get("name")))))) for k in ("allergies", "conditions")},
+            "unread": dropped or any(not isnt(p) and not line(problems._allergy_name(p) if p.get("type") == "Allergy" else problems._text(p.get("name"))) for p in rows)}
+
+
+def _read_problems(there, pid):
+    metas = lambda: [m for m, in there.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (pid,))]   # noqa: E731
+    return records.made(there, pid, "problems", None, lambda page, ids: _problems(steady.loads(page), metas())) or _problems({}, ())
+
+
+def _problems_told(db, pid):
+    return _seen(db, pid, ("imports",), lambda there: _read_problems(there, pid))
+
+
+def elsewhere(db, pid, q):
+    """([a sentence of where it is, for each kind of what's kept beside the records with q (ocr._flat's) in its name], one that some can't be
+    read, or None), for a search of the Timeline: allergies and conditions, medications typed in or renamed, and appointments."""
+    def make(there):
+        got = _read_problems(there, pid)
+        meds = [phone_meds.called({**m, "own": m if m["own"] else None}) for m in medications.listing(there, pid) if m.get("name") and not m.get("hidden")]
+        ahead = records.made(there, pid, "appointment names", None, lambda page, ids: [line(u.get("title")) or "Appointment" for u in _list(steady.loads(page).get("upcoming")) if isinstance(u, dict)])
+        return {**got["names"], "medications": meds, "appointments": ahead or []}, got["unread"]
+    got, unread = _seen(db, pid, ("imports", "med_entries"), make)
+    (names, bad), out = got or ({}, True), []
+    for k, where in (("allergies", "the allergies, under More, Also saved"), ("conditions", "the conditions, under More, Also saved"), ("medications", "your medications, under Medications"),
+                     ("appointments", "the appointments, which this version can't list")):
+        found = [_plain_or_quoted(n) for n in dict.fromkeys(names.get(k, ())) if q in ocr._flat(n)]
+        if found:
+            out.append(f"{_and(found[:3] + ([f'{len(found) - 3:,} more'] if len(found) > 3 else []))} {'is' if len(found) == 1 else 'are'} among {where}.")
+    return out, BESIDE_UNREAD if bad or unread else None
 
 
 def _named(db, pid, uid):
     """{"allergies", "allergies_said", "allergies_none", "conditions", "conditions_said"} (also), and whether something of them can't be read. Both lists are null
     where nothing is known of them: an empty one says that the records name none."""
-    def made(there):
-        metas = lambda: [m for m, in there.execute("SELECT meta FROM imports WHERE profile_id=? ORDER BY id", (pid,))]   # noqa: E731
-        return records.made(there, pid, "problems", None, lambda page, ids: _problems(steady.loads(page), metas())) or _problems({}, ())
-    got, unread = _seen(db, pid, ("imports",), made)
+    got, unread = _problems_told(db, pid)
     if got is None:
         return {"allergies": None, "allergies_said": None, "allergies_none": False, "conditions": None, "conditions_said": None}, True
     dates, unread = _dates(db, uid), bool(unread or got["unread"])
 
     def said(*parts):
         return line(" ".join(x for x in parts if x)) or None
-    return {"allergies": [{"name": line(name), **_since(dates, "Noted", d)} for name, d in got["allergies"] if line(name)],
+    return {"allergies": [{"name": line(name), "reactions_said": line(reactions) or None, "severity_said": line(level) or None, **_since(dates, "Noted", d)}
+                          for name, d, reactions, level in got["allergies"] if line(name)],
             "allergies_said": said(f"{got['none']}." if got["none"] and not unread else "",   # (one that can't be read may be an allergy)
                                    *got["allergies_ended"],
                                    f"Recorded as resolved or inactive: {', '.join(got['ended'])}." if got["ended"] else ""),
@@ -462,11 +609,23 @@ def _named(db, pid, uid):
             "conditions_said": said(*got["conditions_ended"], f"Recorded as not current: {', '.join(got['past'])}." if got["past"] else "")}, unread
 
 
+def allergies_said(db, pid, uid):
+    """The Overview's line, {"said": "Allergies: Latex, Penicillin, Zinc and 2 more"}, or None where none is recorded: it never says that there's none."""
+    names = (_problems_told(db, pid)[0] or {"line": []})["line"]
+    if not names:
+        return None
+    last = names[-1:] if names[-1] == LINE_UNREAD else []
+    names = names[:len(names) - len(last)]
+    more = [f"{len(names) - 3:,} more"] if len(names) > 3 else []
+    return {"said": "Allergies: " + (_and([*names[:3], *more, *last]) if more or last else ", ".join(names))}
+
+
 def also(db, pid, uid):
     """{"said", "kinds": [{"kind", "n", "said": "212 claims"}], "allergies", "allergies_said", "allergies_none", "conditions",
     "conditions_said", "unread"}: what's kept and has no screen in this version of the app, the Timeline's "later" among it; said: where it is all the same, null with none.
     allergies and conditions: those the emergency card and the doctor summary have, all of them in their order, [{"name", "day", "day_said":
-    "Noted Apr 2, 2019"}], day null where the record names no whole day, both null without a date; null instead of a list where nothing can
+    "Noted Apr 2, 2019"}], an allergy with "reactions_said" ("Hives, Swelling") and "severity_said" ("Severe · Criticality: High") too, null where no
+    record gives them; day null where the record names no whole day, both null without a date; null instead of a list where nothing can
     be told of them. The two: what else records say, null with nothing: that none is known, in the words of each
     that says so, that one listed ended by others, and those that ended. allergies_none: that
     allergies_said says nothing but that none are known. kinds counts allergies and conditions only where their list is null."""
@@ -560,6 +719,29 @@ def _fields(db, pid, uid):
         columns=[{"key": k, "label": label, "options": _choices({"any": "Anyone", "female": "Female", "male": "Male"}) if k == "sex" else None}
                  for k, label in (("lab", "Lab"), ("unit", "Unit"), ("sex", "Sex"), ("ageFrom", "Age from"), ("ageTo", "Age to"), ("low", "Low"), ("high", "High"))]))
     return fields
+
+
+SAME_NAME_SAID = "There's already {} {} on this phone. Give this one another name, like “{}”."
+
+
+def own_name(db, name, pid=None):
+    """Refused where nothing of name shows, or another person on the phone has name, whatever its spaces and capital letters, its characters that don't show and
+    letters of another width: 409 for a new one, 400 for profile pid.
+    One that shares its name already may keep it, written another way too."""
+    def same(x):
+        x = " ".join(unicodedata.normalize("NFKC", bidi.strip(x or "")).split())
+        x = "".join(c for c in plainwords._UNSEEN.sub("", x) if c not in doc_add._BLANK and unicodedata.category(c) != "Cf")
+        return " ".join(x.casefold().split())
+    if not same(name):
+        raise HTTPException(400, "Type a name.")
+    there = {i: n for i, n in db.execute("SELECT id, name FROM profiles")}
+    if same(name) == same(there.pop(pid, None)):
+        return
+    taken = {same(n): n for n in there.values()}
+    if had := taken.get(same(name)):
+        ends = (*(f" {c}." for c in "BCDEFGHIJKLMNOPQRSTUVWXYZ"), *(f" {n}" for n in range(2, len(taken) + 3)))
+        other = next(x for x in (line(had)[:80 - len(end)].rstrip() + end for end in ends) if same(x) not in taken)
+        raise HTTPException(400 if pid else 409, SAME_NAME_SAID.format("an" if had[:1].upper() in "AEIO" else "a", line(had), line(other)))
 
 
 def set_field(db, pid, s, request, key, value):

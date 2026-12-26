@@ -14,7 +14,7 @@ Fictional data only.
 
   python3 tests/test_phone_move.py
 """
-import contextlib, datetime, io, json, logging, os, re, shutil, sys, unittest, zipfile
+import contextlib, datetime, errno, io, json, logging, os, re, shutil, sqlite3, sys, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +31,7 @@ import test_phone_review as rev   # noqa: E402
 from test_phone_review import add, added, answer, new_profile, pressed, review, said, visit   # noqa: E402
 from test_phone_undo import SCRAP, everything   # noqa: E402
 
-from server import (clock, config, crypto, db as dbm, export, importers, journal, med_log, med_reminders, medications, phone, phone_move,   # noqa: E402
+from server import (clock, config, crypto, db as dbm, export, importers, jobs, journal, med_log, med_reminders, med_supply, medications, phone, phone_damage, phone_move, phone_undo,   # noqa: E402
                     profiles as prof, records, settings, watch_store)
 
 inside = mode.inside
@@ -300,7 +300,7 @@ class Whose(unittest.TestCase):
         self.assertEqual({k: own(pid).get(k) for k in want}, want)
         self.assertEqual(units(), UNITS)
         self.assertEqual(watch_store.load(made.DB, pid), WATCH)
-        self.assertEqual(r["button"], "Add 3 records", r)   # (its visit and home readings; the days of steps and the workout are said to have no screen yet)
+        self.assertEqual(r["button"], "Add 1 record", r)   # (its visit; the home readings, the days of steps and the workout are said to have no screen yet)
 
     def test_each_range_and_lab_name_is_shown(self):
         """They change how results read, so the review has each in words, however many, and says what the ranges do."""
@@ -755,8 +755,8 @@ class Hostile(unittest.TestCase):
 
     def test_a_dose_not_taken_yet(self):
         """One logged for a time to come, or for a time that isn't said whose: the next dose is still reminded of."""
-        clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
-        self.addCleanup(clock.start, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+        self.addCleanup(rev.stand, rev.NOW)
         med = {"id": 1, "t": "2026-12-01", "k": "med", "title": "Fictipril 10 mg", "sub": ""}
         for t, left in (("2026-12-24T20:00:00", 1), ("2026-12-25T07:00:00", 1), ("2026-12-24T07:00:00", 1), ("2026-12-24", 1), ("2026-12-24T20:00:00-06:00", 1), ("2026-12-24T08:00:00-06:00", 0)):
             with self.subTest(t):
@@ -771,18 +771,18 @@ class Hostile(unittest.TestCase):
 
     def test_how_many_doses_are_todays(self):
         """They can stand for a dose of today, whose reminder then doesn't come: said while it's still that day, by the person's clock."""
-        self.addCleanup(clock.start, rev.NOW)
+        self.addCleanup(rev.stand, rev.NOW)
         for times, words in ((["2026-12-23T23:59:00-06:00"], "This export also adds 1 dose a phone or watch logged."),
                              (["2026-12-24T07:30:00+00:00"], "This export also adds 1 dose a phone or watch logged. The logged dose this export adds is from today, so a reminder of today may not come."),
                              (["2026-12-23T08:00:00-06:00", "2026-12-24T01:00:00-06:00"], "This export also adds 2 doses a phone or watch logged. 1 of the logged doses this export adds is from today, so a reminder of today may not come."),
                              (["2026-12-23T08:00:00-06:00", "2026-12-24T08:00:00-06:00", "2026-12-24T11:00:00-06:00"],
                               "This export also adds 3 doses a phone or watch logged. 2 of the logged doses this export adds are from today, so a reminder of today may not come.")):
             with self.subTest(times):
-                clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+                rev.stand("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
                 pid = new_profile()
                 jid = added(pid, files_of(watch={**WATCH, "med_doses": [[t, *WATCH["med_doses"][0][1:]] for t in times]}))
                 self.assertEqual(" ".join(x for x in said(review(pid, jid)) if "dose" in x), words)
-                clock.start("2026-12-25T18:00:00+00:00")
+                rev.stand("2026-12-25T18:00:00+00:00")
                 self.assertEqual([x for x in said(review(pid, jid)) if "dose" in x], [words.split(". ")[0].rstrip(".") + "."])
 
     def typed(self, *doses):
@@ -804,8 +804,8 @@ class Hostile(unittest.TestCase):
         for such a time doesn't come. The reminder stays, and the review says so."""
         later = "1 logged dose in this export is for a time more than two hours ahead. Its reminder still comes, so look at today's doses after adding."
         gone = "The logged dose this export adds is from today, so a reminder of today may not come."
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")   # (noon in Chicago)
         times, left = ("08:00", "13:30", "16:00", "20:00"), ["13:30", "16:00", "20:00"]
         for t, slot, status, kept, due in (("12:00", "20:00", "taken", None, left), ("12:00", "16:00", "late", None, left), ("11:00", "14:01", "taken", None, left), ("12:00", "13:30", "taken", "13:30", left[1:]),
                                            ("12:00", "14:00", "taken", "14:00", left), ("07:50", "08:00", "taken", "08:00", left), ("10:30", "08:00", "late", "08:00", left),
@@ -835,8 +835,8 @@ class Hostile(unittest.TestCase):
 
     def test_doses_hours_ahead_are_counted_once(self):
         """Taken and skipped in one sentence, and none of them among those whose reminder may not come."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         pid = new_profile()
         jid = added(pid, self.typed(*({"t": f"2026-12-24T{t}", "slot": slot, "status": status} for t, slot, status in (
             ("12:00", "20:00", "taken"), ("11:59", "16:00", "skipped"), ("11:58", "17:00", "late"), ("08:00", "08:00", "taken"), ("11:30", None, "taken")))))
@@ -851,8 +851,8 @@ class Hostile(unittest.TestCase):
 
     def test_a_servers_restore_keeps_the_time(self):
         """Loaded on a server, a dose keeps the time it was logged for, whatever the time is now."""
-        clock.start("2026-12-24T18:00:00+00:00")
-        self.addCleanup(clock.start, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
         data = json.loads(self.typed(*({"t": "2026-12-24T12:00", "slot": "20:00", "status": x} for x in ("taken", "skipped")))["data.json"])
         with a_server():
             pid = prof.create_profile(made.DB, "On a server (fictional)", owner_id=made.UID)
@@ -862,8 +862,8 @@ class Hostile(unittest.TestCase):
 
     def test_a_typed_dose_here_already_stays(self):
         """An export has one of the doses here with another time to stand for: the one here isn't changed."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         pid = new_profile()
         brought(pid, self.typed({"t": "2026-12-24T08:00", "slot": "08:00", "status": "taken"}))
         scheduled(pid)
@@ -874,8 +874,8 @@ class Hostile(unittest.TestCase):
 
     def test_todays_doses_of_both_kinds(self):
         """Typed ones and a watch's in one sentence, with records here (only typed ones come) and without."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         doses = [{"t": f"2026-12-{x}", "slot": None, "status": "taken"} for x in ("23T09:00", "24T09:00", "24T10:00")]
         files = self.typed(*doses)
         files["watch/daily.json"] = json.dumps({**WATCH, "med_doses": [["2026-12-24T08:00:00-06:00", *WATCH["med_doses"][0][1:]], *WATCH["med_doses"]]})
@@ -893,12 +893,48 @@ class Hostile(unittest.TestCase):
         for doses, kept, words in (([[*dose, 1, long, "Apple Health"]], [[*dose, None, None, "Apple Health"]], "The amount of 1 logged dose in this export isn't as Sanguity has it, so it's left out."),
                                    ([[*dose, 1, long, "Apple Health"], [*dose, 2, "a\nb"], [*dose, 0, 5, "Apple Health"], ["soon"]], [[*dose, None, None, "Apple Health"], [*dose, None, None], [*dose, None, None, "Apple Health"]],
                                     one + " The amounts of 3 logged doses in this export aren't as Sanguity has them, so they're left out."),
+                                   ([[*dose, float("nan"), "mg"], [*dose, 10 ** 309, "mg"], [*dose, float("-inf")], [*dose, 1, "mg"]], [[*dose, None, "mg"], [*dose, None, "mg"], [*dose, None], [*dose, 1, "mg"]],
+                                    "The amounts of 3 logged doses in this export aren't as Sanguity has them, so they're left out."),
+                                   ([[*dose, float("nan"), long], ["soon", "Fictipril", "taken", float("nan")]], [[*dose, None, None]],
+                                    one + " The amount of 1 logged dose in this export isn't as Sanguity has it, so it's left out."),
                                    ([[*dose, None, long], [*dose, 1, ""], [*dose, 1]], [[*dose, None, None], [*dose, 1, ""], [*dose, 1]], None)):
             with self.subTest(words):
                 pid = new_profile()
                 r, _ = brought(pid, files_of(watch={**WATCH, "med_doses": doses}))
                 self.assertEqual([x for x in said(r) if "as Sanguity has" in x], [words] if words else [])
                 self.assertEqual(watch_store.load(made.DB, pid)["med_doses"], kept)
+
+    def test_a_small_amount_there_and_back(self):
+        """An amount of 6 decimals is the same on another phone; one with more is never rounded: it alone is left out, and that's said."""
+        kept, over = {"amount": 0.000025, "unit": "mg"}, {"amount": 0.0000255, "unit": "mg"}
+        key = medications.med_key("Fictipril 10 mg")
+        about = {"med": key, "name": "Fictipril 10 mg", "days": list(med_reminders.DAYS), "from": "2026-12-01", "until": None, "tz": "", "on": False}
+
+        def files(a, b):
+            return {**(have := self.typed({"t": "2026-12-20T08:00", "slot": None, "status": "taken", **a}, {"t": "2026-12-20T09:00", "slot": None, "status": "taken", **b})), "data.json": json.dumps(
+                {**json.loads(have["data.json"]), "reminders": [{**about, "times": ["08:00", "20:00"], "amounts": [a, b]}, {**about, "times": [], "asneeded": True, "dose": b}],
+                 "supply": [{"med": key, "name": "Fictipril 10 mg", "usual_qty": b, "counts": [{"day": "2026-12-01", **a}, {"day": "2026-12-02", **b}]}]})}
+
+        def have(pid):
+            return ([(d["amount"], d["unit"]) for d in sorted(med_log.listing(made.DB, pid), key=lambda d: d["t"])], [r["amounts"] + [r["dose"]] for r in med_reminders.listing(made.DB, pid)],
+                    [(s["usual_qty"], [c["amount"] for c in s["counts"]]) for s in med_supply.listing(made.DB, pid)])
+        pid = new_profile()
+        r, _ = brought(pid, files(kept, kept))
+        want = ([(0.000025, "mg")] * 2, [[kept, kept, None], [kept]], [(kept, [0.000025] * 2)])
+        self.assertEqual((have(pid), [x for x in said(r) if "decimals" in x]), (want, []))
+        here = new_profile()
+        brought(here, self.typed())
+        r, _ = brought(here, files(kept, kept))
+        self.assertTrue([x for x in said(r) if x.startswith("Changes the supply settings of a medication (") and "0.000025 “mg”" in x], said(r))
+        to = new_profile()
+        brought(to, parts(exported(pid)))
+        self.assertEqual(have(to), want)
+        pid, none = new_profile(), {"amount": None, "unit": ""}
+        r, _ = brought(pid, files(kept, over))
+        self.assertEqual(have(pid), ([(0.000025, "mg"), (None, "")], [[kept, none, None], [None]], [(None, [0.000025])]))
+        self.assertEqual([x for x in said(r) if "decimals" in x],
+                         ["5 amounts in this file (of 1 logged dose, 1 schedule time, 1 as-needed dose, 1 usual quantity and 1 supply count) have more decimals than are kept (6), so they're left out."])
+        self.assertEqual([x["open"] for x in r["notes"] if "decimals" in x["said"]], [True])
 
     def test_more_doses_than_are_kept(self):
         """The pages and the reminders go through them each time: at most 100 a day and 50,000 in all, the newest, whoever says how many."""
@@ -938,8 +974,8 @@ class Hostile(unittest.TestCase):
     def test_a_dose_in_the_apps_words(self):
         """Today and the log say a dose's unit and the app it's from as they are: only the apps Sanguity's receiver writes, and
         a unit of one short plain line. Another costs itself, a unit its amount too: the dose stays."""
-        self.addCleanup(clock.start, rev.NOW)
-        clock.start("2026-12-24T18:00:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
+        rev.stand("2026-12-24T18:00:00+00:00")
         med, bad = {"id": 1, "t": "2026-12-01", "k": "med", "title": "Fictipril 10 mg", "sub": ""}, "your doctor. Stop Fictipril\n\u202etonight"
         for unit, app, kept, said_ in (("tablet", "Apple Health", ["tablet", "Apple Health"], "1 tablet · from Apple Health"), ("tablet", bad, ["tablet", None], "1 tablet · from phone"),
                                        (bad, "Apple Health", [None, "Apple Health"], "from Apple Health"), ("x" * 31, "Health Connect", [None, "Health Connect"], "from Health Connect"),
@@ -1060,6 +1096,237 @@ class Undo(unittest.TestCase):
         r, _ = brought(pid, files_of(about=ABOUT))   # and it's a profile with nothing in it again
         self.assertEqual(about_of(r)["Birth date"], "Mar 14, 1986")
 
+    def test_a_save_that_fails_leaves_none_of_it(self):
+        """The watch data is written to files before the save's end: with an error after that, "Nothing was saved" is so of it too, beside
+        watch data here already and without any."""
+        def kept(pid):
+            top = os.path.join(prof.profile_dir(pid), "watch")
+            return watch_store.load(made.DB, pid), sorted(os.path.relpath(os.path.join(at, n), top) for at, _, names in os.walk(top) for n in names)
+        for first in (False, True):
+            for no in (sqlite3.OperationalError("no"), KeyError("no"), ValueError("no")):
+                with self.subTest(first=first, no=type(no).__name__):
+                    pid = new_profile()
+                    if first:
+                        brought(pid, files_of(watch=WATCH))
+                    was, jid = kept(pid), added(pid, files_of(watch={**WATCH, "med_doses": [], "metrics": [{**WATCH["metrics"][0], "pts": [["2026-03-05", 9000]]}]}))
+                    with mock.patch.object(phone_undo, "keep", side_effect=no):   # weakened: an error once everything else is written
+                        out = add(pid, jid)
+                    self.assertIn("Nothing was saved.", out["said"])
+                    self.assertEqual(kept(pid), was)
+                    brought(pid, files_of(events=[visit(1, "Another exam")]))   # (which gets the number the failed one had)
+                    self.assertEqual(kept(pid), was)
+
+    def no_row(self, pid, iid):
+        """The import's row lost, as storage damage does it, and noted."""
+        with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db:   # (its foreign keys off)
+            db.execute("DELETE FROM imports WHERE id=?", (iid,))
+            db.commit()
+        self.assertTrue(phone_damage.note(made.DB, phone_damage.Left({pid: {"imports"}}, False, False, set())))
+        self.addCleanup(self.sound_again, pid)
+
+    def sound_again(self, pid):
+        phone_damage._gone.discard(pid)
+        with dbm.transaction(made.DB):
+            dbm.meta_set(made.DB, phone_damage.LOST_META, None)
+
+    def kept_of(self, pid):
+        """({the day: steps}, home readings) shown now, and the files behind them."""
+        w = watch_store.load(made.DB, pid) or {}
+        return ({d: v for m in w.get("metrics") or [] if m["key"] == "steps" for d, v in m["pts"]}, len(w.get("bp_readings") or [])), \
+            sorted(os.listdir(watch_store.imports_dir(pid)))
+
+    DAY = {**WATCH, "med_doses": [], "bp_readings": [], "temp_readings": [], "exercise": [], "metrics": [{**WATCH["metrics"][0], "pts": [["2026-03-05", 9000]]}]}
+
+    def test_a_save_on_a_damaged_phone_leaves_the_others(self):
+        """The database lacks an earlier import there, whose watch data is still here: a save that fails, one that meets another change
+        and is tried again, and one that works at once take none of it away."""
+        for watch in (None, self.DAY):
+            for ends in ("fails", "again", "saved"):
+                with self.subTest(ends, watch=bool(watch)):
+                    pid = new_profile()
+                    _, out = brought(pid, files_of(watch=WATCH))
+                    self.no_row(pid, out["import"])
+                    self.assertFalse(phone.may_clear())
+                    (steps, readings), files = self.kept_of(pid)
+                    self.assertEqual((len(steps), readings), (2, 1))
+                    jid, real = added(pid, files_of(events=[visit(1, "Another exam")], watch=watch)), phone_undo.keep
+                    stops = {"fails": [KeyError("no")], "again": [jobs._Moved()], "saved": []}[ends]
+
+                    def keep(*a, **k):
+                        if stops:
+                            raise stops.pop()
+                        return real(*a, **k)
+                    with mock.patch.object(phone_undo, "keep", keep):   # weakened: an error, or another change, once everything else is written
+                        out = add(pid, jid)
+                    self.assertEqual((out["state"] == "saved", stops), (ends != "fails", []))
+                    new = bool(watch) and ends != "fails"
+                    self.assertEqual(self.kept_of(pid), (({**steps, **({"2026-03-05": 9000} if new else {})}, readings), sorted(files + [f"{out.get('import')}.json"] * new)))
+                    self.sound_again(pid)
+
+    def test_what_wasnt_saved_is_never_anothers(self):
+        """With no room left the failed save's watch data can't all go at once. It goes as the next file is added, is never that one's,
+        and on a phone that lost something too."""
+        real = crypto.write_file
+        for hurt in (False, True):
+            for renames in (True, False):
+                with self.subTest(hurt=hurt, renames=renames):
+                    pid, full = new_profile(), []
+
+                    def write(path, *a, **k):
+                        if full:
+                            raise OSError(errno.ENOSPC, "no room")
+                        return real(path, *a, **k)
+
+                    def stops(*a, **k):
+                        full.append(1)
+                        raise OSError(errno.ENOSPC, "no room")
+                    if hurt:
+                        _, out = brought(pid, files_of(watch=self.DAY))
+                        self.no_row(pid, out["import"])
+                    was, jid = self.kept_of(pid)[0] if hurt else ({}, 0), added(pid, files_of(watch=WATCH))
+                    aside = contextlib.nullcontext() if renames else mock.patch.object(watch_store, "_aside", side_effect=OSError(errno.ENOSPC, "no room"))   # weakened: a drive that takes no change at all
+                    with mock.patch.object(crypto, "write_file", write), mock.patch.object(phone_undo, "keep", stops), aside:   # weakened: a phone full from there on
+                        self.assertIn("Nothing was saved.", add(pid, jid)["said"])
+                    _, out = brought(pid, files_of(events=[visit(1, "Another exam")]))
+                    self.assertFalse(watch_store.has_import(pid, out["import"]))
+                    self.assertEqual(self.kept_of(pid)[0], was)
+                    undone(pid, out["import"])
+                    if hurt:
+                        self.sound_again(pid)
+                    watch_store.migrate(made.DB)   # as the next start does
+                    self.assertEqual([n for n in self.kept_of(pid)[1] if n.startswith(".") or not hurt], [])
+
+    def test_a_number_that_has_a_file(self):
+        """No new import gets one, whatever the file is: it stays nobody's."""
+        pid = new_profile()
+        _, out = brought(pid, files_of(watch=self.DAY))
+        for n in (1, 2):
+            watch_store._write(watch_store.layer_path(pid, out["import"] + n), WATCH)
+        _, new = brought(pid, files_of(events=[visit(1, "Another exam")]))
+        self.assertEqual((new["import"], self.kept_of(pid)[0]), (out["import"] + 3, ({"2026-03-05": 9000}, 0)))
+        self.opened()
+
+    @contextlib.contextmanager
+    def ended(self, pid):
+        """The app ended where the block's lists got their one thing: its watch files are as they were then once the app has opened again, whatever
+        the block did since."""
+        at, kept = os.path.join(prof.profile_dir(pid), "watch"), os.path.join(made.TMP, "as-it-ended")
+
+        def now():
+            shutil.rmtree(kept, True)
+            shutil.copytree(at, kept)
+        yield now
+        shutil.rmtree(at)
+        shutil.copytree(kept, at)
+        self.opened()
+
+    def opened(self):
+        """The app closed and opened again, by its own start."""
+        mode.client.__exit__(None, None, None)
+        mode.client.__enter__()
+
+    def test_the_app_ends_in_an_undo(self):
+        """Before the undo is saved: the import is still there, and so is its activity data."""
+        for hurt in (False, True):
+            with self.subTest(hurt=hurt):
+                pid = new_profile()
+                if hurt:
+                    _, lost = brought(pid, files_of(watch=self.DAY))
+                    self.no_row(pid, lost["import"])
+                _, out = brought(pid, files_of(events=[visit(1, "Another exam")], watch=WATCH))
+                was, real = self.kept_of(pid), watch_store.forget_import
+                with self.ended(pid) as now:
+                    def stops(*a, **k):
+                        finish = real(*a, **k)
+                        now()
+                        finish(False)
+                        raise KeyError("no")
+                    with mock.patch.object(watch_store, "forget_import", stops):   # weakened: the real one, and the app's end right after it
+                        self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{out['import']}/undo").status_code, 409 if hurt else 500)   # (once a loss was noted, such an error is taken for damage)
+                self.assertEqual(self.kept_of(pid), was)
+                undone(pid, out["import"])
+                self.assertEqual(self.kept_of(pid)[0], ({"2026-03-05": 9000} if hurt else {}, 0))
+                if hurt:
+                    self.sound_again(pid)
+
+    def test_an_undo_on_a_phone_that_stays_full(self):
+        """It didn't go through: what the import brought is shown, at once and later, though nothing can be written."""
+        pid, full, asked, real = new_profile(), [], [], crypto.write_file
+        _, out = brought(pid, files_of(watch=WATCH))
+        was = self.kept_of(pid)
+
+        def write(path, *a, **k):
+            if full:
+                raise OSError(errno.ENOSPC, "no room")
+            return real(path, *a, **k)
+
+        def execute(db, sql, *a):
+            if sql == "COMMIT" and asked:
+                full.append(1)
+                raise error_full()
+            return sqlite3.Connection.execute(db, sql, *a)
+
+        def forgets(*a, _real=watch_store.forget_import, **k):
+            asked.append(1)
+            return _real(*a, **k)
+
+        def error_full():
+            e = sqlite3.OperationalError("no room")
+            e.sqlite_errorcode, e.sqlite_errorname = sqlite3.SQLITE_FULL, "SQLITE_FULL"
+            return e
+        with (mock.patch.object(watch_store, "forget_import", forgets),   # weakened: the real one, which says that the undo is about to be saved
+              mock.patch.object(crypto, "write_file", write), mock.patch.object(dbm.Connection, "execute", execute, create=True)):   # weakened: the real ones, on a phone that's full by then
+            r = inside("POST", f"/api/profiles/{pid}/imports/{out['import']}/undo")
+            self.assertEqual((r.status_code, full), (507, [1]), r.body)
+            asked.clear()
+            self.assertEqual(self.kept_of(pid)[0], was[0])
+            self.assertTrue(watch_store.exists(made.DB, pid) and watch_store.has(made.DB, pid))
+        self.opened()
+        self.assertEqual(self.kept_of(pid), was)
+        undone(pid, out["import"])
+        self.assertEqual(self.kept_of(pid)[0], ({}, 0))
+
+    def test_the_app_ends_in_a_save(self):
+        """The file waits at its review again, and nothing of it is shown: not on a phone whose records are damaged either, where
+        its files stay."""
+        for hurt in (False, True):
+            for first in (False, True):
+                with self.subTest(hurt=hurt, first=first):
+                    pid, lost = new_profile(), {}
+                    if first or hurt:
+                        _, lost = brought(pid, files_of(watch=self.DAY))
+                    if hurt:
+                        self.no_row(pid, lost["import"])
+                    was, jid = self.kept_of(pid)[0] if lost else ({}, 0), added(pid, files_of(watch=WATCH))
+                    with self.ended(pid) as now:
+                        def stops(*a, **k):
+                            now()
+                            raise KeyError("no")
+                        with mock.patch.object(phone_undo, "keep", stops):   # weakened: the app's end once everything else is written
+                            add(pid, jid)
+                    self.assertEqual(self.kept_of(pid)[0], was)
+                    self.assertEqual([n for n in self.kept_of(pid)[1] if n.endswith(".json")], [f"{lost['import']}.json"] if lost else [])
+                    self.assertEqual(sum("unsure" in n for n in self.kept_of(pid)[1]), int(hurt))
+                    _, out = brought(pid, files_of(events=[visit(1, "Another exam")]))
+                    self.assertEqual(self.kept_of(pid)[0], was)
+                    undone(pid, out["import"])
+                    self.assertEqual(self.kept_of(pid)[0], was)
+                    if hurt:
+                        self.sound_again(pid)
+
+    def test_the_number_went_to_another_person(self):
+        """What a save that failed wrote is nobody's, though an import of someone else has its number by now."""
+        pid, other, real, got = new_profile(), new_profile(), watch_store.drop_unsaved, []
+        jid = added(pid, files_of(watch=WATCH))
+
+        def drops(db, at, was=None):
+            if was is not None and not got:
+                got.append(records.store(db, other, {"events": [visit(1, "Olive's exam")], "details": {}, "labs": [], "costs": []}, "upload"))
+            return real(db, at, was)
+        with mock.patch.object(watch_store, "drop_unsaved", drops), mock.patch.object(phone_undo, "keep", side_effect=KeyError("no")):   # weakened: the real one, once someone else's save took its turn
+            add(pid, jid)
+        self.assertEqual((len(got), self.kept_of(pid)), (1, (({}, 0), [])))
+
     def test_its_recordings_go(self):
         key = "ecg:0123456789abcdef"
         wave = {"key": key, "rate": 512, "unit": "µV", "samples": [1, 2, 3]}
@@ -1074,8 +1341,8 @@ class Undo(unittest.TestCase):
     def test_what_was_changed_since_stays(self):
         pid = new_profile()
         _, out = brought(pid, files_of(about=ABOUT))
-        clock.start("2026-12-24T18:05:00+00:00")
-        self.addCleanup(clock.start, rev.NOW)
+        rev.stand("2026-12-24T18:05:00+00:00")
+        self.addCleanup(rev.stand, rev.NOW)
         for key, value in (("sex", "female"), ("units.weight", "lb")):
             self.assertEqual(inside("PUT", f"/api/profiles/{pid}/phone/profile", {"key": key, "value": value}).status_code, 200)
         self.assertEqual(review(pid, self.job_of(out["import"]))["stays"], "You changed or used part of what this import brought, and that stays: 2 settings.")

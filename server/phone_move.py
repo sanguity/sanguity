@@ -21,7 +21,7 @@ units its person looks at ("_display" in settings.json).
 import collections, functools, hashlib, itertools, json, posixpath, re
 from datetime import datetime, timedelta, timezone
 
-from . import clock, ecg, glucose, kinds, med_log, milestones, person, phone, phone_undo, plainwords, settings, watch_store
+from . import clock, ecg, glucose, kinds, med_log, med_reminders, milestones, person, phone, phone_undo, plainwords, settings, watch_store
 from .importers import _payments, common
 
 SETTINGS_BYTES, SETTINGS_DEEP, SETTINGS_ITEMS = 1_000_000, 12, 50_000   # of a settings.json at most
@@ -32,6 +32,7 @@ UNIT = 30           # of a logged dose's unit
 APPS = ("Apple Health", "Health Connect")   # that a dose is from, as watch/receiver.py writes them (APP)
 DOSES_A_DAY, DOSES = 100, 50_000   # logged doses kept at most, the newest: the pages and the reminders go through all of them
 VALUES = 1_000      # numbers in one day's value at most (a glucose sensor's day)
+NO_NUMBER = float("nan")   # the one in the place of a number in a file that no app can read (_marked)
 NO_SETTINGS = "This export's settings couldn't be read, so they're left out."
 NO_WATCH = "This export's watch data and home readings couldn't be read, so they're left out."
 STAY = "This profile's own settings stay as they are."
@@ -40,6 +41,8 @@ RANGES = "The export's own ranges don't come, as you have your own here."
 EVERYONE = "The units are for every profile on this phone."
 NOTHING = "With this answer there's nothing to add."
 NOT_THEIRS = "Then this isn't added here. Open the profile it's for, or make one, and add it there."
+FINE = (("dose", "logged dose", "logged doses"), ("time", "schedule time", "schedule times"), ("usual", "as-needed dose", "as-needed doses"),
+        ("quantity", "usual quantity", "usual quantities"), ("count", "supply count", "supply counts"))   # what too_fine's are of
 # what reading a value nobody checked can raise, besides the check's own refusal (a ValueError)
 BROKEN = (ValueError, TypeError, LookupError, AttributeError, ArithmeticError, RecursionError)
 
@@ -59,6 +62,8 @@ def read(files, base, data, spent, exported=True):
                 notes.append(_odd(left, "file"))
         if parts := _beside(files, at):
             notes.append(f"This export's {parts} are left out: Sanguity's README.txt isn't with them.")
+            for rel in [at("settings.json")] * ("settings" in parts) + [at("watch", "daily.json")] * ("watch" in parts):
+                common.told(rel, notes[-1])
         return [common.Check(n) for n in notes]
     data.pop("watch", None)
     if (rel := at("settings.json")) in files:
@@ -85,6 +90,41 @@ def read(files, base, data, spent, exported=True):
                 notes.append(f"The recording{'' if lost == 1 else 's'} of {lost:,} ECG{'' if lost == 1 else 's'} in this export couldn't be read, so "
                              + ("it's" if lost == 1 else "they're") + " left out.")
     return [common.Check(n) for n in notes]
+
+
+def too_fine(data):
+    """Out of what data.json has of the medications, each amount with more decimals than are kept (med_reminders.over): never
+    rounded, as that would be another dose, and none alone costs the rest of the file. What it was of stays, without one; a
+    count of what was left goes. -> the note that says so, in a list, or none."""
+    of, amounts = collections.Counter(), lambda what, x: _fine(of, what, x)
+    rows = lambda k: [x for x in data.get(k) or () if isinstance(x, dict)] if isinstance(data.get(k), list) else []   # noqa: E731
+    for d in rows("doses"):
+        if amounts("dose", d):
+            d.update(amount=None, unit="")
+    for r in rows("reminders"):
+        if isinstance(r.get("amounts"), list):
+            r["amounts"] = [None if amounts("time", x) else x for x in r["amounts"]]
+        if amounts("usual", r.get("dose")):
+            r["dose"] = None
+    for s in rows("supply"):
+        if amounts("quantity", s.get("usual_qty")):
+            s["usual_qty"] = None
+        if isinstance(s.get("counts"), list):
+            s["counts"] = [c for c in s["counts"] if not amounts("count", c)]
+    if not (n := of.total()):
+        return []
+    kinds_ = [f"{of[k]:,} {one if of[k] == 1 else many}" for k, one, many in FINE if of[k]]
+    whose = " and ".join(filter(None, (", ".join(kinds_[:-1]), kinds_[-1])))
+    return [common.Check(f"{n:,} amounts in this file (of {whose}) have more decimals than are kept ({med_reminders.KEPT}), so they're left out." if n > 1
+                         else f"1 amount in this file (of {whose}) has more decimals than are kept ({med_reminders.KEPT}), so it's left out.")]
+
+
+def _fine(of, what, x):
+    """Whether x ({amount, unit}) has such an amount, counted in of under what. One that's no amount at all is the export's own check's to refuse."""
+    v = x.get("amount") if isinstance(x, dict) else None
+    found = _number(v) and 0 < v <= med_reminders.AMOUNT_MAX and med_reminders.over(v)
+    of[what] += found
+    return found
 
 
 def _beside(files, at):
@@ -137,9 +177,16 @@ def _watch_read(file, rel, spent, beside):
     doses past those kept). beside: the bytes of data.json, which go back
     to the app with it."""
     from . import sandbox
-    watch = common.load_json(file, rel, spent, **common.finite_json([0]))
+    hurt = [0]
+    watch = common.load_json(file, rel, spent, **{k: _marked(read) for k, read in common.finite_json(hurt).items()})
     if not isinstance(watch, dict):
         raise ValueError("not watch data")
+    if hurt[0]:
+        doses = watch.get("med_doses")
+        said = [d for d in doses if isinstance(d, list) and len(d) > 3 and d[3] is NO_NUMBER] if isinstance(doses, list) else ()
+        _unmarked(watch)
+        for d in said:   # (left out by _dose, and counted)
+            d[3] = NO_NUMBER
     watch, left, amounts = clean(watch)
     over = 0
     if watch.get("med_doses"):
@@ -148,6 +195,23 @@ def _watch_read(file, rel, spent, beside):
     if len(json.dumps(watch)) + beside > sandbox.MAX_RESULT * 0.9:
         raise ValueError("too large")
     return watch, left, amounts, over
+
+
+def _marked(read):
+    """common.finite_json's hook, with NO_NUMBER for a number it leaves out."""
+    return lambda s: NO_NUMBER if (v := read(s)) is None else v
+
+
+def _unmarked(x):
+    """None in the place of each NO_NUMBER in x, a file's lists and objects."""
+    todo = [x]
+    while todo:
+        x = todo.pop()
+        for k, v in list(x.items() if isinstance(x, dict) else enumerate(x)):
+            if v is NO_NUMBER:
+                x[k] = None
+            elif isinstance(v, (dict, list)):
+                todo.append(v)
 
 
 def _recordings(files, at, watch):
@@ -240,10 +304,10 @@ _SAID = {"updated": _maybe(_text), "tz": _maybe(_text), "last_payload": _maybe(_
 
 def _dose(d):
     """A logged dose with only a unit and an app the pages can say as they are, in the app's own words; without either that isn't,
-    and with the unit its amount, a number that would say nothing alone."""
+    and with the unit its amount, a number that would say nothing alone; nor one that's no number (NO_NUMBER)."""
     unit, app = (*d[4:6], None, None)[:2]
     plain = unit is None or isinstance(unit, str) and _payments.clean(unit, UNIT + 1) == unit and len(unit) <= UNIT
-    return [*d[:3], *[d[3] if plain else None][:len(d) - 3], *[unit if plain else None, app if isinstance(app, str) and app in APPS else None][:max(0, len(d) - 4)]]
+    return [*d[:3], *[d[3] if plain and d[3] is not NO_NUMBER else None][:len(d) - 3], *[unit if plain else None, app if isinstance(app, str) and app in APPS else None][:max(0, len(d) - 4)]]
 
 
 @functools.cache

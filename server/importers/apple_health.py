@@ -401,6 +401,9 @@ def parse(files, cycle=False):
                          "try exporting again from the Health app.") from None
     if not agg.root_seen:
         raise ValueError("This file isn't an Apple Health export: its root element isn't <HealthData>.")
+    common.took(*(rel for rel, p in files.items() if p is path))
+    # (another export's own file isn't among them: its data isn't read)
+    common.passed_over(*(rel for its in exports(files).values() for rel in its if not rel.lower().endswith(".xml") or rel.lower().endswith("_cda.xml")))
     watch = agg.summary()
     warnings = agg.warnings()
     # ---- ECGs (#182): the electrocardiograms folder's recordings, and export.xml's irregular rhythm notifications
@@ -421,6 +424,8 @@ def parse(files, cycle=False):
             left.add(f"The Health Records in this export couldn't be read, so only the Health app's own data "
                      f"came in: {e}", None, "The Health Records in this export can't be read, so they can't be added.")
             left.say()
+            for rel in records:
+                common.told(rel)
         else:
             data = clinical["data"]
             warnings += ["Health Records: " + w for w in clinical["warnings"]]

@@ -34,7 +34,7 @@ is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives 
 On a phone (phone mode) the phone app's Today and reminders take the times as the phone's own clock, whatever a line's zone
 (phone_reminders.py).
 """
-import json, math, re
+import decimal, json, math, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 
 from . import bidi, calendar, clock, config, crypto, med_log, medications, stale
@@ -44,6 +44,7 @@ DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "s
 TIMES_MAX = 24        # doses a day on one line
 UNIT_MAX = 40
 AMOUNT_MAX = 100000
+KEPT = 6              # (phone mode) decimals an amount can have: one with more is refused, never rounded
 REMINDER_MINUTES = 15   # how long each event lasts in a calendar: a short mark, not a block of time
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -86,26 +87,38 @@ def current(db, pid):
     return out
 
 
+def over(n):
+    """(phone mode) Whether the number n has more decimals than an amount keeps there (KEPT)."""
+    return config.PHONE and round(float(n), KEPT) != n
+
+
+def number(n):
+    """An amount's number, said: 2.0 is "2". In phone mode each of its digits, however many (0.000025, 1234.5678)."""
+    return f"{n:g}" if not config.PHONE else str(int(n)) if float(n).is_integer() else f"{decimal.Decimal(repr(n)):f}"
+
+
 def amount(v, what="amount"):
     """{amount, unit} as kept: amount a number above 0 (None: none given), unit up to UNIT_MAX characters; or
-    ReminderError. v: {amount, unit}, or None."""
+    ReminderError. v: {amount, unit}, or None. Rounded to 4 decimals, in phone mode kept as given (over)."""
     v = v if isinstance(v, dict) else {}
     n, unit = v.get("amount"), v.get("unit")
     if n is not None and (isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 < n <= AMOUNT_MAX or n != n):
         raise ReminderError(f"Give the {what} as a number above 0.", "amount")
     if unit is not None and not isinstance(unit, str):
         raise ReminderError("Give the unit as words: tablets, ml.", "amount")
+    if n is not None and over(n):
+        raise ReminderError(f"The {what} has more decimals than are kept ({KEPT}).", "amount")
     unit = " ".join((unit or "").split())
     if len(unit) > UNIT_MAX:
         raise ReminderError(f"The unit is too long (at most {UNIT_MAX} characters).", "amount")
-    return {"amount": None if n is None else round(float(n), 4), "unit": unit}
+    return {"amount": None if n is None else round(float(n), KEPT if config.PHONE else 4), "unit": unit}
 
 
 def said(a):
     """"2 tablets", "0.5 ml", or "" with no amount."""
     if not a or a.get("amount") is None:
         return ""
-    return f"{a['amount']:g} {a.get('unit') or ''}".strip()
+    return f"{number(a['amount'])} {a.get('unit') or ''}".strip()
 
 
 def together(amounts):

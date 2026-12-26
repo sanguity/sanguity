@@ -2399,7 +2399,11 @@ plain on purpose (`AtRest`).
   indexes stay as they are. The note stays with the database, so nothing is cleared at a later start either: only another
   database in its place, a backup brought back, ends it, and one brought back with such a loss of its own has it noted too. Until
   then the clean-ups at a start, the sweep of unsaved photos and what an undo leaves over delete nothing, and the copy before
-  an update is neither replaced nor deleted. What the person asks to have removed still is. A profile that's lost from its table
+  an update is neither replaced nor deleted. What the person asks to have removed still is. The files of an import that was
+  dismissed, undone or never read stay on the phone then, but are in no export: that holds only the files of the profile's own imports
+  that stand or wait, by what the upload, its job and the import all say (`jobs.placed`). One they don't agree on is left out and counted
+  in what the export says, never given to someone it may not belong to. So with watch data whose save the app's end cut short: it's
+  marked before it's written (`watch_store.SAVING`), and without its import it's shown to nobody. A profile that's lost from its table
   is told by what its index or someone's access still has; as it can't be named, `GET /api/me` says once that a person may be
   missing, that their files are still here and that a backup brings them back. A table and all its indexes, each as it was
   before the same write, show nothing: only for a profile does the access to it tell.
@@ -2497,13 +2501,17 @@ plain on purpose (`AtRest`).
   folder (mode 700, the file 600), read back whole before it's offered, and deleted once the app says whether it was
   saved, or cleared by the next one or the next start. While it's made, the archive is there too, its fields and files
   sealed as in the data folder.
+- **A file that's gone or damaged** on the phone doesn't stop a backup: its answer says how many of each kind are missing from
+  it or damaged in it, never which (`phone_backup._lacks_said`), and the status keeps that until a whole one is saved.
 - **What an older file gives away:** its own records, and the phone's keys, which open what's sealed on that phone, but no
   other backup: each has a key of its own. So a file with a password says nothing of the records to someone who also has an
   older one, without a password or with another. Setting or changing the password changes no file already saved: one saved
   without still opens without.
 - **Who made a file:** a file without a password doesn't show it. Anyone can make one that's whole and opens, with records
   of their choosing, and a restore takes those as they are: it checks that they're laid out as the engine's own, not that
-  they're true. A password shows only that whoever made the file knew it. So whoever can write where a file without one is
+  they're true. Its tables, indexes and triggers have to be what the schema steps up to its version make, each of them and no other
+  (`backup.layout`: the words of each, without comments and spaces), so a released step's statements can't change: `tests/test_phone_restore.py` `Layout` holds
+  them. An update that it says is under way holds nothing on a phone, which has none (`updater.at_start`). A password shows only that whoever made the file knew it. So whoever can write where a file without one is
   kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
   a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they
   ever get at the phone's data or an update's copy of it.
@@ -2585,6 +2593,7 @@ plain on purpose (`AtRest`).
   | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
   | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
   | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
+  | Files kept as documents | `phone_keep._checked`: for each file what it was asked as, in order: a PDF opened, with nothing sent; a picture of the kind it came as, by its first bytes, at most 64 bytes longer; or the pages joined, a PDF of the photos' size and 4 KB a page at most. Or a refusal in words, with one of three statuses. Else it's refused, and the files stay where they wait. Before they're offered, `phone_keep.refused`: of each picture nothing, or why it can't be kept in at most 2 KB. So too of a picture or a PDF that was beside what was read |
   | A document's words | `phone_words._Partly.page`, `_ended`: how many pages there are, once, before the first; each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
   | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
   | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
@@ -2643,14 +2652,17 @@ plain on purpose (`AtRest`).
   refused.
 - **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
   its place and camera out. The server's route isn't open on a phone: there it's only the pages the app has just scanned, JPEGs
-  it wrote itself, of which nothing is decoded. An export's photos
-  are read by the reader (`journal_photos.stripping`).
+  it wrote itself, of which nothing is decoded. A photo or a PDF picked to be kept as a document (`phone_keep.py`) is a stranger's, so the
+  reader does it all (`phone_keep.looking` before it's offered, `checking` as it's kept), and the app looks at its size and its first 1,024 bytes alone. Whether a file
+  picked as records is a phone's backup is told by its first 4 and last 8 bytes (`phone_backup.is_one`): it's refused, and nothing of
+  it is opened. An export's photos are read by the reader (`journal_photos.stripping`).
 - **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
   `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
   the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
   `POST /api/phone/reading/stop` ends one import, being read or waiting: by its job, which asks for the editor's role on that
   job's profile, or by the key the app gave the add that isn't answered yet. It never ends another, one being saved, or a
-  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked; `confirm`
+  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked, or, where its files hold no records but are
+  photos or PDFs, kept as documents by `keep`, which asks for the same role; `confirm`
   and `reread`, the web page's, aren't open. `add` has a file read again with the answers too, which saves nothing. Where a
   spreadsheet was read with columns remembered from an earlier one, the review says which, and picking them again is one of
   its answers.
@@ -2846,7 +2858,7 @@ plain on purpose (`AtRest`).
   `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
   `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
   `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`,
-  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_move.py`.
+  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_keep.py`, `tests/test_phone_left.py`, `tests/test_phone_move.py`.
 
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a

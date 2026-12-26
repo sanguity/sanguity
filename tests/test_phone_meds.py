@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(mode.ROOT, "tools"))
 import make_samples   # noqa: E402
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
 
-from server import calendar, clock, config, importers, med_log, med_reminders, med_supply, medications, once, phone, phone_meds, profiles as prof   # noqa: E402
+from server import calendar, clock, config, importers, med_log, med_reminders, med_supply, medications, once, phone, phone_meds, plainwords, profiles as prof   # noqa: E402
 from server import db as dbm, records, routes_meds, settings, supply, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -298,7 +298,24 @@ def ten_years():
 STRONG = {"Magnesium": "Magnesium 200 mg"}   # the entries typed in with a strength of its own: the page has it in the line under the name
 
 
-def as_phone(page):
+def ends_with_it(said, state, found, today=""):
+    """A line as the page says it, in the phone's words where its medication's stop ends it: the page says "no end date", or the line's own later end.
+    today: the day (ISO), through which it stops, and "stopped" is said from the next."""
+    over, ahead = re.match(r"Ended (.+): this medication stopped then$", state), re.search(r"; stops (.+?)(?:; |\.$)", found)
+    if not over and (not ahead or state.startswith(("Ended", "Not on Today while"))):
+        return said
+    ways = [f"{d:%b} {d.day}, {d.year}", f"{d.day} {d:%b %Y}", today] if today and (d := datetime.date.fromisoformat(today)) else []
+    day, stops = (over[1], "stops" if over[1] in ways else "stopped") if over else (ahead[1], "stops")
+    return re.sub(r"(?:, no end date| until [^(]+?)?( \([^()]+ time\))?$", lambda m: f" until {day}, when the medicine {stops}{m[1] or ''}", said, count=1)
+
+
+def ends_today(state, today):
+    """What's under a line on the day its medication stops, where its doses are on Today still: the page says already that it has."""
+    d = datetime.date.fromisoformat(today)
+    return "Ends today: this medication stops today" if state in [f"Ended {x}: this medication stopped then" for x in (f"{d:%b} {d.day}, {d.year}", f"{d.day} {d:%b %Y}", today)] else state
+
+
+def as_phone(page, today):
     """The page's answer in the phone's words, where those differ on purpose."""
     named = lambda r: {**r, "name": STRONG.get(r["name"], r["name"])}   # noqa: E731
     what = lambda r: {**named(r), "what": r["what"] and re.sub(r"^[^,]+", lambda m: STRONG.get(m[0], m[0]), r["what"])}   # noqa: E731
@@ -312,11 +329,14 @@ def as_phone(page):
         t = re.sub(r"^Counted to (.*), (?:about )?(\d+ days?|today)( from today| ago)?\.$", lambda m: f"By this count, enough until about {m[1]}, {m[2]}{(m[3] or '').replace('from today', 'from now')}.", t)
         return t.replace("Not counted: no fill in the records.", phone_meds.NO_FILL)
 
-    def page_(p):
+    def page_(key, p):
         only = p["kind"] == "Your own entry" and not p["again"] and re.fullmatch(r"From [^;]* with no end date\.", p["found"])
-        return {**p, "found": None if only else p["found"], "supply": p["supply"] and [supply_(t) for t in p["supply"]]}
+        supply_said = p["supply"] and [supply_(t) for t in p["supply"]]
+        if p["kind"] == "Your own entry" and not p["fills"] and supply_said == [phone_meds.NO_FILL]:   # (the phone has nothing to say of it)
+            supply_said = None
+        return {**p, "lines": [[ends_with_it(a, b, p["found"], today), b if key == "pressedol" else ends_today(b, today)] for a, b in p["lines"]], "found": None if only else p["found"], "supply": supply_said}
     return {**page, "today": [what(r) for r in page["today"]], "rest": [named(r) for r in page["rest"]], "now": [now_(m) for m in page["now"]],
-            "ended": [named(m) for m in page["ended"]], "pages": {k: page_(p) for k, p in page["pages"].items()}}
+            "ended": [named(m) for m in page["ended"]], "pages": {k: page_(k, p) for k, p in page["pages"].items()}}
 
 
 class Same(unittest.TestCase):
@@ -341,12 +361,12 @@ class Same(unittest.TestCase):
                             mine.append(((name, zone, wall), *whole(pid)))
         for (case, got, pages), page in zip(mine, own_clocks(on_the_page(runs)), strict=True):
             with self.subTest(case):
-                self.same(got, pages, page)
+                self.same(got, pages, page, case[2][:10])
         settle()
         return mine
 
-    def same(self, got, pages, page):
-        page = as_phone(page)
+    def same(self, got, pages, page, today):
+        page = as_phone(page, today)
         label = {"taken": "Taken", "late": "Taken late", "skipped": "Skipped"}
         self.assertEqual([(r["at"], r["name"], r["at_said"], r["amount_said"], [r["said"]] if r["said"] else [], None if r["state"] else r["what"]) for r in got["today"]],
                          [(r["at"], r["name"], r["slot"], r["amount"], r["logged"], r["what"]) for r in page["today"]])
@@ -756,6 +776,68 @@ class Page(Same):
         with database() as db:
             self.assertEqual([a["unit"] for a in med_reminders.listing(db, pid)[0]["amounts"]] + [d["unit"] for d in med_log.listing(db, pid)], ["tablets"] * 3)
 
+    def test_no_pharmacy_of_ones_own(self):
+        """A medication typed in with no fill says nothing of its supply; one of the records does, and one's own with a count of what's left."""
+        settle()
+        pid = profile()
+        bring(pid, listed(med("Fictionamide 10 mg tablet", "2026-06-01")))
+        with now(NOON):
+            with database() as db, dbm.transaction(db):
+                s = phone.session(db)
+                for n in ("Mineol", "Countol"):
+                    medications.add_own(db, pid, s, medications.check({"name": n, "start": "2026-12-01"}, True))
+            with database() as db:
+                counted = next(k for k, m in med_reminders.current(db, pid).items() if m["name"] == "Countol")
+            line(pid, counted, ["08:00"], [ONE])
+            count = med_supply.with_count(med_supply.with_settings(None, counted, "Countol", {}), counted, "Countol", {"day": "2026-12-08", "amount": 30, "unit": "tablets"}, datetime.date(2026, 12, 11))
+            with database() as db, dbm.transaction(db):
+                med_supply.put(db, pid, s, count)
+            got, pages = whole(pid)
+        self.assertEqual({p["name"]: p["supply"] and p["supply"]["lines"][0].split(",")[0] for p in pages.values()},
+                         {"Mineol": None, "Fictionamide 10 mg tablet": phone_meds.NO_FILL, "Countol": "By this count"})
+        self.assertEqual([m["supply_said"] for m in got["now"] if m["name"] == "Mineol"], [None])
+        self.assertNotIn("pharmacy", json.dumps([p for p in pages.values() if p["name"] == "Mineol"]))
+
+    def test_no_character_that_isnt_seen(self):
+        """A file's names, doses, units and notes as they're read: no mark that turns the letters round, none with no width, no line break in a name.
+        What's kept stays as it is, and a row still finds its dose."""
+        odd, odd_ = "\u202e\u200b\ufeff\u2066", re.compile("[\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff\n\r]")
+        x = lambda t: f"{t[:4]}{odd}{t[4:]}"   # noqa: E731
+        settle()
+        pid = profile()
+        rows = [med(x("Fictipril 10 mg"), "2026-01-01", x("Take 1\n0 a day"), x("Active"), prescriber=x("Dr. Avery Lin"), src=x("Portal")),
+                med(x("Fictipril 10 mg"), "2025-01-01", x("Take 5"), "Active"), rx(x("Fictipril 10 mg"), "2026-11-20", daysSupply="30", pharmacy=x("Corner Pharmacy"), quantity=x("60 TAB")),
+                med(x("Oldazole 20 mg"), "2020-01-01", x("One"), x("Stopped"), end="2020-03-01")]
+        bring(pid, listed(*rows))
+        with now(NOON):
+            with database() as db:
+                key = next(k for k in med_reminders.current(db, pid) if k.startswith("fict"))
+            line(pid, key, ["08:00", "20:00"], [{"amount": 1, "unit": x("tablets")}, None])
+            line(pid, key, dose={"amount": 2, "unit": x("puffs")})
+            with database() as db, dbm.transaction(db):
+                s = phone.session(db)
+                medications.add_own(db, pid, s, {**medications.check({"name": "Mineol", "start": "2026-12-01"}, True), "name": x("Mineol"), "dose": x("One"), "note": x("With food"), "strength": x("20 mg")})
+                med_log.add(db, pid, s, {**med_log.check(db, pid, key, "2026-12-11T07:00", "taken", None, None, None, None, {"amount": 3, "unit": "drops"}, False), "unit": x("drops"), "note": x("Late")})
+            row = meds_of(pid)["today"][1]
+            self.assertEqual(tap(pid, row["id"], seen=row["seen"], early=True).status_code, 201, row)
+            got, pages = whole(pid)
+        pages = {k: {**p, "own": None} for k, p in pages.items()}   # (its form's fields: phone_own.py)
+        self.assertEqual([x for x in re.findall(r'"[^"]*"', json.dumps([got, pages], ensure_ascii=False)) if odd_.search(x)], [])
+        self.assertIn("Fictipril 10 mg", [m["name"] for m in got["now"]])
+        said = json.dumps([got, pages], ensure_ascii=False)
+        for words in ("Take 1 0 a day", "1 tablet at 8:00\u00a0AM, and 8:00\u00a0PM without an amount, every day", "usually 2 puffs", "3 drops", "Corner Pharmacy", "Prescribed by Dr. Avery Lin", "With food", "Mineol 20 mg"):
+            self.assertIn(words, said)
+        with database() as db:   # (kept as it came)
+            self.assertEqual(med_reminders.listing(db, pid)[0]["amounts"][0]["unit"], x("tablets"))
+
+    def test_a_name_that_cant_be_seen(self):
+        settle()
+        pid = profile()
+        bring(pid, listed(med("\u200b\u3164", "2026-01-01", "Take 1", "Active")))
+        with now(NOON):
+            got, pages = whole(pid)
+        self.assertEqual(([m["name"] for m in got["now"]], list(pages.values())[0]["name"]), (["A medication without a name"], "A medication without a name"))
+
     def test_every_sample(self):
         pids, held = {}, 0
         for imp, case, _ in make_samples.CASES:
@@ -915,7 +997,7 @@ class Doses(unittest.TestCase):
         self.assertEqual((got["today"][0]["state"], got["today"][0]["logged_at"], got["today"][0]["said"]), ("taken", "2026-12-11T08:00", "Taken · 8:00\u00a0AM · 1 tablet"), "at its own time")
         self.assertEqual((got["today"][0]["id"], got["today"][1]["state"]), (first["id"], None))
         for state, hm, at_ in (("taken", "12:00", None), ("late", "12:00", None), ("skipped", "12:00", None), ("taken", "09:15", "09:15")):   # one still to come: now
-            r = tap(pid, second["id"], state, at=at_, seen=[got["logged_id"]])
+            r = tap(pid, second["id"], state, at=at_, seen=[got["logged_id"]], early=True)
             self.assertEqual((r.status_code, r.json()["today"][1]["state"], r.json()["today"][1]["logged_at"]), (201, state, f"2026-12-11T{hm}"), r.body)
             back = inside("DELETE", f"/api/profiles/{pid}/phone/doses/{r.json()['logged_id']}")
             self.assertEqual((back.status_code, back.json()["logged_said"]), (200, "Undone: the dose is gone from the log."))
@@ -938,6 +1020,92 @@ class Doses(unittest.TestCase):
         with mock.patch.object(phone_meds, "_zone", lambda b: ""):   # weakened: a phone whose zone has no name the app knows
             pid = simple(("08:00",))
             self.assertEqual((tap(pid, meds_of(pid)["today"][0]["id"]).status_code, zones(pid)), (201, [""]))
+
+    def test_one_for_this_evening_ticked_in_the_morning(self):
+        """At 8:05 the 8:00 PM is asked about, and nothing is logged; said that it was taken now, it is, at 8:05. The reminder stays until then."""
+        for times in (("20:00",), ("08:00", "20:00")):   # (the one of the morning open still, or none)
+            pid = simple(times)
+            with now("2026-12-11T08:05"):
+                shown = meds_of(pid)
+                row = shown["today"][-1]
+                r = tap(pid, row["id"], once_key=f"asked-{pid}", seen=row["seen"])
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": "This dose is for 8:00\u00a0PM. Did you take it now?", "early": True,
+                                                                   **{k: shown[k] for k in ("day", "today", "any_time", "week_said")}}))
+                self.assertEqual((logged(pid), self.evening(pid)), ([], True))
+                for early in (False, None, "true", 1):
+                    self.assertEqual(tap(pid, row["id"], seen=row["seen"], early=early).json().get("early"), True, early)
+                r = tap(pid, row["id"], once_key=f"yes-{pid}", seen=row["seen"], early=True)
+                self.assertEqual((r.status_code, r.json()["today"][-1]["said"], logged(pid), self.evening(pid)), (201, "Taken · 8:05\u00a0AM · 1 tablet", [("2026-12-11T08:05", "taken", "20:00")], False))
+                again = tap(pid, row["id"], once_key=f"yes-{pid}", seen=row["seen"], early=True)
+                self.assertEqual((again.status_code, again.headers.get("x-sanguity-repeat"), again.json()), (201, "1", r.json()))
+                for early in ({}, {"early": True}):   # logged already: that's said, and nothing asked
+                    r = tap(pid, row["id"], seen=row["seen"], **early)
+                    self.assertEqual((r.status_code, r.json()["detail"], r.json().get("early")), (409, phone_meds.LOGGED, None))
+                self.assertEqual(len(logged(pid)), 1)
+
+    @staticmethod
+    def evening(pid):
+        """Whether a reminder of today's 8:00 PM is still to come."""
+        return any(r["at"] == "2026-12-12T01:00:00Z" for r in inside("GET", "/api/phone/reminders").json()["reminders"] if r["profile"] == pid)
+
+    def test_asked_only_of_one_hours_ahead(self):
+        """More than two hours, by the moment: never of an ordinary tick, a skipped one, one with a time or taken late, one with no time, or yesterday's."""
+        for wall, at_, asked in (("2026-12-11T17:59", "20:00", True), ("2026-12-11T18:00", "20:00", False), ("2026-12-11T19:58", "20:00", False), ("2026-12-11T20:00", "20:00", False),
+                                 ("2026-12-11T23:40", "20:00", False), ("2026-12-11T23:40", "23:30", False), ("2026-12-12T00:10", "23:30", True), ("2026-12-12T00:10", "00:30", False),
+                                 ("2027-03-14T00:30", "03:15", False), ("2026-11-01T00:30", "02:15", True)):   # (the nights the clocks change: 1:45 and 2:45 away)
+            with self.subTest(wall, at=at_), now(wall):
+                pid = simple((at_,), start="2026-10-01")
+                row, = meds_of(pid)["today"]
+                r = tap(pid, row["id"], seen=row["seen"])
+                self.assertEqual((r.status_code, r.json().get("early"), len(logged(pid))), (409, True, 0) if asked else (201, None, 1), r.body)
+        pid = simple(("08:00", "23:30"))
+        line(pid, "fictionamide", dose=ONE, on=False)
+        with now("2026-12-11T06:00"):
+            for state, more in (("skipped", {}), ("late", {}), ("taken", {"at": "05:30"}), ("skipped", {"at": "05:30"})):
+                r = tap(pid, meds_of(pid)["today"][1]["id"], state, **more)
+                self.assertEqual(r.status_code, 201, (state, more, r.body))
+                inside("DELETE", f"/api/profiles/{pid}/phone/doses/{r.json()['logged_id']}")
+            page = page_of(pid, phone_meds.ref("fictionamide"))["log"]
+            for x in (meds_of(pid)["any_time"][0], page["dose"], page["yesterday"]["open"][1]):   # (no time, its page's, and yesterday's 11:30 PM)
+                r = tap(pid, x["id"])
+                self.assertEqual(r.status_code, 201, r.body)
+                inside("DELETE", f"/api/profiles/{pid}/phone/doses/{r.json()['logged_id']}")
+
+    def test_one_hours_ahead_after_a_flight(self):
+        """The same list tapped at one moment: near 8:00 PM in New York, in Los Angeles hours before it, by the clock here."""
+        pid = simple(("20:00",))
+        with now("2026-12-11T19:00"):
+            row, = meds_of(pid)["today"]
+            settle("America/Los_Angeles")
+            r = tap(pid, row["id"], seen=row["seen"])
+            self.assertEqual((r.status_code, r.json().get("early"), logged(pid)), (409, True, []))
+            settle("Europe/Berlin")   # (the day after there: the list is yesterday's)
+            self.assertEqual((tap(pid, row["id"], seen=row["seen"]).json()["detail"], logged(pid)), (phone_meds.NEW_DAY, []))
+            settle()
+            self.assertEqual(tap(pid, row["id"], seen=row["seen"]).status_code, 201)
+
+    def test_what_was_logged_meanwhile_is_said_before_its_asked(self):
+        """A list from the morning, tapped at noon for the 8:00 PM: a dose it didn't show comes first, then the question."""
+        pid = simple()
+        row = meds_of(pid)["today"][1]
+        did = dose(pid, "fictionamide", "2026-12-11T09:00", slot="08:00")
+        r = tap(pid, row["id"], seen=row["seen"])
+        self.assertEqual((r.status_code, r.json().get("early"), [d["id"] for d in r.json()["doses"]]), (409, None, [did]))
+        r = tap(pid, row["id"], seen=[did])
+        self.assertEqual((r.status_code, r.json().get("early"), len(logged(pid))), (409, True, 1))
+
+    def test_a_logged_doses_amount(self):
+        """Its log has the amount of the row it was logged from: now, at a time given, of yesterday or As needed. Its page's Log a dose has no row, and so none."""
+        pid, amounts = simple(("08:00", "11:00")), []
+        need = profile()
+        bring(need, listed(med("Needalin 100 mcg inhaler", "2026-01-01")))
+        line(need, "needalin", dose={"amount": 2, "unit": "puffs"}, on=False)
+        page = lambda p: page_of(p, meds_of(p)["now"][0]["key"])["log"]   # noqa: E731
+        for p, x, state, more in ((pid, meds_of(pid)["today"][0], "taken", {}), (pid, meds_of(pid)["today"][1], "late", {"at": "11:40"}), (pid, page(pid)["yesterday"]["open"][0], "taken", {}),
+                                  (need, meds_of(need)["any_time"][0], "taken", {"at": "09:10"}), (pid, page(pid)["dose"], "taken", {"at": "07:15"})):
+            did = tap(p, x["id"], state, **more, **({"seen": page(p)["dose"]["seen"]} if more.get("at") == "07:15" else {})).json()["logged_id"]
+            amounts += [r["said"].split(" · ")[2:] for r in page(p)["rows"] if r["id"] == did]
+        self.assertEqual(amounts, [["1 tablet"], ["1 tablet"], ["1 tablet"], ["2 puffs"], []])
 
     def test_one_key_logs_once(self):
         pid = simple(None)
@@ -1301,6 +1469,14 @@ class Long(unittest.TestCase):
 
 
 class Words(unittest.TestCase):
+    def test_a_line_of_what_can_be_seen(self):
+        """Direction marks, characters with no width and line breaks go; a joiner that another script's words or an emoji need stays, and so does all else."""
+        for v, want in (("Ficti\u202epril\u200b 10\ufeff mg", "Fictipril 10 mg"), ("Take 1 \r\n\n  0 a\u2028day\n", "Take 1 0 a day"), ("a\u200db\u200c", "ab"), ("\u200c5 mg\u200d", "5 mg"),
+                        ("\u0645\u06cc\u200c\u062e\u0648\u0631\u0645", "\u0645\u06cc\u200c\u062e\u0648\u0631\u0645"), ("\U0001f469\u200d\u2695\ufe0f x", "\U0001f469\u200d\u2695\ufe0f x"),
+                        ("8:00\u00a0AM  two", "8:00\u00a0AM  two"), ("\u200b", ""), (None, ""), (7, ""),
+                        ("a\u034fb\u115fc\u1160d\u3164e\uffa0f\U000e0001", "abcdef"), ("\u3164", ""), ("\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f", "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f")):   # (Scotland's flag)
+            self.assertEqual(plainwords.line(v), want, ascii(v))
+
     def test_nothing_reads_as_advice(self):
         """As tests/test_supply.py's PageWords: of the words that are the engine's own."""
         settle()
@@ -1308,7 +1484,7 @@ class Words(unittest.TestCase):
         with now(NOON):
             key = meds_of(pid)["now"][0]["key"]
             said = json.dumps([meds_of(pid), {k: v for k, v in page_of(pid, key).items()}]).replace("Take 1 tablet twice daily", "")
-        said += " ".join(v for v in vars(phone_meds).values() if isinstance(v, str) and v is not phone_meds.__doc__)
+        said += " ".join(v for v in vars(phone_meds).values() if isinstance(v, str) and v not in (phone_meds.__doc__, phone_meds.AHEAD_SAID))   # (that one asks what was done)
         self.assertNotRegex(said, re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I))
 
 
