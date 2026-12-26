@@ -817,7 +817,9 @@ class SlimPages:
     """(#1321, cold-load 3a) main.app serving www/ as the published image does (--slim): the scripts and stylesheets with
     every comment blanked (tools/slim.py), each page's scripts joined into a few files (tools/join.py)."""
     def __init__(self, app):
+        from server.main import FONT_CACHE
         from tools import join
+        self.kept = FONT_CACHE.encode()
         self.app, self.files = app, {"/" + p: s.encode("utf-8") for p, s in join.published(os.path.join(ROOT, "www")).items()}
 
     async def __call__(self, scope, receive, send):
@@ -838,10 +840,10 @@ class SlimPages:
                 return
             if start["status"] == 200:
                 data = self.files[path]
-                mine = {b"content-length", *([b"cache-control"] if path.startswith("/js/joined-") else [])}   # (a joined file's is main.py's own)
+                mine = {b"content-length", *([b"cache-control"] if path.startswith("/js/joined-") else [])}   # (a joined file's is server/main.py's own)
                 headers = [(k, v) for k, v in start["headers"] if k.lower() not in mine]
                 if len(mine) > 1:
-                    headers.append((b"cache-control", main.FONT_CACHE.encode()))
+                    headers.append((b"cache-control", self.kept))
                 headers.append((b"content-length", str(len(data)).encode()))
             else:
                 data, headers = b"".join(body), start["headers"]
