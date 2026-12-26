@@ -9,7 +9,7 @@ Options: --base URL (default http://127.0.0.1:8730), --receiver URL (also check 
 an install whose .env sets none of the server's settings (.env.example's commented-out ones), as CI's.
 Exits non-zero, listing what failed, if anything did.
 """
-import argparse, datetime, http.cookiejar, json, sys, time, urllib.error, urllib.request
+import argparse, datetime, http.cookiejar, json, re, sys, time, urllib.error, urllib.request
 
 USER, PW = "smoke", "a long smoke test passphrase"
 
@@ -47,6 +47,7 @@ def main():
         # ---- pages and headers (nginx)
         st, h, body = req("/", signed_in=False)
         check("app page is served", st == 200 and b"<title>Sanguity" in body, st)
+        page = body.decode("utf-8", "replace")
         check("pages send a content security policy", "default-src 'self'" in (h.get("Content-Security-Policy") or ""))
         check("pages can't be framed", h.get("X-Frame-Options") == "DENY")
         # install as a phone app (#56): the manifest and service worker, with their types and the pages' headers
@@ -58,6 +59,15 @@ def main():
         st, h, body = req("/fonts/inter-v4.001-latin.woff2", signed_in=False)
         check("a font is served as woff2 with a long cache", st == 200 and body[:4] == b"wOF2" and h.get("Content-Type") == "font/woff2"
               and "max-age=31536000" in (h.get("Cache-Control") or "") and h.get("X-Content-Type-Options") == "nosniff", (st, h.get("Content-Type"), h.get("Cache-Control")))
+        # the page's scripts joined into a few files (#1321), each kept a year: its name has a digest of its contents
+        joined = re.findall(r'<script src="(js/joined-index-\d\.[0-9a-f]{12}\.js)" defer>', page)
+        got = [req("/" + p, signed_in=False) for p in joined]
+        if joined:   # (compose.yaml serves the checkout's own www/; check.yml compares every file of the released image)
+            check("the page's scripts come joined, each as a script with a long cache", len(got) > 1 and all(
+                st == 200 and len(b) > 1000 and "javascript" in (h.get("Content-Type") or "") and "immutable" in (h.get("Cache-Control") or "")
+                and h.get("X-Content-Type-Options") == "nosniff" for st, h, b in got), [(p, g[0], g[1].get("Cache-Control")) for p, g in zip(joined, got)])
+            st, h, _ = req("/js/joined-index-1.000000000000.js", signed_in=False)
+            check("…one that isn't there isn't kept as missing", st == 404 and h.get("Cache-Control") == "no-store", (st, h.get("Cache-Control")))
         for old in ("/data.json", "/settings.json", "/files/demo-report.pdf", "/records/", "/watch/daily.json"):
             check(f"{old} is not served", req(old, signed_in=False)[0] == 404)
 

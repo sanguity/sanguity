@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import contextlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, ipaddress, json, logging, os, re, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -2694,21 +2694,24 @@ app.include_router(__import__("server.routes_prep", fromlist=["router"]).router)
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy": PAGE_CSP, "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex, nofollow"}
 FONT_CACHE = "public, max-age=31536000, immutable"   # nginx.conf's for /fonts/: a font's version is in its name
+JOINED = re.compile(r"/js/joined-[a-z-]+-\d\.[0-9a-f]{12}\.js")   # (#1321) and for a page's joined scripts (tools/join.py): each named by its contents
 STATIC_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
                 ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain",
                 ".webmanifest": "application/manifest+json"}   # every kind of file in www/ (tests/test_pwa.py)
 
 
 class Headed:
-    """(#1159's review) A static folder served with PAGE_HEADERS, as nginx.conf sends every file (fonts kept a year)."""
+    """(#1159's review) A static folder served with PAGE_HEADERS, as nginx.conf sends every file (fonts and a page's joined scripts
+    kept a year)."""
     def __init__(self, inner, cache=None):
         self.inner, self.headers = inner, {**PAGE_HEADERS, **({"Cache-Control": cache} if cache else {})}
 
     async def __call__(self, scope, receive, send):
         async def headed(msg):
             if msg["type"] == "http.response.start":
-                keep = [(k, v) for k, v in msg.get("headers", []) if k.decode().lower() not in {h.lower() for h in self.headers}]
-                msg = {**msg, "headers": keep + [(k.lower().encode(), v.encode()) for k, v in self.headers.items()]}
+                mine = {**self.headers, "Cache-Control": FONT_CACHE} if msg["status"] in (200, 304) and JOINED.fullmatch(scope["path"]) else self.headers
+                keep = [(k, v) for k, v in msg.get("headers", []) if k.decode().lower() not in {h.lower() for h in mine}]
+                msg = {**msg, "headers": keep + [(k.lower().encode(), v.encode()) for k, v in mine.items()]}
             await send(msg)
         await self.inner(scope, receive, headed)
 

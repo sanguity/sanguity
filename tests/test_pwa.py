@@ -159,6 +159,18 @@ out["login"] = c.post("/api/login", json={"username": "pwa", "password": "a long
 r = c.get("/api/me")
 out["me"] = {"status": r.status_code, "cache": r.headers.get("cache-control"), "body": r.json()}
 out["types"] = sorted(main.STATIC_TYPES)
+# (#1321) a page's joined scripts, which only the published image has: the same server over a folder with one
+import tempfile
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+with tempfile.TemporaryDirectory() as d:
+    os.makedirs(os.path.join(d, "js"))
+    for name in ("joined-index-1.0123456789ab.js", "joined-index.js"):
+        open(os.path.join(d, "js", name), "w").close()
+    pages = FastAPI(); pages.mount("/", main.Headed(StaticFiles(directory=d)))
+    j = TestClient(pages)
+    out["joined"] = {n: [r.status_code, r.headers.get("cache-control"), r.headers.get("x-content-type-options")] for n in
+                     ("joined-index-1.0123456789ab.js", "joined-index-2.0123456789ab.js", "joined-index.js") for r in [j.get("/js/" + n)]}
 print(json.dumps(out))
 """
 
@@ -363,6 +375,21 @@ class Pwa(unittest.TestCase):
         self.assertIn('add_header X-Content-Type-Options "nosniff" always;', fonts)
         self.assertTrue(all(re.fullmatch(r"[\w-]+-v\d[\d.]*-[\w-]+\.woff2|[\w-]+-OFL\.txt", n) for n in os.listdir(os.path.join(WWW, "fonts"))),
                         "each font's file name has its version (so the long cache never serves an old one), beside its licence")
+        # (#1321) a page's joined scripts: each named by its contents (tools/join.py), so kept a year too, by nginx and the
+        # app alike; one that isn't there never is
+        loc, joined = re.search(r'location ~ "([^"]+)" \{(.*?)\n    \}', self.nginx, re.S).groups()
+        self.assertIn("add_header Cache-Control $sg_joined_cache always;", joined)
+        by_status = re.search(r"map \$status \$sg_joined_cache \{(.*?)\n\}", self.nginx, re.S).group(1)
+        self.assertEqual(dict(re.findall(r'(\w+) +"([^"]+)";', by_status)),
+                         {"default": "no-store", "200": "public, max-age=31536000, immutable", "304": "public, max-age=31536000, immutable"})
+        self.assertIn('add_header X-Content-Type-Options "nosniff" always;', joined)
+        self.assertIn("gzip_comp_level 5;", joined)
+        for path, kept in {"/js/joined-index-1.0123456789ab.js": True, "/js/joined-index.js": False, "/js/app.js": False,
+                           "/js/joined-index-1.0123456789ab.js.map": False}.items():
+            self.assertEqual(bool(re.search(loc, path)), kept, path)
+        self.assertEqual(self.served["joined"], {"joined-index-1.0123456789ab.js": [200, "public, max-age=31536000, immutable", "nosniff"],
+                                                 "joined-index-2.0123456789ab.js": [404, None, None],
+                                                 "joined-index.js": [200, "no-store", "nosniff"]})
         # the CSP's default-src 'self' covers the worker and the manifest; nothing wider was added for them
         csp = re.search(r'add_header Content-Security-Policy "([^"]+)" always;', self.nginx).group(1)
         self.assertIn("default-src 'self'", csp)

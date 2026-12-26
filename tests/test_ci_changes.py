@@ -47,6 +47,7 @@ class Changes(unittest.TestCase):
     def test_the_slim_tool_runs_the_image_jobs(self):
         """(#1321, cold-load 3a) tools/slim.py runs in the image's build, so changing it runs the image jobs."""
         self.assertTrue(run("tools/slim.py")["image"])
+        self.assertTrue(run("tools/join.py")["image"], "and joins the pages' scripts")
         self.assertFalse(run("tools/make_icons.py")["image"])
 
     def test_app_code_runs_tests_and_image(self):

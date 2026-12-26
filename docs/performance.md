@@ -84,7 +84,7 @@ every machine, the issue's where this slice reaches them and the median measured
 | `static_bytes` | The app's stylesheets, fonts and SVG icons in `www/`, as nginx sends them (#253, below) | 250.2 KB | 320 KB |
 | `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps as the published image sends them (#1321, `ColdLoad`, below) | 400 ms (sign-in; setup 396 ms; #1321 slice 4) | 600 ms |
 | `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 664 ms (Overview; Sharing 596 ms; #1321 slice 4) | 1,200 ms (the issue's) |
-| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 3,781 ms (#1321 slice 4) | 4,000 ms (the issue's) |
+| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 3,302 ms (#1321, joined scripts; 3,972 ms just before) | 4,000 ms (the issue's) |
 | `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as the published image sends them, the larger (#1321) | 29.8 KB (sign-in; checkout 63.9 KB at level 1) | 38 KB |
 | `records_sent_bytes` | The same for the records page | 390.7 KB (checkout 760.2 KB at level 1) | 489 KB |
 
@@ -271,6 +271,17 @@ median of two runs). **level 5** (slice 4, below, with the last two asked early)
   too: ready 4,106 ms alone, 3,773 ms with both (3,781 ms measured again; deep links: Labs' charts 4,942 → 4,446 ms,
   Costs 4,535 → 4,058 ms). `nav.js`'s own `GET /api/me`, after the scripts, is waited for by
   nothing and stays.
+- **joined scripts**. A browser asks for six files at a time over HTTP/1.1, so a page of 53 scripts waited for one round
+  trip after another. The published image's build joins each app page's deferred scripts into four files, whole and in
+  the page's order (`tools/join.py`, after `tools/slim.py`; not the share page, whose port serves an exact list of
+  files). Each is named by a digest of its contents, so `nginx.conf` lets the browser keep it a year, where every other
+  script is fetched anew at each visit; the pages themselves are never kept, so an update shows at once. The Overview's
+  ready drops from 3,972 to 3,302 ms (deep links: Labs' charts 3,986 ms, Costs 3,587 ms). Whole loads: Settings 2,479 → 2,133 ms, Sources 2,510 →
+  2,071, Sharing 2,642 → 2,184, the guide 1,736 → 1,556, Household 1,547 → 1,404, Help 1,608 → 1,586. The first paints
+  are the same. With the service worker installing meanwhile, everything over one such line, the big profile's Overview
+  is ready in 7.6 s instead of 10.0 on a first visit and 4.3 s instead of 6.4 on the next; the worker has more to keep
+  (each page has files of its own) but is done no later, as it takes the page's own from the browser's copy (16.1 s,
+  before 17.7). The `release-image` job compares every joined file, page and the worker's list with the tool's.
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
