@@ -333,6 +333,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
   is ready in 4,204 ms instead of 4,848 ms (#1321).
 - Pages open sooner on a slow connection: stylesheets and scripts are compressed harder, and the Overview no longer waits
   for what's new and your workout visits after its scripts. At 1.6 Mbps it is ready in 3.8 s instead of 4.2 s (#1321).
+- Pages open sooner on a slow connection from the published image: each page's scripts come as four files instead of up
+  to 53, and the browser keeps them until an update changes them. At 1.6 Mbps the Overview is ready in 3.3 s instead of
+  4.0 s, and Settings, Sources and Sharing load about a fifth sooner (#1321).
 - Emergency card: the conditions it suggests now include those any record calls current: active, a recurrence or relapse, or
   given no status by any (#1373).
 - Share links: a link's page now opens each section with one short line, such as "Each test's latest result. A test's
