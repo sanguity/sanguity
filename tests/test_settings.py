@@ -749,6 +749,21 @@ class Settings(unittest.TestCase):
             self.assertEqual((settings.install_value("outside.none"), settings.install_value("outside.blocked")), (False, []))
             self.assertEqual(out.getvalue(), said)
 
+    def test_a_blocked_host_nested_too_deep_is_dropped_as_any_that_doesnt_pass(self):
+        """JSON can read a list nested deeper than its text can be made (Python 3.14, in a thread with a small stack)."""
+        deep = []
+        for _ in range(300_000):
+            deep = [deep]
+        with self.assertRaises(RecursionError):
+            settings.host_list([deep])
+        for hosts, kept, words in ((["records.example.org", deep, "10.0.0.5:8443"], ["records.example.org", "10.0.0.5:8443"], "the other 2 stay blocked"),
+                                   ([deep], [], "the other 0 stay blocked")):
+            with self.subTest(words), mock.patch.object(settings.json, "loads", lambda text: hosts):   # weakened: hands over the list as read, as 3.12 reads none this deep
+                out, failed = settings._read_rows([("outside.blocked", "[]")])
+            self.assertEqual(out, {"outside.blocked": kept})
+            self.assertIn("1 host in it didn't pass and was dropped; " + words, failed["outside.blocked"])
+            self.assertEqual((out, failed), settings._read_rows([("outside.blocked", json.dumps([["x"] if h is deep else h for h in hosts]))]))
+
     def test_an_outside_kind_saved_off_stays_off_when_its_row_doesnt_read_back(self):   # #1735
         """Each of Outside connections' kind switches, saved off and then made unreadable (an unrelated string, then not
         JSON), stays off, its strictest, never its default (on): an admin's "off" never turns back on. The log names the
