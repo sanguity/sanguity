@@ -83,7 +83,8 @@ def take(db, say=print, now=None):
             m = json.loads(have)
         except ValueError:
             m = {}
-        before, adjusted = m.get("seen") or {}, m.get("adjusted") or {}
+        m = m if isinstance(m, dict) else {}
+        before, adjusted = (x if isinstance(x, dict) else {} for x in (m.get("seen"), m.get("adjusted")))
         for n, t in seen.items():
             if n in adjusted:
                 say(f"Warning: {n} in the environment couldn't be taken in as it's set: {adjusted[n]}. Put it right on "

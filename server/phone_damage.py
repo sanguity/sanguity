@@ -760,7 +760,7 @@ def noted(db):
     got = _kept(db)
     try:
         return ({int(p): {str(t) for t in ts} for p, ts in got.get("tables", {}).items()}, {int(p) for p in got.get("unsure", ())})
-    except (ValueError, TypeError, AttributeError):
+    except (ValueError, TypeError, AttributeError, OverflowError):
         return {}, set()
 
 

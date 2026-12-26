@@ -771,6 +771,13 @@ out["heard"] = heard.getvalue()
         return said["said"]
 
     def test_what_is_said(self):
+        def of_a(text):   # sealed as FILE's own are
+            crypto.keyring.hand_over([A])
+            try:
+                return crypto.enc(text)
+            finally:
+                crypto.keyring.hand_over(None)
+
         w, whole = None, read(FILE)
         n = int.from_bytes(whole[-12:-8], "big")
         end = len(whole) - 12 - n   # of the sealed archive
@@ -840,7 +847,9 @@ out["heard"] = heard.getvalue()
             (put_together(in_database("DELETE FROM meta WHERE k='phone_person'")), w, damaged),
             (put_together(in_database("DELETE FROM users", "DELETE FROM meta WHERE k='phone_person'", "DELETE FROM profiles")), w, damaged),
             (put_together(in_database("UPDATE users SET is_admin=1")), w, damaged),
-            (put_together(in_database("UPDATE meta SET v='enc:1:AAAA' WHERE k='pepper'")), w, damaged),
+            *((put_together(in_database(q + " WHERE k='pepper'")), w, damaged) for q in (   # one no start could use
+                "UPDATE meta SET v='enc:1:AAAA'", "UPDATE meta SET v='x'", "UPDATE meta SET v='\u00fc'", "UPDATE meta SET v=''", "UPDATE meta SET v=x'00ff'", "DELETE FROM meta",
+                f"UPDATE meta SET v='{of_a('x')}'")),
             (put_together(in_database("CREATE TRIGGER later AFTER INSERT ON profiles BEGIN DELETE FROM events; END")), w, damaged),
             # each found by only one of the two looks: gone with the table version 72 makes again, after its steps could have
             # run it; and the name of an index version 68 deletes with its table, on another table, which stays

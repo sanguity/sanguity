@@ -149,6 +149,11 @@ def check_key(db):
         raise NoKey(f"{e} The key file at {config.KEY_FILE} isn't the one this install's records were encrypted with.")
 
 
+def read_pepper(stored):
+    """The pepper, of what the meta table has of it. Raises crypto.KeyError_ or ValueError where it can't be read."""
+    return base64.b64decode(crypto.dec(stored))
+
+
 def load_pepper(db):
     """Load the pepper (security.py), making it on the first start: 32 random bytes kept in the meta table,
     encrypted with the data key like any secret field. It never changes, so password hashes don't either; a key
@@ -166,7 +171,7 @@ def load_pepper(db):
                    (crypto.enc(base64.b64encode(secrets.token_bytes(32)).decode()),))
         stored = dbm.meta_get(db, "pepper")
     try:
-        pepper = base64.b64decode(crypto.dec(stored))
+        pepper = read_pepper(stored)
     except crypto.KeyError_ as e:
         if config.PHONE and key_opens(db):
             raise SystemExit("The password pepper is damaged and can't be opened.") from None

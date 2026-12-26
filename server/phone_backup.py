@@ -860,6 +860,16 @@ def _screen_opens(db):
                 or settings.stored(db, "install").get("offsite.kind", "off") != "off")
 
 
+def _pepper_reads(db):
+    """Whether the next start can read the pepper the database has (atrest.load_pepper)."""
+    if not backup._pepper(db, "main"):
+        return False
+    try:
+        return bool(atrest.read_pepper(dbm.meta_get(db, "pepper")))
+    except ValueError:
+        return False
+
+
 def _check(db):
     """The database of a backup, a copy of its own, checked to be a phone's own and nothing more, to name no file outside its
     folder and to open on the first screen; brought up to date on the way, and less the settings that can't be read. A restore
@@ -880,7 +890,7 @@ def _check(db):
         raise CannotRestore("file", DAMAGED_SAID)
     _drop_unreadable(db)
     person = db.execute("SELECT 1 FROM users WHERE id=? AND NOT disabled AND NOT is_admin", (phone.person_id(db),)).fetchone()
-    if (phone._not_own(db) or not person or not backup._pepper(db, "main")   # or one the engine wouldn't open
+    if (phone._not_own(db) or not person or not _pepper_reads(db)   # or one the engine wouldn't open
             or not _screen_opens(db)):
         raise CannotRestore("file", DAMAGED_SAID)
 
