@@ -137,6 +137,24 @@ GLUCOSE, TEMP, HEIGHT = ("HKQuantityTypeIdentifierBloodGlucose", "HKQuantityType
                          "HKQuantityTypeIdentifierHeight")
 CYCLE = ("HKCategoryTypeIdentifierMenstrualFlow", "HKCategoryTypeIdentifierOvulationTestResult",
          "HKCategoryTypeIdentifierCervicalMucusQuality", "HKCategoryTypeIdentifierIntermenstrualBleeding")   # cycle.py's
+# what nothing here reads, as the phone app counts it for the person: (one, many), in the order it's said, the heart's first
+CATEGORY = "HKCategoryTypeIdentifier"
+NOT_READ = {CATEGORY + k: (said, said + "s") for k, said in (
+    ("HighHeartRateEvent", "high heart rate notification"), ("LowHeartRateEvent", "low heart rate notification"),
+    ("LowCardioFitnessEvent", "low cardio fitness notification"), ("HypertensionEvent", "high blood pressure notification"),
+    ("SleepApneaEvent", "sleep apnea notification"), ("AppleWalkingSteadinessEvent", "walking steadiness notification"),
+    ("AudioExposureEvent", "loud sound notification"), ("EnvironmentalAudioExposureEvent", "loud sound notification"),
+    ("HeadphoneAudioExposureEvent", "headphone sound notification"),
+    *((k, "symptom") for k in (
+        "AbdominalCramps", "Acne", "AppetiteChanges", "BladderIncontinence", "Bloating", "BreastPain", "ChestTightnessOrPain", "Chills",
+        "Constipation", "Coughing", "Diarrhea", "Dizziness", "DrySkin", "Fainting", "Fatigue", "Fever", "GeneralizedBodyAche", "HairLoss",
+        "Headache", "Heartburn", "HotFlashes", "LossOfSmell", "LossOfTaste", "LowerBackPain", "MemoryLapse", "MoodChanges", "Nausea",
+        "NightSweats", "PelvicPain", "RapidPoundingOrFlutteringHeartbeat", "RunnyNose", "ShortnessOfBreath", "SinusCongestion",
+        "SkippedHeartbeat", "SleepChanges", "SoreThroat", "VaginalDryness", "Vomiting", "Wheezing")),
+    ("MindfulSession", "mindful session"), ("AppleStandHour", "stand hour"), ("HandwashingEvent", "handwashing record"),
+    ("ToothbrushingEvent", "toothbrushing record"))}
+OTHER = ("other Health app record", "other Health app records")
+UNSAID = cycles.HAE_NEVER | cycles.HAE_ALSO | set(cycles.HAE)   # (lower-cased) kept out of what's stored, and never spoken of
 TEMP_SCALE = {"degc": "C", "°c": "C", "c": "C", "cel": "C", "degf": "F", "°f": "F", "f": "F", "[degf]": "F"}   # spellings
 HEIGHT_CM = {"cm": 1, "m": 100, "mm": 0.1, "in": 2.54, "ft": 30.48}
 VITALS_META = {   # the daily summary of home blood pressure and body temperature (#180, #184), after the other metrics
@@ -500,6 +518,7 @@ class _Aggregates:
         self.gl = None      # an in-memory database with glucose.TABLE, from the first reading
         self.gl_skipped = 0
         self.heights = {}   # day -> (time, cm, source, unit typed)
+        self.not_read = {}   # (one, many) of NOT_READ, or OTHER -> how many records
         self.cycle = {} if cycle else None   # HealthKit type -> rows as Health Auto Export sends them; None: not read
 
     def _note_tz(self, el, at):
@@ -519,6 +538,9 @@ class _Aggregates:
         if not q:
             if typ in MORE:   # (#223)
                 MORE[typ](self, el)
+            elif typ and typ.startswith(CATEGORY) and (typ in NOT_READ or typ.lower() not in UNSAID):
+                kind = NOT_READ.get(typ, OTHER)
+                self.not_read[kind] = self.not_read.get(kind, 0) + 1
             return
         key, kind = q
         start, end = _when(el.get("startDate")), _when(el.get("endDate"))
@@ -757,6 +779,11 @@ class _Aggregates:
         if n := self.gl_skipped:   # (#223)
             w.append(f"Skipped {n} blood glucose record{'s' * (n != 1)} not in mg/dL or mmol/L, not a reading a meter "
                      "or sensor could give, or with a date it couldn't read.")
+        left = common.LeftOut(w)   # (a server says nothing of these)
+        for kind in dict.fromkeys((*NOT_READ.values(), OTHER)):
+            if n := self.not_read.get(kind):
+                left.add(None, n, kind[0] + " isn't read by this version", kind[1] + " aren't read by this version")
+        left.say()
         return w
 
 

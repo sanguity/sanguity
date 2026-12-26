@@ -15,13 +15,13 @@ Fictional data only.
 
   python3 tests/test_phone_review.py
 """
-import ast, asyncio, collections, contextlib, glob, io, json, os, re, sqlite3, sys, threading, time, unittest
+import ast, asyncio, collections, contextlib, glob, io, json, os, re, sqlite3, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 import test_phone_mode as mode   # sets phone mode's environment, before the app is imported
 
 from server import clock, config, costplan, crossmatch, crypto, cycle_tracking, db as dbm, edits, encounters, export, family, importers, jobs, med_log, med_reminders, phone_lines, phone_more, phone_move, phone_review, phone_timeline, phone_try, preview, reader, records, route_policy, sandbox, settings, uploads   # noqa: E402
-from server.importers import csv_labs, epic_mychart   # noqa: E402
+from server.importers import apple_health, csv_labs, epic_mychart   # noqa: E402
 from tests.pagejs import page_js   # noqa: E402
 
 ROOT, inside, database = mode.ROOT, mode.inside, mode.database
@@ -2168,6 +2168,44 @@ class LeftOut(unittest.TestCase):
             if state == "review":
                 add(pid, jid)
         self.assertEqual(r["said"], phone_review.ALL_BUT_LEFT)
+
+    def test_notices_of_the_health_app_that_arent_read(self):
+        """Each kind that nothing here reads is counted by a name of ours, the heart's first, and what has none is counted together: beside records or
+        alone. Nothing of it is kept, and no word of the file's is said."""
+        at = 'sourceName="Rosa\'s Watch" startDate="2026-05-01 08:00:00 -0500" endDate="2026-05-01 08:10:00 -0500"'
+        of = lambda *kinds: "".join(f'<Record type="HKCategoryTypeIdentifier{k}" {at} value="1"/>' for k in kinds)   # noqa: E731
+        health = lambda within: {"export.xml": f'<?xml version="1.0"?><!DOCTYPE HealthData><HealthData locale="en_US">{within}</HealthData>'}   # noqa: E731
+        steps = f'<Record type="HKQuantityTypeIdentifierStepCount" unit="count" value="900" {at}/>'
+        read = f'<Record type="HKCategoryTypeIdentifierSleepAnalysis" {at} value="HKCategoryValueSleepAnalysisAsleepCore"/>'
+        aint, arent = " isn't read by this version, so it can't be added.", " aren't read by this version, so they can't be added."
+        for what, kinds, want in (
+                ("one", ["HighHeartRateEvent"], ["1 high heart rate notification" + aint]),
+                ("both, and a stand hour before them", ["AppleStandHour", "LowHeartRateEvent", "HighHeartRateEvent", "HighHeartRateEvent"],
+                 ["2 high heart rate notifications" + arent, "1 low heart rate notification" + aint, "1 stand hour" + aint]),
+                ("symptoms together", ["ChestTightnessOrPain", "Headache", "Fainting"], ["3 symptoms" + arent]),
+                ("a later version's, and a name to be wary of", ["Newthing", "&lt;b&gt;\u202eRosa", "x" * 5000, ""], ["4 other Health app records" + arent]),
+                ("of a body's cycle: never said", ["SexualActivity", "MenstrualFlow", "PregnancyTestResult", "Contraceptive", "sexualactivity"], [])):
+            for beside in (steps + read, ""):
+                with self.subTest(what, beside=bool(beside)):
+                    pid = new_profile()
+                    r = review(pid, jid := added(pid, health(of(*kinds) + beside)))
+                    self.assertEqual(r["state"], "review" if beside else "nothing")
+                    self.assertEqual([(n["said"], n["open"]) for n in r["notes"]], [(x, True) for x in want])
+                    self.assertNotIn("HKCategory", json.dumps(r))
+                    if beside and want:
+                        self.assertEqual(r["left"], f"{len(kinds)} thing{'s' * (len(kinds) > 1)}{self.LEFT}")
+
+    def test_every_kind_of_the_health_app_that_isnt_read(self):
+        """A file with one of each, and thousands of one: a note for each name there is, no more, and none is lost among them."""
+        kinds = [*apple_health.NOT_READ, *(f"HKCategoryTypeIdentifierOdd{n}" for n in range(3000))]
+        with tempfile.TemporaryDirectory() as d:
+            with open(p := os.path.join(d, "export.xml"), "w") as f:
+                f.write("<HealthData>" + "".join(f'<Record type="{k}"/>' for k in kinds) + "</HealthData>")
+            notes = [n for n in apple_health.parse({"export.xml": p})["warnings"] if phone_review.common.cant_add(n)]
+        self.assertEqual(sum(map(phone_review.common.cant_add, notes)), len(kinds))
+        self.assertLess(len(notes), 20)
+        self.assertIn("heart rate", notes[0])
+        self.assertTrue(all(phone_review._said_of(n)[0] == "lost" for n in notes))
 
     def test_nothing_but_what_cant_be_read(self):
         """An export that ends at once, as it has nothing to add, still says what of it was lost; and nothing where nothing was."""
