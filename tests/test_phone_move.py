@@ -1274,8 +1274,8 @@ class Undo(unittest.TestCase):
             e = sqlite3.OperationalError("no room")
             e.sqlite_errorcode, e.sqlite_errorname = sqlite3.SQLITE_FULL, "SQLITE_FULL"
             return e
-        with mock.patch.object(crypto, "write_file", write), mock.patch.object(watch_store, "forget_import", forgets), \
-                mock.patch.object(dbm.Connection, "execute", execute, create=True):   # weakened: the real ones, on a phone that's full as the undo is saved
+        with (mock.patch.object(watch_store, "forget_import", forgets),   # weakened: the real one, which says that the undo is about to be saved
+              mock.patch.object(crypto, "write_file", write), mock.patch.object(dbm.Connection, "execute", execute, create=True)):   # weakened: the real ones, on a phone that's full by then
             r = inside("POST", f"/api/profiles/{pid}/imports/{out['import']}/undo")
             self.assertEqual((r.status_code, full), (507, [1]), r.body)
             asked.clear()
