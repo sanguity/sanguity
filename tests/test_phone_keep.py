@@ -19,7 +19,7 @@ from test_phone_mode import TMP, inside
 
 import pypdf   # noqa: E402
 
-from server import clock, crypto, db as dbm, doc_add, export, importers, journal_photos, ocr, pdfdoc, phone_add, phone_keep, phone_words, reader, sandbox, uploads   # noqa: E402
+from server import clock, crypto, db as dbm, doc_add, export, importers, jobs, journal_photos, ocr, pdfdoc, phone_add, phone_keep, phone_words, reader, sandbox, uploads   # noqa: E402
 import test_phone_words as words   # noqa: E402
 from test_phone_words import JPEG, NOTHING, PNG, kept, layered, listed, page, reading, text, until   # noqa: E402
 
@@ -70,6 +70,7 @@ def sent(pid, files):
     assert r.status_code == 202, r.body
     jid = r.json()["id"]
     until(lambda: inside("GET", f"/api/profiles/{pid}/jobs/{jid}").json()["state"] not in ("queued", "running"), seconds=60)
+    until(lambda: jid not in jobs._ips)   # (the files of one that ends go after its state says so)
     return jid
 
 

@@ -106,7 +106,15 @@ def ended(pid, jid, *states):
         if time.monotonic() > end:
             raise AssertionError(j)
         time.sleep(0.02)
+    settled(jid)
     return j
+
+
+def settled(jid):
+    """Its import's thread is through with it: the files of one that ends go after its state says so. (For 10 seconds: a test may hold it.)"""
+    end = time.monotonic() + 10
+    while jid in jobs._ips and time.monotonic() < end:
+        time.sleep(0.01)
 
 
 def pressed(pid, jid):
