@@ -1864,7 +1864,7 @@ def _read_back(key, text):
     for h in raw:
         try:
             kept += [x for x in host_list([h]) if x not in kept]
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             gone += 1
     return kept, (f"{gone} host{'' if gone == 1 else 's'} in it didn't pass and {'was' if gone == 1 else 'were'} "
                   f"dropped; the other {len(kept)} stay blocked")
