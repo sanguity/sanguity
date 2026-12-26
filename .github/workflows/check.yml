@@ -311,7 +311,7 @@ jobs:
         run: python tests/test_phone_keep.py
 
       - name: "What an import in the phone app leaves unread: named only where the importer read nothing of it, and never data that an export lacks"
-        if: matrix.shard == 7
+        if: matrix.shard == 5
         run: python tests/test_phone_left.py
 
       - name: "A whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked"
