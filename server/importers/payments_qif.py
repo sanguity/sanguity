@@ -51,13 +51,12 @@ memo, so a key is the same whatever is chosen and a later export overlapping an 
 ":2" for a repeat within a file. A key an earlier file of the upload made is that row listed twice, left out.
 """
 import collections
-import os
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
-from .common import MAX_MONEY, NotRead, says_impossible_dates, too_much_money, ymd
+from .common import file_size, MAX_MONEY, NotRead, opened, says_impossible_dates, too_much_money, took, ymd
 
 NAME = "payments-qif"
 LABEL = "QIF"
@@ -124,7 +123,7 @@ def _first(path):
         text = _csv._read_text(path, limit=4096)
     except UnicodeError:   # (UTF-16 broken in its first 4 KB)
         try:
-            with open(path, "rb") as f:
+            with opened(path) as f:
                 text = f.read(4096).decode("utf-16", errors="replace")
         except OSError:
             return ""
@@ -309,7 +308,7 @@ def _files(files):
         if not _header(_first(path)):
             warn.add(NotRead(NOT_QIF.format(rel=rel), rel))
             continue
-        if os.path.getsize(path) > _csv.MAX_BYTES:
+        if file_size(path) > _csv.MAX_BYTES:
             raise ValueError(TOO_BIG.format(rel=rel))
         try:
             text = _csv._read_text(path)
@@ -329,6 +328,7 @@ def _files(files):
                     raise ValueError(TOO_MANY_CATEGORIES.format(n=MAX_CATEGORIES))
         n, parts = n + len(records), parts + split
         found.append((rel, records))
+        took(rel)
     if not found:
         raise ValueError(NO_QIF)
     if not n:

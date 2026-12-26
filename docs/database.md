@@ -133,7 +133,7 @@ erDiagram
 
 `meta` (`k`, `v`) holds install-wide values: the pepper for password hashes (encrypted), the setup code's hash, and
 one-off migration markers. In public demo mode (#1176) `demo_visitor` and `demo_owner` name the two built-in
-accounts (`server/demo.py`), neither of which can sign in. `demo_built` holds the day the demo's records end on (the generator's `--end`), which demo mode's nightly reset (`server/demo_reset.py`) compares with today. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
+accounts (`server/demo.py`), neither of which can sign in. `demo_built` holds the day the demo's records end on (the generator's `--end`), which demo mode's nightly reset (`server/demo_reset.py`) compares with today. `phone_person` is the id of phone mode's built-in account (`server/phone.py`), and `phone.saved`, plain, is JSON `{"at", "revs", "held"}`: when the phone app's last saved backup was made, and then each profile's `records_rev` and a SHA-256 of its rows as they're stored, by which anything newer is told (`server/phone_backup.py`); `phone.password`, sealed, is the password for its backups, with no row while there's none. One that can't be read stays as it is, and stops a backup, not the start. `phone_folder`, plain, is a JSON list: phone mode's data folder at its last start, by its real path and, where that's another, the one it's set by; when the folder is elsewhere the start rewrites the full paths in it, `documents.path` and `profiles.watch_file` (`phone.follow_folder`). `phone_adding:<upload>`, plain, is the profile's id, there from the moment the phone app starts adding files until their import is queued: a start clears the upload of one still there (`phone_add.sweep`). `phone.zone`, plain, is JSON `{"year", "offsets"}`: the phone's clock against UTC over that year as of the last opening, by which another time zone is told (`server/phone_more.py`). `phone.sealed`, plain, is the schema version whose steps' plain fields a phone's start has sealed; at every other start one that isn't sealed is damaged, and is left (`atrest.seal_everything`). `phone.lost`, plain, is JSON `{"tables", "unsure"}`: by profile id, the tables that had lost rows an index still had when a phone's start made it again, and the profiles that may have lost others, for the export to say (`phone_damage.note`); with `person` (`new`, then `said` once the app has said it) where a profile itself may be lost, and `others`, the tables that are no profile's (`users` too, where the person's own row was lost and made again), with `told` once the app has said that. While it's there nothing is deleted by what the database says (`phone.may_clear`). `phone.copies`, plain, is `1` while the copies made before an update still have a profile that was removed (`phone_damage.clear_copies`). Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
 before #885 have no `keys` (each row's own record), which the rows and results don't say and which are encrypted, so
 `sync.backfill_keys` gives them theirs at start-up from the connection's store of what it has read, then clears it;
 a pull gives those of the days it reads theirs as it goes (`sync._give_keys`, #909). Schema version 39 sets
@@ -262,8 +262,8 @@ words) is encrypted, and the records list them as `followups`. **records_request
 rule its response date is counted by, the records and format wanted, its status) is encrypted, `import_id` is the import
 its records came in (NULL again when that import is undone), and the records list them as `requests`, their dates
 worked out. **document_text** (schema version 58, #1129, `server/ocr.py`) is a document's text, read by text recognition
-or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state,
-pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
+or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state (on a phone, in `why`, how many of its
+pages couldn't all be read, `unread:2`, and in `body` while it's still being read, the pages so far and the hash of the file they're of), pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
 65, DOC-2, #1401) is the documents' catalogue: one row per catalogued document, holding what the person said about it
 (its Kind, From, tags, a note, where the paper is kept and whether it's filed or waits in the Inbox) in `body`,
 encrypted JSON, with the record's key encrypted beside it. Like cost marks it belongs to the profile and finds its
@@ -376,6 +376,7 @@ erDiagram
         int synced "last sync of a live connection (#91), else NULL"
         text meta "🔒 JSON: source, built, problems, upcoming visits, payments..."
         text name "🔒 what the person calls it (#38), else NULL"
+        text note "🔒 JSON: what a sync or a typed-in save did, for the history; in phone mode, what an upload wrote besides its records, for its undo; else NULL"
         int created_by FK "the account that typed it in (#325), else NULL"
     }
     events {
@@ -941,7 +942,10 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
   for the history's label and counts; what was typed in, counted; and for an uploaded Sanguity export, which rows of
   corrections and changes to medications it added (their ids and a hash of what each said) and what was kept by a medication's name before one
-  gave that name to another (`server/brought.py`), for its Undo.
+  gave that name to another (`server/brought.py`), for its Undo. In phone mode an upload's instead: the id and a print of
+  each row it wrote outside its records (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each
+  row it changed or took out, what a rename it brought moved (`"moved"`), what each schedule line, dose and side effect was set
+  on (`"of"`), the lines it stopped or paused (`"stopped"`) and the names its records' medications had before it (`"named"`), for its undo.
 
 ```mermaid
 erDiagram
@@ -1477,7 +1481,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `activity` | `detail` |
 | `outside_contacts` | `host` |
 | `users` | `totp_secret`, `totp_pending` |
-| `meta` | the pepper; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey` |
+| `meta` | the pepper; the phone app's `phone.password`; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey` |
 
 The list the start-up check and key rotation use is `FIELDS` in [`server/atrest.py`](../server/atrest.py); keep the
 two in step. Every other text column is listed in `PLAIN` in `tests/test_security_refresh.py` with why it holds no

@@ -60,8 +60,8 @@ import sqlite3
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
-from . import fhir
-from .common import not_finite_left_out, under, whose
+from . import common, fhir
+from .common import not_finite_left_out, opened, under, whose
 from .. import cycle as cycles, ecg, glucose   # cycle records (#183), ECGs (#182), blood glucose (#181)
 
 NAME = "apple-health"
@@ -191,7 +191,7 @@ def reads(files):
 
 def _head(path, n=HEAD_BYTES):
     try:
-        with open(path, "rb") as f:
+        with opened(path) as f:
             return f.read(n)
     except OSError:
         return b""
@@ -394,13 +394,16 @@ def parse(files, cycle=False):
     _check_encoding(head)
     agg = _Aggregates(cycle)
     try:
-        with open(path, "rb") as f:
+        with opened(path) as f:
             _stream(_Guarded(f), agg)
     except ET.ParseError as e:
         raise ValueError(f"export.xml isn't well-formed XML ({e}). The export may be cut short; "
                          "try exporting again from the Health app.") from None
     if not agg.root_seen:
         raise ValueError("This file isn't an Apple Health export: its root element isn't <HealthData>.")
+    common.took(*(rel for rel, p in files.items() if p is path))
+    # (another export's own file isn't among them: its data isn't read)
+    common.passed_over(*(rel for its in exports(files).values() for rel in its if not rel.lower().endswith(".xml") or rel.lower().endswith("_cda.xml")))
     watch = agg.summary()
     warnings = agg.warnings()
     # ---- ECGs (#182): the electrocardiograms folder's recordings, and export.xml's irregular rhythm notifications
@@ -417,8 +420,12 @@ def parse(files, cycle=False):
         try:
             clinical = fhir.parse(records)
         except ValueError as e:
-            warnings.append(f"The Health Records in this export couldn't be read, so only the Health app's own data "
-                            f"came in: {e}")
+            left = common.LeftOut(warnings)
+            left.add(f"The Health Records in this export couldn't be read, so only the Health app's own data "
+                     f"came in: {e}", None, "The Health Records in this export can't be read, so they can't be added.")
+            left.say()
+            for rel in records:
+                common.told(rel)
         else:
             data = clinical["data"]
             warnings += ["Health Records: " + w for w in clinical["warnings"]]

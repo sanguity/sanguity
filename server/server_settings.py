@@ -1157,6 +1157,8 @@ def take_environment(doc, now, say=_say):
     them: one it sets that's changed since is said in the log, naming it, and ignored; an adjusted one is said at every
     start until it's put right. True when doc needs writing."""
     seen = {n: t for n in DEFS if (t := os.environ.get(n, "").strip())}
+    if config.PHONE:   # where the phone is now, no setting: it has no receiver, and is told its zone anew each time
+        seen.pop("TZ", None)
     taken = doc.get("taken")
     if isinstance(taken, dict):
         before = taken.get("seen") if isinstance(taken.get("seen"), dict) else {}

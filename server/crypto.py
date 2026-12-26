@@ -16,6 +16,8 @@ the old line.
 server.manage reencrypt does the app's part with the app stopped; the receiver's files are re-encrypted only by the
 receiver as it starts, so the old line goes only once it has restarted too (reencrypt says whether its files still
 need it).
+In phone mode (server/phone.py) there is no key file: the phone app hands its keys over at each start
+(Keyring.hand_over), and a file is never read or made.
 
 Formats (all carry the id of the key that wrote them, so the right line is used):
   file   b"SGE1" + key id (4) + nonce (12) + ciphertext + tag (16)
@@ -48,8 +50,12 @@ MAGIC, FIELD, STREAM = b"SGE1", "enc:1:", b"SGS1"
 CHUNK = 1 << 20   # plaintext bytes per chunk of a stream
 
 
+NOT_HANDED_SAID = "The app hasn't handed over the key."
+
+
 class KeyError_(Exception):
-    """The key file is missing, unreadable, or lacks the key some data was written with."""
+    """The key file is missing, unreadable, or lacks the key some data was written with; or, in phone mode, no key was
+    handed over."""
 
 
 def _key_id(key):
@@ -68,21 +74,46 @@ def _check_key(key):
 
 
 class Keyring:
+    MOST = 64   # keys handed over at once: more is a mistake
+
     def __init__(self, path):
-        self.path, self._keys, self._lock = path, None, threading.Lock()
+        self.path, self._keys, self._handed, self._lock = path, None, None, threading.Lock()
+
+    def hand_over(self, keys):
+        """The keys from the caller, a list of 32-byte ones, the first to encrypt with: from now on no file is read, and
+        reset keeps them. None takes them back. Raises ValueError, which never holds a key, and changes nothing, unless
+        they're 1 to MOST different keys."""
+        if keys is not None:
+            if not isinstance(keys, (list, tuple)) or not 1 <= len(keys) <= self.MOST:
+                raise ValueError(f"hand over a list of 1 to {self.MOST} keys")
+            for k in keys:
+                _check_key(k)
+            keys = [bytes(k) for k in keys]
+            if len({_key_id(k) for k in keys}) != len(keys):
+                raise ValueError("the keys handed over must be different ones")
+        with self._lock:
+            self._handed, self._keys = keys, None
+            _ciphers.clear()
+
+    def _read(self):
+        """The key file's keys, in its order."""
+        try:
+            with open(self.path, encoding="ascii") as f:
+                keys = [base64.b64decode(l.strip()) for l in f if l.strip() and not l.startswith("#")]
+        except FileNotFoundError:
+            raise KeyError_(f"No encryption key at {self.path}.") from None
+        except (OSError, ValueError) as e:
+            raise KeyError_(f"Can't read the encryption key at {self.path}: {e}") from None
+        if not keys or any(len(k) != 32 for k in keys):
+            raise KeyError_(f"{self.path} must hold one or more 256-bit keys, base64, one per line.")
+        return keys
 
     def load(self):
         with self._lock:
             if self._keys is None:
-                try:
-                    with open(self.path, encoding="ascii") as f:
-                        keys = [base64.b64decode(l.strip()) for l in f if l.strip() and not l.startswith("#")]
-                except FileNotFoundError:
-                    raise KeyError_(f"No encryption key at {self.path}.") from None
-                except (OSError, ValueError) as e:
-                    raise KeyError_(f"Can't read the encryption key at {self.path}: {e}") from None
-                if not keys or any(len(k) != 32 for k in keys):
-                    raise KeyError_(f"{self.path} must hold one or more 256-bit keys, base64, one per line.")
+                if self._handed is None and config.PHONE:
+                    raise KeyError_(NOT_HANDED_SAID)
+                keys = self._handed or self._read()
                 self._keys = {_key_id(k): k for k in keys}
                 self._current = keys[0]
             return self._current, self._keys

@@ -409,6 +409,7 @@ def load_all(files, rels, right, wrong):
             if not right(raw):
                 raise ValueError(f"{rel} {wrong}")
             out.append((rel, raw))
+            common.took(rel)
         except common.TooLarge:   # the whole upload's refusal
             raise
         except ValueError as e:
@@ -425,7 +426,7 @@ def json_candidates(files, preferred="claims.json"):
 
 
 def head(path, n=64 * 1024):
-    with open(path, "rb") as f:
+    with common.opened(path) as f:
         return f.read(n).decode("utf-8", "replace")
 
 

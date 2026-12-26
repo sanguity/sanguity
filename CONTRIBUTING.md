@@ -130,6 +130,32 @@ python tests/test_offsite_recover.py   # off-site recovery (#156): setup.py reco
 python tests/test_security_refresh.py  # the security review's checks: each route's access, columns encrypted or plain
 python tests/test_sharing_port.py      # the sharing port (#1339): only share links and calendar feeds answer there
 python tests/test_demo_mode.py         # public demo mode (#1176): route verdicts, refusals, a database that can't be written, the visitor, the start checks, no outside contact, the limits
+python tests/test_phone_mode.py        # phone mode, the engine inside the phone app: only a caller in its own process is answered, on a few routes, the start checks, no outside contact
+python tests/test_phone_key.py         # phone mode's key, handed over by the app: no key file, a missing or wrong one stops the start; the copy before an update
+python tests/test_phone_backup.py      # the phone app's backup: one encrypted file that opens on its own or with its password, whole or not there; when it's asked for
+python tests/test_phone_restore.py     # the phone app's backup restored: everything or nothing, whatever the file, wherever the phone stops it; its data folder at another path
+python tests/test_phone_meds.py        # the phone app's Medications: the same rows, words and today's doses as the page's own code gives; a dose logged once, taken back
+python tests/test_series.py            # one person's lab series, ready to show: the same as the page's own code gives, on every sample and ten years
+python tests/test_handed.py            # a file handed over open, as the phone app's reader has it: every importer reads it as it reads a path, and none opens a path itself
+python tests/test_phone_reader.py      # the phone app's file reader: the same records as the self-hosted app's, nothing of the app's given to it, and nothing it says taken as it is
+python tests/test_phone_timeline.py    # the phone app's Timeline and one record in words: the same as the page's own code gives; its search, and the corrections made there
+python tests/test_phone_labs.py        # the phone app's Labs and a lab's page: the same rows, order, changes, ranges, chart and explanation as the page's own code gives
+python tests/test_phone_add.py         # files added in the phone app: one import, nothing left of it whatever stops it, one read at a time; its corrections and choices undone in any order
+python tests/test_phone_review.py      # the review of an import in the phone app: all that a file brings and changes said in words, nothing kept before Add, only what was shown saved
+python tests/test_phone_file.py        # what a file may hold on a phone: one the app couldn't show is refused at its review, and nothing of it is kept
+python tests/test_phone_undo.py        # undo in the phone app: every table and file as before, but for what the person changed since; never stuck
+python tests/test_phone_undo_walk.py   # imports, renames, schedules and undos in the phone app in any order: no schedule reminds for another medication, none starts or stops unsaid
+python tests/test_phone_overview.py    # the phone app's Overview: the same headline, latest draw and labs outside their range as the page's own code gives; what can't be judged said so
+python tests/test_phone_documents.py   # the phone app's Documents: the same list, search and details as the page's own code gives; a page only as a picture that's checked, a copy gone when it's done with
+python tests/test_phone_type.py        # results and visits typed in on the phone: said in words as they're kept, a slip caught or said first, each on the lab its name is
+python tests/test_phone_more.py        # the phone app's More: what was changed and its undo, what has no screen, the profile and its removal; its export, whole or as far as it can be read, what's missing said, and nothing left of it; one damaged record closes no way out
+python tests/test_phone_steady.py      # the phone app when something is wrong or it's elsewhere: a damaged database, another time zone, one damaged row, what's logged
+python tests/test_phone_big.py         # the phone app with a big file: the rest of it never waits long for what's done with one
+python tests/test_phone_losses.py      # the phone app's whole starts on a database that lost some of what it had: nothing deleted by what it says, no start stopped by damaged records, and a removal that says what stays
+python tests/test_phone_move.py        # a whole profile brought to the phone: the same records, settings and watch data there and back; only into a profile without records, and never someone else's unasked
+python tests/test_phone_words.py       # scans in the phone app: kept as one document or not at all; words read in the background, never in the way of an import, and checked
+python tests/test_phone_keep.py        # a photo or a PDF that holds no records in the phone app: waits to be kept as a document, kept whole or not at all, and undone
+python tests/test_phone_left.py        # what an import in the phone app leaves unread: every importer's fixtures, alone and mixed; named only where nothing was read of it, and no data left out of an export
 python tests/test_diagnostic.py        # the diagnostic report (#1118): typed fields only, every install setting classified
 python tests/test_doc_places.py        # the places of the app the docs and templates name exist (#1173)
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures

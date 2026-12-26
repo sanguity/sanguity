@@ -3875,6 +3875,16 @@ class Api(unittest.TestCase):
         with other_key(), self.assertRaises(SystemExit) as e:
             atrest.check_key(db)
         self.assertIn("isn't the one", str(e.exception))
+        # a server takes a damaged first document's path for another key, whatever else opens, and says so (phone mode doesn't)
+        doc, sealed = db.execute("SELECT id, path FROM documents WHERE path LIKE 'enc:%' LIMIT 1").fetchone()
+        raw = bytearray(base64.b64decode(sealed[len(crypto.FIELD):]))
+        raw[-1] ^= 1
+        db.execute("UPDATE documents SET path=? WHERE id=?", (crypto.FIELD + base64.b64encode(raw).decode(), doc))
+        with self.assertRaises(atrest.NoKey) as e:
+            atrest.check_key(db)
+        self.assertEqual(str(e.exception), "Encrypted data failed its integrity check (damaged, or not made with this key). "
+                         f"The key file at {config.KEY_FILE} isn't the one this install's records were encrypted with.")
+        db.execute("UPDATE documents SET path=? WHERE id=?", (sealed, doc))
         # nor an empty key file, which gets a key only where nothing is encrypted yet (a first start stopped halfway)
         with other_key(make=False):
             with open(config.KEY_FILE, "w"):

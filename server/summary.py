@@ -299,7 +299,7 @@ def convert(p, unit, to, a, b):
         q["reported"] = p.get("reported") or f"{shown} {units.said(unit)}".strip()
         q["v"] = x
         if p["text"] and ranges.common.value_number(p["text"]) is not None:   # its bound as printed ("<", "=<")
-            bound = ranges.common._BOUND.match(p["text"])
+            bound = ranges.common.BOUND.match(p["text"])
             q["text"] = (bound.group(0).strip() if bound else "") + units.fmt(x, units.sig(shown))
         if q["reported"] == f"{value_text(q)} {units.said(to)}".strip():
             del q["reported"]

@@ -8,6 +8,7 @@ medication or a note). Each change's reply carries what it changed (#271), as th
 updates in place: "reminders" or "doses", the one added or changed; "removed", the id of one removed. Its X-Records-Rev
 header is the records' revision after it (records.stamp, #405). A medication's supply numbers for refill running low
 (#1667, med_supply.py) are read and set the same way, in the section at the end."""
+import os
 from datetime import timedelta
 from typing import List, Optional, Union
 
@@ -15,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
-from . import activity, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
+from . import activity, config, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
 from .main import _client_ip, get_db, need, user
 from .routes_doccat import DocBack, relink, relink_plan
 
@@ -35,7 +36,7 @@ class Reminder(BaseModel):
     days: List[str]                # "mo".."su"; all seven: every day
     start: str                     # YYYY-MM-DD: from
     until: Optional[str] = None    # YYYY-MM-DD, or none
-    tz: Optional[str] = None       # an IANA zone; none: the person's own (Settings -> Dates and times), else the server's UTC
+    tz: Optional[str] = None       # an IANA zone; none: the person's own (Settings -> Dates and times), else the server's UTC, or the phone's zone
     asneeded: bool = False         # As needed: no times
     dose: Optional[Amount] = None  # As needed: its usual amount
     on: bool = True                # Remind me: in the calendar feed
@@ -50,7 +51,13 @@ class Switch(BaseModel):
 def _zone(db, s, tz):
     if tz:
         return tz
-    return settings.effective(db, None, s["id"])["dates.timeZone"][0] or "UTC"
+    chosen = settings.effective(db, None, s["id"])["dates.timeZone"][0]
+    if chosen or not config.PHONE:
+        return chosen or "UTC"
+    try:
+        return settings.time_zone(os.environ.get("TZ", ""))   # the phone's own, as the app names it
+    except settings.SettingError:
+        return ""   # times on whatever clock the person has
 
 
 def _checked(db, pid, s, body, keep_med=None):
@@ -287,6 +294,11 @@ class Hidden(BaseModel):
 
 
 def _entry_reply(db, pid, reply, status=200):
+    """The reply with the records as the page loads them; in phone mode the reply alone (routes_edits.with_records)."""
+    if config.PHONE:
+        r = Response(records._dumps(reply), status_code=status, media_type="application/json")
+        records.stamp(r, db, pid)
+        return r
     body, rev = records.page_reply(db, pid, reply)
     return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
 

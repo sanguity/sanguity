@@ -51,6 +51,13 @@ named without the advice to add it by itself. A `parse` that leaves out one of s
 says. The first five such notes are shown open where the file is this format's or can't be read by itself either;
 the others are among the closed notes, or dropped where the file only needs to be added by itself.
 
+`parse` also says which files it read, as it reads them (the phone app names the others, and leaves the pictures and
+papers among them out of an export, by this alone): `common.took(path)` for each file it took something from, whatever
+`detect` or `reads` make of it; `common.told(path, words)` for one it couldn't read, `words` the warning that says so
+(`NotRead` with `why` says the same); `common.passed_over(*paths)` for what's always around an export and holds nothing
+it reads; `common.unsure(*paths)` for files of which one may be what a record names. A document a record links counts
+as read. Of an importer that calls none of these, nothing is said to be unread.
+
 `refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
 words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
 its words are the job's failure, instead of the list of formats. `csv_labs` has one: an upload of spreadsheets alone
@@ -71,8 +78,13 @@ What was uploaded, unpacked: a dict of **relative POSIX path inside the upload â
 ```
 
 Paths use `/` on every system and never start with `/` or contain `..`. Look files up by the key and open
-them by the value. Never open anything that isn't in `files`. `server.importers.files_in(folder)` builds the dict
-for a folder, which is handy in tests and when trying an importer by hand.
+them by the value, with `common.opened(value)` (`common.opened(value, "r", "utf-8-sig")` for text), never `open()`: in
+the phone app the value is a `common.Handed`, a span of a file that's already open, and there's no path to open.
+`common.file_size` and `common.is_file` stand in for `os.path`'s, and `zipfile.ZipFile` takes what `opened` gives. A
+span that can't be read raises `common.Unreadable`, which isn't an `OSError`: let it through, so the import stops.
+`tests/test_handed.py` fails for an importer that opens a path itself. Never open anything that isn't in `files`.
+`server.importers.files_in(folder)` builds the dict for a folder, which is handy in tests and when trying an importer
+by hand.
 
 ### `detect(files)`
 
@@ -367,6 +379,12 @@ those the person moved, renamed, merged or hid (`server/one_import.py`). It does
 and the Apple Health importer reads an export's Health Records (`clinical-records/`) with the FHIR importer, keeping
 its `fhir:` keys, so the same records uploaded on their own are found as duplicates (#165).
 
+An export's `settings.json` and `watch/` aren't records. On a server the `sanguity` importer names them in a warning, and
+`python -m server.manage import` brings them back. In the phone app, which has no command line, it also returns the first as
+`data["settings"]` and the second as `data["watch"]` (`server/phone_move.py`), each within limits asked before it's parsed; the app
+checks both again and decides what of them goes into the profile. `settings.json` may hold `"_display": {"units": {...}}`, the units
+the person who made the export sees: only the phone app reads it. No other importer returns `settings`.
+
 ### `costs`: one row per claim
 
 `{"id", "d" (date), "ins", "billed", "paid", "owe", "status", "kind" ("medical"/"pharmacy"), "cat", "prov", "title"}`,
@@ -612,6 +630,10 @@ recording at a time instead (`importers.in_child`), at most `importers.MAX_WAVE_
 `importers.MAX_WAVE_BYTES` packed in all, and stay packed (`ecg.as_text`) until `watch_store` writes their files. It then saves everything in one
 transaction: the records (`origin` "upload", `format` your `NAME`) and their document links. An import from an upload
 adds to the profile's records and never replaces them.
+
+In the phone app the files come as spans of one open file (`handed.Handed`) to a reader of the app's own (`server/reader.py`),
+and what `parse()` returns comes back as JSON, so it must be plain values that JSON has. The app then checks it all again,
+your `NAME` and the kinds of records you bring among it: list those in `importers.BRINGS`.
 
 - A `{"type": "file", "url": "<path in the upload>"}` link is indexed to the stored, sealed copy of that file in the
   upload's folder, so the document still opens after the temporary copies are deleted.

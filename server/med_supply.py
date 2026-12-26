@@ -15,7 +15,7 @@ changes(). Its name and units are kept without direction controls, as a medicati
 import json, math, re
 from datetime import date
 
-from . import bidi, calendar, crypto, db as dbm, stale
+from . import bidi, calendar, config, crypto, db as dbm, med_reminders, stale
 
 TEXT_MAX, UNIT_MAX, AMOUNT_MAX = 300, 40, 100000   # as an export's medication names and med_reminders' amounts
 DAYS_MOST, LEAD_MOST, COUNTS_MOST = 400, 60, 20
@@ -57,11 +57,13 @@ def _whole(v, most, say):
 
 def _amount(v, say, zero=False):
     """v as an amount above 0 (zero: or 0), at most AMOUNT_MAX, rounded to 4 decimals: one above 0 still
-    above 0 once rounded (review M4: never kept as 0)."""
+    above 0 once rounded (review M4: never kept as 0); in phone mode refused as med_reminders.amount does, never rounded."""
     if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)) \
             or v > AMOUNT_MAX or not (v >= 0 if zero else v > 0):   # (review I1) an int as it is: no OverflowError
         raise SupplyError(SAYS[say])
-    kept = round(float(v), 4)
+    if med_reminders.over(v):
+        raise SupplyError(f"An amount has more decimals than are kept ({med_reminders.KEPT}).")
+    kept = round(float(v), med_reminders.KEPT if config.PHONE else 4)
     if not zero and kept <= 0:
         raise SupplyError(SAYS[say])
     return kept
@@ -134,10 +136,11 @@ def from_export(x):
     return clean(x)
 
 
-def _rows(db, pid):
-    return [(r, json.loads(crypto.dec(r["body"]))) for r in db.execute(
-        """SELECT id, body, created_by, created_name, created, changed_by, changed_name, changed FROM med_supply
-           WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()]
+def _rows(db, pid, read=None):
+    """[(row, its body)]; read: medications._kept, which can pass one over."""
+    rows = db.execute("""SELECT id, body, created_by, created_name, created, changed_by, changed_name, changed FROM med_supply
+                         WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()
+    return read(rows) if read else [(r, json.loads(crypto.dec(r["body"]))) for r in rows]
 
 
 def listing(db, pid):

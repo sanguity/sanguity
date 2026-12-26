@@ -37,9 +37,12 @@ imports, watch/receiver.py for the phone's), read only when its drawer opens (GE
 
 Standard library only: the Apple Health importer uses it too.
 """
-import base64, binascii, csv, gzip, hashlib, io, json, re
+import base64, binascii, csv, gzip, hashlib, io, json, math, re, zlib
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from . import handed
+from .importers.common import told, took
 
 KEY_RE = re.compile(r"^(ecg|rhythm):([0-9a-f]{16})$")
 NAME_RE = re.compile(r"^[0-9a-f]{16}$")   # a waveform's file name, less .json.gz
@@ -48,6 +51,8 @@ CSV_FIELDS = ["name", "date of birth", "recorded date", "classification", "sympt
               "sample rate", "lead", "unit"]   # Apple's header lines, in its order
 DROP = {"name", "date of birth"}   # read past, never kept
 MAX_SAMPLES = 200_000   # far over a 30-second recording at 512 Hz (15,360); a file with more is cut there
+# A waveform's JSON, unpacked, at most: a real one is under 200 KB, and MAX_SAMPLES of the longest numbers some 5 MB
+MAX_UNPACKED = 60_000_000
 EXPORT_DIR = "electrocardiograms"
 IRREGULAR = "HKCategoryTypeIdentifierIrregularHeartRhythmEvent"
 
@@ -218,14 +223,16 @@ def from_export(files, max_bytes=8 * 2**20):
     events, waves, bad = {}, {}, 0
     for p, a in sorted(export_files(files).items()):
         try:
-            with open(a, "rb") as f:
+            with handed.opened(a) as f:
                 raw = f.read(max_bytes + 1)
             if len(raw) > max_bytes:
                 raise ValueError("too big")
             ev, wave = from_csv(raw.decode("utf-8"))
         except (OSError, UnicodeDecodeError, ValueError, csv.Error):
             bad += 1
+            told(p)
             continue
+        took(p)
         events[ev["key"]] = ev
         if wave:
             waves[ev["key"]] = wave
@@ -261,9 +268,33 @@ def pack(wave):
     return gzip.compress(json.dumps(wave, separators=(",", ":"), ensure_ascii=False).encode("utf-8"), mtime=0)
 
 
-def unpack(raw):
-    v = json.loads(gzip.decompress(raw))
+def unpack(raw, most=MAX_UNPACKED):
+    """The waveform in the bytes of a recording's file, or None. ValueError when it unpacks to more than `most` bytes, found
+    without unpacking the rest."""
+    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as f:
+        text = f.read(most + 1)
+    if len(text) > most:
+        raise ValueError("a recording that unpacks to more than one can hold")
+    v = json.loads(text)
     return v if isinstance(v, dict) and isinstance(v.get("samples"), list) else None
+
+
+def sound(key, raw):
+    """How many samples the recording `key` holds in the bytes of its file, or None when they aren't one: checked where what
+    read the file isn't trusted (phone mode, importers.in_child)."""
+    try:
+        w = unpack(raw, MAX_SAMPLES * 25 + 10_000)   # (a sample is at most 24 characters and its comma)
+    except (OSError, EOFError, ValueError, RecursionError, zlib.error):
+        return None
+
+    def number(v):
+        return type(v) in (int, float) and math.isfinite(v)
+
+    if w is None or not file_name(key) or w.get("key") != key or not isinstance(w.get("lead") or "", str) \
+            or not (w.get("rate") is None or number(w["rate"])) or w.get("unit") != "µV" \
+            or len(w["samples"]) > MAX_SAMPLES or not all(map(number, w["samples"])):
+        return None
+    return len(w["samples"])
 
 
 # A recording kept packed between the child that read it and its file (#1186): pack's bytes as base64 text, so a job's
@@ -292,13 +323,13 @@ def waveform(wave):
         return None
 
 
-def shared_rows(summary, start=None, end=None):
+def shared_rows(summary, start=None, end=None, tz=None):
     """The hook for #225, which may let a share link or the visit summary include ECGs when its owner ticks them (they
     never are now): [{"when": local day, "title", "text"}] for the events from start to end (ISO days, both optional),
-    newest first, with what the device said only and never the samples."""
+    newest first, with what the device said only and never the samples. tz: the zone of its days, else the summary's own."""
     out = []
     try:   # the day in the summary's own time zone, else UTC's
-        tz = ZoneInfo(str((summary or {}).get("tz") or "UTC"))
+        tz = tz or ZoneInfo(str((summary or {}).get("tz") or "UTC"))
     except (ZoneInfoNotFoundError, ValueError):
         tz = timezone.utc
     for e in (summary or {}).get("ecg") or []:

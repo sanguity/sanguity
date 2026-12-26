@@ -1,5 +1,5 @@
 """SQLite database: schema and small helpers. One connection per request; WAL so readers never block."""
-import os, sqlite3, time
+import contextvars, os, sqlite3, time
 from contextlib import contextmanager
 
 from . import config
@@ -1797,15 +1797,45 @@ def forget_access(db):
         db.asked, db.asked_admin = None, None
 
 
+WAIT, PHONE_WAIT = 10, 30   # seconds a write waits for another's. On a phone one import may take that long to save, and there's no one to ask again
+
+
 def connect():
     # autocommit (explicit BEGIN where needed). One connection per request, but FastAPI may run a request's
     # dependencies and handler on different worker threads, so the same-thread check is off.
-    db = sqlite3.connect(config.DB_PATH, timeout=10, isolation_level=None, check_same_thread=False, factory=Connection)
+    wait = PHONE_WAIT if config.PHONE else WAIT
+    db = sqlite3.connect(config.DB_PATH, timeout=wait, isolation_level=None, check_same_thread=False, factory=Connection)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA busy_timeout=10000")
+    db.execute(f"PRAGMA busy_timeout={int(wait * 1000)}")
     db.execute("PRAGMA secure_delete=ON")   # (#1546) what's freed is zeroed: a deleted or re-labelled row leaves no plain bytes
+    if config.PHONE:
+        whole_drive(db)
     return db
+
+
+def whole_drive(db):
+    """What's saved is on the drive, not only in its cache, where an iPhone's plain sync stops. Elsewhere it changes nothing."""
+    db.execute("PRAGMA fullfsync=ON")
+    db.execute("PRAGMA checkpoint_fullfsync=ON")
+
+
+def copied(db):
+    """A connection to a copy of db's database as it is now, which goes as it's closed: SQLite's own temporary one, in memory
+    up to COPY_KEPT and past that in a file without a name, its values sealed as they are. db's writers wait for none of it."""
+    copy = sqlite3.connect("", isolation_level=None, check_same_thread=False, factory=Connection)
+    try:
+        copy.row_factory = sqlite3.Row
+        copy.execute(f"PRAGMA cache_size=-{COPY_KEPT >> 10}")
+        db.backup(copy)
+        copy.execute("PRAGMA foreign_keys=ON")
+    except BaseException:
+        copy.close()
+        raise
+    return copy
+
+
+COPY_KEPT = 16 << 20
 
 
 def init():
@@ -1876,10 +1906,16 @@ _after = {}   # id(connection): what to do once the transaction it's in (transac
 _bumped = {}
 
 
+# (phone mode) A list for each request that writes (main.guard), with an entry for each transaction of its that saved something.
+# Elsewhere, and in a thread of its own such as an import job's, there's none.
+saved = contextvars.ContextVar("saved", default=None)
+
+
 @contextmanager
 def transaction(db):
     """BEGIN IMMEDIATE (take the write lock now, so checks inside see what they will change), then COMMIT, or
     ROLLBACK if anything inside raises. What after_commit was given inside runs once it has committed."""
+    before = db.total_changes
     db.execute("BEGIN IMMEDIATE")
     _after[id(db)] = later = []
     _bumped[id(db)] = moved = set()
@@ -1905,8 +1941,22 @@ def transaction(db):
     finally:
         _after.pop(id(db), None)
         _bumped.pop(id(db), None)
+    if (mine := saved.get()) is not None and db.total_changes != before:
+        mine.append(True)
     for fn in later:
         fn()
+
+
+@contextmanager
+def step(db):
+    """transaction(), for what's only on the way to what was asked for (an upload's files): with it alone nothing of that is
+    saved yet, so it isn't noted (saved)."""
+    was = saved.set(None)
+    try:
+        with transaction(db):
+            yield db
+    finally:
+        saved.reset(was)
 
 
 def _forget(moved):
@@ -1944,12 +1994,14 @@ def now():
 
 
 def meta_get(db, k):
-    r = db.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+    """A phone's is read from the table: an index that lacks a row would say there's no key, person or folder noted
+    (phone.mend_indexes)."""
+    r = db.execute(f"SELECT v FROM meta {'NOT INDEXED ' if config.PHONE else ''}WHERE k=?", (k,)).fetchone()
     return r[0] if r else None
 
 
 def meta_set(db, k, v):
     if v is None:
-        db.execute("DELETE FROM meta WHERE k=?", (k,))
-    else:
+        db.execute(f"DELETE FROM meta {'NOT INDEXED ' if config.PHONE else ''}WHERE k=?", (k,))
+    elif not (config.PHONE and db.execute("UPDATE meta NOT INDEXED SET v=? WHERE k=?", (v, k)).rowcount):   # never a second row
         db.execute("INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))

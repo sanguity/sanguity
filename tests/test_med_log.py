@@ -1207,7 +1207,7 @@ class Log(unittest.TestCase):
             return (len(notify._open_doses(db, pid, notify._dose_times(db, pid, at, at))),
                     [(d["name"], bool(d["logged"])) for d in household.part(db, {"id": pid, "name": "x", "role": "owner"}, today, zone)["doses"]])
         self.assertEqual(says(), (1, [("Gonemed 5 mg tablet", False)]))
-        with mock.patch.object(watch_store, "load", return_value={"med_doses": [[D(0) + "T08:02:00+00:00", "Gonemed 5 mg", "taken", 1, "tablet", "Phone"]]}):
+        with mock.patch.object(watch_store, "load", return_value={"med_doses": [[D(0) + "T08:02:00+00:00", "Gonemed 5 mg", "taken", 1, "tablet", "Phone"]]}):   # weakened: a phone's dose as the store gives it; the store has its own tests
             self.assertEqual(says(), (0, [("Gonemed 5 mg tablet", True)]))
 
     def test_today_and_household_list_what_a_reminder_goes_out_for(self):

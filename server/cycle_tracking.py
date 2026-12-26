@@ -240,7 +240,8 @@ def save_imported(db, pid, import_id, recs):
 def imported(db, pid):
     """The cycle records of the profile's imports that still exist, oldest import first; [] while tracking is off."""
     d = imported_dir(pid)
-    ids = sorted(int(n[:-5]) for n in os.listdir(d) if n.endswith(".json") and n[:-5].isdigit()) if os.path.isdir(d) else []
+    from . import watch_store
+    ids = sorted(int(n[:-5]) for n in watch_store._listed(d) if n.endswith(".json") and n[:-5].isdecimal())
     if not ids or not is_on(db, pid):
         return []
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
@@ -250,7 +251,7 @@ def imported(db, pid):
         if i in live:
             try:
                 v = json.loads(crypto.read_file(imported_path(pid, i)))
-            except (OSError, ValueError, crypto.KeyError_):
+            except (OSError, ValueError, RecursionError, crypto.KeyError_):
                 continue
             out += [r for r in v if isinstance(r, dict)] if isinstance(v, list) else []
     return out
@@ -308,16 +309,20 @@ class NotRewritten(uploads.UploadError):
     """(#1205) An uploaded Apple Health export that couldn't be written again without what isn't kept: most often no
     room for the copy (507), or one the child was refused (#1545, REFUSED alone: 422)."""
     def __init__(self, failed, refused=()):
+        from . import sandbox
         files, untold = [f for f in failed if f != UNTOLD], failed.count(UNTOLD)
-        why = (["most often there isn't room on the server's disk for the copy"] if set(files) - {REFUSED} else []) + \
-            (["the file needed more time or memory than this server allows"] if REFUSED in files else [])
+        on = "phone" if config.PHONE else "server"
+        why = ([f"most often there isn't room on the {on}'s disk for the copy"] if set(files) - {REFUSED} else []) + \
+            ([f"the file needed more time or memory than this {on} allows"] if REFUSED in files else [])
+        # (phone mode) no reader, or it was stopped: nothing to do with the file, and more room is no help
+        unread = next((say for name, say in (("NoReader", sandbox.NO_READER_SAID), ("Stopped", sandbox.STOPPED_SAID)) if name in files), None)
         said = [f"{len(files)} uploaded Apple Health export(s) couldn't be written again without the records they "
                 f"mustn't keep ({', '.join(sorted(set(files)))}): {', or '.join(why)}."] if files else []
         if untold:   # (#1591) (its words are the app's own: only the failures' types)
             said.append(f"The data a restore set aside in {untold} folder(s) wasn't reached: the database set aside with "
                         "it can't be read, so whose it is can't be told.")
-        self.said = " ".join(said)
-        super().__init__(self.said, 507 if set(failed) - {REFUSED} else 422)
+        self.said = unread or " ".join(said)
+        super().__init__(self.said, 507 if set(failed) - {REFUSED} and not unread else 422)
         self.failed, self.refused = failed, list(refused)
 
 
@@ -498,9 +503,12 @@ def _handed(pieces, types):
 
 
 def _cut(pieces):
+    from . import sandbox
     try:
         yield from pieces
-    except ValueError:
+    except ValueError as e:
+        if isinstance(e, (sandbox.NoReader, sandbox.Stopped)):   # (phone mode) not the file's doing: never a shorter export
+            raise
         return
 
 
@@ -587,7 +595,7 @@ def _drop_files(d, upto):
         shutil.rmtree(d, ignore_errors=True)
     elif os.path.isdir(d):
         for n in os.listdir(d):
-            if n.endswith(".json") and n[:-5].isdigit() and int(n[:-5]) <= upto:
+            if n.endswith(".json") and n[:-5].isdecimal() and int(n[:-5]) <= upto:
                 os.remove(os.path.join(d, n))
         if not os.listdir(d):
             os.rmdir(d)

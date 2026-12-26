@@ -40,7 +40,7 @@ from . import _ofx
 from . import _payments as pay
 from . import csv_labs as _csv
 from ._claims import currency_said, hkey
-from .common import MAX_MONEY, NotRead, says_a_date, says_impossible_dates, too_much_money, ymd
+from .common import MAX_MONEY, NotRead, opened, says_a_date, says_impossible_dates, too_much_money, took, ymd
 
 NAME = "payments-ofx"
 LABEL = "OFX or QFX"
@@ -67,7 +67,7 @@ _KEY = re.compile(r"[0-9a-f]{64}")
 def _head(rel, path):
     """A file's first bytes, as much as detection reads of it: HEAD for an .ofx, .qfx or .qbo name, else FIRST."""
     try:
-        with open(path, "rb") as f:
+        with opened(path) as f:
             return f.read(_ofx.HEAD if rel.lower().endswith(_ofx.SUFFIXES) else _ofx.FIRST)
     except OSError:
         return b""
@@ -185,7 +185,7 @@ def _files(files):
         if not how:
             warn.add(NotRead(NOT_OFX.format(rel=rel), rel))
             continue
-        with open(files[rel], "rb") as f:
+        with opened(files[rel]) as f:
             raw = f.read(_ofx.MAX_BYTES + 1)
         try:
             stmts = _ofx.statements(rel, raw, how, pay.MAX_ROWS - n)
@@ -193,6 +193,7 @@ def _files(files):
             raise ValueError(TOO_MANY.format(rel=rel, n=pay.MAX_ROWS)) from None
         n += sum(len(s["rows"]) for s in stmts)
         found.append((rel, stmts))
+        took(rel)
     if not found:
         raise ValueError(NO_OFX)
     return found, warn

@@ -24,7 +24,8 @@ The zip:
                       back (restore())
   journal/photos/<id>.<jpg|png|webp>  the journal's photos (#161), as kept: their metadata was taken out when sent
   insurance/<id>-<front|back>.<jpg|png|webp>  the photos of the insurance cards (#1137), as kept
-  settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults)
+  settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults),
+                     with the units the person who made the export sees, where they chose any ("_display")
   documents/<id>/...  every document, named by its date and title ("2026-10-26 Letter from Dr. Lin.pdf", #1401), and
                       an HTML record by its own name, with the pictures and stylesheets it shows
   watch/daily.json    the watch and scale summary shown with the profile (if any): its daily measures, home blood
@@ -47,9 +48,9 @@ What doesn't come back from an export (the Sharing page says so): the activity l
 who is shared on it, share links, calendar feeds, connected sources and their sign-ins, the watch receiver's key,
 and which import each record came from (they load as one import, "Sanguity data or export").
 """
-import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
+import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile, zlib
 
-from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, nesting, oop,
+from . import (appeals, bidi, calendar, clock, config, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, nesting, oop,
                profiles as prof, records, settings, unitchoices, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -57,14 +58,15 @@ REF = re.compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)""", re.I)
 STORED = ("pdf", "jpg", "jpeg", "png", "gif", "webp", "zip", "gz")   # already compressed
 
 
-def plan(db, pid, cycle=False, activity=False, shown=False, reader=None):
+def plan(db, pid, cycle=False, activity=False, shown=False, reader=None, watch=True):
     """Everything the export needs, gathered now: the stream runs after the request's database connection closes.
     cycle: the cycle records too, ticked in for this export (#183). activity: the activity log too, for an owner's
     export only (#589: an editor can't read it, GET .../activity). shown: the records as the app shows them instead
     (records.served: every correction and same-result link applied, no "corrections" beside them), for the FHIR export
     (#916), which has nowhere to carry the corrections and nothing on the other side to apply them. reader: the exporting
 account, whose own private visit prep entries alone go in its log (activity.not_private, #1668), and whose own Only me
-visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export: never another's, none without one)."""
+visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export: never another's, none without one).
+watch: False leaves the watch summary out, where it can't be read (phone_export.py)."""
     p = db.execute("SELECT name, watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
     docs = {r["id"]: (crypto.dec(r["path"]), r["ext"]) for r in db.execute("SELECT id, path, ext FROM documents WHERE profile_id=?", (pid,))}
     log = None
@@ -110,8 +112,13 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
     if data is not None and not shown and prep:   # (visit-prep 8) their own tables too
         data["prep"] = prep
     from . import jobs   # (jobs imports this module)
-    held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
-    watch = watch_store.load(db, pid, left)   # the merged summary (receiver + imports), or None
+    stored, unplaced, jobless = uploads.stored_files(db, pid), 0, 0
+    if config.PHONE:   # only what's surely this person's, and what of it stands or waits
+        goes, unsure, none = jobs.placed(db, pid)
+        unplaced, jobless = sum(u[0] in unsure for u in stored), sum(u[0] in none for u in stored)
+        stored = [u for u in stored if u[0] in goes]
+    held, unread = jobs.held_back(db, pid), jobs.not_read(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
+    watch = watch_store.load(db, pid, left) if watch else None   # the merged summary (receiver + imports), or None
     waves = {}   # ECG samples (#225): file name -> where they are, for each recording the summary lists
     for e in (watch or {}).get("ecg") or []:
         name = ecg.file_name(e.get("key")) if isinstance(e, dict) else None
@@ -119,8 +126,9 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
         if path:
             waves[name[:-8]] = path
     return {"pid": pid, "name": p["name"], "docs": docs, "names": _doc_names(db, pid, data, docs), "activity": log,
-            "data": data, "left": len(left), "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held],
-            "settings": settings.to_file(db, pid), "watch": watch, "waves": waves,
+            "data": data, "left": len(left), "uploads": [u for u in stored if u[0] not in held and (u[0], os.path.basename(u[2])) not in unread],
+            "unplaced": unplaced, "jobless": jobless,   # (phone mode) added files left out as it can't be told whose they are; as no job has them
+            "settings": settings.to_file(db, pid, reader), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161
             "cards": [] if shown else insurance.stored(db, pid),   # #1137
@@ -283,7 +291,8 @@ def _uploads_part(stored, part):
 
 def stream(p, exported_by, now=None, uid=None):
     """uid: the account exporting, whose uploaded Apple Health exports are read one at a time (cycle_tracking.handed_out), on a
-    lock of their own (uploads.account_handouts): a slow download never holds up the account's upload finishes."""
+    lock of their own (uploads.account_handouts): a slow download never holds up the account's upload finishes. A phone's
+    writes its own README.txt (p["readme"], phone_export.readme)."""
     now = now or clock.now()   # the exporting person's wall-clock time (settings.local_now)
     stamp = now.timetuple()[:6]
     sink = _Sink()
@@ -336,14 +345,15 @@ def stream(p, exported_by, now=None, uid=None):
         yield from add_file(name, path, ext not in STORED)
         if ext in prof.HTML_DOCS:
             for rel in _parts(path):
-                yield from add_file(f"documents/{doc_id}/{rel}", os.path.join(os.path.dirname(path), *rel.split("/")),
-                                    not rel.lower().endswith(STORED))
+                part = os.path.join(os.path.dirname(path), *rel.split("/"))
+                if part not in (p.get("without") or ()):   # (a phone's that can't be read, phone_export.py)
+                    yield from add_file(f"documents/{doc_id}/{rel}", part, not rel.lower().endswith(STORED))
     if p["watch"]:
         yield add_bytes("watch/daily.json", json.dumps(p["watch"], separators=(",", ":")).encode())
     for name, path in sorted((p.get("waves") or {}).items()):   # each ECG's samples, as plain JSON (#225)
         try:
             raw = gzip.decompress(crypto.read_file(path))
-        except (OSError, ValueError, EOFError, crypto.KeyError_):
+        except (OSError, ValueError, EOFError, zlib.error, crypto.KeyError_):
             continue
         yield add_bytes(f"watch/ecg/{name}.json", raw)
     if p.get("cycle"):   # ticked in for this export (#183)
@@ -373,6 +383,11 @@ def stream(p, exported_by, now=None, uid=None):
         yield from add_file(name, path, False)
     if p["activity"] is not None:   # an owner's export only (#589)
         yield add_bytes("activity.json", json.dumps(p["activity"], indent=1).encode())
+    if p.get("readme"):
+        yield add_bytes("README.txt", p["readme"](now, zf.namelist(), len(missing) + sum(gone.values())).encode())
+        zf.close()
+        yield sink.take()
+        return
     got = p["data"] or {}
     fixes = got.get("corrections") or {}
     readme = f"""Sanguity export: {p['name']}
@@ -380,7 +395,7 @@ Exported {now:%Y-%m-%d %H:%M} by {exported_by}.
 
 This file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you
 no longer need.
-
+{chr(10) + "This export isn't complete. " + p['incomplete'] + chr(10) if p.get('incomplete') else ''}
   data.json          the records as they were imported ({len(included)} documents linked), hidden and merged ones too,
                      with the corrections made to them in Sanguity ("corrections": {len(fixes.get('edits') or [])} edits, {len(fixes.get('same') or [])} same-result
                      decisions, {len(fixes.get('marks') or [])} Costs marks, {lookmarks.answers(fixes.get('look'))} Waiting for you answers, {len(fixes.get('columns') or [])} spreadsheet column matches, {len(fixes.get('units') or [])} unit choices), the journal ("journal": {len(got.get('journal') or [])} entries),
@@ -400,7 +415,7 @@ no longer need.
                      and the visit preps with their shared questions and notes ("prep": {len(got.get('prep') or [])})
   {ONLY_ME}  your own Only me questions and notes for visits, when you have any (no count here: this file stays
                      in an upload of it, which other editors' Export everything holds)
-  settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
+  settings.json     the profile's settings{'' if p['settings'].keys() - {'_format', '_display'} else ' (none set: all at their defaults)'}
   documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
 {f"  watch/ecg/         each ECG recording's samples, by the key in daily.json: {len(p['waves'])}" + chr(10) if p.get('waves') else ''}{"  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export" + chr(10) if p.get('cycle') else ''}{f"  journal/photos/    the photos attached to journal entries: {len(p['photos'])}" + chr(10) if p.get('photos') else ''}{f"  insurance/         the photos of the insurance cards: {len(p['cards'])}" + chr(10) if p.get('cards') else ''}  uploads/           the files uploaded to import, as they were sent (zips unpacked): {len({u for u, _, _ in p['uploads']})} upload(s){'' if p.get('cycle') else chr(10) + "                     (an Apple Health export among them without its cycle records: they weren't ticked in" + (", nor an uploaded Sanguity export's cycle/cycle.json" if unticked else "") + ")"}
@@ -855,28 +870,35 @@ def rekey(db, pid, data, got, rows=None):
                 body[field] = old[body[field]]
 
 
-def restore(db, pid, data, photo, written, own=None, owner=None):
+def restore(db, pid, data, photo, written, own=None, owner=None, until=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone
     like any made here), the journal with its photos, the medication log and reminders. Call inside the transaction
-    that loads the records. photo(file): the bytes of a photo the zip names ("journal/photos/<id>.jpg"), or None;
+    that loads the records. photo(file): the bytes of a photo the zip names ("journal/photos/<id>.jpg"), or None (in
+    phone mode a journal_photos.Taken);
     written: a list the photos' file names are added to as they're written, so a caller whose transaction fails
     removes them (photo_files). Each keeps who made it and when, by name: their accounts are on the other install.
 
     Nothing of the profile's own is changed: a correction of the same record (the same kind of edit), a decision on
     the same pair, a mark on the same payment, or the same entry (written by the same person at the same moment) is
-    left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
+    left as the profile has it, and counted as "here". On a phone what hangs on a medication that a correction renames goes with it
+    (_follow). Returns {"corrections", "journal", "photos", "doses",
     "reminders", "supply", "here", "photos_missing"}: what was put back.
 
     (#1673) Appeals of claims and disputes of bills, after the records requests, their prev and bills through idmap.
 
     (visit-prep 8) Visit prep, after the follow-ups and records requests (its references found through them):
     data.json's "prep", shared; own (an uploaded export's prep/only-me.json, read by jobs._prep_own) only for owner,
-    the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none."""
+    the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none.
+
+    until (phone mode): the person's wall-clock time, YYYY-MM-DDTHH:MM: a dose later than that is left out, as none can be
+    logged there before it's taken (med_log.ahead), and counted ("dosesAhead"); and one for a time hours ahead comes beside the
+    schedule or not at all (med_log.beside), counted ("dosesFar"; those that come: "dosesBeside")."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "costPlansLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
+                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "costPlansLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing",
+                       *(("dosesAhead", "dosesFar", "dosesBeside") if until else ())), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -899,11 +921,16 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["corrections"] += 1
         return True
 
+    # on a phone, as a person's rename of a medication does (#954): what hangs on it by its key follows it
+    meds = medications.whole(db, pid)[0] if config.PHONE and any(e[0] == "rename" for _, e in got["edits"]) else None
+    last = db.execute("SELECT IFNULL(MAX(id), 0) FROM edits").fetchone()[0]
     newest = []   # the newest edit's id before each of them is added
     for x, (action, key, other, value, moved) in got["edits"]:
         newest.append(db.execute("SELECT MAX(id) FROM edits").fetchone()[0] or -1)
         if "first" in value:   # (corrections())
             value = {**value, "first": newest[min(_stamp(value["first"]) or 0, len(newest) - 1)]}
+        if config.PHONE:   # (what it took along, or stopped, there: rows of the other install; no other kind has any)
+            value = {k: v for k, v in value.items() if k != "moved"}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
             value.setdefault("batch", secrets.token_hex(8))   # undoing the rule undoes the entries it moved with it
@@ -916,6 +943,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
                 if add_edit("kind", k, None, {"was": edits._was(e), "k": value["k"], "batch": value["batch"],
                                               **({"by": value["by"]} if value.get("by") else {})}, _stamp(x.get("at"))):
                     n["corrections"] -= 1   # counted with its rule
+    if meds:
+        _follow(db, pid, meds, last)
     pairs = {r[0] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=?", (pid,))}
     for x, (a, b, same, value) in got["same"]:
         pair = crossmatch.pair_hash(a, b)
@@ -974,12 +1003,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             if raw is None:
                 n["photos_missing"] += 1
                 continue
-            if len(raw) > journal_photos.max_bytes():
-                raise ValueError(f"A photo in the export's journal ({ph['file']}) is larger than this server keeps.")
-            try:
-                clean, kind, _ = journal_photos.strip(raw)   # checked as a picture, its metadata out (again)
-            except journal_photos.PhotoError as e:
-                raise ValueError(f"A photo in the export's journal ({ph['file']}) can't be kept: {e}") from None
+            clean, kind = journal_photos.from_export(raw, f"A photo in the export's journal ({ph['file']})")   # its metadata out (again)
             alt = " ".join(bidi.strip(ph["alt"]).split())[:journal_photos.ALT_MAX] if isinstance(ph.get("alt"), str) else ""   # (#1818)
             os.makedirs(journal_photos.folder(pid), mode=0o700, exist_ok=True)
             file = secrets.token_hex(16) + ".img"
@@ -996,6 +1020,9 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         if pics:
             db.execute("UPDATE journal SET body=? WHERE id=?", (_enc({**body, "photos": pics}), jid))
     rekey(db, pid, data, got)   # (its renames are put back above)
+    if until:
+        from . import phone, phone_zones, summary
+        zone = summary.time_zone(db, phone.person_id(db))
     for table, name in (("med_doses", "doses"), ("med_reminders", "reminders")):
         kept = _made(db, table, pid)
         # a line edited keeps its earlier days as one more of its medication, made when it was: here with it
@@ -1005,6 +1032,16 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             if _here(kept, at, by) or at is not None and (at, by or "", body["med"]) in lines:
                 n["here"] += 1
                 continue
+            then = until and table == "med_doses" and phone_zones.there(body, until, zone)   # (on the clock the dose was logged by)
+            if then and med_log.ahead(body["t"], then):
+                n["dosesAhead"] += 1
+                continue
+            if then and (held := med_log.beside(body, then)) is not body:
+                n["dosesFar"] += 1
+                if held is None:
+                    continue
+                n["dosesBeside"] += 1
+                body = held
             if table == "med_reminders":   # one turned off in an export from before #1094 (no "paused") is paused
                 old = "paused" not in x and x.get("on") is False
                 db.execute("""INSERT INTO med_reminders(profile_id, body, remind, paused, created_by, created_name, created,
@@ -1159,6 +1196,53 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     return n
 
 
+def _follow(db, pid, meds, last):
+    """(phone mode) What hung on the medications that corrections put back since (ids after last) rename (meds: medications.whole's before
+    them, the hidden ones too) follows each (medications.follow), kept with its own correction (edits.moved), as a person's rename keeps it: undone, it
+    takes back what it took along. Each goes by what it was set on, where the notes of the imports here say (phone_undo.parted)."""
+    from . import phone_undo
+    after, fixes, _ = medications.whole(db, pid)
+    moved, took = phone_undo.parted(db, pid, meds, after, fixes, last, medications.follow(db, pid, meds, after=after))
+    if not moved:
+        return
+    by = {i: x["id"] for x in fixes if x["action"] == "rename" and x["id"] > last for i in x["ids"]}
+    for m in meds:
+        eid = by.get(medications._newest(m))
+        own = {k: [x for x in xs if (medications.med_key(x[1]) if k == "journal" else x[1]) == m["key"]] for k, xs in moved.items()}
+        apart = {}   # {the correction that took it: what}, where another of the medication's records' did
+        for k, xs in own.items() if took else ():
+            for x in xs:
+                if (its := by.get(took.get((phone_undo.MOVED[k], x[0])), eid)) != eid:
+                    apart.setdefault(its, {}).setdefault(k, []).append(x)
+        for its, went in apart.items():
+            edits.moved(db, pid, its, went)
+            own = {k: [x for x in xs if x not in went.get(k, ())] for k, xs in own.items()}
+        if eid is not None:
+            edits.moved(db, pid, eid, {k: xs for k, xs in own.items() if xs})
+
+
+class _Undone(Exception):
+    """A try of restore() is over (tried)."""
+
+
+@contextlib.contextmanager
+def undone(db):
+    """A transaction whose writes are there for what's inside to read, and undone after it, whatever happens."""
+    with contextlib.suppress(_Undone), dbm.transaction(db):
+        yield
+        raise _Undone
+
+
+@contextlib.contextmanager
+def tried(db, pid, data, photo, own=None, owner=None, until=None):
+    """(phone mode) What restore() would write now, there for what's inside to read and undone after it, whatever happens,
+    so a review says what an export changes by its rows and never by a second reading of its rules. Yields restore()'s
+    counts. photo(file) gives None for each, so no picture is written. No one else can write meanwhile: only fetch inside, and try
+    what the save itself would write next (phone_try.py)."""
+    with undone(db):
+        yield restore(db, pid, data, photo, [], own=own, owner=owner, until=until)
+
+
 def _enc(obj):
     return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
 
@@ -1179,6 +1263,17 @@ def _here(made, at, by):
     if at is None or not made.get((at, by or "")):
         return None
     return made[(at, by or "")].pop(0)
+
+
+def photos_named(data):
+    """The files an export's data.json names as photos restore() puts back, the journal's and then the cards', each once."""
+    def of(key, names):
+        for x in data.get(key) if isinstance(data.get(key), list) else ():
+            if isinstance(x, dict):
+                yield from (n for n in names(x) if isinstance(n, str))
+    found = [*of("journal", lambda x: [p.get("file") for p in x.get("photos") or [] if isinstance(p, dict)] if isinstance(x.get("photos"), list) else []),
+             *of("insurance", lambda x: [x.get(s) for s in insurance.SIDES])]
+    return list(dict.fromkeys(found))
 
 
 @contextlib.contextmanager

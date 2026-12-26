@@ -12,6 +12,7 @@ The contract (docs/importers.md has the full version, with an example):
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
         ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
+        common.took(rel)             called in parse for each file it took something from (told, passed_over and unsure: the others)
         common.whose(name, born)     called in parse, optional: whose records the files say they are, for the review alone (_people.py)
         ("withdrawn": [{"key", "server"?, "at"?}] beside "data", optional: the records its source takes back, preview.withdrawn)
         IMPORTS = True               optional (#2041), Sanguity's own alone: its records say which of an export's imports each came
@@ -21,13 +22,16 @@ The contract (docs/importers.md has the full version, with an example):
         def refusal(files) -> str or None   optional (#1383): why it can't read an upload no importer recognises, when the
                                      files are its kind
 
-`files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it.
+`files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it, or a span of an open
+file (common.Handed) for the path: open either with common.opened(), never open().
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same
 every time the same source data is parsed and unique within one parse's output.
 
 Standard library only here, so build.py can import common.py through this package.
 """
 import collections, importlib, logging, math, os, pkgutil, re, sys, posixpath
+
+from .common import NotRead, columns_quoted, load_json, Unreadable
 
 log = logging.getLogger("sanguity.importers")
 
@@ -110,11 +114,14 @@ def files_in(root):
 
 
 def scores(files, modules=None):
-    """[(score, module)] for every importer, best first; ties in NAME order. A detect() that raises scores 0."""
+    """[(score, module)] for every importer, best first; ties in NAME order. A detect() that raises scores 0, but for a
+    file handed over that can't be read (common.Unreadable), which stops the import."""
     out = []
     for m in importers() if modules is None else modules:
         try:
             s = float(m.detect(files) or 0.0)
+        except Unreadable:   # not this importer's fault, and no other could read the file either
+            raise
         except Exception:
             log.exception("importer %s: detect failed", m.NAME)
             s = 0.0
@@ -282,6 +289,30 @@ def check(out, files=None, imports=False):
     return p
 
 
+# (phone mode) What each importer's records may hold beside events, details, labs and costs, and the kinds of its events
+# (None: any). An answer from the phone app's reader that names an importer holds nothing else (beyond): a file that took
+# the reader over can't pass off records its own kind never has. Sanguity's own brings all there is, checked by
+# export.check_parts as it's shown and as it's saved.
+_CHART = {"source", "upcoming", "problems", "milestones", "clinicWeights", "outOfPocket", "familyHistory"}
+_LABS = {"lab", "labitem"}
+BRINGS = {
+    "apple-health": (_CHART | {"watch"}, None), "fhir": (_CHART | {"watch"}, None), "ccda": (_CHART, None),
+    "carespace": (_CHART, None), "epic-mychart": (_CHART, None),
+    "csv": (set(), _LABS), "pdf-labs": (set(), _LABS | {"document"}), "scan-labs": (set(), _LABS),
+    **{n: (set(), {"claim", "rx"}) for n in ("bcbs", "claims-csv", "uhc")},
+    **{n: ({"outOfPocket"}, set()) for n in ("payments-csv", "payments-firefly", "payments-ofx", "payments-qif")},
+}
+
+
+def beyond(name, data):
+    """Whether data (check()'s shape) holds what the importer called name never brings (BRINGS)."""
+    if name == "sanguity":
+        return False
+    keys, kinds = BRINGS.get(name, (set(), set()))
+    return bool(set(data) - set(REQUIRED_KEYS) - keys) or kinds is not None and (
+        any(e["k"] not in kinds for e in data["events"]) or "outOfPocket" in keys and bool(data["labs"] or data["costs"]))
+
+
 # ------------------------------------------------------------------ what was chosen and not read (#1671)
 # An upload is read by one importer. What the person chose (a zip, a loose file, a dropped export's folder) and that
 # importer read nothing of is named, when some importer would read it by itself, so it can be added again by itself.
@@ -342,7 +373,10 @@ def _alone(at, its):
 def _hit(alone, mods, pdf):
     """(the importer that would take a thing uploaded by itself, what becomes of it there: ALONE, COLUMNS or UNFIT), or
     (None, None)."""
-    from . import csv_labs
+    from .. import config
+    from . import csv_labs, pdf_labs
+    if config.PHONE and not pdf and pdf_labs.any_known(alone, pdf_labs.DETECT_PDFS):   # (read beside whatever else is there: read())
+        return pdf_labs, ALONE
     # a PDF only when a lab report's layout is recognised: any PDF scores low, to be told why it can't be read
     s, m = scores(alone, mods)[0]
     if s >= (0.9 if pdf else THRESHOLD):
@@ -408,6 +442,103 @@ def unread(files, mod, zips=None, done=(), offered=(), refused=()):
         else:
             zips_in(its)
     return sorted(out), sorted(unchecked)
+
+
+# what's a picture or a paper by its name, not data (an Apple Health export's routes are)
+_PAPERS = tuple(x for x in _NEVER if x != ".gpx") + (".pdf", ".txt", ".pages")
+
+
+def paper(rel):
+    """Whether a file is a picture or a paper by its name, and holds no table or measurement of its own (a scan's own format)."""
+    return rel.lower().endswith(_PAPERS) and not rel.lower().endswith((".xls", ".xlsx", ".ods", ".dcm"))
+
+
+# what a health summary's zip has around it by the standard portals write it to (IHE XDM): how to open it, its list and its looks
+_XDM = re.compile(r"(?:readme\.txt|index\.html?|ihe_xdm/[^/]+/(?:metadata\.xml|[^/]+\.(?:xsl|css)))", re.I)
+
+
+def _wrapping(files):
+    """Those of files that are only an XDM zip's wrapping."""
+    at = {r: m.end(1) if (m := re.search(r"(^|/)ihe_xdm/", r, re.I)) else r.rfind("/") + 1 for r in files}   # where each's folder of it ends
+    roots = {r[:i] for r, i in at.items() if r[i:i + 8].lower() == "ihe_xdm/"}
+    return {r for r, i in at.items() if r[:i] in roots and _XDM.fullmatch(r[i:])}
+
+
+def _left_by(files, mod, reading, data, notes, zips):
+    """(phone mode) What `mod` left of an upload, by what it said as it read (reading: common.Reading; its notes: its warnings) and
+    what its records link; never by looking at its files again. Only what would become of a file that wasn't read, added by itself, is looked at:
+    {"unread": [[name, its paths, how, told]], what was picked that nothing was read of and that some importer would take
+    (unread()'s); "left": {path: ALONE, "none", or "late" where that wasn't looked into}, every other file that wasn't read; "told": those of which a note
+    of mod's says so; "unsure": those of all these that may be one a record names, or that weren't each looked into; "reasons": mod's notes that each
+    say why one file wasn't read}, and the warnings that are left. One that said nothing of its reading leaves nothing: it isn't known."""
+    from . import pdf_labs
+    why = {w.file: w for w in notes if isinstance(w, NotRead) and w.why}
+    told = {**reading.told, **why}.keys() & files.keys()
+    # the pictures and PDFs a note of several names: what can be done with each is said too
+    many = {r for r, words in reading.told.items() if words is None and r not in why and r.lower().endswith((".pdf", ".jpg", ".jpeg", ".png"))}
+    read = (reading.read | {d["url"].split("#", 1)[0] for d in data["details"].values()
+                            if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str)}) - told
+    if not read:
+        return {"unread": [], "left": {}, "told": [], "unsure": [], "reasons": []}, notes
+    around = {r for r in reading.own if not r.lower().endswith(_PAPERS)} | _wrapping(files)
+    # a PDF its reader looked at and took nothing from holds no lab report, and nothing else reads one
+    empty = {r for r in files if r not in read and r.lower().endswith(".pdf")} if mod is pdf_labs else set()
+    mods, picked, probed = importers(), {}, {True: 0, False: 0}
+    things, left, taken, unsure = [], {}, set(), set(reading.unsure)   # taken: those a note is of that another importer would take
+
+    def becomes(at, its):
+        """(the importer that would take these by themselves, how), or (None, "none") or (None, "late")."""
+        its = {r: p for r, p in its.items() if r not in empty}
+        if all(_beside(r) or r.lower().endswith((*_NEVER, ".zip")) for r in its):
+            return None, "none"
+        pdf = all(r.lower().endswith(".pdf") for r in its)
+        if probed[pdf] >= (PDF_PROBE_MAX if pdf else PROBE_MAX):
+            return None, "late"
+        probed[pdf] += 1
+        alone, pdfs = _alone(at, its), {r for r in its if r.lower().endswith(".pdf")}
+        hit, how = _hit(alone, mods, False) if not pdf else (pdf_labs, ALONE) if pdf_labs.any_known(alone, pdf_labs.DETECT_PDFS) else (None, None)
+        if hit is None and len(pdfs) > pdf_labs.DETECT_PDFS:   # not all of them were looked at
+            return None, "late"
+        if hit is None:
+            empty.update(pdfs)
+        return hit, how or "none"
+
+    for rel in files:
+        picked.setdefault((zips or {}).get(rel) or rel, {})[rel] = files[rel]
+    # plain text last: what a cap leaves unchecked is then the least likely to be records
+    for name, its in sorted(picked.items(), key=lambda x: (all(r.lower().endswith(".txt") for r in x[1]), x[0])):
+        some = not read.isdisjoint(its)
+        if not some and told.isdisjoint(its):   # nothing of it was read, nor said
+            hit, how = becomes(name[:-4] + "/" if name not in its else name[:name.rfind("/") + 1], its)
+            if hit is not None:
+                pdfs = [r for r in its if r.lower().endswith(".pdf")]
+                if len(pdfs) > (1 if hit is pdf_labs else pdf_labs.DETECT_PDFS):   # (the look ends at the first report it knows)
+                    unsure.update(pdfs)
+                things.append([name, sorted(its), how, hit is mod and how != ALONE])
+                continue
+            if name in its or how == "late" or len(its) == 1 and not min(its).lower().endswith(".zip"):
+                left.update(dict.fromkeys(its, how))
+                continue
+        for rel in sorted(its):
+            if rel in read or some and rel in around:
+                continue
+            if rel in told - many and rel not in why:   # (what's said of it stands)
+                continue
+            if rel.lower().endswith(".zip"):
+                things.append([rel.rsplit("/", 1)[-1], [rel], ZIP, False])
+                continue
+            hit, how = becomes(rel[:rel.rfind("/") + 1], {rel: its[rel]})
+            if rel in told - many and (hit in (None, mod) or how == UNFIT):
+                continue
+            taken.add(rel)
+            if rel == name and hit is not None:
+                things.append([name, [rel], how, False])
+            else:
+                left[rel] = ALONE if how in (ALONE, COLUMNS) else "none" if how == UNFIT else how
+    notes = [w for w in notes if not isinstance(w, NotRead) or w.why and w.file not in taken]
+    said = [str(w) for w in notes if isinstance(w, NotRead) or w in reading.told.values()]
+    left_ = set(left).union(told - taken, *(x[1] for x in things))
+    return {"unread": sorted(things), "left": left, "told": sorted(told - (taken - many)), "unsure": sorted(unsure & left_), "reasons": said}, notes
 
 
 def unread_said(things, unchecked=False):
@@ -503,6 +634,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     same header row (ValueError past csv_labs.MAX_LAYOUTS of them); None when
     no importer recognises the files and none refuses them as its kind (an importer's optional refusal(files), #1383:
     spreadsheets alone are the lab spreadsheet importer's, raised as its ValueError after found(its NAME))."""
+    from .. import config
+    from . import pdf_labs
     tied, csv_map_used = [], None
     if match_again:
         from . import csv_labs
@@ -541,6 +674,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                     found("csv")
                     return {"importer": "csv", "problems": [], "columns": sniffed,
                             **({"matched_maps": {rel: m["id"] for rel, m in matched.items()}} if matched else {})}
+            elif config.PHONE and pdf_labs.any_known(files):   # beside pictures, or what isn't read: those are said to be left
+                mod = pdf_labs
             else:
                 for m in importers():
                     why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
@@ -549,11 +684,12 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                         raise ValueError(str(why))
                 return None
     found(mod.NAME)
+    its = pdf_labs.alone(files) if config.PHONE and mod is pdf_labs else files   # (phone mode) the lab reports of an upload that holds others too
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
     from . import _people
-    from .common import Check, as_reported, whose_heard
-    with as_reported((reported or {}).get(mod.NAME)), whose_heard() as whom:
+    from .common import Check, as_reported, reading_heard, whose_heard
+    with as_reported((reported or {}).get(mod.NAME)), whose_heard() as whom, reading_heard() as reading:
         kw = ({"scan": scan} if getattr(mod, "READS_SCAN", False) else {"cycle": True} if reads
               else {"money_out": money} if money else {})
         if mod.NAME == "csv" and csv_columns:
@@ -567,9 +703,9 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
             if getattr(mod, "ACCOUNT_LOOKUPS", False):
                 kw["account_key"] = account_key
         try:
-            out = mod.parse(files, **kw)
+            out = mod.parse(its, **kw)
         except ValueError as e:   # (#1671) a failed read names the others too
-            missed, unchecked = unread(files, mod, zips, csv_columns or (), offered)
+            missed, unchecked = unread(files, mod, zips, csv_columns or (its if its is not files else ()), offered)
             said = unread_said([(n, how) for n, _, how, told in missed if not told], bool(unchecked))
             if not said:
                 raise
@@ -585,11 +721,16 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     _waves_apart(found, out["data"])
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     refused = [w.file for w in out.get("warnings") or [] if getattr(w, "why", False)]
-    missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
-    missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
+    if config.PHONE:
+        left, notes = _left_by(files, mod, reading, out["data"], out.get("warnings") or [], zips)
+        unchecked, shown = [], ()   # (the job has "reasons" open)
+    else:
+        missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
+        missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
+        left = {"unread": [list(x) for x in missed]}
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "withdrawn": out.get("withdrawn") or [],
-            "unread": [list(x) for x in missed], "unchecked": unchecked,
+            **left, "unchecked": unchecked,
             "warnings": [str(w) for w in notes], "signs": signs or None, "people": _people.distinct([{"name": n, "born": b} for n, b in whom]),
             "check": [str(w) for w in notes if isinstance(w, Check) or w in shown],
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
@@ -760,7 +901,7 @@ _WAVE = "ecg_wave"
 
 def _waves_apart(send, data):
     """In the child: data's watch summary's "ecg_waves" ({key: waveform}) sent a recording at a time, send((_WAVE, key,
-    ecg.pack(waveform))), and left as {} for in_child to fill again."""
+    ecg.packed(waveform))), and left as {} for in_child to fill again."""
     from .. import ecg
     watch = data.get("watch") if isinstance(data, dict) else None
     waves = watch.get("ecg_waves") if isinstance(watch, dict) else None
@@ -769,38 +910,76 @@ def _waves_apart(send, data):
     watch["ecg_waves"] = {}
     while waves:
         k, w = waves.popitem()   # (each let go of as it's sent)
-        send((_WAVE, k, ecg.pack(w)))
+        send((_WAVE, k, ecg.packed(w)))
+
+
+def as_text(send, target, args):
+    """In the phone app's reader: read or parse_with (target), its records' details under their events' ids as text, as
+    JSON has them and as they're kept."""
+    with columns_quoted():
+        out = getattr(sys.modules[__name__], target.split(":")[1])(send, *args)
+    data = out.get("data") if isinstance(out, dict) else None
+    if isinstance(data, dict) and isinstance(data.get("details"), dict):
+        data["details"] = {str(k): d for k, d in data["details"].items()}
+    return out
+
+
+def whole_json(send, file, rel):
+    """In the phone app's reader: a JSON file of an upload, read whole (load_json)."""
+    return load_json(file, rel)
 
 
 def in_child(target, *args, found=None):
     """sandbox.run of read or parse_with, as the server reads an upload or a pull: found(NAME) as read finds its
     importer, and each ECG recording's samples it sent apart (_waves_apart) put back in its watch summary's
     "ecg_waves", in the order they were in, packed (ecg.as_text; ecg.waveform reads one). Refused (sandbox.Refused)
-    past MAX_WAVE_SAMPLES or MAX_WAVE_BYTES."""
-    from .. import ecg, sandbox
+    past MAX_WAVE_SAMPLES or MAX_WAVE_BYTES. In phone mode, through the phone app's reader (as_text), whose recordings are
+    checked to be ones (ecg.sound), and refused where they come any other way."""
+    from .. import config, ecg, sandbox
     waves, counted = {}, [0, 0]   # samples, packed bytes
 
     def heard(message):
-        if isinstance(message, tuple) and len(message) == 3 and message[0] == _WAVE:
+        if isinstance(message, (tuple, list)) and len(message) == 3 and message[0] == _WAVE:
             raw = message[2] if isinstance(message[2], bytes) else None
             counted[1] += len(raw or b"")
             if raw is None or counted[1] > MAX_WAVE_BYTES:
                 raise sandbox.Refused()
-            try:   # unpacked only to check it and count its samples, then let go (#1186)
-                w = ecg.unpack(raw)
-            except (OSError, EOFError, ValueError):
-                w = None
-            if w is None:
-                raise sandbox.Refused()
-            counted[0] += len(w["samples"])
-            del w
+            if config.PHONE:
+                n = ecg.sound(message[1], raw) if isinstance(message[1], str) and message[1] not in waves else None
+                if n is None:
+                    raise sandbox.Refused()
+                counted[0] += n
+            else:
+                try:   # unpacked only to check it and count its samples, then let go (#1186)
+                    w = ecg.unpack(raw)
+                except (OSError, EOFError, ValueError):
+                    w = None
+                if w is None:
+                    raise sandbox.Refused()
+                counted[0] += len(w["samples"])
+                del w
             if counted[0] > MAX_WAVE_SAMPLES:
                 raise sandbox.Refused()
             waves[message[1]] = ecg.as_text(raw)
         elif found:
             found(message)
-    out = sandbox.run(target, *args, on_message=heard)
+    if config.PHONE:
+        out = sandbox.run("server.importers:as_text", target, args, on_message=heard, most=sandbox.MAX_RESULT + MAX_WAVE_BYTES)
+    else:
+        out = sandbox.run(target, *args, on_message=heard)
+    if config.PHONE and not _apart(out):
+        raise sandbox.Refused()
     watch = ((out or {}).get("data") or {}).get("watch") if isinstance(out, dict) else None
     if waves and isinstance(watch, dict) and watch.get("ecg_waves") == {}:
         watch["ecg_waves"] = dict(reversed(waves.items()))   # sent last first (popitem)
     return out
+
+
+def _apart(out):
+    """(phone mode) Whether a reader's answer has read's shape as far as its recordings: none in it, as they come apart."""
+    if out is None:
+        return True
+    data = out.get("data") if isinstance(out, dict) else 0
+    watch = data.get("watch") if isinstance(data, dict) else None
+    return (data is None or isinstance(data, dict)) and (
+        watch is None or isinstance(watch, dict) and watch.get("ecg_waves", {}) == {})

@@ -31,18 +31,21 @@ as DTSTART;TZID=<zone> with a VTIMEZONE made from this server's time zone databa
 expands a recurrence in its DTSTART's local time (3.3.10) and requires a VTIMEZONE for every TZID used (3.6.5); UNTIL
 is then in UTC (3.3.10). A zone this server doesn't know (no tz database) gives floating local times instead
 (3.3.5, form #1), with a floating UNTIL, which calendar apps show as written.
+On a phone (phone mode) the phone app's Today and reminders take the times as the phone's own clock, whatever a line's zone
+(phone_reminders.py).
 """
-import json, re
+import json, math, re
 from datetime import date, datetime, time as Time, timedelta, timezone
 from decimal import Decimal
 
-from . import bidi, calendar, clock, crypto, medications, stale
+from . import bidi, calendar, clock, config, crypto, med_log, medications, stale
 
 DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")   # Python's weekday() order; RFC 5545's BYDAY names, upper case
 DAY_NAMES = {"mo": "Mon", "tu": "Tue", "we": "Wed", "th": "Thu", "fr": "Fri", "sa": "Sat", "su": "Sun"}
 TIMES_MAX = 24        # doses a day on one line
 UNIT_MAX = 40
 AMOUNT_MAX = 100000
+KEPT = 6              # (phone mode) decimals an amount can have: one with more is refused, never rounded
 AMOUNT_MIN = 0.000001   # (a smaller one the page would write as 1e-7)
 REMINDER_MINUTES = 15   # how long each event lasts in a calendar: a short mark, not a block of time
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -50,7 +53,11 @@ _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class ReminderError(ValueError):
-    """Something about a reminder that can't be saved, said for the person who set it."""
+    """Something about a reminder that can't be saved, said for the person who set it. field: what of the line it's about
+    ("times", "amount", "days", "from" or "until"), or None (the phone app's form shows it there, phone_schedule.py)."""
+    def __init__(self, said, field=None):
+        super().__init__(said)
+        self.field = field
 
 
 def _enc(obj):
@@ -59,13 +66,13 @@ def _enc(obj):
 
 def _date(v, what):
     if not isinstance(v, str) or not _DAY.match(v):
-        raise ReminderError(f"Give the {what} date as YYYY-MM-DD.")
+        raise ReminderError(f"Give the {what} date as YYYY-MM-DD.", what)
     try:
         d = date.fromisoformat(v)
     except ValueError:
-        raise ReminderError(f"The {what} date doesn't exist.") from None
+        raise ReminderError(f"The {what} date doesn't exist.", what) from None
     if not calendar.within(d):   # (#1217) one from 0001-01-01 or until 9999-12-31: every feed answered 500
-        raise ReminderError(f"The {what} date must be {calendar.WITHIN}.")
+        raise ReminderError(f"The {what} date must be {calendar.WITHIN}.", what)
     return d
 
 
@@ -82,6 +89,11 @@ def current(db, pid):
     return out
 
 
+def over(n):
+    """(phone mode) Whether the number n has more decimals than an amount can have there (KEPT)."""
+    return config.PHONE and round(float(n), KEPT) != n
+
+
 def amount(v, what="amount", kept=False):
     """{amount, unit} as kept: amount a number above 0 as it was given, never rounded (#2115: 0.00025 mg was kept as
     0.0003), None: none given; unit up to UNIT_MAX characters; or ReminderError. v: {amount, unit}, or None. kept: an
@@ -89,14 +101,16 @@ def amount(v, what="amount", kept=False):
     v = v if isinstance(v, dict) else {}
     n, unit = v.get("amount"), v.get("unit")
     if n is not None and (isinstance(n, bool) or not isinstance(n, (int, float)) or not (0 < n <= AMOUNT_MAX or kept and n == 0)):
-        raise ReminderError(f"Give the {what} as a number above 0.")
+        raise ReminderError(f"Give the {what} as a number above 0.", "amount")
     if n is not None and 0 < n < AMOUNT_MIN:
-        raise ReminderError(f"The {what} must be at least {number(AMOUNT_MIN)}.")
+        raise ReminderError(f"The {what} must be at least {number(AMOUNT_MIN)}.", "amount")
     if unit is not None and not isinstance(unit, str):
-        raise ReminderError("Give the unit as words: tablets, ml.")
+        raise ReminderError("Give the unit as words: tablets, ml.", "amount")
+    if n is not None and over(n):
+        raise ReminderError(f"The {what} has more decimals than are kept ({KEPT}).", "amount")
     unit = " ".join((unit or "").split())
     if len(unit) > UNIT_MAX:
-        raise ReminderError(f"The unit is too long (at most {UNIT_MAX} characters).")
+        raise ReminderError(f"The unit is too long (at most {UNIT_MAX} characters).", "amount")
     return {"amount": None if n is None else float(n), "unit": unit}
 
 
@@ -130,22 +144,22 @@ def line(times, amounts, days, start, until, asneeded=False, dose=None, kept=Fal
     if asneeded:
         times, amounts = [], []
     elif not isinstance(times, list) or not times:
-        raise ReminderError("Give at least one time of day.")
+        raise ReminderError("Give at least one time of day.", "times")
     if not all(isinstance(t, str) and _TIME.match(t) for t in times):
-        raise ReminderError("Give each time as HH:MM, on a 24-hour clock.")
+        raise ReminderError("Give each time as HH:MM, on a 24-hour clock.", "times")
     if len(times) > TIMES_MAX:
-        raise ReminderError(f"At most {TIMES_MAX} times a day.")
+        raise ReminderError(f"At most {TIMES_MAX} times a day.", "times")
     if amounts is None:
         amounts = [None] * len(times)
     if not isinstance(amounts, list) or len(amounts) != len(times):
-        raise ReminderError("Give an amount, or none, for each time.")
+        raise ReminderError("Give an amount, or none, for each time.", "amount")
     pairs = sorted(zip(times, (amount(x, kept=kept) for x in amounts)), key=lambda p: p[0])   # stable: two at a time keep their order
     if not isinstance(days, list) or not days or not all(d in DAYS for d in days):
-        raise ReminderError("Pick at least one day of the week.")
+        raise ReminderError("Pick at least one day of the week.", "days")
     a = _date(start, "from")
     b = _date(until, "until") if until else None
     if b and b < a:
-        raise ReminderError("The until date is before the from date.")
+        raise ReminderError("The until date is before the from date.", "until")
     usual = amount(dose, "usual amount", kept) if asneeded and dose else None
     return {"times": [t for t, _ in pairs], "amounts": [x for _, x in pairs], "days": [d for d in DAYS if d in days],
             "from": a.isoformat(), "until": b.isoformat() if b else None, "asneeded": bool(asneeded),
@@ -216,11 +230,12 @@ def _gives(r):
     return [(t, {**none, **(a or {})}) for t, a in zip(times, amounts)], sorted(r.get("days") or DAYS)
 
 
-def logged_today(db, pid, was, today, meds, sent):
+def logged_today(db, pid, was, today, meds, sent, read=None, matched=None):
     """Whether a dose of a line's medication is logged today that is one of the line's, or none of another's: matched as
     Today matches them (med_log.match), an As needed one aside. An As needed line has none of its own to be asked for
     twice: never. was: the line (get()'s); today: a date, on its clock; meds: current()'s; sent: the phone's doses, on
-    its clock (med_log.phone_doses)."""
+    its clock (med_log.phone_doses). read, matched (phone mode, phone_zones.py): the typed doses as the phone reads them, and
+    what's asked in match's place."""
     from . import med_log, medications
     if was.get("asneeded"):
         return False
@@ -229,7 +244,7 @@ def logged_today(db, pid, was, today, meds, sent):
     lines = [x for x in listing(db, pid) if x["med"] == med]
     sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
     of, doses = med_log.phone_med(meds.values()), []
-    for d in med_log.listing(db, pid):
+    for d in (read or list)(med_log.listing(db, pid)):
         if d["med"] == med:
             z = _zone(d["tz"])
             if zone is not None and z is not None and z is not zone:   # logged on another clock: read on the line's
@@ -237,7 +252,7 @@ def logged_today(db, pid, was, today, meds, sent):
             doses.append(d)
     near = {d.isoformat() for d in days}
     doses += [d for d in sent if d["t"][:10] in near and of(d["name"], d["t"][:10]) == med]
-    got, other = med_log.match(sched, [d for d in doses if d["t"][:10] in near])
+    got, other = (matched or med_log.match)(sched, [d for d in doses if d["t"][:10] in near])
     return any(d and at[:10] == iso and at[11:] in was["times"] for (at, _), d in zip(sched, got)) \
         or any(d["t"][:10] == iso and not d.get("asneeded") for d in other)
 
@@ -289,8 +304,13 @@ def keep_before(db, pid, rid, who, before, on):
 
 
 def remove(db, pid, rid):
+    """The line as it was, now gone, or None. A phone's goes unread ({}), as it may be there to be removed because nothing can
+    read it (listing)."""
     from . import records
-    was = get(db, pid, rid)
+    if config.PHONE:
+        was = {} if db.execute("SELECT 1 FROM med_reminders WHERE id=? AND profile_id=?", (rid, pid)).fetchone() else None
+    else:
+        was = get(db, pid, rid)
     if was is not None:
         db.execute("DELETE FROM med_reminders WHERE id=? AND profile_id=?", (rid, pid))
         records._bump(db, pid)
@@ -302,26 +322,67 @@ KNOWN = ("resumed", "answered")   # what a line keeps of being set or turned on 
 REV = ("remind", "paused")   # (#1563) what a line's version takes besides its body: Remind me and paused, set alone
 
 
-def listing(db, pid, ids=None):
+# what reading damaged data raises: never SQLite's own errors nor the disk's, which are no line's fault
+UNREAD = (crypto.KeyError_, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError)
+
+
+def fit(r):
+    """Raises ValueError for a line (listing's) no form here would have saved, as damaged data may hold. A day there isn't, as an
+    imported file's 2031-02-30, is let through: it's read by its text."""
+    def amount_(a):
+        n = a.get("amount") if isinstance(a, dict) else ""
+        return (n is None or isinstance(n, (int, float)) and math.isfinite(n)) and isinstance(a.get("unit") or "", str)
+    if not (isinstance(r["med"], str) and isinstance(r["name"], str) and isinstance(r["tz"], str)
+            and isinstance(r["times"], list) and (r["times"] or r["asneeded"]) and all(isinstance(t, str) and _TIME.fullmatch(t) for t in r["times"])
+            and isinstance(r["days"], list) and all(d in DAYS for d in r["days"])
+            and all(isinstance(d, str) and _DAY.fullmatch(d) for d in (r["from"], *([r["until"]] if r["until"] else [])))
+            and all(a is None or amount_(a) for a in (*r["amounts"], r["dose"]))):
+        raise ValueError("not a schedule line")
+
+
+def _whose(body):
+    """The medication of a line that can't be used, or None where that can't be read either."""
+    try:
+        med = json.loads(crypto.dec(body))["med"]
+    except UNREAD:
+        return None
+    return med if isinstance(med, str) else None
+
+
+def listing(db, pid, ids=None, damaged=None, strict=False):
     """The profile's schedule lines, oldest first: {id, med, name, times, amounts, days, from, until, tz, asneeded, dose,
     on (Remind me), paused, by, at, changed, changed_by, rev}. ids: only those lines (a change's reply carries the one it
     changed, #271). One from before #1094 is read as it reminded: its times with no amounts. rev: its version (stale.py,
-    #1563), sent back with a change."""
-    out = []
+    #1563), sent back with a change. On a phone one that can't be read, or is no line, is left out, so the others are there, and
+    put in damaged (a list) as {id, med: None where that isn't known}; strict: it raises instead, as on a server."""
+    out, pass_over = [], config.PHONE and not strict
     only = "" if ids is None else f" AND id IN ({','.join('?' * len(ids))})"
-    for r in db.execute(f"""SELECT id, body, remind, paused, created_name, created, changed_name, changed FROM med_reminders
+    for r in db.execute(f"""SELECT id, body, remind, paused, created_by, created_name, created, changed_name, changed FROM med_reminders
                            WHERE profile_id=?{only} ORDER BY id""", (pid, *(ids or ()))):
-        b = json.loads(crypto.dec(r["body"]))
-        times = b.get("times") or []
-        amounts = b.get("amounts") if isinstance(b.get("amounts"), list) and len(b["amounts"]) == len(times) else None
-        out.append({"id": r["id"], "med": b.get("med"), "name": b.get("name") or "", "times": times,
-                    "amounts": amounts or [{"amount": None, "unit": ""} for _ in times],
-                    "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
-                    "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None,
-                    **{k: b[k] for k in KNOWN if b.get(k)},
-                    "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
-                    "changed_by": r["changed_name"], "rev": stale.rev(r, REV)})
+        try:
+            x = _read(r)
+            if pass_over:
+                fit(x)
+        except UNREAD:
+            if not pass_over:
+                raise
+            if damaged is not None:
+                damaged.append({"id": r["id"], "med": _whose(r["body"])})
+            continue
+        out.append(x)
     return out
+
+
+def _read(r):
+    b = json.loads(crypto.dec(r["body"]))
+    times = b.get("times") or []
+    amounts = b.get("amounts") if isinstance(b.get("amounts"), list) and len(b["amounts"]) == len(times) else None
+    return {"id": r["id"], "med": b.get("med"), "name": b.get("name") or "", "times": times,
+            "amounts": amounts or [{"amount": None, "unit": ""} for _ in times],
+            "days": b.get("days") or list(DAYS), "from": b.get("from"), "until": b.get("until"), "tz": b.get("tz") or "",
+            "asneeded": bool(b.get("asneeded")), "dose": b.get("dose") or None, **{k: b[k] for k in KNOWN if b.get(k)},
+            "on": bool(r["remind"]), "paused": bool(r["paused"]), "by": r["created_name"], "at": r["created"], "changed": r["changed"],
+            "changed_by": r["changed_name"], "rev": stale.rev(r, REV), **med_log.filed(r)}
 
 
 def log_detail(change_, r=None):

@@ -2,7 +2,8 @@
 
 A mode is how this server is being run for the request: "demo" (SANGUITY_DEMO=1, the public demo: the app read-only on
 fictional records only), "sharing" (a request that came in on the sharing-only port, #1339: share links and calendar
-feeds only), and "updating" (#1598: while an update's freeze is on, updater.py). Each mode has a table giving API
+feeds only), "phone" (SANGUITY_PHONE=1, the engine inside the phone app, phone.py: a request from code in the same
+process), and "updating" (#1598: while an update's freeze is on, updater.py). Each mode has a table giving API
 routes, as (method, path template), one verdict:
 
 - ALLOW: the request goes through as usual (a read a viewer can make);
@@ -12,14 +13,15 @@ routes, as (method, path template), one verdict:
   sign-in and setup, outside contact).
 
 It fails closed: a route missing from a mode's table gets the mode's `absent` verdict (in demo mode HIDDEN for GET and
-HEAD, READ_ONLY otherwise; in sharing mode HIDDEN for every method), a request no API route matches is HIDDEN, and an
+HEAD, READ_ONLY otherwise; in sharing and phone mode HIDDEN for every method), a request no API route matches is HIDDEN, and an
 unknown mode HIDDEN for everything. tests/test_demo_mode.py fails until every route has an entry in DEMO, so there
 `absent` is only the last line of defence; SHARING lists only its ALLOW routes, so there `absent` is the rule
 (tests/test_sharing_port.py). In sharing mode every refusal is the share route's bare 404 (routes_share_links._bare()),
 so a refused route can't be told from a wrong token.
 
 The mode comes from mode_of: the listener mark (scope[LISTENER], set only by the port the request came in on, never
-read from a header) always wins, then demo mode, then an update's freeze. Extension rule: a later mode adds itself to
+read from a header) always wins, then demo mode, then an update's freeze. In phone mode a request without a mark is
+in PHONE_REFUSED, a mode with no table, and so is one with the phone mark outside phone mode. Extension rule: a later mode adds itself to
 MODES with its own Mode, and one check appended to mode_of after the others; "updating" (#1598) has an absent of
 ALLOW for GET/HEAD and READ_ONLY otherwise, an answer giving 503 with Retry-After: 60, and every page served.
 """
@@ -365,6 +367,77 @@ SHARING_PAGES = frozenset({
 })
 
 
+# ---------------------------------------------------------------- phone mode (phone.py)
+PHONE_MODE = "phone"   # the mark a caller in the app's own process puts in its scope, under LISTENER
+PHONE_REFUSED = "phone-unmarked"   # never in MODES: everything refused
+
+# Deny by default: only these answer, every other route is HIDDEN whatever the method, and no page is served. There is no
+# sign-in in this mode, so adding a key here needs the security review's sign-off.
+PHONE: dict[Route, Verdict] = {
+    ("GET", "/api/me"): ALLOW,
+    ("POST", "/api/profiles"): ALLOW,
+    # the backup file and its password (phone_backup.py)
+    ("GET", "/api/phone/backup"): ALLOW, ("POST", "/api/phone/backup"): ALLOW,
+    ("POST", "/api/phone/backup/done"): ALLOW,
+    ("GET", "/api/phone/backup/password"): ALLOW, ("POST", "/api/phone/backup/password"): ALLOW,
+    ("DELETE", "/api/phone/backup/password"): ALLOW,
+    # an import's review in words, its answers, and its save (phone_review.py)
+    ("GET", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW, ("POST", "/api/profiles/{pid}/jobs/{jid}/review"): ALLOW,
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/add"): ALLOW,
+    # what holds no records but is a photo or a PDF, kept as a document (phone_keep.py)
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/keep"): ALLOW,
+    ("GET", "/api/phone/reminders"): ALLOW,   # when the phone's own notifications come, over all profiles (phone_reminders.py)
+    # Medications and today's doses (phone_meds.py)
+    ("GET", "/api/profiles/{pid}/phone/medications"): ALLOW, ("GET", "/api/profiles/{pid}/phone/medications/{key}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/doses"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/doses/{did}"): ALLOW,
+    # a medication's schedule lines (phone_schedule.py)
+    ("GET", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW, ("POST", "/api/profiles/{pid}/phone/medications/{key}/schedule"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW, ("PATCH", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}/phone/medications/{key}/schedule/{rid}"): ALLOW,
+    # a medication of their own, added, changed and removed (routes_phone_own.py, before routes_meds.py's)
+    ("POST", "/api/profiles/{pid}/medications/own"): ALLOW, ("PUT", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): ALLOW,
+    # results and visits typed in (phone_type.py); taken away by the import's undo
+    ("GET", "/api/profiles/{pid}/phone/type"): ALLOW, ("POST", "/api/profiles/{pid}/phone/type"): ALLOW,
+    # the Timeline and one record (phone_timeline.py), and the corrections made there (routes_edits.PHONE_EDITS alone) with
+    # their undo; the same result from two sources, or not, and its undo
+    ("GET", "/api/profiles/{pid}/phone/timeline"): ALLOW, ("GET", "/api/profiles/{pid}/phone/records/{event}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/edits"): ALLOW, ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/same"): ALLOW, ("DELETE", "/api/profiles/{pid}/same/{rid}"): ALLOW,
+    # Labs and one lab's page (phone_labs.py), and that they've been looked at (routes_latest.py)
+    ("GET", "/api/profiles/{pid}/phone/labs"): ALLOW, ("GET", "/api/profiles/{pid}/phone/labs/{key}"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/latest/seen"): ALLOW,
+    # the Overview (phone_overview.py), and that what a file brought has been seen there (routes_news.py)
+    ("GET", "/api/profiles/{pid}/phone/overview"): ALLOW, ("PUT", "/api/profiles/{pid}/news/seen"): ALLOW,
+    # Documents, one in words, how many pages it has, a page of it as a picture, and a plain copy for the save sheet (phone_documents.py). Deleting
+    # one isn't open: it goes with its import's undo
+    ("GET", "/api/profiles/{pid}/phone/documents"): ALLOW, ("GET", "/api/profiles/{pid}/phone/documents/{doc}"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages"): ALLOW, ("GET", "/api/profiles/{pid}/phone/documents/{doc}/pages/{n}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy"): ALLOW, ("POST", "/api/profiles/{pid}/phone/documents/{doc}/copy/done"): ALLOW,
+    # files picked, as an import (phone_add.py), then its review, save and undo as any import's
+    ("POST", "/api/profiles/{pid}/phone/add"): ALLOW, ("POST", "/api/phone/reading/stop"): ALLOW,
+    # pages scanned, as one document, and that they were given up; how many documents' words are being read (phone_words.py)
+    ("POST", "/api/profiles/{pid}/phone/scan"): ALLOW, ("POST", "/api/phone/scan/done"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/words"): ALLOW,
+    ("GET", "/api/uploads/limits"): ALLOW,
+    ("GET", "/api/profiles/{pid}/jobs"): ALLOW, ("GET", "/api/profiles/{pid}/jobs/{jid}"): ALLOW,
+    # (saved, and read again, by /add alone, which refuses while something is still asked: never by /confirm or /reread)
+    ("POST", "/api/profiles/{pid}/jobs/{jid}/discard"): ALLOW,
+    ("GET", "/api/profiles/{pid}/imports"): ALLOW, ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): ALLOW,
+    # More (phone_more.py): what was changed, what has no screen, the profile's fields, one of a few at a time; the profile
+    # removed, its name typed again; everything in it as a file for the save sheet (phone_export.py)
+    ("GET", "/api/profiles/{pid}/phone/changes"): ALLOW, ("GET", "/api/profiles/{pid}/phone/also"): ALLOW,
+    ("GET", "/api/profiles/{pid}/phone/profile"): ALLOW, ("PUT", "/api/profiles/{pid}/phone/profile"): ALLOW,
+    ("DELETE", "/api/profiles/{pid}"): ALLOW,
+    ("POST", "/api/profiles/{pid}/phone/export"): ALLOW, ("DELETE", "/api/profiles/{pid}/phone/export"): ALLOW,
+}
+
+
+def phone_answer(v: Verdict) -> Optional[Response]:
+    """None lets ALLOW through; anything else is a 404."""
+    return None if v is ALLOW else demo_answer(HIDDEN)
+
+
 # ---------------------------------------------------------------- (#1598) while an update's freeze is on
 # Every page and every read go on; every write waits (503, Retry-After: 60), but the freeze's own way out: signing
 # out, proving it's you (Cancel needs a fresh check) and Cancel. updater.py says when it's on.
@@ -412,6 +485,7 @@ def not_found(mode: str) -> Response:
 MODES: dict[str, Mode] = {
     "demo": Mode(DEMO, _gets_hidden, demo_answer, DEMO_PAGES, DEMO_DIRS),
     SHARING_MODE: Mode(SHARING, lambda m: HIDDEN, sharing_answer, SHARING_PAGES, ()),
+    PHONE_MODE: Mode(PHONE, lambda m: HIDDEN, phone_answer),
     UPDATING_MODE: Mode(UPDATING, _writes_wait, updating_answer, frozenset(), ("",)),   # every page
 }
 
@@ -464,8 +538,11 @@ def reads_json(scope) -> bool:
 def mode_of(scope) -> Optional[str]:
     """The mode the request is served in: the listener's mark always wins, then demo mode, then an update's freeze
     (#1598); None for the normal app. Only the mark the listener sets in the scope counts, never a header. A mark with no
-    table (a mistyped listener) is returned as it is, an unknown mode, so verdict refuses everything: fail closed."""
+    table (a mistyped listener) is returned as it is, an unknown mode, so verdict refuses everything: fail closed. So is
+    PHONE_REFUSED: a request without a mark in phone mode, and the phone mark outside it."""
     mark = scope.get(LISTENER)
+    if (mark is None and config.PHONE) or (mark == PHONE_MODE and not config.PHONE):
+        return PHONE_REFUSED
     return mark if mark is not None else ("demo" if config.DEMO else (UPDATING_MODE if updater.frozen() is not None else None))
 
 

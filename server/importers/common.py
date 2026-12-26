@@ -1,11 +1,99 @@
-"""Helpers shared by build.py and the importers: dates, numbers, lab names and units, hospital stays.
+"""Helpers shared by build.py and the importers: opening files, dates, numbers, lab names and units, hospital stays.
 
 Standard library only: build.py imports this module and must keep running on a bare Python 3.
-Everything here is a plain function of its arguments, so an importer can use any piece of it on its own.
+Each piece stands on its own, so an importer can use any of them without the others.
 """
-import collections, contextlib, contextvars, functools, html, json, math, os, re
+import collections, contextlib, contextvars, errno, functools, html, io, json, math, os, re
 from datetime import datetime, timezone
 from itertools import accumulate
+
+# ------------------------------------------------------------------ opening an upload's files
+# A person's file as whatever reads it is given it: a path, or a span of a file that's already open (Handed), for a
+# reader that can't open anything by its path (the phone app's). The importers open every file of an upload through
+# opened, so they read both alike; the rest of the server has these as server.handed's.
+#
+# A path is opened as open() does, with open()'s errors. A span that can't be read raises Unreadable, which isn't an
+# OSError: an importer passes over some of those (a file it can't open isn't its kind), and a file the phone couldn't read
+# must stop the import, never shorten it.
+
+class Unreadable(Exception):
+    """A read of a Handed failed, or its file ended before the span did."""
+
+    def __init__(self, message="A file couldn't be read on this phone."):
+        super().__init__(message)
+
+
+class Handed:
+    """size bytes from `at` of the open file fd, which stays its owner's to close; name: what the file is called.
+    ValueError when it's made with an `at` or a size below 0: a size below 0 would read as an empty file."""
+
+    def __init__(self, fd: int, at: int, size: int, name: str) -> None:
+        if at < 0 or size < 0:
+            raise ValueError("a span of a file can't start before it or be shorter than nothing")
+        self.fd, self.at, self.size, self.name = fd, at, size, name
+
+    def open(self) -> io.BufferedReader:
+        return io.BufferedReader(_Span(self))
+
+
+class _Span(io.RawIOBase):
+    """A Handed's bytes, with a position of its own (os.pread never moves the file's, which other readers share)."""
+
+    def __init__(self, of):
+        self.of, self.pos = of, 0
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def seek(self, offset, whence=os.SEEK_SET):
+        to = offset + {os.SEEK_SET: 0, os.SEEK_CUR: self.pos, os.SEEK_END: self.of.size}[whence]
+        if to < 0:   # as a file says it: zipfile looks for a zip's end this way in one too short to have it
+            raise OSError(errno.EINVAL, os.strerror(errno.EINVAL))
+        self.pos = to
+        return to
+
+    def tell(self):
+        return self.pos
+
+    def readinto(self, into):
+        want = min(len(into), self.of.size - self.pos)
+        if want <= 0:
+            return 0
+        try:
+            got = os.pread(self.of.fd, want, self.of.at + self.pos)
+        except (OSError, OverflowError) as e:
+            raise Unreadable() from e
+        if not got:   # the file is shorter than was said
+            raise Unreadable()
+        into[:len(got)] = got
+        self.pos += len(got)
+        return len(got)
+
+
+def opened(file, mode="rb", encoding=None):
+    """The file open to read: open(file, mode, encoding=encoding) of a path, a Handed's span ("rb" or "r")."""
+    if not isinstance(file, Handed):
+        return open(file, mode, encoding=encoding)
+    if mode not in ("rb", "r") or mode == "rb" and encoding:
+        raise ValueError(f"a handed file isn't opened as {mode!r}" + (f" with encoding {encoding!r}" if encoding else ""))
+    return file.open() if mode == "rb" else io.TextIOWrapper(file.open(), encoding=encoding)
+
+
+def file_size(file) -> int:
+    return file.size if isinstance(file, Handed) else os.path.getsize(file)
+
+
+def is_file(file) -> bool:
+    return isinstance(file, Handed) or os.path.isfile(file)
+
+
+def file_name(file) -> str:
+    """The file's name without its folders."""
+    return os.path.basename(file.name if isinstance(file, Handed) else file)
+
 
 # ------------------------------------------------------------------ dates, numbers, text
 
@@ -59,6 +147,59 @@ def whose(name="", born=""):
     out = _whose.get()
     if out is not None and (name or born):
         out.append((name, born))
+
+
+# What an importer says of an upload's files as parse() reads them: which it took something from, which its notes say it
+# couldn't read, and the rest of what it knows. The phone app names the files that weren't read, and leaves pictures and
+# papers among them out of an export, by this alone (importers._left_by), never by looking at the files again.
+
+class Reading:
+    """read: the files something was taken from, or whose place in the upload was; told: {a file its notes say wasn't read:
+    those words, or None where they say it of several}; own: the files around one that was read which it knows and needs none of, so there's
+    nothing to say of them; unsure: those that may be one a record names, or not."""
+
+    def __init__(self):
+        self.read, self.told, self.own, self.unsure = set(), {}, set(), set()
+
+
+_reading = contextvars.ContextVar("reading", default=None)   # the Reading of the parse that runs, or None: nobody asks
+
+
+@contextlib.contextmanager
+def reading_heard():
+    """While an upload is parsed: the Reading its importer notes (took, told, passed_over, unsure)."""
+    out = Reading()
+    at = _reading.set(out)
+    try:
+        yield out
+    finally:
+        _reading.reset(at)
+
+
+def took(*rels):
+    """An importer's note that it read these files of the upload (Reading.read)."""
+    if (of := _reading.get()) is not None:
+        of.read.update(rels)
+
+
+def told(rel, words=None):
+    """An importer's note that words, one of its warnings, say why it didn't read this file (Reading.told). -> words. A
+    common.NotRead with why says the same by itself."""
+    if (of := _reading.get()) is not None:
+        of.told[rel] = words
+    return words
+
+
+def passed_over(*rels):
+    """An importer's note that these files are around the ones it read, and hold nothing it reads (Reading.own)."""
+    if (of := _reading.get()) is not None:
+        of.own.update(rels)
+
+
+def unsure(*rels):
+    """An importer's note that one of these files may be the one a record names (Reading.unsure)."""
+    if (of := _reading.get()) is not None:
+        of.unsure.update(rels)
 
 
 def withdrawn_said(results, reports=0):
@@ -183,14 +324,14 @@ NUMBER = (r"(?a:[-+]?(?:\d{1,3}(?:['\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\
           r"(?![.,'\u00a0\u202f]?\d)")   # the guard is outside the ASCII group: a value in mixed digits is refused whole
 # a value given as a bound, as reports print one (comparator): "<0.5", "=<5", "≥ 60", Quest's "> OR = 60" (#870)
 BOUNDS = r"<\s*(?:(?i:or)\s*)?=|>\s*(?:(?i:or)\s*)?=|=\s*<|=\s*>|<|>|≤|≥"
-_BOUND = re.compile(rf"\s*({BOUNDS})")
+BOUND = re.compile(rf"\s*({BOUNDS})")
 _CMP = {"=<": "<=", "≤": "<=", "=>": ">=", "≥": ">="}
 
 
 def comparator(text):
     """A value given as a bound ("<15", "≤ 0.5", ">90", "> OR = 60"): its comparator, "<", "<=", ">" or ">=", else ""
     (#718). www/js/ranges.js rangeCmp is the same."""
-    m = _BOUND.match(str(text or ""))
+    m = BOUND.match(str(text or ""))
     c = re.sub(r"(?i)\s|or", "", m.group(1)) if m else ""
     return _CMP.get(c, c)
 
@@ -205,7 +346,7 @@ def value_number(value, decimal_comma=None):
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return value if math.isfinite(value) else None
     s = str(value if value is not None else "")
-    m = _BOUND.match(s)
+    m = BOUND.match(s)
     return number_text(s[m.end():] if m else s, decimal_comma)
 
 
@@ -476,6 +617,64 @@ def read_member(zf, info, zip_size, limit):
     return b"".join(out)
 
 
+# ------------------------------------------------------------------ what can't be added, and why
+
+class LeftOut:
+    """An importer's notes, in `warnings`, of what it leaves out. A server says each where it's met, in the words given. In
+    the phone app they're said once for each kind, by say() when all is read: how many, why, and the files' names without
+    their folders. kinds: another LeftOut's, to be counted with it."""
+
+    def __init__(self, warnings, kinds=None):
+        self.warnings, self.kinds = warnings, {} if kinds is None else kinds
+
+    def add(self, said, n, one, many="", names=(), so=("it can't be added", "they can't be added"), each=()):
+        """said: a server's note, None where it says nothing. n things, of which the phone says `one` ("letter has no date") or `many`; with n None
+        `one` is its whole note. each: what each of the n is called, in the file: up to NAMED of them are said by it, "“Potassium” has no date"."""
+        import sys
+        config = sys.modules.get("server.config")   # (as zip_ratio has it)
+        if not (config and config.PHONE):
+            self.warnings += [said] if said else []
+            return
+        if each := [x if isinstance(x, str) else "" for x in each]:
+            names = [" ".join(re.sub("[“”]", '"', x).split()) for x in each]
+        kind = self.kinds.setdefault((one, many, so), [0, [], bool(each), []])   # (whether the names are the things' own; the files')
+        kind[0] += n or 0
+        kind[3].extend(() if each else names)
+        kind[1].extend(names if each else (re.sub("[“”]", '"', x.rsplit("/", 1)[-1]) for x in names))
+
+    def say(self):
+        for (one, many, so), (n, names, called, files) in self.kinds.items():
+            if not n:
+                self.warnings.append(one)
+                continue
+            if called and not all(names):   # (some have no name: only counted)
+                names = []
+            if called and names and n == len(names) <= NAMED:   # "result has no date": of which only what's lacking is said
+                some = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names]
+                self.warnings.append(" and ".join(x for x in (", ".join(some[:-1]), some[-1]) if x) + f" {'has' if n == 1 else 'have'}{(one if n == 1 else many).split('has' if n == 1 else 'have', 1)[1]}, so {so[n != 1]}.")
+                continue
+            for x in files[:3]:
+                told(x)
+            named = [f"“{x if len(x) <= 60 else x[:59] + '…'}”" for x in names[:3]] + ([f"{len(names) - 3:,} more"] if len(names) > 3 else [])
+            self.warnings.append(f"{n:,} {one if n == 1 else many}, so {so[n != 1]}"
+                                 + (": " + " and ".join(x for x in (", ".join(named[:-1]), named[-1]) if x) if named else "."))
+        self.kinds.clear()
+
+
+NAMED = 3   # of what can't be added, at most: more are counted, with these
+_EACH = re.compile(r"((?:\0|“[^”]*”)(?:(?:, | and )(?:\0|“[^”]*”))*) (?:has|have) no [a-z ]+, so (?:it|they) can't be added\.")
+_CANT_ADD = re.compile(r"([^\s,]\S{0,11}) [^“]*, so (?:it|they) can't be added\b")
+
+
+def cant_add(note):
+    """How many things a note of LeftOut.say's says can't be added; None for any other note."""
+    if m := _EACH.fullmatch(note):   # (each by its name)
+        return len(re.findall("\0|“[^”]*”", m[1]))
+    m = _CANT_ADD.match(note)
+    n = m[1].replace(",", "") if m else ""
+    return int(n) if n.isdecimal() else None
+
+
 # ------------------------------------------------------------------ JSON read whole (#1186)
 # What an importer's JSON may take of the server's memory once loaded, by json_cost's estimate: a file is read into
 # Python objects whole, and 16 MB of "[]," (an 82 KB zip within the zip-bomb rule) took 437 MB. json_cost counts
@@ -507,7 +706,7 @@ def _cost(pieces):
 def json_cost(path):
     """An estimate of the memory json.load takes for the file at path, in bytes, at least what it takes; for an NDJSON
     file, its lines together. The file is read a piece at a time."""
-    with open(path, "rb") as f:
+    with opened(path) as f:
         return _cost(iter(lambda: f.read(1 << 20), b""))
 
 
@@ -520,8 +719,15 @@ class TooLarge(ValueError):
     """A file refused before it's read, for the memory reading it would take (#1186): the whole upload's refusal."""
 
 
+def more_memory():
+    """What a file that's refused so would take, in words; on a phone there's no server whose memory it is."""
+    import sys
+    config = sys.modules.get("server.config")   # (as zip_ratio has it)
+    return "more memory" if config and config.PHONE else "more of the server's memory"
+
+
 def json_too_large(rel):
-    return TooLarge(f"{rel} would take more of the server's memory to read than a health record does (with the "
+    return TooLarge(f"{rel} would take {more_memory()} to read than a health record does (with the "
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
 
 
@@ -705,7 +911,7 @@ def load_json(path, rel, spent=None, **kw):
         raise json_too_large(rel)
     if spent is not None:
         spent[:] = [cost]
-    with open(path, encoding="utf-8-sig") as f:
+    with opened(path, "r", "utf-8-sig") as f:
         refuse_too_deep(f.read(), rel)
         f.seek(0)
         return json.load(f, **kw)
@@ -719,8 +925,17 @@ LAB_ALIASES_FILE = os.environ.get("SANGUITY_LAB_ALIASES") or os.path.join(
 
 @functools.lru_cache(maxsize=None)
 def _aliases_file():
-    with open(LAB_ALIASES_FILE, encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(LAB_ALIASES_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except OSError:   # no path to open where the engine is inside a zip, as in the phone app: what loaded this module has it
+        try:
+            raw = __spec__.loader.get_data(os.path.normpath(LAB_ALIASES_FILE))
+        except OSError:
+            raw = None
+        if raw is None:
+            raise
+    return json.loads(raw.decode("utf-8"))
 
 
 def lab_defs():
@@ -777,6 +992,27 @@ def _by_loinc():
 def name_norm(name):
     """Lower case, punctuation as spaces, runs of spaces as one: how a reported lab name is remembered (labmap.norm)."""
     return " ".join(re.sub(r"[^\w%]+", " ", str(name or "").lower()).split())
+
+
+_QUOTED = contextvars.ContextVar("sanguity_columns_quoted", default=False)
+
+
+@contextlib.contextmanager
+def columns_quoted():
+    """In the phone app's reader: the column names a refusal lists are in quotes, told from its own words."""
+    was = _QUOTED.set(True)
+    try:
+        yield
+    finally:
+        _QUOTED.reset(was)
+
+
+def column(name):
+    """A column's name in a refusal's list."""
+    if not _QUOTED.get():
+        return name
+    from .. import bidi
+    return bidi.quoted(name)
 
 
 # (#1337) names an import reads as reported, never renamed by lab-aliases.json: those a profile remembered a choice for
@@ -1582,11 +1818,27 @@ def dose_text(number, of=None):
     return f"{n} of {m}" if n and m else n
 
 
-def allergy(substance, reactions=(), severity="", criticality="", status="", date=None, src="", code=None, system=None):
+def partly(written):
+    """A date a file gives without its day ("2010", "201003" or "2010-03"), as "2010" or "2010-03"; None for any other."""
+    m = re.fullmatch(r"(\d{4})(?:-?(0[1-9]|1[0-2]))?", written.strip(), re.ASCII) if isinstance(written, str) else None
+    return m and "-".join(filter(None, m.groups()))
+
+
+def dated(date, written):
+    """{"dated": "2010"}, for the phone app: what's kept beside a problem's date whose file gives no day (written, its date as the file
+    has it), so that no day is said that the file doesn't have. {} for any other, and on a server."""
+    import sys
+    config = sys.modules.get("server.config")   # (as LeftOut has it)
+    part = partly(written) if config and config.PHONE and date else None
+    return {"dated": part} if part else {}
+
+
+def allergy(substance, reactions=(), severity="", criticality="", status="", date=None, src="", code=None, system=None, written=None):
     """An entry of `problems` for an allergy or intolerance, as the C-CDA and FHIR importers both write it: name
     "Allergy: <substance> (<reactions>)", type "Allergy", and the parts as recorded: substance, reactions (a list),
     severity of the reaction ("Mild", "Moderate", "Severe"), criticality (the risk the record gives: "High", "Low"),
-    the substance's code and its system."""
+    the substance's code and its system. written: its date as the file has it; one without a day is kept beside date by
+    the phone app (dated)."""
     substance = _line(substance) or "Allergy"
     reactions = list(dict.fromkeys(r for r in (_line(x) for x in reactions or ()) if r))
     p = {"name": f"Allergy: {substance}" + (f" ({', '.join(reactions)})" if reactions else ""), "type": "Allergy",
@@ -1599,7 +1851,7 @@ def allergy(substance, reactions=(), severity="", criticality="", status="", dat
             p[k] = v[:1].upper() + v[1:]
     if _line(code):
         p["code"], p["system"] = _line(code), _line(system) or None
-    return p
+    return {**p, **dated(date, written)}
 
 
 # ---- family history (#1134): who in the family had what, as the records say it. HL7 v3 RoleCode's family codes

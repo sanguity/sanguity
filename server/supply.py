@@ -417,7 +417,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None, d
     phone_doses, own, lead and data (the records): given by a caller that has them already. Refill 4's route, refill 6's feed and refill 7's
     notifications call it."""
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-    from . import records, settings, watch_store
+    from . import phone, records, settings, watch_store
     if data is not None:
         pass
     elif db.in_transaction:
@@ -430,7 +430,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None, d
     if phone_doses is None:
         try:
             watch = watch_store.load(db, pid) or {}
-            phone_doses = med_log.phone_doses(watch, ZoneInfo(str(watch.get("tz") or "UTC")))
+            phone_doses = med_log.phone_doses(watch, phone.zone(db) or ZoneInfo(str(watch.get("tz") or "UTC")))
         except (OSError, ValueError, ZoneInfoNotFoundError):   # an unreadable watch file, or a zone this server doesn't know
             phone_doses = []
     if own is None:   # (refill 3) the person's own numbers: the records' "supply", by key

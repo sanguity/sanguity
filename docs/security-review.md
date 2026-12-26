@@ -157,9 +157,9 @@ makes the connection due, and the pull is a write no request makes.
 Through the sharing port (#1339, off by default) only the last two columns' routes answer, for links and feeds
 marked for the internet alone (`share_links.internet`, `calendar_feeds.internet`; any other is a wrong token there),
 and the share page's own files (`route_policy.SHARING`, `route_policy.pages("sharing")`:
-`server/route_policy.py:348`, `:356`, matched by `server/sharing.py:150` `Only.kind`): every other cell is the bare
+`server/route_policy.py:350`, `:358`, matched by `server/sharing.py:150` `Only.kind`): every other cell is the bare
 404 there (`server/sharing.py:117` `refusal`), a session's cookie is neither read nor set (`server/sharing.py:134`,
-`:138`; `server/main.py:576` `_session`), and an admin is no one (row 10 below).
+`:138`; `server/main.py:604` `_session`), and an admin is no one (row 10 below).
 
 Someone signed in to an account a profile isn't shared with gets 404 on every route of that profile. A share link
 or a feed address opens nothing but itself: with it and no session, every other route answers 401, and a feed's
@@ -219,7 +219,7 @@ In public demo mode (#1176) the visitor needs no account: every request is the b
 | 7 | Share links, `POST /api/share/view` | A JSON body: the token (20 to 100 URL-safe characters), and a photo's, a card's or a section's id (`routes_share_links._ask`, `share_links.find`) | The link's view count and last view, and one activity entry for each view and Show all, never for its photos (`share_links.viewed`) | 1 KB at nginx and as the app reads it; any refusal the same bare 404; 10 wrong tokens an address, 60 views and 60 photos a link in 15 minutes, then waits doubling; a working token is never held up by others' wrong ones (#203); on the sharing port (row 10) a link not marked for the internet is a wrong token, answered, counted and logged as one, its view neither counted nor logged (`routes_share_links.view`), and a view there is logged with "via": "internet" | `tests/test_share_links.py` `test_wrong_malformed_and_missing_tokens`, `test_throttled`, `test_no_cookie_is_set_and_none_is_read`, `test_checks_what_it_is_asked_for`, `test_revoked_expired_and_maker_no_longer_owner`; `tests/test_security_refresh.py` `Reach.test_a_share_link_or_feed_opens_only_itself`; `tests/test_sharing_port.py` `test_a_link_not_marked_is_a_wrong_token_there`, `test_counted_as_a_wrong_token`, `test_nothing_counted_or_logged_for_it`, `test_a_view_through_the_sharing_port_says_so` |
 | 8 | Calendar feeds, `GET` or `HEAD /api/profiles/{pid}/calendar.ics?token=` | The profile's id and the token (20 to 100 characters) (`calendar.find`) | The feed's last fetch; a feed whose person can't view the profile any more is deleted | 1 KB at nginx; GET and HEAD only; 10 wrong tokens an address and 30 fetches a feed in 15 minutes, then waits doubling; on the sharing port a feed not marked for the internet is a wrong token, its fetch not kept (`routes_calendar.feed`), and its events link back only to the public address, else not at all | `tests/test_calendar.py` `test_wrong_token_tells_nothing`, `test_wrong_tokens_are_throttled`, `test_feed_stops_when_access_ends`; `tests/test_sharing_port.py` `test_a_feed_not_marked_is_a_wrong_token_there`, `test_without_a_public_address_none`, `test_at_the_public_address_where_one_is_set` |
 | 9 | Static files and healthz: the pages, `css/`, `js/`, `fonts/`, `icons/`, the manifest, the service worker and `/connect/return`; `GET /api/healthz`; the receiver's `GET /healthz` | The path and the method only | Nothing | GET and HEAD with no body (nginx's allow-list; `https_guard.RULES` where the app serves them, `main.Headed`); any other path 404, any other method refused | `tests/test_pwa.py` `test_nginx_serves_them_with_the_same_types_and_headers`, `test_dev_server_sends_the_types_and_page_headers`; `tests/test_server_settings.py` `test_b3b_the_https_listener_serves_every_page_nginx_names`; `tests/test_outside.py` `test_static_files_have_the_pages_headers` |
-| 10 | The sharing port (#1339), `SHARING_PORT`, off by default: reached from the internet, through a tunnel or reverse proxy or directly (`server/sharing.py:180` `sharing_app`, `server/__main__.py:212` `sharing_server`) | The method, the path and the Host; `X-Forwarded-For` only from a proxy named in `SHARING_TRUSTED_PROXIES`, read from the right (`server/sharing.py:51` `client_of`); past those, only rows 7 and 8 (`route_policy.SHARING`, `server/route_policy.py:348`), for links and feeds marked for the internet, the share page and the files it loads (`route_policy.pages("sharing")`, `:356`) and `robots.txt` (`server/sharing.py:150` `Only.kind`) | Nothing of its own; rows 7 and 8's | 120 requests a minute an address, every path counted, in memory (`sharing.Window`, `server/sharing.py:83`, counted at `:141`), then 429; nginx's caps on what it serves (`https_guard.Limits`, `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); a request head within 60 seconds, each part of a body within 60 seconds of the one before, and 1,024 connections (`HeadInTime`, `server/__main__.py:38`, `:24-25`, `:35`, given at `:219-220`); no WebSocket (`ws="none"`, `server/__main__.py:219`; a WebSocket scope closed at `server/sharing.py:131`); any other path or method the bare 404, logged nowhere but its method at Debug (`server/sharing.py:145-147`); a name that isn't the sharing address's 400, unlogged (`server/sharing.py:143`); a cross-site refusal 403, unlogged too (`server/main.py:448`) | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_each_address_gets_120_requests_a_minute`, `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_a_websocket_is_closed_unanswered`, `test_a_cross_site_refusal_is_logged_nowhere`, `test_nginxs_caps_on_what_it_serves`, `test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere`, `test_a_link_not_marked_is_a_wrong_token_there`; `tests/test_server_settings.py` `test_g_python_m_server_opens_it_once_start_up_is_done` |
+| 10 | The sharing port (#1339), `SHARING_PORT`, off by default: reached from the internet, through a tunnel or reverse proxy or directly (`server/sharing.py:180` `sharing_app`, `server/__main__.py:212` `sharing_server`) | The method, the path and the Host; `X-Forwarded-For` only from a proxy named in `SHARING_TRUSTED_PROXIES`, read from the right (`server/sharing.py:51` `client_of`); past those, only rows 7 and 8 (`route_policy.SHARING`, `server/route_policy.py:350`), for links and feeds marked for the internet, the share page and the files it loads (`route_policy.pages("sharing")`, `:358`) and `robots.txt` (`server/sharing.py:150` `Only.kind`) | Nothing of its own; rows 7 and 8's | 120 requests a minute an address, every path counted, in memory (`sharing.Window`, `server/sharing.py:83`, counted at `:141`), then 429; nginx's caps on what it serves (`https_guard.Limits`, `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); a request head within 60 seconds, each part of a body within 60 seconds of the one before, and 1,024 connections (`HeadInTime`, `server/__main__.py:38`, `:24-25`, `:35`, given at `:219-220`); no WebSocket (`ws="none"`, `server/__main__.py:219`; a WebSocket scope closed at `server/sharing.py:131`); any other path or method the bare 404, logged nowhere but its method at Debug (`server/sharing.py:145-147`); a name that isn't the sharing address's 400, unlogged (`server/sharing.py:143`); a cross-site refusal 403, unlogged too (`server/main.py:457`) | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_each_address_gets_120_requests_a_minute`, `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_a_websocket_is_closed_unanswered`, `test_a_cross_site_refusal_is_logged_nowhere`, `test_nginxs_caps_on_what_it_serves`, `test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere`, `test_a_link_not_marked_is_a_wrong_token_there`; `tests/test_server_settings.py` `test_g_python_m_server_opens_it_once_start_up_is_done` |
 
 Other servers' answers are parsed too, but only once an admin has set them up or turned them on: the update check's
 release notes (shown as text, `updates.py`), the notification server's answers, Epic's and Oracle Health's directory
@@ -255,11 +255,12 @@ The settings that touch access, outside connections or encryption, and for each 
 | Connected sources (off by default), and their routes, syncs and hosts | `settings.connected_sources` is read by `main.connected` (404 on every connections, sync and directory route) and, as the kinds "sources" and "directory", by `outside.kind_on` | Off: no route, no sync, no host of theirs contacted; what they brought is kept. `http://` to a source only with `CONNECT_ALLOW_HTTP`, an environment variable for a local test server | `tests/test_outside.py` `test_connected_sources_off_contact_nobody_and_keep_what_they_had`; `tests/test_settings.py` `test_connected_sources_start_off_and_an_upgrade_keeps_them_on_where_it_finds_them` |
 | The demo profile, and share links and admins | `demo.py` makes an ordinary profile; `main.demo_remove` needs its owner, as deleting any profile (#1474) | Only its members see it and only its owner removes it; an admin it isn't shared with is told there's one, nothing of it. Share links and calendar feeds have no rule of their own for it (`share_links.py` and `calendar.py` never read the demo's mark); no test makes a link of the demo | `tests/test_first_run.py` `test_3b_only_its_members_see_the_demo_and_only_its_owner_removes_it` |
 | The receiver's trusted proxies (`RECEIVER_TRUSTED_PROXIES`), and its bad-upload counts | `receiver.caller` believes `X-Forwarded-For` only from a proxy named there (none by default). The setting, as the sharing port's (`SHARING_TRUSTED_PROXIES`, `server/server_settings.py:578`), takes no list that is every address (`:369-371`) nor a network wider than an IPv4 /8 or an IPv6 /29, alone or as networks that together make one (`:335`, `:351` `_too_wide`, `:374-383`), but a private IPv6 network, inside `fc00::/7`, at any width, as the widest private IPv4 one, `10.0.0.0/8`, is taken (`:336`); an IPv6 network of IPv4 addresses, IPv4-mapped (`::ffff:0:0/96`) or NAT64's (`64:ff9b::/96`), counts as its IPv4 one, and one holding all of either as every IPv4 address (`:337`, `:340` `_as_ipv4`). A value saved before that it doesn't take now keeps the entries that pass, one by one in its order, so never more than it held, and none when none does (`:827`, `:830` `passing`, `:863` `clean`, `:873-877`); each start says in the log what's left out, what's used, and where to set it again (`:846` `left_out`, `:946-952`), and the receiver's copy is written with what's kept (`:953-954`) | Behind a named proxy a stranger's bad uploads hold up only the stranger; with none named, every upload counts by the address it comes from | `tests/test_receiver_hae.py` `test_behind_a_named_proxy_a_strangers_bad_uploads_hold_up_only_the_stranger`, `test_with_no_proxy_named_every_upload_counts_by_the_address_it_comes_from`; `tests/test_server_settings.py` `test_e_trusted_proxies_never_every_address`, `test_e2_trusted_proxies_never_a_network_wider_than_a_proxys` |
-| The sharing port (`SHARING_PORT`, #1339), and every route and page | `sharing.Only` (`server/sharing.py:124`) serves only what `route_policy.SHARING` allows (`route_of`, `verdict`: `server/sharing.py:157-160`), `route_policy.pages("sharing")` (`:155`) and `robots.txt` (`:153`), and strips `Cookie` in and `Set-Cookie` out (`:134`, `:138`); behind it `main.guard` refuses anything else again by the listener's mark (`route_policy.mode_of`, `server/main.py:432`, `:439`) and `main._session` reads no cookie there (`server/main.py:576`) | Off by default. On, every other route, page, method and WebSocket is the share route's bare 404 (on an `/api/` path byte for byte a wrong token's, `server/sharing.py:117-121`), whoever's cookie comes with it, an admin's with a second factor included. Links and feeds are marked for the internet only while it's in force and opens (`server_settings.sharing_address_in_force`, `__main__.sharing_listener`'s rule), else 400; a link or feed not marked is a wrong token there; General's Check now opens the address's robots.txt in a new tab once it's on, a link, never a fetch | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_only_refuses_whatever_the_app_behind_would_answer`, `test_a_session_cookie_is_neither_read_nor_set`, `test_every_other_route_and_page_is_refused_with_an_admin_signed_in`, `test_refused_without_a_sharing_port_in_force`, `test_whoever_may_not_make_one_learns_nothing_of_the_port`; `tests/test_server_settings.py` `test_h_links_and_feeds_are_marked_only_while_it_opens`, `test_i_the_page_is_told_the_address_in_force` |
+| The sharing port (`SHARING_PORT`, #1339), and every route and page | `sharing.Only` (`server/sharing.py:124`) serves only what `route_policy.SHARING` allows (`route_of`, `verdict`: `server/sharing.py:157-160`), `route_policy.pages("sharing")` (`:155`) and `robots.txt` (`:153`), and strips `Cookie` in and `Set-Cookie` out (`:134`, `:138`); behind it `main.guard` refuses anything else again by the listener's mark (`route_policy.mode_of`, `server/main.py:441`, `:448`) and `main._session` reads no cookie there (`server/main.py:604`) | Off by default. On, every other route, page, method and WebSocket is the share route's bare 404 (on an `/api/` path byte for byte a wrong token's, `server/sharing.py:117-121`), whoever's cookie comes with it, an admin's with a second factor included. Links and feeds are marked for the internet only while it's in force and opens (`server_settings.sharing_address_in_force`, `__main__.sharing_listener`'s rule), else 400; a link or feed not marked is a wrong token there; General's Check now opens the address's robots.txt in a new tab once it's on, a link, never a fetch | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_only_refuses_whatever_the_app_behind_would_answer`, `test_a_session_cookie_is_neither_read_nor_set`, `test_every_other_route_and_page_is_refused_with_an_admin_signed_in`, `test_refused_without_a_sharing_port_in_force`, `test_whoever_may_not_make_one_learns_nothing_of_the_port`; `tests/test_server_settings.py` `test_h_links_and_feeds_are_marked_only_while_it_opens`, `test_i_the_page_is_told_the_address_in_force` |
 | The sharing port's trusted proxies (`SHARING_TRUSTED_PROXIES`), and its per-address limit and the share-link and feed throttles | `sharing.Peer` (`server/sharing.py:67`) believes `X-Forwarded-For` only from a peer in the list (`server/sharing.py:56`), then drops every `X-Forwarded-*` and `Forwarded` header (`:78-79`); uvicorn's `proxy_headers` is off on that port (`server/__main__.py:218`), so `FORWARDED_ALLOW_IPS` doesn't apply there; the list is never every address (`server_settings.sharing_proxies`, `server/server_settings.py:358`) | Named, a stranger's tries hold up only the stranger; with none named, everyone a proxy in front passes on shares its address's counts | `tests/test_sharing_port.py` `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_peer_sets_the_client_and_drops_every_forwarded_header` |
-| The sharing address (`SHARING_ADDRESS`), and the host check and the cross-site check on the sharing port | `main.guard` gives `_foreign_host` and `_same_site` `[SHARING_ADDRESS]` in place of `PUBLIC_ORIGINS` in sharing mode (`main.sharing_origins`, `server/main.py:336`, given at `:434-435` and `:447`); `sharing.Only` checks the host first, without a security-log line (`server/sharing.py:143`) | Its name, an IP address, a name without a dot and the network-only names pass; any other name is 400, the public addresses' included; an Origin equal to it is this site's. Without it the port isn't opened (`server/__main__.py:232-234`); in sharing mode without it every name with a dot is refused (`server/main.py:339`) | `tests/test_sharing_port.py` `test_the_host_check_takes_the_sharing_address`, `test_the_cross_site_check_takes_the_sharing_address`, `test_a_name_not_the_sharing_addresss_is_refused_unlogged`, `test_without_a_sharing_address_a_name_is_refused` |
+| The sharing address (`SHARING_ADDRESS`), and the host check and the cross-site check on the sharing port | `main.guard` gives `_foreign_host` and `_same_site` `[SHARING_ADDRESS]` in place of `PUBLIC_ORIGINS` in sharing mode (`main.sharing_origins`, `server/main.py:343`, given at `:443-444` and `:456`); `sharing.Only` checks the host first, without a security-log line (`server/sharing.py:143`) | Its name, an IP address, a name without a dot and the network-only names pass; any other name is 400, the public addresses' included; an Origin equal to it is this site's. Without it the port isn't opened (`server/__main__.py:232-234`); in sharing mode without it every name with a dot is refused (`server/main.py:346`) | `tests/test_sharing_port.py` `test_the_host_check_takes_the_sharing_address`, `test_the_cross_site_check_takes_the_sharing_address`, `test_a_name_not_the_sharing_addresss_is_refused_unlogged`, `test_without_a_sharing_address_a_name_is_refused` |
 | The sharing port's HTTPS (`SHARING_TLS`), and built-in HTTPS's certificate and HSTS | `__main__.sharing_listener` gives uvicorn the certificate only with Built-in certificate (`server/__main__.py:236`, `:217`); `sharing.sharing_app` adds `Hsts` only then, and only with `HTTPS_HSTS` on (`server/sharing.py:185-186`) | Off: plain HTTP, for a tunnel or proxy in front that serves HTTPS, and never HSTS | `tests/test_server_settings.py` `test_d_with_built_in_https_it_serves_https_and_hsts_when_on` |
-| Demo mode, and the sharing port | `demo.check_sharing` (`server/demo.py:331`), first in `server_settings.start` (`server/server_settings.py:910`, before the environment is taken in) and in `main.lifespan` (`server/main.py:128`) | Demo mode doesn't start with a sharing port, in the setting in force or the environment; nothing is taken in, so taking it out (or `config reset SHARING_PORT`) clears it | `tests/test_demo_mode.py` `test_python_m_servers_first_step_refuses_it_and_takes_nothing`, `test_a_value_set_for_the_next_start_is_refused_until_reset`, `test_the_app_refuses_it_too` |
+| Demo mode, and the sharing port | `demo.check_sharing` (`server/demo.py:331`), first in `server_settings.start` (`server/server_settings.py:910`, before the environment is taken in) and in `main.lifespan` (`server/main.py:134`) | Demo mode doesn't start with a sharing port, in the setting in force or the environment; nothing is taken in, so taking it out (or `config reset SHARING_PORT`) clears it | `tests/test_demo_mode.py` `test_python_m_servers_first_step_refuses_it_and_takes_nothing`, `test_a_value_set_for_the_next_start_is_refused_until_reset`, `test_the_app_refuses_it_too` |
+| Phone mode (`SANGUITY_PHONE=1`), and every route and page, and demo mode | `route_policy.mode_of` answers `phone` only for a request whose ASGI scope carries the mark, and a mode with no table for any other; `phone.check_install` first in `main.lifespan`; `__main__.refuse_phone_mode` first in `python -m server` | Set on a server by mistake, it opens nothing: every request is a 404 and `python -m server` doesn't start. It doesn't start with demo mode, nor on a folder with other accounts, or a server's with none yet | `tests/test_phone_mode.py` `test_without_the_mark_every_route_is_refused`, `test_python_m_server_refuses`, `test_refuses_with_demo_mode`, `test_refuses_a_folder_that_has_other_accounts`, `test_refuses_a_servers_install_with_no_account_yet` |
 
 **Which wins when the settings file and a default disagree** (`config.lookup`, `server_settings.lookup`):
 
@@ -659,7 +660,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 8.3.5 | Access to sensitive data audited | Met | Views and document opens are logged once per session per profile (a session's id is never another's, and the account must match too, #588), share-link views every time, PDFs and exports each time, readable by owners (`activity.once`, `activity.log`). |
 | 8.3.6 | Sensitive data cleared from memory | N/A | Python offers no reliable way. |
 | 8.3.7 | Sensitive data encrypted | Met | As V6. |
-| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held, never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:746`, `server/offsite_jobs.py:1035-1100`). |
+| 8.3.8 | Retention | Met | The activity log keeps 365 days (`ACTIVITY_DAYS`); an ended share link stays listed for its owners 30 days, and is deleted when a link is next made. An upload (a sealed copy of the files sent) is kept while it waits in review or an import holds it, until that import is undone or the profile deleted; one cancelled, failed, interrupted or saving nothing new goes with it (`jobs.py`, #547), and its job keeps only how many records it held (one that failed, in the phone app, its files' name too), never the samples, lab names or matches its review showed (#591, `jobs.counts_only`), and any left over (still being sent after a day, or read by a job and now held by no job, import or document) at the next start (`uploads.cleanup`). The watch receiver keeps a profile's phone data while a profile reads its slot or a secret uploads to it: a deleted profile's goes when it's deleted (#588), a slot nothing names (left by a profile deleted before that) a week after the receiver first finds it so (`SLOT_GRACE_DAYS`), and what a restore replaced (`before-restore-<time>/`) 30 days after (`RESTORE_KEEP_DAYS`, #593). So does the app: what a restore replaced (`DATA_DIR/before-restore-<time>/`, which may hold a profile deleted before the restore or since) is deleted `RESTORE_KEEP_DAYS` (30) after the restore, at start and hourly while the app runs, or at once by an admin's **Delete now** on Settings → Backups, each deletion an account event; no backup includes it, as a backup takes only the database, `profiles/` and `build/` (#595, `backup.sweep_replaced`). Records are kept until their owner deletes them. A payments file (#1164) goes once its import is saved, keeping only the payments chosen, and one left waiting in review goes after 7 days; one imported with 0.3.7, which kept the file, stays until that import is undone or the profile deleted. Off-site copies: the newest of each of the last 7 days, 4 weeks and 12 months, unless the storage's own rule deletes them (`server/offsite.py:746`, `server/offsite_jobs.py:1035-1100`). |
 
 ## V9 Communications
 
@@ -667,7 +668,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 |---|---|---|---|
 | 9.1.1 | TLS for all client connectivity | Accepted; see A1 | HTTPS is the owner's reverse proxy or Tailscale, or the app's own built-in HTTPS listener (#1159, opt-in, on its own port), and passkeys, offline records and installing the app need it. The sign-in and Settings pages warn when opened over plain HTTP from outside the home network or a tailnet (`plainHttpWarning` in `www/js/util.js`). |
 | 9.1.2–9.1.3 | Strong TLS settings | Accepted | Behind a proxy or Tailscale, the proxy's. The app's own built-in HTTPS listener (#1159, opt-in) uses the Python runtime's default TLS settings. |
-| 9.2.1 | Outbound connections use trusted TLS | Met (was Accepted) | Connected sources and Health Links are HTTPS with the certificate checked against the system's trust store for the host; Health Links require TLS 1.2 or later. `http://` only with `CONNECT_ALLOW_HTTP`, for a local test server. nginx to the app stays on the compose network (Accepted). Off-site copies to S3 are HTTPS with the certificate checked (`server/net.py:440-441`); `http://` only to a local address (MinIO on the LAN), as notifications (`server/offsite_s3.py:421-439`). |
+| 9.2.1 | Outbound connections use trusted TLS | Met (was Accepted) | Connected sources and Health Links are HTTPS with the certificate checked against the system's trust store for the host; Health Links require TLS 1.2 or later. `http://` only with `CONNECT_ALLOW_HTTP`, for a local test server. nginx to the app stays on the compose network (Accepted). Off-site copies to S3 are HTTPS with the certificate checked (`server/net.py:436-441`); `http://` only to a local address (MinIO on the LAN), as notifications (`server/offsite_s3.py:421-439`). |
 | 9.2.2 | Encrypted connections to other services | Met; nginx to the app Accepted | As 9.2.1. |
 
 ## V11 Business logic
@@ -682,7 +683,7 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
 | 12.1.1 | Large files refused | Met (was: no uploads) | One file at most `UPLOAD_MAX_FILE_MB` (4 GB), an upload at most `UPLOAD_MAX_TOTAL_MB` (16 GB) and `UPLOAD_MAX_FILES` (20,000), counted as it's written and refused before any of it is read when the size is announced (`uploads.add_file`, `tests/test_uploads.py`). Health Links: `SHL_MAX_MB` and `SHL_MAX_FILES`. A connected source's attachments: `SYNC_MAX_ATTACHMENT_MB` and a budget per connection. |
-| 12.1.2 | Compressed files checked | **Fixed** | A zip uploaded is unpacked on the server with symbolic links, absolute or `..` names and encrypted entries refused, the file and byte limits counted after unpacking, and any entry that unpacks to more than `UPLOAD_MAX_ZIP_RATIO` times its size refused as a zip bomb, counting what is written rather than what its header says (`uploads._unzip`). A zip inside an upload (MyChart's `visit-records/*.zip`) is held to the same rule as it is read (`common.read_member`, #1186), with its own count and size caps (`epic_mychart._cda_files`, a visit record at most 16 MB), and its documents are parsed one at a time. Because a member's deflate can be padded to pass the rule, what is parsed is bounded too: a C-CDA tree by an estimate of its memory as it is built, its elements, attributes and each piece of text (`ccda.MAX_TREE`, 320 MB, CareSpace's CCD included; a visit record's health system from its header's first `ccda.HEADER_ELEMENTS`, within `ccda.HEADER_TREE`), and every JSON file an importer reads whole by an estimate of its objects and text before it is read (`common.load_json`, `common.JSON_MEMORY`, 512 MB, across an upload's files for FHIR and MyChart). These are estimates, within a few percent of what was measured on the shapes tried, so what one file takes is near those figures rather than strictly under them. What is read before that child runs is bounded too: a zip is opened only when its entries use the packings ordinary zips use (stored, deflated, bzip2; any other, LZMA above all, is refused in words), and only when its own list of files, which its last bytes give, is at most `uploads.MAX_ZIP_LISTING` (32 MB) and `uploads.MAX_ZIP_ENTRIES` (200,000) long, which is measured before the list is read; a picture sent for a journal, document or card is taken apart in at most `journal_photos.MAX_BLOCKS` (100,000, and one more for each KB of the picture) blocks, a JPEG's segments or a PNG's or WebP's chunks (a progressive JPEG has tens, a 200 MB PNG written in 8 KB chunks about 25,000). And whatever a file's format, it is read in a child process (`server/sandbox.py`, #1186): every upload's detect, parse and check, a connected source's pull, an uploaded Apple Health export's rewrite without what isn't kept (`uploads.rewrite`), and Export everything's copy of one without its cycle records (`uploads.handed_on`, cut where the child is refused; its time limit 10 minutes and a second for each `uploads.HANDING_RATE`, 100 KB, of the file, as it runs while the download is read; at most one rewrite child and one hand-out child per account, on locks of their own, `account_rewrites` and `account_handouts`), run in a new interpreter (`python -I -B`) with an address-space limit of 1.5 GB (`RLIMIT_AS`) and 10 minutes, sending back plain values only (a restricted unpickler), so a file that needs more is refused in plain words and the server's own process never parses what was sent. `server.manage import` has its own limits (Phase 1). What the child holds, and what it doesn't: it limits time and memory, keeps a file from being read in the server's own process, and gets only a short list of the server's environment (`sandbox.KEEP_ENV`, the `SANGUITY_` paths of `config.CONTAINER`, the language and time zone; none of the secrets, tokens or proxy settings a compose file or `.env` gives the server). It runs as the server's user, so it can still open the files that user can (the key file among them: some jobs read sealed files) and can still reach the network; it is not a boundary between the file's reader and the rest of the server's user's reach (`tests/test_importers.py` `ChildEnvironment`). |
+| 12.1.2 | Compressed files checked | **Fixed** | A zip uploaded is unpacked on the server with symbolic links, absolute or `..` names and encrypted entries refused, the file and byte limits counted after unpacking, and any entry that unpacks to more than `UPLOAD_MAX_ZIP_RATIO` times its size refused as a zip bomb, counting what is written rather than what its header says (`uploads._unzip`). An ECG recording's samples are unpacked to at most `ecg.MAX_UNPACKED` (60 MB; a real one is under 200 KB). A zip inside an upload (MyChart's `visit-records/*.zip`) is held to the same rule as it is read (`common.read_member`, #1186), with its own count and size caps (`epic_mychart._cda_files`, a visit record at most 16 MB), and its documents are parsed one at a time. Because a member's deflate can be padded to pass the rule, what is parsed is bounded too: a C-CDA tree by an estimate of its memory as it is built, its elements, attributes and each piece of text (`ccda.MAX_TREE`, 320 MB, CareSpace's CCD included; a visit record's health system from its header's first `ccda.HEADER_ELEMENTS`, within `ccda.HEADER_TREE`), and every JSON file an importer reads whole by an estimate of its objects and text before it is read (`common.load_json`, `common.JSON_MEMORY`, 512 MB, across an upload's files for FHIR and MyChart). These are estimates, within a few percent of what was measured on the shapes tried, so what one file takes is near those figures rather than strictly under them. What is read before that child runs is bounded too: a zip is opened only when its entries use the packings ordinary zips use (stored, deflated, bzip2; any other, LZMA above all, is refused in words), and only when its own list of files, which its last bytes give, is at most `uploads.MAX_ZIP_LISTING` (32 MB) and `uploads.MAX_ZIP_ENTRIES` (200,000) long, which is measured before the list is read; a picture sent for a journal, document or card is taken apart in at most `journal_photos.MAX_BLOCKS` (100,000, and one more for each KB of the picture) blocks, a JPEG's segments or a PNG's or WebP's chunks (a progressive JPEG has tens, a 200 MB PNG written in 8 KB chunks about 25,000). And whatever a file's format, it is read in a child process (`server/sandbox.py`, #1186): every upload's detect, parse and check, a connected source's pull, an uploaded Apple Health export's rewrite without what isn't kept (`uploads.rewrite`), and Export everything's copy of one without its cycle records (`uploads.handed_on`, cut where the child is refused; its time limit 10 minutes and a second for each `uploads.HANDING_RATE`, 100 KB, of the file, as it runs while the download is read; at most one rewrite child and one hand-out child per account, on locks of their own, `account_rewrites` and `account_handouts`), run in a new interpreter (`python -I -B`) with an address-space limit of 1.5 GB (`RLIMIT_AS`) and 10 minutes, sending back plain values only (a restricted unpickler), so a file that needs more is refused in plain words and the server's own process never parses what was sent. `server.manage import` has its own limits (Phase 1). What the child holds, and what it doesn't: it limits time and memory, keeps a file from being read in the server's own process, and gets only a short list of the server's environment (`sandbox.KEEP_ENV`, the `SANGUITY_` paths of `config.CONTAINER`, the language and time zone; none of the secrets, tokens or proxy settings a compose file or `.env` gives the server). It runs as the server's user, so it can still open the files that user can (the key file among them: some jobs read sealed files) and can still reach the network; it is not a boundary between the file's reader and the rest of the server's user's reach (`tests/test_importers.py` `ChildEnvironment`). |
 | 12.1.3 | Per-user quota | Accepted | Limits are per upload; an editor can make more uploads. A household's own server, whose editors are trusted with the records; abandoned uploads are removed after a day, and an upload whose import failed, was cancelled or kept nothing is removed with it (#547). |
 | 12.2.1 | File type checked | Met | Importers recognise files by their content, and an upload that no importer reads saves nothing. Documents are served from a fixed table of types; anything else downloads as `application/octet-stream`. |
 | 12.3.1 | Submitted file names not used directly | Met (was: no uploads) | Uploaded files are stored under random names; the name sent is kept encrypted and normalised by `uploads.clean_path`. Documents are reached by random id. |
@@ -1146,10 +1147,10 @@ plain on purpose (`AtRest`).
   is removed by its place, checked against the row's version (`stale.held`, `server/routes_meds.py:505`).
 - **Roles:** every member reads each current medication's count (`GET …/medications/supply`,
   `routes_meds.list_supply`, `need(…, "viewer")` at `server/routes_meds.py:449`); owners and editors set its numbers
-  and note or remove counts (`main.need`, `server/main.py:618-628`, called with `"editor"` before the medication is
+  and note or remove counts (`main.need`, `server/main.py:704-715`, called with `"editor"` before the medication is
   looked at: `server/routes_meds.py:460`, `:481`, `:499`); anyone else signed in gets 404 ("No such profile.",
-  `server/main.py:625`), and a request with no session gets 401 (`main.any_user`, `server/main.py:555-559`, through
-  `main.user`); every change needs the page's header (`main.guard`, `server/main.py:396`, refused at `:420`).
+  `server/main.py:711`), and a request with no session gets 401 (`main.any_user`, `server/main.py:633-638`, through
+  `main.user`); every change needs the page's header (`main.guard`, `server/main.py:432`, refused at `:460`).
 - **Stored:** `med_supply.body`, encrypted on every write (`med_supply._enc`, `server/med_supply.py:43-44`): the routes
   write it only through `med_supply.put` (`server/med_supply.py:155-167`); a rename's move (`medications._move` and
   `back`, `server/medications.py:343`, `:429`) and an export's restore (`server/export.py:950-952`) use `_enc` too; and
@@ -1174,7 +1175,7 @@ plain on purpose (`AtRest`).
   `server/records.py:1124-1137`). One profile's arithmetic runs over at most 400 days (`supply.WINDOW`,
   `supply.CAP_DAYS`, `server/supply.py:24`, `:27`).
 - **Demo:** the read is allowed; the three writes are hidden (404), as every editor's write is (`route_policy.DEMO`,
-  `server/route_policy.py:145`, `:248-250`).
+  `server/route_policy.py:147`, `:250-252`).
 - **Calendar feed (refill 6):** each current medication with Remind me on (`med_supply`'s flag, set by owners and
   editors) is an all-day event in every feed of the profile that lists medication reminders (`calendar.build`,
   `server/calendar.py:579`; `supply.feed_events`, `server/supply.py:479`): "Sanguity refill", and only in a feed whose
@@ -2351,16 +2352,524 @@ plain on purpose (`AtRest`).
   `NoOutsideContact`, `Workers`, `Limits`, `Serving`, `Proxies`, `Docs`), `tests/test_demo_reset.py`, `tests/test_demo_data.py`, and the
   browser check's `demo` part.
 
+### Phone mode
+- **Input:** a request made by code in the same process, through ASGI: the engine inside the phone app, with nothing
+  listening on a port. `SANGUITY_PHONE=1` turns it on.
+- **Who:** the built-in `phone` account, made at the first start (`phone.on_start`), not an admin, its password random and
+  never kept. There is no sign-in: `main._session` calls `phone.session` and reads no cookie. The account is checked on
+  each request; one not as it was made is a 500, never another account.
+- **The mark:** the caller sets `scope["sanguity.listener"] = "phone"` on its request. Only code in this process can: a
+  server builds the scope itself, and a header of that name stays a header. `route_policy.mode_of` reads it.
+- **Why the variable alone opens nothing:** in phone mode a request without the mark is in a mode with no table, so every
+  route, page and file is refused with a 404 (400 for a name that isn't this server's, where public addresses are set), and
+  a WebSocket or any scope that isn't a plain request is refused before the app, marked or not (`main.PhoneRequests`).
+  `python -m server` stops before it reads or writes anything (`__main__.refuse_phone_mode`). The mark outside phone mode
+  is refused the same way.
+- **Routes:** deny by default; only `route_policy.PHONE` answers: `GET /api/me`, `POST /api/profiles` and those named
+  below, and no page. **Adding a route to `PHONE` needs the security review's sign-off**, as there is no sign-in behind it.
+- **Fresh checks:** `phone.session` has no `verified_at`, so an action that asks for a fresh sign-in is refused.
+- **Start refusals:** demo mode on too, a database with any account but the person, or, before the person is made, one with
+  a setup code waiting or any profile, as a server's install has before its first account (`phone.check_install`, before
+  the start writes anything; `phone.on_start` checks again as it makes the person). The check reads without writing,
+  except that a write a stopped process left half done is undone first, by SQLite from its own journal.
+- **The key:** handed over by the app at each start (`crypto.keyring.hand_over`), which keeps it in the phone's secure
+  storage: no key file is read or made. With none, or another one than the records', the start stops (`atrest.NoKey`)
+  and never makes one up; keys refused aren't quoted. It's another one only if neither the pepper nor any document's
+  path opens (`atrest.key_opens`): one damaged value isn't a lost key. `phone.holds_records` tells the app, without the
+  key, whether the folder holds a profile, and counts a database it can't read as holding some, so no new key is made
+  over records. So does an empty or missing database with SQLite's log, the copy below or a profile's files beside it,
+  and a start then stops before it opens anything (`phone.check_install`). A journal beside one counts too, but for
+  that of a new database's very first write, which says that nothing was there before it (`phone._first_write`).
+- **Updates:** a database a newer version wrote stops the start (`phone.Newer`), unchanged. An older one is copied to
+  `before-update.db` in the data folder before its schema steps (`phone.copy_before_update`): readable only by the app's
+  user, sealed where the database is, and deleted at the first start after 30 days, so a profile deleted since stays in
+  it until then. While its update hasn't finished, it's neither replaced nor deleted.
+  While nothing may be cleared (below) a database is copied beside one that's there, to `before-update-2.db`, by the same rules.
+- **A folder that moves:** on a new phone, and at each app update on an iPhone, the data folder has another path. The
+  database keeps where it was (`phone_folder`), and a start rewrites the full paths into the folder (`documents.path`,
+  `profiles.watch_file`) before anything reads or clears those files (`phone.follow_folder`). A path outside it stays.
+- **Clean-ups at a start:** each start clears what a stop, an old upload or an unsaved photo left. In phone mode one that
+  fails is passed over and the next start tries it again (`phone.clean_up`), so nothing it finds keeps the app from opening;
+  only its error's kind is logged. While a document's path can't be read, no upload or imported file is cleared as unused, as
+  whose they are can't be told. On a server one that fails stops the start.
+- **What may be cleared:** one function answers whether anything may be deleted, a file or a row, because of what the database says
+  or doesn't, at a start and later (`phone.may_clear`): only where the database is sound, no loss was ever noted in it
+  (`phone.lost`, in `meta`), and that could be read. A table that lost a row may have been all that said whose a file is, and once
+  its indexes are made again the database looks as sound as any. So the loss is noted before that, and where it can't be the
+  indexes stay as they are. The note stays with the database, so nothing is cleared at a later start either: only another
+  database in its place, a backup brought back, ends it, and one brought back with such a loss of its own has it noted too. Until
+  then the clean-ups at a start, the sweep of unsaved photos and what an undo leaves over delete nothing, and the copy before
+  an update is neither replaced nor deleted. What the person asks to have removed still is. The files of an import that was
+  dismissed, undone or never read stay on the phone then, but are in no export: that holds only the files of the profile's own imports
+  that stand or wait, by what the upload, its job and the import all say (`jobs.placed`). One they don't agree on is left out and counted
+  in what the export says, never given to someone it may not belong to. So with watch data whose save the app's end cut short: it's
+  marked before it's written (`watch_store.SAVING`), and without its import it's shown to nobody. A profile that's lost from its table
+  is told by what its index or someone's access still has; as it can't be named, `GET /api/me` says once that a person may be
+  missing, that their files are still here and that a backup brings them back. A table and all its indexes, each as it was
+  before the same write, show nothing: only for a profile does the access to it tell.
+- **A damaged database:** a start checks the whole of it and makes a wrong index again. With any other fault it writes nothing
+  to mend it, and until the next start (`phone.sound`) nothing is cleared and no import is undone. A step of the start that
+  damage stops, SQLite saying so or a value that can't be read, is passed over (`phone.step`), logged by its name and the
+  error's kind, and not marked as done; the database counts as not sound until the next start. Any other error stops the start,
+  and so does damage in what says whose the phone is, or in a step of the schema. Whose the data is, the person, the profiles and
+  the notes in `meta` are read from their tables, so a wrong index never
+  makes a second person. If the person's own row was lost, they're made again with the id `meta` has (`phone_person`), which their
+  settings and private questions go by, and that's noted first as a loss (`phone.on_start`). Where nothing says who they were and
+  a row names someone, or an index that couldn't be made again still has their name, the start stops, as it does when a restored database is damaged and what
+  it replaced is still there. Each profile there is belongs to that one person, so their access goes by the table of profiles
+  alone (`main.role_of`), not by the table of memberships, which damage could close. So do their dose reminders, the time zone's
+  notice and which settings are said to be damaged (`phone_damage.people`), whose an export's Only me items are, at its review
+  and its save (`phone.person`), and which saved views of Documents stay (`docviews.py`). `GET /api/me` gives every profile that
+  can be read, a default for what else of it can't, and says that something is damaged (`damaged`), in words that name nothing.
+- **A database that couldn't be checked**, for want of memory, say, isn't called damaged, and an undo isn't refused
+  (`phone.faulty`), but no clean-up deletes anything by it either. Such an undo deletes the import's records and its watch
+  data, as asked; its uploaded files stay until a sound start. It's checked again when next asked, on a thread of its own,
+  one check at a time and once a minute at most, and a fault found stays found. It's also checked again at the start before a
+  restored one may delete what it replaced; that start stops where the second check couldn't be made either.
+- **A phone with no room at all** (`phone_backup._is_full`): SQLite then can't make the files it needs only to read, and says that the
+  disk or the database fails. Whether there's room is asked by writing 64 KB of zeros beside the records, deleted at once, so nothing
+  of anyone's is in it; every place then says that the phone is full, a start too, and none says that records are damaged. Damage is
+  said once there's room. A change is only said not to be saved (507) where nothing of it is: once its request has saved
+  something (`db.saved`), a full phone, damage, a busy database or a bug is answered 500, to look before saving again (`main._answered`), and so is the
+  same create sent again with its key, whatever its first failed of by then (`once.py`). What only prepares it, an
+  upload's files, doesn't count (`db.step`), nor do the app's own notes and log lines, written outside a transaction.
+- **An import that can't be ended on a full phone:** its reason is held in memory and given as its answer, and it's tried again
+  after 5 seconds, then twice as long each time, up to 5 minutes, with one line in the log.
+- **One damaged row:** a schedule line that can't be decrypted, or is no line, is left out where the others are read
+  (`med_reminders.listing`), said on Medications and the Overview by its number alone, and can only be removed, by an editor of
+  its own profile. The Overview never says beside one that there's no dose today.
+  SQLite's own errors aren't passed over so. A renamed medication takes along what can be read (`medications._kept`). A setting
+  that can't be read is at its default, and one that changes how results read (`settings.LOST`) is said in `/api/me`'s
+  `damaged`: which, and the name of its profile. A phone doesn't start with another key than its records', so neither hides
+  that all of them are sealed with one that's missing.
+- **The backup:** six routes of the phone app's own (`routes_phone.py`), which a server's app doesn't have at all:
+  `GET` and `POST /api/phone/backup`, `POST /api/phone/backup/done`, and `GET`, `POST` and `DELETE`
+  `/api/phone/backup/password`. Each asks for the session as any other; a write needs the app's header too.
+- **Medications:** four more of its own (`routes_phone_meds.py`): `GET /api/profiles/{pid}/phone/medications` and
+  `…/medications/{key}`, `POST …/phone/doses` and `DELETE …/phone/doses/{did}`. Each asks for the person's role on the
+  profile: a viewer to read, an editor to log a dose or take one back. A medication is named by a hash of its name, so no
+  path holds one. A refusal never repeats what was sent, and the activity log keeps what was done, not the medication.
+- **A medication's schedule:** five more (`phone_schedule.py`): `GET` and `POST …/phone/medications/{key}/schedule`, and `PUT`,
+  `PATCH` and `DELETE …/schedule/{rid}`: a viewer to read, an editor to change. A line is checked by the self-hosted app's own
+  rules (`med_reminders.check`, `stale.check`) and found only by its own profile and medication; one changed since is refused.
+  The activity log keeps what was done and how many times a day.
+- **Reminders:** one more (`routes_phone_reminders.py`): `GET /api/phone/reminders`, the next moments a dose is due over the
+  person's own profiles, and a backup's, and those of the last 12 hours that still stand, for the phone's own notifications. Each says what a server's notification says: the
+  profile's name, never a medication. Its id is a keyed hash. On a phone a schedule's times are the phone's own clock,
+  whatever zone a line was saved with, for reminders as on Today. A profile or a line that can't be read costs only its own
+  reminders: the answer names the profile, and the log holds the profile's number and the error's type.
+- **The Timeline's routes:** two of the phone app's own that only read, `GET /api/profiles/{pid}/phone/timeline` and
+  `/phone/records/{event}` (`phone_timeline.py`), and four of a server's that change what's shown, never what was imported:
+  `POST` and `DELETE` of `/edits` and of `/same`. Each asks for the role on the profile as on a server, finds a record or an
+  edit only in that profile, and has its undo. `/edits` takes a rename, a date and a hide of one record there
+  (`routes_edits.PHONE_EDITS`); any other correction is a 404. An answer holds plain words: a letter's or message's HTML
+  is read for its text (`plainwords.py`), with no address, picture or script left. A search is logged nowhere.
+- **Labs:** two more of its own (`routes_phone_labs.py`): `GET /api/profiles/{pid}/phone/labs` and `…/labs/{key}`; and
+  `PUT /api/profiles/{pid}/latest/seen`, the web page's, which marks the results as looked at. Each asks for the person's
+  role on the profile, a viewer's. A lab is named by a hash of its name, code, unit and source, so no path holds one. A
+  choice there isn't is refused without repeating it.
+- **Overview:** one more of its own (`routes_phone_overview.py`): `GET /api/profiles/{pid}/phone/overview`; and
+  `PUT /api/profiles/{pid}/news/seen`, the web page's, which marks what a file brought as seen. Each asks for the person's
+  role on the profile, a viewer's. The answer is of that profile alone, but for the age of the phone's last backup and what the
+  app has to tell (`phone_more.notices`): that something is damaged, in `/api/me`'s words, or that the time zone is another.
+- **Documents:** six more of its own (`routes_phone_documents.py`): the list, one in words, how many pages it has, a page of
+  it as a picture, a plain copy and that the copy is done with. Each asks for a viewer's role, and answers only for a
+  document of that profile's own list: any other, one whose records are hidden among them, is a 404. The server's routes
+  that give a file whole or delete one aren't open. Opening a document, a page of it or its copy is logged as on the web
+  page; a search isn't.
+- **A document's page** is drawn by the phone's own code, called where every file is read (`ocr.picture_of`, through
+  `sandbox.run`): on Android in the reader's process, never in the app's. What comes back is another's word: at most 12 MB
+  in all, and by its first 33 bytes a PNG of at most 4096 by 4096 pixels, or it isn't shown (`phone_documents.is_picture`).
+  The rest of it isn't looked at here: the phone's own decoder reads it, in the app's process. The reader is told the file's
+  type, not its name. A page waits at most 10 seconds for a file that's being read, never stops it, and is then done or
+  refused within 30. How many pages a PDF has is counted there too, in 10 seconds after a wait of at most 5, only when
+  asked, and one that couldn't be counted isn't tried again until those pages are dropped. The last pages, 30 MB at most,
+  are kept in memory alone: `phone_documents.forget()` drops them, for the phone app to call as it locks, and so does its
+  stop.
+- **A document's text** is shown as plain text, its controls and direction marks taken out. A web page or any other type isn't
+  shown at all.
+- **A document's copy** is plain on purpose, and the app says so first. It's in `document/` of the temporary folder (mode
+  700, the file 600), one at a time, and deleted when the app says it's done with it, even once the person's access has
+  ended, before the next, when its document goes with an import that's undone or its profile is removed, after a failure, and at each start. Of a file whose seal doesn't open
+  nothing is shown, and no part of a copy is left.
+- **The backup file:** everything on the phone, all profiles, in one file (`phone_backup.py`): a backup's archive sealed
+  as an off-site copy is, under a random key made for that file, then a part that holds this key and the keys to the
+  records. Without a password that part is in the clear, so whoever gets the file can read it all: it's as private as
+  the place it's kept in, and the app says so. With a password the part is sealed under it (Argon2id, 64 MB, 3 passes
+  and 4 lanes, a new salt in each file), and only the password opens the file. The costs are the app's own, never read
+  from a file, so a file can't make them cheaper, or dear enough to stop the phone. It's made in the app's temporary
+  folder (mode 700, the file 600), read back whole before it's offered, and deleted once the app says whether it was
+  saved, or cleared by the next one or the next start. While it's made, the archive is there too, its fields and files
+  sealed as in the data folder.
+- **A file that's gone or damaged** on the phone doesn't stop a backup: its answer says how many of each kind are missing from
+  it or damaged in it, never which (`phone_backup._lacks_said`), and the status keeps that until a whole one is saved.
+- **What an older file gives away:** its own records, and the phone's keys, which open what's sealed on that phone, but no
+  other backup: each has a key of its own. So a file with a password says nothing of the records to someone who also has an
+  older one, without a password or with another. Setting or changing the password changes no file already saved: one saved
+  without still opens without.
+- **Who made a file:** a file without a password doesn't show it. Anyone can make one that's whole and opens, with records
+  of their choosing, and a restore takes those as they are: it checks that they're laid out as the engine's own, not that
+  they're true. Its tables, indexes and triggers have to be what the schema steps up to its version make, each of them and no other
+  (`backup.layout`: the words of each, without comments and spaces), so a released step's statements can't change: `tests/test_phone_restore.py` `Layout` holds
+  them. An update that it says is under way holds nothing on a phone, which has none (`updater.at_start`). A password shows only that whoever made the file knew it. So whoever can write where a file without one is
+  kept can change it, or put another in its place, unseen. And the keys to the records come with the file: after a restore of
+  a stranger's, what the phone keeps from then on is sealed under keys its maker knows, so it's no secret from them if they
+  ever get at the phone's data or an update's copy of it.
+- **What's saved on an iPhone** is on the drive and not only in its cache (`fullfsync` and `checkpoint_fullfsync` on each
+  connection that writes, `db.whole_drive`), so a power cut doesn't lose a write that was said to be saved.
+- **Restoring:** the host gives `phone_backup.restore` its copy of a file from anywhere, and the password as typed where the
+  file has one, with the engine stopped. Its bytes are taken for hostile: the layout and sizes are checked before anything is
+  decrypted, the archive must be sealed and unchanged, and of it only `sanguity.db`, `profiles/`, `build/` and `languages/`
+  are written, as plain files, into a new folder beside the data (mode 700). A database with a trigger or table the engine
+  doesn't make, before or after it's brought up to date, with any account but the built-in one, with files of a profile it
+  never made beside it, or that the file's keys don't open is refused. So is one that SQLite's own check finds a fault in
+  (`PRAGMA integrity_check`, before the tables are read), but for a wrong index: those are made anew, as nothing is lost with
+  one (`phone_backup._sound`). So is one with a row that names a file anywhere but in the folder it belongs in, whatever
+  state the row is in (`phone_backup._files_inside`: photos, insurance cards, uploads and their lists, documents, a profile's
+  watch file and its slot). That's asked before it's brought up to date and again after. So is one the first screen couldn't
+  be answered from, as the old records are gone by the time it's asked: a value that isn't of its column's kind, a number or
+  an id past any a phone could have reached, an install setting that can't be read, or an account held at a step a phone has
+  no screen for (`phone_backup._rows_fit`, `_screen_opens`). A setting of the person's own that can't be read is taken out
+  instead, so it costs that setting and not the backup (`phone_backup._drop_unreadable`), and a document's path that can't be
+  read stays as it is: it's found by nobody. A backup whose manifest says a later version made it is refused as that, before
+  its contents are judged; only that answer is taken from it. Too little room is said first. What's said names no password,
+  key or path; what's logged is an error's kind. A refused file leaves the data here and the keys in use as they were. It
+  stays in the app's temporary folder, so another password can be tried, until the app removes it as the page is left, or the
+  next start clears it. A restore that waits is cleared only once the other file's keys and the first piece of its archive
+  have opened. Damage further in, or in what the archive holds, is found after that: the waiting restore is gone then, and
+  the data in use still isn't touched. The restored data keeps the password that opened the file, or none, whatever its
+  database says. If the file's keys open the records already here (only the key was lost), nothing is unpacked and those
+  stay, as they may be newer. The file stays then until the next start, for the app to ask about.
+- **A backup in place of records that open:** only where the host passes on that the person chose it (`replace`). The engine
+  never decides it, not from damage either. The file is checked in full first, as any is, so one that's refused changes nothing,
+  and the records here are moved aside and deleted only once the backup has opened. As the phone has its key already, no new key
+  says that the app got as far as keeping it: the restore is settled once it's said to be whole. It's put in place only with
+  every key it needs, not its first alone, since what it replaces goes once it has opened. If it never opens, bringing a backup
+  back without that choice makes the old records the data again, where the file's keys open them.
+- **A restore stopped part-way:** the restored folder takes the data's place by renames at the next opening
+  (`phone_backup.before_start`), only once the app hands over its key. The old data is kept beside it until the engine
+  has started on the restored (`phone_backup.opened`), and is put back if that key never comes. Until
+  then the app is told so (`phone_backup.restored_waiting`): it makes no new key, and offers another backup if this one
+  doesn't open. A database the keys don't open is cleared only when it has no profile and nothing beside it may be
+  records (`phone.may_hold`).
+- **The backup password:** optional, 12 characters or more, and not on the list of breached ones. It's kept sealed with
+  the data key (`phone.password`), so making a backup doesn't ask for it. It's in one answer, `GET
+  /api/phone/backup/password`, with no fresh check behind it: the phone's own lock is in front of the app. A refusal
+  never repeats what was typed. One that's kept but can't be read stops a backup; a file without a password is never
+  made in its place. Setting it waits while a backup is being made, as a file without one would then hold it, sealed
+  under keys in the same file. The copy made before an update can still hold an earlier one, sealed, until that copy is
+  deleted.
+- **Reading a file:** the app doesn't unpack, parse or decode a person's file itself, except as said at the end. It looks at
+  a file's size and first 1,024 bytes to tell its type, and searches the first 256 KB of an `.xml` for the words that an Apple
+  Health export starts with (`cycle_tracking._is_health`). It hands the work to a reader the phone app gives it
+  (`sandbox.reader`, `server/reader.py`). On Android that's a process of its own that can open nothing of the app's; on an
+  iPhone, where an app can start none, a thread. With no reader, or one that doesn't say it's up within 30 s, nothing is read,
+  and the app says so (`sandbox.NoReader`): it never reads the file itself instead. A person can end a reading
+  (`sandbox.stop`). At a save, either ends the save, and nothing is saved.
+- **What the reader gets:** two open files, both without a name before anything is written to them (`sandbox.nameless`): the
+  job, and the person's files one after another. The job is JSON: which function of the engine and its arguments, the four
+  upload limits and the clock. No path of the app's, no key to the records and no profile's name is in it. The arguments of
+  an import (`jobs._read`) are:
+  - with every file: the files' names in the upload and the zips they came from, the importer if one was chosen, whether cycle
+    tracking is on, the lab names this profile keeps as reported (`labmap.as_reported`), and which files the app may offer as
+    documents;
+  - where no importer was chosen, the spreadsheet columns matched before, with their headers and when; at a second read, what
+    was chosen at the review;
+  - only with a file that may be a payments file, by its name's ending (`_payments.ENDINGS`: `.csv`, `.tsv`, `.txt`, `.ofx`,
+    `.qfx`, `.qbo`, `.qif`) or, whatever its name, by starting as an OFX or QIF file does in its first 1,024 bytes
+    (`jobs._brings_payments`), and never for a PDF, a picture, a zip or a file of Sanguity's own export: the 30 commonest
+    words of the names of the profile's own claims' providers, a code of that profile's alone, made one way from the app's
+    secret, that a payments file's accounts are told apart by, and what was chosen from payments files before.
+    All the files of an upload are one job, so whichever is sent with a payments file is read by a reader that has this too.
+- **What the reader says is untrusted**, as a file could have taken it over. Each part, and where the app checks it:
+
+  | What it says | Checked in |
+  |---|---|
+  | A frame: its kind, its length, and all it may send in all | `sandbox._Answer._next`, `heard`: each kind only where it may come, its length before any of it is read, 64 MB for an answer, 64 KB for words |
+  | JSON | `reader.decode`: its size in memory estimated first, only the values `encode` writes, no `NaN`, never a span of a file |
+  | Its time | `sandbox._Answer._wait`: 10 minutes of the app's own running time (longer only for an export being downloaded). A wait counts as 2 s at most, so a phone that pauses the app doesn't use it up |
+  | A refusal's words | `sandbox.told`: 4,000 characters at most, without control characters and direction controls, a tab as a space; shown as text. The same for a review's notes, a zip's refusal and a job's message (`jobs._explain`). Only what the app's own code said: an error of Python's or of a parser's is a general sentence (`tracebacks.said_by_the_app`) |
+  | Where it crashed | `sandbox._places`: only the engine's own file names and line numbers reach the log |
+  | What a zip holds | `uploads._unzip_apart`: how many files, each path as `clean_path` leaves it and in the zip's own folder, each file's size, all of them together, and no more than a zip of that size may hold; `uploads.finish` refuses two of one name |
+  | An Apple Health export without its cycle records | `uploads._rewritten_apart`, `_handed_apart`: bytes alone, never more than there were |
+  | A PDF's pages | `ocr._counted_apart`: a whole number, or one of two words; else it's unreadable |
+  | Files kept as documents | `phone_keep._checked`: for each file what it was asked as, in order: a PDF opened, with nothing sent; a picture of the kind it came as, by its first bytes, at most 64 bytes longer; or the pages joined, a PDF of the photos' size and 4 KB a page at most. Or a refusal in words, with one of three statuses. Else it's refused, and the files stay where they wait. Before they're offered, `phone_keep.refused`: of each picture nothing, or why it can't be kept in at most 2 KB. So too of a picture or a PDF that was beside what was read |
+  | A document's words | `phone_words._Partly.page`, `_ended`: how many pages there are, once, before the first; each page the next one, 100 at most, whether all its words could be read, its text without control characters and all of them 200,000 characters at most; then how many pages there are, or a reason among its own words, in 1 KB; 2 MB in all. Else it's counted as a reader that died, and nothing of it is kept |
+  | The importer it picked | `jobs._read`, `_check_answer`: a registered one, said once, the one in the answer and the one asked for |
+  | The records | `jobs._check_answer`: `importers.check` again in the app, and `importers.beyond`: only the kinds that importer brings. The shape of each record and its details. At most 10,000 notes. Sanguity's own export only from an upload with its `data.json`, and by `export.check_parts`, as on a server |
+  | An export's records, one by one | `phone_try.tidy`: each part the records, the corrections and the app's pages take apart has the shape they expect; a part a real export doesn't need is left out, and one it does need refuses the file |
+  | Whether it can be shown | `phone_try.shown`: once it's put back, in the transaction the review undoes, the profile's records, Timeline, Labs, Medications and the reminders are built once, and again at the save: in another copy before it, or, without room for one, before it's committed (`phone_try.saved`). If that fails and didn't before, the file is refused, and nothing is saved |
+  | An export's settings | `phone_move._settings_read` in the reader: 1 MB, 12 levels and 50,000 values at most, or all are left out. Then in the app `phone_move.cleaned`: the same limits again, an answer past them refused; then each by its own check in `settings.SETTINGS`, as if it were typed; one refused, or with a list of over 1,000 entries, more than any setting takes, is left out alone and said by the app's name for it, one that isn't a profile's setting is only counted. The birth date, heights and due date are checked together, and again with those the person chose in the profile, which win |
+  | An export's watch data | `phone_move.clean` in the reader: only the fields a watch summary has, each entry in its shape, any other left out and counted, as is a daily measure in another unit than Sanguity's own for it. The app asks the same of the answer (`phone_move.watch_ok`) and refuses one that isn't so. A logged dose must say its time with an offset, and one of a time to come is taken out. Its unit and the app it's from stand on the pages as they are, so a unit is one plain line of 30 characters at most and the app one the receiver writes; another is taken off the dose, a unit with its amount, which the note counts. At most 100 a day and 50,000 in all are kept, the newest, as the pages and the reminders go through each; the app holds the reader's answer to it (`phone_move._past`). The review says how many are of today, with the typed ones, as those can stand for a dose of the schedule |
+  | ECG recordings | `importers.in_child`, `ecg.sound`: 5 MB each unpacked at most, numbers alone, each key once, the total samples and bytes; refused anywhere else in the answer |
+  | Cycle records | `jobs._check_answer`: taken out unless tracking is on |
+  | Payments: what to choose from, what was chosen, the signs | `_payments.offered`, `clean_choice`, `jobs._check_answer`: only what the person asked for is remembered |
+  | An export's photos, of the journal and of insurance cards | `journal_photos.taken`: as many as asked for, each the kind of picture it was by its first bytes alone, and at most 64 bytes longer than it was. Shown only as a picture of that kind |
+  | Someone's own Only me items | `visitprep.own_groups` at the review, which counts them (one person is here, so they're no secret from anyone else), and as they're put back. At the save they're read again, and put back only if they're what the review was told (`jobs._save`) |
+
+- **What the review tells:** nothing is saved before the person has seen it and agreed. What an export's corrections and
+  other parts would change is found by putting them back as a save does (`export.restore`) in a transaction that's
+  undone (`export.tried`), and told from the rows that wrote (`phone_review._put_back`): each change to a record names
+  it as it is here, the file's names in quotes with none inside them, twenty at most and the rest counted. What changes
+  a medication already here comes first and is never only counted (`phone_review._Meds`): its own changes, its
+  supply settings, and each schedule line, the doses and the side effects the file adds to it, with their amounts and
+  times, whether the export has it under the name it has here or the one it has once the export is in
+  (`phone_review._Records.whose`). Those for a medication that isn't here are counted, and it's named. Whether one is among
+  those taken now is always said where that changes (`compare`). An export with more of these than can be shown can't be
+  added. A dose later than now is left out, and said (`med_log.ahead`). A dose or a schedule line that
+  came from a file says so where it's shown, whoever the file says wrote it (`med_log.filed`). The try is in
+  a copy of the database (`phone_try.aside`): SQLite's own temporary one, gone as it's closed, its values sealed as they
+  are, in memory or past 16 MB in a file without a name. No other write waits for it. Where there's no room for a copy
+  it's in the database itself, and only what's gone after the try is fetched in it: the words are worked out once it's
+  undone. Of what fails there, only a refusal of `export.restore`'s own is shown in its words. A pick of
+  the reader's or the engine's that the person wasn't shown isn't applied (`phone_review._applied`). A file's names and
+  words stand in quotes in the app's sentences, a reader's own reason for refusing the file (`jobs._names_quoted`)
+  and the column names it lists (`common.column`) included, and among the choices, and each choice says whether it's the app's own
+  (`"own"`).
+- **While an import is saved** other writes wait, on a phone for up to 30 seconds (`db.PHONE_WAIT`): it's one transaction,
+  and its pages are built from what it wrote before that's kept. One that still can't get in answers 503 with
+  `"busy": true` and a sentence, and can be asked again.
+- **An answer lands on what it said:** an option made of the records' or the file's names has a value that stands for what
+  it means, hashed with the app's key (`phone_review._values`), never for its place in the list. Where another import
+  changed the list meanwhile, an answer goes to the option it was given for, or answers 400 where that's gone.
+- **Agreed to as it was seen:** each review has a mark, a digest of what it shows and asks and of what's picked
+  (`phone_review._marked`). `add` has to send it back: without it, or with one that isn't the review's any more, it answers 409
+  with the review as it is, and saves nothing. So a second tap never saves what a first one had read again. It's looked at once
+  more when the import's turn to be saved comes (`jobs._save_agreed`).
+- **A body's JSON:** NaN, a number past any float's and more than 32 levels are a 400 for every route (`main._json_kept`).
+- **What the app can't tell:** whether what's in the records is true. A file can say anything of the kinds its importer
+  reads, and the review is where a person sees it. Nor whether a reader left something out: it could say that an Apple Health
+  export can't be read or has no cycle records, and that file then keeps what it held, or give a photo back with its details
+  still in it, as another picture, or as something that's a picture only in its first bytes, up to 64 bytes longer.
+- **What isn't bounded on an iPhone:** memory, and one long call. A thread shares the app's memory, so a file that takes too
+  much ends the app, not the reading alone; nothing was saved by then. A thread also stops only between two steps of Python.
+  One long call into C, such as a pattern searched for in a long text, can hold up the whole engine until it returns, and the
+  time limit and `sandbox.stop` with it, as they run in the same process. And nothing there keeps the reader from what the app
+  has: the records, their key and the network are in the same process, so the checks above are on the answer to an unusual
+  file, not a wall. On Android the reader's memory is capped at 1.5 GB over what it starts with (`reader._cap_memory`), and
+  stopping it ends its process.
+- **Left on disk while reading:** nothing plain with a name. What's unpacked is sealed as it arrives, and gone if the zip is
+  refused.
+- **Still read in the app's own process:** a picture added as a document (`doc_add._picture`), its header and blocks, to take
+  its place and camera out. The server's route isn't open on a phone: there it's only the pages the app has just scanned, JPEGs
+  it wrote itself, of which nothing is decoded. A photo or a PDF picked to be kept as a document (`phone_keep.py`) is a stranger's, so the
+  reader does it all (`phone_keep.looking` before it's offered, `checking` as it's kept), and the app looks at its size and its first 1,024 bytes alone. Whether a file
+  picked as records is a phone's backup is told by its first 4 and last 8 bytes (`phone_backup.is_one`): it's refused, and nothing of
+  it is opened. An export's photos are read by the reader (`journal_photos.stripping`).
+- **Adding files:** two routes of the phone app's own (`routes_phone_add.py`), and six that every import has: its jobs, their
+  `discard`, the imports and their `undo`, and the upload limits. Each that names a profile asks for
+  the person's role on it, as on a server. `POST /api/profiles/{pid}/phone/add` takes the names of the files picked, and
+  `POST /api/phone/reading/stop` ends one import, being read or waiting: by its job, which asks for the editor's role on that
+  job's profile, or by the key the app gave the add that isn't answered yet. It never ends another, one being saved, or a
+  document's page. An import is saved by its review's `add` alone, which refuses while something is still asked, or, where its files hold no records but are
+  photos or PDFs, kept as documents by `keep`, which asks for the same role; `confirm`
+  and `reread`, the web page's, aren't open. `add` has a file read again with the answers too, which saves nothing. Where a
+  spreadsheet was read with columns remembered from an earlier one, the review says which, and picking them again is one of
+  its answers.
+- **Typing in:** `GET` and `POST /api/profiles/{pid}/phone/type` (`routes_phone_type.py`), and adding, changing and removing a
+  medication of their own (`/medications/own`). Each asks for the person's role on the profile. Results and a visit are taken
+  as text alone, a hundred results at most, each field with a limit and without control characters and direction controls, and
+  saved only with the mark of the answer that said them, so what's said back is what's kept. An answer to a question counts
+  only for that question and for what it named. A medication added or changed on the phone goes through a route of the phone's
+  own (`routes_phone_own.py`, `phone_own.py`), which cleans its texts the same way, hands it to the server's and answers its id
+  and its page's key alone. A change needs the version its page gave; a refusal names the field, never what was typed. Removing
+  one takes its schedule, supply settings and links to documents in the same transaction, and is refused, with nothing written,
+  while a dose or a journal entry hangs on it, read from their tables,
+  so a wrong index hides none. The text of a body that can't be read isn't repeated in the refusal, on either.
+- **Scanned pages:** `POST /api/profiles/{pid}/phone/scan`, an editor's (`phone_add.scan`): the JPEGs the app left in `scan/` of
+  its temporary folder, `0`, `1`, …, become one document of that profile, an import of its own with its undo. The request holds
+  how many pages there are, a title (200 characters, controls and direction marks taken out) and the paper's day, tomorrow at the
+  latest; no path. Any other number of pages there refuses the whole (409), so pages left of one person's scan never go along
+  with another's. The folder and each page are opened without following a link; anything in it that isn't a page refuses the
+  whole too. A hundred pages at most.
+  What it can be made to do is add a document whose words and picture are the sender's; none of it becomes a record.
+- **A scan's plain pages** stay when it can't be saved, on purpose: the paper may be gone by then. They go once it's saved, when
+  the person gives them up (`POST /api/phone/scan/done`, which only removes that folder), and at the next start
+  (`phone_add.clear`). Of a refused scan no upload, document or sealed page is left (`phone_add._drop`), and what a stop in the middle leaves goes at the next start
+  (`phone_add.sweep`). Its upload is made by the request itself, so whether anything else uses it isn't asked: another document's
+  damaged path refuses no scan.
+- **Words in documents:** read in the background (`phone_words.py`) by the phone's own code where every file is read
+  (`ocr.words`, `ocr.read_handed`), one document at a time and only while nothing else is read or added: an import, a page to
+  look at and the app leaving the screen each end it at once (`sandbox.run`'s `gives_way`), so a file made to be slow to read
+  holds nothing up. On an iPhone one long call goes on to its end, unheard, and the next reading starts after 2 s at most. A
+  document that ends its reader goes behind the others and is tried again after ten minutes of the app being open, or 20 seconds after
+  it's next opened. A page that does so three times is given up and counted as one that couldn't be read, and the next one is read;
+  after three such pages, or where the reader never got as far as opening it, the document is done with, and its page says what isn't all there. One with which the whole app ends is
+  tried once more, as nobody knows its page the first time. Each time one died, the reader is
+  given an empty page of the app's own first (`phone_words._reads_its_own`): the try counts only where it gets through that, so each document's tries
+  come to an end whatever the others do, and a fault of the phone uses up none. The pages read of one that was
+  cut off are kept in memory, of 25 documents at most, and written down in its `document_text`, sealed: as it's cut off, and every five
+  pages or ten seconds. They're gone on with only where the document's file still holds what they were read from (its SHA-256 is
+  sealed with them), so no document gets another's, whatever was removed, undone or restored in between; anything else there is
+  passed over, and it's read from its first page. A search looks in none of it until the whole is read. The memory's go once it's read, or it or its profile is removed, and at a restore
+  and a stop (`phone_words.forget`). A hundred pages of a document are read at most, and for 900 seconds in all, over all the times it's read on (`phone_words.SECONDS`; a server's 300 stay). How many of them
+  couldn't all be read is kept with its words (`document_text.why`) and said on its page and its row, as a number alone. The words are kept sealed as on a server, used to find the
+  document and never made a record or shown as its data. One document's words that can't be opened are passed over by a search,
+  which answers with the others, and that document's page says so. `GET /api/profiles/{pid}/phone/words`, a viewer's, only says how many
+  of that profile's documents wait. The log holds the kind of an error alone.
+- **What's taken from disk:** the plain copies the app left in its temporary folder, `adding/0`, `adding/1`, …, as many as were
+  named, and no more (`phone_add.add`). No path is in the request. The folder is renamed out of the way first, so the next
+  files picked can't get mixed in, and opened without following a link; so is each file, which must be a plain one when it's
+  measured and again when it's opened.
+- **A picked file's name** is another app's word. It's shown, and its ending tells the importers what to try. It's kept as one
+  part of a path (`phone_add.clean`): without slashes, control characters and direction controls, 200 bytes at most. Two of
+  one name are told apart. It's sealed with the job, for the app to say what was being read, and it's never logged. A job that's
+  turned down, or stopped while no file of it is being read, keeps no name.
+- **What ends an adding:** the plain copies go as each is sealed, and their folder when the request ends, whatever came of
+  it (one that can't be renamed is removed where it stands, and the phone is said to be full): they're taken before anything
+  of the request is looked at, so a profile that isn't one, or a phone too full for its
+  database, leaves none either (507, in words). A refusal, a full phone, a file that can't be read or a person who stops
+  it leaves no upload: in phone mode nothing is set aside to offer as a document (`jobs._sets_aside`). A file nothing
+  could be read from, beside one that was, stays sealed in the import's upload and goes with its undo. A process ended at
+  any moment leaves at most those copies and sealed files: the next start removes the first before anything can stop it
+  (`phone_add.clear`), then the upload it was making (`phone_add.sweep`, by a note in `meta` that's there until its import
+  is queued), and marks a job that was being read as failed, with nothing saved. One that was being saved is back at its
+  review.
+- **One reader at a time** (`sandbox._in_turn`): a second file waits, in the queue or to be unpacked, so two never take a
+  phone's memory together. They go in the order they asked, and a document's page or count only when no import waits. A turn is
+  given back whatever ending its reader does.
+- **Undo:** it takes back everything an import wrote for the profile, in every table, while it's still as the import left it
+  (`phone_undo.py`): an export's corrections, journal, doses, schedule lines, medications and changes to them, supply settings,
+  bills and plans, family history, insurance cards, questions for visits (the person's own too) and document details, tags,
+  links and rules, and what was chosen at its review. The tables are read from the schema: those left out are a short list, each
+  with its reason (`NOT_NOTED`), and a test holds the schema to it. What an import wrote is noted with it, sealed
+  (`imports.note`); its undo deletes what it brought, and puts back what the person had where it changed or removed that, in
+  the undo's own transaction. What it only found here already goes with the import that brought it. Where a later import has
+  replaced a row, what was there before goes to that import's note, so undoing them in any order ends the same. One the person
+  removed and a later import brought again goes with the later. A match or choice made at a review stays while an import that
+  made it or was read with it does, and none is put back once those are undone. A photo's or a card's file is removed once
+  that's committed, unless another row names it.
+- **What undo leaves:** what the person has changed since, and what something of theirs hangs on (a visit's questions with one
+  they added, a tag on a document of theirs). The review of an import once it's saved, its entry in the history and undo's
+  answer say so alike, by kind and number (`phone_undo.left`). Where a medication of their own stays, they say too that the
+  schedule and the doses the file brought for it go (`phone_undo._Plan._bared`).
+- **What an import brought and can't be read any more** (`phone_undo._damaged`) closes neither the list of imports nor its undo,
+  and another import's entry is worked out from what can be read. The row goes with its import, or gives way to what it replaced,
+  as the person can't use it. One stays where a plain column says the person changed it, or where none could: a tag, and a
+  photo's place. The list, the review and undo say by kind and number what stays; before an undo what goes is said too.
+  Nor does an import's name, its job's summary, its upload's list of files or an undone one's entry (`history._kept`): there's
+  less to say of it then. A document whose place can't be read may be in any upload, so an undo leaves the uploads' files.
+- **An undo beside another import's damage** puts what the person has set on a medication back by what can be read
+  (`phone_undo.medicines`). Where the import's own note can't be read either, it's refused, in the note's words, and changes
+  nothing. So is one whose changes in place can't be put back, as what a record was before can't be read (`phone_undo.cant_put_back`);
+  the history says that beforehand.
+- **A medication that gets another name** takes its schedule, logged doses, side effects and the rest along: by an export
+  (`export._follow`), by an import's undo (`phone_undo.settle`) or by the person's own rename, and as that's taken back
+  (`phone_undo.corrected`). The notes of the imports here say what each was set on, by that medication's records
+  (`phone_undo._set_on`): where one is made of two, or two of one, each goes with its own (`phone_undo.parted`). What hangs on a
+  hidden medication stays with it, and goes along as it's shown again (`phone_undo.shown`). A note from before the notes said it
+  is completed from where that import moved things from (`phone_undo._known`). Beside a record or a correction that can't be read
+  (`phone_undo.unsure`), what was set on it stays by the name it was set on. Where a file gives only a newer record another name
+  and one it was set on is still listed under the old, it stays there and goes on (the person's own rename takes it along). What
+  a file says a correction took along is kept of none, and one that's here reads only as far as it has its form (`medications.sound`).
+- **Whether a schedule line may remind there** is decided in one place (`phone_lines.told`), after a file's import, its undo, a
+  correction of the person's, the taking back of any that can change what medications there are (a file's that joined two records
+  too, whatever kind it says they are: `routes_edits.MED_EDITS`), and a stop of their own medication: how things are is compared with how they
+  were, whatever moved the line. Whether it reminds is asked as the phone's reminders ask it: by the listings shown, a strength that has
+  stopped among them, a medication on hold, and the person's own day. It's paused until the person resumes it where it reminds and didn't before, where none of the
+  medication's records is one it was set on, where those are two medications by now, and where that can't be read; so a rename of
+  the person's own beside a damaged record pauses it too. Records that came in under one name are one medication, and one that's joined
+  into another is still of what was set on it; the name the person gave that one counts for nothing else (`phone_lines.compared`). What's said of an undo beforehand counts the records the import changed in place as they'll be put back
+  (`phone_undo._then`). Only what
+  a change had itself stopped or paused runs again as that change is taken back, with the medication made of the same records as
+  before. Each line that's paused, stops or runs again is said, and so is what's under another name than it was, before (in the review and the
+  history) and after; not where the person renamed all of a medication, or an undo gives it its name back. That a medication is gone, and
+  the schedule left under its name, is said too where it couldn't be seen before for what can't be read. The answers have it as a list
+  of sentences, the paused ones first, at most 20 and one that counts the rest. A line the person resumes, or saves with changes, is set
+  anew on the medication it's under (`phone_lines.set_anew`).
+- **What can't stop an undo:** what an import brought is taken back before anything is asked, so nothing it brought is a reason to
+  refuse. A note that can't be read isn't taken for none: undo refuses, changes nothing and says a backup can be restored. The note
+  is read as data: its tables are those noted, its columns only those the table has. Where not even what can be read of the
+  profile's records can be put together, undo goes on without what it would have asked them, that note too: it's the way out.
+- **More** (`routes_phone_more.py`): seven routes, each asking for the person's role on the profile. `GET …/phone/changes` lists the
+  corrections and same-result decisions from their own tables, so one whose record is hidden or gone can still be undone; its
+  sentences hold what an export says, as plain text. `GET …/phone/also` counts what has no screen.
+- **The profile's fields:** `PUT …/phone/profile` takes the name, birth date, sex, the four units and the person's own ranges, by
+  those keys alone, and changes each through the function its own route has, with its checks and its entry in the activity log. No
+  other setting can be named, an install's least of all.
+- **Removing a profile** is `DELETE /api/profiles/{pid}`, as on a server: the owner's, its name typed again, everything of it in
+  one transaction. What it takes is counted before, hidden records too, and whether the last backup has all of it is told by the
+  backup's own digest. The activity log's entry for it has no name, and the database's write-ahead log is emptied after it, or at
+  the next start if something was reading it. The copies made before an update go too, once the removal has worked and only
+  where anything may be cleared; else they stay, noted in the removal's own transaction (`phone.copies`, in `meta`), the first
+  start that may delete them does, and the answer says so (`said`). The rows of each of its tables are found without an index,
+  as one that lacks a row would leave it behind; where SQLite then finds the index wrong, that's damage. A removal that damage stops has removed nothing, and says that.
+- **A whole profile brought** (`phone_move.py`): on a phone, an export's settings, watch data, home readings and ECG recordings come
+  with its records. The settings come only into a profile without records, nothing the person typed, scanned or scheduled among
+  them. A setting they chose there stays, and what comes has to fit with it; the review names those that stay where the export
+  says something else, and those left out. Any other profile keeps its own, and the review says so. The review lists what comes
+  about the person first, under their name.
+  - **Someone else's export:** where the export and the profile both have a birth date and it isn't the same, the review asks first
+    whose export it is. Until that's answered nothing else is asked, and nothing can be added; "Someone else" adds nothing.
+    What the review says of the settings follows the answer, a birth date that changes with it too.
+  - **The settings change how results read** (own ranges, sex, units), so they're part of what the review shows and what its mark
+    stands for: each own range and each lab name has a row in words, all of them, and a note says which results the ranges
+    judge. One changed meanwhile has the review read again before anything is saved (`phone_move.stamp`). The pages are built
+    once with them, as with the records, before they're kept.
+  - **The units** are the person's, not the profile's, so each comes only while the person has chosen none there, and the review
+    says they're for every profile where there's another. Own ranges are the person's or the export's as a whole, never both, as two
+    sets can contradict each other; the review says when the export's don't come.
+  - **A typed dose of an export** (`data.json`) for a time over two hours after now (`med_log.WINDOW`) never stands for that time, so
+    the reminder stays (`med_log.beside`): one taken comes without the time, beside the schedule, and one skipped is left out. The
+    review says how many there are, and how many of the other logged doses it adds, typed or a watch's, are of today.
+  - **An export without its README.txt** brings its records alone, and the review says its settings and watch data are left out.
+  - **What doesn't come:** the phone's own settings (time zone, lock, reminders on or off) and any other of an account's, which an
+    export doesn't hold and which count as unknown in a file that names them; the
+    remembered choices of payments files (`phone_move.STAYS_BEHIND`), which would answer questions the person is asked later and
+    count so too; and cycle records, which are taken out of an export as it's added (`export.strip_uploads`).
+  - **Undo** takes the settings and units back with the rest, but for those the person changed since.
+  - **On a server** nothing of this runs. Its export says in `settings.json` which units its maker sees (`"_display"`), where they
+    chose any: units alone, nothing else of the account's.
+- **The export** (`phone_export.py`) is plain on purpose, and the app says so first. It's in `export/` of the temporary folder, for
+  this user alone, from the asking until the app is done with it, its profile is removed, the next is made or the engine starts,
+  whichever is first. One that's stopped or fails leaves nothing. The answer's path ends in the name it's saved under, which has the
+  profile's name in it.
+- **An export of damaged records** is made as far as they can be read. The rows are copied as they're kept, their fields sealed, to
+  a database in the same folder, only the one profile's and the accounts' and `meta`'s, and that's deleted before the file is handed
+  over. A row counts as this profile's only where its own number says so. Every sealed field and file of the profile has to open
+  first; one that isn't sealed counts as damaged, and a start leaves it so (`atrest.seal_everything`), but for the first after an
+  update, which seals the fields its schema steps left in plain. What's missing is said by its kind, in the answer and in the zip,
+  and that something may be where the damage doesn't show what or whose. Before a start makes a wrong index again it notes which
+  tables lost rows the index still had (`phone.lost`, in `meta`), so that's said too. Reading stops at a limit, so a damaged page
+  can't make it go on for ever or fill the memory.
+- **A record that can't be read** (`phone_damage.py`): a route that names a profile answers an unexpected error with 409 and
+  `"damaged": true` where something of that profile, which must be the person's own, doesn't open, or SQLite finds the database
+  damaged; an undo of an import, a removal, a scan and a change to a medication of their own say that nothing was undone, removed,
+  saved or changed. An added file that fails for it says that
+  the records are damaged, not the file (`phone_damage.not_added`). It's without a name where that's in the rows that say whose
+  the profile is. Once a loss was noted, a value that can't be used counts too, as a table may have another's rows by then. It's
+  looked for only then, in one place
+  (`main.guard`); the answer has the profile's name and nothing of the record, and the log the route's pattern and the error's
+  kind. A profile whose own row is lost, though the access to it is there, answers the same without a name; a number no profile
+  has is 404. A full disk, a lock, too little memory and any other error stay a 500. The profile's own page, its export and its
+  removal answer all the same.
+- **Outside contact:** none; `net` refuses every connection, and only the import worker and the reading of documents' words start.
+- **What's logged:** a refused request's event alone, without its path, host, origin or address (`main._audit`). What a
+  start prints for a server's log, which names its folders, is left out, and a stop's words name no path
+  (`phone.quiet_start`). A backup that fails logs its error's kind alone.
+  An error is its kind and the engine's own files and lines it went through, `server/jobs.py:233`, with no path of the phone
+  and no message (`tracebacks.places`).
+- **Who a profile is:** `GET /api/me` gives each a mark of its own (`made`), one way from its random `profiles.uid`, so the app
+  tells one renamed from another that has its number. It opens nothing.
+- **What this doesn't cover:** code in the app's own process can set the mark; keeping other apps and people out of the
+  phone app is the phone's job and the app's, not this mode's.
+- **Tests:** `tests/test_phone_mode.py`, `tests/test_phone_key.py`, `tests/test_phone_backup.py`,
+  `tests/test_phone_restore.py`, `tests/test_phone_meds.py`, `tests/test_phone_reader.py`,
+  `tests/test_phone_schedule.py`, `tests/test_phone_timeline.py`, `tests/test_phone_labs.py`, `tests/test_phone_add.py`,
+  `tests/test_phone_undo.py`, `tests/test_phone_review.py`, `tests/test_phone_file.py`, `tests/test_phone_overview.py`,
+  `tests/test_phone_documents.py`, `tests/test_phone_type.py`, `tests/test_phone_more.py`,
+  `tests/test_phone_steady.py`, `tests/test_phone_big.py`, `tests/test_phone_losses.py`, `tests/test_phone_words.py`, `tests/test_phone_keep.py`, `tests/test_phone_left.py`, `tests/test_phone_move.py`.
+
 ### The sharing port (#1339)
 - **Input:** any request from the internet on `SHARING_PORT` (off by default; RISKY, asked first; applied at a
   restart), through a tunnel or reverse proxy in front, or directly with built-in HTTPS's certificate
   (`server/__main__.py:223` `sharing_listener`).
 - **Who:** nobody signs in there. `Cookie` is stripped before the app and `Set-Cookie` from every answer
   (`sharing.Only`, `server/sharing.py:134`, `:138`), and `main._session` returns None in sharing mode
-  (`server/main.py:576`): a token is the only credential, as on the app's port.
+  (`server/main.py:604`): a token is the only credential, as on the app's port.
 - **Routes:** deny by default. `route_policy.SHARING` holds three keys: `POST /api/share/view`, and `GET` and `HEAD
-  /api/profiles/{pid}/calendar.ics` (`server/route_policy.py:348`). Pages: `share.html` and exactly the files it loads
-  (`route_policy.pages("sharing")`, `server/route_policy.py:356`, kept equal to the page by a test), and `robots.txt`
+  /api/profiles/{pid}/calendar.ics` (`server/route_policy.py:350`). Pages: `share.html` and exactly the files it loads
+  (`route_policy.pages("sharing")`, `server/route_policy.py:358`, kept equal to the page by a test), and `robots.txt`
   (`Disallow: /`, `server/sharing.py:27`). Everything else, sign-in, setup and `/api/healthz` included, is the share
   route's bare 404 (`server/sharing.py:145-147`; a profile id in a feed's address that isn't a whole number a profile
   could have is no address either): on an `/api/` path byte for byte a wrong token's, elsewhere the page
@@ -2383,7 +2892,7 @@ plain on purpose (`AtRest`).
   refuse it) and the server contacts nothing. The restart state's sharing_open is an admin's only
   (routes_settings.restart_state, Depends(admin)).
 - **Two walls:** `sharing.Only` before any route (`server/sharing.py:150-161`), and `main.guard` behind it by the
-  listener's mark (`route_policy.mode_of`, `server/main.py:432`, `:439`), each swept over every route by its own test.
+  listener's mark (`route_policy.mode_of`, `server/main.py:441`, `:448`), each swept over every route by its own test.
 - **Limits:** 120 requests a minute an address, every path counted (`sharing.Window`, `server/sharing.py:83`: fixed
   windows in memory, a salted hash per address, an IPv6 one by its /64, at most 10,000 addresses; counted at `:141`),
   then the share route's 429; the routes' own throttles (10 wrong tokens an address, 60 views a link, 30 fetches a
@@ -2396,10 +2905,10 @@ plain on purpose (`AtRest`).
   the right (`server/sharing.py:56-64`), then drops every `X-Forwarded-*` and `Forwarded` header (`:78-79`). With none
   named, everyone behind one tunnel shares its address's counts.
 - **Host and cross-site checks:** the sharing address stands in for `PUBLIC_ORIGINS` (`main.sharing_origins`,
-  `server/main.py:336`, given at `:434-435` and `:447`): another name is 400, unlogged in `Only`
+  `server/main.py:343`, given at `:443-444` and `:456`): another name is 400, unlogged in `Only`
   (`server/sharing.py:143`: any Host comes from the internet) and logged by `guard` if it ever got there
-  (`server/main.py:435`); an Origin equal to the address passes the cross-site check, and its refusal there is 403
-  with no security-log line either (`server/main.py:448`), as there's no session on that port for it to protect.
+  (`server/main.py:444`); an Origin equal to the address passes the cross-site check, and its refusal there is 403
+  with no security-log line either (`server/main.py:457`), as there's no session on that port for it to protect.
 - **Headers:** nginx's on every answer (`https_guard.NginxHeaders`, `server/sharing.py:184`: no-store, the CSP,
   nosniff, framing, no referrer, `X-Robots-Tag: noindex, nofollow`); HSTS only with Built-in certificate and
   `HTTPS_HSTS` on (`server/sharing.py:185-186`).
@@ -2409,8 +2918,8 @@ plain on purpose (`AtRest`).
   their own that answers only errors (`__main__.SHARING_LOG`, set in `HeadInTime` for the listener with no WebSocket, with the same quiet tracebacks), so
   an upgrade request or a request that doesn't parse leaves no line.
 - **Start:** the listener opens once the app's start-up is done (`serve_once_started`, `server/__main__.py:248`,
-  `:281-282`), and a start trying new settings is healthy only once it listens (`server/__main__.py:243-245`,
-  `:286`); it isn't opened without its address, or with Built-in certificate and no certificate (the log says why,
+  `:292-293`), and a start trying new settings is healthy only once it listens (`server/__main__.py:243-245`,
+  `:297`); it isn't opened without its address, or with Built-in certificate and no certificate (the log says why,
   `server/__main__.py:232-238`). Demo mode refuses to start with a sharing port (`demo.check_sharing`,
   `server/demo.py:331`). The container image exposes `8444` (`docker/app.Dockerfile`), and every deployment template
   leaves it unpublished by default (`compose.yaml`, `compose.release.yaml` and CasaOS have no active `8444` mapping and
