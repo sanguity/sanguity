@@ -153,6 +153,32 @@ class Store(unittest.TestCase):
                                                           bp_readings=[["2024-03-04T08:00:00", 118, 76, None, "", "Typed in"]]), import_id=iid)
         self.assertEqual(watch_store.import_counts(pid, iid), {"watch_days": 1, "readings": 1})
 
+    def test_an_undo_stopped_half_way(self):
+        """The app ended before the undo was committed, or the disk was full as it was put back: the import keeps its days from the next
+        start on. One that was committed doesn't."""
+        real = crypto.write_file
+        for how in ("ended", "full", "committed"):
+            with self.subTest(how):
+                pid = self.profile()
+                with dbm.transaction(self.db):
+                    ids = [records.store(self.db, pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload") for _ in range(2)]
+                for iid, day in zip(ids, ("2024-01-01", "2024-01-02")):
+                    watch_store.save_import(self.db, pid, summary({"steps": {day: 10}}), import_id=iid)
+                was = watch_store.load(self.db, pid)
+                self.db.execute("BEGIN IMMEDIATE")
+                self.db.execute("DELETE FROM imports WHERE id=?", (ids[1],))
+                finish = watch_store.forget_import(self.db, pid, ids[1])
+                self.db.execute("COMMIT" if how == "committed" else "ROLLBACK")
+                if how == "full":
+                    crypto.write_file = lambda path, data: (_ for _ in ()).throw(OSError(28, "no room"))
+                    try:
+                        self.assertRaises(OSError, finish, False)
+                    finally:
+                        crypto.write_file = real
+                watch_store.migrate(self.db)
+                self.assertEqual(watch_store.load(self.db, pid), was if how != "committed" else {**was, "metrics": [{**was["metrics"][0], "pts": [["2024-01-01", 10]]}]})
+                self.assertEqual(sorted(os.listdir(watch_store.imports_dir(pid))), [f"{i}.json" for i in (ids if how != "committed" else ids[:1])])
+
     def test_days_typed_in_are_marked(self):
         """#783: a daily measure's days typed in on Sources (an import of origin "manual") are listed as its "typed", so
         a weight typed in is never judged as a scale's: rebuild marks them from the import's origin, and a merge keeps

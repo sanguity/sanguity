@@ -2399,7 +2399,11 @@ plain on purpose (`AtRest`).
   indexes stay as they are. The note stays with the database, so nothing is cleared at a later start either: only another
   database in its place, a backup brought back, ends it, and one brought back with such a loss of its own has it noted too. Until
   then the clean-ups at a start, the sweep of unsaved photos and what an undo leaves over delete nothing, and the copy before
-  an update is neither replaced nor deleted. What the person asks to have removed still is. A profile that's lost from its table
+  an update is neither replaced nor deleted. What the person asks to have removed still is. The files of an import that was
+  dismissed, undone or never read stay on the phone then, but are in no export: that holds only the files of the profile's own imports
+  that stand or wait, by what the upload, its job and the import all say (`jobs.placed`). One they don't agree on is left out and counted
+  in what the export says, never given to someone it may not belong to. So with watch data whose save the app's end cut short: it's
+  marked before it's written (`watch_store.SAVING`), and without its import it's shown to nobody. A profile that's lost from its table
   is told by what its index or someone's access still has; as it can't be named, `GET /api/me` says once that a person may be
   missing, that their files are still here and that a backup brings them back. A table and all its indexes, each as it was
   before the same write, show nothing: only for a profile does the access to it tell.

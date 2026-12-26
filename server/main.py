@@ -198,6 +198,8 @@ async def lifespan(app):
                       "(Settings, and each profile's page), and each file was deleted.", flush=True)
             if may() and (kept := step(watch_store.migrate, db)):   # (it deletes the files of imports the database lacks)
                 print(f"Kept the imported watch data of {kept} profile(s) as an import that can't be undone.", flush=True)
+            if config.PHONE and not may():
+                step(watch_store.cut_short, db)   # (it deletes none of theirs)
             if step(settings.keep_sources_on, db):   # (#1096) once: an install with a registered app or a connection
                 print("Connected sources are experimental and off by default now; this install has a connected-source app "
                       "or a connection, so they stay on (Settings → Install → Connected sources).", flush=True)

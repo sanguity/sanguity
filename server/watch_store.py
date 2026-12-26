@@ -32,7 +32,7 @@ typed in is the one shown, over the phone's (the receiver's file) or an export's
 (#822: it was saved and shown nowhere), until another typed in replaces it or its save is undone; the save says what
 it replaces (manual_items.watch_replaces).
 """
-import json, os, secrets
+import contextlib, json, os, re, secrets
 from datetime import datetime, timezone
 
 from . import config, crypto, db as dbm, ecg, kinds, profiles as prof
@@ -41,6 +41,9 @@ SIDE = "apple-health.json"
 LEGACY = "legacy.json"   # imported before imports were kept apart, or with no import id: not undoable
 UNDOING = ".undoing-"     # a summary set aside by an undo that has not committed yet (forget_import)
 UNSAVED = UNDOING + "unsaved-"   # (phone mode) one of a save that failed (drop_unsaved)
+UNSURE = UNDOING + "unsure-"     # (phone mode) one that may never have been saved, on a phone where nothing may be deleted: shown nowhere
+STALE = ".stale-"         # a mark: the merged file may lack something, as an undo stopped or failed half-way. The next start merges again
+SAVING = ".saving-"       # (phone mode) a mark: the import of this number is being saved; without that import, its summary never was
 # lists of readings one by one, [time, value(s)..., source, app] (the phone's, watch/receiver.py #180 #184; typed in
 # at home, app "Typed in", manual_items.py #224): list -> where its app is in a row
 READINGS = {"bp_readings": 5, "temp_readings": 3, "glucose_readings": 3, "spo2_readings": 3}
@@ -196,7 +199,7 @@ def layers(db, pid):
     if config.PHONE and not live.issuperset(ids):
         from . import phone
         if not phone.may_clear():
-            return sorted(ids)
+            return sorted(live.union(ids) - (_saving(pid) - live))
     return sorted(i for i in ids if i in live)
 
 
@@ -215,17 +218,50 @@ def mark_typed(summary):
     return {**summary, "metrics": [mark(m) for m in summary.get("metrics") or []]}
 
 
+def _merged(db, pid):
+    """The imports' own summaries merged, those typed in on Sources marked so (mark_typed), or None."""
+    merged, mine = _read(layer_path(pid)), typed_imports(db, pid)
+    for iid in layers(db, pid):
+        layer = _read(layer_path(pid, iid))
+        merged = merge(merged, mark_typed(layer) if iid in mine else layer)
+    return merged
+
+
+def _mark(pid, name):
+    """A mark (STALE, SAVING) beside the imports' summaries, on the drive before what it's for is done. Sealed, as all that's kept is."""
+    path = os.path.join(imports_dir(pid), name)
+    os.makedirs(imports_dir(pid), exist_ok=True)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(crypto.seal(b""))
+        f.flush()
+        os.fsync(f.fileno())
+    crypto._sync_folder(path)
+    return path
+
+
+def _unmark(path):
+    with contextlib.suppress(OSError):   # (one that stays does no harm: the next save or start takes it away)
+        os.remove(path)
+
+
+def _marks(pid, *kinds):
+    """The names of these marks, and of what a failed save left, that are there."""
+    d = imports_dir(pid)
+    return [n for n in (os.listdir(d) if os.path.isdir(d) else ()) if n.startswith(kinds or (STALE, SAVING, UNSAVED))]
+
+
+def _saving(pid):
+    """The numbers of the imports being saved now, or whose save was cut short (SAVING)."""
+    return {int(n[len(SAVING):]) for n in _marks(pid, SAVING) if re.fullmatch("[0-9]{1,18}", n[len(SAVING):])}
+
+
 def rebuild(db, pid, prune=True):
     """Write the merged imports file again from the imports' own summaries, the days of those typed in on Sources
     marked so (mark_typed); when nothing is left, remove it (and point watch_file back at none, if it was pointed at
     it). Returns the merged summary, or None. prune: also remove the ECG samples no import lists any more (#182; an
     undo does that only once it has committed)."""
     target, current = _target(db, pid)
-    merged, mine = _read(layer_path(pid)), typed_imports(db, pid)
-    for iid in layers(db, pid):
-        layer = _read(layer_path(pid, iid))
-        merged = merge(merged, mark_typed(layer) if iid in mine else layer)
-    own = own_path(pid)
+    merged, own = _merged(db, pid), own_path(pid)
     if prune:
         _prune_waves(pid, merged)
     if merged is None:
@@ -293,6 +329,9 @@ def save_import(db, pid, summary, import_id=None):
     (days with at least one point, in this summary), and "cycle": the cycle records kept, if any (#539)."""
     target, _ = _target(db, pid)
     _migrate_profile(db, pid)
+    if config.PHONE and import_id is not None:   # before its files, until the save is committed
+        saving = _mark(pid, f"{SAVING}{int(import_id)}")
+        dbm.after_commit(db, lambda: _unmark(saving))
     summary = dict(summary)
     _save_waves(pid, summary.pop("ecg_waves", None))   # ECG samples (#182): files of their own, before the summary lists them
     from . import cycle_tracking   # an export's cycle records (#223): never in the summary, kept apart only while on
@@ -406,6 +445,7 @@ def forget_import(db, pid, import_id):
     if not os.path.isfile(path):
         return None
     aside = os.path.join(imports_dir(pid), f"{UNDOING}{int(import_id)}-{secrets.token_hex(4)}")
+    stale = _mark(pid, STALE + secrets.token_hex(4))   # until the merged file is right again, whatever stops this
     os.replace(path, aside)
     from . import cycle_tracking   # its cycle records (#223) go with it
     cyc = cycle_tracking.imported_path(pid, import_id)
@@ -414,10 +454,12 @@ def forget_import(db, pid, import_id):
         os.replace(cyc, cyc_aside)
     try:
         rebuild(db, pid, prune=False)
-    except BaseException:
+    except BaseException as e:
         os.replace(aside, path)
         if cyc_aside:
             os.replace(cyc_aside, cyc)
+        if isinstance(e, OSError):   # (the merged file couldn't be written, so it's as it was)
+            _unmark(stale)
         raise
 
     def gone():
@@ -436,6 +478,7 @@ def forget_import(db, pid, import_id):
             rebuild(db, pid)   # the ECG samples only the undone import listed go now (#182)
         if committed and config.PHONE:   # last there: with no room to rebuild, what was set aside has the next start do it (migrate)
             gone()
+        _unmark(stale)
     return finish
 
 
@@ -451,19 +494,40 @@ def _migrate_profile(db, pid):
     return True
 
 
-def drop_gone(db, pid, undoing=False):
+def drop_gone(db, pid, undoing=False, first=lambda: None):
     """Remove the summaries of profile pid's imports that no longer exist (one whose saving failed after its file was
     written; demo mode's reset, #1176, each day's replaced import), and with undoing what an undo set aside (UNDOING:
-    only when no undo can be running, at start-up). Returns whether it removed any; the caller rebuilds then."""
+    only when no undo can be running, at start-up) and the marks (STALE, SAVING). Returns whether it removed any; the
+    caller rebuilds then, or gives it as first, done before any goes: they're there still if that fails."""
     d = imports_dir(pid)
     if not os.path.isdir(d):
         return False
-    live, gone = set(layers(db, pid)), False
-    for name in os.listdir(d):
-        if (undoing and name.startswith(UNDOING)) or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live):
-            _remove(os.path.join(d, name))
-            gone = True
-    return gone
+    live = set(layers(db, pid))
+    gone = [name for name in os.listdir(d) if (undoing and name.startswith((UNDOING, STALE, SAVING)))
+            or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live)]
+    if gone:
+        first()
+    for name in gone:
+        _remove(os.path.join(d, name))
+    return bool(gone)
+
+
+_ASIDE = re.compile(r"\.undoing-([0-9]{1,18})-[0-9a-f]+|([0-9]{1,18})\.json\.undoing-[0-9a-f]+")   # forget_import's: a summary, cycle records
+
+
+def _put_back(db, pid):
+    """At start-up, when no undo can be running: what one set aside goes back to its import where that's still there, as the undo
+    never committed (the app ended before). The merged file is marked for it (STALE)."""
+    from . import cycle_tracking
+    live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,))}
+    for d in (imports_dir(pid), cycle_tracking.imported_dir(pid)):
+        for name in os.listdir(d) if os.path.isdir(d) else ():
+            m = _ASIDE.fullmatch(name)
+            iid = int(m.group(1) or m.group(2)) if m else None
+            if iid in live and not os.path.exists(to := os.path.join(d, f"{iid}.json")):
+                if not _marks(pid, STALE):
+                    _mark(pid, STALE + secrets.token_hex(4))
+                os.replace(os.path.join(d, name), to)
 
 
 def summaries(pid):
@@ -473,24 +537,44 @@ def summaries(pid):
             for n in os.listdir(d) if n.endswith(".json") and n[:-5].isdigit()}
 
 
-def _aside(path):
-    os.replace(path, os.path.join(os.path.dirname(path), UNSAVED + secrets.token_hex(4)))
+def _aside(path, name=UNSAVED):
+    os.replace(path, os.path.join(os.path.dirname(path), name + secrets.token_hex(4)))
+
+
+def cut_short(db):
+    """(phone mode) At a start where nothing may be deleted by what the database says, in migrate's place: what an undo or a save that
+    the app's end cut short left."""
+    for r in db.execute("SELECT id FROM profiles ORDER BY id").fetchall():
+        _put_back(db, r["id"])
+        drop_unsaved(db, r["id"])
 
 
 def drop_unsaved(db, pid, was=None):
     """(phone mode) What saves that failed left of their watch data goes, as nothing of it was saved. was: the files there were before
     the one that failed now (summaries): only what it added is taken, and never by what the database says alone, which on a damaged
     phone may lack an import that was saved. Each is first given a name that's no import's, which takes no room, so where the merged file
-    can't be written now, a later save does it, or the next start (migrate)."""
+    can't be written now, a later save does it, or the next start (migrate). One marked as being saved (SAVING) whose import isn't
+    the profile's was cut short: it goes too, or, where nothing may be deleted, it stays under such a name and is shown to nobody."""
+    from . import cycle_tracking, phone
     folder = imports_dir(pid)
+
+    def saved(iid):
+        return db.execute("SELECT 1 FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone() is not None
     for path in summaries(pid) - was if was is not None else ():
-        if db.execute("SELECT 1 FROM imports WHERE id=?", (int(os.path.basename(path)[:-5]),)).fetchone():
-            continue   # another's, saved in the meantime
+        if saved(int(os.path.basename(path)[:-5])):   # (by another save, in the meantime)
+            continue
         if os.path.dirname(path) == folder:
             _aside(path)
         else:   # (cycle records are in no merged file)
             _remove(path)
-    if left := [n for n in (os.listdir(folder) if os.path.isdir(folder) else ()) if n.startswith(UNSAVED)]:
+    for iid in sorted(_saving(pid)):
+        if not saved(iid):
+            may = phone.may_clear()
+            if os.path.isfile(path := layer_path(pid, iid)):
+                _aside(path, UNSAVED if may else UNSURE)
+            if may:
+                _remove(cycle_tracking.imported_path(pid, iid))
+    if left := _marks(pid):
         rebuild(db, pid)
         for n in left:
             _remove(os.path.join(folder, n))
@@ -509,7 +593,8 @@ def pass_over(db, pid):
 
 
 def migrate(db):
-    """At start-up: move each profile's imported watch file from before #24 into its legacy layer, and drop the
+    """At start-up: move each profile's imported watch file from before #24 into its legacy layer, put back what an undo
+    that never committed set aside (_put_back), and drop the
     summaries of imports that no longer exist (one whose saving failed after its file was written, an undo stopped
     before it tidied up), rebuilding those profiles' merged files; and once, those with imports typed in, whose days
     merged before #783 weren't marked as typed in. Returns how many profiles were migrated."""
@@ -517,12 +602,12 @@ def migrate(db):
     for r in db.execute("SELECT id FROM profiles ORDER BY id").fetchall():
         pid = r["id"]
         n += _migrate_profile(db, pid)
+        _put_back(db, pid)
         _tidy_cycle(db, pid)   # (#223)
         d = imports_dir(pid)
         if not os.path.isdir(d):
             continue
-        stale = drop_gone(db, pid, undoing=True)
-        if stale or (mark and set(layers(db, pid)) & typed_imports(db, pid)):
+        if not drop_gone(db, pid, undoing=True, first=lambda: rebuild(db, pid)) and mark and set(layers(db, pid)) & typed_imports(db, pid):
             rebuild(db, pid)
     if mark:
         dbm.meta_set(db, TYPED_MARKED, "1")
@@ -542,18 +627,24 @@ def _tidy_cycle(db, pid):
             _remove(os.path.join(d, x))
 
 
+def _unmerged(pid):
+    """(phone mode) Whether the merged file may not be what the imports have (a mark is there): load merges them as it reads, as a full
+    phone can't write it. A server's start does (migrate)."""
+    return config.PHONE and bool(_marks(pid))
+
+
 def exists(db, pid):
     """Whether the profile has a watch summary for load to read (#477: one with nothing imported is shown as records),
     without reading it."""
     r = db.execute("SELECT watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
-    return r is not None and any(p and os.path.isfile(p) for p in (r["watch_file"], side_path(pid)))
+    return r is not None and (any(p and os.path.isfile(p) for p in (r["watch_file"], side_path(pid))) or _unmerged(pid) and _merged(db, pid) is not None)
 
 
 def has(db, pid):
     """Whether the profile has watch or scale data, cheaply: its watch file or an import kept beside it is there (load
     reads them; #1103: a tab with nothing in it gives its place in a phone's bar)."""
     r = db.execute("SELECT watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
-    return r is not None and any(p and os.path.isfile(p) for p in (r["watch_file"], side_path(pid)))
+    return r is not None and (any(p and os.path.isfile(p) for p in (r["watch_file"], side_path(pid))) or _unmerged(pid) and _merged(db, pid) is not None)
 
 
 def stamp(db, pid):
@@ -569,6 +660,8 @@ def stamp(db, pid):
         except OSError:
             st = None
         out += ((p, st.st_mtime_ns, st.st_size) if st else (p, None, None),)
+    if _unmerged(pid):   # (and then the imports' own)
+        out += tuple(sorted(os.listdir(imports_dir(pid))))
     return out
 
 
@@ -580,6 +673,11 @@ def load(db, pid, left=None):
     if r is None:
         return None
     current, side = r["watch_file"], side_path(pid)
-    base = kinds.read("watch", _read(current), left)
-    extra = None if current and _same(current, side) else kinds.read("watch", _read(side), left)
+    read = _read
+    if _unmerged(pid):
+        merged, (target, _) = _merged(db, pid), _target(db, pid)
+        read = lambda p: merged if _same(p, target) else _read(p)   # noqa: E731
+        current = current or target
+    base = kinds.read("watch", read(current), left)
+    extra = None if current and _same(current, side) else kinds.read("watch", read(side), left)
     return merge(extra, base)

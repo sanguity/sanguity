@@ -1187,18 +1187,145 @@ class Undo(unittest.TestCase):
                     aside = contextlib.nullcontext() if renames else mock.patch.object(watch_store, "_aside", side_effect=OSError(errno.ENOSPC, "no room"))   # weakened: a drive that takes no change at all
                     with mock.patch.object(crypto, "write_file", write), mock.patch.object(phone_undo, "keep", stops), aside:   # weakened: a phone full from there on
                         self.assertIn("Nothing was saved.", add(pid, jid)["said"])
-                    left = set(os.listdir(watch_store.imports_dir(pid)))
                     _, out = brought(pid, files_of(events=[visit(1, "Another exam")]))
                     self.assertFalse(watch_store.has_import(pid, out["import"]))
-                    if renames:
-                        self.assertEqual(self.kept_of(pid)[0], was)
-                    else:
-                        self.assertEqual(set(os.listdir(watch_store.imports_dir(pid))), left)
+                    self.assertEqual(self.kept_of(pid)[0], was)
                     undone(pid, out["import"])
                     if hurt:
                         self.sound_again(pid)
                     watch_store.migrate(made.DB)   # as the next start does
                     self.assertEqual([n for n in self.kept_of(pid)[1] if n.startswith(".") or not hurt], [])
+
+    def test_a_number_that_has_a_file(self):
+        """No new import gets one, whatever the file is: it stays nobody's."""
+        pid = new_profile()
+        _, out = brought(pid, files_of(watch=self.DAY))
+        for n in (1, 2):
+            watch_store._write(watch_store.layer_path(pid, out["import"] + n), WATCH)
+        _, new = brought(pid, files_of(events=[visit(1, "Another exam")]))
+        self.assertEqual((new["import"], self.kept_of(pid)[0]), (out["import"] + 3, ({"2026-03-05": 9000}, 0)))
+        self.opened()
+
+    @contextlib.contextmanager
+    def ended(self, pid):
+        """The app ended where the block's lists got their one thing: its watch files are as they were then once the app has opened again, whatever
+        the block did since."""
+        at, kept = os.path.join(prof.profile_dir(pid), "watch"), os.path.join(made.TMP, "as-it-ended")
+
+        def now():
+            shutil.rmtree(kept, True)
+            shutil.copytree(at, kept)
+        yield now
+        shutil.rmtree(at)
+        shutil.copytree(kept, at)
+        self.opened()
+
+    def opened(self):
+        """The app closed and opened again, by its own start."""
+        mode.client.__exit__(None, None, None)
+        mode.client.__enter__()
+
+    def test_the_app_ends_in_an_undo(self):
+        """Before the undo is saved: the import is still there, and so is its activity data."""
+        for hurt in (False, True):
+            with self.subTest(hurt=hurt):
+                pid = new_profile()
+                if hurt:
+                    _, lost = brought(pid, files_of(watch=self.DAY))
+                    self.no_row(pid, lost["import"])
+                _, out = brought(pid, files_of(events=[visit(1, "Another exam")], watch=WATCH))
+                was, real = self.kept_of(pid), watch_store.forget_import
+                with self.ended(pid) as now:
+                    def stops(*a, **k):
+                        finish = real(*a, **k)
+                        now()
+                        finish(False)
+                        raise KeyError("no")
+                    with mock.patch.object(watch_store, "forget_import", stops):   # weakened: the real one, and the app's end right after it
+                        self.assertEqual(inside("POST", f"/api/profiles/{pid}/imports/{out['import']}/undo").status_code, 500)
+                self.assertEqual(self.kept_of(pid), was)
+                undone(pid, out["import"])
+                self.assertEqual(self.kept_of(pid)[0], ({"2026-03-05": 9000} if hurt else {}, 0))
+                if hurt:
+                    self.sound_again(pid)
+
+    def test_an_undo_on_a_phone_that_stays_full(self):
+        """It didn't go through: what the import brought is shown, at once and later, though nothing can be written."""
+        pid, full, asked, real = new_profile(), [], [], crypto.write_file
+        _, out = brought(pid, files_of(watch=WATCH))
+        was = self.kept_of(pid)
+
+        def write(path, *a, **k):
+            if full:
+                raise OSError(errno.ENOSPC, "no room")
+            return real(path, *a, **k)
+
+        def execute(db, sql, *a):
+            if sql == "COMMIT" and asked:
+                full.append(1)
+                raise error_full()
+            return sqlite3.Connection.execute(db, sql, *a)
+
+        def forgets(*a, _real=watch_store.forget_import, **k):
+            asked.append(1)
+            return _real(*a, **k)
+
+        def error_full():
+            e = sqlite3.OperationalError("no room")
+            e.sqlite_errorcode, e.sqlite_errorname = sqlite3.SQLITE_FULL, "SQLITE_FULL"
+            return e
+        with mock.patch.object(crypto, "write_file", write), mock.patch.object(watch_store, "forget_import", forgets), \
+                mock.patch.object(dbm.Connection, "execute", execute, create=True):   # weakened: the real ones, on a phone that's full as the undo is saved
+            r = inside("POST", f"/api/profiles/{pid}/imports/{out['import']}/undo")
+            self.assertEqual((r.status_code, full), (507, [1]), r.body)
+            asked.clear()
+            self.assertEqual(self.kept_of(pid)[0], was[0])
+            self.assertTrue(watch_store.exists(made.DB, pid) and watch_store.has(made.DB, pid))
+        self.opened()
+        self.assertEqual(self.kept_of(pid), was)
+        undone(pid, out["import"])
+        self.assertEqual(self.kept_of(pid)[0], ({}, 0))
+
+    def test_the_app_ends_in_a_save(self):
+        """The file waits at its review again, and nothing of it is shown: not on a phone whose records are damaged either, where
+        its files stay."""
+        for hurt in (False, True):
+            for first in (False, True):
+                with self.subTest(hurt=hurt, first=first):
+                    pid, lost = new_profile(), {}
+                    if first or hurt:
+                        _, lost = brought(pid, files_of(watch=self.DAY))
+                    if hurt:
+                        self.no_row(pid, lost["import"])
+                    was, jid = self.kept_of(pid)[0] if lost else ({}, 0), added(pid, files_of(watch=WATCH))
+                    with self.ended(pid) as now:
+                        def stops(*a, **k):
+                            now()
+                            raise KeyError("no")
+                        with mock.patch.object(phone_undo, "keep", stops):   # weakened: the app's end once everything else is written
+                            add(pid, jid)
+                    self.assertEqual(self.kept_of(pid)[0], was)
+                    self.assertEqual([n for n in self.kept_of(pid)[1] if n.endswith(".json")], [f"{lost['import']}.json"] if lost else [])
+                    self.assertEqual(sum("unsure" in n for n in self.kept_of(pid)[1]), int(hurt))
+                    _, out = brought(pid, files_of(events=[visit(1, "Another exam")]))
+                    self.assertEqual(self.kept_of(pid)[0], was)
+                    undone(pid, out["import"])
+                    self.assertEqual(self.kept_of(pid)[0], was)
+                    if hurt:
+                        self.sound_again(pid)
+
+    def test_the_number_went_to_another_person(self):
+        """What a save that failed wrote is nobody's, though an import of someone else has its number by now."""
+        pid, other, real, got = new_profile(), new_profile(), watch_store.drop_unsaved, []
+        jid = added(pid, files_of(watch=WATCH))
+
+        def drops(db, at, was=None):
+            if was is not None and not got:
+                got.append(records.store(db, other, {"events": [visit(1, "Olive's exam")], "details": {}, "labs": [], "costs": []}, "upload"))
+            return real(db, at, was)
+        with mock.patch.object(watch_store, "drop_unsaved", drops), mock.patch.object(phone_undo, "keep", side_effect=KeyError("no")):   # weakened: the real one, once someone else's save took its turn
+            add(pid, jid)
+        self.assertEqual((len(got), self.kept_of(pid)), (1, (({}, 0), [])))
 
     def test_its_recordings_go(self):
         key = "ecg:0123456789abcdef"
