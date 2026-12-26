@@ -441,6 +441,12 @@ def near(d, days):
     return d["t"][:10] in days or (d.get("stands") or "")[:10] in days
 
 
+def as_near(x, at, times, zone):
+    """Whether another of the times ("YYYY-MM-DDTHH:MM") was as near to the moment x as at, but for an hour at most, or nearer."""
+    far = abs(_moment(at, zone) - x) + HOUR
+    return any(t != at and abs(_moment(t, zone) - x) <= far for t in times)
+
+
 def there(dose, now, zone):
     """The phone's wall clock now (YYYY-MM-DDTHH:MM, in zone) on the clock an export's dose was logged by: what the dose's time is
     held against (med_log.ahead, beside)."""

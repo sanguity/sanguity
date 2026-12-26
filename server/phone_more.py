@@ -84,7 +84,7 @@ EXPORT_SAID = "Anyone with this file can read these records."
 
 DAMAGED_SAID = phone_damage.DAMAGED_SAID
 ZONE_SAID = "Your phone is on another time zone now. Doses stay at the same clock times."
-DOSES_SAID = "Doses you logged before count for the nearest time here, so check Today. Before a long trip, ask your doctor or pharmacist how to move your times."
+DOSES_SAID = phone_meds.DOSES_SAID
 ZONE_META = "phone.zone"   # meta, plain: {"year", "offsets"}: the phone's clock against UTC over a year, as of the last opening
 
 
@@ -873,17 +873,8 @@ def _doses_go_on(db, uid):
 
 
 def _logged_elsewhere(db, uid):
-    """Whether a dose of a schedule that goes on was logged in another time zone in the last day, or in the last week for one with doses
-    on some days of it only."""
-    for pid, *_ in phone_damage.people(db)[0]:
-        b = phone_meds._Book(db, pid, uid)
-        for key, ds in b.doses.items():
-            lines = [r for r in b.lines if r.get("med") == key and r.get("times") and not r.get("paused") and not r.get("asneeded")
-                     and (med_reminders.ends(r, next((m for m in b.meds if m["key"] == key), None))[0] or b.iso) >= b.iso]
-            back = phone_meds.DAY * (1 if all(len(r.get("days") or ()) == 7 for r in lines) else 7)
-            if lines and any("moment" in d and d["moment"] >= b.instant - back for d in ds):
-                return True
-    return False
+    """Whether anyone's dose was logged elsewhere of late (phone_meds.logged_elsewhere)."""
+    return any(phone_meds.logged_elsewhere(phone_meds._Book(db, pid, uid)) for pid, *_ in phone_damage.people(db)[0])
 
 
 def _noted(db):

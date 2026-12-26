@@ -2,9 +2,10 @@
 Asked as the built-in person (phone.session), let through by route_policy.PHONE; each asks for their role on the profile.
 
   GET    /api/profiles/{pid}/phone/medications         {"day", "today": [{id, key, at, at_said, name, amount_said, state,
-             logged_at, said, logged_id, before_said, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
+             logged_at, said, logged_id, there_said, before_said, what, seen}], "any_time": [{id, key, name, at_said, amount_said, logged: [{id, state,
              logged_at, said}], do_said, seen}], "week_said", "now": [{key, name, under, schedule_said, supply_said, low_said,
-             paused_said (what a paused schedule does to it, or null)}], "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "unsure_said": [sentence, with the names of one or two medications it's of, or how many;
+             paused_said (what a paused schedule does to it, or null)}], "now_next", "ended": [{key, name, under}], "ended_next", "ended_n" (all of them), "doses_said" (the Overview's
+             sentence of where doses count, while one logged in another time zone in the last day, or week for one not taken daily, may, or null), "unsure_said": [sentence, with the names of one or two medications it's of, or how many;
              first, where some watch and phone data can't be read, that doses may be missing for it], "damaged"};
              ?now=<now_next>, ?ended=<ended_next>: the ones that follow. An any_time row whose schedule gives no dose today has
              "Not today" or "Paused" as its at_said and null as its do_said: nothing to press, and a dose sent for it is a 409
@@ -25,7 +26,8 @@ Asked as the built-in person (phone.session), let through by route_policy.PHONE;
   DELETE /api/profiles/{pid}/phone/doses/{did}         a logged one (logged_id) taken back: as the POST, without logged_id
 
 logged_at and a logged dose's day are the phone's present clock's; one logged in another time zone says its time there in "said"
-too: "Taken · 6:00 PM (8:00 AM Tokyo time)", and counts for the nearest time here (phone_zones.py). before_said: what an open row says
+too: "Taken · 6:00 PM (8:00 AM Tokyo time)", and counts for the nearest time here (phone_zones.py). there_said: what a row ticked by such a dose says of it, "This is the dose you
+logged at 8:00 AM Tokyo time on Dec 11, 2026.", with " You took it 6 hours and 5 minutes ago." where another time was about as near, or null. before_said: what an open row says
 of one logged elsewhere since the time before it, or after it (then no reminder is brought for the row, though it's open), "You logged one at 6:00 PM (8:00 AM Tokyo time).", or null.
 
 dose: a row's id, or a medication's page's (its "dose", its "yesterday" or one of those "open"), which holds its day; state:

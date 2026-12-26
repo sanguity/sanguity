@@ -877,7 +877,7 @@ class Page(Same):
 
     def test_no_records(self):
         pid = profile()
-        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0, "unsure_said": [], "damaged": None})
+        self.assertEqual(meds_of(pid), {"day": meds_of(pid)["day"], "today": [], "any_time": [], "week_said": None, "now": [], "now_next": None, "ended": [], "ended_next": None, "ended_n": 0, "doses_said": None, "unsure_said": [], "damaged": None})
 
     def test_with_no_zone_or_format_set(self):
         """Then it's this machine's zone, as the page takes the browser's, and the month first."""

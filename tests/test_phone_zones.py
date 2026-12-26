@@ -17,7 +17,7 @@ import test_phone_mode as mode   # sets phone mode's environment, before the app
 import test_phone_meds as made
 import test_phone_reminders as rem
 
-from server import config, crypto, db as dbm, export, med_log, notify, phone, phone_meds, phone_reminders, phone_zones, records, settings, watch_store   # noqa: E402
+from server import config, crypto, db as dbm, export, med_log, notify, phone, phone_meds, phone_more, phone_reminders, phone_zones, records, settings, watch_store   # noqa: E402
 
 database, now, line, simple, tap, meds_of, page_of = mode.database, made.now, made.line, made.simple, made.tap, made.meds_of, made.page_of
 NY, TOKYO, LONDON, KEY, ONE = made.NY, "Asia/Tokyo", "Europe/London", "fictionamide", made.ONE
@@ -102,6 +102,64 @@ class Flights(Case):
             self.assertEqual((back.status_code, rows(back.json())), (200, [("08:00", None)]))
         got, _, _, _ = self.seen(pid, "2026-12-11T12:00", TOKYO)   # and home again: as it was
         self.assertEqual(rows(got), [("08:00", "Taken · 8:00 AM · 1 tablet")])
+
+    def test_the_row_says_which_dose_its_tick_is(self):
+        """Ticked by one logged on another clock: that it's that one, on which day there; and how long ago, where it was about as near another time."""
+        one = "This is the dose you logged at "
+        for what, times, (t, tz, status, slot), (wall, zone), want in (
+                ("much the nearest", ("08:00", "20:00"), ("2026-12-10T20:00", TOKYO, "taken", "20:00"), ("2026-12-10T07:00", NY),
+                 {"08:00": one + "8:00 PM Tokyo time on Dec 10, 2026."}),
+                ("halfway", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T21:00", "Asia/Bangkok"),
+                 {"08:00": one + "8:00 AM New York time on Dec 10, 2026. You took it 1 hour ago."}),
+                ("halfway but for some minutes, late", ("08:00",), ("2026-12-10T07:40", NY, "late", "08:00"), ("2026-12-10T20:41", "Asia/Bangkok"),
+                 {"08:00": one + "7:40 AM New York time on Dec 10, 2026. You took it 1 hour and 1 minute ago."}),
+                ("this very minute", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T20:00", "Asia/Bangkok"),
+                 {"08:00": one + "8:00 AM New York time on Dec 10, 2026. You took it less than a minute ago."}),
+                ("skipped", ("08:00",), ("2026-12-10T08:00", NY, "skipped", "08:00"), ("2026-12-10T21:00", "Asia/Bangkok"),
+                 {"08:00": "This is the dose you marked skipped at 8:00 AM New York time on Dec 10, 2026."}),
+                ("the phone's own clock", ("08:00",), ("2026-12-10T08:00", NY, "taken", "08:00"), ("2026-12-10T21:00", NY), {"08:00": None})):
+            for filed in (False, True):
+                with self.subTest(what, filed=filed):
+                    pid = simple(times)
+                    dose(pid, t, tz, status, slot, filed=filed)
+                    got, *_ = self.seen(pid, wall, zone)
+                    if filed:   # (whose it is isn't known)
+                        want = {k: v and v.replace("the dose you logged", "the dose logged").replace("the dose you marked", "the dose marked").replace("You took it", "It was taken") for k, v in want.items()}
+                    self.assertEqual({r["at"]: plain(r["there_said"]) for r in got["today"]}, {**dict.fromkeys(times), **want})
+                    with now(wall, zone):
+                        over = mode.inside("GET", f"/api/profiles/{pid}/phone/overview").json()
+                    self.assertEqual([r["there_said"] for r in over["doses"]["today"]], [r["there_said"] for r in got["today"]])
+
+    def test_three_a_day_and_a_night_flight(self):
+        """All of a day's given in New York; the next morning in Berlin the evening's is on the 8:00 AM, as near to the evening before: it says so."""
+        pid = simple(("08:00", "14:00", "20:00"))
+        for at in ("08:00", "14:00", "20:00"):
+            dose(pid, f"2026-12-10T{at}", NY, slot=at)
+        got, page, _, _ = self.seen(pid, "2026-12-11T08:05", "Europe/Berlin")
+        self.assertEqual([(r["at"], plain(r["said"]), plain(r["there_said"])) for r in got["today"]],
+                         [("08:00", "Taken · 2:00 AM (8:00 PM New York time) · 1 tablet",
+                           "This is the dose you logged at 8:00 PM New York time on Dec 10, 2026. You took it 6 hours and 5 minutes ago."), ("14:00", None, None), ("20:00", None, None)])
+        self.assertEqual(got["doses_said"], phone_more.DOSES_SAID)
+
+    def test_two_close_times_are_as_near(self):
+        """Two of the schedule's own times an hour apart: which of them it counts for is said with how long ago."""
+        pid = simple(("08:00", "09:00"))
+        dose(pid, "2026-12-10T08:00", "Asia/Kolkata", slot="08:00")
+        got, *_ = self.seen(pid, "2026-12-10T10:00", LONDON)
+        self.assertEqual([plain(r["there_said"]) for r in got["today"]],
+                         ["This is the dose you logged at 8:00 AM Kolkata time on Dec 10, 2026. You took it 7 hours and 30 minutes ago.", None])
+
+    def test_the_list_says_where_doses_count(self):
+        """Medications says it as the Overview does: while a dose of the last day, or week for one of some days, was logged on another clock."""
+        said = "Doses you logged before count for the nearest time here, so check Today. Before a long trip, ask your doctor or pharmacist how to move your times."
+        self.assertEqual(said, phone_more.DOSES_SAID)
+        for what, days, wall, zone, want in (("a day", made.DAILY, "2026-12-11T07:00", TOKYO, said), ("two days", made.DAILY, "2026-12-13T07:00", TOKYO, None), ("home", made.DAILY, "2026-12-10T21:00", NY, None),
+                                             ("a week", ["th"], "2026-12-15T07:00", TOKYO, said), ("more", ["th"], "2026-12-19T07:00", TOKYO, None)):
+            with self.subTest(what):
+                pid, other = simple(("08:00",), days=days), simple(("08:00",))
+                dose(pid, "2026-12-10T08:00", NY, slot="08:00")
+                self.assertEqual(self.seen(pid, wall, zone)[0]["doses_said"], want)
+                self.assertIsNone(self.seen(other, wall, zone)[0]["doses_said"], "another profile's is none of theirs")
 
     def test_an_amount_beside_the_other_clock(self):
         """One of a unit typed as "tablets" is "1 tablet" in the row, in what was logged and beside the time it had there; the other row, open, says that dose."""
