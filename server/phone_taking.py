@@ -59,18 +59,26 @@ def _last(first, today):
     return min(medications._shift(max(first, today), 366), calendar.LAST_DAY.isoformat())
 
 
+def _ends(b, m, day=None):
+    """What a stop does to the schedule medication m runs on: on day, or on whichever is chosen (None), as a line may have an end of its own before that."""
+    runs = [(r, x["state"]) for r in b.lines_of(m, paused=True) if (x := phone_meds._line(b, m, r))["state"] != "ended"]
+    runs = [(r, state) for r, state in runs if not (day and r.get("until") and r["until"] < day)]
+    if not runs:
+        return ""
+    most = " at the latest" if not day and any(r.get("until") for r, _ in runs) else ""
+    return f" Its schedule ends that day{most}{', and its reminders stop' if any(state == 'remind' for _, state in runs) else ''}."
+
+
 def form(db, pid, b, m):
     """The "taking" of the page of medication m of the book b (phone_meds._Book), or None."""
     can = _can(m, b.iso)
     if can is None:
         return None
     which, first, _ = can
-    lines = [phone_meds._line(b, m, r) for r in b.lines_of(m, paused=True)] if which == STOP else []
-    lines = [r for r in lines if r["state"] != "ended"]
     if which == STOP:
-        under = "Its history is kept." + (f" Its schedule ends that day{', and its reminders stop' if any(r['state'] == 'remind' for r in lines) else ''}." if lines else "")
+        under = "Its history is kept." + _ends(b, m)
     else:
-        asleep = any(med_reminders.ends(r, m)[1] == "stopped" for r in b.lines_of(m))
+        asleep = any(med_reminders.ends(r, m)[1] == "stopped" and (r.get("until") or first) >= first for r in b.lines_of(m))
         under = "The time before is kept." + (" A schedule that ended with it goes on from that day." if asleep else "")
     way = WAYS[which]
     return {"can": which, "button": way["button"], "under": under,
@@ -139,6 +147,8 @@ def save(db, pid, s, ip, name, sent):
         else:
             if day < can[1]:
                 raise _refuse(400, f"{can[2]} {b.dates.on(can[1])}: give that day or a later one.", "day")
+            if day < calendar.FIRST_DAY.isoformat():
+                raise _refuse(400, phone_type.NOT_A_DAY, "day")
             if day > _last(can[1], b.iso):
                 raise _refuse(400, FAR, "day")
             before, had = phone_undo.hanging(db, pid), body or {}
@@ -155,10 +165,9 @@ def save(db, pid, s, ip, name, sent):
             medications._save(db, pid, s, {**body, BACK: [*_notes(had), note][-STEPS:]}, eid)
             activity.log(db, "medication", s, pid, medications.log_detail(f"taking.{which}"), ip)
             notes = phone_lines.told(db, pid, before, "own", own=(m["key"],))[0]
-    rings = [r["state"] for r in (phone_meds._line(b, m, r) for r in b.lines_of(m, paused=True)) if r["state"] != "ended"]
     said = _said(b.dates, phone_meds.called(m), which, day) + "."
-    if which == STOP and day > b.iso and rings:
-        said += f" Its schedule ends that day{', and its reminders stop' if 'remind' in rings else ''}."
+    if which == STOP and day > b.iso:
+        said += _ends(b, m, day)
     return {"page": name, "done_said": said, **({"notes": phone_lines.listed(notes)} if notes else {}), **phone_meds._today(phone_meds._Book(db, pid, s["id"]))}
 
 
@@ -222,6 +231,8 @@ def row(names, dates, today, entry, came):
         again = "Undo lists it as stopped again."
     elif was and was[0] == STOP and was[1] > today:
         again = f"Undo puts back the day it was to stop, {dates.on(was[1])}."
+    elif day <= today and medications.current(m, today):   # (a file lists it since)
+        again = "Undo takes that stop away."
     else:
         again = "Undo takes that day away, so it's taken on." if day > today else "Undo lists it as taken again."
     under = ["Medication", why and isinstance(why, str) and f"Why it stopped: {plainwords.line(why)}", came if (r["changed_by"] if r["changed"] else r["created_by"]) is None else None,

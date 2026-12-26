@@ -1417,7 +1417,7 @@ def again(m, periods):
     title and dose of the span before it; "again": true; its reason when it stopped again), its stop the latest
     span's. A listing of the records that starts within a period is taken in it (#1191: listed again while it was
     taken again, or the listing a later stop was made on): it ends where the period ends, and one starting on the
-    period's first day stands for it."""
+    period's first day, taken then, stands for it. One that starts before it and is taken still ends there too."""
     spans = m.get("spans") or []
     if not spans or not periods:
         return m
@@ -1428,12 +1428,16 @@ def again(m, periods):
     for a in periods:
         to = a.get("to") or None
         inside = [s for s in spans if not s.get("again") and not unlisted(s) and s["from"] >= a["from"] and (to is None or s["from"] <= to)]
+        stands = any(s["from"] == a["from"] and (till(s) > a["from"] or to == a["from"]) for s in inside)   # (not one that stopped that day: it was started again)
         known = None   # _longest(inside), asked again only once one of them was ended (with thousands of listings, asking for each takes long)
         for s in inside:
             if to and (s["to"] is None or s["to"] > to or till(s) > to or s is (known := known or _longest(inside))):
                 _end(s, to, a.get("reason"))
                 known = None
-        if any(s["from"] == a["from"] for s in inside):
+        for s in spans if to else ():   # (one listed before the period, taken still: stopped then too)
+            if not s.get("again") and not unlisted(s) and s["from"] < a["from"] and till(s) > to:
+                _end(s, to, a.get("reason"))
+        if stands:
             continue
         i = next((i for i, s in enumerate(spans) if s["from"] > a["from"]), len(spans))
         before = _longest(spans[:i]) if i else spans[0]   # (the listing it was known by then)
@@ -1838,13 +1842,16 @@ def mark_stopped(db, pid, who, key, day, reason="", ahead=None, zone=None):
         raise LookupError(key)
     before = _taking(body)
     body = dict(body or {"key": key})
+    if (again := body.pop("again", None)) and (again := [a for a in again if a["from"] <= day]):   # (a start to come gives way too)
+        body["again"] = again
     if body.get("again") and not (body["again"][-1]["to"] and body["again"][-1]["to"] <= today):
         body["again"] = [*body["again"][:-1], {**body["again"][-1], "to": day, "reason": reason}]
     elif (body.get("stop") and body["stop"] <= today) or body.get("again"):   # (#1191) stopped before, and the records list it again since: the
         # time it's taken since then ends, the stop before kept on the listing it was made on
         if len(body.get("again") or []) >= AGAIN_MAX:
             raise EntryError("It has been stopped and started again too many times to keep another.")
-        body["again"] = [*(body.get("again") or []), {"from": periods(m)[-1][0], "to": day, "reason": reason}]
+        over = [x for x in (body.get("stop"), *(a["to"] for a in body.get("again") or [])) if x]   # (listed again the day after, it's one time with the one before)
+        body["again"] = [*(body.get("again") or []), {"from": max([a for a, _ in periods(m) if a <= day][-1:] + over), "to": day, "reason": reason}]
     else:
         body.update(stop=day, status="Stopped", reason=reason)
         if not reason and not body.get("own"):
@@ -1875,7 +1882,12 @@ def started_again(db, pid, who, key, day):
     body = dict(body or {"key": key})
     if len(body.get("again") or []) >= AGAIN_MAX:
         raise EntryError("It has been started again too many times to keep another.")
-    body["again"] = [*(body.get("again") or []), {"from": day, "to": "", "reason": ""}]
+    past = body.get("again") or []
+    if past and not past[-1]["to"]:   # (started before, and over since by the records' own end)
+        past = [*past[:-1], {**past[-1], "to": max(ended, past[-1]["from"])}]
+    if past and day < past[-1]["to"]:
+        raise EntryError(f"It stopped on {past[-1]['to']}: give that day or a later one.")
+    body["again"] = [*past, {"from": day, "to": "", "reason": ""}]
     _keep(db, pid, who, key, eid, body)
     return before
 
