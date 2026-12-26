@@ -806,7 +806,7 @@ out["heard"] = heard.getvalue()
             return change
         damaged, wrong, needs = ("file", pb.DAMAGED_SAID), ("password", pb.WRONG_SAID), ("password", pb.NEEDS_SAID)
         early, newer = ("file", pb.TEST_SAID), ("newer", pb.NEWER_SAID)
-        ours = ("file", "This file isn't a Sanguity backup from a phone. If it holds health records, tap Start, then Add records, to add it.")
+        ours = ("file", "This file isn't a Sanguity backup from a phone. If it holds health records, use Add records in Sanguity to add it.")
         cases = [
             *((LOCKED, typed, needs) for typed in (None, "", "  ", "\n")),
             *((LOCKED, typed, wrong) for typed in (THEIR_PASSWORD, PASSWORD.upper(), PASSWORD.replace(" ", ""), PASSWORD[:-1], "short",
