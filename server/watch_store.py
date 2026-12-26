@@ -225,8 +225,27 @@ def _live(db, pid, names):
     if config.PHONE and not live.issuperset(ids):
         from . import phone
         if not phone.may_clear():
-            return sorted(live | ids - (_saving(names) - live))
+            return sorted(live | ids - _saving(names) - _undone(db, pid))   # (undone: one whose file couldn't be set aside)
     return sorted(ids & live)
+
+
+def _undone(db, pid):
+    """(phone mode) The numbers of the profile's imports that were undone, none where that list is damaged: what may be the person's is shown rather than lost."""
+    from . import phone_damage
+    try:
+        return {r[0] for r in db.execute("SELECT import_id FROM import_undos NOT INDEXED WHERE profile_id=?", (pid,))}   # (a wrong index could lack one)
+    except sqlite3.DatabaseError as e:
+        if phone_damage.passing(e):
+            raise
+        return set()
+
+
+def _lost(db, pid, ids):
+    """(phone mode) Which of these numbers, named by a merged file, are of imports whose row the database lost: nobody has it, and it wasn't undone."""
+    from . import phone
+    if not ids or phone.may_clear():
+        return set()
+    return {i for i in ids if 0 < i < 1 << 63 and not db.execute("SELECT 1 FROM imports WHERE id=?", (i,)).fetchone()} - _undone(db, pid)
 
 
 def _own(db, pid):
@@ -285,12 +304,21 @@ def _marks(pid, *kinds):
 
 
 def _listed(d):
-    """The names in a folder of watch data, none where it isn't there; in phone mode none where it can't be read now, either."""
+    """The names in a folder of watch data, none where it isn't there; in phone mode none where it can't be read now, either: nothing
+    may be taken for gone by that (_names)."""
     try:
         return os.listdir(d) if os.path.isdir(d) else []
     except OSError:
         if not config.PHONE:
             raise
+        return []
+
+
+def _names(d):
+    """The names in a folder of watch data, none where it isn't there. Raises OSError where that can't be told now."""
+    try:
+        return os.listdir(d)
+    except (FileNotFoundError, NotADirectoryError):
         return []
 
 
@@ -310,14 +338,13 @@ def _numbers(names):
 
 def _best(db, pid, again=False, also=()):
     """(phone mode) (the imports' watch data merged, as far as it can be read; the numbers of the imports in it; whether that's all they brought).
-    From the merged file where it's of the profile's own imports alone and has each: theirs, and saved, by the database and the marks (layers), whatever
-    stopped half-way. Else from the imports' own files, but where one of those can't be read and the merged file has it, from that and the others.
+    From the merged file where it's of the profile's own imports alone and has each: theirs, and saved, by the database and the marks (layers), or lost by a
+    damaged one (_lost), whatever stopped half-way. Else from the imports' own files, but where one of those can't be read and the merged
+    file has it, from that and the others.
     again: from their own wherever they can be, to write it anew. also: the numbers of imports whose row is gone in this transaction, taken as here."""
     target, current = _target(db, pid)
     try:
-        names, listed = os.listdir(imports_dir(pid)), True
-    except (FileNotFoundError, NotADirectoryError):
-        names, listed = [], True
+        names, listed = _names(imports_dir(pid)), True
     except OSError:
         names, listed = [], False
     files, theirs = _numbers(names), {0, *also, *(r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,)))}
@@ -328,7 +355,9 @@ def _best(db, pid, again=False, also=()):
     of = have.pop(MADE_OF, None) if have else None
     if have is not None and of is None and not any(n.startswith((STALE, SAVING, UNSAVED)) for n in names):   # (one from before that was noted)
         of = sorted(files)
-    of = set(of) if isinstance(of, list) and all(type(i) is int for i in of) and theirs.issuperset(of) else None
+    of = set(of) if isinstance(of, list) and all(type(i) is int for i in of) else None
+    if of is not None and not of <= theirs | _lost(db, pid, of - theirs):
+        of = None
     if of is not None and of >= files and not (again and of == files):
         return have, of, True
 
@@ -745,7 +774,7 @@ def _put_back(db, pid):
     from . import cycle_tracking
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,))}
     for d in (imports_dir(pid), cycle_tracking.imported_dir(pid)):
-        for name in _listed(d):
+        for name in _names(d):   # (one that can't be listed isn't empty: what comes next would delete what's in it)
             m = _ASIDE.fullmatch(name)
             iid = int(m.group(1) or m.group(2)) if m else None
             if iid in live and not os.path.exists(to := os.path.join(d, f"{iid}.json")):
@@ -755,10 +784,13 @@ def _put_back(db, pid):
 
 
 def summaries(pid):
-    """(phone mode) The files of the imports' own watch data there are, whether or not the import is."""
+    """(phone mode) The files of the imports' own watch data there are, whether or not the import is; None where that can't be told now."""
     from . import cycle_tracking
-    return {os.path.join(d, n) for d in (imports_dir(pid), cycle_tracking.imported_dir(pid))
-            for n in _listed(d) if n.endswith(".json") and n[:-5].isdecimal()}
+    try:
+        return {os.path.join(d, n) for d in (imports_dir(pid), cycle_tracking.imported_dir(pid))
+                for n in _names(d) if n.endswith(".json") and n[:-5].isdecimal()}
+    except OSError:
+        return None
 
 
 def _aside(path, name=UNSAVED):
@@ -801,15 +833,15 @@ def _made_whole(db, pid):
 def drop_unsaved(db, pid, was=None):
     """(phone mode) What saves that failed left of their watch data goes, as nothing of it was saved. was: the files there were before
     the one that failed now (summaries): only what it added is taken, and never by what the database says alone, which on a damaged
-    phone may lack an import that was saved. Each is first given a name that's no import's, which takes no room, so where the merged file
-    can't be written now, a later save does it, or the next start (migrate). One marked as being saved (SAVING) whose import isn't
-    the profile's was cut short: it goes too, or, where nothing may be deleted, it stays under such a name and is shown to nobody."""
+    phone may lack an import that was saved; None where that couldn't be told, and what it wrote goes by its mark alone.
+    Each is first given a name that's no import's, which takes no room, so where the merged file can't be written now, a later save does it, or the next
+    start (migrate). One marked as being saved (SAVING) whose import isn't the profile's was cut short: it goes too, or, where nothing may be deleted, it stays under such a name and is shown to nobody."""
     from . import cycle_tracking, phone
     folder = imports_dir(pid)
 
     def saved(iid):
         return db.execute("SELECT 1 FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone() is not None
-    for path in summaries(pid) - was if was is not None else ():
+    for path in (summaries(pid) or set()) - was if was is not None else ():
         if saved(int(os.path.basename(path)[:-5])):   # (by another save, in the meantime)
             continue
         if os.path.dirname(path) == folder:
@@ -829,19 +861,56 @@ def drop_unsaved(db, pid, was=None):
             _remove(os.path.join(folder, n))
 
 
-def pass_over(db, pid):
-    """(phone mode) Before an import gets its number: one that a file of watch data has already is passed over. No import has that file, or
-    the database lost it, and it must never become the new one's."""
-    from . import cycle_tracking
-    there = {int(os.path.basename(p)[:-5]) for p in summaries(pid)} | _saving(_listed(imports_dir(pid)))
-    # (and one whose data an undo set aside: the merged file may have it still)
-    there |= {int(m[1] or m[2]) for d in (imports_dir(pid), cycle_tracking.imported_dir(pid)) for n in _listed(d) if (m := _ASIDE.fullmatch(n))}
-    last = db.execute("SELECT MAX(IFNULL((SELECT MAX(id) FROM imports), 0), IFNULL((SELECT seq FROM sqlite_sequence WHERE name='imports'), 0))").fetchone()[0]
-    n = last
-    while n + 1 in there:   # (one by one: a restored folder may have any number)
+FAR = 1 << 40   # no phone has had as many imports: a number past it is damage. Far below phone_backup._MOST, past which no backup is brought back
+
+
+def _named(db, table, column, where="", how=""):
+    """The highest number up to FAR in that column of the table, and each one past it."""
+    of = f'FROM "{table}" {how} WHERE {where}typeof("{column}")=\'integer\' AND "{column}"'
+    return {r[0] for r in db.execute(f'SELECT MAX("{column}") {of} BETWEEN 1 AND {FAR} UNION ALL SELECT DISTINCT "{column}" {of} > {FAR}') if r[0]}
+
+
+def _named_anywhere(db):
+    """(phone mode) _named's of each column that names an import, by the schema. A damaged table is asked by its rows and by an index, and what neither
+    says is passed over; a phone that's busy, full or out of memory keeps its error."""
+    from . import phone_damage
+    out = set()
+    for table, column in db.execute("""SELECT m.name, c.name FROM sqlite_master m, pragma_table_info(m.name) c WHERE m.type='table' AND (c.name='import_id'
+                                       OR c.name IN (SELECT "from" FROM pragma_foreign_key_list(m.name) WHERE "table"='imports'))""").fetchall():
+        for how in ("", "NOT INDEXED"):
+            try:
+                out |= _named(db, table, column, how=how)
+            except sqlite3.DatabaseError as e:
+                if phone_damage.passing(e):
+                    raise
+                log.error("a table couldn't be asked for the imports it names: %s", type(e).__name__)
+    return out
+
+
+def new_number(db, pid):
+    """(phone mode) The number of the profile's next import: after the highest there has been, and none that a file of watch data has. No import has
+    that file, or the database lost it, and it must never become the new one's. On a phone that lost something, or its count, after every number that any
+    table still names too, and none of anyone's files or merged ones (_lost): one given again would have its undo take what's another import's."""
+    from . import cycle_tracking, phone
+    counted = _named(db, "sqlite_sequence", "seq", "name='imports' AND ")
+    named, pids = counted | _named(db, "imports", "id"), [pid]
+    damaged = not phone.may_clear() or not any(n <= FAR for n in counted)
+    if damaged:
+        named |= _named_anywhere(db)
+        pids = [r[0] for r in db.execute("SELECT id FROM profiles")]
+    there = {n for n in named if n > FAR}
+    for p in pids:
+        files = summaries(p)
+        there |= {int(os.path.basename(x)[:-5]) for x in files or ()} | _saving(_listed(imports_dir(p)))
+        if files is None or damaged:
+            of = (_opened(_target(db, p)[0]) or {}).get(MADE_OF)
+            there |= {i for i in of if type(i) is int} if isinstance(of, list) else set()
+        # (and one whose data an undo set aside: the merged file may have it still)
+        there |= {int(m[1] or m[2]) for d in (imports_dir(p), cycle_tracking.imported_dir(p)) for n in _listed(d) if (m := _ASIDE.fullmatch(n))}
+    n = max((n for n in named if n <= FAR), default=0) + 1
+    while n in there:   # (one by one: a restored folder may have any number)
         n += 1
-    if n > last and not db.execute("UPDATE sqlite_sequence SET seq=? WHERE name='imports'", (n,)).rowcount:
-        db.execute("INSERT INTO sqlite_sequence(name, seq) VALUES('imports', ?)", (n,))
+    return n
 
 
 def migrate(db):

@@ -340,8 +340,8 @@ def _rows(db, table, pid):
     return db.execute(f"SELECT COUNT(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0]
 
 
-def _also(db, pid, watched=True):
-    """{one of WORDS: how many}, each record in one of them. watched: False leaves the watch data out."""
+def _also(db, pid):
+    """{one of WORDS: how many}, each record in one of them, and of the watch data what can be read."""
     n = dict(records.made(db, pid, "also", None, lambda page, ids: _in_page(steady.loads(page))) or {})
 
     def add(key, k):
@@ -349,7 +349,7 @@ def _also(db, pid, watched=True):
     for table, key in IN_ALSO.items():
         if key != "family" or "family" not in n:   # (its rows are in the records' own list already)
             add(key, _rows(db, table, pid))
-    watch, have = watch_store.load(db, pid) or {} if watched else {}, settings.stored(db, "profile", pid)
+    watch, have = watch_store.load(db, pid) or {}, settings.stored(db, "profile", pid)
     days = {p[0] for m in _list(watch.get("metrics")) if isinstance(m, dict) and not str(m.get("key") or "").startswith(watch_store.READ_DAILY)
             for p in _list(m.get("pts")) if isinstance(p, list) and p}
     found = ecg.counts(watch)
@@ -630,7 +630,7 @@ def also(db, pid, uid):
     that says so, that one listed ended by others, and those that ended. allergies_none: that
     allergies_said says nothing but that none are known. kinds counts allergies and conditions only where their list is null."""
     watched = phone_damage.watch_opens(db, pid)
-    n, unread = _seen(db, pid, IN_ALSO, lambda there: _also(there, pid, watched))
+    n, unread = _seen(db, pid, IN_ALSO, lambda there: _also(there, pid))
     named, some = _named(db, pid, uid)
     n = {k: x for k, x in (n or {}).items() if named.get("allergies" if k == "no_allergies" else k) is None}   # (those with a list aren't counted beside it)
     unread = unread or (UNREAD_SAID if some or not watched or shut(db, pid) & set(SETTINGS_ALSO) else None)

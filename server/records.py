@@ -239,11 +239,12 @@ def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
     if loose:
         meta["costs"] = loose
 
+    number = None   # (the next one the database counts)
     if config.PHONE:
         from . import watch_store
-        watch_store.pass_over(db, pid)
-    iid = db.execute("INSERT INTO imports(profile_id, at, origin, format, meta, created_by) VALUES(?, ?, ?, ?, ?, ?)",
-                     (pid, now or dbm.now(), origin, fmt, _enc(meta), by)).lastrowid
+        number = watch_store.new_number(db, pid)
+    iid = db.execute("INSERT INTO imports(id, profile_id, at, origin, format, meta, created_by) VALUES(?, ?, ?, ?, ?, ?, ?)",
+                     (number, pid, now or dbm.now(), origin, fmt, _enc(meta), by)).lastrowid
     rows, secret = [], _key_secret(db)
     for n, e in enumerate(events, start=base + 1):
         key = str(e.get("id"))

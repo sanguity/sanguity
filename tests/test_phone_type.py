@@ -1236,7 +1236,7 @@ class Big(unittest.TestCase):
             took[what] = min(each)
         self.assertEqual([len(got["said"]), got["problems"]], [101, []])
         print({k: round(v * 1000) for k, v in took.items()}, "ms", file=sys.stderr)
-        self.assertLess(max(took.values()), .3, took)
+        self.assertLess(max(took.values()), 1, took)   # (a fifth of a second as a rule, a third on GitHub's slowest machine: this finds work that grows with the records)
 
 
 class OwnMedication(unittest.TestCase):

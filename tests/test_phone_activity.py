@@ -5,6 +5,7 @@ or can't be read, the app opens, and reminders, Medications, the Overview, expor
 - Each kind of file under watch/, damaged in each way, through a start, an add, an undo, an add that fails, and the app ended in an add or
   an undo: every day that was there is shown, as each is in two files, and nothing an undo took or a save never saved.
 - With both files of a day damaged the others are shown, and that something is missing is said, in the export and on Medications.
+- On a phone whose database once lost something, no import's days go, or come back once undone, without a word.
 - One person's damaged file changes nothing for the others.
 - What can't be put right at one start is at the next one that can; no file is deleted as it can't be read.
 
@@ -12,13 +13,13 @@ Phone mode, asked as the app does. Fictional data only.
 
   python3 tests/test_phone_activity.py
 """
-import collections, contextlib, errno, json, os, shutil, tempfile, unittest, zipfile
+import collections, contextlib, errno, json, os, shutil, sqlite3, tempfile, unittest, zipfile
 from unittest import mock
 
 import test_phone_move as move   # (first: it points the app at a folder of its own, in phone mode)
 from test_phone_move import WATCH, add, added, brought, files_of, inside, made, mode, new_profile, undone, visit
 
-from server import (crypto, cycle_tracking, db as dbm, ecg, med_reminders, medications, phone, phone_backup, phone_damage, phone_meds, phone_reminders, phone_undo,   # noqa: E402
+from server import (backup, config, crypto, cycle_tracking, db as dbm, ecg, med_reminders, medications, phone, phone_backup, phone_damage, phone_meds, phone_reminders, phone_undo,   # noqa: E402
                     profiles as prof, records, watch_store)
 
 KEY_A, KEY_B, KEY_C = (f"ecg:{c * 16}" for c in "abc")
@@ -444,6 +445,188 @@ class Lost(Walk):
             brought_back(path)
             shut(watch_store.imports_dir(r.pid)) if os.path.isdir(watch_store.imports_dir(r.pid)) else None
             self.assertEqual(shown(r.pid), {"ab"})
+
+
+class OnceDamaged(Walk):
+    """On a phone whose database once lost something, and beside a folder that can't be read: no import's days go or come back unsaid."""
+    test_a_start = test_an_add = test_an_undo = test_an_add_that_fails = test_the_app_ends = None
+
+    def lost(self, *sql):
+        """The phone noted as one that lost something, sql done as storage damage does it."""
+        with contextlib.closing(sqlite3.connect(config.DB_PATH)) as db, db:   # (its foreign keys off)
+            for q in sql:
+                db.execute(q)
+        self.assertTrue(phone_damage.note(made.DB, phone_damage.Left({}, False, False, {"imports"})))
+        self.assertFalse(phone.may_clear())
+
+        def sound():
+            phone_damage.begins()
+            dbm.meta_set(made.DB, phone_damage.LOST_META, None)
+        self.addCleanup(sound)
+
+    @contextlib.contextmanager
+    def unlisted(self, folder, when=lambda: True):
+        """The phone can't list the folder, once, when that's asked."""
+        real, failed = os.listdir, []
+
+        def listdir(path="."):
+            if path == folder and not failed and when():
+                failed.append(path)
+                raise OSError(errno.EIO, "made up")
+            return real(path)
+        with mock.patch.object(os, "listdir", listdir):
+            yield
+        self.assertTrue(failed)
+
+    def test_a_folder_that_cant_be_listed_as_a_save_begins(self):
+        """And the save fails: what it wrote goes, and not the file of an import whose row was lost."""
+        r = robin()
+        self.lost(f"DELETE FROM imports WHERE id={r.a}")
+        jid, real, begun = added(r.pid, files_of(watch=watch_of("c", KEY_C))), watch_store.drop_unsaved, []
+
+        def drops(*a):
+            real(*a)
+            begun.append(a)
+        with mock.patch.object(watch_store, "drop_unsaved", drops), self.unlisted(watch_store.imports_dir(r.pid), lambda: begun):   # weakened: the real one, noted
+            with mock.patch.object(phone_undo, "keep", side_effect=KeyError("no")):   # weakened: an error once everything else is written
+                self.assertIn("Nothing was saved.", add(r.pid, jid)["said"])
+        for do in (lambda: None, opened_again):
+            do()
+            self.assertEqual(shown(r.pid), {"ab"})
+            self.assertEqual({n for n in os.listdir(watch_store.imports_dir(r.pid)) if n[0] != "."}, {f"{r.a}.json", f"{r.b}.json"})
+
+    def test_a_folder_that_cant_be_listed_at_a_start(self):
+        """What an undo that never went through set aside stays for the next one."""
+        r = robin()
+        at = watch_store.layer_path(r.pid, r.b)
+        os.rename(at, os.path.join(watch_store.imports_dir(r.pid), f"{watch_store.UNDOING}{r.b}-0a1b2c3d"))
+        with self.unlisted(watch_store.imports_dir(r.pid)):
+            opened_again()
+        self.assertEqual(shown(r.pid), {"ab"})
+        opened_again()
+        self.assertEqual((shown(r.pid), os.path.isfile(at)), ({"ab"}, True))
+
+    def test_what_only_the_merged_file_has(self):
+        """An import's row and its own file are lost: its days are shown, the next import doesn't get its number, and an add keeps them."""
+        r = robin()
+        self.lost(f"DELETE FROM imports WHERE id={r.b}", "DELETE FROM sqlite_sequence WHERE name='imports'")
+        gone(watch_store.layer_path(r.pid, r.b))
+        self.assertEqual(shown(r.pid), {"ab"})
+        iid = brought(r.pid, files_of(watch=watch_of("c", KEY_C)))[1]["import"]
+        self.assertNotEqual(iid, r.b)
+        for do in (lambda: None, opened_again):
+            do()
+            self.assertEqual((shown(r.pid), watch_store.lacks(r.pid)), ({"abc"}, False))
+        self.assertEqual(inside("POST", f"/api/profiles/{r.pid}/imports/{iid}/undo").status_code, 409)   # (they'd be lost by it)
+        self.assertEqual(shown(r.pid), {"abc"})
+
+    def twice(self, r):
+        """What Robin adds next, undone and added again: its numbers."""
+        got = []
+        for _ in range(2):
+            got.append(brought(r.pid, files_of(events=[visit(7, "Another exam")], watch=watch_of("c", KEY_C)))[1]["import"])
+            self.assertEqual(shown(r.pid), {"abc"})
+            undone(r.pid, got[-1])
+        self.assertEqual(shown(r.pid), {"ab"})
+        return got
+
+    def test_another_persons_activity_whose_rows_were_lost(self):
+        """The rows of Olive's imports and the count of them are lost: what Robin adds and undoes hides none of her days, from her files or her merged one."""
+        for left in ("files", "merged"):
+            with self.subTest(left):
+                self.setUp()
+                r, olive = robin(), robin()
+                self.lost(f"DELETE FROM imports WHERE id IN ({olive.a}, {olive.b})", "DELETE FROM sqlite_sequence WHERE name='imports'")
+                if left == "merged":
+                    gone(watch_store.imports_dir(olive.pid))
+                self.assertFalse({olive.a, olive.b} & set(self.twice(r)))
+                self.assertEqual((shown(olive.pid), exported(olive.pid)[0]), ({"ab"}, "ab"))
+                brought(olive.pid, files_of(watch=watch_of("c", KEY_C)))
+                self.assertEqual(shown(olive.pid), {"abc"})
+
+    def test_another_persons_records_whose_import_was_lost(self):
+        """Her export still has them, and what Robin adds and undoes takes none of them."""
+        r, olive = robin(), new_profile()
+        iid = brought(olive, files_of(events=[visit(1, "Her exam"), visit(2, "Her other exam")]))[1]["import"]
+        self.lost(f"DELETE FROM imports WHERE id={iid}", "DELETE FROM sqlite_sequence WHERE name='imports'", f"UPDATE jobs SET import_id=NULL WHERE import_id={iid}")
+        hers = lambda: made.DB.execute("SELECT id, body FROM events WHERE profile_id=? AND import_id=?", (olive, iid)).fetchall()   # noqa: E731
+        was = [tuple(x) for x in hers()]
+        self.assertEqual(len(was), 2)
+        self.assertNotIn(iid, self.twice(r))
+        self.assertEqual([tuple(x) for x in hers()], was)
+
+    def test_a_number_no_phone_could_have_reached(self):
+        """One that a damaged row names, or the count, stops no later import, nor makes numbers that a backup can't be brought back with."""
+        most = 2**63 - 1
+        self.addCleanup(made.DB.execute, "UPDATE sqlite_sequence SET seq=1000 WHERE name='imports'")   # (what the tests after count from)
+        for sql in ("UPDATE jobs SET import_id={}", "UPDATE sqlite_sequence SET seq={} WHERE name='imports'",
+                    "INSERT INTO import_undos(profile_id, import_id, at, by_name, entry) VALUES((SELECT MAX(id) FROM profiles), {}, 0, 'x', 'x')",
+                    "INSERT INTO imports(id, profile_id, at, origin, format) VALUES({}, (SELECT MAX(id) FROM profiles), 0, 'upload', 'sanguity')"):
+            for number in (most, 2**53):
+                with self.subTest(sql, number=number):
+                    self.setUp()
+                    made.DB.execute("UPDATE sqlite_sequence SET seq=1000 WHERE name='imports'")
+                    r = robin()
+                    brought(r.pid, files_of(events=[visit(1, "Exam")]))
+                    self.lost(sql.format(number))
+                    got = []
+                    for _ in range(2):
+                        with dbm.transaction(made.DB):
+                            got.append(records.store(made.DB, r.pid, {"events": [], "details": {}, "labs": [], "costs": []}, "upload", fmt="sanguity"))
+                    self.assertEqual(got, [r.b + 2, r.b + 3])
+
+    def test_a_number_that_cant_be_asked_for_now(self):
+        """A table that's busy, or memory that's short, ends the save, to be tried again; one that's damaged doesn't."""
+        r = robin()
+        self.lost()
+
+        class Db:
+            def __init__(self, code):
+                self.code = code
+
+            def execute(self, sql, *a):
+                if "import_undos" in sql and "MAX" in sql:
+                    e = sqlite3.OperationalError("made up")
+                    e.sqlite_errorcode = self.code
+                    raise e
+                return made.DB.execute(sql, *a)
+        for code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_NOMEM):
+            self.assertRaises(sqlite3.OperationalError, watch_store.new_number, Db(code), r.pid)
+        self.assertEqual(watch_store.new_number(Db(sqlite3.SQLITE_CORRUPT), r.pid), r.b + 1)
+
+    def test_an_undone_import_stays_undone(self):
+        """Its file couldn't be looked at as it was undone, and can be again."""
+        r = robin()
+        self.lost()
+        at, real = watch_store.layer_path(r.pid, r.a), os.path.isfile
+        with mock.patch.object(os.path, "isfile", lambda p: p != at and real(p)):
+            undone(r.pid, r.a)
+        self.assertTrue(os.path.isfile(at))
+        for do in (lambda: None, opened_again):
+            do()
+            self.assertEqual((shown(r.pid), exported(r.pid)[0]), ({"b"}, "b"))
+
+    def test_also_saved_lists_what_can_be_read(self):
+        r = robin()
+        bit(watch_store.layer_path(r.pid, r.a))
+        gone(watch_store.own_path(r.pid))
+        got = ok("GET", f"/api/profiles/{r.pid}/phone/also")
+        self.assertEqual({k["kind"]: k["n"] for k in got["kinds"] if k["kind"] in ("activity", "workouts", "ecgs")}, {"activity": 1, "workouts": 1, "ecgs": 1})
+        self.assertTrue(got["unread"])
+
+    def test_a_backup_says_which_folder_it_lacks(self):
+        """One that can't be listed. A server's backup is as it was."""
+        for folder in (top, watch_store.waves_dir):
+            with self.subTest(folder.__name__):
+                self.setUp()
+                r = robin()
+                self.assertIsNone(backed_up()[1])
+                os.chmod(folder(r.pid), 0o300)
+                self.assertIn("not in this backup: 1 file of watch and phone data", backed_up()[1])
+                self.assertEqual(shown(r.pid), {"ab"})
+                lacks = {}
+                backup.create(dest=os.path.join(made.TMP, "server"), lacks=lacks)
+                self.assertEqual(lacks, {})
 
 
 if __name__ == "__main__":
