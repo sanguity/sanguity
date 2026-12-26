@@ -838,7 +838,10 @@ class SlimPages:
                 return
             if start["status"] == 200:
                 data = self.files[path]
-                headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+                mine = {b"content-length", *([b"cache-control"] if path.startswith("/js/joined-") else [])}   # (a joined file's is main.py's own)
+                headers = [(k, v) for k, v in start["headers"] if k.lower() not in mine]
+                if len(mine) > 1:
+                    headers.append((b"cache-control", main.FONT_CACHE.encode()))
                 headers.append((b"content-length", str(len(data)).encode()))
             else:
                 data, headers = b"".join(body), start["headers"]
