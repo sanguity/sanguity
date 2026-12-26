@@ -207,6 +207,15 @@ def _files(db, pid, upload_id):
     return out, twice
 
 
+def _whole(db, pid, upload_id):
+    """Whether the list of the upload's files and each of them can be read."""
+    try:
+        _files(db, pid, upload_id)
+    except (crypto.KeyError_, FileNotFoundError, uploads.UploadError):
+        return False
+    return True
+
+
 def keep(db, pid, jid, who, title=None, day=None, one=False):
     """The files of waiting import jid as documents of profile pid (who: the account's row), of the paper's day (YYYY-MM-DD; None:
     today's): {"docs": [{"doc", "title", "import"}], "import": the first's, "said"}. title: one document's alone. one: the JPEGs, two or
@@ -274,7 +283,7 @@ def keep(db, pid, jid, who, title=None, day=None, one=False):
             raise Refused(str(e) + NOTHING_SAID, 409 if isinstance(e, sandbox.Stopped) else 503 if isinstance(e, sandbox.NoReader) else 400) from None
         if isinstance(e, ValueError) and jobs.said_by_the_app(e):   # the reader's own words
             raise Refused(str(e).removesuffix(NOTHING_SAID) + NOTHING_SAID) from None
-        if isinstance(e, (crypto.KeyError_, FileNotFoundError)):   # (one of its files, or the list of them)
+        if isinstance(e, (crypto.KeyError_, FileNotFoundError)) and not _whole(db, pid, r["upload_id"]):   # (one of its files, or the list of them; else a record's)
             log.error("import job %s: its files couldn't be kept: a copy is damaged or gone", jid)
             raise Refused(DAMAGED_SAID) from None
         if isinstance(e, OSError):

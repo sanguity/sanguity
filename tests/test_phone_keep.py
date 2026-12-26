@@ -683,6 +683,18 @@ class Refused(Keeping):
                 self.assertEqual(kept(pid)["documents"], 0)
                 self.assertEqual(inside("POST", f"/api/profiles/{pid}/jobs/{jid}/discard").status_code, 200)
 
+    def test_something_else_is_damaged(self):
+        """A photo that's whole isn't called damaged for a record that is: that's said as anywhere else, and the photo waits."""
+        pid = new_profile()
+        add_all(pid, [("labs.csv", CSV)])
+        jid = sent(pid, [("letter.jpg", JPEG)])
+        with contextlib.closing(dbm.connect()) as db, db:
+            db.execute("UPDATE results SET body=? WHERE profile_id=?", (crypto.FIELD + "AAAA", pid))
+        before = kept(pid)
+        r = keep(pid, jid)
+        self.assertEqual((r.status_code, kept(pid)), (409, before), r.body)
+        self.assertIn("can't be read, so", r.json()["detail"])
+
     def test_its_profile_removed_meanwhile(self):
         for module, step in ((phone_keep, "_checked"), (doc_add, "_written")):
             with self.subTest(step):
