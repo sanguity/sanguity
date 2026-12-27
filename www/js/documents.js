@@ -350,7 +350,7 @@ function docOnDraw(on) {
   docUI.on.hidden = !on.length;
   docUI.on.replaceChildren(...on.map(([text, take], i) => el("button", {class: "doc-on", type: "button", id: `docOn${i}`,
     "aria-label": `Remove filter ${text}`, onclick: () => off(take, i)}, el("span", {text}), icon("x"))),
-  ...(on.length ? [el("button", {class: "btn small", type: "button", id: "docOnClear", text: "Clear filters", onclick() {
+  ...(on.length ? [el("button", {class: "doc-on-clear", type: "button", id: "docOnClear", text: "Clear filters", onclick() {
     for (const x of Object.values(docState.facets)) x.clear();
     docState.key = false; docState.shown = DOC_PAGE;
     docDraw();
