@@ -123,6 +123,9 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 - A document's Details say what a rule set on it, and which rule (#1402)
 - A document you added waits in the Inbox with a suggested date, From and title from its text; **Use these** files it with them, **Not these** puts them away (#1402)
 - Documents: **Save this view…** keeps the filters, search and sort shown under a name of your own, on that profile: no one else on it sees your views, and neither a share link nor an export carries them; pin up to three to the Overview, each a card of its five newest documents (#1402)
+- Documents lists 25 at a time, with Show more. The filters that are on are said over the list, each with a button that
+  takes it off, and Clear filters; the number beside a filter is what ticking it would show, with the search and the
+  other filters as they are; a long filter shows its most used values, then Show all
 - Explanations: `explanations.json` holds plain-language text on what a lab measures and why it is commonly done, five
   labs to start, each run through a wording lint that checks for words about a person's own result, and anyone
   signed in can read it from `GET /api/explanations`. A "?" beside such a lab on Labs, the heatmap, the Overview's key

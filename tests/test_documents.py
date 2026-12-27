@@ -209,6 +209,33 @@ class SearchWords(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class FacetCounts(unittest.TestCase):
+    """www/js/documents.js docCounted and docFew: a value's count is what ticking it would show; a long facet draws the
+    values most documents have, and every one ticked"""
+
+    def js(self, expr):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        return page_js(expr, ["dates.js", "documents.js"], AGAIN_PAGE + """
+          var row = (kind, year, more) => ({kind, year, tags: [], from: "", source: "", linked: 1, key: false, inbox: false, ...more}),
+            R = [row("letter", "2025"), row("letter", "2024"), row("lab", "2025", {key: true}), row("bill", "2024", {inbox: true, linked: 0})];""")
+
+    def test_a_count_leaves_out_its_own_facet_only(self):
+        self.assertEqual(self.js("""(() => { docState.facets.kind.add("letter"); docState.facets.year.add("2025");
+            return ["kind", "year", "from"].map(n => docCounted(R, n).map(r => r.kind + r.year)); })()"""),
+                         [["letter2025", "lab2025"], ["letter2025", "letter2024"], ["letter2025"]])
+        self.assertEqual(self.js("""(() => { docState.key = true; docState.facets.year.add("2025");
+            return ["key", "kind"].map(n => docCounted(R, n).length); })()"""), [2, 1])
+        self.assertEqual(self.js("""(() => { docState.view = "inbox"; return docCounted(R, "linked").length; })()"""), 1)
+
+    def test_a_long_facet_draws_the_most_used_and_the_ticked(self):
+        few = """(() => { const v = [..."abcdefghijkl"].map(x => [x, x]); docState.facets.from.add("b");
+            const some = docFew("from", v, x => x.charCodeAt(0)).map(([x]) => x).join(""); docWide.add("from");
+            return [some, docFew("from", v, () => 1).length, docFew("year", v, x => x.charCodeAt(0)).map(([x]) => x).join(""), docFew("tag", v.slice(0, 8), () => 1).length]; })()"""
+        self.assertEqual(self.js(few), ["bghijkl", 12, "abcdef", 8])
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class FoundAgain(unittest.TestCase):
     """www/js/util-app.js docsFound, with core.js's and palette.js's copies: a search of the documents' text is asked again
     once the records changed, a text was read, or, while one is still being read, a few seconds later"""
