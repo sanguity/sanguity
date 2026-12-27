@@ -25861,6 +25861,91 @@ def doc_rules_link_1401_check(check, browser, base, cookies):
     return errs
 
 
+# 60 documents drawn from the profile's one, in the page alone: 10 senders (most from Clinic J, then I…), two Kinds, two years
+DOC_MANY = """() => { const d = docList.docs[0], e = byId.get(d.events[0]), docs = [];
+    for (let i = 0; i < 60; i++) { const id = 910000 + i, who = "JJJJJJJJJJJJIIIIIIIIIHHHHHHHHGGGGGGGFFFFFFEEEEEDDDDCCCBBBAAA"[i];
+        byId.set(id, {...e, id, title: "Paper " + i, ts: Date.UTC(i % 2 ? 2025 : 2024, 5, 1 + i % 28, 12), doc: {from: "Clinic " + who, tags: []}});
+        docs.push({...d, doc: "many" + i, kind: i % 3 ? "letter" : "lab", events: [id]}); }
+    docList = {...docList, docs}; docLoad = () => {}; docDraw(); }"""
+
+
+def doc_narrow_check(check, browser, base, cookies):
+    """Many documents on the Documents tab: 25 rows at first and 25 more on asking; a long facet's six values most
+    documents have, then Show all; each count what ticking the value would show; what's ticked said over the list, each
+    taken off by its own button, and Clear filters, which leaves the search alone. By keyboard, on a phone and with axe.
+    On a new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, held = [], "Many papers (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    facet = """n => { const f = [...document.querySelectorAll('#docFacets fieldset')].find(f => f.querySelector('legend').textContent === n);
+        return f && [...f.querySelectorAll('label')].map(x => x.textContent); }"""
+    rows, focus = "document.querySelectorAll('#docList .doc-row').length", "document.activeElement.id"
+    count, ons = "document.getElementById('docCount').textContent", "[...document.querySelectorAll('#docOn .doc-on')].map(b => [b.textContent, b.getAttribute('aria-label')])"
+    try:
+        docs1401_profile(page, base, name, ["paper one of many"], held)
+        js(DOC_MANY)
+        first = [js(rows), js("document.getElementById('docMore').textContent"), js("document.getElementById('docOn').checkVisibility()")]
+        page.focus("#docMore")
+        page.keyboard.press("Enter")
+        second = [js(rows), js("document.getElementById('docMore').textContent"), js("[...document.querySelectorAll('#docList li')].findIndex(l => l.contains(document.activeElement))")]
+        check("Documents, 60 of them: 25 rows, “Show 25 more of 35”; pressed by keyboard, 50, focus on the first new row, “Show 10 more of 10”",
+              first == [25, "Show 25 more of 35", False] and second == [50, "Show 10 more of 10", 25], [first, second])
+        few = js(facet, "From")
+        page.focus("#docAll-from")
+        page.keyboard.press("Enter")
+        every = [js(facet, "From"), js(focus), js("document.activeElement.textContent + document.activeElement.getAttribute('aria-expanded')")]
+        page.keyboard.press("Enter")
+        check("…From's ten senders: the six most documents are from, A to Z, then Show all 10, and Show fewer, focus kept",
+              few == ["Clinic E (5)", "Clinic F (6)", "Clinic G (7)", "Clinic H (8)", "Clinic I (9)", "Clinic J (12)"] and len(every[0]) == 10
+              and every[1:] == ["docAll-from", "Show fewertrue"] and js(facet, "From") == few and js(focus) == "docAll-from", [few, every])
+        page.check("#docFacets label:has-text('Clinic J')")
+        page.check("#docFacets label:has-text('Lab report')")
+        got = [js(count), js(facet, "Kind"), js(facet, "From")[-1], js(facet, "Year"), js(ons), js(rows)]
+        check("…Clinic J and Lab report ticked: 4 of 60; each count what ticking it would show (Letter 8, Clinic J 4, two a year); both said over the list",
+              got == ["4 of 60 documents", ["Letter (8)", "Lab report (4)"], "Clinic J (4)", ["2025 (2)", "2024 (2)"],
+                      [["Kind: Lab report", "Remove filter Kind: Lab report"], ["From: Clinic J", "Remove filter From: Clinic J"]], 4], got)
+        found = []
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            found += axe_check(page, f"Documents, filters on, {scheme}")[0]
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(300)
+        high = js("Math.min(...[...document.querySelectorAll('#docOn button')].map(b => b.getBoundingClientRect().height))")
+        found += phone_fits(page, "Documents, filters on, 320 px") + axe_check(page, "Documents, filters on, 320 px")[0]
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(300)
+        check("…axe finds nothing serious, light or dark; at 320 px they fit, 44 px tall", not found and high >= 44, [found, high])
+        page.focus("#docOn0")
+        page.keyboard.press("Enter")
+        one = [js(count), js(ons), js(focus)]
+        page.keyboard.press("Enter")
+        none = [js(count), js(ons), js(focus)]
+        check("…taken off by keyboard, one by one: focus on the next, then the search",
+              one == ["12 of 60 documents", [["From: Clinic J", "Remove filter From: Clinic J"]], "docOn0"] and none == ["60 documents", [], "docQ"], [one, none])
+        page.fill("#docQ", "paper 1")
+        page.check("#docFacets label:has-text('Lab report')")
+        n = js(count)
+        page.click("#docOnClear")
+        left = [js("document.getElementById('docQ').value"), js(ons), js(focus), js("docFacetsOn()")]
+        page.fill("#docQ", "nothing has this")
+        page.wait_for_timeout(50)
+        zero = js(facet, "Kind")
+        page.check("#docFacets label:has-text('Lab report')")
+        twice = js("[...document.querySelectorAll('#view-documents button')].filter(b => b.textContent === 'Clear filters').length")
+        check("…with a search: the counts follow it, Clear filters leaves it; nothing found, one Clear filters",
+              n.endswith(" of 60 documents") and left == ["paper 1", [], "docQ", 0] and zero == ["Letter (0)", "Lab report (0)"] and twice == 1, [n, left, zero, twice])
+    except Exception as e:
+        check("Many documents, narrowed, ran", False, stopped(e))
+    finally:
+        if held.get("pid"):
+            docs1401_gone(page, base, held["pid"], name)
+        ctx.close()
+    return errs
+
+
 def doc_waiting_1401_check(check, browser, base, cookies):
     """(#1401) The wait for a document still to be read: time away doesn't use up its limit and it asks once on return;
     words being typed in the facets and an open "Text in this PDF" are left as they are; a refused list ends it; the
@@ -48157,6 +48242,8 @@ def main():
             check("…and no script fails once the sign-in has ended on Documents (#1400)", not errs_doc_signed_out_1400_check, errs_doc_signed_out_1400_check)
             errs_doc_rules_link_1401_check = doc_rules_link_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails in the link to Document rules (#1401)", not errs_doc_rules_link_1401_check, errs_doc_rules_link_1401_check)
+            errs_doc_narrow = doc_narrow_check(check, browser, base, page.context.cookies())
+            check("…and no script fails with many documents narrowed", not errs_doc_narrow, errs_doc_narrow)
             errs1401w = doc_waiting_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails while waiting for a document to be read (#1401)", not errs1401w, errs1401w)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())

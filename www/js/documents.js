@@ -11,7 +11,9 @@
    search with snippets, 300 ms after the last key, in the request's body so no word is in an address), each word in any
    of them; a document found by its text says the words around the match ("in its text: “…”"). An answer for an older query or
    another profile is dropped (docSeq). The facets (Kind, Tags, From, Year, Source, Linked, Key documents only) are OR
-   within one and AND across them; on a phone they're a sheet opened by Filters.
+   within one and AND across them; on a phone they're a sheet opened by Filters. A value's count is the documents ticking
+   it would show, under the view, the search and the other facets' ticks. A facet with many values draws a few (docFew),
+   the rest under Show all. What's ticked is said over the list too (docOnDraw), each with its own button that takes it off.
 
    Linked records (documents 3b, #1766; doc-links.js): each document's links come with the list; a row whose links
    are all gone (unlinked, or their records no longer here; one hidden on the Timeline still counts, #1905) says "Not linked to any record", and the Linked facet's one
@@ -35,7 +37,9 @@
 "use strict";
 const DOC_KINDS = {letter: "Letter", report: "Report", imaging: "Imaging", lab: "Lab report", referral: "Referral",
   rx: "Prescription", bill: "Bill or statement", insurance: "Insurance", appeal: "Appeal", form: "Form or consent", key: "Key document", other: "Other"};
-const DOC_PAGE = 100;   // rows drawn at first, and each Show more (1,000 would cost the tab its element budget)
+const DOC_PAGE = 25;   // rows drawn at first, and each Show more (a screen or two; 1,000 would cost the tab its element budget)
+const DOC_FEW = 6;   // a facet's values drawn before its Show all, when it would hide 3 or more
+const docWide = new Set();   // the facets whose every value is shown (kept for the visit)
 const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set(), linked: new Set()},
   key: false, shown: DOC_PAGE, picked: new Set(), pid: null};   // pid: the profile its tags and Froms are of (documents 5)
 let docList = null;   // {pid, docs} once loaded; {pid, loading: true} on its way; {pid, failed: true}
@@ -280,6 +284,7 @@ function docRows() {
   return out;
 }
 const docInboxCount = () => docRows().filter(r => r.inbox).length;
+const docHit = () => docFound.q === docState.q.trim() && docFound.pid === (PROFILE && PROFILE.id) ? docFound.hit : () => undefined;   // the text search's answer, when it's for this query
 const docFacetsOn = () => Object.values(docState.facets).reduce((n, s) => n + s.size, 0) + (docState.key ? 1 : 0);
 function docPasses(r, st = docState) {
   const f = st.facets;
@@ -292,17 +297,23 @@ function docPasses(r, st = docState) {
    and a saved view's card's (doc-views.js docViewFill) */
 const docTextHits = j => r => j.words?.[r.doc] && {words: j.words[r.doc], snip: j.snippets?.[r.doc]};
 function docMatch(all, st, hit) {
-  const words = docWords(st.q.trim()), rows = [];
-  for (const r of all) {
-    if (!docPasses(r, st)) continue;
-    if (!words.length || words.every(w => r.words.includes(w))) { rows.push({...r, snip: null}); continue; }
-    const h = hit(r);
-    if (h && words.every(w => r.words.includes(w) || h.words.includes(w))) rows.push({...r, snip: h.snip || null});
-  }
-  const title = r => (r.e.title || "").toLowerCase();
+  const rows = docSearched(all.filter(r => docPasses(r, st)), st.q, hit), title = r => (r.e.title || "").toLowerCase();
   return rows.sort(st.sort === "title" ? (a, b) => title(a).localeCompare(title(b)) || b.e.ts - a.e.ts
     : st.sort === "old" ? (a, b) => a.e.ts - b.e.ts || a.doc.localeCompare(b.doc) : (a, b) => b.e.ts - a.e.ts || a.doc.localeCompare(b.doc));
 }
+/* those of rows the search q finds, each with the words around its match in its text, or none */
+function docSearched(rows, q, hit) {
+  const words = docWords(q.trim()), out = [];
+  for (const r of rows) {
+    if (!words.length || words.every(w => r.words.includes(w))) { out.push({...r, snip: null}); continue; }
+    const h = hit(r);
+    if (h && words.every(w => r.words.includes(w) || h.words.includes(w))) out.push({...r, snip: h.snip || null});
+  }
+  return out;
+}
+/* the rows a facet's counts are of: those found (the search's), under the view and every facet but its own (name; "key":
+   Key documents only), so a count is what ticking that value would show */
+const docCounted = (found, name, st = docState) => found.filter(r => docPasses(r, name === "key" ? {...st, key: false} : {...st, facets: {...st.facets, [name]: new Set()}}));
 /* the text search: from 3 letters, 300 ms after the last key; its answer kept only for the query and profile it was asked for */
 function docTextSearch() {
   clearTimeout(docTimer);
@@ -327,6 +338,26 @@ function docClear() {
   announce("Filters cleared.");
   docUI.q.focus();
 }
+/* over the list, each facet value ticked as a button that takes it off, then Clear filters: those alone, the view and the
+   search staying (docClear, offered when nothing matches, clears them too). on: [[its words, what takes it off]] */
+function docOnDraw(on) {
+  const off = (take, i) => {
+    take(); docState.shown = DOC_PAGE;
+    keepFocus(docDraw);
+    const left = docUI.on.querySelectorAll(".doc-on");
+    (left[Math.min(i, left.length - 1)] || docUI.q).focus();   // (the next one, or the last; none left, the search)
+  };
+  docUI.on.hidden = !on.length;
+  docUI.on.replaceChildren(...on.map(([text, take], i) => el("button", {class: "doc-on", type: "button", id: `docOn${i}`,
+    "aria-label": `Remove filter ${text}`, onclick: () => off(take, i)}, el("span", {text}), icon("x"))),
+  ...(on.length ? [el("button", {class: "btn small", type: "button", id: "docOnClear", text: "Clear filters", onclick() {
+    for (const x of Object.values(docState.facets)) x.clear();
+    docState.key = false; docState.shown = DOC_PAGE;
+    docDraw();
+    announce("Filters cleared.");
+    docUI.q.focus();
+  }})] : []));
+}
 function docBuild() {
   const q = el("input", {class: "search", id: "docQ", type: "search", placeholder: "Search titles, text, tags, From and notes", autocomplete: "off"});
   q.addEventListener("input", () => { docState.q = q.value; docState.shown = DOC_PAGE; docTextSearch(); docDraw(); });
@@ -343,13 +374,14 @@ function docBuild() {
     el("label", {class: "vh", for: "docQ", text: "Search documents"}),
     el("span", {class: "search-box"}, icon("search"), q), sort, btn);
   const count = el("p", {id: "docCount", class: "doc-count", role: "status"});
+  const on = el("div", {id: "docOn", class: "doc-ons", role: "group", "aria-label": "Filters on", hidden: ""});
   const reading = el("p", {id: "docReading", class: "doc-reading"});   // (#1401, docWaitSaid; announced once, not each count)
   const list = el("ul", {id: "docList", class: "doc-list"});
   const more = el("div", {class: "doc-more"});
   const empty = el("div", {class: "doc-empty"});
   // for owners and editors: every row now in the list chosen (doc-bulk.js)
   const pickAll = el("button", {class: "btn small", type: "button", id: "docPickAll", hidden: "", text: "Select all shown", onclick: () => docPickShown()});
-  const main = el("div", {class: "doc-main"}, el("div", {class: "doc-counts"}, count, pickAll), reading, list, more, empty);
+  const main = el("div", {class: "doc-main"}, el("div", {class: "doc-counts"}, count, pickAll), on, reading, list, more, empty);
   const body = el("div", {class: "doc-body"}, facets, main);
   // the page's head (documents 2, #1400): Add documents (doc-add.js) for those who can add, with documents or none
   const add = el("button", {class: "btn primary", type: "button", id: "docAdd", text: "Add documents", onclick: () => docAddOpen()});
@@ -358,7 +390,7 @@ function docBuild() {
   const rules = el("a", {id: "docRulesLink", class: "doc-rules-link", text: "Document rules"});
   const head = el("div", {id: "docHead", class: "doc-head"}, rules, add);
   const wrap = el("div", {class: "card docs-card"}, head, tools, body);
-  docUI = {wrap, head, rules, add, tools, q, sort, btn, facets, sheet, count, pickAll, reading, list, more, empty, body};
+  docUI = {wrap, head, rules, add, tools, q, sort, btn, facets, sheet, count, pickAll, on, reading, list, more, empty, body};
   PHONE.addEventListener("change", () => { if (docUI.wrap.isConnected) { docPlace(); if (!PHONE.matches) sheet.close(); } });
   // the wait for a document being read: put off as another tab is shown, taken up as this one is shown again
   const view = $("#view-documents");
@@ -400,22 +432,40 @@ function renderDocuments() {
   docDraw();
   docWaitWatch();
 }
+/* which of a facet's values to draw: all, or when there are many, DOC_FEW of them in their own order: those most
+   documents have (years: the newest), and every one ticked. many: a value's documents, whatever else is ticked, so the
+   same ones stay as filters change */
+function docFew(name, values, many) {
+  if (docWide.has(name) || values.length < DOC_FEW + 3) return values;
+  const top = name === "year" ? values : [...values].sort((a, b) => many(b[0]) - many(a[0]));
+  const few = new Set(top.slice(0, DOC_FEW).map(([v]) => v));
+  return values.filter(([v]) => few.has(v) || docState.facets[name].has(v));
+}
 /* one facet: a fieldset of labelled checkboxes, each with its count; none drawn with fewer values than least (a Kind
    or a Year every document shares says nothing; a tag or a From only some have does); drawn whenever one of its
-   values is ticked. pick: a row's value, or its values (its tags); text: a value's words, or a node (a tag's chip) */
-function docFacet(name, legend, values, rows, pick, least = 2) {
+   values is ticked. all: every row; found: the search's (docCounted). pick: a row's value, or its values (its tags);
+   text: a value's words, or a node (a tag's chip) */
+function docFacet(name, legend, values, all, found, pick, least = 2) {
   if (values.length < least && !values.some(([v]) => docState.facets[name].has(v))) return null;
-  const on = docState.facets[name];
-  return el("fieldset", {class: "doc-facet"}, el("legend", {text: legend}), ...values.map(([v, text], i) => {
-    const id = `docF-${name}-${i}`, n = rows.filter(r => [].concat(pick(r)).includes(v)).length;
+  const on = docState.facets[name], tally = rows => { const n = new Map(); for (const r of rows) for (const v of [].concat(pick(r))) n.set(v, (n.get(v) || 0) + 1); return v => n.get(v) || 0; };
+  const n = tally(docCounted(found, name)), few = docFew(name, values, tally(all));
+  const wide = docWide.has(name) && values.length >= DOC_FEW + 3;
+  return el("fieldset", {class: "doc-facet"}, el("legend", {text: legend}), ...few.map(([v, text]) => {
+    const id = `docF-${name}-${values.findIndex(x => x[0] === v)}`;
     const box = el("input", {type: "checkbox", id, checked: on.has(v) || null});
     box.addEventListener("change", () => { box.checked ? on.add(v) : on.delete(v); docState.shown = DOC_PAGE; keepFocus(docDraw); });
-    return el("div", {class: "doc-check"}, box, el("label", {for: id}, text, el("span", {class: "muted", text: ` (${n})`})));
-  }));
+    return el("div", {class: "doc-check"}, box, el("label", {for: id}, text, el("span", {class: "muted", text: ` (${n(v)})`})));
+  }), few.length < values.length || wide ? el("button", {class: "btn small doc-all", type: "button", id: `docAll-${name}`, "aria-expanded": String(wide),
+    "aria-label": wide ? `Show fewer: ${legend}` : `Show all ${values.length}: ${legend}`, text: wide ? "Show fewer" : `Show all ${values.length}`, onclick() {
+      wide ? docWide.delete(name) : docWide.add(name);
+      docDraw();
+      document.getElementById(`docAll-${name}`)?.focus();   // (every value ticked and shown: none)
+    }}) : null);
 }
 function docDraw() {
   if (!docUI) return;
   const {count, pickAll, list, more, empty, facets, tools, btn} = docUI;
+  docUI.on.hidden = true;   // (until there are documents, below)
   pickAll.hidden = true;   // (until there are rows, below)
   const all = docRows(), total = all.length;
   more.replaceChildren(); empty.replaceChildren();
@@ -439,7 +489,8 @@ function docDraw() {
       : emptyState("Documents added to this profile show here.", null, {cls: ""}));
     return;
   }
-  // the views (the Inbox, every document), then the facets, counted over every document
+  // the views (the Inbox, every document), counted over every document; then the facets, each count what ticking it shows
+  const found = docSearched(all, docState.q, docHit());
   const inboxN = all.filter(r => r.inbox).length;
   const view = (id, v, text) => el("button", {class: "doc-view", type: "button", id, "aria-pressed": String(docState.view === v), text, onclick() {
     if (docState.view === v) return;
@@ -459,31 +510,35 @@ function docDraw() {
   const kinds = Object.keys(DOC_KINDS).filter(k => on.kind.has(k) || all.some(r => r.kind === k)).map(k => [k, DOC_KINDS[k]]);
   const years = [...new Set([...all.map(r => r.year), ...on.year])].sort((a, b) => b.localeCompare(a)).map(y => [y, y]);
   const sources = [...new Set([...all.map(r => r.source).filter(Boolean), ...on.source])].sort((a, b) => a.localeCompare(b)).map(s => [s, s]);
-  const keys = all.filter(r => r.key).length;
+  const keys = all.some(r => r.key), keysN = docCounted(found, "key").filter(r => r.key).length;
   // (documents 3b, #1766) Linked: one choice, "Not linked to any record", drawn while any document is, or while ticked
-  const unlinked = all.filter(r => !r.linked).length;
+  const unlinked = all.some(r => !r.linked), unlinkedN = docCounted(found, "linked").filter(r => !r.linked).length;
   let linkedBox = null;
   if (unlinked || on.linked.has("none")) {
     const u = el("input", {type: "checkbox", id: "docF-linked-none", checked: docState.facets.linked.has("none") || null});
     u.addEventListener("change", () => { u.checked ? docState.facets.linked.add("none") : docState.facets.linked.delete("none"); docState.shown = DOC_PAGE; keepFocus(docDraw); });
     linkedBox = el("fieldset", {class: "doc-facet"}, el("legend", {text: "Linked"}),
-      el("div", {class: "doc-check"}, u, el("label", {for: "docF-linked-none"}, "Not linked to any record", el("span", {class: "muted", text: ` (${unlinked})`}))));
+      el("div", {class: "doc-check"}, u, el("label", {for: "docF-linked-none"}, "Not linked to any record", el("span", {class: "muted", text: ` (${unlinkedN})`}))));
   }
   let keyBox = null;
   if (keys || docState.key) {   // (documents 5) drawn while ticked too
     const k = el("input", {type: "checkbox", id: "docKeyOnly", checked: docState.key || null});
     k.addEventListener("change", () => { docState.key = k.checked; docState.shown = DOC_PAGE; keepFocus(docDraw); });
-    keyBox = el("div", {class: "doc-check doc-key"}, k, el("label", {for: "docKeyOnly"}, "Key documents only", el("span", {class: "muted", text: ` (${keys})`})));
+    keyBox = el("div", {class: "doc-check doc-key"}, k, el("label", {for: "docKeyOnly"}, "Key documents only", el("span", {class: "muted", text: ` (${keysN})`})));
   }
   // (documents 5, #1402) then one's own saved views (doc-views.js), then the facets
-  facets.replaceChildren(views, ...present(typeof docViewGroup === "function" ? docViewGroup() : null, docFacet("kind", "Kind", kinds, all, r => r.kind),
-    docFacet("tag", "Tags", tagVals, all, r => r.tags, 1), docFacet("from", "From", froms, all, r => r.from, 1), docFacet("year", "Year", years, all, r => r.year),
-    docFacet("source", "Source", sources, all, r => r.source), linkedBox, keyBox));
+  facets.replaceChildren(views, ...present(typeof docViewGroup === "function" ? docViewGroup() : null, docFacet("kind", "Kind", kinds, all, found, r => r.kind),
+    docFacet("tag", "Tags", tagVals, all, found, r => r.tags, 1), docFacet("from", "From", froms, all, found, r => r.from, 1), docFacet("year", "Year", years, all, found, r => r.year),
+    docFacet("source", "Source", sources, all, found, r => r.source), linkedBox, keyBox));
   const nOn = docFacetsOn();
   btn.textContent = nOn ? `Filters (${nOn})` : "Filters";
+  const said = [["kind", "Kind", kinds], ["tag", "Tag", [...on.tag].map(t => [t, tagOf.has(t) ? tagName(t) : "Deleted tag"])], ["from", "From", froms], ["year", "Year", years], ["source", "Source", sources]];
+  docOnDraw([...said.flatMap(([k, legend, values]) => values.filter(([v]) => on[k].has(v)).map(([v, text]) => [`${legend}: ${text}`, () => on[k].delete(v)])),
+    ...(on.linked.has("none") ? [["Not linked to any record", () => on.linked.delete("none")]] : []),
+    ...(docState.key ? [["Key documents only", () => { docState.key = false; }]] : [])]);
   // the search: every word in its title, Kind, source and the rest, or in its text (from the server, for this query)
   const q = docState.q.trim();
-  const rows = docMatch(all, docState, docFound.q === q && docFound.pid === (PROFILE && PROFILE.id) ? docFound.hit : () => undefined);
+  const rows = docMatch(all, docState, docHit());
   count.textContent = rows.length === total && !q && !nOn ? docCount(total) : `${rows.length} of ${docCount(total)}`;
   if (docState.view === "inbox" && !inboxN) {   // nothing waiting: said, whatever else is set
     list.replaceChildren(); count.textContent = "";
@@ -492,6 +547,7 @@ function docDraw() {
   }
   if (!rows.length) {
     list.replaceChildren();
+    document.getElementById("docOnClear")?.remove();   // (the one below clears the search too)
     const said = q && nOn ? `Nothing matches “${q}” with these filters.` : q ? `Nothing matches “${q}”.` : "No documents with these filters.";
     empty.replaceChildren(emptyState(said, {onclick: docClear, text: "Clear filters"}, {cls: ""}));
     return;
@@ -502,7 +558,7 @@ function docDraw() {
   const left = rows.length - shown.length;
   if (left > 0) {
     const n = Math.min(DOC_PAGE, left);
-    more.append(el("button", {class: "btn", type: "button", id: "docMore", text: n === DOC_PAGE ? "Show 100 more" : `Show ${n} more`, onclick() {
+    more.append(el("button", {class: "btn", type: "button", id: "docMore", text: `Show ${n} more of ${left}`, onclick() {
       const from = docState.shown;
       docState.shown += DOC_PAGE;
       docDraw();

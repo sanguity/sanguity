@@ -991,6 +991,17 @@ td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:
 #docFacets:empty{display:none}
 .doc-facet{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
 .doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
+/* a facet's Show all; and what's ticked, over the list: each a button that takes it off, then Clear filters */
+.doc-all{justify-self:start;margin:0}
+.doc-ons{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:0 0 var(--sp-2)}
+.doc-ons[hidden]{display:none}
+.doc-ons>.btn{margin:0}
+.doc-on{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:32px;max-width:100%;padding:0 var(--sp-2);border:1px solid var(--axis);
+  border-radius:var(--r-pill);background:none;color:var(--ink);font:inherit;font-size:var(--fs-3);text-align:left;cursor:pointer}
+.doc-on>span{min-width:0;overflow-wrap:anywhere}
+.doc-on>.icon{flex:none;color:var(--muted)}
+.doc-on:hover{background:var(--hover)}
+@media (max-width:640px),(pointer:coarse){ .doc-on{min-height:44px} }
 .doc-counts{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3)}
 .doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
 .doc-reading{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}

@@ -411,8 +411,8 @@ until every event is listed, the first new row focused each time (`check_timelin
 asks for by pressing Show more, and the months off screen cost no layout or paint.
 
 The Documents tab (documents 1) is in `page_ready_ms`, `tab_draw_ms` and `tab_elements` too: its first draw is timed to
-its rows, its list asked for as it's drawn (74 ms; 141 ms on a phone), and it draws 100 of the 1,000 documents, then
-Show 100 more (866 elements).
+its rows, its list asked for as it's drawn (74 ms; 141 ms on a phone), and it draws 25 of the 1,000 documents, then
+Show 25 more.
 
 ## Body and activity's tables (#460)
 
