@@ -685,7 +685,7 @@ def _med_entry(x):
     if not own and x.get("hidden"):
         body["hidden"] = True
     if x.get("again"):   # (#1161) the times it was started again
-        body["again"] = medications.check_again(x["again"])
+        body["again"] = medications.check_again(medications.in_order(x["again"]))   # (0.3.7 could write them overlapping)
     if not own and len(body) == 2:
         raise ValueError("it changes nothing")
     return body

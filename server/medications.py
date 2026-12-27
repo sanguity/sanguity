@@ -1103,9 +1103,14 @@ def differs(was, fields):
     return {k: v for k, v in fields.items() if v != was.get(k, "") and (v or k not in ("name", "start"))}
 
 
-def _rows(db, pid):
+def _body(raw):
     from . import crypto
-    return [(r, json.loads(crypto.dec(r["body"])))
+    b = json.loads(crypto.dec(raw))
+    return {**b, "again": in_order(b["again"])} if b.get("again") else b
+
+
+def _rows(db, pid):
+    return [(r, _body(r["body"]))
             for r in db.execute("""SELECT id, body, created_name, created, changed_name, changed FROM med_entries
                                    WHERE profile_id=? ORDER BY id""", (pid,)).fetchall()]
 
@@ -1122,9 +1127,8 @@ def listing(db, pid):
 
 
 def get(db, pid, eid):
-    from . import crypto
     r = db.execute("SELECT body FROM med_entries WHERE id=? AND profile_id=?", (eid, pid)).fetchone()
-    return json.loads(crypto.dec(r["body"])) if r else None
+    return _body(r["body"]) if r else None
 
 
 def of_key(db, pid, key):
@@ -1566,6 +1570,26 @@ def restarts(m):
     said |= {s["to"] for s in m.get("spans") or [] if s.get("to") and (s["to"] > listed_on(s) or s.get("until") == s["to"] or s.get("one_day"))}
     ps = periods(m)
     return [{**({"stopped": a[1]} if a[1] in said else {}), "again": b[0]} for a, b in zip(ps, ps[1:]) if a[1] is not None and b[0] in starts]
+
+
+def in_order(v):
+    """Started again's periods as 0.3.7 and before could keep them, overlapping (check_again() refuses those: an export
+    with them couldn't be brought back), each now over by the day the next begins: one still taken when the next began
+    ends there, one that began before the last one ended begins there, one wholly within it goes. The days it was taken stay.
+    Those in order, and what isn't such a list, as given."""
+    text = lambda a: isinstance(a, dict) and isinstance(a.get("from"), str) and isinstance(a.get("to") or "", str)   # noqa: E731
+    if not isinstance(v, list) or not all(text(a) and (not a.get("to") or a["to"] >= a["from"]) for a in v):
+        return v
+    out = []
+    for a in v:
+        if out and not out[-1].get("to"):
+            out[-1] = {**out[-1], "to": max(a["from"], out[-1]["from"])}
+        if out and a["from"] < out[-1]["to"]:
+            if a.get("to") and a["to"] <= out[-1]["to"]:
+                continue
+            a = {**a, "from": out[-1]["to"]}
+        out.append(a)
+    return out
 
 
 def check_again(v):
