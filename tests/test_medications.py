@@ -2533,7 +2533,7 @@ class InTheRecords(unittest.TestCase):
     def test_stopped_started_again_listed_and_stopped_again(self):
         """Stopped, started again, and the records list it once more: stopping it then ends it, and the times it was started
         again never overlap, so the profile's export can be read back."""
-        from server import clock, profiles
+        from server import clock, export, profiles
         iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
         walks = {   # the steps in their order, and the times it was started again after them
             "listed between the two": ((("stop", -5), ("again", -2), ("list", -4), ("stop", 0)), [(-2, 0)]),
@@ -2563,7 +2563,44 @@ class InTheRecords(unittest.TestCase):
                     self.assertEqual((medications.current(m, iso(0)), medications.current(m, iso(5)), m["stop"]), (False, False, iso(0)))
                     (body,) = medications.listing(db, pid)
                     self.assertEqual([(a["from"], a["to"]) for a in medications.check_again(body["again"])], [(iso(a), iso(b)) for a, b in times])
+                    self.assertEqual(export._med_entry(body)["again"], body["again"])
                     profiles.delete_profile(db, pid)
+        finally:
+            db.close()
+
+    def test_overlapping_times_kept_by_an_older_version(self):
+        """Times started again that 0.3.7 kept overlapping are read in order, the days it was taken as they were: the export
+        they're in can be brought back, one already made too, and Undo puts them back."""
+        from server import clock, crypto, export, profiles
+        iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
+        times = lambda *ps: [{"from": iso(a), "to": "" if b is None else iso(b), "reason": ""} for a, b in ps]   # noqa: E731
+        for kept, want in ((((-5, -3), (-5, -1)), ((-5, -3), (-3, -1))), (((-7, None), (0, None)), ((-7, 0), (0, None))),
+                           (((-9, -3), (-8, -5)), ((-9, -3),)), (((-9, -3), (-8, None)), ((-9, -3), (-3, None)))):
+            self.assertEqual(medications.check_again(medications.in_order(times(*kept))), times(*want), kept)
+        for ok in (times((-9, -5), (-5, -3), (-1, None)), [{**times((-2, None))[0], "anew": True}], [], [{"from": iso(0), "to": iso(-1)}], "x", [1]):
+            self.assertEqual(medications.in_order(ok), ok)
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+            pid, who = profiles.create_profile(db, "Kept overlapping (fictional)", owner_id=uid), {"id": uid, "username": "robin"}
+            old = {"key": "fictorin", "stop": iso(-8), "status": "Stopped", "again": times((-5, -3), (-5, -1))}
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(med("a", iso(-200), "Fictorin 5 mg tablet", instructions="1 daily", status="Active"),
+                                                  med("b", iso(-2), "Fictorin 5 mg tablet", instructions="1 daily with water", status="Active")), "connection:9", fmt="fhir")
+                eid = medications._save(db, pid, who, old)
+            self.assertEqual(json.loads(crypto.dec(db.execute("SELECT body FROM med_entries WHERE id=?", (eid,)).fetchone()[0])), old)
+            (row,) = medications.listing(db, pid)
+            self.assertEqual(export._med_entry(row)["again"], times((-5, -3), (-3, -1)))
+            self.assertEqual(export._med_entry({**row, "again": old["again"]})["again"], times((-5, -3), (-3, -1)), "an export made before")
+            self.assertEqual(medications.get(db, pid, eid)["again"], row["again"])
+            m = medications._med_now(db, pid, "fictorin")
+            self.assertEqual((medications.current(m, iso(0)), m["stop"], medications.periods(m)[1:]), (False, iso(-1), [(iso(-5), iso(-1))]))
+            with dbm.transaction(db):
+                was = medications.started_again(db, pid, who, "fictorin", iso(0))
+                self.assertTrue(medications.current(medications._med_now(db, pid, "fictorin"), iso(0)))
+                medications.put_taking(db, pid, who, "fictorin", was)
+            self.assertEqual(medications.listing(db, pid)[0]["again"], row["again"])
+            profiles.delete_profile(db, pid)
         finally:
             db.close()
 
