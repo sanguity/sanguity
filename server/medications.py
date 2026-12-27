@@ -1575,7 +1575,8 @@ def restarts(m):
 def in_order(v):
     """Started again's periods as 0.3.7 and before could keep them, overlapping (check_again() refuses those: an export
     with them couldn't be brought back), each now over by the day the next begins: one still taken when the next began
-    ends there, one that began before the last one ended begins there, one wholly within it goes. The days it was taken stay.
+    ends there, or goes if they began the same day; one that began before the last one ended begins there, or goes if wholly
+    within it. The days between two of them that were run on count as taken, as the person gave the first day.
     Those in order, and what isn't such a list, as given."""
     text = lambda a: isinstance(a, dict) and isinstance(a.get("from"), str) and isinstance(a.get("to") or "", str)   # noqa: E731
     if not isinstance(v, list) or not all(text(a) and (not a.get("to") or a["to"] >= a["from"]) for a in v):
@@ -1583,7 +1584,10 @@ def in_order(v):
     out = []
     for a in v:
         if out and not out[-1].get("to"):
-            out[-1] = {**out[-1], "to": max(a["from"], out[-1]["from"])}
+            if a["from"] <= out[-1]["from"]:   # (no day of its own: an end made up here would stop what's taken)
+                out.pop()
+            else:
+                out[-1] = {**out[-1], "to": a["from"]}
         if out and a["from"] < out[-1]["to"]:
             if a.get("to") and a["to"] <= out[-1]["to"]:
                 continue
