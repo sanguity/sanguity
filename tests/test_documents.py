@@ -210,7 +210,7 @@ class SearchWords(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
 class FacetCounts(unittest.TestCase):
-    """www/js/documents.js docCounted and docFew: a value's count is what ticking it would show; a long facet draws the
+    """www/js/documents.js docCounted and docFew: a value is counted under the view, the search and the other facets; a long facet draws the
     values most documents have, and every one ticked"""
 
     def js(self, expr):
@@ -233,6 +233,8 @@ class FacetCounts(unittest.TestCase):
             const some = docFew("from", v, x => x.charCodeAt(0)).map(([x]) => x).join(""); docWide.add("from");
             return [some, docFew("from", v, () => 1).length, docFew("year", v, x => x.charCodeAt(0)).map(([x]) => x).join(""), docFew("tag", v.slice(0, 8), () => 1).length]; })()"""
         self.assertEqual(self.js(few), ["bghijkl", 12, "abcdef", 8])
+        self.assertEqual(self.js("""docFew("year", [..."abcdefghijkl"].map(x => [x, x]), x => +"dijk".includes(x)).map(([x]) => x).join("")"""), "abdijk",
+                         "the years the search leaves first")
 
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it

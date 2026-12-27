@@ -11,8 +11,8 @@
    search with snippets, 300 ms after the last key, in the request's body so no word is in an address), each word in any
    of them; a document found by its text says the words around the match ("in its text: “…”"). An answer for an older query or
    another profile is dropped (docSeq). The facets (Kind, Tags, From, Year, Source, Linked, Key documents only) are OR
-   within one and AND across them; on a phone they're a sheet opened by Filters. A value's count is the documents ticking
-   it would show, under the view, the search and the other facets' ticks. A facet with many values draws a few (docFew),
+   within one and AND across them; on a phone they're a sheet opened by Filters. A value's count is the documents that
+   have it under the view, the search and the other facets' ticks. A facet with many values draws a few (docFew),
    the rest under Show all. What's ticked is said over the list too (docOnDraw), each with its own button that takes it off.
 
    Linked records (documents 3b, #1766; doc-links.js): each document's links come with the list; a row whose links
@@ -312,7 +312,7 @@ function docSearched(rows, q, hit) {
   return out;
 }
 /* the rows a facet's counts are of: those found (the search's), under the view and every facet but its own (name; "key":
-   Key documents only), so a count is what ticking that value would show */
+   Key documents only) */
 const docCounted = (found, name, st = docState) => found.filter(r => docPasses(r, name === "key" ? {...st, key: false} : {...st, facets: {...st.facets, [name]: new Set()}}));
 /* the text search: from 3 letters, 300 ms after the last key; its answer kept only for the query and profile it was asked for */
 function docTextSearch() {
@@ -433,33 +433,38 @@ function renderDocuments() {
   docWaitWatch();
 }
 /* which of a facet's values to draw: all, or when there are many, DOC_FEW of them in their own order: those most
-   documents have (years: the newest), and every one ticked. many: a value's documents, whatever else is ticked, so the
-   same ones stay as filters change */
+   documents have (years: the newest that any has), and every one ticked. many: a value's documents under the view and the
+   search alone, so the same ones stay as filters are ticked */
 function docFew(name, values, many) {
   if (docWide.has(name) || values.length < DOC_FEW + 3) return values;
-  const top = name === "year" ? values : [...values].sort((a, b) => many(b[0]) - many(a[0]));
+  const n = name === "year" ? v => Math.min(many(v), 1) : many, top = [...values].sort((a, b) => n(b[0]) - n(a[0]));
   const few = new Set(top.slice(0, DOC_FEW).map(([v]) => v));
   return values.filter(([v]) => few.has(v) || docState.facets[name].has(v));
 }
+/* focus on what's left of a facet when the control that had it is no longer drawn: its Show all, or its first box */
+function docFacetFocus(name, id) {
+  if (!document.getElementById(id)) (document.getElementById(`docAll-${name}`) || docUI.facets.querySelector(`[id^="docF-${name}-"]`) || docUI.q).focus();
+}
 /* one facet: a fieldset of labelled checkboxes, each with its count; none drawn with fewer values than least (a Kind
    or a Year every document shares says nothing; a tag or a From only some have does); drawn whenever one of its
-   values is ticked. all: every row; found: the search's (docCounted). pick: a row's value, or its values (its tags);
+   values is ticked. found: the search's rows (docCounted). pick: a row's value, or its values (its tags);
    text: a value's words, or a node (a tag's chip) */
-function docFacet(name, legend, values, all, found, pick, least = 2) {
+function docFacet(name, legend, values, found, pick, least = 2) {
   if (values.length < least && !values.some(([v]) => docState.facets[name].has(v))) return null;
   const on = docState.facets[name], tally = rows => { const n = new Map(); for (const r of rows) for (const v of [].concat(pick(r))) n.set(v, (n.get(v) || 0) + 1); return v => n.get(v) || 0; };
-  const n = tally(docCounted(found, name)), few = docFew(name, values, tally(all));
+  const n = tally(docCounted(found, name)), few = docFew(name, values, tally(found.filter(r => docState.view !== "inbox" || r.inbox)));
   const wide = docWide.has(name) && values.length >= DOC_FEW + 3;
   return el("fieldset", {class: "doc-facet"}, el("legend", {text: legend}), ...few.map(([v, text]) => {
     const id = `docF-${name}-${values.findIndex(x => x[0] === v)}`;
     const box = el("input", {type: "checkbox", id, checked: on.has(v) || null});
-    box.addEventListener("change", () => { box.checked ? on.add(v) : on.delete(v); docState.shown = DOC_PAGE; keepFocus(docDraw); });
+    box.addEventListener("change", () => { box.checked ? on.add(v) : on.delete(v); docState.shown = DOC_PAGE; keepFocus(docDraw); docFacetFocus(name, id); });
     return el("div", {class: "doc-check"}, box, el("label", {for: id}, text, el("span", {class: "muted", text: ` (${n(v)})`})));
   }), few.length < values.length || wide ? el("button", {class: "btn small doc-all", type: "button", id: `docAll-${name}`, "aria-expanded": String(wide),
     "aria-label": wide ? `Show fewer: ${legend}` : `Show all ${values.length}: ${legend}`, text: wide ? "Show fewer" : `Show all ${values.length}`, onclick() {
       wide ? docWide.delete(name) : docWide.add(name);
       docDraw();
-      document.getElementById(`docAll-${name}`)?.focus();   // (every value ticked and shown: none)
+      document.getElementById(`docAll-${name}`)?.focus();
+      docFacetFocus(name, `docAll-${name}`);   // (what it would fold is ticked, so shown: no button)
     }}) : null);
 }
 function docDraw() {
@@ -489,7 +494,7 @@ function docDraw() {
       : emptyState("Documents added to this profile show here.", null, {cls: ""}));
     return;
   }
-  // the views (the Inbox, every document), counted over every document; then the facets, each count what ticking it shows
+  // the views (the Inbox, every document), counted over every document; then the facets, each counted under the other facets
   const found = docSearched(all, docState.q, docHit());
   const inboxN = all.filter(r => r.inbox).length;
   const view = (id, v, text) => el("button", {class: "doc-view", type: "button", id, "aria-pressed": String(docState.view === v), text, onclick() {
@@ -527,9 +532,9 @@ function docDraw() {
     keyBox = el("div", {class: "doc-check doc-key"}, k, el("label", {for: "docKeyOnly"}, "Key documents only", el("span", {class: "muted", text: ` (${keysN})`})));
   }
   // (documents 5, #1402) then one's own saved views (doc-views.js), then the facets
-  facets.replaceChildren(views, ...present(typeof docViewGroup === "function" ? docViewGroup() : null, docFacet("kind", "Kind", kinds, all, found, r => r.kind),
-    docFacet("tag", "Tags", tagVals, all, found, r => r.tags, 1), docFacet("from", "From", froms, all, found, r => r.from, 1), docFacet("year", "Year", years, all, found, r => r.year),
-    docFacet("source", "Source", sources, all, found, r => r.source), linkedBox, keyBox));
+  facets.replaceChildren(views, ...present(typeof docViewGroup === "function" ? docViewGroup() : null, docFacet("kind", "Kind", kinds, found, r => r.kind),
+    docFacet("tag", "Tags", tagVals, found, r => r.tags, 1), docFacet("from", "From", froms, found, r => r.from, 1), docFacet("year", "Year", years, found, r => r.year),
+    docFacet("source", "Source", sources, found, r => r.source), linkedBox, keyBox));
   const nOn = docFacetsOn();
   btn.textContent = nOn ? `Filters (${nOn})` : "Filters";
   const said = [["kind", "Kind", kinds], ["tag", "Tag", [...on.tag].map(t => [t, tagOf.has(t) ? tagName(t) : "Deleted tag"])], ["from", "From", froms], ["year", "Year", years], ["source", "Source", sources]];

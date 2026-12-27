@@ -25871,7 +25871,7 @@ DOC_MANY = """() => { const d = docList.docs[0], e = byId.get(d.events[0]), docs
 
 def doc_narrow_check(check, browser, base, cookies):
     """Many documents on the Documents tab: 25 rows at first and 25 more on asking; a long facet's six values most
-    documents have, then Show all; each count what ticking the value would show; what's ticked said over the list, each
+    documents have, then Show all; each count what the search and the other filters leave; what's ticked said over the list, each
     taken off by its own button, and Clear filters, which leaves the search alone. By keyboard, on a phone and with axe.
     On a new profile of the owner's (deleted after). Returns script errors."""
     errs, name, held = [], "Many papers (fictional)", {}
@@ -25901,10 +25901,20 @@ def doc_narrow_check(check, browser, base, cookies):
         check("…From's ten senders: the six most documents are from, A to Z, then Show all 10, and Show fewer, focus kept",
               few == ["Clinic E (5)", "Clinic F (6)", "Clinic G (7)", "Clinic H (8)", "Clinic I (9)", "Clinic J (12)"] and len(every[0]) == 10
               and every[1:] == ["docAll-from", "Show fewertrue"] and js(facet, "From") == few and js(focus) == "docAll-from", [few, every])
+        page.focus("#docAll-from")
+        page.keyboard.press("Enter")
+        page.check("#docF-from-0")
+        page.focus("#docAll-from")
+        page.keyboard.press("Enter")
+        rare = js(facet, "From")
+        page.focus("#docF-from-0")
+        page.keyboard.press("Space")
+        check("…a ticked sender few documents are from (Clinic A) stays when folded; unticked by keyboard it goes, focus on Show all",
+              rare == ["Clinic A (3)", *few] and js(facet, "From") == few and js(focus) == "docAll-from", [rare, js(facet, "From"), js(focus)])
         page.check("#docFacets label:has-text('Clinic J')")
         page.check("#docFacets label:has-text('Lab report')")
         got = [js(count), js(facet, "Kind"), js(facet, "From")[-1], js(facet, "Year"), js(ons), js(rows)]
-        check("…Clinic J and Lab report ticked: 4 of 60; each count what ticking it would show (Letter 8, Clinic J 4, two a year); both said over the list",
+        check("…Clinic J and Lab report ticked: 4 of 60; each count what the other filters leave (Letter 8, Clinic J 4, two a year); both said over the list",
               got == ["4 of 60 documents", ["Letter (8)", "Lab report (4)"], "Clinic J (4)", ["2025 (2)", "2024 (2)"],
                       [["Kind: Lab report", "Remove filter Kind: Lab report"], ["From: Clinic J", "Remove filter From: Clinic J"]], 4], got)
         found = []
