@@ -63,7 +63,7 @@ itself stays inside the encrypted body), so an import preview finds records it h
 every row. '' means the record has no key; NULL, not worked out yet (backfill_key_hashes, at start-up).
 """
 import collections, functools, hashlib, hmac, json, re, threading
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 from . import appeals, config, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, kinds, labmap, medications, oop, rec_requests, steady, unitchoices, units
 from .importers import NAME_RE, common
@@ -1311,7 +1311,48 @@ def once(db):
         del _held[id(db)]
 
 
+_making, MAKING_WAIT = {}, 30   # {what: (the thread that makes it, set once it has)}; seconds
+
+
+@contextmanager
+def _one_makes(what):
+    """(phone mode) Inside, one thread makes what is to be kept; any other that wants the same waits for it first, and then
+    looks whether it's there. As the app opens, its screens and its reminders ask for the same records at once: each putting
+    them together took three times as long as one. A wait has an end, and who waited in vain makes it too, as ever."""
+    me = threading.get_ident()
+    with _cache_lock:
+        other = _making.get(what)
+        if other is None:
+            mine = _making[what] = (me, threading.Event())
+    if other and other[0] != me:
+        other[1].wait(MAKING_WAIT)
+    try:
+        yield
+    finally:
+        if other is None:
+            with _cache_lock:
+                del _making[what]
+            mine[1].set()
+
+
 def _entry(db, pid):
+    """What's kept for the profile (_put_together()), or None when there's no such profile."""
+    from . import db as dbm
+    if not config.PHONE or id(db) in _held or pid in (dbm._bumped.get(id(db)) or ()):   # (the last two: this connection's alone)
+        return _put_together(db, pid)
+    r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()   # (nothing is held open while it waits)
+    if not r:
+        return None
+    key = (r["records_rev"], r["created"])
+    with _cache_lock:
+        hit = _cache.get(pid)
+    if hit and hit["key"] == key:
+        return _put_together(db, pid)   # (most recently used)
+    with _one_makes(("records", pid, key)):
+        return _put_together(db, pid)
+
+
+def _put_together(db, pid):
     """What's kept for the profile: {key, rev, body, page, details: {event id: its details as JSON}}, or None when
     there's no such profile; body and page are None when nothing was ever imported into it."""
     with _snapshot(db):
@@ -1480,7 +1521,10 @@ def made(db, pid, what, stamp, make):
         return None
     hit = e["made"].get(what)
     if hit is None or hit[0] != stamp:
-        hit = e["made"][what] = (stamp, make(e["page"], e["lab_ids"]))
+        with _one_makes(("made", id(e), what)) if config.PHONE else nullcontext():
+            hit = e["made"].get(what)
+            if hit is None or hit[0] != stamp:
+                hit = e["made"][what] = (stamp, make(e["page"], e["lab_ids"]))
     return hit[1]
 
 

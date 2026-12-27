@@ -8,7 +8,7 @@ for garbage, nothing else of it runs, the screen neither (phone mode only: elsew
                     ever, but for what only holds itself, which waits for all()
   all()             everything is gone through again at the next look: after a job, and as the app leaves the screen
 """
-import gc, itertools, json
+import gc, json
 
 from . import config
 
@@ -30,18 +30,43 @@ def dumps(obj, **how):
     if not config.PHONE:
         return json.dumps(obj, **how)
     comma = (how.get("separators") or (", ", ": "))[0]
+    write = json.JSONEncoder(**how).encode   # (json.dumps makes one anew each time)
+
+    def size(v, deep):
+        """How many things are in v, as far as DEEP levels down; over PIECE it's not counted on."""
+        n = len(v)
+        if deep:
+            for x in v.values() if isinstance(v, dict) else v:
+                if n > PIECE:
+                    break
+                if x and isinstance(x, (dict, list)):
+                    n += size(x, deep - 1)
+        return n
 
     def said(v, deep):
-        if not v or not isinstance(v, (dict, list)) or not deep and len(v) <= PIECE:
-            return json.dumps(v, **how)
-        if isinstance(v, dict):
-            if len(v) > PIECE:
-                return "{" + comma.join(json.dumps(dict(few), **how)[1:-1] for few in itertools.batched(v.items(), PIECE)) + "}"
-            return "{" + comma.join(json.dumps({k: 0}, **how)[1:-2] + said(x, deep - 1) for k, x in v.items()) + "}"
-        if len(v) > PIECE:
-            return "[" + comma.join(json.dumps(v[n:n + PIECE], **how)[1:-1] for n in range(0, len(v), PIECE)) + "]"
-        return "[" + comma.join(said(x, deep - 1) for x in v) + "]"
-    return said(obj, DEEP)
+        """v's, a dict or list with more than PIECE things in it: small ones beside each other are written in one go."""
+        is_dict = isinstance(v, dict)
+        parts, few, n = [], [], 0
+
+        def done():
+            nonlocal few, n
+            if few:
+                parts.append(write(dict(few) if is_dict else few)[1:-1])
+            few, n = [], 0
+        for it in v.items() if is_dict else v:
+            x = it[1] if is_dict else it
+            its = 1 + size(x, deep - 1) if deep and x and isinstance(x, (dict, list)) else 1
+            if its > PIECE:
+                done()
+                parts.append((write({it[0]: 0})[1:-2] if is_dict else "") + said(x, deep - 1))
+                continue
+            few.append(it)
+            n += its
+            if n >= PIECE:
+                done()
+        done()
+        return ("{%s}" if is_dict else "[%s]") % comma.join(parts)
+    return said(obj, DEEP) if isinstance(obj, (dict, list)) and size(obj, DEEP) > PIECE else write(obj)
 
 
 def _looked(phase, info):
