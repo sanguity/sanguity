@@ -2569,12 +2569,12 @@ class InTheRecords(unittest.TestCase):
             db.close()
 
     def test_overlapping_times_kept_by_an_older_version(self):
-        """Times started again that 0.3.7 kept overlapping are read in order, the days it was taken as they were: the export
+        """Times started again that 0.3.7 kept overlapping are read in order: the export
         they're in can be brought back, one already made too, and Undo puts them back."""
         from server import clock, crypto, export, profiles
         iso = lambda n: (clock.today() + timedelta(days=n)).isoformat()   # noqa: E731
         times = lambda *ps: [{"from": iso(a), "to": "" if b is None else iso(b), "reason": ""} for a, b in ps]   # noqa: E731
-        for kept, want in ((((-5, -3), (-5, -1)), ((-5, -3), (-3, -1))), (((-7, None), (0, None)), ((-7, 0), (0, None))),
+        for kept, want in ((((-5, -3), (-5, -1)), ((-5, -3), (-3, -1))), (((-7, None), (0, None)), ((-7, 0), (0, None))), (((0, None), (0, None)), ((0, None),)),
                            (((-9, -3), (-8, -5)), ((-9, -3),)), (((-9, -3), (-8, None)), ((-9, -3), (-3, None)))):
             self.assertEqual(medications.check_again(medications.in_order(times(*kept))), times(*want), kept)
         for ok in (times((-9, -5), (-5, -3), (-1, None)), [{**times((-2, None))[0], "anew": True}], [], [{"from": iso(0), "to": iso(-1)}], "x", [1]):

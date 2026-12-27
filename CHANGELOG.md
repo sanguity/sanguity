@@ -1158,9 +1158,11 @@ Importers refuse a date or number written in non-ASCII digits, such as Arabic-In
   and its page here no longer lists its status as Stopped.
 - Medications: one stopped, started again and stopped once more is no longer listed as taken when the records list it
   from a day between the two. One wrongly still listed shows as stopped after the update; its reminders had ended already.
-- Stopping a medication that the records listed again the day after a stop no longer saves overlapping times, which kept
-  the profile's export from being imported. Times saved that way before are put right, and so is an export already made.
-- Medications: Started again now works on the same day the records say it was stopped.
+- Medications: stopping one that the records listed again the day after a stop no longer saves overlapping times, which
+  kept the profile's export from being imported. Times saved that way before are put right, and an export already made
+  with them can now be imported.
+- Medications: Started again now works on the same day the records say it was stopped. If you pressed it before the
+  update and nothing happened, press it again.
 - Medications → Today and the Overview: a medication whose schedule gives no dose today (one taken only on Mondays, on
   the other days; one that starts later) says "Not today", and one whose schedule is paused "Paused". Both used to say
   "Any time" with Mark taken, as one with no schedule does.
