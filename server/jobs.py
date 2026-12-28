@@ -537,6 +537,8 @@ def _report(db, pid, name, data, watch, labs, units=None, people=None):
         if here:
             report["duplicates"]["watch"] = here
         report["new"] = report["new"] or any(fresh.values())
+    if name == "sanguity" and (ending := corrected_here.schedules(db, pid, data, dups)):   # (#2139) the schedules here that end by the export
+        report["schedules"] = ending
     if (back := export.brings(data)):   # an export's corrections, journal, medication log and reminders (#589)
         report["restores"] = back
         if (reach := corrected_here.found(db, pid, data, dups)):   # those that change records the profile has
@@ -608,13 +610,14 @@ def _stamp(db, pid):
     kept, changed or forgotten plans its lab names again too, as does the upgrade to schema version 38 (a stamp
     without it), whose matches to check (#569) a preview planned before it applied, and the profile's unit choices
     (needs-a-look 5, #1648: count, latest id, latest change), so one made meanwhile plans the review again, as does a
-    correction or a change to a medication, which the review names an export's beside (corrected_here.py). PLANNED
-    last: a review planned by an older rule is planned again."""
+    correction or a change to a medication, which the review names an export's beside (corrected_here.py), and a change
+    to a schedule (#2139: count, latest id, latest change). PLANNED last: a review planned by an older rule is planned again."""
     parts = [f"{n}.{m or 0}" for n, m in (db.execute(f"SELECT COUNT(*), MAX(id) FROM {t} WHERE profile_id=?", (pid,)).fetchone()
                                           for t in ("imports", "events", "series", "edits", "same_results", "cost_marks", "med_entries", "med_supply"))]
     unchecked = db.execute("SELECT COUNT(*) FROM labmaps WHERE checked IS NULL").fetchone()[0]
     un, umax, ulat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()
-    return ";".join(parts + [f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
+    sn, smax, slat = db.execute("SELECT COUNT(*), MAX(id), MAX(IFNULL(changed, created)) FROM med_reminders WHERE profile_id=?", (pid,)).fetchone()
+    return ";".join(parts + [f"schedules.{sn}.{smax or 0}.{slat or 0}", f"labmaps.{unchecked}.{labmap.rev(db)}", f"units.{un}.{umax or 0}.{ulat or 0}", PLANNED])
 
 
 _FRESHENING = [threading.Lock() for _ in range(16)]   # freshen, one at a time per job (#521), by its id
@@ -2235,7 +2238,7 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("restores", "restored", "links_dropped", "takes_back", "takes_back_meds"):   # (takes_back, takes_back_meds: the corrections and changes to medications its Undo takes back, brought.py) an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
-    for k in ("corrects", "med_changes") if r["state"] == "preview" else ():   # which of them change records the profile has
+    for k in ("corrects", "schedules", "med_changes") if r["state"] == "preview" else ():   # which of them change records the profile has
         if summary.get(k):
             out[k] = summary[k]
     if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it

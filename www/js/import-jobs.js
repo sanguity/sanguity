@@ -579,6 +579,18 @@
     return node("p", {class: "hint imp-corrects", text: `${c.n.toLocaleString("en-US")} of the corrections${items[0].do.startsWith("med_") ? " and changes to medications" : ""} ${c.n === 1 ? "changes a record" : "change records"} you have already: `
       + said.join("; ") + (more > 0 ? `, and ${more.toLocaleString("en-US")} more.` : ".")});
   }
+  // (#2139) the schedules here that end by what the export brings, every one named (server/corrected_here.py schedules)
+  function schedulesLine(items) {
+    if (!items?.length) return null;
+    const one = x => {
+      const it = `“${x.title}”`, stop = x.reminds ? "stop" : "stops", when = x.t ? ` after ${day(x.t)}` : x.from ? ` until ${day(x.from)}` : "";
+      return x.to ? `The schedule of ${it} stays under that name, not “${x.to}”${x.reminds ? ", so its reminders stop" : ""}.`
+        : `${x.some ? (x.reminds ? "Some reminders" : "Part of the schedule") : x.reminds ? "The reminders" : "The schedule"} of ${it} ${stop}${when}.`;
+    };
+    const said = items.filter(x => !x.left).map(one), left = items.filter(x => x.left).map(one);
+    if (left.length) said.push("If you leave the records it updates as they are:", ...left);
+    return node("p", {class: "hint imp-schedules", text: `${said.join(" ")} Undoing the import brings them back.`});
+  }
   // (visit-prep 8) the uploader's own Only me questions and notes put back, which only they are told of, and what of
   // them couldn't be read (prepOwnNote): theirs, not the profile's, so said apart from restoredLine's
   function ownLine(j) {
@@ -1130,7 +1142,7 @@
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false, true, j.med_changes), correctsLine(j.corrects), prepLeftLine(j.restores, j.prepMost),
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false, true, j.med_changes), correctsLine(j.corrects), schedulesLine(j.schedules), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
           labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
