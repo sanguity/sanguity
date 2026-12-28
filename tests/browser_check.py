@@ -24969,12 +24969,17 @@ def import_dates_asked_check(check, browser, base, cookies):
         page.goto(base + f"/sources.html?profile={pid}#upload")
         page.wait_for_selector("#importer", state="visible", timeout=10000)
         page.set_input_files("#pickFiles", files=[{"name": "either-2032.csv", "mimeType": "text/csv",
-                                                   "buffer": b"Date,Test,Result,Units\n3/11/2026,Ferritin,85,ng/mL\n"}])
+                                                   "buffer": b"Date,Test,Result,Units\n3/11/2026,Zeta marker,85,U/L\n"}])
         page.wait_for_function(f"!!{card}?.querySelector('.imp-dates') && /^Ready to import/.test({card}.textContent)", timeout=30000)
         first = js(state)
         check("an import's review asks how dates that read either way do, the reading ticked, month first first (#2032)",
               first[0] == "Dates such as 3/11/2026 mean" and first[1] == [["11 March 2026, month first (1)", True],
               ["3 November 2026, day first (1)", False]] and first[2] == 1 and not first[4], first)
+        said = js(f"""(c => {{ const s = c.querySelector('.imp-dates'), hint = document.getElementById(s.getAttribute('aria-describedby')),
+            names = c.querySelector('.imp-labs'); return [hint?.textContent, !!hint?.checkVisibility(),
+            !!names && !!(s.compareDocumentPosition(names) & Node.DOCUMENT_POSITION_FOLLOWING)]; }})({card})""")
+        check("…it says picking the other reads the file again, and it's above the lab names, which a reread starts over",
+              said == ["Picking the other one reads the file again.", True, True], said)
         page.set_viewport_size({"width": 320, "height": 700})
         js("() => { const r = document.documentElement; for (let i = 1; i <= 7; i++) r.style.setProperty(`--fs-${i}`, "
            "`${2 * parseFloat(getComputedStyle(r).getPropertyValue(`--fs-${i}`))}px`); }")

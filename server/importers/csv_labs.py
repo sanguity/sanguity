@@ -770,35 +770,37 @@ def date_items(a, b, y, n):
             {"name": DAY_FIRST, "n": n, "label": f"{a} {MONTHS[b - 1]} {y}, day first"}]
 
 
-def read_dates(rows, answer=None, prefer=None):
+def read_dates(rows, answers=None, prefer=None):
     """(#2032) How one spreadsheet's numeric dates read, rows each a tuple of its row's date texts: (order for
-    _timestamp, the separators whose reading is a guess nobody has chosen, the question for the review or None).
+    _timestamp, the separators whose reading is a guess nobody has chosen, the questions for the review or None).
 
-    Asked only where _date_order guessed. answer: what was chosen by hand for this file, "month first" or "day first",
-    for every guessed separator. Without one, dots stay day first, and prefer (the uploader's date format, as one of
-    those words) reads the rest; with neither, _date_order's reading stands. The question: {"sample" (the file's first
-    such date, as written), "items" (both readings' words), "n" (rows with such a date), "as" (the reading of the
-    sample), "chosen"}."""
+    Asked only where _date_order guessed, each such separator on its own. answers: what was chosen by hand for this
+    file, {separator: "month first" or "day first"}. Without one, dotted dates stay day first, and prefer (the
+    uploader's date format, as one of those words) reads the others; with neither, _date_order's reading stands. The
+    questions: {separator: {"sample" (the file's first such date with it, as written), "items" (both readings' words),
+    "n" (rows with such a date), "as" (how they were read), "chosen"}}."""
     order, guessed = _date_order(v for r in rows for v in r)
-    if not guessed:
-        return order, [], None
-    chosen = answer in (MONTH_FIRST, DAY_FIRST)
-    for sep in guessed:
+    unanswered, asked = [], {}
+    for sep in sorted(guessed):
+        answer = (answers or {}).get(sep)
+        chosen = answer in (MONTH_FIRST, DAY_FIRST)
         if chosen:
             order[sep] = answer == DAY_FIRST
-        elif sep != "." and prefer in (MONTH_FIRST, DAY_FIRST):
-            order[sep] = prefer == DAY_FIRST
-    first, n = None, 0
-    for r in rows:
-        such = [v for v in r if guessed_date(v, guessed) and min(_date_parts(v)[1][:2])]   # "0/5/2026" reads no way
-        n += bool(such)
-        first = first or (such[0].strip() if such else None)
-    if not first:
-        return order, [] if chosen else sorted(guessed), None
-    a, b, y, sep = _date_parts(first)[1]
-    return order, [] if chosen else sorted(guessed), {
-        "sample": first[:_NUMERIC.match(first).end(4)], "items": [i["label"] for i in date_items(a, b, y, n)], "n": n,
-        "as": DAY_FIRST if order[sep] else MONTH_FIRST, "chosen": chosen}
+        else:
+            unanswered.append(sep)
+            if sep != "." and prefer in (MONTH_FIRST, DAY_FIRST):
+                order[sep] = prefer == DAY_FIRST
+        first, n = None, 0
+        for r in rows:
+            such = [v for v in r if guessed_date(v, (sep,)) and min(_date_parts(v)[1][:2])]   # "0/5/2026" reads no way
+            n += bool(such)
+            first = first or (such[0].strip() if such else None)
+        if first:
+            a, b, y, _ = _date_parts(first)[1]
+            asked[sep] = {"sample": first[:_NUMERIC.match(first).end(4)],
+                          "items": [i["label"] for i in date_items(a, b, y, n)], "n": n,
+                          "as": DAY_FIRST if order[sep] else MONTH_FIRST, "chosen": chosen}
+    return order, unanswered, asked or None
 
 
 def either_way(rel, sep, day_first):
@@ -1140,8 +1142,9 @@ def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
     with anything in it becomes a result or is said in the warnings: above the header row (but for a title over names
     known), the header again, one that can't be read (read_row), one whose value a comma split in two (_Commas), one
     inside a quote mark left open, one after a second table's names (_names_again), one that appeared twice. dates:
-    {relative path: "month first" or "day first"} chosen by hand in the review, and prefer, the uploader's date format
-    as one of those (read_dates, #2032); "dates" comes back, {relative path: its question}, where any was asked. Raises
+    {relative path: {separator: "month first" or "day first"}} chosen by hand in the review, and prefer, the uploader's
+    date format as one of those words (read_dates, #2032); "dates" comes back, {relative path: its questions}, where
+    any was asked. Raises
     ValueError with a plain-language message when no file can be read."""
     per_file = isinstance(mapping, dict) and bool(mapping) and all(isinstance(v, dict) for v in mapping.values())
     warn = _Warnings()
@@ -1195,9 +1198,9 @@ def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
             vals = [c[cols["value"]] for _, c in rows if len(c) > cols["value"]]   # thousands follow a leading 0)
             decimal_comma = any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?(?:\d+,\d{1,2}|0,\d+)\s*", v) for v in vals) and \
                 not any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?\d+\.\d+\s*", v) for v in vals)
-        order, guessed, question = read_dates([(get(c, "date"),) for _, c in rows], (dates or {}).get(rel), prefer)
-        if question:
-            asked[rel] = question
+        order, guessed, questions = read_dates([(get(c, "date"),) for _, c in rows], (dates or {}).get(rel), prefer)
+        if questions:
+            asked[rel] = questions
         for sep in guessed:
             warn.add(Check(either_way(rel, sep, order[sep])))
         if any(v is None for v in order.values()):

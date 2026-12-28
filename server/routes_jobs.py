@@ -105,7 +105,7 @@ class Reread(BaseModel):
     choose: Any = None   # (#1164) a payments file chosen from, read again with what's chosen (checked against what it offered)
     columns: Any = None   # (#1383) a lab spreadsheet's {file: {index: field}} (checked via csvmap.check_columns)
     match_again: bool = False   # (#1383) re-enter column matching with previous choices preselected
-    dates: Dict[str, str] = {}   # (#2032) a spreadsheet's files its review asked about: "month first" or "day first"
+    dates: Dict[str, Dict[str, str]] = {}   # (#2032) {file: {separator: "month first" or "day first"}}, as its review asked
 
 
 @router.post("/api/profiles/{pid}/jobs/{jid}/reread", status_code=202)

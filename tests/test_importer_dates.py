@@ -38,10 +38,10 @@ class Dates(unittest.TestCase):
                 f.write(head + "".join(row.format(d=d, n=40 + i) for i, d in enumerate(dates)))
         return out
 
-    def read(self, kind, written, **kw):
+    def read(self, kind, written, sep="/", **kw):
         out = KINDS[kind][0](self.files(kind, a=written), **kw)
         notes = [w for w in out["warnings"] if "could be read either way" in str(w)]
-        return KINDS[kind][3](out), notes, (out.get("dates") or {}).get("a.csv")
+        return KINDS[kind][3](out), notes, (out.get("dates") or {}).get("a.csv", {}).get(sep)
 
     def test_slashes_are_asked_and_read_as_today_with_nobody_to_ask(self):
         for kind in KINDS:
@@ -57,7 +57,7 @@ class Dates(unittest.TestCase):
             with self.subTest(kind):
                 for sep, prefer, way in (("-", None, DF), ("-", MF, MF), ("-", DF, DF), ("/", DF, DF), ("/", MF, MF),
                                          (".", None, DF), (".", MF, DF), (".", DF, DF)):
-                    days, notes, q = self.read(kind, [f"03{sep}11{sep}2026"], prefer=prefer)
+                    days, notes, q = self.read(kind, [f"03{sep}11{sep}2026"], sep, prefer=prefer)
                     self.assertEqual((days, q["as"], q["sample"], q["chosen"], len(notes)),
                                      (["2026-03-11" if way == MF else "2026-11-03"], way, f"03{sep}11{sep}2026", False, 1),
                                      (sep, prefer))
@@ -68,36 +68,43 @@ class Dates(unittest.TestCase):
             with self.subTest(kind):
                 for sep in "/-.":
                     for answer, day in ((MF, "2026-03-11"), (DF, "2026-11-03")):
-                        days, notes, q = self.read(kind, [f"3{sep}11{sep}2026"], dates={"a.csv": answer}, prefer=MF)
+                        days, notes, q = self.read(kind, [f"3{sep}11{sep}2026"], sep, dates={"a.csv": {sep: answer}}, prefer=MF)
                         self.assertEqual((days, notes, q["as"], q["chosen"]), ([day], [], answer, True), (sep, answer))
-                days, notes, q = self.read(kind, ["3/11/2026"], dates={"a.csv": "sideways", "b.csv": DF})
+                days, notes, q = self.read(kind, ["3/11/2026"], dates={"a.csv": {"/": "sideways", "-": DF}, "b.csv": {"/": DF}})
                 self.assertEqual((days, len(notes), q["chosen"]), (["2026-03-11"], 1, False))
 
-    def test_one_answer_for_every_guessed_separator(self):
+    def test_each_unsettled_separator_is_asked_and_answered_on_its_own(self):
+        mixed = ["3/11/2026", "04-05-2026", "06.07.2026", "7-8-2026", "2026-01-02"]
         for kind in KINDS:
             with self.subTest(kind):
-                mixed = ["3/11/2026", "04-05-2026", "06.07.2026", "2026-01-02"]
-                days, notes, q = self.read(kind, mixed, dates={"a.csv": DF})
-                self.assertEqual((days, notes, q["n"]), (["2026-01-02", "2026-05-04", "2026-07-06", "2026-11-03"], [], 3))
-                days, _, _ = self.read(kind, mixed, dates={"a.csv": MF})
-                self.assertEqual(days, ["2026-01-02", "2026-03-11", "2026-04-05", "2026-06-07"])
-                days, notes, q = self.read(kind, mixed)   # nobody to ask: as before, "/" month first, the others day first
-                self.assertEqual((days, len(notes), q["as"]), (["2026-01-02", "2026-03-11", "2026-05-04", "2026-07-06"], 3, MF))
+                out = KINDS[kind][0](self.files(kind, a=mixed))   # nobody to ask: "/" month first, the others day first
+                self.assertEqual(KINDS[kind][3](out), ["2026-01-02", "2026-03-11", "2026-05-04", "2026-07-06", "2026-08-07"])
+                self.assertEqual({s: (q["sample"], q["n"], q["as"], q["chosen"]) for s, q in out["dates"]["a.csv"].items()},
+                                 {"/": ("3/11/2026", 1, MF, False), "-": ("04-05-2026", 2, DF, False),
+                                  ".": ("06.07.2026", 1, DF, False)})
+                self.assertEqual(len([w for w in out["warnings"] if "either way" in str(w)]), 3)
+                out = KINDS[kind][0](self.files(kind, a=mixed), dates={"a.csv": {"-": MF}})
+                self.assertEqual(KINDS[kind][3](out), ["2026-01-02", "2026-03-11", "2026-04-05", "2026-07-06", "2026-07-08"])
+                self.assertEqual({s: (q["as"], q["chosen"]) for s, q in out["dates"]["a.csv"].items()},
+                                 {"/": (MF, False), "-": (MF, True), ".": (DF, False)})
+                notes = [str(w) for w in out["warnings"] if "either way" in str(w)]
+                self.assertEqual(len(notes), 2)
+                self.assertNotIn("03-04-2025", " ".join(notes))
 
     def test_nothing_is_asked_where_the_file_settles_it(self):
         for kind in KINDS:
             with self.subTest(kind):
                 for dates in (["3/11/2026", "3/14/2026"], ["3/11/2026", "14/3/2026"], ["2026-03-11"], ["3/3/2026"]):
-                    out = KINDS[kind][0](self.files(kind, a=dates), dates={"a.csv": DF}, prefer=DF)
+                    out = KINDS[kind][0](self.files(kind, a=dates), dates={"a.csv": {"/": DF}}, prefer=DF)
                     self.assertNotIn("dates", out, dates)
 
     def test_each_file_of_an_upload_is_asked_and_answered_on_its_own(self):
         for kind in KINDS:
             with self.subTest(kind):
                 files = self.files(kind, a=["3/11/2026"], b=["5/6/2026"])
-                out = KINDS[kind][0](files, dates={"b.csv": DF})
+                out = KINDS[kind][0](files, dates={"b.csv": {"/": DF}})
                 self.assertEqual(KINDS[kind][3](out), ["2026-03-11", "2026-06-05"])
-                self.assertEqual({k: (v["as"], v["chosen"]) for k, v in out["dates"].items()},
+                self.assertEqual({k: (v["/"]["as"], v["/"]["chosen"]) for k, v in out["dates"].items()},
                                  {"a.csv": (MF, False), "b.csv": (DF, True)})
 
     def test_a_date_with_a_zero_in_it_is_no_example(self):
@@ -113,7 +120,7 @@ class Dates(unittest.TestCase):
             f.write("Date of service,End date,Provider,Billed,Plan paid,You owe\n"
                     "2026-01-02,3/4/2026,Harbor Lab (fictional),10.00,1.00,1.00\n"
                     "5/6/2026,7/8/2026,Harbor Lab (fictional),11.00,1.00,1.00\n")
-        q = claims_csv.parse({"c.csv": path})["dates"]["c.csv"]
+        q = claims_csv.parse({"c.csv": path})["dates"]["c.csv"]["/"]
         self.assertEqual((q["sample"], q["n"]), ("3/4/2026", 2))
 
 

@@ -1039,14 +1039,16 @@
           return node("p", {class: "imp-signs"}, `${file}: ${x.out} amounts read as paid out${x.chosen ? ", as chosen" : ", as most are"}: ` +
             `${plural(x.payments, ["payment", "payments"])}, ${plural(x.refunds, ["refund", "refunds"])}. `, flip);
         });
-        // (#2032) a spreadsheet's dates that could be read either way: how they were read ticked, month first listed
-        // first; picking the other reads the upload again (jobs.py reread) and the review is drawn again
+        // (#2032) a spreadsheet's dates that could be read either way, a question for each file and separator: how
+        // they were read ticked, month first listed first; picking the other reads the upload again (jobs.py reread)
+        // and the review is drawn again
         const asked = Object.entries(j.dates || {});
-        const dates = asked.map(([file, q], i) => {
-          const set = node("fieldset", {class: "imp-dates"},
-            node("legend", {text: `Dates such as ${q.sample}${asked.length > 1 ? ` in ${plainText(file)}` : ""} mean`}));
+        const dates = asked.flatMap(([file, seps], i) => Object.entries(seps).map(([sep, q], n) => {
+          const hint = node("p", {class: "hint", id: `datesHint${j.id}-${i}-${n}`, text: "Picking the other one reads the file again."});
+          const set = node("fieldset", {class: "imp-dates", "aria-describedby": hint.id},
+            node("legend", {text: `Dates such as ${q.sample}${asked.length > 1 ? ` in ${plainText(file)}` : ""} mean`}), hint);
           const radios = ["month first", "day first"].map((value, k) => {
-            const input = node("input", {type: "radio", name: `dates-${j.id}-${i}`, value});
+            const input = node("input", {type: "radio", name: `dates-${j.id}-${i}-${n}`, value});
             input.checked = q.as === value;
             set.append(node("label", {class: "imp-choose-box"}, input, document.createTextNode(`${q.items[k]} (${q.n})`)));
             return input;
@@ -1054,7 +1056,7 @@
           for (const input of radios) input.addEventListener("change", async () => {
             f.held = card.contains(document.activeElement);
             busy(true); set.disabled = true; say("Reading it again…");
-            const ok = await act("reread", {dates: {[file]: input.value}});
+            const ok = await act("reread", {dates: {[file]: {[sep]: input.value}}});
             if (ok === null) return;
             if (!ok) {   // as it was read, ticked again
               const was = radios.find(x => x.value === q.as);
@@ -1068,7 +1070,7 @@
             done(poll(card, pid, j.id, STAGES.parsing));
           });
           return set;
-        });
+        }));
         cancel.addEventListener("click", async () => {
           f.held = card.contains(document.activeElement);
           busy(true); say("Cancelling…");
@@ -1174,7 +1176,8 @@
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
           ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false, true, j.med_changes), correctsLine(j.corrects), schedulesLine(j.schedules), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
-          labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...dates, ...reviewNotes(j), aside, slot,
+          // (#2032: how dates read comes first, as reading them again starts the answers below over)
+          ...dates, labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));
