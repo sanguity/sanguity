@@ -191,6 +191,8 @@ def run(jid):
         try:
             _save(db, j) if saving else _import(db, j, options)
         except Exception as e:
+            if db.in_transaction:   # a commit that was refused leaves its transaction open: nothing of it is saved
+                db.execute("ROLLBACK")
             now = db.execute("SELECT state, stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"state": None, "stage": None}
             if now["state"] == "done":   # saved, and only what runs after its commit failed: no failure, whose upload goes
                 log.error("import job %s was saved; tidying up after it failed", jid, exc_info=e)
@@ -739,6 +741,7 @@ def _save(db, j):
     from . import brought, cycle_tracking
     own, own_rels, own_unread = _prep_own(db, pid, upload_id, name)   # (visit-prep 8) read before the write lock (fix round 1, I3)
     with export.photo_files(pid) as written, dbm.transaction(db):
+        dbm.after_commit(db, written.clear)   # first of what runs once it's committed: the photos written are the import's then
         # what the profile has already, found under the write lock (#592): the same records saved by another save at the
         # same time (a sync, another review of the same file, records typed in) are found here, and not saved twice
         dups = preview.keep(data, preview.find(db, pid, name, data), keep)

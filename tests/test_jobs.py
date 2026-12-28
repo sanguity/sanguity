@@ -1796,6 +1796,52 @@ class Jobs(unittest.TestCase):
                 self.assertEqual(self.upload_state(up), "ready")
                 self.assertTrue(os.listdir(uploads.folder(self.pid, up)))
 
+    def test_a_save_whose_commit_fails_is_a_failure(self):
+        """The commit itself refused, its transaction left open: nothing is saved, and the job fails at once, its upload gone."""
+        store, before = records.store, count(self.pid)
+
+        def store_then(db, *a, **k):   # a row pointing at nothing, found only as it commits
+            db.execute("PRAGMA defer_foreign_keys=ON")
+            db.execute("INSERT INTO imports(profile_id, at, origin, format) VALUES(987654, 0, 'upload', 'x')")
+            return store(db, *a, **k)
+        up = self.upload({"withdoc.txt": "x", "notes/visit.txt": "Fictional, a commit refused."})
+        jid = self.start(up)
+        self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+        # weakened: the failure is injected; the test is how the job ends
+        with mock.patch.object(records, "store", store_then):
+            j = self.wait(jid)
+        self.assertEqual(j["state"], "failed", j)
+        self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+        self.assertEqual(count(self.pid), before)
+        self.assertEqual(self.upload_state(up), "discarded")
+
+    def test_a_saved_import_keeps_the_photos_it_wrote(self):
+        """A journal photo an export brings stays when what runs after the save's commit fails."""
+        from server import export, journal_photos
+        restore, wrote = export.restore, []
+
+        def restore_then(db, pid, data, photo, written, **k):
+            out = restore(db, pid, data, photo, written, **k)
+            name = "fictional-photo"
+            os.makedirs(journal_photos.folder(pid), exist_ok=True)
+            crypto.write_file(os.path.join(journal_photos.folder(pid), name), b"a fictional photo")
+            written.append(name)
+            wrote.append(os.path.join(journal_photos.folder(pid), name))
+
+            def fails():
+                raise OSError("made up for the test")
+            dbm.after_commit(db, fails)
+            return out
+        entry = {"kind": "note", "t": "2025-05-01T09:00", "title": "A fictional note", "note": "Slept well", "at": 1700000000, "by": "robin"}
+        up = self.upload({"data.json": json.dumps({"built": "2026-11-01T00:00:00+00:00", "source": "fictional file", "journal": [entry], "labs": [], "details": {},
+                                                   "events": [{"id": 1, "t": "2019-04-01T09:00:00", "k": "visit", "title": "Fictional visit", "sub": ""}]})})
+        # weakened: the failure is injected; the test is that what was saved stays whole
+        with mock.patch.object(export, "restore", restore_then), self.assertLogs("sanguity.jobs", "ERROR"):
+            j = self.wait(self.start(up))
+            self.assertEqual(j["state"], "done", j)
+            self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+        self.assertEqual([os.path.isfile(p) for p in wrote], [True])
+
     def test_a_save_that_failed_leaves_none_of_its_activity_data(self):
         """An import whose save fails after its activity data was written: neither the Health tab nor a later import has it."""
         def export(day):
