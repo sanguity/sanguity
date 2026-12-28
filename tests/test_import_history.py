@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, history, jobs, labmap, main,   # noqa: E402
+from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, export, history, jobs, labmap, main,   # noqa: E402
                     med_reminders, medications, oop, pdfdoc, profiles as prof, records, rowprint, unitchoices, uploads, watch_store)
 from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
@@ -1320,6 +1320,22 @@ class History(unittest.TestCase):
             got = corrected_here.found(self.db, pid, {**BASE, "corrections": {"edits": [rule(n) for n in range(300)]}})
         self.assertEqual((got["n"], got["items"][0]["n"]), (300, 1))
         self.assertLess(len(calls), 1000)
+
+    def test_thousands_of_corrections_of_one_record_dont_hold_up_a_file(self):
+        """Each told apart by what its record held: the review and the save take each once, not with every other."""
+        from server import corrected_here
+        pid, _ = self.there_before(own=False)
+        value = lambda held: {"was": {"title": "x"}, "holds": [held]}   # noqa: E731
+        with dbm.transaction(self.db):
+            for n in range(12000):
+                edits._insert(self.db, pid, None, "hide", "f:v1", value(f"here {n}"))
+        began = time.monotonic()
+        new = export.edits_new(self.db, pid)
+        self.assertEqual([new("hide", "f:v1", None, value(f"{w} {n}")) for w in ("here", "sent", "sent") for n in range(12000)].count(True), 12000, "each of the file's, once")
+        self.assertFalse(new("hide", "f:v1", None, {}), "one that doesn't say what its record held")
+        corrected_here.found(self.db, pid, {**BASE, "events": [EXTRA], "labs": [], "corrections": {
+            "edits": [{"action": "hide", "key": "f:v1", "value": value(f"sent {n}"), "at": 1} for n in range(12000)]}})
+        self.assertLess(time.monotonic() - began, 10)
 
     def test_a_correction_made_meanwhile_has_the_review_read_again(self):
         pid, ids = self.there_before(own=False)

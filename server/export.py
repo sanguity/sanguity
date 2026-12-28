@@ -827,20 +827,31 @@ def med_changes(db, pid, data):
     return sum(b["key"] not in own for _, b in got["medEntries"]) + sum(b["med"] not in own for _, b in got["supply"])
 
 
+def edits_here(db, pid):
+    """Whether profile pid has a correction of a kind already: a function asked of each (action, key, other, value)."""
+    # (#937, #2041) two imports' lab events can share a key, each with its own correction, told apart by what each held:
+    # one here is another record's where they held nothing in common
+    have = {}   # (target, action, other) -> [whether one doesn't say what its record held, all that the others' did]
+    for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):
+        kept, held = have.setdefault((r["target"], r["action"], r["other"]), [False, set()]), edits._held(_dec(r["value"]))
+        kept[0] |= not held
+        kept[1] |= held or set()
+
+    def here(action, key, other, value):
+        kept, held = have.get((edits.target_hash(key), action, edits.target_hash(other) if other else None)), edits._held(value)
+        return kept is not None and (not held or kept[0] or not held.isdisjoint(kept[1]))
+    return here
+
+
 def edits_new(db, pid):
     """Which of an export's corrections restore() adds to profile pid's: a function asked of each in turn (action, key,
     other, value), False for one of a kind the record has here already, or that the export has twice."""
-    # (#937, #2041) two imports' lab events can share a key, each with its own correction, told apart by what each held:
-    # one here is another record's where they held nothing in common
-    have, sent = collections.defaultdict(list), set()
-    for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):
-        have[(r["target"], r["action"], r["other"])].append(edits._held(_dec(r["value"])))
+    here, sent = edits_here(db, pid), set()
 
     def new(action, key, other, value):
-        mark = (edits.target_hash(key), action, edits.target_hash(other) if other else None)
         held = edits._held(value)
-        same = (mark, None if held is None else frozenset(held))
-        if same in sent or any(not held or not h or held & h for h in have.get(mark, ())):
+        same = (key, action, other or None, None if held is None else frozenset(held))
+        if same in sent or here(action, key, other, value):
             return False
         sent.add(same)
         return True

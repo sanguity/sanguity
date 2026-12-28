@@ -223,13 +223,7 @@ def _edits(db, pid, data, sent, here, raw, now, shown):
         return []
     file, out, seen = _Events({**data, "events": [kinds.unnoted("event", e) for e in data.get("events") or []]}), [], set()
     mine = _points(raw.get("labs")) if any(x[1][0] == "result_day" for x in sent) else {}
-    have = collections.defaultdict(list)   # the profile's own, as export.restore compares them
-    for r in db.execute("SELECT target, action, other, value FROM edits WHERE profile_id=?", (pid,)):
-        have[(r["target"], r["action"], r["other"])].append(edits._held(edits._dec(r["value"])))
-
-    def kept(action, key, other, value):   # the profile has one of the same kind already, left as it is
-        held = edits._held(value)
-        return any(not held or not h or held & h for h in have.get((edits.target_hash(key), action, edits.target_hash(other) if other else None), ()))
+    kept = export.edits_here(db, pid)   # the profile has one of the same kind already, left as it is
 
     # each kind and title of the entries shown, by source, grouped once for the file's rules; and what the entries moved
     # with a rule (by its batch) are now, so those count with it
