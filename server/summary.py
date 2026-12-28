@@ -794,7 +794,7 @@ def build(db, pid, uid, profile_name, opts):
                              "range": p["range"], "date": p["d"], "source": p["src"], "out": len(flagged), "of": len(recent), "key": name in key_labs,
                              "words": True, **({"range_unknown": True} if p["range_unknown"] else {})})
         rows.sort(key=lambda r: r["label"].lower())
-        rows.sort(key=lambda r: r["date"], reverse=True)   # newest first, the key labs before the rest
+        rows.sort(key=lambda r: (r["date"] <= now, r["date"]), reverse=True)   # newest first (one dated ahead after them, #2033), the key labs before the rest
         rows.sort(key=lambda r: not r["key"])
         out["out_of_range"] = rows
         numbers = [p for s in each(series) for p in s["pts"] if since < p["d"] <= now]   # (not judged: said with none out)

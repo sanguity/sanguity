@@ -37,11 +37,12 @@ const labInWords = (st, k = st.ranged - st.unplaced) => !st.ranged ? "None has a
   : (k ? `${st.inside} of ${k}${labPct(st.inside, k)}` : "None can be placed") + labMayBe(st);
 const labMayBe = st => st.unplaced ? `; ${st.unplaced} may be in or out of ${st.unplaced === 1 ? "its" : "their"} range` : "";
 /* "Latest inside its range": that result (at), or that there is none, or none that can be told */
-const labLastIn = (st, at) => !st.ranged ? "" : st.lastIn ? at(st.lastIn) : st.unplaced ? "None for certain" + labMayBe(st) : "None in this period";
+const labLastIn = (st, at) => !st.ranged ? "" : st.lastIn ? at(st.lastIn) + ovAheadSaid(st.lastIn.ts) : st.unplaced ? "None for certain" + labMayBe(st) : "None in this period";
 /* the results' counts and positions, from the results the lab's table lists for the period (pts, oldest first) */
 function labStats(pts) {
   if (!pts.length) return null;
-  const n = pts.length, first = pts[0], last = pts[n - 1], dec = Math.max(...pts.map(labDec));
+  const n = pts.length, past = ovUpToday(pts), first = pts[0], last = past.at(-1),   // (the latest up to today, #2033)
+    ahead = ovAheadSaid(last.ts) ? n : n - past.length, dec = Math.max(...pts.map(labDec));
   // the lowest and highest: the first day each was reached, and how many more times it was
   const ext = pick => { const v = pick(...pts.map(p => p[1])), at = pts.filter(p => p[1] === v); return {p: at[0], more: at.length - 1}; };
   // the median: the middle result as printed; between two, their mean to one more place where it needs it. A value given
@@ -58,9 +59,9 @@ function labStats(pts) {
   const chg = (a, b, d = b[1] - a[1], pct = a[1] ? Math.round(d / Math.abs(a[1]) * 100) : null) => labSure(a) && labSure(b)
     ? {a, b, text: signed(d, labChgAmt(a, b)), pct: pct == null ? "" : ` (${signed(pct, Math.abs(pct))}%)`} : {a, b, text: "", pct: ""};
   const change = first.ts === last.ts ? null : ckAt(pts, first.ts).flatMap(a => ckAt(pts, last.ts).map(b => chg(a, b)));
-  return {n, first, last, low: ext(Math.min), high: ext(Math.max), median, bounds: n - m, where, ranged: pts.filter(labRanged).length,
+  return {n, upTo: past.length, ahead, first, last, low: ext(Math.min), high: ext(Math.max), median, bounds: n - m, where, ranged: pts.filter(labRanged).length,
     inside: pts.filter(labIn).length, unplaced: pts.filter(rangeUnplaced).length, flagged: pts.filter(p => FLAG_OF(p[4])).length, change,
-    lastIn: pts.findLast(labIn) || null, fromSettings: pts.filter(p => p.rs === "settings").length};
+    lastIn: past.findLast(labIn) || pts.findLast(labIn) || null, fromSettings: pts.filter(p => p.rs === "settings").length};
 }
 const labPct = (a, b) => b ? ` (${Math.round(a / b * 100)}%)` : "";
 /* "First to latest" (labStats' change): "+0.4 g/dL (+3%)"; with two results at the first or the latest time, each
@@ -68,6 +69,7 @@ const labPct = (a, b) => b ? ` (${Math.round(a / b * 100)}%)` : "";
    val(p): a result's value as the panel says it */
 function labChange(st, u, val) {
   const c = st.change, many = k => new Set(c.map(x => x[k])).size > 1, ends = x => (many("a") ? ` from ${val(x.a)}` : "") + (many("b") ? ` to ${val(x.b)}` : "");
+  if (!c && st.upTo < st.n) return st.upTo < 2 ? "One result up to today" : `All ${st.upTo} up to today at one time`;
   if (!c) return st.n < 2 ? "One result" : `${st.n === 2 ? "Both" : `All ${st.n}`} at one time`;
   if (!c.some(x => x.text)) return "Not worked out";
   return c.map(x => (x.text ? `${x.text} ${u}${x.pct}` : "not worked out") + ends(x)).join("; ");
@@ -96,14 +98,14 @@ function openLab(s) {
   else {
     const w = st.where, out = [["above", "▲", "above"], ["below", "▼", "below"], ["flagged", "◆", "flagged"]].filter(([k]) => w[k]);
     body.append(el("dl", {class: "facts lab-facts"}, ...[
-      ["Results", String(st.n), "n"],
+      ["Results", st.n + (st.ahead ? `, ${st.ahead < st.n ? st.ahead + " " : st.n > 1 ? "all " : ""}dated ahead of today` : ""), "n"],
       ["Median", st.median == null ? `None: ${st.n > 1 ? `all ${st.n}` : "its one"} given as a bound` : `${st.median} ${u}` + (st.bounds ? ` (${st.bounds} given as a bound left out)` : ""), "median"],
       ["Inside own range", labInWords(st), "in"],
       ["First to latest", labChange(st, u, val), "change"],
     ].map(([k, v, key]) => el("div", {class: key === "change" && st.change?.length > 1 ? "wide" : null}, el("dt", {text: k}), el("dd", {"data-k": key, text: v})))));   // two changes: a row of their own (#982)
     body.append(drawerSect("Every result against its range"), labStrip(s, pts));
     body.append(el("dl", {class: "kv lab-kv"},
-      ...row("First", atAll(st.first), "first"), ...row("Latest", atAll(st.last), "latest"),
+      ...row("First", atAll(st.first), "first"), ...row("Latest", atAll(st.last) + ovAheadSaid(st.last.ts), "latest"),
       ...row("Lowest", at(st.low.p) + (st.low.more ? `, and ${st.low.more} more time${st.low.more > 1 ? "s" : ""}` : ""), "low"),
       ...row("Highest", at(st.high.p) + (st.high.more ? `, and ${st.high.more} more time${st.high.more > 1 ? "s" : ""}` : ""), "high"),
       ...row("Latest inside its range", labLastIn(st, at), "lastin"),

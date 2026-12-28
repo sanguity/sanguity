@@ -27,6 +27,7 @@ function cmpWhere(p) {
   return `${v < 0 ? "below it" : v > 100 ? "above it" : v === 0 ? "at its low limit" : v === 100 ? "at its high limit" : `in the ${v < 100 / 3 ? "lower" : v <= 200 / 3 ? "middle" : "upper"} third`} (${cmpPlace(p)})`;
 }
 const cmpMed = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const cmpLast = pts => ckLast(ovUpToday(pts));   // a lab's latest: one dated ahead of today only where all are (#2033)
 const CMP_SLOT = ["Lab 1 of 3: a solid line, dots", "Lab 2 of 3: a dashed line, squares", "Lab 3 of 3: a dotted line, rings"];
 let cmpSel = null, cmpMsDate = null;   // the slots' labs (cmpKey, "" for none); the milestone picked, by its date
 /* the slots' series (null where a slot is empty, or its lab is no longer on file). At first, up to three of the labs
@@ -79,7 +80,7 @@ function renderCompare() {
    #904). Each as tall whatever it says
    (chartkit.js ckReadAt, #865: a second line moved the chart under the pointer, #863), laid out for the longest its
    lab's results would say, latest or hovered, in any period, or that there's none */
-const cmpReadSays = (s, at, latest) => at?.length ? `${latest ? at.length > 1 ? "Latest: " : "Latest " : ""}${ckEach(at, q => `${readText(s, q)[0]} · ${cmpPlace(q)}`)} · ${fmtD(at[0].ts)}`
+const cmpReadSays = (s, at, latest) => at?.length ? `${latest ? at.length > 1 ? "Latest: " : "Latest " : ""}${ckEach(at, q => `${readText(s, q)[0]} · ${cmpPlace(q)}`)} · ${fmtD(at[0].ts)}${latest ? ovAheadSaid(at[0].ts) : ""}`
   : latest ? "No results in this period" : "No result near this date";
 function cmpRead(got) {
   const list = cmpSel ? cmpSeries() : [];
@@ -87,7 +88,7 @@ function cmpRead(got) {
     const r = $("#cmpRead" + i); if (!r) return;
     if (!s) return r.replaceChildren();
     if (r._s !== s) { r._s = s; r._say = ckReadAt(r, cmpPlaced(s, -Infinity, Infinity), (at, last) => [cmpReadSays(s, at || last, !at)], [[cmpReadSays(s, null, true)], [cmpReadSays(s, null)]]); }
-    r._say([cmpReadSays(s, got ? got[i] : ckLast(cmpPlaced(s)), !got)]);   // at rest the latest time's, both of two there (#904)
+    r._say([cmpReadSays(s, got ? got[i] : cmpLast(cmpPlaced(s)), !got)]);   // at rest the latest time's, both of two there (#904)
   });
 }
 /* the chart: the period's time scale, the place in each result's own range up the side, the range itself the band from
@@ -153,19 +154,19 @@ function cmpDraw(svg, live) {
 /* the chart's words, its name (chartKeys): each lab's results placed in the period and the latest's place (both of two
    at its time, #904), and the milestones. on: the slots' labs with their results placed ({s, pts}) */
 const cmpSays = on => `Labs compared within their own ranges, ${fmtD(state.from)} to ${fmtD(state.to)}, 0% at each result's low limit and 100% at its high: `
-  + on.map(r => `${nice(r.s.name)}, ${r.pts.length} result${r.pts.length === 1 ? "" : "s"}${ckLast(r.pts).length ? ", latest " + cmpLatest(r) : ""}`).join("; ")
+  + on.map(r => `${nice(r.s.name)}, ${r.pts.length} result${r.pts.length === 1 ? "" : "s"}${r.pts.length ? ", latest " + cmpLatest(r) : ""}`).join("; ")
   + `. Left and right arrow keys step through the dates.${msSay(state.from, state.to) ? " " + msSay(state.from, state.to) : ""}`;
 /* a lab's latest place in the period (both of two at its time, #904): "62% of its range", "" for none */
-const cmpLatest = r => { const last = ckLast(r.pts); return last.length ? `${ckEach(last, cmpPlace)} of ${last.length > 1 ? "their ranges" : "its range"}` : ""; };
+const cmpLatest = r => { const last = cmpLast(r.pts); return last.length ? `${ckEach(last, cmpPlace)} of ${last.length > 1 ? "their ranges" : "its range"}${ovAheadSaid(last[0].ts)}` : ""; };
 /* the card's hint under its heading (#1298): each lab's latest place in the period, as the chart's words say it
    (cmpSays), in words too (cmpWhere): "Latest place in each lab's range: Hemoglobin in the middle third (62%), Ferritin
    above it (117%)"; the labs with none placed in it named
    once after them. -> null when none of them has one (the empty state under it says so) */
 const cmpFind = on => {
-  const has = on.filter(r => ckLast(r.pts).length), none = on.filter(r => !ckLast(r.pts).length).map(r => nice(r.s.name));
+  const has = on.filter(r => r.pts.length), none = on.filter(r => !r.pts.length).map(r => nice(r.s.name));
   if (!has.length) return null;
   const names = none.length > 1 ? none.slice(0, -1).join(", ") + " and " + none.at(-1) : none[0];
-  return `Latest place in ${has.length > 1 ? "each lab's" : "its"} range: ${has.map(r => `${nice(r.s.name)} ${ckEach(ckLast(r.pts), cmpWhere)}`).join(", ")}`
+  return `Latest place in ${has.length > 1 ? "each lab's" : "its"} range: ${has.map(r => `${nice(r.s.name)} ${ckEach(cmpLast(r.pts), cmpWhere)}${ovAheadSaid(cmpLast(r.pts)[0].ts)}`).join(", ")}`
     + (none.length ? `; none in this period for ${names}` : "") + ".";
 };
 /* the chart as a table: every result of the labs compared in the period, newest first, with its place in its range (or

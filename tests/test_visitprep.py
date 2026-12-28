@@ -1045,6 +1045,17 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
         r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json={"sections": ["out_of_range"]}, headers=H).json()
         self.assertEqual([(r["name"], r["d"], r["flag"]) for r in got if r["flag"]], [(x["name"], x["date"], x["flag"]) for x in r["out_of_range"]])
 
+    def test_a_result_dated_ahead_isnt_the_newest_since_the_visit(self):   # #2033: a year typed wrong stood for its lab
+        pid = self.lab_profile([("CRP", "mg/L", [["2026-11-01T08:00:00", 12, 0, 5, "H"], ["2099-05-01T08:00:00", 30, 0, 5, "H"]]),
+                                ("Potassium", "mmol/L", [["2099-05-01T08:00:00", 6, 3, 5, "H"]]),
+                                ("Sodium", "mmol/L", [["2026-11-20T08:00:00", 140, 135, 145, ""], ["2099-05-01T08:00:00", 160, 135, 145, "H"]])])
+        got = visitprep.candidates(DB, pid, UID["robin"], None, T)["results"]
+        self.assertEqual([(r["name"], r["d"], r["value"], r["flag"]) for r in got],
+                         [("CRP", "2026-11-01", "12", "High"), ("Potassium", "2099-05-01", "6", "High"), ("Sodium", "2026-11-20", "140", None)],
+                         "the only one: listed, after those up to today")
+        got = visitprep.candidates(DB, pid, UID["robin"], None, date(2099, 5, 1))["results"]
+        self.assertEqual(sorted(r["value"] for r in got), ["160", "30", "6"], "from that day on they count")
+
     def test_at_most_fifty_results_the_flagged_first(self):   # review M4: a prep holds 60 at most; the list as long as the journal's
         labs = [(f"Lab {n:02} (fictional)", "U", [["2026-11-10T08:00:00", 5, 1, 9, ""]]) for n in range(51)]
         labs += [(f"Zinc {n} (fictional)", "U", [["2026-11-01T08:00:00", 20, 1, 9, "H"]]) for n in range(2)]
