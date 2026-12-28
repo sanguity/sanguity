@@ -2183,6 +2183,14 @@ class DatedAhead(unittest.TestCase):
         self.assertNotIn("Nothing is outside", self.js("said(ovKeyLabs(ovLastDraw())[0])", [], [["2031-01-01", "Detected"]]))
         self.assertNotIn("dated ahead", self.js("said(ovKeyLabs(ovLastDraw())[0])", [self.REAL, self.AHEAD]))
 
+    def test_the_overview_names_a_key_lab_with_only_results_ahead(self):
+        """It has no tile, and "Nothing outside its reference range" said nothing of it."""
+        more = "SERIES.push(...[['Sodium', '2026-12-01'], ['Zinc', '2031-01-01']].map(([name, d]) => ({name, unit: 'U', n: 1, txt: [], pts: [Object.assign([d, 1, 0, 9, '', '1'], {ts: zParse(d)})]})))"
+        got = lambda keys, *pts: self.js(f"(labTile = () => el('i'), {more}, CFG.overview.keyLabs = {json.dumps(keys)}, said(ovKeyLabs(ovLastDraw())[0]))", pts)   # noqa: E731
+        self.assertIn("LDL has only results dated ahead of today.", got(["LDL", "Sodium"], self.AHEAD))
+        self.assertIn("LDL and Zinc have only results dated ahead of today.", got(["LDL", "Sodium", "Zinc"], self.AHEAD))
+        self.assertNotIn("dated ahead", got(["LDL", "Sodium"], self.REAL, self.AHEAD), "Zinc isn't a key lab")
+
     def latest(self, pts, txt=()):
         """Latest under All: [its finding, its rows' (value, day), its results in words]."""
         return self.js("""(renderLatest(), [$("#ltFind").textContent, $("#ltRows").k.slice(1).map(function rows(x) { return x.a && x.a.class === "lt-list" ? x.k.map(li => [li.k[0].V, li.k[0].D]) : []; }).flat(),
@@ -2211,11 +2219,15 @@ class DatedAhead(unittest.TestCase):
 
     def test_a_charts_finding_and_words(self):
         fns = OverviewSaysTrue.drawn(self, "trends.js", "labSays", "labFound")
-        got = lambda *pts, txt=(): self.js("(readText = (s, p) => [p[5]], rangesDiffer = () => '', [labFound(s, s.pts), labSays(s, s.pts).split('. ')[0]])", pts, txt, pre=fns)   # noqa: E731
+        got = lambda *pts, txt=(), flag="": self.js(f"((s.txt[0] || {{}}).flag = '{flag}', " + "readText = (s, p) => [p[5]], rangesDiffer = () => '', [labFound(s, s.pts), labSays(s, s.pts).split('. ')[0]])", pts, txt, pre=fns)   # noqa: E731
         self.assertEqual(got(self.REAL, self.AHEAD), ["LDL is High at 130 mg/dL, as of Nov 17, 2026. 1 result is dated ahead of today.",
                                                      "LDL: 2 results from Nov 17, 2026 to Jan 1, 2031, latest 130, 1 outside reference range"])
         self.assertEqual(got(self.AHEAD)[0], "LDL: 1 result in this period, dated ahead of today.")
-        self.assertEqual(got(self.AHEAD, txt=[["2026-11-17", "Pending"]])[0], "LDL: 1 result in this period, dated ahead of today.")
+        said = "LDL: 1 result given in numbers in this period, dated ahead of today; its latest result, on Dec 16, 2026, is given in words: “Detected”"
+        words = ["2026-12-16T08:00:00", "Detected"]
+        self.assertEqual(got(self.AHEAD, txt=[words])[0], said + ".")
+        self.assertEqual(got(self.AHEAD, txt=[words, ["2031-02-01", "Pending"]], flag="A")[0], said + ", ◆ Flagged.")
+        self.assertEqual(got(self.AHEAD, txt=[["2031-02-01", "Detected"]])[0], "LDL: 1 result in this period, dated ahead of today.")
         self.assertIn("LDL is High at 130 mg/dL", got(self.REAL, txt=[["2031-01-01", "Pending"]])[0])
 
     def test_compare(self):
@@ -2237,6 +2249,11 @@ class DatedAhead(unittest.TestCase):
         self.assertEqual([self.js("latest(s)[5]", p, pre=fn) for p in ([self.REAL, self.AHEAD], [self.AHEAD])], ["130", "99"])
         for pts, want in (([self.REAL, self.AHEAD], "130"), ([self.AHEAD], "99")):
             self.assertEqual(self.js("labLatest('LDL').pts.at(-1)[5]", pts, pre="const labsRead = () => SERIES; " + line), want)
+        fn = OverviewSaysTrue.drawn(self, "settings.js", "labTileValue")
+        self.assertEqual([self.js("said(labTileValue(s.pts.at(-1), 'mg/dL'))", [p], pre=fn) for p in (self.REAL, self.AHEAD)], ["130mg/dL", "99mg/dL, dated ahead of today"])
+        for name in ("settings.js", "presets.js"):   # both previews' tiles
+            with open(os.path.join(ROOT, "www", "js", name), encoding="utf-8") as f:
+                self.assertRegex(f.read(), r'"data-lab": n\}(?s:.{1,900}?)labTileValue\(last, ')
 
 
 class Words(unittest.TestCase):

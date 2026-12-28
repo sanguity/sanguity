@@ -1050,11 +1050,31 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
                                 ("Potassium", "mmol/L", [["2099-05-01T08:00:00", 6, 3, 5, "H"]]),
                                 ("Sodium", "mmol/L", [["2026-11-20T08:00:00", 140, 135, 145, ""], ["2099-05-01T08:00:00", 160, 135, 145, "H"]])])
         got = visitprep.candidates(DB, pid, UID["robin"], None, T)["results"]
-        self.assertEqual([(r["name"], r["d"], r["value"], r["flag"]) for r in got],
-                         [("CRP", "2026-11-01", "12", "High"), ("Potassium", "2099-05-01", "6", "High"), ("Sodium", "2026-11-20", "140", None)],
-                         "the only one: listed, after those up to today")
+        self.assertEqual([(r["name"], r["d"], r["value"], r["flag"], r.get("ahead")) for r in got],
+                         [("CRP", "2026-11-01", "12", "High", None), ("Potassium", "2099-05-01", "6", "High", True), ("Sodium", "2099-05-01", "160", "High", True)],
+                         "a flagged one is never lost behind one in range: marked, after those up to today")
         got = visitprep.candidates(DB, pid, UID["robin"], None, date(2099, 5, 1))["results"]
-        self.assertEqual(sorted(r["value"] for r in got), ["160", "30", "6"], "from that day on they count")
+        self.assertEqual([(r["value"], r.get("ahead")) for r in sorted(got, key=lambda r: r["value"])], [("160", None), ("30", None), ("6", None)], "from that day on they count")
+        plain = [["2026-11-20T08:00:00", 140, 135, 145, ""], ["2099-05-01T08:00:00", 141, 135, 145, ""]]
+        for pts, want in ((plain, ("140", None)), (plain[1:], ("141", True))):
+            r, = visitprep.candidates(DB, self.lab_profile([("Sodium", "mmol/L", pts)]), UID["robin"], None, T)["results"]
+            self.assertEqual((r["value"], r.get("ahead")), want)
+
+    def test_words_dated_ahead_since_the_visit(self):   # #2033: chosen as the numbers are
+        old, new = "2026-11-20T08:00:00", "2099-05-01T08:00:00"
+
+        def got(*said):
+            pid = prof.create_profile(DB, "Words ahead (fictional)", owner_id=UID["robin"])
+            with dbm.transaction(DB):
+                records.store(DB, pid, {"events": [{"id": n, "t": t, "k": "labitem", "title": "Strep", "sub": ""} for n, (t, _, _) in enumerate(said, 1)],
+                                        "details": {str(n): {"type": "result", "name": "Strep", "rows": [["Strep", v, "", "", f]]} for n, (_, v, f) in enumerate(said, 1)},
+                                        "labs": [{"name": "Strep", "unit": "", "panel": "", "pts": [], "txt": [[t, v] for t, v, _ in said]}]}, "upload", fmt="csv")
+            r, = visitprep.candidates(DB, pid, UID["robin"], None, T)["results"]
+            return r["value"], r["words"], r.get("ahead")
+        self.assertEqual(got((old, "Pending", ""), (new, "Detected", "A")), ("Detected", True, True))
+        self.assertEqual(got((old, "Detected", "A"), (new, "Growth", "A")), ("Detected", True, None))
+        self.assertEqual(got((old, "Pending", ""), (new, "Seen", "")), ("Pending", True, None))
+        self.assertEqual(got((new, "Seen", "")), ("Seen", True, True))
 
     def test_at_most_fifty_results_the_flagged_first(self):   # review M4: a prep holds 60 at most; the list as long as the journal's
         labs = [(f"Lab {n:02} (fictional)", "U", [["2026-11-10T08:00:00", 5, 1, 9, ""]]) for n in range(51)]
@@ -1760,6 +1780,11 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
                                 ["Results since 2026-10-02", "No results since 2026-10-02."], ["Open follow-ups", "No open follow-ups."]],
                                "The 50 newest are listed; 3 earlier ones aren't.", "The 50 newest are listed; 1 earlier one isn't.",
                                "1 added.", "2 added."])
+
+    def test_a_row_dated_ahead_says_so(self):   # #2033
+        c = {"name": "Sodium", "unit": "mmol/L", "d": "2099-05-01", "value": "160", "range": "135–145", "flag": "High", "ahead": True}
+        self.assertEqual(page_js(f"prepPullLine('results', {json.dumps(c)})", ["prep.js"], pre="var dayTs = d => d, fmtD = d => d;"),
+                         "2099-05-01, dated ahead of today · Sodium 160 mmol/L · High · range 135–145")
 
     def test_a_rows_line_and_reference(self):   # visit-prep 6: a row of the list, and what POST …/items takes for it
         rows = [["journal", {"id": 5, "kind": "symptom", "t": "2026-11-28", "title": "Rash, left forearm (fictional)", "severity": 4}],
