@@ -3,7 +3,7 @@ daily.json, served by /api/profiles/{pid}/watch, included in "Export everything"
 
   python3 -m pytest tests/test_watch_store.py
 """
-import atexit, io, json, os, shutil, sys, tempfile, unittest, zipfile
+import atexit, io, json, os, shutil, sys, tempfile, unittest, unittest.mock, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -174,6 +174,30 @@ class Store(unittest.TestCase):
         self.assertFalse(watch_store.has_import(pid, b))
         self.assertEqual(os.listdir(cycle_tracking.imported_dir(pid)), [os.path.basename(undoing)])
         self.assertTrue(watch_store.has_import(pid, a))
+
+    def test_a_tidy_that_failed_is_done_at_the_next_start(self):
+        """The merged file couldn't be written without a failed save's days: they aren't the next import's, and go at the next start."""
+        pid = self.profile()
+
+        def saved(day, fails=False):
+            with dbm.transaction(self.db):
+                iid = records.store(self.db, pid, {"events": []}, "upload", fmt="apple-health")
+                if day:
+                    watch_store.save_import(self.db, pid, summary({"steps": {day: 100}}), import_id=iid)
+                if fails:
+                    raise OSError("made up for the test")
+            return iid
+        saved("2024-06-01")
+        before = watch_store.load(self.db, pid)
+        with self.assertRaises(OSError):
+            saved("2024-06-02", fails=True)
+        # weakened: the failure is injected; the test is what the next start finds
+        with unittest.mock.patch.object(watch_store, "rebuild", side_effect=OSError("made up for the test")), self.assertRaises(OSError):
+            watch_store.tidy_unsaved(self.db, pid)
+        self.assertFalse(watch_store.has_import(pid, saved(None)), "not the next import's, whose id is the same")
+        watch_store.migrate(self.db)
+        self.assertEqual(watch_store.load(self.db, pid), before)
+        self.assertEqual([n for n in os.listdir(watch_store.imports_dir(pid)) if n.startswith(".")], [])
 
     def test_days_typed_in_are_marked(self):
         """#783: a daily measure's days typed in on Sources (an import of origin "manual") are listed as its "typed", so

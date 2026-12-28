@@ -445,12 +445,16 @@ def drop_gone(db, pid, undoing=False):
     d = imports_dir(pid)
     if not os.path.isdir(d):
         return False
-    live, gone = set(layers(db, pid)), False
-    for name in os.listdir(d):
-        if (undoing and name.startswith(UNDOING)) or (name.endswith(".json") and name[:-5].isdigit() and int(name[:-5]) not in live):
-            _remove(os.path.join(d, name))
-            gone = True
-    return gone
+    gone = _gone(db, pid) + [n for n in os.listdir(d) if undoing and n.startswith(UNDOING)]
+    for name in gone:
+        _remove(os.path.join(d, name))
+    return bool(gone)
+
+
+def _gone(db, pid):
+    """The names of the summaries kept for imports that don't exist."""
+    d, live = imports_dir(pid), set(layers(db, pid))
+    return [n for n in (os.listdir(d) if os.path.isdir(d) else ()) if n.endswith(".json") and n[:-5].isdigit() and int(n[:-5]) not in live]
 
 
 def migrate(db):
@@ -476,11 +480,19 @@ def migrate(db):
 
 def tidy_unsaved(db, pid):
     """After an import's save failed and rolled back: drop what it had written, and the merged file written again without it.
-    Under the write lock, as forget_import's: an import or an undo under way holds it until its own rows are saved."""
+    Under the write lock, as forget_import's: an import or an undo under way holds it until its own rows are saved. Its summary
+    is set aside as an undo's is, and removed last: a rebuild that failed is made at the next start (migrate), and the next
+    import, which gets the same id, never has it."""
     with dbm.transaction(db):
         _tidy_cycle(db, pid, undoing=False)
-        if drop_gone(db, pid):
+        d, asides = imports_dir(pid), []
+        for name in _gone(db, pid):
+            asides.append(os.path.join(d, f"{UNDOING}{name[:-5]}-{secrets.token_hex(4)}"))
+            os.replace(os.path.join(d, name), asides[-1])
+        if asides:
             rebuild(db, pid)
+        for path in asides:
+            _remove(path)
 
 
 def _tidy_cycle(db, pid, undoing=True):
