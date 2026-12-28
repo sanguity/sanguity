@@ -317,7 +317,7 @@ what the two measure. Slices 3a and 3b brought the Overview's ready from 6,345 m
 published image (`tools/slim.py`) cut 1,497 ms (4,848 ms), and starting the boot's first nine API requests in
 `www/js/early.js` cut another 644 ms (4,204 ms). Every paint target is met (sign-in 412 ms, setup 420 ms, Overview
 776 ms, every other app page 652–700 ms). Slice 4 took the last 204 ms and more
-(3,781 ms): every target of the issue is met. The service worker's install, which fetches every file as the page loads, is measured in an issue of its own.
+(3,781 ms): every target of the issue is met. The service worker's install fetches every file of the app; it begins once the page is ready (#2141), so on a first visit it no longer shares the connection with the records: on a 1.6 Mbps line, one busy machine, the Overview was ready in 6.6 s, as with no worker at all, against 7.8 s before. After an update the browser looks for the new worker by itself once the page is ready (6.3 s both ways).
 
 nginx listens without HTTP/2 (`nginx.conf`), so a browser fetches over six HTTP/1.1 connections at most; a proxy in
 front that speaks HTTP/2 to the browser shares one connection between the files differently, and its numbers can
