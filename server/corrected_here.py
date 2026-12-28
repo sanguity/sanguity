@@ -8,10 +8,13 @@ records will have it then (_meds). Whether the file holds the record too makes n
 already has a correction of the same kind for (export.restore leaves that as it is), one of a record that isn't shown now
 (hidden, or merged into another), or one that says what the record says already. A category rule counts once, however many
 entries it moves.
+
+schedules() says apart which medications' schedules end by anything the file brings (jobs._report's "schedules", #2139).
 """
 import collections, json
+from datetime import timedelta
 
-from . import bidi, crypto, crossmatch, edits, export, kinds, labmap, med_supply, medications, oop, unitchoices, units
+from . import bidi, calendar, clock, crypto, crossmatch, edits, export, kinds, labmap, med_log, med_reminders, med_supply, medications, oop, unitchoices, units
 
 NAMED = 5            # as many as the review names; the rest are counted
 TITLE_MAX = 120      # of a title in the review's line
@@ -106,13 +109,17 @@ def _ids(m):
     return [i for s in m.get("spans") or [] for i in s.get("ids") or []] + [f["id"] for f in m.get("fills") or []]
 
 
-def _laid_out(db, pid, raw, rows, updated):
+def _laid_out(db, pid, raw, rows, updated, more=()):
     """The records' medications by key (medications.history) with the edits in rows, and the records in updated ({id: (its
-    body, details)}) as they'd be."""
+    body, details)}) as they'd be. more: [(event, its details)] of records that aren't here yet."""
     kept = [e for e in raw.get("events") or [] if isinstance(e, dict) and e.get("k") not in edits.LAB_KINDS]
     data = {"events": [{**(updated[e["id"]][0] if e["id"] in updated else e), "id": e["id"], "imp": e.get("imp")} for e in kept],
             "details": {i: d for e in kept if (i := str(e["id"])) and (
                 d := updated[e["id"]][1] if e["id"] in updated else (raw.get("details") or {}).get(i)) is not None}}
+    for e, d in more:
+        data["events"].append(e)
+        if d is not None:
+            data["details"][str(e["id"])] = d
     return {m["key"]: m for m in medications.history(edits.apply(db, pid, json.loads(json.dumps(data)), rows))}
 
 
@@ -178,6 +185,117 @@ def _meds(db, pid, got, data, raw, now, dups):
     for _, key in reached(both(supply, [b for _, b in got["supply"]], "med"), "med"):
         add("med_supply", key)
     return out
+
+
+def _given(line, m, days):
+    """Those of days a schedule line, paused or As needed as if it were neither, gives a dose on with its medication m."""
+    if m is None or m.get("held"):
+        return set()
+    line = {**line, "paused": False, "asneeded": False, "times": ["00:00"], "amounts": [], "days": line.get("days") or med_reminders.DAYS}
+    gaps = medications.gaps(m)
+    if med_reminders.stopped_at(m) is not None:   # (Stopped taking pressed on its last day: nothing after that, as notifications have it)
+        days = {d for d in days if d.isoformat() < m["stop"]}
+    return {d for d in days if med_log.scheduled([line], d, m.get("stop"), gaps, m.get("start"), m.get("ended"), m.get("ended_by"))}
+
+
+def _turns(line, m, today):
+    """The days from today on that a schedule line can begin or end giving doses on with its medication m."""
+    if m is None:
+        return set()
+    last, taken = med_reminders.ends(line, m)[0], medications.periods(m)
+    ends = [last, *(b for _, b in taken), *(a for a, _ in line.get("resumed") or ())]
+    days = [med_reminders.begins(line, m), *(a for a, _ in taken), *(b for _, b in line.get("resumed") or ()), *(medications._shift(x, 1) for x in ends if x)]
+    return {d for x in days if x and (d := med_reminders._real(x)) and d > today}
+
+
+def _ending(lines, now, then, today):
+    """What becomes of the days a medication's schedule lines give doses on from today, the medication now being then: None
+    where each gives one on every day it does now, else {} (none gives one any more), {"t": the last day any does}, {"from": the first
+    day any does, none of them losing one from then on} or {"some": True}, any other way."""
+    turns = {today, *(d for r in lines for m in (now, then) for d in _turns(r, m, today))}
+    days = {x for d in turns if d <= calendar.LAST_DAY - timedelta(days=7) for n in range(-7, 7) if (x := d + timedelta(days=n)) >= today}
+    lost, still = set(), set()
+    for r in lines:
+        gives = _given(r, then, days)
+        still |= gives
+        lost |= _given(r, now, days) - gives
+    if not lost:
+        return None
+    if not still:
+        return {}
+    if max(still) < min(lost):
+        return {"t": max(still).isoformat()}
+    return {"from": min(still).isoformat()} if min(still) > max(lost) else {"some": True}
+
+
+def schedules(db, pid, data, dups=None):
+    """[{"title", "reminds", "to" | "t" | "from" | "some", "left"}]: each medication here whose schedule gives doses now
+    that it wouldn't once all that data (an export's data.json, checked) brings is saved: its records, those it updates here,
+    its corrections and its changes to medications (#2139). All of them are named, however many; undoing the import has them
+    go on. What is said is right for all its lines together (_ending), whatever the cause. reminds: said of its lines that
+    remind now, else of its whole schedule. to: they all end, as the medication its records are in is that one then (a
+    schedule is kept by its medication's key, and export.restore leaves it there). left: what happens where the records the
+    file updates are ticked to leave as they are, only where that's another end. Not named: a schedule that's over or of no medication here."""
+    from . import records
+    lines = med_reminders.listing(db, pid)
+    now = records.assemble(db, pid) if lines else None
+    if not now:
+        return []
+    data = crypto.mended(data)
+    got = export.check_parts(data)
+    rows, today = _to_be(db, pid, got["edits"]), clock.today()
+    export.rekey(db, pid, data, got, rows)
+    mine = [r for r in medications.listing(db, pid) if not r["own"]]
+    has = {r["key"] for r in mine}
+    sent = {b["key"]: {**b, "id": None} for _, b in reversed(got["medEntries"]) if not b.get("own") and b["key"] not in has}   # (the first of a key: export.restore)
+    # the file's medication records that aren't here, under an import of their own and ids after any here, as they'd be saved
+    top = db.execute("SELECT IFNULL(MAX(id), 0) FROM events").fetchone()[0]
+    here, details = (dups or {}).get("events") or (), data.get("details") or {}
+    more = [({**e, "id": top + n, "imp": -1}, details.get(str(e["id"]))) for n, e in enumerate(data.get("events") or [], 1)
+            if isinstance(e, dict) and e.get("k") in medications.MED_KINDS and str(e.get("id")) not in here]
+    updated = {i: (body, d) for x in (((dups or {}).get("changed") or {}).get("rows") or {}).values() for i, body, d, *_ in x}
+    if not (more or updated or sent or got["edits"]):
+        return []
+    raw = records.assemble(db, pid, raw=True) or {}
+
+    def with_changes(meds, entries):
+        return {m["key"]: m for m in medications.with_entries(meds, [{**r, "hidden": False} for r in entries])[0]}
+
+    def other(m, then):   # the medication m's newest record is in then (as medications.follow finds it), where that's another
+        newest = medications._newest(m)
+        return next((x for x in then.values() if newest is not None and x["key"] != m["key"] and newest in _ids(x)), None)
+    before, hidden = with_changes(medications.history(now), mine), {r["key"] for r in mine if r.get("hidden")}
+    lines = [r for r in lines if r["med"] in before and r.get("from")]   # (one with no first day gives nothing)
+    entries, goes = [*mine, *sent.values()], {}
+    left = with_changes(list(_laid_out(db, pid, raw, rows, {}, more).values()), entries)
+    ways = [(left, entries, goes)]
+    if updated:   # a medication its source renames takes what's kept by its key along (preview.change, medications.follow)
+        laid = _laid_out(db, pid, raw, rows, updated, more)
+        goes = {k: x["key"] for k, m in left.items() if (x := other(m, laid))}
+        moved = {r["id"]: k for r, _, _, k in medications._plan([({"id": n}, r) for n, r in enumerate(entries)], "key",
+                                                               {n: goes[r["key"]] for n, r in enumerate(entries) if r["key"] in goes})}
+        after = [{**r, "key": moved.get(n, r["key"])} for n, r in enumerate(entries)]
+        ways.insert(0, (with_changes(list(laid.values()), after), after, goes))
+    out, left_out = {}, []
+    for n, (then, kept, to) in enumerate(ways):
+        away = {r["key"] for r in kept if r.get("hidden")}
+        for key in dict.fromkeys(r["med"] for r in lines):
+            at = to.get(key, key)
+            m, its = then.get(at) if key in hidden or at not in away else None, [r for r in lines if r["med"] == key]
+            rings = [r for r in its if r["on"] and not r["paused"] and not r["asneeded"] and r["times"] and key not in hidden]
+            end = _ending(rings, before[key], m, today)
+            reminds = end is not None
+            end = end if reminds else _ending(its, before[key], m, today)
+            if end is None:
+                continue
+            if not end and at == key and (x := other(before[key], then)):
+                end = {"to": _said(x["name"])}
+            x = {"title": _said(before[key]["name"]), "reminds": reminds, **end}
+            if not n:
+                out[key] = x
+            elif out.get(key) != x:   # (another end than the save's as it stands, or none there)
+                left_out.append({**x, "left": True})
+    return [*out.values(), *left_out]
 
 
 def _units(db, pid, data, got, now):
