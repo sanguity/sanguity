@@ -26,6 +26,8 @@ hospital stays, medications, documents and what your care actually cost. Upload 
 records in, and let your phone send its readings. It runs on hardware you control, encrypts what it keeps, and talks
 to no one you haven't connected.
 
+Sanguity is on Instagram too: [@sanguityapp](https://www.instagram.com/sanguityapp/).
+
 ![Overview: a headline sentence with the latest lab draw's finding and the next appointment, a featured lab trend against its reference range with the milestones over it, and beside it today's medication doses and what's up next](docs/screenshots/overview.png)
 
 > **Not medical advice.** Sanguity shows what your records say. It does not diagnose, interpret results or
