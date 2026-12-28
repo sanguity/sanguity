@@ -903,6 +903,124 @@ class Problems(unittest.TestCase):
         self.assertTrue(problems.has_allergy({"problems": [rec("No known drug allergies except penicillin", "Clinic B", code="409137002")]}))
         self.assertFalse(problems.has_allergy({"problems": [rec("No known food allergies", "Clinic B", code="429625007")]}))
 
+    NONE_KNOWN = ("NKFA (no known food allergies)", "NKFA", "N.K.D.A.", "N.K.A.", "n.k.d.a", "N. K. D. A.", "NKDA.", "none known", "Allergies: none known", "Allergies: NKDA",
+                  "Food allergies: none known", "Allergies: no known allergies.", "No drug allergies", "No food allergies", "No medication allergies", "No known allergies.",
+                  "No known drug allergies.", "NO KNOWN ALLERGIES", "  No  known allergies ", "NKDA; NKFA", "Drug allergies: NKDA", "Food allergies: NKFA",
+                  "Medication allergies: no known drug allergies", "Drug allergies: none known; NKFA", "Allergies: no known allergies (confirmed)", "NKDA; verified", "No drug allergy",
+                  "No food or drug allergies", "No drug allergies (NKDA)", "Food allergies: none known; NKDA", "No known history of drug allergy (situation)",
+                  "No known animal allergy (situation)", "No known insect allergy (situation)", "No known latex allergy (situation)", "No known Hevea brasiliensis latex allergy (situation)",
+                  "No known environmental allergy (situation)", "No known allergy (situation)")
+    # (some only say that nobody wrote or said one: what stood beside them may be lost)
+    STILL_LISTED = ("No known drug allergies except penicillin", "NKDA; latex", "None reported for food, peanuts cause hives", "Denies allergies to penicillin but reports rash with sulfa",
+                    "Denies allergies to penicillin", "Denies allergies except sulfa", "Denies allergies; penicillin gave a rash", "Denies drug allergies, latex", "Denies penicillin allergy",
+                    "Denies", "N.K.D.A. except sulfa", "N.K.D.A., latex", "N.K.D.A. Penicillin", "N.K.D.A. (penicillin)", "None recorded except latex", "None recorded: penicillin",
+                    "None reported; peanuts", "None known (penicillin rash)", "None known, latex", "None recorded. Latex", "None but penicillin", "None other than aspirin",
+                    "Allergies: none known except penicillin", "Allergies: penicillin", "Allergies: none, latex", "Allergies: none known; latex", "Allergies: latex. None other known",
+                    "Latex allergy. None known", "Latex allergy: none known before 2020", "Latex: none known", "Penicillin: none reported", "Food allergy. None known.",
+                    "Drug allergies: none. Food allergies: peanut", "Other allergies: none", "No drug allergies, peanuts", "No drug allergies but latex", "No food allergies (shellfish)",
+                    "No drug allergies: see penicillin", "NKFA (peanut)", "NKFA, peanut", "NKFA - shellfish", "NKFA (no known food allergies except egg)", "No penicillin",
+                    "No longer allergic to eggs", "No known allergies. Bee stings", "No known allergies?", "NKDAlin", "None", "Unknown", "Not on file", "Allergies", "Confirmed", "Penicillin",
+                    "Drug allergy: confirmed. No known food allergies", "Allergies: confirmed; no known food allergies", "Confirmed. No known food allergies", "Drug allergy: NKFA",
+                    "Food allergies: NKDA", "Allergy: finding (no known allergies)", "Verified: NKDA", "Drug allergies: no known allergies", "Drug allergies: no known latex allergy",
+                    "Food allergies: none known; confirmed drug allergy", "Drug allergies: NKDA, food: confirmed", "NKDA; confirmed; confirmed", "Drug or food allergies: NKDA",
+                    "Drug allergies: confirmed", "None recorded", "None reported", "None documented", "None recorded.", "None on file", "Denies allergies", "Denies allergies.",
+                    "Patient denies allergies", "Denies any known drug allergies", "Denies food or drug allergies", "Denies allergies to medications", "Allergies: None",
+                    "Drug allergies: none reported", "No reported allergies", "No recorded allergies", "No documented drug allergies", "No current allergies", "No active allergies",
+                    "No drug allergies recorded", "No drug allergies reported", "No drug allergies on file", "None at this time", "None noted", "None stated", "Reports no allergies",
+                    "Patient reports no known allergies", "No latex allergy", "No adverse reactions", "No sensitivities", "No history of allergies", "No known history of penicillin allergy",
+                    "No known animal allergy except cats", "No allergy information", "Allergies not on file", "Not asked", "Unable to obtain", "Allergies: none recorded; NKFA",
+                    "Allergies: no allergies recorded", "Allergies: No known allergies reported", "NKFA; no allergies reported", "None known; no reported allergies", "Allergies: no known intolerances",
+                    "Intolerances: none known", "Allergies: no adverse reactions")
+
+    def test_none_known_in_other_words(self):   # #2140
+        """Each phrase that says only that none is known is read as that, in its own words, on the Overview, the card and the summary; anything more, or
+        words nobody wrote down here, stay an allergy, listed and counted, in their own words."""
+        rec = lambda words, **k: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, **k}   # noqa: E731
+        for listed, table in ((False, self.NONE_KNOWN), (True, self.STILL_LISTED)):
+            for words in table:
+                with self.subTest(words):
+                    said, p = " ".join(words.split()), rec(words)
+                    rows, nka, _ = problems.allergies({"problems": [p]})
+                    self.assertEqual(([r["name"] for r in rows], nka), ([said], "") if listed else ([], said))
+                    self.assertEqual(problems.has_allergy({"problems": [p]}), listed)
+                    self.assertEqual([bool(x.get("noneKnown")) for x in problems.marked([p])], [not listed])
+                    self.assertEqual(summary.allergy_none({"rows": rows, "nka": nka, "nka_src": ""}), "" if listed else said + " (as recorded)")
+                    # beside a real one, that one is always listed
+                    self.assertEqual({r["name"] for r in problems.allergies({"problems": [p, rec("Peanut")]})[0]}, {"Peanut", said} if listed else {"Peanut"})
+
+    def test_none_known_with_a_reaction_or_a_severity_is_listed(self):   # #2140
+        for words in ("None known", "NKFA (no known food allergies)", "Allergies: none known", "NKDA"):
+            for more in ({"reactions": ["Hives from penicillin"]}, {"reactions": "Rash with sulfa"}, {"severity": "Severe"}, {"severity": "Mild"}, {"severity": "Zzyzx"}, {"criticality": "High"}):
+                with self.subTest(words, more=more):
+                    p = {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "code": "716186003", **more}
+                    self.assertEqual([r["name"] for r in problems.allergies({"problems": [p]})[0]], [words])
+                    self.assertTrue(problems.has_allergy({"problems": [p]}))
+                    self.assertEqual(problems.marked([p])[0]["noneKnown"], False)
+            for more in ({"reactions": ["None"]}, {"severity": "Unknown"}, {"severity": ""}, {"criticality": "Unable to assess"}):
+                self.assertEqual(problems.allergies({"problems": [{**ALLERGY, "name": f"Allergy: {words}", "substance": words, **more}]})[0], [], more)
+
+    def test_none_known_with_another_substances_code_is_listed(self):   # #2140
+        """A code of a drug, food or substance system that doesn't itself say none is known names something; a portal's own id says nothing."""
+        rec = lambda words, code, system: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "code": code, "system": system}   # noqa: E731
+        for words in ("None known", "NKDA", "No known allergies", "None"):
+            for code, system in (("7980", "RxNorm"), ("91936005", "SNOMED CT"), ("00093-1", "NDC"), ("J01CE", "ATC"), ("Q42T66VG0C", "http://fdasis.nlm.nih.gov"), ("207", "CVX"), ("Z88.0", "ICD-10-CM"),
+                                 ("7980", "http://www.nlm.nih.gov/research/umls/rxnorm"), ("N0000", "2.16.840.1.113883.3.26.1.5"), ("1", "urn:oid:2.16.840.1.113883.6.345"), ("409137002", "RxNorm")):
+                with self.subTest(words, code=code, system=system):
+                    p = rec(words, code, system)
+                    self.assertEqual((bool(problems.marked([p])[0].get("noneKnown")), problems.none_known({"problems": [p]}), problems.none_code(p)), (False, [], None))
+                    self.assertEqual([r["name"] for r in problems.allergies({"problems": [p]})[0]], [words])
+                    self.assertTrue(problems.has_allergy({"problems": [p]}))
+        for code, system in (("716186003", "SNOMED CT"), ("409137002", "SNOMED CT"), ("429625007", "SNOMED CT"), ("428607008", "http://snomed.info/sct"), ("160244002", "SNOMED CT"), ("716184000", "SNOMED CT"),
+                             ("NKA", "http://terminology.hl7.org/CodeSystem/v3-NullFlavor"), ("NA", "http://terminology.hl7.org/CodeSystem/v3-NullFlavor"),
+                             ("no-known-allergies", "http://hl7.org/fhir/uv/ips/CodeSystem/absent-unknown-uv-ips"), ("12345", "urn:oid:1.2.840.114350.1.13.0.1.7.2.1"),
+                             ("987", "https://fhir.cerner.com/00000000-0000-0000-0000-000000000000/codeSet/963"), ("4711", None), ("4711", "")):
+            with self.subTest(code=code, system=system):
+                self.assertEqual(problems.allergies({"problems": [rec("NKDA", code, system)]})[0], [])
+        # one of the codes with its own display
+        for code, shown in (("716186003", "No known allergy (situation)"), ("409137002", "No known history of drug allergy (situation)"), ("409137002", "No known drug allergy (situation)"),
+                            ("429625007", "No known food allergy (situation)"), ("428607008", "No known environmental allergy (situation)"), ("160244002", "No known allergies"),
+                            ("716220001", "No known animal allergy (situation)"), ("428197003", "No known insect allergy (situation)"), ("716184000", "No known latex allergy (situation)"),
+                            ("1003774007", "No known Hevea brasiliensis latex allergy (situation)")):
+            with self.subTest(shown, code=code):
+                for more in ({}, {"note": shown}):
+                    self.assertEqual(problems.allergies({"problems": [{**rec(shown, code, "SNOMED CT"), **more}]})[:2], ([], shown))
+
+    def test_none_known_beside_a_note_or_another_name_is_listed(self):   # #2140
+        rec = lambda **k: {**ALLERGY, "name": "Allergy: No known allergies", "substance": "No known allergies", **k}   # noqa: E731
+        for more in ({"note": "rash with sulfa"}, {"notes": ["Rash with sulfa"]}, {"comment": "Rash with sulfa"}, {"description": "Rash"}, {"reaction": "Hives"}, {"reaction": [{"substance": "Sulfa"}]},
+                     {"reactions": {"0": "Hives"}}, {"note": ["None", "Hives"]}, {"note": "x" * 5000}, {"name": "Allergy: Penicillin"}, {"name": "Penicillin (Hives)"}, {"name": "Allergy: No known allergies (Hives)"}):
+            with self.subTest(more):
+                p = rec(**more)
+                self.assertEqual((len(problems.allergies({"problems": [p]})[0]), problems.has_allergy({"problems": [p]}), problems.marked([p])[0]["noneKnown"], problems.none_code(p)), (1, True, False, None))
+        for more in ({"note": ""}, {"note": None}, {"note": "None"}, {"note": "No known allergies"}, {"notes": []}, {"reaction": "None"}, {"name": ""}, {"name": "No known allergies"}, {"name": "Allergy: NKA"}):
+            with self.subTest(more):
+                self.assertEqual(problems.allergies({"problems": [rec(**more)]})[0], [])
+
+    def test_no_known_food_allergies_says_nothing_of_drugs(self):   # #2140
+        rec = lambda words, src: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "src": src}   # noqa: E731
+        got = problems.none_known({"problems": [rec("No known allergies", "Clinic A"), rec("NKFA (no known food allergies)", "Clinic B"), rec("N.K.D.A.", "Clinic C"),
+                                                rec("No known food allergies", "Clinic D"), rec("Allergies: none known", "Clinic E"), rec("N.K.A.", "Clinic F")]})
+        self.assertEqual(got, [("No known allergies", ["Clinic A", "Clinic F"]), ("NKFA (no known food allergies)", ["Clinic B", "Clinic D"]), ("N.K.D.A.", ["Clinic C"]),
+                               ("Allergies: none known", ["Clinic E"])])
+        self.assertEqual(problems.none_known({"problems": [{**rec("NKFA", "Clinic B"), "code": "716186003"}]}), [("NKFA", ["Clinic B"])], "a general code beside it doesn't widen it")
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_the_overview_counts_what_the_server_does(self):   # #2140
+        """By the server's mark; in a copy kept from before it, only the plainest words said alone are none known."""
+        from pagejs import page_js
+        with open(os.path.join(ROOT, "www", "js", "overview.js"), encoding="utf-8") as f:
+            line = next(x for x in f if x.startswith("const ovNoneKnown = ")).replace("const ", "var ", 1)
+        rows = [{**ALLERGY, "name": f"Allergy: {w}", "substance": w} for w in (*self.NONE_KNOWN, *self.STILL_LISTED)]
+        rows += [{**ALLERGY, "name": "Allergy: Penicillin", "substance": "Penicillin", "code": "409137002"}, {**ALLERGY, "name": "Allergy: NKDA", "substance": "NKDA", "severity": "Severe"},
+                 *({**ALLERGY, "name": "Allergy: NKDA", "substance": "NKDA", **more} for more in (
+                     {"reactions": ["Hives from penicillin"]}, {"reactions": "Hives"}, {"reactions": {"0": "Hives"}}, {"criticality": "High"}, {"note": "rash with sulfa"}, {"name": "Allergy: Penicillin"},
+                     {"code": "7980", "system": "RxNorm"}))]
+        n = len(self.NONE_KNOWN)
+        got = page_js(f"{json.dumps(problems.marked(rows))}.map(ovNoneKnown)", [], line)
+        self.assertEqual(got, [True] * n + [False] * (len(rows) - n))
+        old = page_js(f"{json.dumps(rows)}.map(ovNoneKnown)", [], line)
+        self.assertEqual(old[n:], [False] * (len(rows) - n))
+
     def test_a_high_criticality_is_on_the_card(self):
         line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", **x} for x in k["rows"]]})[0][0])   # noqa: E731
         self.assertEqual(line(rows=[{"criticality": "High"}]), "Peanut, criticality high")
