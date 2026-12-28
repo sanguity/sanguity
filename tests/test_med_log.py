@@ -7,7 +7,7 @@ phone's (Apple Health's Medications, through the watch receiver) beside the type
 
   python3 tests/test_med_log.py
 """
-import io, json, os, re, shutil, sys, tempfile, unittest, zipfile
+import io, json, os, re, shutil, sys, tempfile, time, unittest, zipfile
 from datetime import date, datetime, timedelta
 from unittest import mock
 
@@ -1220,6 +1220,13 @@ class Log(unittest.TestCase):
         watch = {"tz": "UTC", "med_doses": [[D(-n) + "T08:03:00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"] for n in range(11, 21)]}
         b = measures.blocks(measures.Ctx(watch, data, {}), ["medlog"], lambda d: D(-20) <= d <= D(-11))["medlog"]
         self.assertEqual(b["lead"], ["Fictionamide 10 mg tablet: 10 of 10 scheduled doses taken"])
+
+    def test_a_name_of_thousands_of_digits_says_no_strength_and_is_read_at_once(self):
+        began = time.monotonic()
+        for name in ("Fictionol " + "1" * 40000, "Fictionol " + "1" * 40000 + " mg", "Fictionol 1." + "1" * 40000 + " mg"):
+            self.assertEqual(med_log.strengths(name), set())
+        self.assertLess(time.monotonic() - began, 3)
+        self.assertEqual(med_log.strengths("Fictionol 123456789012 units and 0.123456789012 ml"), {(123456789012.0, "unit"), (0.123456789012, "ml")})
 
     @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
     def test_the_page_reads_the_strengths_a_name_says_as_the_server(self):

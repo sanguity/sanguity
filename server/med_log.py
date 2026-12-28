@@ -264,7 +264,7 @@ def phone_doses(watch, tz=None):
 
 
 _THOUSAND = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
-_STRENGTH = re.compile(r"(\d+(?:[.,]\d+)?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])", re.I)
+_STRENGTH = re.compile(r"(?<!\d)(\d{1,12}(?:[.,]\d{1,12})?)\s*(mcg|µg|μg|ug|mg|g|ml|meq|iu|units?|%)(?![a-z])", re.I)
 _MCG = {"g": 1e6, "mg": 1e3, "mcg": 1, "µg": 1, "μg": 1, "ug": 1}
 
 
