@@ -195,7 +195,7 @@ def run(jid):
                 db.execute("ROLLBACK")
             now = db.execute("SELECT state, stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"state": None, "stage": None}
             if now["state"] == "done":   # saved, and only what runs after its commit failed: no failure, whose upload goes
-                log.error("import job %s was saved; tidying up after it failed", jid, exc_info=e)
+                log.exception("import job %s was saved; tidying up after it failed", jid)
                 _after_anyway(lambda: _remove_preview(j["profile_id"], jid))
                 return
             if saving:   # its files can't roll back with the rest
