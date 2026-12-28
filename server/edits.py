@@ -777,7 +777,8 @@ def apply(db, pid, data, rows=None):
     if dates:
         from . import crossmatch, summary
         zone_of = functools.lru_cache(None)(lambda uid: summary.time_zone(db, uid))
-        event_rows = [r for r in event_rows if all(r is not x[0] for x in dates)]
+        dated = {r["id"] for r, _, _ in dates}
+        event_rows = [r for r in event_rows if r["id"] not in dated]
         held_as = {e["id"]: holds(e["k"], details.get(str(e["id"])), lambda i: details.get(str(i))) for e in events if e.get("k") in LAB_KINDS}
         joins = {}   # the lab days and lab events merged, as folded has them once what's hidden is left out
         for r in (r for r in event_rows if r["action"] == "merge"):
