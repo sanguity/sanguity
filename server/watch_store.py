@@ -474,8 +474,18 @@ def migrate(db):
     return n
 
 
-def _tidy_cycle(db, pid):
-    """At start-up: drop the cycle records (#223) of imports that no longer exist, and of an undo stopped half-way."""
+def tidy_unsaved(db, pid):
+    """After an import's save failed and rolled back: drop what it had written, and the merged file written again without it.
+    Under the write lock, as forget_import's: an import or an undo under way holds it until its own rows are saved."""
+    with dbm.transaction(db):
+        _tidy_cycle(db, pid, undoing=False)
+        if drop_gone(db, pid):
+            rebuild(db, pid)
+
+
+def _tidy_cycle(db, pid, undoing=True):
+    """At start-up: drop the cycle records (#223) of imports that no longer exist, and of an undo stopped half-way (undoing:
+    only when no undo can be running)."""
     from . import cycle_tracking
     d = cycle_tracking.imported_dir(pid)
     names = os.listdir(d) if os.path.isdir(d) else []
@@ -483,7 +493,7 @@ def _tidy_cycle(db, pid):
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
                                      (pid, json.dumps(ids)))} if ids else set()
     for x in names:
-        if not (x.endswith(".json") and x[:-5].isdigit() and int(x[:-5]) in live):
+        if (undoing or UNDOING not in x) and not (x.endswith(".json") and x[:-5].isdigit() and int(x[:-5]) in live):
             _remove(os.path.join(d, x))
 
 

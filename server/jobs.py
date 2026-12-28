@@ -196,6 +196,8 @@ def run(jid):
                 log.error("import job %s was saved; tidying up after it failed", jid, exc_info=e)
                 _after_anyway(lambda: _remove_preview(j["profile_id"], jid))
                 return
+            if saving:   # its files can't roll back with the rest
+                _after_anyway(lambda: watch_store.tidy_unsaved(db, j["profile_id"]))
             _failed(db, j, e, now["stage"])
     finally:
         _ips.pop(jid, None)
