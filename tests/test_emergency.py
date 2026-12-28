@@ -1021,6 +1021,15 @@ class Api(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r
 
+    def test_about_this_person_reads_the_blood_type_up_to_today(self):   # #2033: as the card does, one dated ahead isn't the latest
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Blood type ahead (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, {"events": [], "labs": [{"name": "ABO/Rh", "loinc": "882-1", "unit": "", "panel": "", "pts": [],
+                                                            "txt": [["2019-01-01", "A POS"], ["2099-01-01", "O POS"]]}]}, "upload", fmt="fhir")
+        db.close()
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/person").json()["bloodLab"]["said"], "A positive")
+
     def test_1_about_fields(self):
         a = self.c["kim"].get(self.url("/person")).json()
         self.assertEqual((a["bloodType"], a["contacts"], a["bloodLab"]["said"]), ("", [], "O negative"), "the lab's, shown beside")

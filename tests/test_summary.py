@@ -1671,6 +1671,13 @@ class SayTrue(unittest.TestCase):
         na_row = next(r for r in s["trends"] if r["name"] == "Sodium")   # all of it ahead: no Then, Now or line
         self.assertEqual((na_row["then"], na_row["now"], na_row["since"], na_row["spark"]), (None, None, 0, []))
 
+    def test_a_row_dated_ahead_isnt_listed_as_the_newest(self):   # #2033
+        k = {"name": "Potassium", "unit": "mmol/L", "panel": "", "pts": [["2026-11-20", 5.6, 3.5, 5.1, "H"]]}
+        c = {"name": "Calcium", "unit": "mg/dL", "panel": "", "pts": [["2099-05-01", 12, 8, 10, "H"]]}
+        z = {"name": "Zinc", "unit": "ug/dL", "panel": "", "pts": [["2026-12-01", 200, 60, 120, "H"]]}
+        s, _ = self.build(self.profile({"events": [self.VISIT], "labs": [k, c, z]}))
+        self.assertEqual([r["name"] for r in s["out_of_range"] if not r["key"]], ["Zinc", "Potassium", "Calcium"])
+
     def test_a_result_in_words_dated_ahead_is_never_now(self):
         w = self.words("Detected", "A", name="Urine nitrite", t="2099-05-01T08:00:00")
         w["labs"][0]["pts"] = [["2026-11-20", 1, None, None, ""]]

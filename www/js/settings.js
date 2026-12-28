@@ -202,12 +202,12 @@ const labFind = label => el("input", {list: "labShown", placeholder: "Find or ad
    fold: behind a disclosure (a saved view's, one picker each). Narrowed, the box keeps its full height, so nothing
    below it moves up and the page doesn't jump at its foot. */
 function labPicker(find, chosen, toggle, fold) {
-  const meta = new Map();
+  const meta = new Map(), end = dayTs(zToday()) + DAY / 2;   // (#2033: a lab's latest up to today; one dated ahead only where all are, said so)
   for (const s of LABS) {
     if (s.watch) continue;
-    const m = meta.get(s.name) || {n: 0, last: -Infinity};
+    const m = meta.get(s.name) || {n: 0, last: -Infinity, ahead: -Infinity};
     m.n += s.pts.length;
-    for (const p of s.pts) m.last = Math.max(m.last, zParse(p[0]));
+    for (const p of s.pts) { const t = zParse(p[0]), k = t < end ? "last" : "ahead"; m[k] = Math.max(m[k], t); }
     meta.set(s.name, m);
   }
   const names = [...meta.keys()].sort((a, b) => meta.get(b).n - meta.get(a).n || nick(a).localeCompare(nick(b)));
@@ -216,7 +216,7 @@ function labPicker(find, chosen, toggle, fold) {
   const row = n => { const m = meta.get(n);
     return el("label", {class: "check", "data-lab": n}, el("input", {type: "checkbox", value: n, onchange: ev => toggle(n, ev.target.checked)}),
       el("span", {}, nick(n), nickBeside(n),
-        el("small", {class: "muted", text: m ? ` · ${plural(m.n, "result")}, latest ${fmtD(m.last)}` : " · no results here"}))); };
+        el("small", {class: "muted", text: m ? ` · ${plural(m.n, "result")}, latest ${m.last > -Infinity ? fmtD(m.last) : fmtD(m.ahead) + ", dated ahead of today"}` : " · no results here"}))); };
   const set = (panel, labs) => el("fieldset", {class: "pre-sys"}, el("legend", {text: panel}), ...labs.map(row));
   const missing = set("Not in these records", []);
   const box = el("div", {class: "pre-list set-pick"}, ...labGroups(names, LABS).map(g => set(g.panel, g.labs)), missing);
@@ -446,8 +446,9 @@ function labsRead() {
   labsMemo = [LABS, RANGE_CFG, out];
   return out;
 }
-const labLatest = (n, picks = [n]) => labsRead().filter(s => s.name === n || testOf(s) === n && !picks.includes(s.name))   // (#1648: any unit of the pick's test, overview.js ovKeySeries)
-  .reduce((a, s) => !a || s.pts.at(-1).ts > a.pts.at(-1).ts || s.pts.at(-1).ts === a.pts.at(-1).ts && s.pts.at(-1)[4] && !a.pts.at(-1)[4] ? s : a, null);
+const labLatest = (n, picks = [n]) => [true, false].reduce((got, past) => got || labsRead().filter(s => s.name === n || testOf(s) === n && !picks.includes(s.name))   // (#1648: any unit of the pick's test, overview.js ovKeySeries)
+  .map(s => past ? {...s, pts: s.pts.filter(p => isoDay(p.ts) <= zToday())} : s).filter(s => s.pts.length)   // (#2033: its results up to today, as the Overview's tile; every one only where all are dated ahead)
+  .reduce((a, s) => !a || s.pts.at(-1).ts > a.pts.at(-1).ts || s.pts.at(-1).ts === a.pts.at(-1).ts && s.pts.at(-1)[4] && !a.pts.at(-1)[4] ? s : a, null), null);
 const nick = n => labNameShown(n, NICK, LAB_SHOWN);   // (the user's name, else Sanguity's, #1332: util-app.js labNameShown)
 /* (#1335) a lab's name in the records, muted beside the name it's shown by, where the user renamed it (util.js
    labRenamed): " · Platelet Count" beside "Thrombocytes", nothing beside Sanguity's "Platelets" */

@@ -71,7 +71,7 @@ function renderSeriesList() {
       // the name's and the latest value's tips: the checkbox's too, shown when it has focus, and its description (#358).
       // Its name the lab's and its latest alone, "Hemoglobin, 14.4 g/dL": the row's "?" is in its label, and the words
       // of a link inside a label are in its name ("Hemoglobin What is this test? …, opens in a new tab 14.4 g/dL", #872)
-      const nmTip = `${renamedTitle("lab", s.name)} · ${s.n} result${s.n === 1 ? "" : "s"}`, lvTip = L ? `Latest ${fmtD(L[0])}${ucOrig(s, L) ? " · reported " + ucOrig(s, L) : ""}` : "";
+      const nmTip = `${renamedTitle("lab", s.name)} · ${s.n} result${s.n === 1 ? "" : "s"}`, lvTip = L ? `Latest ${fmtD(L[0])}${ovAheadSaid(L.ts)}${ucOrig(s, L) ? " · reported " + ucOrig(s, L) : ""}` : "";
       box.append(el("label", {class: "srow" + (tq ? " has-tq" : ""), for: id},
         el("input", {type: "checkbox", id, "data-lab": s.name, checked: state.sel.has(s.name) || null, "aria-label": [nice(s.name), lv, fl?.word].filter(Boolean).join(", "),
           "aria-describedby": id + "_about", "data-tip": [nmTip, lvTip].filter(Boolean).join("\n"),
@@ -242,9 +242,9 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   card.append(el("div", {class: "hd"}, el("div", {class: "lab-name"}, el(level, {}, s.watch ? el("span", {class: "name", text: nice(s.name)}) : labOpener(s, "name")), s.watch ? null : renameButton("lab", s.name)),
     read, ...acts, hint, rangeNote(s, pts, showTable), rec ? el("span", {class: "rec-line", text: rec}) : null));
   // what its results in the period say, as the featured trend says it for the same lab and period (lab-ledger.js
-  // labFinding, #1299): its latest is the latest up to the period's end
+  // labFinding, #1299): its latest is the latest up to the period's end, and up to today (labFound)
   const shown = pts.filter(p => Number.isFinite(p[1]));
-  if (!s.watch && shown.length) card.append(el("p", {class: "ov-feat-find chart-find", text: labFinding({...s, pts: s.pts.filter(p => p.ts <= state.to && Number.isFinite(p[1]))}, shown, state.to) + "."}));
+  if (!s.watch && shown.length) card.append(el("p", {class: "ov-feat-find chart-find", text: labFound(s, shown)}));
   { const v = vitalLink(s); if (v) card.append(v); }   // a vital's readings at home, on Body and activity (#180, health.js)
   if (showTable) {
     card.append(scrollBox({class: "tablewrap", "aria-label": `${nice(s.name)}, as a table`}, el("table", {class: "data"}, el("thead", {}, el("tr", {}, ["Date", "Value", s.watch ? "Detail" : "Ref range"].map(h => el("th", {scope: "col", text: h})), el("th", {scope: "col"}, el("span", {class: "vh", text: "Flag"})))),
@@ -260,12 +260,19 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   requestAnimationFrame(() => drawChart(svg, s, pts, read));
   return card;
 }
+/* the finding over a lab's chart, of its results with a number in the period (shown): from those up to today, how many
+   are dated ahead said after it; with all of them ahead, that alone (#2033) */
+function labFound(s, shown) {
+  const pts = ovUpToday(shown), last = pts.at(-1).ts, n = shown.length - pts.length;
+  if (ovAheadSaid(last)) return `${nice(s.name)}: ${nResults(pts.length)} in this period, ${pts.length > 1 ? "all " : ""}dated ahead of today.`;
+  return labFinding({...s, pts: s.pts.filter(p => p.ts <= last && Number.isFinite(p[1]))}, pts, Math.min(state.to, ovTodayEnd())) + "." + (n ? ` ${nResults(n)} ${n === 1 ? "is" : "are"} dated ahead of today.` : "");
+}
 /* a lab chart's words, its name (chartKeys): its results in the period from first to latest (both of two at that time,
    #904), how many outside their range, the ranges where they differ, and the milestones */
 function labSays(s, pts) {
-  const unit = s.watch ? (s.kind === "stack" ? "night" : "day") : "result", nAbn = pts.filter(p => p[4]).length, last = ckLast(pts), ms = msSay(state.from, state.to);
+  const unit = s.watch ? (s.kind === "stack" ? "night" : "day") : "result", nAbn = pts.filter(p => p[4]).length, last = ckLast(ovUpToday(pts)), ms = msSay(state.from, state.to);
   const latest = last.length > 1 ? ckEach(last, q => ckOne(q, readText(s, q)[0])).replace(/[▲▼◆]\s*/g, "") : last.length ? readText(s, last[0])[0] : "";
-  return `${nice(s.name)}: ${pts.length} ${unit}${pts.length === 1 ? "" : "s"}${pts.length ? ` from ${fmtD(pts[0].ts)} to ${fmtD(last[0].ts)}, latest ${latest}` : " in this period"}`
+  return `${nice(s.name)}: ${pts.length} ${unit}${pts.length === 1 ? "" : "s"}${pts.length ? ` from ${fmtD(pts[0].ts)} to ${fmtD(pts.at(-1).ts)}, latest ${latest}${ovAheadSaid(last[0].ts)}` : " in this period"}`
     + `${nAbn ? `, ${nAbn} ${flaggedWords(pts.map(p => p[4]))}` : ""}${rangesDiffer(pts) ? `. ${RANGE_DIFFERS}: ${rangesDiffer(pts)} ${s.unit}` : ""}. Left and right arrow keys step through them.${ms ? " " + ms : ""}`;
 }
 function drawChart(svg, s, pts, read, live) {   // live: a frame of a drag, at the width it had (#292)
@@ -352,14 +359,14 @@ function drawChart(svg, s, pts, read, live) {   // live: a frame of a drag, at t
   // period's dragged (its room kept through a drag's frames)
   const each = at => " " + at.map(q => ckOne(q, readText(s, q)[0])).join("; ");
   const says = (at, last) => {
-    if (!at) return !last?.length ? [] : last.length > 1 ? ["Latest: ", el("b", {text: `${last.length} results:`}), each(last), ` · ${fmtD(last[0].ts)}`]
-      : ["Latest ", el("b", {text: readText(s, last[0])[0].replace(` ${s.unit}`, "")}), ` · ${fmtD(last[0].ts)}`];
+    if (!at) return !last?.length ? [] : last.length > 1 ? ["Latest: ", el("b", {text: `${last.length} results:`}), each(last), ` · ${fmtD(last[0].ts)}${ovAheadSaid(last[0].ts)}`]
+      : ["Latest ", el("b", {text: readText(s, last[0])[0].replace(` ${s.unit}`, "")}), ` · ${fmtD(last[0].ts)}${ovAheadSaid(last[0].ts)}`];
     const p = at[0];
     if (at.length > 1) return [el("b", {text: `${at.length} results:`}), each(at), ` · ${when(p)}`];
     return [el("b", {text: readText(s, p)[0]}), p[4] ? el("span", {style: {color: "var(--crit)", fontWeight: "var(--fw-semibold)"}, text: " " + flagWord(p[4])}) : "", ` · ${when(p)}`];
   };
   if (!live || !read._say) read._say = ckReadAt(read, s.pts, says);
-  const lastAt = ckLast(pts), setRead = at => read._say(says(at, lastAt));
+  const lastAt = ckLast(ovUpToday(pts)), setRead = at => read._say(says(at, lastAt));
   setRead(null);
   // every result at the time nearest t (within 3% of the period), the flagged one ringed: -> them, or null
   svg._hover = t => {

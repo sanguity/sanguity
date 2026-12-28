@@ -2144,6 +2144,101 @@ class OverviewSaysTrue(unittest.TestCase):
         self.assertNotRegex(cols, r"auto|content|[\d.]em\b")
 
 
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+class DatedAhead(unittest.TestCase):
+    """#2033: on Dec 17, 2026, a result dated after today never stands as its test's latest, a later one of today does, and
+    results that are all dated ahead are shown and said as that, never as none."""
+    REAL, SOON = ["2026-11-17T08:00:00", 130, 0, 100, "H", "130"], ["2026-12-17T20:00:00", 90, 0, 100, "", "90"]
+    AHEAD, MIDNIGHT = ["2031-01-01T08:00:00", 99, 0, 100, "", "99"], ["2026-12-18T00:00:00", 105, 0, 100, "H", "105"]
+    PRE = SAY_PAGE + OverviewSaysTrue.CMP + """var state = {tab: "labs", labsView: "latest", from: 0, to: Date.parse("2031-06-01T00:00:00Z"), preset: "all", sel: new Set()}, BOX = {},
+        ckAt = (pts, t) => pts.filter(p => p.ts === t), ckOne = (p, v) => v, drawer = {dataset: {}}, periodLabel = () => "", msSay = () => "", HEAD = [], tabHead = x => HEAD.push(x),
+        PROFILE = {id: 1}, ltSeen = null, MutationObserver = class { observe() {} }, localStorage = {getItem: () => null, setItem() {}}, filterLine = () => {}, importName = () => "", explainPanelButton = () => null,
+        labGroups = xs => xs.length ? [{panel: "", labs: xs}] : [], byFrequency = xs => xs, zoomed = 0;
+      $ = q => BOX[q] ||= Object.assign(el("i"), {querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, classList: {contains: () => false}, textContent: "",
+        replaceChildren(...c) { this.k = c.flat(Infinity).filter(x => x != null); }});"""
+
+    def js(self, expr, pts, txt=(), files=("latest.js", "compare.js", "lab-panel.js"), pre="", now="2026-12-17T12:00:00Z"):
+        """expr over s, one lab's series, and EV, its draws."""
+        lab = {"name": "LDL", "unit": "mg/dL", "imp": 1, "pts": [list(p) for p in pts], "txt": [list(t) for t in txt]}
+        return page_js("""(() => { %s
+          ; useDates("UTC", "mdy"); Date.now = () => Date.parse(%s); const L = [%s];
+          for (const p of L[0].pts) p.ts = zParse(p[0]);
+          EV.push(...[...L[0].pts, ...L[0].txt].map(p => ({k: "lab", ts: zParse(p[0])}))); SERIES.splice(0, SERIES.length, ...joinSeries(L)); const s = SERIES[0];
+          return %s; })()""" % (pre, json.dumps(now), json.dumps(lab), expr), [*SAY_FILES, *files], self.PRE)
+
+    def test_labs_headline(self):
+        fn = OverviewSaysTrue.drawn(self, "charts.js", "labsHead")
+        head = lambda *pts, **k: self.js("(labsHead(), HEAD[0] && HEAD[0].replaceAll('\\u00a0', ' '))", pts, pre=fn, **k)   # noqa: E731
+        self.assertEqual(head(self.REAL, self.AHEAD), "The one result from the Nov 17 draw is outside its reference range.")
+        self.assertEqual(head(self.SOON, self.MIDNIGHT), "Nothing from the Dec 17 draw is outside its reference range.", "today's later one counts, tomorrow's at midnight doesn't")
+        self.assertEqual(head(self.SOON, self.MIDNIGHT, now="2026-12-18T00:00:00Z"), "1 of 2 results from the Dec 17 and Dec 18 draws is outside its reference range.")
+        self.assertIsNone(head(self.AHEAD))
+
+    def test_the_overviews_headline_leaves_out_tomorrow_at_midnight(self):
+        got = self.js("(upFrom = () => [], ovHeadline(ovLastDraw()), HEAD[0].replaceAll('\\u00a0', ' '))", [self.SOON, self.MIDNIGHT], pre="var upFrom")
+        self.assertEqual(got, "Nothing from the Dec 17 draw is outside its reference range")
+
+    def test_the_overview_with_every_result_ahead(self):
+        self.assertEqual(self.js("(CFG.overview.keyLabs = ['LDL'], said(ovKeyLabs(ovLastDraw())[0]))", [self.AHEAD]).count("Every lab result is dated ahead of today."), 1)
+        self.assertNotIn("Nothing is outside", self.js("said(ovKeyLabs(ovLastDraw())[0])", [], [["2031-01-01", "Detected"]]))
+        self.assertNotIn("dated ahead", self.js("said(ovKeyLabs(ovLastDraw())[0])", [self.REAL, self.AHEAD]))
+
+    def latest(self, pts, txt=()):
+        """Latest under All: [its finding, its rows' (value, day), its results in words]."""
+        return self.js("""(renderLatest(), [$("#ltFind").textContent, $("#ltRows").k.slice(1).map(function rows(x) { return x.a && x.a.class === "lt-list" ? x.k.map(li => [li.k[0].V, li.k[0].D]) : []; }).flat(),
+          $("#ltWordsBox").k.slice(1).map(said).join()])""", pts, txt, pre="""const row0 = ltRow; ltRow = (...a) => { const x = row0(...a), at = c => { let f = null;
+            (function walk(y) { if (!y || typeof y !== "object") return; if (y.a.class === c) f ||= said(y); y.k.forEach(walk); })(x); return f; }; x.V = a[0].last.map(p => p[5]).join(); x.D = at("lt-day"); return x; };
+          labLedgerCells = () => { const v = el("span"); v.insertBefore = () => {}; return {val: v, posBare: "", trendWords: "", chg: ""}; }; document.createTextNode = t => t; readText = () => [""]""")
+
+    def test_latest_lists_the_one_up_to_today_and_marks_the_one_ahead(self):
+        find, rows, _ = self.latest([self.REAL, self.AHEAD])
+        self.assertEqual((find, rows), ("The one lab is outside its reference range at its latest result.", [["130", "Nov 17, 2026 · 4 weeks ago · 1 dated ahead of today"]]))
+        self.assertEqual(self.latest([self.REAL, self.SOON])[1], [["90", "Dec 17, 2026 · today"]])
+        self.assertEqual(self.latest([self.AHEAD])[1], [["99", "Jan 1, 2031 · dated ahead of today"]], "the only one: listed, marked")
+
+    def test_latest_with_results_in_words(self):
+        self.assertEqual(self.latest([self.REAL], [["2031-01-01", "Pending"]])[1:], [[["130", "Nov 17, 2026 · 4 weeks ago · 1 dated ahead of today"]], ""])
+        self.assertEqual(self.latest([self.AHEAD], [["2026-11-17", "Pending"]])[1:], [[], "LDL: Pending, Nov 17, 2026 · 1 dated ahead of today"])
+        self.assertEqual(self.latest([], [["2026-11-17", "Pending"], ["2031-01-01", "Detected"]])[1:], [[], "LDL: Pending, Nov 17, 2026 · 1 dated ahead of today"])
+        self.assertEqual(self.latest([], [["2031-01-01", "Detected"]])[1:], [[], "LDL: Detected, Jan 1, 2031 · dated ahead of today"])
+
+    def test_the_latest_draw_day(self):
+        day = lambda *pts: self.js("(CFG.latest = {show: 'day'}, ltRow = r => el('i', {text: r.last[0][5]}), renderLatest(), [$('#ltSays').k[0], $('#ltRows').k.slice(1).map(said).join()])", pts)   # noqa: E731
+        self.assertEqual(day(self.REAL, self.AHEAD), ["Results drawn on Nov 17, 2026, the latest day with results on file. ", "130"])
+        self.assertEqual(day(self.AHEAD), ["Results drawn on Jan 1, 2031, the latest day with results on file. ", "99"])
+        said = self.js("(CFG.latest = {show: 'day'}, renderLatest(), [$('#ltSays').k[0], $('#ltWordsBox').k.slice(1).map(said).join()])", [self.AHEAD], [["2026-11-17", "Pending"]])
+        self.assertEqual(said, ["Results drawn on Nov 17, 2026, the latest day with results on file. ", "LDL: Pending, Nov 17, 2026"])
+
+    def test_a_charts_finding_and_words(self):
+        fns = OverviewSaysTrue.drawn(self, "trends.js", "labSays", "labFound")
+        got = lambda *pts, txt=(): self.js("(readText = (s, p) => [p[5]], rangesDiffer = () => '', [labFound(s, s.pts), labSays(s, s.pts).split('. ')[0]])", pts, txt, pre=fns)   # noqa: E731
+        self.assertEqual(got(self.REAL, self.AHEAD), ["LDL is High at 130 mg/dL, as of Nov 17, 2026. 1 result is dated ahead of today.",
+                                                     "LDL: 2 results from Nov 17, 2026 to Jan 1, 2031, latest 130, 1 outside reference range"])
+        self.assertEqual(got(self.AHEAD)[0], "LDL: 1 result in this period, dated ahead of today.")
+        self.assertEqual(got(self.AHEAD, txt=[["2026-11-17", "Pending"]])[0], "LDL: 1 result in this period, dated ahead of today.")
+        self.assertIn("LDL is High at 130 mg/dL", got(self.REAL, txt=[["2031-01-01", "Pending"]])[0])
+
+    def test_compare(self):
+        got = lambda *pts: self.js("[cmpFind([{s, pts: s.pts}]), cmpLatest({s, pts: s.pts})]", pts)   # noqa: E731
+        self.assertEqual(got(self.REAL, self.AHEAD), ["Latest place in its range: LDL above it (130%).", "130% of its range"])
+        self.assertEqual(got(self.AHEAD), ["Latest place in its range: LDL in the upper third (99%), dated ahead of today.", "99% of its range, dated ahead of today"])
+
+    def test_a_labs_panel(self):
+        got = lambda *pts: self.js("(st => [st.last[5], st.lastIn && st.lastIn[5], labChange(st, 'mg/dL', p => p[5])])(labStats(s.pts))", pts)   # noqa: E731
+        self.assertEqual(got(self.REAL, self.SOON, self.AHEAD), ["90", "90", "−40 mg/dL (−31%)"])
+        self.assertEqual(got(self.REAL, self.AHEAD), ["130", "99", "One result up to today"])
+        self.assertEqual(got(self.AHEAD), ["99", "99", "One result"])
+
+    def test_the_labs_list_and_the_settings_previews(self):
+        with open(os.path.join(ROOT, "www", "js", "core.js"), encoding="utf-8") as f:
+            fn = re.search(r"^function latest\(.*$", f.read(), re.M).group()
+        with open(os.path.join(ROOT, "www", "js", "settings.js"), encoding="utf-8") as f:
+            line = re.search(r"^const labLatest = .*?;$", f.read(), re.S | re.M).group()
+        self.assertEqual([self.js("latest(s)[5]", p, pre=fn) for p in ([self.REAL, self.AHEAD], [self.AHEAD])], ["130", "99"])
+        for pts, want in (([self.REAL, self.AHEAD], "130"), ([self.AHEAD], "99")):
+            self.assertEqual(self.js("labLatest('LDL').pts.at(-1)[5]", pts, pre="const labsRead = () => SERIES; " + line), want)
+
+
 class Words(unittest.TestCase):
     def test_labs_call_the_days_shown_a_period(self):
         """Labs' charts, heatmap and Compare say "in this period" of the days shown, "range" being a reference range there."""
