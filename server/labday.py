@@ -103,7 +103,7 @@ def build(db, pid, uid, profile_name, opts):
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
     label = lambda n: common.display_name(n, nick, shown)
     prefs = settings.effective(db, None, uid)["units"][0]
-    series = _in_units(summary._series(data, ranges.config(cfg)), data, prefs)
+    series = _in_units(summary._series(data, ranges.config(cfg), now=summary.today(db, uid).isoformat()), data, prefs)
     tz = summary.time_zone(db, uid)
     for s in summary.each(series):   # each result's day the person's, as the drawer's (dates.js isoDay)
         for p in s["pts"]:

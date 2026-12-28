@@ -380,7 +380,7 @@ def candidates(db, pid, uid, prep_id, today):
     ents = [e for e in journal.listing(db, pid) if (day_of(e.get("t")) or "") > s["date"]]
     ents.sort(key=lambda e: (str(e["t"]), e["id"]), reverse=True)
     cfg = settings.merged(db, pid, uid)
-    series = summary._series(data, ranges.config(cfg), day_of)
+    series = summary._series(data, ranges.config(cfg), day_of, today.isoformat())
     key_labs = set(summary.picked(series, (cfg.get("overview") or {}).get("keyLabs") or []))   # (#1648) each unit's
     rows, moved = [], _moved(data)
     there = lambda name, unit, d, p, words: any(("result", name, unit, x, words) in have for x in (d, moved.get((name, str(p["t"])))))   # noqa: E731
