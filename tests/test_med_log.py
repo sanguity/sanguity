@@ -315,7 +315,8 @@ class Log(unittest.TestCase):
         the next press may say it knows of), and nothing is logged"""
         ids = lambda: [d["id"] for d in self.c["kim"].get(self.path()).json()["doses"]]
         at = {"t": D(-1) + "T08:00", "slot": "08:00", "day": D(-1)}
-        day = lambda n: (lambda x: f"{x:%b} {x.day}")(TODAY + timedelta(days=n))
+        # (with its year when that's another one, as the message gives it; owner OK 2026-12-28)
+        day = lambda n: (lambda x: f"{x:%b} {x.day}" + (f" {x.year}" if x.year != TODAY.year else ""))(TODAY + timedelta(days=n))
         a = self.log("robin", seen=[], **at)["id"]
         no = self.log(code=409, seen=[], **at)
         said = f"Not logged. robin logged a dose of this ({day(-1)}, 8:00 AM, taken), which this page didn't show."
