@@ -547,6 +547,8 @@ def _edit(x):
     value = x.get("value") if isinstance(x.get("value"), dict) else None
     if value is None:
         raise ValueError("it says nothing of what was changed")
+    if value.get("was") is not None and not isinstance(value["was"], dict):
+        raise ValueError("what it changed can't be read")
     other = _str(x.get("other"), KEY_MAX, "other key") if action == "merge" else None
     if other == key:
         raise ValueError("it merges a record into itself")
