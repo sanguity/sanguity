@@ -1784,7 +1784,7 @@ class Jobs(unittest.TestCase):
 
         # weakened: the failure is injected; the test is that what was saved stays whole
         for name, patch in (("its preview", lambda: mock.patch.object(jobs, "_remove", side_effect=refuses)),
-                            ("what runs after its commit", lambda: mock.patch.object(records, "store", store_then))):
+                            ("what runs after its commit", lambda: mock.patch.object(records, "store", store_then))):   # weakened: the failure is injected; the real store still runs
             with self.subTest(name):
                 up = self.upload({"withdoc.txt": "x", "notes/visit.txt": f"Fictional, {name}."})
                 jid = self.start(up)
