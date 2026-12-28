@@ -78,8 +78,24 @@ const SgOffline = (() => {
   return {base, works, down, on, set, save, load, drop, forget, still, withUser, mine};
 })();
 
-if (SgOffline.works()) navigator.serviceWorker.register(new URL("sw.js", SgOffline.base), {scope: SgOffline.base.pathname})
-  .catch(e => console.warn("offline use unavailable:", e.message));
+/* (#2141) the worker is registered once the page no longer needs the connection, as its install fetches every file of
+   the app: on the records page (the one with early.js) at its ready mark (app.js), or, where that never comes (the
+   records not loaded, no profile yet), 10 s after the page has loaded; on every other page once it has loaded */
+if (SgOffline.works()) (() => {
+  let asked = false;
+  const register = () => {
+    if (asked) return;
+    asked = true;
+    navigator.serviceWorker.register(new URL("sw.js", SgOffline.base), {scope: SgOffline.base.pathname})
+      .catch(e => console.warn("offline use unavailable:", e.message));
+  };
+  const onceLoaded = f => { if (document.readyState === "complete") f(); else addEventListener("load", f, {once: true}); };
+  if (typeof sgEarlyEnd !== "function") { onceLoaded(register); return; }
+  try {   // (buffered: a mark made before this is heard too)
+    new PerformanceObserver((list, o) => { if (list.getEntriesByName("sanguity:ready").length) { o.disconnect(); register(); } }).observe({type: "mark", buffered: true});
+  } catch (e) {}   // (a browser without it: the 10 s)
+  onceLoaded(() => setTimeout(register, 10000));
+})();
 
 /* (#220) the lab series picked on Labs, by name (sel in each profile's view, ht-state:<id>, core.js), go at sign-out
    too, with those switched between Chart and Table (labTable, #1764), and the lab name typed in Labs' Latest filter (q in ht-latest:<id>, latest.js, #994); the rest of each (period,

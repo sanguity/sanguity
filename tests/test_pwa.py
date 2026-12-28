@@ -1412,6 +1412,49 @@ class ServerAway(unittest.TestCase):
             self.assertEqual(away_page(run + said, ["offline-page.js"]), [])
 
 
+class WorkerRegistered(unittest.TestCase):
+    """(#2141) The worker's install fetches every file of the app, so it's registered once the page no longer needs the
+    connection: the records page at its ready mark, every other page once loaded; always in the end, and once"""
+
+    def registered(self, run, records=True, state="interactive", pre=""):
+        """run, over pwa.js's registration on a page (records: the records page, which has early.js): REGS, the
+        registrations asked for; loaded(): the page's load event; ready(): app.js's mark; later(ms): the timers of ms"""
+        with open(os.path.join(WWW, "js", "pwa.js"), encoding="utf-8") as f:
+            src = f.read()
+        code = """var REGS = [], HEARD = {}, LATER = [], real = setTimeout, window = globalThis, isSecureContext = true, caches = {};
+          Object.defineProperty(globalThis, "navigator", {value: {serviceWorker: {register: async (u, o) => { REGS.push([String(u), o.scope]); }}}});
+          var document = {readyState: %s, currentScript: {src: "https://sanguity.example.test/app/js/pwa.js"}};
+          var addEventListener = (t, f) => (HEARD[t] ??= []).push(f); setTimeout = (f, ms) => { LATER.push([ms, f]); };
+          var turns = () => new Promise(r => real(r, 30)), loaded = async () => { document.readyState = "complete"; (HEARD.load || []).splice(0).forEach(f => f()); await turns(); };
+          var ready = async () => { performance.mark("sanguity:ready"); await turns(); }, later = async ms => { LATER.filter(x => x[0] === ms).forEach(x => x[1]()); await turns(); };
+          """ % json.dumps(state) + ("var sgEarlyEnd = () => {};" if records else "") + pre \
+            + src[src.index("const SgOffline = (() => {"):src.index("/* (#220) the lab series picked")]
+        r = subprocess.run(["node", "-e", code + "(async () => { await turns(); " + run + " })().then(v => console.log(JSON.stringify(v)));"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_the_records_page_registers_at_its_ready_mark_and_once(self):
+        got = self.registered("""const n = [REGS.length]; await loaded(); n.push(REGS.length); performance.mark("other"); await turns(); n.push(REGS.length);
+          await ready(); n.push(REGS.length); await ready(); await later(10000); return [n, REGS];""")
+        self.assertEqual(got, [[0, 0, 0, 1], [["https://sanguity.example.test/app/sw.js", "/app/"]]])
+        self.assertEqual(self.registered("await ready(); const n = REGS.length; await loaded(); await later(10000); return [n, REGS.length]"), [1, 1], "ready before the load event")
+
+    def test_a_ready_mark_made_before_the_script_ran_is_heard(self):
+        self.assertEqual(self.registered("const n = REGS.length; await later(10000); return [n, REGS.length]", state="complete", pre='performance.mark("sanguity:ready");'), [1, 1])
+
+    def test_a_records_page_never_ready_registers_in_the_end(self):
+        run = "await loaded(); const n = REGS.length; await later(10000); return [n, REGS.length]"
+        self.assertEqual(self.registered(run), [0, 1], "the records not loaded, or no profile")
+        self.assertEqual(self.registered(run, pre="PerformanceObserver = undefined;"), [0, 1], "a browser that can't hear the mark")
+
+    def test_every_other_page_registers_once_loaded(self):
+        self.assertEqual(self.registered("const n = REGS.length; await loaded(); await ready(); return [n, REGS.length, LATER.length]", records=False), [0, 1, 0])
+        self.assertEqual(self.registered("return REGS.length", records=False, state="complete"), 1, "loaded already")
+
+    def test_nothing_where_workers_are_off(self):
+        self.assertEqual(self.registered("await loaded(); await ready(); return [REGS.length, LATER.length]", pre="isSecureContext = false;"), [0, 0], "plain HTTP")
+
+
 class SignInEnded(unittest.TestCase):
     """(#1400) A change refused because the sign-in has ended: said in one way on every page, with a link that signs in
     again in a new tab, and the page stays with what's typed on it"""
