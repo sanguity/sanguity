@@ -1978,15 +1978,21 @@ class Connections(unittest.TestCase):
                 self.assertLess(time.time(), end)
                 time.sleep(0.05)
 
+        gone = threading.Event()   # Disconnect has answered: its job shows as discarded before that, its store goes just after
+
         def disconnect(cid, remove):
-            r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/disconnect", json={"remove_records": remove}, headers=H)
-            self.assertEqual(r.status_code, 200, r.text)
+            try:
+                r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/disconnect", json={"remove_records": remove}, headers=H)
+                self.assertEqual(r.status_code, 200, r.text)
+            finally:
+                gone.set()
 
         for remove in (True, False):
             for point in ("made", "queued", "reading", "review", "saving", "confirmed after"):
                 with self.subTest(point=point, remove_records=remove):
                     cid = self.connect(sid)
                     later = []
+                    gone.clear()
                     if point == "made":   # the click lands just as the pull makes its job (#592: between it and first_job)
                         real = jobs.submit
 
@@ -2042,6 +2048,7 @@ class Connections(unittest.TestCase):
                         finally:
                             db.close()
                         self.assertEqual(up[0], "discarded", "the pull's upload is removed")
+                    self.assertTrue(gone.wait(30), "Disconnect answered")
                     self.assertEqual(self.counts(), before)
                     self.assertFalse(os.path.exists(sync.store_path(self.pid, cid)))
                     db = dbm.connect()
