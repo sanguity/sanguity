@@ -131,6 +131,8 @@ def lab_list(most=50):
     def check(v):
         if not isinstance(v, list):
             raise SettingError("This must be a list of lab names.")
+        if len(v) > 10 * most:   # (repeats are taken as one below; this many aren't gone through)
+            raise SettingError(f"At most {most} labs.")
         out = []
         for x in v:
             x = _text(x, "A lab name")

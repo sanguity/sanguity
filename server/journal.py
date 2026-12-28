@@ -225,6 +225,8 @@ def check_groups(v):
         syms = g.get("symptoms")
         if not isinstance(syms, list):
             raise JournalError(f"List the symptoms of “{name}”.")
+        if len(syms) > 10 * GROUP_SYMPTOMS_MAX:   # (repeats are taken as one below; this many aren't gone through)
+            raise JournalError(f"A group can have at most {GROUP_SYMPTOMS_MAX} symptoms.")
         clean = []
         for x in syms:
             x = " ".join(_text(x, TITLE_MAX, "symptom").split())
