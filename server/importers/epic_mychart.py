@@ -630,8 +630,9 @@ class _Seen:
 
 
 def _ended(x, det, by="9999"):
-    """Whether the record itself says it's over: by its status, or an end date (by a day)."""
-    return _line((det or x).get("status")) not in ("", "active") or "" < str((det or {}).get("end") or "") <= by
+    """Whether the record itself says it's over: by its status, or an end date (by a day), but for one in the year 1: none (#2138)."""
+    end = str((det or {}).get("end") or "")
+    return _line((det or x).get("status")) not in ("", "active") or "" < end <= by and not end.startswith("0001-")
 
 
 def _same(x, det):

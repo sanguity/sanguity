@@ -410,6 +410,14 @@ class Parse(Tmp):
         meds = self.lists(march, V.visit("20260614", V.meds(aspirin, V.med("Warfarin 2 mg tablet", "20260601", i="m9"))), V.visit("20260914", V.meds()))[0]
         self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): "Last on a visit's list 2026-03-14", ("Aspirin 81 mg", ""): "Active", ("Warfarin 2 mg tablet", ""): "Active"})
 
+    def test_a_medicine_whose_end_is_in_the_year_1_is_still_on_the_newest_list(self):   # #2138
+        """Some portals write "no end date" as 0001-01-01: a list of such medicines is one of what's taken, not of what's over."""
+        warfarin, aspirin = V.med("Warfarin 5 mg tablet", "20250110", "1 daily", i="m1"), V.med("Aspirin 81 mg", "20250110", i="m2", end="00010101")
+        for st, was in (("active", "Last on a visit's list 2026-03-14"), ("completed", "Active")):
+            june = V.visit("20260614", V.meds(aspirin.replace('code="active"', f'code="{st}"')))
+            meds = self.lists(V.visit("20260314", V.meds(warfarin, aspirin)), june)[0]
+            self.assertEqual(meds, {("Warfarin 5 mg tablet", "1 daily"): was, ("Aspirin 81 mg", ""): st.capitalize()})
+
     def test_a_visit_counts_by_its_end_and_only_a_later_list_says_what_isnt_on_it(self):
         """A medicine begun at discharge was left off the card by the list of an operation during the stay, and one on a
         summary made since by a visit's list before it. Where it isn't known that the list lacking it is the later one,
