@@ -25,7 +25,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, profiles as prof, ranges, records, settings, summary, uploads   # noqa: E402
+from server import accounts, activity, crossmatch, crypto, db as dbm, importers as reg, jobs, main, preview, problems, profiles as prof, ranges, records, settings, summary, uploads   # noqa: E402
 from server.importers import common   # noqa: E402
 from server.importers._claims import hkey   # noqa: E402
 
@@ -1087,6 +1087,91 @@ class Preview(unittest.TestCase):
         self.assertEqual(mine[:3], (["metformin", "zestril"], ["zestril"], ["zestril"]))
         self.assertEqual(self.save(pid, self.previewed(pid, renamed)[0])["state"], "done")
         self.assertEqual(state(pid), mine, "the person's name kept, and what hangs on it")
+
+    def test_a_later_file_without_an_allergys_note_takes_it_away(self):   # #2140
+        """An allergy that says none is known is listed for its note: a portal's later file of the same record, without it, corrects that; the older
+        file loaded again doesn't bring it back. Card, summary and the page's rows say the note while it's there."""
+        from test_importer_ccda import VALUE, document, med
+        base = "https://hospital-a.example/fhir"
+
+        def fhir_file(name, note, at):
+            r = {"resourceType": "AllergyIntolerance", "id": "a1", "meta": {"lastUpdated": at}, "code": {"text": "No Known Allergies"},
+                 "patient": {"reference": "Patient/1"}, **({"note": [{"text": note}]} if note else {})}
+            return {name: json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"fullUrl": f"{base}/AllergyIntolerance/a1", "resource": r}]})}
+
+        def ccda_file(name, note, made):
+            comment = f'<entryRelationship typeCode="SUBJ"><act><code code="48767-8"/><text>{note}</text></act></entryRelationship>' if note else ""
+            entry = ('<entry><act classCode="ACT" moodCode="EVN"><id root="1.2" extension="c"/><statusCode code="active"/><entryRelationship typeCode="SUBJ">'
+                     f'<observation classCode="OBS" moodCode="EVN" negationInd="true">{VALUE}{comment}</observation></entryRelationship></act></entry>')
+            return {name: document(("48765-2", "Allergies", entry), ("10160-0", "Medications", med("Loratadine", made, "one daily", ext="m")), made=made)}   # (a date to tell its age by)
+
+        said = "Hives with penicillin"
+        for how, old, new in (("FHIR", fhir_file("old.json", said, "2026-03-01T10:00:00Z"), fhir_file("new.json", None, "2026-05-01T10:00:00Z")),
+                              ("C-CDA", ccda_file("old.xml", said, "20260301"), ccda_file("new.xml", None, "20260501"))):
+            with self.subTest(how):
+                pid = self.profile(f"A corrected allergy, {how}")
+                listed = lambda: [(a["name"], a.get("note")) for a in problems.allergies(assembled(pid))[0]]   # noqa: E731
+                self.assertEqual(self.save(pid, self.previewed(pid, old)[0])["state"], "done")
+                (name, note), = listed()
+                self.assertEqual(note, said)
+                line = f"{name} (noted: {said})"
+                card = self.robin.get(f"/api/profiles/{pid}/emergency").json()
+                self.assertIn(line, [x["text"] for x in card["suggestions"] if x["section"] == "allergies"])
+                r = self.robin.post(f"/api/profiles/{pid}/summary/preview", json={"appointment": None, "sections": ["allergies"], "since": "2026-01-01"}, headers=H)
+                self.assertEqual([x["name"] for x in r.json()["allergies"]["rows"]], [line], r.text)
+                self.assertEqual([p.get("noted") for p in self.robin.get(f"/api/profiles/{pid}/data").json()["problems"]], [said])
+                self.assertEqual(self.save(pid, self.previewed(pid, new)[0])["state"], "done")
+                self.assertEqual(listed(), [])
+                self.save(pid, self.previewed(pid, {"again-" + k: v for k, v in old.items()})[0])
+                self.assertEqual(listed(), [], "the older file again")
+
+    def test_only_a_file_known_to_be_newer_takes_an_allergys_words_away(self):   # #2140
+        """The note, reactions, severity and criticality of one that says none is known go only when the file that leaves them out is known to be the
+        newer: by lastUpdated, or a C-CDA document's own date. Where that can't be told, what's here stays."""
+        from test_importer_ccda import VALUE, document
+        base = "https://hospital-a.example/fhir"
+
+        def fhir_file(name, more, at=None):
+            r = {"resourceType": "AllergyIntolerance", "id": "a1", "code": {"text": "No Known Allergies"}, "patient": {"reference": "Patient/1"},
+                 **({"meta": {"lastUpdated": at}} if at else {}), **more}
+            return {name: json.dumps({"resourceType": "Bundle", "type": "collection", "entry": [{"fullUrl": f"{base}/AllergyIntolerance/a1", "resource": r}]})}
+
+        def ccda_file(name, note, made):
+            comment = f'<entryRelationship typeCode="SUBJ"><act><code code="48767-8"/><text>{note}</text></act></entryRelationship>' if note else ""
+            entry = ('<entry><act classCode="ACT" moodCode="EVN"><id root="1.2" extension="c"/><statusCode code="active"/><entryRelationship typeCode="SUBJ">'
+                     f'<observation classCode="OBS" moodCode="EVN" negationInd="true">{VALUE}{comment}</observation></entryRelationship></act></entry>')
+            return {name: document(("48765-2", "Allergies", entry), made=made)}
+
+        listed = lambda pid: [(a["reactions"], a["severity"], a["criticality"], a.get("note")) for a in problems.allergies(assembled(pid))[0]]   # noqa: E731
+        more = {"note": [{"text": "rash"}], "reaction": [{"manifestation": [{"text": "Hives"}], "severity": "severe"}], "criticality": "high"}
+        had = [(["Hives"], "Severe", "High", "rash")]
+        for how, old, new, want in (
+                ("FHIR, newer", fhir_file("old.json", more, "2026-03-01T10:00:00Z"), fhir_file("new.json", {}, "2026-05-01T10:00:00Z"), []),
+                ("FHIR, age unknown", fhir_file("old.json", more), fhir_file("new.json", {}), had),
+                ("FHIR, one undated", fhir_file("old.json", more, "2026-03-01T10:00:00Z"), fhir_file("new.json", {}), had),
+                ("C-CDA, newer", ccda_file("old.xml", "rash", "20260301"), ccda_file("new.xml", None, "20260501"), []),
+                ("C-CDA, same day", ccda_file("old.xml", "rash", "20260301"), ccda_file("new.xml", None, "20260301"), [([], "", "", "rash")])):
+            with self.subTest(how):
+                pid = self.profile(f"Known newer, {how}")
+                self.assertEqual(self.save(pid, self.previewed(pid, old)[0])["state"], "done")
+                self.assertTrue(listed(pid))
+                self.save(pid, self.previewed(pid, new)[0])
+                self.assertEqual(listed(pid), want)
+                if not want:
+                    self.save(pid, self.previewed(pid, {"again-" + k: v for k, v in old.items()})[0])
+                    self.assertEqual(listed(pid), [], "the older file again")
+
+    def test_an_allergy_now_said_to_be_none_known_keeps_what_it_had(self):   # #2140
+        """Penicillin, then a newer file saying "NKDA" under the same id: the reaction and severity recorded stay."""
+        pid = self.profile("Penicillin then NKDA")
+        for words, at, more in (("Penicillin", "2026-03-01", {"reaction": [{"manifestation": [{"text": "Hives"}], "severity": "severe"}]}),
+                                ("NKDA", "2026-05-01", {})):
+            r = {"resourceType": "AllergyIntolerance", "id": "a1", "code": {"text": words}, "patient": {"reference": "Patient/1"},
+                 "meta": {"lastUpdated": at + "T10:00:00Z"}, **more}
+            f = {f"{at}.json": json.dumps({"resourceType": "Bundle", "type": "collection",
+                                           "entry": [{"fullUrl": "https://hospital-a.example/fhir/AllergyIntolerance/a1", "resource": r}]})}
+            self.assertEqual(self.save(pid, self.previewed(pid, f)[0])["state"], "done")
+        self.assertEqual([(a["reactions"], a["severity"]) for a in problems.allergies(assembled(pid))[0]], [(["Hives"], "Severe")])
 
     def test_a_record_is_updated_only_by_its_own_source_and_never_by_an_older_or_smaller_file(self):   # #955
         """#920 updates a record in place when its source sends it again saying something else, and took any difference

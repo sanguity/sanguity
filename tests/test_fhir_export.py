@@ -26,7 +26,7 @@ import browser_check as bc   # noqa: E402  (its builders of the demo's extra rec
 import fhir_schema_check   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server.importers import common   # noqa: E402
+from server.importers import common, fhir   # noqa: E402
 from server import (accounts, atrest, crypto, cycle_tracking, db as dbm, ecard, export, fhir_export, importers, journal, main, problems, profiles,   # noqa: E402
                     records, settings, watch_store)
 
@@ -633,6 +633,46 @@ class FhirExport(unittest.TestCase):
         for words in ("None recorded", "Denies allergies", "Denies drug allergies", "None reported for food, peanuts cause hives", "NKFA (no known food allergies except egg)", "NKFA (peanut)"):
             with self.subTest(words):
                 self.assertEqual(self.allergy_codes("N.K.D.A.", words), {"N.K.D.A.": [], words: []})
+
+    def test_one_listed_though_it_says_none_is_known_stays_listed_when_loaded_back(self):   # #2140
+        """It goes out with its note and no code of none known; a sentence only where nothing else would keep it listed."""
+        sct = {"code": "716186003", "system": "SNOMED CT"}
+        row = lambda **more: {"type": "Allergy", "name": "Allergy: No known allergies", "substance": "No known allergies", "status": "Active", "key": "f:a", **more}   # noqa: E731
+        sentence = "Listed as an allergy in Sanguity."
+        for more, note in (({"note": "rash with sulfa", **sct}, "rash with sulfa"), ({"reactions": ["Hives"], **sct}, None), ({"criticality": "High", **sct}, None),
+                           ({"severity": "Severe", **sct}, "Severity recorded: Severe"), ({"severity": "Severe", "reactions": ["Hives"]}, None),
+                           ({"severity": "Severe", "note": "rash"}, "rash; Severity recorded: Severe"), ({"severity": "Mild", "criticality": "High"}, "Severity recorded: Mild"),
+                           ({"criticality": "High criticality", **sct}, None), ({"criticality": "CRITH"}, None),
+                           ({"code": "7980", "system": "NDC"}, sentence), ({"name": "Allergy: Penicillin"}, sentence)):
+            with self.subTest(more):
+                data = {"problems": [row(**more)]}
+                for _ in range(2):
+                    (r,) = self.allergy_resources(data)
+                    self.assertEqual(r.get("note"), [{"text": note}] if note else None)
+                    self.assertFalse([c for c in r["code"].get("coding") or [] if c.get("code") == "716186003"])
+                    data = self.load_back(r)
+                    self.assertTrue(problems.has_allergy(data))
+                    self.assertFalse(problems.marked(data["problems"])[0]["noneKnown"])
+        (r,) = self.allergy_resources({"problems": [row(code="7980", system="RxNorm")]})
+        self.assertEqual((r.get("note"), problems.allergies(self.load_back(r))[0][0]["note"]), (None, "Coded as RxNorm 7980"), "its code keeps it listed")
+        for more in ({}, {"criticality": "Low"}, {"note": "NKDA"}, sct):
+            with self.subTest("plain", more=more):
+                (r,) = self.allergy_resources({"problems": [row(**more)]})
+                self.assertEqual((r.get("note"), r["code"]["coding"][0]["code"]), (None, "716186003"))
+                self.assertFalse(problems.has_allergy(self.load_back(r)))
+        (r,) = self.allergy_resources({"problems": [row(name="Allergy: Keine bekannten Allergien", substance="Keine bekannten Allergien", **sct)]})
+        self.assertEqual((r.get("note"), r["code"]["coding"][0]["code"]), (None, "716186003"), "in words not read here, nothing beside it: its code stays")
+
+    def allergy_resources(self, data):
+        build = type("B", (), {"rid": lambda self, *a: "a1", "subject": lambda self: {"reference": "Patient/p"}})()
+        return list(fhir_export._problems(build, data))
+
+    def load_back(self, resource):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "b.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": resource}]}, f)
+            return fhir.parse({"b.json": path})["data"]
 
     def test_the_pages_data_says_which_records_say_none_is_known(self):   # #2140
         """Worked out as the page loads them, whatever a file says of it; the records as stored don't have it."""

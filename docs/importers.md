@@ -497,7 +497,7 @@ To add a layout:
 | Key | Shape |
 |---|---|
 | `upcoming` | `[{"t": "2026-12-01", "title", "who", "where", "dx", "procs"}]`: future appointments |
-| `problems` | `[{"name", "type", "date", "status", "src"}]`: the problem list. An allergy or intolerance (#179) has type `"Allergy"`, name `"Allergy: <substance> (<reactions>)"` and, as recorded, `substance`, `reactions` (a list), `severity`, `criticality`, `code` and `system`: `common.allergy()` builds it, as the C-CDA and FHIR importers do |
+| `problems` | `[{"name", "type", "date", "status", "src"}]`: the problem list. An allergy or intolerance (#179) has type `"Allergy"`, name `"Allergy: <substance> (<reactions>)"` and, as recorded, `substance`, `reactions` (a list), `severity`, `criticality`, `code` and `system`: `common.allergy()` builds it, as the C-CDA and FHIR importers do. One whose words or code say none is known keeps the words its entry says beside them (a note, a comment, a reaction, a second code, or its own code where that has no words) as `note`, so it's listed (`common.with_note()`) |
 | `familyHistory` | `[{"relation", "code", "name", "conditions": [{"name", "code", "system", "onset", "death", "note"}], "deceased", "deathAge", "note", "date", "src", "key"}]`: family history (#1134), one entry per relative as a record says it (`common.family_member()`); keyed like `problems`
 | `milestones` | `[{"date", "label", "primary": true}]`: named dates for chart markers. Since #39 they are a profile setting, changed on the profile's page; an import's are kept but not shown (an older export loaded back in whole brings them into its settings) |
 | `clinicWeights` | `[[time, pounds, where]]`: weights measured at visits, charted with the scale's |

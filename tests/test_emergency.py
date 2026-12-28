@@ -1021,6 +1021,19 @@ class Problems(unittest.TestCase):
         old = page_js(f"{json.dumps(rows)}.map(ovNoneKnown)", [], line)
         self.assertEqual(old[n:], [False] * (len(rows) - n))
 
+    def test_only_the_note_of_a_suggested_line_is_cut(self):   # #2140
+        """An allergy's line is whole, however long; one that says none is known has its note cut so that the line fits the card."""
+        line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, **k}]})[0][0])   # noqa: E731
+        long = ["Hives " * 30, "Wheezing " * 30]
+        said = ", ".join(x.strip() for x in long)
+        self.assertEqual(line(name="Allergy: Penicillin", substance="Penicillin", reactions=long, severity="Severe"), f"Penicillin ({said}), severe")
+        none = {"name": "Allergy: No known allergies", "substance": "No known allergies", "note": "word " * 100}
+        for reactions in ([], ["Hives " * 30]):
+            got = line(**none, reactions=reactions)
+            self.assertLessEqual(len(got), emergency.ecard.MOST_TEXT)
+            self.assertIn("…)", got)
+        self.assertTrue(line(**none, reactions=long, severity="Severe").endswith(f"({said}), severe"), "what isn't the note stays whole")
+
     def test_a_high_criticality_is_on_the_card(self):
         line = lambda **k: emergency.allergy_line(problems.allergies({"problems": [{**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", **x} for x in k["rows"]]})[0][0])   # noqa: E731
         self.assertEqual(line(rows=[{"criticality": "High"}]), "Peanut, criticality high")

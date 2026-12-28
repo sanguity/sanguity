@@ -1213,6 +1213,95 @@ class Said(OneFile):
         self.assertEqual(self.med({"sequence": 1, "text": "Take as told"}, step(2, 20), step(3, 20, dayOfWeek=["mon"])), ("Take as told", 1))
 
 
+class NoneKnownAllergies(OneFile):
+    """(#2140) An AllergyIntolerance saying none is known is listed only for words beside its own that are read and kept."""
+    SCT, RX, LOCAL = "http://snomed.info/sct", "http://www.nlm.nih.gov/research/umls/rxnorm", "urn:oid:1.2.840.114350.1.13.0.1.7.2.696580"
+
+    def read(self, resource):
+        """(the row, whether it's listed), by every reading: the list, the card's line, the summary's row and the Overview's words."""
+        from server import emergency, problems
+        data = self.parse(resource)["data"]
+        (p,) = data["problems"]
+        rows, (m,) = problems.allergies(data)[0], problems.marked([p])
+        listed = bool(rows)
+        self.assertEqual((problems.has_allergy(data), m.get("noneKnown")), (listed, not listed))
+        if note := p.get("note"):
+            short = lambda most: note if len(note) <= most else note[:most - 1].rstrip() + "…"   # noqa: E731
+            (row,) = rows
+            self.assertEqual((row["note"], m["noted"]), (note, short(160)))
+            self.assertTrue(emergency.allergy_line(row).startswith(f"{row['name']} (noted: {short(120)})"), emergency.allergy_line(row))
+        else:
+            self.assertEqual([x for x in rows if "note" in x] + ([m] if "noted" in m else []), [])
+        return p, listed
+
+    def nka(self, **more):
+        return {"resourceType": "AllergyIntolerance", "id": "n1", "code": {"text": "No Known Allergies"}, **more}
+
+    def test_the_plain_records_portals_send_say_none_is_known(self):
+        ext = lambda **v: [{"url": "urn:x", **v}]   # noqa: E731
+        nka = {"system": self.SCT, "code": "716186003", "display": "No known allergy (situation)"}
+        ways = {
+            "a generated narrative": {"text": {"status": "generated", "div": "<div>Substance: No Known Allergies Recorded by: Dr. Ada</div>"}},
+            "an additional narrative": {"text": {"status": "additional", "div": "<div>Reviewed</div>"}},
+            "an extension saying Reviewed": {"extension": ext(valueString="Reviewed")}, "a modifier extension": {"modifierExtension": ext(valueBoolean=False)},
+            "an empty reaction": {"reaction": [{}]}, "a reaction not known": {"reaction": [{"manifestation": [{"text": "Unknown"}], "description": "None"}]},
+            "empty notes": {"note": [{"text": ""}, {"text": "No known allergies."}, {"authorString": "Ada"}], "comment": "none", "onsetString": "unknown"},
+            "unknown fields": {"contained": [{"resourceType": "Practitioner", "id": "p"}], "lastOccurrence": "2020", "somethingNew": "x"},
+            "a translated display of its code": {"code": {"text": "No Known Allergies", "coding": [nka, {**nka, "display": "Keine bekannten Allergien"}]}},
+            "portal codes that say it": {"code": {"text": "NKA", "coding": [{"system": self.LOCAL, "code": "1", "display": "NKA"}, nka]}},
+            "words that say nothing of an allergy": {"note": ["Not specified", "No known reactions", "No reactions", "Patient reports no known allergies.",
+                                                              "NKMA", "NKA-NO KNOWN ALLERGIES", "No active allergies", "Drug", "Drug Allergy", "Food allergy", "Allergy", "Other"],
+                                                     "reaction": [{"manifestation": [{"text": "No known reactions"}]}]},
+            "a portal's code as a second one": {"code": {"text": "NKA", "coding": [nka, {"system": "https://fhir.cerner.com/x/codeSet/72", "code": "3"}]}},
+            "DSTU2": {"code": None, "substance": {"text": "No Known Allergies", "coding": [{**nka, "display": "No known allergy"}]}, "status": "confirmed",
+                      "criticality": "CRITU", "recorder": {"display": "Ada Example"}},
+        }
+        for name, more in ways.items():
+            with self.subTest(name):
+                p, listed = self.read({k: v for k, v in self.nka(**more).items() if v is not None})
+                self.assertEqual((p.get("note"), listed), (None, False))
+
+    def test_each_place_it_keeps_words_makes_it_an_allergy_that_says_why(self):
+        rx, said = {"system": self.RX, "code": "7980"}, "Hives with penicillin"
+        nka = {"system": self.SCT, "code": "716186003", "display": "No known allergy"}
+        ways = (
+            ({"note": [{"text": said}]}, said), ({"note": {"text": said}}, said), ({"note": said}, said), ({"note": [said, said.upper(), "NKA"]}, said),
+            ({"comment": said}, said), ({"onsetString": said}, said), ({"reaction": [{"description": said}]}, said), ({"reaction": {"note": [{"text": said}]}}, said),
+            ({"reaction": [{"substance": {"text": "Sulfa"}}]}, "Sulfa"), ({"reaction": [{"manifestation": [{"concept": {"text": "Hives"}}]}]}, "Hives"),
+            ({"substance": {"text": "Penicillin"}}, "Penicillin"),
+            ({"code": {"text": "NKA", "coding": [nka, {**rx, "display": "Penicillin G"}]}}, "Penicillin G"), ({"code": {"text": "NKA", "coding": [nka, rx]}}, "Coded as RxNorm 7980"),
+            ({"note": [{"text": "x" * 5000}]}, "x" * 500), ({"note": "Patient reports no known allergies except egg"}, "Patient reports no known allergies except egg"),
+            ({"code": {"text": "NKA", "coding": [nka, {"system": self.LOCAL, "code": "1", "display": "Penicillin"}]}}, "Penicillin"),
+            ({"code": {"text": "NKA", "coding": [nka, {"display": "Penicillin"}]}}, "Penicillin"),
+            ({"code": {"text": "NKA", "coding": [nka, {"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "Z88.0"}]}}, "Coded as ICD-10 Z88.0"),
+            ({"code": {"text": "NKA", "coding": [rx]}}, "Coded as RxNorm 7980"),
+        )
+        for more, note in ways:
+            with self.subTest(str(more)[:120]):
+                p, listed = self.read(self.nka(**more))
+                self.assertEqual((p.get("note"), listed), (note, True))
+
+    def test_a_reading_already_among_its_reactions_isnt_said_again(self):
+        for manifestation in ([{"text": "Hives"}], [{"coding": [{"display": "Hives"}]}]):
+            p, listed = self.read(self.nka(reaction=[{"manifestation": manifestation}]))
+            self.assertEqual((p["reactions"], p.get("note"), listed), (["Hives"], None, True))
+
+    def test_words_silent_beside_one_are_read_as_before_as_its_own(self):
+        from server import problems
+        for words in ("NKMA", "NKA-NO KNOWN ALLERGIES", "No active allergies", "Drug", "Drug Allergy", "Food allergy", "Other"):
+            data = self.parse(self.nka(code={"text": words}))["data"]
+            self.assertTrue(problems.has_allergy(data), words)
+
+    def test_an_allergy_thats_named_is_stored_as_before(self):
+        (p,) = self.parse({"resourceType": "AllergyIntolerance", "id": "a", "code": {"text": "Penicillin"}, "note": [{"text": "As a child"}]})["data"]["problems"]
+        self.assertEqual(sorted(p), ["date", "key", "name", "src", "status", "substance", "type"])
+
+    def test_the_one_that_says_more_isnt_dropped_for_a_plain_one(self):
+        rows = [self.nka(id="a"), self.nka(id="a", note=[{"text": "rash"}])]
+        for pair in (rows, rows[::-1]):
+            self.assertEqual(sorted(p.get("note", "") for p in self.parse(*pair)["data"]["problems"]), ["", "rash"])
+
+
 class Versions(OneFile):
     def test_of_two_versions_of_a_result_the_newer_is_read(self):
         """The same Observation twice in one upload, as sent first and as corrected, is one result, whichever comes first."""
