@@ -1792,18 +1792,21 @@ class Pieces(unittest.TestCase):
     def test_a_long_run_of_letters_and_digits_is_cleaned_in_linear_time(self):
         import time
         self.an.finish_collecting()
+        def took(f):   # the fastest of up to three, as a busy machine may hold one of them up; quadratic work is slow in all
+            best = 9e9
+            for _ in range(3):
+                t = time.perf_counter()
+                f()
+                best = min(best, time.perf_counter() - t)
+                if best < 1.5:
+                    break
+            return best
         long = "a" + "0123456789abcdef" * 12500   # 200,000 hex characters: a waveform or a hash list in one field
-        t = time.perf_counter()
-        self.an.text(long)
-        self.assertLess(time.perf_counter() - t, 1.5)
+        self.assertLess(took(lambda: self.an.text(long)), 1.5)
         for run_ in ("q" + "f" * 120000, "q" + "a." * 60000):   # no "@": the email rule starts only at a run's start
-            t = time.perf_counter()
-            self.an.json_doc({"x": run_})
-            self.assertLess(time.perf_counter() - t, 1.5, run_[:4])
+            self.assertLess(took(lambda: self.an.json_doc({"x": run_})), 1.5, run_[:4])
         for field in ("28 Nov / " * 100000, "1 Sept, " * 4000 + "(approx)"):   # a long field that looks like dates
-            t = time.perf_counter()
-            self.an.date_value(field)
-            self.assertLess(time.perf_counter() - t, 1.5, field[:8])
+            self.assertLess(took(lambda: self.an.date_value(field)), 1.5, field[:8])
 
     def test_a_year_is_never_an_identifier(self):
         """A year in a code (Nov-2026, INV-2026-0042) or a resource's id "2026" leaves ISO dates of that year whole."""
