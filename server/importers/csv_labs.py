@@ -790,9 +790,11 @@ def read_dates(rows, answer=None, prefer=None):
             order[sep] = prefer == DAY_FIRST
     first, n = None, 0
     for r in rows:
-        such = [v for v in r if guessed_date(v, guessed)]
+        such = [v for v in r if guessed_date(v, guessed) and min(_date_parts(v)[1][:2])]   # "0/5/2026" reads no way
         n += bool(such)
         first = first or (such[0].strip() if such else None)
+    if not first:
+        return order, [] if chosen else sorted(guessed), None
     a, b, y, sep = _date_parts(first)[1]
     return order, [] if chosen else sorted(guessed), {
         "sample": first[:_NUMERIC.match(first).end(4)], "items": [i["label"] for i in date_items(a, b, y, n)], "n": n,

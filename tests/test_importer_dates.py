@@ -100,6 +100,13 @@ class Dates(unittest.TestCase):
                 self.assertEqual({k: (v["as"], v["chosen"]) for k, v in out["dates"].items()},
                                  {"a.csv": (MF, False), "b.csv": (DF, True)})
 
+    def test_a_date_with_a_zero_in_it_is_no_example(self):
+        for kind in KINDS:
+            with self.subTest(kind):
+                self.assertEqual(self.read(kind, ["0/5/2026", "3/11/2026"])[2]["sample"], "3/11/2026")
+                out = KINDS[kind][0](self.files(kind, a=["0/5/2026", "2026-03-11"]))
+                self.assertNotIn("dates", out)
+
     def test_a_claim_s_end_date_counts_and_its_row_once(self):
         path = os.path.join(self.dir, "c.csv")
         with open(path, "w", encoding="utf-8") as f:
