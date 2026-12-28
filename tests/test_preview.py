@@ -538,6 +538,152 @@ class Preview(unittest.TestCase):
         self.assertTrue(j["warnings"])
         self.assertEqual(j["check"], [])
 
+    # ---------------------------------------------------------------- (#2032) how a spreadsheet's dates read
+
+    PAID = "Date,Paid to,Amount\n3/11/2026,Lakeside Clinic (fictional),-40.00\n3/11/2026,Harbor Lab (fictional),-12.00\n" \
+           "2026-03-02,Corner Pharmacy (fictional),5.00\n"
+    LABS = "Date,Test,Result,Units\n3/11/2026,Ferritin,85,ng/mL\n"
+
+    def reread(self, pid, jid, body, ok=lambda j: True):
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/reread", json=body, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        j = self.until(pid, jid, ("preview", "failed"))
+        self.assertTrue(j["state"] == "preview" and ok(j), j)
+        return j
+
+    def asked(self, j):
+        return {k: (v["as"], v["chosen"]) for k, v in (j["dates"] or {}).items()}
+
+    def days(self, j):
+        return (j["range"]["from"], j["range"]["to"])
+
+    def test_2032_dates_read_the_other_way_when_asked_and_saved_so(self):
+        pid = self.profile("Dates asked")
+        j, _ = self.previewed(pid, {"labs.csv": self.LABS})
+        self.assertEqual((self.asked(j), self.days(j), len(j["check"])),
+                         ({"labs.csv": ("month first", False)}, ("2026-03-11", "2026-03-11"), 1), j)
+        self.assertEqual(j["dates"]["labs.csv"]["sample"], "3/11/2026")
+        url = f"/api/profiles/{pid}/jobs/{j['id']}/reread"
+        day = {"dates": {"labs.csv": "day first"}}
+        for bad in ({"dates": {"other.csv": "day first"}}, {"dates": {"labs.csv": "Sideways!"}},
+                    {**day, "money_out": {"labs.csv": "positive"}}, {**day, "match_again": True}, {**day, "columns": {}},
+                    {**day, "choose": {}}):
+            r = self.robin.post(url, json=bad, headers=H)
+            self.assertEqual(r.status_code, 400, bad)
+            self.assertNotIn("Sideways", r.text, "never the text sent")
+        self.assertEqual(self.robin.post(url, json=day, headers=H).status_code, 202, "owner")
+        j = self.until(pid, j["id"], ("preview", "failed"))
+        self.assertEqual((self.asked(j), self.days(j), j["check"]),
+                         ({"labs.csv": ("day first", True)}, ("2026-11-03", "2026-11-03"), []), j)
+        self.assertNotIn("either way", " ".join(j["warnings"]))
+        j = self.reread(pid, j["id"], {"dates": {"labs.csv": "month first"}})
+        self.assertEqual((self.asked(j), self.days(j)[0], j["check"]), ({"labs.csv": ("month first", True)}, "2026-03-11", []))
+        j = self.reread(pid, j["id"], day)
+        done = self.save(pid, j)
+        self.assertEqual(done["state"], "done", done)
+        self.assertEqual([p[0][:10] for s in assembled(pid)["labs"] for p in s["pts"]], ["2026-11-03"])
+        self.assertEqual(self.robin.post(url, json=day, headers=H).status_code, 409, "saved: not read again")
+        # the same file read the same way again is all here already; read the other way, its rows are new ones
+        again, _ = self.previewed(pid, {"labs.csv": self.LABS})
+        again = self.reread(pid, again["id"], day)
+        self.assertEqual(again["new"], False, again)
+        other = self.reread(pid, again["id"], {"dates": {"labs.csv": "month first"}})
+        self.assertEqual(other["new"], True, other)
+
+    def test_2032_a_viewer_is_refused_and_a_file_with_nothing_asked(self):
+        j, _ = self.previewed(self.pid, {"labs.csv": self.LABS})
+        url = f"/api/profiles/{self.pid}/jobs/{j['id']}/reread"
+        self.assertEqual(self.kim.post(url, json={"dates": {"labs.csv": "day first"}}, headers=H).status_code, 403)
+        self.assertEqual(self.lee.post(url, json={"dates": {"labs.csv": "day first"}}, headers=H).status_code, 404)
+        j, _ = self.previewed(self.profile("Nothing asked"), {"labs.csv": "Date,Test,Result,Units\n3/14/2026,Ferritin,85,ng/mL\n"})
+        self.assertIsNone(j["dates"])
+        r = self.robin.post(f"/api/profiles/{j['profile_id']}/jobs/{j['id']}/reread", json={"dates": {"labs.csv": "day first"}}, headers=H)
+        self.assertEqual(r.status_code, 400, r.text)
+
+    def test_2032_the_account_s_date_format_ticks_the_first_reading(self):
+        url = "/api/settings/user/dates.format"
+        self.addCleanup(lambda: self.robin.put(url, json={"value": ""}, headers=H))
+        for fmt, sep, way in (("mdy", "-", "month first"), ("dmy", "/", "day first"), ("ymd", "/", "month first"),
+                              ("ymd", "-", "day first"), ("", "/", "month first"), ("mdy", ".", "day first")):
+            self.assertEqual(self.robin.put(url, json={"value": fmt}, headers=H).status_code, 200)
+            j, _ = self.previewed(self.profile(f"Format {fmt} {sep}"), {"labs.csv": self.LABS.replace("/", sep)})
+            self.assertEqual((self.asked(j), self.days(j)[0]),
+                             ({"labs.csv": (way, False)}, "2026-03-11" if way == "month first" else "2026-11-03"), (fmt, sep))
+
+    def test_2032_a_job_with_no_account_reads_as_before(self):   # the command line, a pull
+        self.robin.put("/api/settings/user/dates.format", json={"value": "dmy"}, headers=H)
+        self.addCleanup(lambda: self.robin.put("/api/settings/user/dates.format", json={"value": ""}, headers=H))
+        pid = self.profile("No account")
+        up = self.upload(pid, {"labs.csv": self.LABS})
+        db = dbm.connect()
+        try:
+            jid = jobs.submit(db, pid, up, None)
+        finally:
+            db.close()
+        j = self.until(pid, jid, ("preview", "failed"))
+        self.assertEqual((self.asked(j), self.days(j)[0]), ({"labs.csv": ("month first", False)}, "2026-03-11"), j)
+
+    def test_2032_dates_and_signs_each_survive_the_other(self):
+        pid = self.profile("Dates and signs")
+        j, _ = self.previewed(pid, {"paid.csv": self.PAID})
+        self.assertEqual((j["signs"]["paid.csv"]["out"], j["signs"]["paid.csv"]["chosen"]), ("negative", False), j)
+        jid, day = j["id"], {"dates": {"paid.csv": "day first"}}
+        j = self.reread(pid, jid, day)   # signs nobody chose stay unchosen
+        self.assertEqual((self.asked(j), j["signs"]["paid.csv"]["chosen"], self.days(j)[1]),
+                         ({"paid.csv": ("day first", True)}, False, "2026-11-03"), j)
+        j = self.reread(pid, jid, {"money_out": {"paid.csv": "positive"}})
+        self.assertEqual((self.asked(j), j["signs"]["paid.csv"]["out"], self.days(j)[1]),
+                         ({"paid.csv": ("day first", True)}, "positive", "2026-11-03"), j)
+        j = self.reread(pid, jid, {"dates": {"paid.csv": "month first"}})
+        self.assertEqual((self.asked(j), j["signs"]["paid.csv"]["out"], j["signs"]["paid.csv"]["chosen"]),
+                         ({"paid.csv": ("month first", True)}, "positive", True), j)
+        # ...and a choice of which rows are care keeps both, and is kept by a dates reread
+        j = self.reread(pid, jid, {"choose": {"all": False, "words": ["clinic", "lab"]}})
+        self.assertEqual((self.asked(j), j["signs"]["paid.csv"]["out"], j["choice"]["kept"]),
+                         ({"paid.csv": ("month first", True)}, "positive", 2), j)
+        j = self.reread(pid, jid, day)
+        self.assertEqual((self.asked(j), j["signs"]["paid.csv"]["out"], j["choice"]["kept"], j["choice"]["applied"]["words"]),
+                         ({"paid.csv": ("day first", True)}, "positive", 2, ["clinic", "lab"]), j)
+
+    def test_2032_two_files_keep_each_answer(self):
+        pid = self.profile("Two files of dates")
+        j, _ = self.previewed(pid, {"a.csv": self.LABS, "b.csv": "Date,Test,Result,Units\n5/6/2026,Ferritin,90,ng/mL\n"})
+        j = self.reread(pid, j["id"], {"dates": {"a.csv": "day first"}})
+        self.assertEqual(self.asked(j), {"a.csv": ("day first", True), "b.csv": ("month first", False)})
+        j = self.reread(pid, j["id"], {"dates": {"b.csv": "day first"}})
+        self.assertEqual((self.asked(j), self.days(j)), ({"a.csv": ("day first", True), "b.csv": ("day first", True)},
+                                                        ("2026-06-05", "2026-11-03")))
+
+    def test_2032_dates_are_kept_through_matching_columns(self):
+        pid = self.profile("Dates and columns")
+        files = {"drawn.csv": "Drawn on,What,Got,In\n3/11/2026,Ferritin,85,ng/mL\n"}
+        j, _ = self.previewed(pid, files)
+        cols = {"columns": {"drawn.csv": {"0": "date", "1": "test", "2": "value", "3": "unit"}}}
+        j = self.reread(pid, j["id"], cols)
+        self.assertEqual(self.asked(j), {"drawn.csv": ("month first", False)}, j)
+        jid = j["id"]
+        j = self.reread(pid, jid, {"dates": {"drawn.csv": "day first"}})   # keeps the columns...
+        self.assertEqual((self.asked(j), self.days(j)[0], bool(j["csv_columns"])),
+                         ({"drawn.csv": ("day first", True)}, "2026-11-03", True), j)
+        j = self.reread(pid, jid, {"match_again": True}, lambda j: j["columns"])   # ...and they keep the dates
+        j = self.reread(pid, jid, cols)
+        self.assertEqual((self.asked(j), self.days(j)[0]), ({"drawn.csv": ("day first", True)}, "2026-11-03"), j)
+        done = self.save(pid, j)
+        self.assertEqual(done["state"], "done", done)
+        # the columns remembered: the next file of them is asked too
+        j, _ = self.previewed(pid, {"next.csv": "Drawn on,What,Got,In\n4/5/2026,Ferritin,86,ng/mL\n"})
+        self.assertEqual((self.asked(j), bool(j["csv_map_used"])), ({"next.csv": ("month first", False)}, True), j)
+        j = self.reread(pid, j["id"], {"dates": {"next.csv": "day first"}})
+        self.assertEqual((self.days(j)[0], bool(j["csv_map_used"])), ("2026-05-04", True), j)
+
+    def test_2032_the_child_s_questions_are_checked(self):
+        q = {"sample": "3/11/2026", "items": ["a", "b"], "n": 1, "as": "day first", "chosen": False}
+        self.assertEqual(jobs._check_dates({"a.csv": q}, {"a.csv": "x"}), {"a.csv": q})
+        for bad in (None, [], {}, {"b.csv": q}, {"a.csv": []}, {"a.csv": {**q, "more": 1}}, {"a.csv": {**q, "sample": "x" * 11}},
+                    {"a.csv": {**q, "items": ["a"]}}, {"a.csv": {**q, "items": ["a", "x" * 61]}}, {"a.csv": {**q, "n": 0}},
+                    {"a.csv": {**q, "n": True}}, {"a.csv": {**q, "as": "x"}}, {"a.csv": {**q, "chosen": 1}}):
+            self.assertIsNone(jobs._check_dates(bad, {"a.csv": "x"}), bad)
+
     def test_two_refreshes_of_one_preview_together(self):   # #521: neither fails on the file, both see the new summary
         pid = self.profile("Refreshed together")
         files = {"labs.csv": CSV_HEAD + "03/14/2025,Zeta marker XS,4.2,U/L,1 - 9,,\n"}

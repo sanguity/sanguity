@@ -58,7 +58,7 @@ import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .importers import _payments, _people
+from .importers import _payments, _people, csv_labs
 from . import activity, config, corrected_here, crossmatch, crypto, csvmap, db as dbm, doc_add, export, importers as registry, labmap, person, preview, profiles as prof, records, settings, unitchoices, unitreview, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
@@ -326,6 +326,8 @@ def _import(db, j, options=None):
                                                      uploads.zip_names(db, pid, upload_id), offered)
             if extra.get("columns"):   # (#1383) unrecognised lab spreadsheet: wait in preview for column matching
                 report = {"columns": extra["columns"], "new": False, "counts": {}, "stamp": _stamp(db, pid)}
+                if extra.get("dates_chosen"):   # (#2032) kept for the read with the columns chosen
+                    report["dates_chosen"] = extra["dates_chosen"]
                 with preview_lock(jid):
                     with dbm.transaction(db):
                         dbm.after_commit(db, lambda: done.append(True))
@@ -403,7 +405,7 @@ def _import(db, j, options=None):
             report = _report(db, pid, mod.NAME, data, watch, labs, units, extra.get("people"))
             if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
                 report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
-            for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
+            for k in ("signs", "dates", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672); matched CSV columns (#1383)
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -676,7 +678,7 @@ def _freshen(db, pid, jid):
         held = json.loads(crypto.read_file(path))
         # the lab names to match and unit questions planned again too (#497, #1648), what was asked still asked
         labs, units = _plans(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
+        report = {**{k: old[k] for k in ("signs", "dates", "choices", "choice", "scan", "csv_map_used", "csv_columns", "check", "withdrawn", "unread", "unread_how", "unread_files", "unchecked") if old.get(k)},   # (#1672, #1383)
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs, units, held.get("people"))}
         if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
             report["ownFor"] = old["ownFor"]
@@ -1433,7 +1435,7 @@ def decide(db, pid, jid, uid, body):
     return get(db, pid, jid)
 
 
-def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None, match_again=False):
+def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None, match_again=False, dates=None):
     """Read a previewed payments spreadsheet again (#1199), each file's money out the sign its review said
     ({file: "negative" or "positive"}, files its review listed): back in the queue, its review again once it's read.
     Refused unless the job is waiting in "preview" and read as one (400 for a file or a sign its review didn't
@@ -1443,12 +1445,21 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
     review was read with where they were chosen, and signs read the other way keep the choice the review was read with.
     With columns (#1383), {file: {index: field}} for a spreadsheet waiting at column matching (the first of those with
     one header row, for them all), checked against its headers via csvmap.check_columns (400 on any missing required field, duplicate, or invalid index/field).
-    With match_again (#1383), re-enter column matching with the previously used/chosen columns preselected."""
+    With match_again (#1383), re-enter column matching with the previously used/chosen columns preselected.
+    With dates (#2032), {file: "month first" or "day first"} for files its review asked about. Dates chosen are kept
+    through every other reread, and signs and a choice through this one."""
     r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
     if not r:
         _refuse_not_preview(db, pid, jid)
     mod = registry.get(r["importer"]) if r["importer"] else None
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
+    asked = summary.get("dates") or {}
+    chosen = {**(summary.get("dates_chosen") or {}), **{k: v["as"] for k, v in asked.items() if v["chosen"]}}
+    kept = {"dates": chosen} if chosen else {}
+    if dates:
+        if not getattr(mod, "ASKS_DATES", False) or money_out or choose is not None or columns is not None or match_again \
+                or any(k not in asked or v not in _DATE_WORDS for k, v in dates.items()):
+            raise Refused("Only a spreadsheet's dates its review asked about can be read the other way.", 400)
     if match_again:
         prev = summary.get("csv_map_used") or summary.get("csv_columns")
         if not prev or money_out or choose is not None or columns is not None:
@@ -1460,7 +1471,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             if not n:
                 _refuse_not_preview(db, pid, jid)
             _remove_preview(pid, jid)
-        _opts[jid] = {"match_again": True, "prev_columns": prev}
+        _opts[jid] = {"match_again": True, "prev_columns": prev, **kept}
         _ips[jid] = ip
         if _q is not None:
             _q.put(jid)
@@ -1493,7 +1504,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             if not n:
                 _refuse_not_preview(db, pid, jid)
             _remove_preview(pid, jid)
-        _opts[jid] = {"columns": checked}
+        _opts[jid] = {"columns": checked, **kept}
         _ips[jid] = ip
         if _q is not None:
             _q.put(jid)
@@ -1505,7 +1516,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             checked = _payments.check(choose, summary["choices"])
         except ValueError:
             raise Refused(_payments.REFUSED, 400) from None
-        opts = {"choose": {mod.CHOOSES: checked}, "by": {"id": who["id"], "username": who["username"]} if who else None}
+        opts = {"choose": {mod.CHOOSES: checked}, "by": {"id": who["id"], "username": who["username"]} if who else None, **kept}
         # (finance 7) the signs its review was read with, where they were chosen, are kept with the new choice
         signs = {k: v["out"] for k, v in (summary.get("signs") or {}).items()
                  if isinstance(v, dict) and v.get("chosen") and v.get("out") in ("negative", "positive")}
@@ -1524,9 +1535,20 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
             _q.put(jid)
         return
     shown = summary.get("signs") or {}
-    if not getattr(mod, "MONEY_OUT", False) or not isinstance(money_out, dict) or not money_out or \
+    if dates:   # (#2032) the signs chosen are kept with it; the others are read from the file again
+        opts = {"dates": {**chosen, **dates}}
+        if summary.get("csv_columns"):   # (#1383) read again with the columns it was read with
+            opts["columns"] = summary["csv_columns"]
+        elif summary.get("csv_map_used"):   # ...or with those remembered, looked up again
+            opts["remembered_map"] = True
+        signs = {k: v["out"] for k, v in shown.items() if v.get("chosen")}
+        if signs:
+            opts["money_out"] = signs
+    elif not getattr(mod, "MONEY_OUT", False) or not isinstance(money_out, dict) or not money_out or \
             any(k not in shown or v not in ("negative", "positive") for k, v in money_out.items()):
         raise Refused("Only a payments spreadsheet's files its review listed can be read the other way.", 400)
+    else:
+        opts = {"money_out": {**{k: v["out"] for k, v in shown.items()}, **money_out}, **kept}
     with preview_lock(jid):
         with _asked(db):
             n = db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
@@ -1534,7 +1556,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
         if not n:
             _refuse_not_preview(db, pid, jid)
         _remove_preview(pid, jid)
-    _opts[jid] = {"money_out": {**{k: v["out"] for k, v in shown.items()}, **money_out}}
+    _opts[jid] = opts
     if getattr(mod, "CHOOSES", None) and isinstance(summary.get("choice"), dict):   # (finance 7) ...with the choice it was read with
         with contextlib.suppress(ValueError):
             _opts[jid]["choose"] = {mod.CHOOSES: _payments.clean_choice(summary["choice"].get("applied") or {})}
@@ -2044,9 +2066,38 @@ def _check_sniffed(raw, files):
     return out
 
 
+_DATE_WORDS = (csv_labs.MONTH_FIRST, csv_labs.DAY_FIRST)
+
+
+def _check_dates(raw, files):
+    """(#2032) The child's questions on how the files' dates read, or None where any isn't in read_dates' shape: the
+    child is untrusted."""
+    def ok(q):
+        return (isinstance(q, dict) and set(q) == {"sample", "items", "n", "as", "chosen"}
+                and isinstance(q["sample"], str) and len(q["sample"]) <= 10   # "12/12/2026"
+                and isinstance(q["items"], list) and len(q["items"]) == 2
+                and all(isinstance(x, str) and len(x) <= 60 for x in q["items"])
+                and type(q["n"]) is int and 0 < q["n"] <= 10_000_000
+                and q["as"] in _DATE_WORDS and type(q["chosen"]) is bool)
+    if not isinstance(raw, dict) or not all(rel in files and ok(q) for rel, q in raw.items()):
+        return None
+    return raw or None
+
+
+def _prefer(db, jid):
+    """(#2032) How the job's uploader writes dates, as a spreadsheet's are read: "month first", "day first", or None
+    (year first, not set, or no account)."""
+    r = db.execute("SELECT created_by FROM jobs WHERE id=?", (jid,)).fetchone()
+    if not r or r["created_by"] is None:
+        return None
+    fmt = settings.effective(db, None, r["created_by"])["dates.format"][0]
+    return {"mdy": csv_labs.MONTH_FIRST, "dmy": csv_labs.DAY_FIRST}.get(fmt)
+
+
 def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, offered=()):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
-    holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
+    holding "signs", "choices" and "choice" where set (#1199, #1164), "dates" asked about and, at column matching,
+    "dates_chosen" (#2032), and a READS_SCAN importer's "scan" with each
     row's and line's state (_scan_states, #1672), its shape and its rows covering every result checked again here
     (importers._scan_ok, _scan_covers): the child is untrusted, so its records are then built again here from the
     scan alone (_rebuilt), the document's id its file's name, and "reported" the names read as reported. An importer
@@ -2056,12 +2107,15 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
     (sandbox, #1186): one that needs more time or memory than it may take is refused, and the server goes on."""
     if not files:
         raise Failed("The upload is empty.")
+    if (options or {}).get("remembered_map"):   # (#2032) picked again, as a first read: only so are remembered columns matched
+        name = None
     if name and not registry.get(name):
         raise Failed(f"There's no importer called {name!r}.")
     from . import cycle_tracking
     mark = cycle_tracking.mark(db, pid) if pid else None
     mark = mark if mark and mark[0] else None
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
+    dates = (options or {}).get("dates") or None   # (#2032) chosen in the review, kept through every reread
     reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
     choose = (options or {}).get("choose") or _remembered(db, pid)   # (#1164) the review's reread, or what was chosen last
     may = _may_choose(name)
@@ -2073,7 +2127,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         if opt_cols else None   # (#1383) every file with the header row its columns were matched in
     out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
                             _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
-                            saved_maps or None, csv_columns, match_again, csv_rows, zips, list(offered),
+                            saved_maps or None, csv_columns, match_again, csv_rows, zips, list(offered), dates, _prefer(db, jid),
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
@@ -2107,7 +2161,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
                             sniffed[rel]["matched_map_id"] = mid
                         sniffed[rel]["guess"] = {str(i): {"field": f, "guessed": False} for i, f in prev["columns"].items()
                                                  if str(i).isascii() and str(i).isdigit() and 0 <= int(i) < len(hdrs) and f in csv_labs.FIELDS}
-        return mod, None, [], None, {"columns": sniffed}
+        return mod, None, [], None, {"columns": sniffed, **({"dates_chosen": dates} if dates else {})}
     problems = out["problems"]
     if not problems and getattr(mod, "READS_SCAN", False):   # (#1672) the child's answer checked again here: it's untrusted
         problems = ([registry.SCAN_SHAPE] if not registry._scan_ok(out.get("scan"))
@@ -2146,7 +2200,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None, zips=None, of
         if len(verified) == len(out["csv_map_used"]):
             map_used = verified
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
-    extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
+    extra = {"signs": signs or None, "dates": _check_dates(out.get("dates"), files), "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
              "reported": reported_as, "read_warnings": read_warnings,
              "csv_columns": opt_cols or None, "csv_map_used": map_used,
              "unread": [tuple(x) for x in out.get("unread") or [] if isinstance(x, list) and len(x) == 4
@@ -2215,6 +2269,7 @@ def describe(r, stamp=None, uid=None, aside=None):
             "units": summary.get("units"), "unit_choices": summary.get("unit_choices"),
             "labs_first": bool(summary.get("labs_first")),   # (#1103)
             "signs": summary.get("signs"),   # (#1199) a payments spreadsheet's signs, as read
+            "dates": summary.get("dates"),   # (#2032) a spreadsheet's dates that could be read either way, as read
             "choices": summary.get("choices"), "choice": summary.get("choice"),   # (#1164) a payments file's to choose from, chosen
             "columns": ({rel: {**{k: v for k, v in info.items() if k in ("headers", "sample", "guess")}, "files": len(info["files"])}
                          for rel, info in summary["columns"].items()}
