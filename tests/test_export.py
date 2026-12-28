@@ -840,6 +840,16 @@ class Export(unittest.TestCase):
         again = uploaded(pid)   # the uploaded profile's export, uploaded: the lab's first importer, "csv", kept
         self.assertEqual([(m["name"], m["target"], m["results"], m["importer"]) for m in listed(again)], [("HGB-Y 1549", None, 1, "csv")])
 
+    def test_a_costs_mark_of_another_kind_refuses_the_export(self):
+        def marks(*values):
+            return export.check_parts({"events": [], "corrections": {"marks": [{"key": f"m{n}", "value": v, "at": 5} for n, v in enumerate(values)]}})["marks"]
+        kept = [{"hsa": "HSA"}, {"hsa": "FSA"}, {"hsa": ""}, {"claim": "f:c1"}, {"claim": ""}, {"same": True}, {"same": False, "hsa": "HSA", "claim": "f:c1"}]
+        self.assertEqual([v for _, (_, v) in marks(*kept)], kept, "each the Costs tab makes")
+        for v in ({"hsa": 5}, {"hsa": True}, {"hsa": ["a"]}, {"hsa": {"a": 1}}, {"hsa": "text"}, {"claim": 5}, {"claim": ["a"]}, {"claim": {"a": 1}}, {"same": 1}, {"same": "no"}):
+            with self.subTest(v), self.assertRaises(ValueError) as r:
+                marks({"hsa": "HSA"}, v)
+            self.assertEqual(str(r.exception), "The export's Costs mark 2 can't be loaded: it isn't a mark the Costs tab makes.")
+
     def test_a_damaged_export_is_refused_whole(self):
         z = zipfile.ZipFile(io.BytesIO(self.export()))
         data = json.loads(z.read("data.json"))
