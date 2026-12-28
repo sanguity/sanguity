@@ -11,6 +11,7 @@ activity log and streaming. Fictional data only.
   python3 tests/test_fhir_export.py
 """
 import io, json, logging, os, re, shutil, subprocess, sys, tempfile, time, unittest, urllib.parse, zipfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-fhir-export-test-")
@@ -680,6 +681,16 @@ class FhirExport(unittest.TestCase):
         fills = {r["medicationCodeableConcept"]["text"]: "performer" in r for r in res if r["resourceType"] == "MedicationDispense"}
         self.assertEqual(fills, {"Fictaprin 10 mg": False, "Fictaprin 20 mg": True})
         profiles.delete_profile(self.db, pid)
+
+    def test_many_alike_records_ids_are_worked_out_once_each(self):
+        """The n-th of records with nothing to tell them apart has the id it always had, without trying every one before it."""
+        real, calls = fhir_export.uuid.uuid5, []
+        with mock.patch.object(fhir_export.uuid, "uuid5", lambda *a: calls.append(1) or real(*a)):   # weakened: counts the work, the real one still does it
+            b = fhir_export.Bundle({"pid": 1, "created": 5}, None)
+            got = [b.rid("Procedure", "x|2")] + [b.rid("Procedure", "x") for _ in range(400)]
+        name = lambda n: str(real(fhir_export.NS, "1|5|Procedure|x" + (f"|{n}" if n > 1 else "")))   # noqa: E731
+        self.assertEqual(got, [name(2), name(1), *(name(n) for n in range(3, 402))], "one another record has already is passed over")
+        self.assertLess(len(calls), 1000)
 
     def test_ids_are_stable_and_unique(self):
         a, _, _ = self.bundle(self.export())

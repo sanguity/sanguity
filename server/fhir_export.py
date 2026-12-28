@@ -403,17 +403,21 @@ class Bundle:
     def __init__(self, p, zone):
         self.zone, self.pid = zone, f"{p['pid']}|{p['created']}"
         self.shared, self.used, self.files, self.left = {}, set(), {}, {}
+        self.numbered = {}   # what named a record -> the last number an id of it was given (rid)
         self.patient = self.rid("Patient", "patient")
 
     def rid(self, rtype, *key):
         """A stable id: a uuid5 of the profile, the resource type and what names the record (the same record twice,
         with nothing to tell them apart, gets "|2" and so on, in the order the records come)."""
         base = "|".join([self.pid, rtype, *map(str, key)])
-        i, n = str(uuid.uuid5(NS, base)), 1
-        while i in self.used:
+        n = self.numbered.get(base, 0)   # (those up to it are all used)
+        while True:
             n += 1
-            i = str(uuid.uuid5(NS, f"{base}|{n}"))
+            i = str(uuid.uuid5(NS, base if n == 1 else f"{base}|{n}"))
+            if i not in self.used:
+                break
         self.used.add(i)
+        self.numbered[base] = n
         return i
 
     def ref(self, rtype, rid, display=None):
