@@ -40,7 +40,7 @@ body{position:relative;font-family:Inter,sans-serif;color:#f4f0ea}
 h1{margin:44px 0 0;font:560 60px/1.06 "Source Serif 4",serif;letter-spacing:-.025em}
 .g{background:linear-gradient(100deg,#ff9aa9,#e0607a 35%%,#a493f2 70%%,#8db4ee);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lede{margin:30px 0 0;font-size:29px;line-height:1.4;color:#d9d2c8;max-width:690px}
-.chips{display:flex;flex-wrap:nowrap;gap:10px;margin-top:36px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:36px;max-width:500px}
 .chips span{font-size:21px;font-weight:500;padding:8px 17px;border-radius:999px;background:rgb(244 240 234 / .07);
   border:1px solid rgb(244 240 234 / .16);color:#efe9e1}
 .runs{margin-top:40px;font-size:22px;color:#b9b1a6;letter-spacing:.01em}
@@ -65,7 +65,7 @@ h1{margin:44px 0 0;font:560 60px/1.06 "Source Serif 4",serif;letter-spacing:-.02
   <img src="%(logo)s/sanguity-wordmark-dark.svg" alt="">
   <h1>Your whole health story<br><span class="g">on your own server</span></h1>
   <p class="lede">Medical records, insurance claims and wearable data on one private, encrypted timeline.</p>
-  <div class="chips"><span>Labs</span><span>Timeline</span><span>Medications</span><span>Body &amp; activity</span><span>Costs</span></div>
+  <div class="chips"><span>Labs</span><span>Timeline</span><span>Documents</span><span>Medications</span><span>Body &amp; activity</span><span>Costs</span></div>
   <div class="runs">Runs on <b>Docker</b> · <b>TrueNAS</b> · <b>Unraid</b> · <b>CasaOS</b></div>
   <div class="foot">Open source (AGPL-3.0) · sanguity.com</div>
 </div>
