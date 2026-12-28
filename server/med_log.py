@@ -111,12 +111,37 @@ def add(db, pid, who, dose):
     return did
 
 
-def unseen(db, pid, dose, seen):
+def unseen(db, pid, dose, seen, zone=None):
     """(#1669) The typed doses logged of a dose's medication on its day that aren't among seen, the ids of those its page
-    showed: logged since, or never shown there. Call inside the transaction that adds it, so two at once can't both find
-    none. A dose the page showed that's gone since isn't one; the phone's are phone_on's."""
-    seen = set(seen)
-    return [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] == dose["t"][:10] and d["id"] not in seen]
+    showed: logged since, or never shown there; and (#2060) one of the day before's or after's that is given for the
+    scheduled time it's for (_given). Call inside the transaction that adds it, so two at once can't both find none. A
+    dose the page showed that's gone since isn't one; the phone's are phone_on's. zone: the person's (a tzinfo), or None
+    when not set."""
+    seen, day = set(seen), dose["t"][:10]
+    n = date.fromisoformat(day).toordinal()
+    days = [date.fromordinal(x) for x in range(max(n - 1, 1), n + 2)]
+    near = {d.isoformat() for d in days}
+    mine = [d for d in listing(db, pid) if d["med"] == dose["med"] and str(d["t"] or "")[:10] in near]
+    new = [d for d in mine if d["id"] not in seen]
+    given = _given(db, pid, dose, mine, days, zone) if any(d["t"][:10] != day for d in new) else ()
+    return [d for d in new if d["t"][:10] == day or d["id"] in given]
+
+
+def _given(db, pid, dose, typed, days, zone):
+    """(#2060) The ids of the typed doses given for the scheduled time a new dose is for, as Today matches them (match, the
+    phone's among them), and without the phone's, so one of the phone's for that time doesn't hide a typed one. The new
+    one's time is the one it would be given for with nothing else logged."""
+    from . import med_reminders, medications
+    meds = med_reminders.current(db, pid)
+    m, lines = meds.get(dose["med"]) or {}, [r for r in med_reminders.listing(db, pid) if r["med"] == dose["med"]]
+    sched = [(f"{d.isoformat()}T{t}", a) for d in days
+             for t, a in scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
+    at = next((t for (t, _), d in zip(sched, match(sched, [dose])[0]) if d), None)
+    if at is None:   # logged As needed, or at no time of the schedule
+        return set()
+    of, near = phone_med(meds.values()), {d.isoformat() for d in days}
+    phone = [d for d in sent(db, pid, zone) if d["t"][:10] in near and of(d["name"], d["t"][:10]) == dose["med"]] if zone else []
+    return {d["id"] for ds in (typed, typed + phone) for (t, _), d in zip(sched, match(sched, ds)[0]) if t == at and d and "id" in d}
 
 
 def sent(db, pid, zone):
