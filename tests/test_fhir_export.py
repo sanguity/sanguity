@@ -624,6 +624,29 @@ class FhirExport(unittest.TestCase):
             with self.subTest(words):
                 self.assertEqual(self.allergy_codes(words), {words: []}, "as recorded")
 
+    def test_none_known_in_other_words_is_coded_only_where_it_says_so(self):   # #2140
+        """One that says it in full, or by its letters, has the code of its kind; "None recorded" and "Denies allergies" go out as recorded, and, as
+        an allergy may be meant, no other record is coded beside them."""
+        self.assertEqual(self.allergy_codes("NKFA (no known food allergies)", "N.K.D.A.", "No known allergies.", "Allergies: none known"),
+                         {"NKFA (no known food allergies)": ["429625007"], "N.K.D.A.": ["409137002"], "No known allergies.": ["716186003"], "Allergies: none known": []})
+        for words in ("None recorded", "Denies allergies", "Denies drug allergies", "None reported for food, peanuts cause hives", "NKFA (no known food allergies except egg)", "NKFA (peanut)"):
+            with self.subTest(words):
+                self.assertEqual(self.allergy_codes("N.K.D.A.", words), {"N.K.D.A.": [], words: []})
+
+    def test_the_pages_data_says_which_records_say_none_is_known(self):   # #2140
+        """Worked out as the page loads them, whatever a file says of it; the records as stored don't have it."""
+        pid = profiles.create_profile(self.db, "None known (fictional)", owner_id=self.uids["robin"])
+        try:
+            rows = [{"type": "Allergy", "name": f"Allergy: {w}", "substance": w, "status": "Active", "key": f"f:a{i}", **more} for i, (w, more) in enumerate((
+                ("N.K.D.A.", {}), ("Penicillin", {"noneKnown": True}), ("NKDA; latex", {})))]
+            with dbm.transaction(self.db):
+                records.store(self.db, pid, {"events": [], "details": {}, "problems": rows}, "upload")
+            got = self.login("robin").get(f"/api/profiles/{pid}/data").json()["problems"]
+            self.assertEqual({p["substance"]: p.get("noneKnown") for p in got}, {"N.K.D.A.": True, "Penicillin": None, "NKDA; latex": None})
+            self.assertNotIn("noneKnown", next(p for p in records.assemble(self.db, pid, raw=True)["problems"] if p["substance"] == "N.K.D.A."))
+        finally:
+            profiles.delete_profile(self.db, pid)
+
     def test_none_known_isnt_coded_beside_an_allergy(self):
         """Records that disagree: while any says there's an allergy, one that says none is known goes out in its words alone."""
         rx = {"code": "7980", "system": "RxNorm"}

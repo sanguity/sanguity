@@ -1,8 +1,8 @@
 /* Sanguity · Overview tab.
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
-/* a record that says there's no known allergy (server/problems.py's codes and words): listed as recorded, never counted as one */
-const ovNoneKnown = p => ["716186003", "409137002", "429625007", "428607008"].includes(String(p.code || "")) || /^\s*(no known|nka\b|nkda\b|no allerg)/i.test(p.substance || (p.name || "").replace(/^Allergy:\s*/, ""));
+/* a record that says there's no known allergy (server/problems.py's marked; in a copy kept from before it, the plainest words with nothing beside them): listed as recorded, never counted as one */
+const ovNoneKnown = p => p.noneKnown ?? (!p.severity && !p.criticality && !p.note && ![].concat(p.reactions ?? []).length && (!p.code || ["716186003", "409137002", "429625007", "428607008"].includes(String(p.code))) && [p.substance, (p.name || "").replace(/^Allergy:\s*/, "")].every((w, i, all) => /^(nka|nkda|nkfa|no known ((drug|food|environmental) )?allerg(y|ies))$/i.test(String(w || all[1 - i] || "").trim())));
 /* ---------------------------------------------------------------- overview */
 // hint text built from the data, so no provider or insurer names live in the page
 const listOf = (xs, sep = " and ") => { const u = [...new Set(xs.filter(Boolean))]; return u.length < 2 ? (u[0] || "") : u.slice(0, -1).join(", ") + sep + u.at(-1); };
