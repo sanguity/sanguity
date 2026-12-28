@@ -1722,9 +1722,13 @@ class InTheRecords(unittest.TestCase):
     def test_an_end_in_the_year_1_is_no_end(self):   # #2138
         """An end of 0001-01-01, some portals' "none", ends nothing its status doesn't say is over; another end beside it is read, whichever comes first."""
         first, real = "0001-01-01", "2026-03-01"
-        taken = ("Active", "", "Unknown", "Not yet finished", "Expired, still taking", "Zzyzx", "Not started", "Currently taking", "Take until finished")
+        taken = ("Active", "", "Unknown", "Not yet finished", "Expired, still taking", "Zzyzx", "Not started", "Currently taking", "Take until finished",
+                 "Active until finished", "Active, still taking", "Never stopped", "Not yet started", "Active, not paused", "Resumed", "Resumed after being paused", "Restarted 2025 after being on hold",
+                 "Taking: Yes")
         over = ("Stopped", "Completed", "On hold", "On-hold", "Expired", "No longer taking", "Not taking", "not currently taking", "Finished", "Past", "Inactive", "Complete",
-                "Discontinued by the clinic", "Prescription expired", "Currently on hold", "Discontinued until further notice", "Entered in error", "Aborted", "Terminated")
+                "Discontinued by the clinic", "Prescription expired", "Currently on hold", "Discontinued until further notice", "Entered in error", "Aborted", "Terminated",
+                "Active - on hold", "Active (not taking)", "Active; discontinued 2024", "Current, on hold", "Taking: No", "Active: no", "Paused", "Ceased", "Withdrawn", "Revoked", "No longer prescribed",
+                "Active, paused", "On hold until finished", "Stopped, not yet restarted", "Resumed, then stopped", "Resumed after being paused; stopped 2024", "Not resumed after being paused")
         for status in (*taken, *over):
             for end in (first, first + "T00:00:00Z"):
                 for start in ("2026-01-01", first):

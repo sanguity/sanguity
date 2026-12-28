@@ -203,19 +203,21 @@ def _void(d):
     return "denied" if VOID_STATUS.search(status) else None
 
 
-# (#2138) a status that says in other words than STOPPED's that a medication is over, and one that says it's taken all the same
-_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed?|discontinued|stopped|inactive|cancell?ed|suspended|terminated|on hold)\b"
-                   r"|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)"
-                   r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed)\b", re.I)
-_TAKEN = re.compile(r"^(?:active|current|taking|ongoing)\b|\bstill (?:being )?(?:taking|taken|active|current|in use|using|used)\b|\bnot yet\b"
-                    r"|\bnever (?:stopped|ended)\b|\buntil (?:finished|completed?|stopped|ended)\b", re.I)
+# (#2138) a status that says in other words than STOPPED's that a medication is over, wherever it says so ("Active - on hold"); the words that only
+# seem to ("until finished", "resumed after being paused"), left out before it's read; and one that says it's taken all the same
+_OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed?|discontinued|stopped|inactive|cancell?ed|suspended|terminated|on hold|paused|ceased|withdrawn|revoked)\b"
+                   r"|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)|\b(?:taking|active|current) ?[:=] ?no\b"
+                   r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed|prescribed)\b", re.I)
+_NOT_OVER = re.compile(r"\bnot yet \w+|\bnever (?:stopped|ended|paused)\b|\buntil (?:finished|completed?|stopped|ended)\b"
+                       r"|(?<!not )(?<!never )\b(?:resumed|restarted)(?: \w+){0,3}? after [^,;.]*", re.I)
+_TAKEN = re.compile(r"\bstill (?:being )?(?:taking|taken|active|current|in use|using|used)\b", re.I)
 
 
 def says_over(status):
     """Whether a listing's status says that it's over, in STOPPED's words or others ("Expired", "No longer taking"). Not
     one with no status, nor with words nobody knows."""
-    words = status[:200].replace("-", " ")
-    return _stopped(status) or _stopped(words) or bool(_OVER.search(words)) and not _TAKEN.search(words)
+    words = " ".join(status[:200].replace("-", " ").split())
+    return _stopped(status) or _stopped(words) or bool(_OVER.search(_NOT_OVER.sub("", words))) and not _TAKEN.search(words)
 
 
 def given_end(d, e):
