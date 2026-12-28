@@ -1002,7 +1002,7 @@ function openEvent(e) {
   } else if (d.type === "med") {
     const typed = d.src === "Typed in";   // hand entry (import page): the dates are the ones typed
     facts([["Instructions", d.instructions], ["Status", d.status], ["Prescribed by", d.prescriber]]);
-    kv([[typed ? "Started" : "Listed since", fmtD(e.ts)], ["Stopped", d.end ? fmtD(d.end) : ""]]);
+    kv([[typed ? "Started" : "Listed since", fmtD(e.ts)], ["Stopped", recordedEnd(d, e) && fmtD(recordedEnd(d, e))]]);
     if (!typed) main.push(note("From the clinic's medication list. The date is when it was recorded there, not necessarily when you started it."));
   }
   // a list of details built elsewhere (an ECG's, ecg.js) leaves out what the head or a key fact says, as drawerFacts does
@@ -1065,6 +1065,10 @@ function drawerKeep(draw) {
    Edits are applied on the server, so a change's reply carries the records again: they're put in place of the page's
    (store.js, #271), which draws again what shows them, and the panel shows what it showed. */
 const WATCH_KINDS = new Set(["exercise", "ecg", "rhythm"]);   // events made from the watch summary, not records (#182)
+// (#2138) the end a medication's record gives, "" with none: a day of the year 1 is some portals' "none" (medications.py given_end)
+function recordedEnd(d, e) {
+  return [d.end, d.stop, e.end].find(x => x && !String(x).startsWith("0001-")) || "";
+}
 /* when a record was, for its drawer's head: its first and last days, or its day and time; a claim has only a day, and so has
    a pharmacy fill kept at noon, as a day with no time is */
 const drawerWhen = e => e.end && e.te - e.ts > DAY ? fmtD(e.ts) + " – " + fmtD(e.te)

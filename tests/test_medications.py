@@ -696,6 +696,71 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual(r.status_code, 400, "an edit too")
         self.assertIn("2200", r.json()["detail"])
 
+    def test_an_end_in_the_year_1_reads_the_same_everywhere(self):   # #2138
+        """Four listings whose end is 0001-01-01: the two still taken are current, with their schedules, in the page's data and lists, the visit
+        summary, a share link (of today, and of an earlier day), the card, supply, the calendar feed and the FHIR export; the two whose status says
+        they're over are in none. No place says a day of the year 1."""
+        import datetime as dt, io, zipfile
+        from server import clock, crypto, emergency, fhir_export, med_reminders, profiles, share_links, supply
+        today, first = clock.today(), "0001-01-01"
+        iso = lambda n: (today + dt.timedelta(days=n)).isoformat()   # noqa: E731
+        names = {"Activol": "Active", "Plainol": "", "Stopol": "Stopped", "Expirol": "Expired"}
+        db = dbm.connect()
+        uid = db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0]
+        pid = profiles.create_profile(db, "No end (fictional)", owner_id=uid)
+        try:
+            with dbm.transaction(db):
+                records.store(db, pid, records_of(*[med(n, iso(-100), n, instructions="1 tablet daily", status=s, end=first) for n, s in names.items()],
+                                                  rx=[{**fill("f" + n, iso(-5), n, sub="Pharmacy fill · 30-day supply")} for n in names]), "connection:9", fmt="fhir")
+            for n in names:
+                line = med_reminders.line(["08:00"], None, list(med_reminders.DAYS), iso(-50), None)
+                med_reminders.add(db, pid, {"id": uid, "username": "robin"}, {"med": n.lower(), "name": n, **line, "tz": ""})
+            p, taken = f"/api/profiles/{pid}", {"Activol", "Plainol"}
+            data = self.c.get(p + "/data").json()
+            self.assertEqual({m["name"] for m in data["medications"] if m["stop"] is None}, taken)
+            said = self.c.post(p + "/summary/preview", json={"appointment": None, "since": None, "sections": ["medications"], "labs": []}, headers=H).json()["medications"]
+            self.assertEqual({m["name"] for m in said}, taken)
+            self.assertEqual({x["text"].split(":")[0] for x in emergency.suggestions(db, pid, uid) if x["section"] == "medications"}, taken)
+            for to in (None, iso(-10)):
+                link = {"scope": crypto.enc(json.dumps({"sections": ["medications"], "labs": [], "from": None, "to": to})), "profile_id": pid,
+                        "profile_name": "x", "created_by": uid, "label": None, "expires": "", "created": ""}
+                shared = share_links._build(db, link, iso(0), None)["medications"]
+                self.assertEqual({m["name"] for m in shared if not m["until"]}, taken, to)
+                self.assertNotIn(first, json.dumps(shared))
+            current = med_reminders.current(db, pid)
+            self.assertEqual({m["name"] for m in current.values() if m["current"]}, taken)
+            self.assertEqual({r["name"] for r in med_reminders.listing(db, pid) if med_reminders.ends(r, current[r["med"]]) == (None, None)}, taken)
+            feed = med_reminders.feed_events(db, pid, True, today)[0]
+            self.assertEqual({e["summary"] for e in feed}, taken)
+            self.assertNotIn("UNTIL", json.dumps(feed, default=str))
+            self.assertEqual({e["name"] for e in supply.estimate(db, pid, today).values() if not e.get("ended")}, taken)
+            plan = fhir_export.plan(db, pid, set(fhir_export.PART_KEYS))
+            with zipfile.ZipFile(io.BytesIO(b"".join(fhir_export.stream(plan, "robin", zone="UTC")))) as z:
+                out = [e["resource"] for e in json.loads(z.read("bundle.json"))["entry"]]
+            out = {r["medicationCodeableConcept"]["text"]: r for r in out if r["resourceType"] == "MedicationStatement"}
+            self.assertEqual({n: r["status"] for n, r in out.items()}, {"Activol": "active", "Plainol": "active", "Stopol": "stopped", "Expirol": "completed"})
+            self.assertFalse([r for r in out.values() if "end" in r["effectivePeriod"]])
+            if shutil.which("node") or os.environ.get("CI"):
+                from pagejs import page_js
+                self.assertEqual(set(page_js(f"DATA.medications = {json.dumps(data['medications'])}, medsLoad(), MEDS.filter(mrCurrent).map(m => m.name)",
+                                             ["dates.js", "meds.js"], "var state = {}, byId = new Map(), DAY = 864e5; $ = () => null;")), taken)
+        finally:
+            profiles.delete_profile(db, pid)
+            db.close()
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skips only outside CI where node is absent; CI fails without it
+    def test_a_records_drawer_says_no_stop_in_the_year_1(self):   # #2138
+        import re
+        from pagejs import page_js
+        with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+            src = f.read()
+        code = re.search(r"^function recordedEnd\(.*?^}$", src, re.M | re.S).group(0)
+        self.assertIn('["Stopped", recordedEnd(d, e)', src)
+        first, real = "0001-01-01", "2026-03-01"
+        cases = [({"end": first}, {}, ""), ({"end": first + "T00:00:00Z"}, {}, ""), ({}, {}, ""), ({"end": real}, {}, real), ({"end": first, "stop": real}, {}, real),
+                 ({"end": first}, {"end": real}, real), ({"end": None}, {}, "")]
+        self.assertEqual(page_js(f"{json.dumps([c[:2] for c in cases])}.map(([d, e]) => recordedEnd(d, e))", [], code), [c[2] for c in cases])
+
     def test_one_list_for_the_summary_share_links_and_fhir(self):   # #1091
         """The visit summary (preview and PDF), a share link and the FHIR export read the medications the page shows:
         one hidden is in none of them; your own entry is, and one you changed is, as changed. A profile with nothing
@@ -1653,6 +1718,30 @@ class InTheRecords(unittest.TestCase):
                 self.assertLess(time.monotonic() - began, 3)
                 if rows[-1] is two[-1]:
                     self.assertEqual(sorted(s["dose"] for s in m["spans"] if s["title"] == "Fictorin 7 mg" and not s.get("twin")), ["1 in the morning", "2 at bedtime"])
+
+    def test_an_end_in_the_year_1_is_no_end(self):   # #2138
+        """An end of 0001-01-01, some portals' "none", ends nothing its status doesn't say is over; another end beside it is read, whichever comes first."""
+        first, real = "0001-01-01", "2026-03-01"
+        taken = ("Active", "", "Unknown", "Not yet finished", "Expired, still taking", "Zzyzx", "Not started", "Currently taking", "Take until finished")
+        over = ("Stopped", "Completed", "On hold", "On-hold", "Expired", "No longer taking", "Not taking", "not currently taking", "Finished", "Past", "Inactive", "Complete",
+                "Discontinued by the clinic", "Prescription expired", "Currently on hold", "Discontinued until further notice", "Entered in error", "Aborted", "Terminated")
+        for status in (*taken, *over):
+            for end in (first, first + "T00:00:00Z"):
+                for start in ("2026-01-01", first):
+                    with self.subTest(status, end=end, start=start):
+                        data = records_of(med(1, start, "Fictorin 5 mg tablet", status=status, end=end))
+                        (m,) = medications.history(data)
+                        self.assertEqual((m["stop"], m["spans"][0]["open"]), (None, True) if status in taken else (start, False))
+                        (then,) = medications.as_on({**data, "medications": [m]}, "2026-06-01")
+                        self.assertEqual(then["stop"], m["stop"])
+        for d, more, want in (({"end": first, "stop": real}, {}, real), ({"end": first}, {"end": real}, real), ({"stop": first}, {"end": real}, real),
+                              ({"end": first, "stop": first}, {"end": first}, None), ({"end": real, "stop": first}, {}, real), ({"end": "9999-12-31"}, {}, None)):
+            with self.subTest(d, more=more):
+                e, det = med(1, "2026-01-01", "Fictorin 5 mg tablet", status="Active", **d)
+                data = records_of(({**e, **more}, det))
+                (m,) = medications.history(data)
+                self.assertEqual(m["stop"], want)
+                self.assertEqual(medications.as_on({**data, "medications": [m]}, "2026-02-01")[0]["stop"], None)
 
     def test_an_end_of_9999_is_no_end(self):
         """An end of 9999-12-31 (or a start of 0001-01-01), some systems' "none": the times taken are read, with no gap after it."""
