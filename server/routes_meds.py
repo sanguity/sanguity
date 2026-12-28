@@ -102,16 +102,29 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
         stale.check(db, "med_reminders", pid, rid, body.was, mr.REV)   # (#1563) a page read before someone's save: refused
         # the days before keep what the line gave them: a line of their own, listed in the reply after the one changed
         was, today = mr.get(db, pid, rid) or was, mr.today_of(db, s["id"], r["tz"])
-        logged = mr.logged_today(db, pid, was, today, meds, sent)
+        ended = mr.earlier(db, pid, rid, was) if r["med"] == was.get("med") else []   # (#2137) those of changes made before this one
+        logged = mr.logged_today(db, pid, was, today, meds, sent, ended)
+        try:
+            r, sooner = mr.after_kept(r, today, logged, ended)
+        except mr.ReminderError as x:
+            raise HTTPException(400, str(x))
+        later = logged and body.start <= today.isoformat() < r["from"]
         before, r = mr.counted_from(was, r, today, logged)
-        tomorrow = bool(logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
+        tomorrow = bool(later or logged and before and before["until"] == today.isoformat())   # (said by the page: today's dose is logged already)
         on = was["on"] if body.asneeded else body.on   # (As needed is asked for with no Remind me: today's times keep theirs)
         kept = [mr.keep_before(db, pid, rid, s, before, on)] if before else []
+        for x, until in sooner:
+            if until:
+                mr.change(db, pid, x, s, {**mr.body(db, pid, x), "until": until})
+            else:
+                mr.remove(db, pid, x)
+        kept += [x for x, until in sooner if until]
+        gone = [x for x, until in sooner if not until]
         if mr.change(db, pid, rid, s, r, body.on if r["asneeded"] else on) is None:
             raise HTTPException(404, "No such reminder.")
         _log(db, s, pid, "reminder.change", request, r)
     records.stamp(response, db, pid)
-    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"tomorrow": True} if tomorrow else {})}
+    return {"reminder": mr.get(db, pid, rid), "reminders": mr.listing(db, pid, [rid, *kept]), **({"removed": gone} if gone else {}), **({"tomorrow": True} if tomorrow else {})}
 
 
 @router.patch("/api/profiles/{pid}/medications/reminders/{rid}")

@@ -216,15 +216,27 @@ def _gives(r):
     return [(t, {**none, **(a or {})}) for t, a in zip(times, amounts)], sorted(r.get("days") or DAYS)
 
 
-def logged_today(db, pid, was, today, meds, sent):
+def earlier(db, pid, rid, was):
+    """(#2137) The lines keeping the days before the changes already made to line rid (keep_before), oldest first: of its
+    medication, made when it was by whoever made it (as an export knows them), and ended before it starts. was: the line."""
+    made = "SELECT created, COALESCE(created_name, '') FROM med_reminders WHERE id=? AND profile_id=?"
+    at = tuple(db.execute(made, (rid, pid)).fetchone() or ())
+    return [x for x in listing(db, pid) if x["id"] != rid and x["med"] == was.get("med") and (x["at"], x["by"] or "") == at
+            and x["from"] and x["until"] and x["until"] < (was.get("from") or "")]
+
+
+def logged_today(db, pid, was, today, meds, sent, kept=()):
     """Whether a dose of a line's medication is logged today that is one of the line's, or none of another's: matched as
     Today matches them (med_log.match), an As needed one aside. An As needed line has none of its own to be asked for
-    twice: never. was: the line (get()'s); today: a date, on its clock; meds: current()'s; sent: the phone's doses, on
+    twice: never. kept: the lines keeping its days before (earlier()): one that gives today, after a change made today, is
+    the line's too (#2137). was: the line (get()'s); today: a date, on its clock; meds: current()'s; sent: the phone's doses, on
     its clock (med_log.phone_doses)."""
     from . import med_log, medications
-    if was.get("asneeded"):
-        return False
     med, zone, iso = was.get("med"), _zone(was.get("tz")), today.isoformat()
+    kept = [x for x in kept if not x["asneeded"] and x["from"] <= iso <= x["until"]]
+    if was.get("asneeded") and not kept:
+        return False
+    times = {t for x in (was, *kept) for t in x.get("times") or ()}
     m, days = meds.get(med) or {}, [today + timedelta(days=n) for n in (-1, 0, 1)]
     lines = [x for x in listing(db, pid) if x["med"] == med]
     sched = [(f"{d.isoformat()}T{t}", a) for d in days for t, a in med_log.scheduled(lines, d, m.get("stop"), medications.gaps(m), m.get("start"), m.get("ended"), m.get("ended_by"))]
@@ -238,13 +250,29 @@ def logged_today(db, pid, was, today, meds, sent):
     near = {d.isoformat() for d in days}
     doses += [d for d in sent if d["t"][:10] in near and of(d["name"], d["t"][:10]) == med]
     got, other = med_log.match(sched, [d for d in doses if d["t"][:10] in near])
-    return any(d and at[:10] == iso and at[11:] in was["times"] for (at, _), d in zip(sched, got)) \
+    return any(d and at[:10] == iso and at[11:] in times for (at, _), d in zip(sched, got)) \
         or any(d["t"][:10] == iso and not d.get("asneeded") for d in other)
+
+
+def after_kept(r, today, logged, kept):
+    """(#2137) A changed line r and the lines keeping the days before its earlier changes (earlier()), so no day is given
+    by both: (r, [(id, its until now, or None: nothing left of it)] of those that end sooner). The days before today, and
+    today with a dose of it logged, keep what they gave: r starts after them, whatever From is given; from then on the
+    days are r's. ReminderError when r would end before it starts."""
+    last = max((x["until"] for x in kept), default="")
+    if r["from"] > last:
+        return r, []
+    keep = min(last, (today - timedelta(days=not logged)).isoformat())
+    start = max(r["from"], (date.fromisoformat(keep) + timedelta(days=1)).isoformat())
+    if r["until"] and r["until"] < start:
+        raise ReminderError("The days before this one starts keep the schedule they had, so its until date can't be before it starts. To end it sooner, remove it.")
+    before = (date.fromisoformat(start) - timedelta(days=1)).isoformat()
+    return {**r, "from": start}, [(x["id"], before if x["from"] <= before else None) for x in kept if x["until"] > before]
 
 
 def counted_from(was, r, today, logged=False):
     """A change to a line counts from the day it's made: (the line as it was for the days before, or None; the line as
-    kept from then on). was: the line before (get()'s); r: as changed (check()'s); today: a date. Its times, amounts or
+    kept from then on). was: the line before (get()'s); r: as changed (check()'s, then after_kept()'s); today: a date. Its times, amounts or
     days changed, the days before keep what it gave, as a line of their own that ended, so what was scheduled then, the
     doses taken of those and the supply count stay as they were. The new line starts today, or on its From when that was
     moved later (a change dated by the person). logged: a dose of today's is logged already (logged_today): today keeps the
