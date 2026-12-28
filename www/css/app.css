@@ -812,7 +812,7 @@ svg text{fill:var(--muted);font-size:var(--fs-1)}
 .ov-row.still{cursor:default}   /* a problem or an allergy: a list to read */
 .ov-row .n>.key{margin-right:var(--sp-2);vertical-align:-2px}   /* its kind's icon, in its lane's colour (#354) */
 .ov-row .n{font-weight:var(--fw-medium)}
-.ov-row .n.plain{font-weight:var(--fw-regular);overflow-wrap:anywhere}   /* a problem's or an allergy's name: a list to read, not to open */
+.ov-row .n.plain{font-weight:var(--fw-regular);max-width:100%;overflow-wrap:break-word}   /* a problem's or an allergy's name: a list to read, not to open; a word breaks only where it's wider than the row */
 .ov-row .v{font-variant-numeric:tabular-nums;font-weight:var(--fw-semibold);font-family:var(--font-tabular)}
 .ov-row .r{color:var(--muted);font-size:var(--fs-2);font-variant-numeric:tabular-nums;font-family:var(--font-tabular)}
 .ov-row .s{color:var(--ink2);font-size:var(--fs-2)}
