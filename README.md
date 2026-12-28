@@ -513,7 +513,11 @@ can't be matched (fewer than three columns, no row of column names, or nothing u
 it lacks and which it has, with a template to download (lab-results.csv) and the way to **Sources → Type records in**,
 where rows copied from a spreadsheet can be pasted (#1383). When an import has a lab result in a unit Sanguity can't
 convert to the profile's chart for that test (or a test in two units within one file), the review asks how to handle it
-before anything is saved (#1648; see Units below).
+before anything is saved (#1648; see Units below). Where nothing in a lab, claims or payments spreadsheet settles whether
+dates such as 3/11/2026 are month first or day first, the review asks, with the way they were read ticked: dates with dots
+day first, others as your account's date format writes them, else slashes month first and dashes day first. Choose before
+saving. A file saved one way and uploaded again read the other way adds its rows again under the new dates, so undo the
+first import first (#2032).
 
 Limits, under **Settings → Install → General → Uploads and Health Links** (each applies after a restart):
 `UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload

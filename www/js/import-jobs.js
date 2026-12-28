@@ -1039,6 +1039,36 @@
           return node("p", {class: "imp-signs"}, `${file}: ${x.out} amounts read as paid out${x.chosen ? ", as chosen" : ", as most are"}: ` +
             `${plural(x.payments, ["payment", "payments"])}, ${plural(x.refunds, ["refund", "refunds"])}. `, flip);
         });
+        // (#2032) a spreadsheet's dates that could be read either way: how they were read ticked, month first listed
+        // first; picking the other reads the upload again (jobs.py reread) and the review is drawn again
+        const asked = Object.entries(j.dates || {});
+        const dates = asked.map(([file, q], i) => {
+          const set = node("fieldset", {class: "imp-dates"},
+            node("legend", {text: `Dates such as ${q.sample}${asked.length > 1 ? ` in ${plainText(file)}` : ""} mean`}));
+          const radios = ["month first", "day first"].map((value, k) => {
+            const input = node("input", {type: "radio", name: `dates-${j.id}-${i}`, value});
+            input.checked = q.as === value;
+            set.append(node("label", {class: "imp-choose-box"}, input, document.createTextNode(`${q.items[k]} (${q.n})`)));
+            return input;
+          });
+          for (const input of radios) input.addEventListener("change", async () => {
+            f.held = card.contains(document.activeElement);
+            busy(true); set.disabled = true; say("Reading it again…");
+            const ok = await act("reread", {dates: {[file]: input.value}});
+            if (ok === null) return;
+            if (!ok) {   // as it was read, ticked again
+              const was = radios.find(x => x.value === q.as);
+              busy(false); set.disabled = false; was.checked = true; back(was);
+              return;
+            }
+            card.replaceChildren();
+            f.step("find", STAGES.parsing);
+            f.progress(null);
+            f.hold();
+            done(poll(card, pid, j.id, STAGES.parsing));
+          });
+          return set;
+        });
         cancel.addEventListener("click", async () => {
           f.held = card.contains(document.activeElement);
           busy(true); say("Cancelling…");
@@ -1144,7 +1174,7 @@
           csvMapLine(j, rematch),   // (#1383) remembered or chosen CSV column map
           ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false, true, j.med_changes), correctsLine(j.corrects), schedulesLine(j.schedules), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
-          labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...reviewNotes(j), aside, slot,
+          labs.part, units.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, ...dates, ...reviewNotes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));
