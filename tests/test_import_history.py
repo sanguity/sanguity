@@ -971,6 +971,21 @@ class History(unittest.TestCase):
                     if of not in ("imports", "jobs"):
                         self.assertIsNotNone(self.db.execute(f"SELECT 1 FROM {of} WHERE id=?", (r["id"],)).fetchone())
 
+    def test_a_correction_brought_here_keeps_nothing_of_what_it_moved_there(self):
+        """What a rename took along (moved) names rows of the install it was made on: no correction brought here keeps it, and
+        each can be undone."""
+        pid, _ = self.there_before(own=False)
+        odd = {"reminders": [[1, "a", "b"]], "entries": 5}
+        sent = [{**e, "value": {**e["value"], "moved": odd}} for e in BROUGHT["edits"]]
+        self.sent(pid, {**BASE, "corrections": {"edits": sent}})
+        rows = self.db.execute("SELECT id, action, value FROM edits WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
+        self.assertGreaterEqual({r["action"] for r in rows}, {"hide", "rename", "date", "merge", "kind_rule"})
+        for r in rows:
+            with self.subTest(r["action"]):
+                self.assertNotIn("moved", records._dec(r["value"]))
+                got = self.ines.delete(f"/api/profiles/{pid}/edits/{r['id']}", headers=H)
+                self.assertIn(got.status_code, (200, 404), got.text[:200])   # (404: gone with its rule)
+
     # ---------------------------------------------------------------- the corrections an export brought
 
     TABLES = ("edits", "same_results", "cost_marks", "look_marks", "labmaps", "labmap_changes", "csv_maps", "unit_choices")

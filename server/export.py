@@ -543,6 +543,7 @@ def _edit(x):
     value = x.get("value") if isinstance(x.get("value"), dict) else None
     if value is None:
         raise ValueError("it says nothing of what was changed")
+    value = {k: v for k, v in value.items() if k != "moved"}   # (what a rename took along: rows of the install it was made on)
     other = _str(x.get("other"), KEY_MAX, "other key") if action == "merge" else None
     if other == key:
         raise ValueError("it merges a record into itself")
