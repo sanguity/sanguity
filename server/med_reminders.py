@@ -218,11 +218,12 @@ def _gives(r):
 
 def earlier(db, pid, rid, was):
     """(#2137) The lines keeping the days before the changes already made to line rid (keep_before), oldest first: of its
-    medication, made when it was by whoever made it (as an export knows them), and ended before it starts. was: the line."""
+    medication, made when it was by whoever made it (as an export knows them), changed since, as keep_before writes them (one
+    the person set, in the same second, isn't), and ended before it starts. was: the line."""
     made = "SELECT created, COALESCE(created_name, '') FROM med_reminders WHERE id=? AND profile_id=?"
     at = tuple(db.execute(made, (rid, pid)).fetchone() or ())
     return [x for x in listing(db, pid) if x["id"] != rid and x["med"] == was.get("med") and (x["at"], x["by"] or "") == at
-            and x["from"] and x["until"] and x["until"] < (was.get("from") or "")]
+            and x["changed"] and x["from"] and x["until"] and x["until"] < (was.get("from") or "")]
 
 
 def logged_today(db, pid, was, today, meds, sent, kept=()):

@@ -118,6 +118,7 @@ def change_reminder(pid: int, rid: int, body: Reminder, request: Request, respon
                 mr.change(db, pid, x, s, {**mr.body(db, pid, x), "until": until})
             else:
                 mr.remove(db, pid, x)
+            _log(db, s, pid, "reminder.change" if until else "reminder.delete", request)
         kept += [x for x, until in sooner if until]
         gone = [x for x, until in sooner if not until]
         if mr.change(db, pid, rid, s, r, body.on if r["asneeded"] else on) is None:

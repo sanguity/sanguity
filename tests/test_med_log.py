@@ -25,7 +25,7 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from pagejs import page_js, ROW_PAGE, SHEET_PAGE   # noqa: E402
-from server import accounts, db as dbm, main, measures, med_log, medications, profiles as prof, records, share_links, watch_store   # noqa: E402
+from server import accounts, activity, db as dbm, main, measures, med_log, medications, profiles as prof, records, share_links, watch_store   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -945,6 +945,49 @@ class Log(unittest.TestCase):
         change(start=D(-15))
         self.assertEqual([x[2:4] for x in change(start=D(-50))], [(D(-50), None)])
         self.assertEqual(self.gives(-50, -20, -19), {-50: ["08:00", "20:00"], -20: ["08:00", "20:00"], -19: ["08:00"]})
+
+    def test_a_line_the_person_set_is_never_taken_for_the_days_before_anothers(self):   # #2137
+        """Two lines of their own, made in the same second, one after the other: the second's From put to today leaves the first"""
+        self.addCleanup(self.no_lines)
+        base = f"/api/profiles/{self.pid}/medications/reminders"
+        self.no_lines()
+        line = {"med": "fictionamide", "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "tz": "UTC", "on": False}
+        first, second = {**line, "times": ["08:00"], "start": D(0), "until": D(10)}, {**line, "times": ["20:00"], "start": D(11)}
+        for x in (first, second):
+            self.assertEqual(self.c["lee"].post(base, headers=H, json=x).status_code, 201)
+        db = dbm.connect()
+        db.execute("UPDATE med_reminders SET created=1")
+        db.close()
+        a, b = self.c["lee"].get(base).json()["reminders"]
+        r = self.c["lee"].put(f"{base}/{b['id']}", headers=H, json={**second, "start": D(0), "was": b["rev"]})
+        self.assertEqual((r.status_code, r.json().get("removed")), (200, None), r.text)
+        self.assertEqual(self.c["lee"].get(base).json()["reminders"][0], a, "as it was")
+        self.assertEqual(self.gives(0, 10, 11), {0: ["08:00", "20:00"], 10: ["08:00", "20:00"], 11: ["20:00"]})
+
+    def test_a_line_cut_or_removed_by_a_change_is_in_the_activity_log(self):   # #2137
+        self.addCleanup(self.no_lines)
+        def logged():
+            db = dbm.connect()
+            try:
+                return [x["detail"]["change"] for x in activity.for_profile(db, self.pid, action="medication", limit=500)]
+            finally:
+                db.close()
+        def last(change, n, **kw):
+            """What a change adds to the log, newest first"""
+            before = len(logged())
+            change(**kw)
+            now = logged()
+            self.assertEqual(len(now) - before, n, now[:4])
+            return sorted(now[:n])
+        change = self.lines()
+        did = self.log(t=D(0) + "T00:00", slot="08:00")["id"]
+        change(times=["09:00"])
+        self.assertEqual(self.c["lee"].delete(self.path(f"/{did}"), headers=H).status_code, 200)
+        self.assertEqual(last(change, 2, times=["10:00"], start=D(0)), ["reminder.change", "reminder.change"], "the days before end sooner")
+        did = self.log(t=D(0) + "T00:00", slot="10:00")["id"]
+        change(times=["11:00"])
+        self.assertEqual(self.c["lee"].delete(self.path(f"/{did}"), headers=H).status_code, 200)
+        self.assertEqual(last(change, 2, times=["12:00"], start=D(0)), ["reminder.change", "reminder.delete"], "today's alone, removed")
 
     def test_a_dose_matches_across_midnight(self):   # #1581
         """A 23:30 dose taken at 00:10 the next day, and a 00:30 dose taken at 23:50 the evening before: each the
