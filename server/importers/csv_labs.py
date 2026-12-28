@@ -40,6 +40,7 @@ from .common import (BOUNDS, NUMBER, Check, NotRead, canonical_lab, comparator, 
 
 NAME = "csv"
 LABEL = "Lab results spreadsheet (CSV)"
+ASKS_DATES = True   # (#2032) parse takes dates and prefer and returns "dates", for the review to ask how they read
 SOURCE = "CSV"   # source tag on lab points and lab-day events
 
 EXTENSIONS = (".csv", ".tsv", ".txt")
@@ -758,6 +759,53 @@ def _date_order(values):
     return order, guessed
 
 
+MONTH_FIRST, DAY_FIRST = "month first", "day first"   # the two answers to how a file's dates read
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+          "December")
+
+
+def date_items(a, b, y, n):
+    """The two readings of a date like a/b/y, each with how many rows its answer reads: month first listed first."""
+    return [{"name": MONTH_FIRST, "n": n, "label": f"{b} {MONTHS[a - 1]} {y}, month first"},
+            {"name": DAY_FIRST, "n": n, "label": f"{a} {MONTHS[b - 1]} {y}, day first"}]
+
+
+def read_dates(rows, answer=None, prefer=None):
+    """(#2032) How one spreadsheet's numeric dates read, rows each a tuple of its row's date texts: (order for
+    _timestamp, the separators whose reading is a guess nobody has chosen, the question for the review or None).
+
+    Asked only where _date_order guessed. answer: what was chosen by hand for this file, "month first" or "day first",
+    for every guessed separator. Without one, dots stay day first, and prefer (the uploader's date format, as one of
+    those words) reads the rest; with neither, _date_order's reading stands. The question: {"sample" (the file's first
+    such date, as written), "items" (both readings' words), "n" (rows with such a date), "as" (the reading of the
+    sample), "chosen"}."""
+    order, guessed = _date_order(v for r in rows for v in r)
+    if not guessed:
+        return order, [], None
+    chosen = answer in (MONTH_FIRST, DAY_FIRST)
+    for sep in guessed:
+        if chosen:
+            order[sep] = answer == DAY_FIRST
+        elif sep != "." and prefer in (MONTH_FIRST, DAY_FIRST):
+            order[sep] = prefer == DAY_FIRST
+    first, n = None, 0
+    for r in rows:
+        such = [v for v in r if guessed_date(v, guessed)]
+        n += bool(such)
+        first = first or (such[0].strip() if such else None)
+    a, b, y, sep = _date_parts(first)[1]
+    return order, [] if chosen else sorted(guessed), {
+        "sample": first[:_NUMERIC.match(first).end(4)], "items": [i["label"] for i in date_items(a, b, y, n)], "n": n,
+        "as": DAY_FIRST if order[sep] else MONTH_FIRST, "chosen": chosen}
+
+
+def either_way(rel, sep, day_first):
+    """The review's note where a file's dates were read without anything settling how."""
+    how = "day/month" if day_first else "month/day"
+    return (f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
+            f"settles it, so they were read as {how}. Check the dates if that's wrong.")
+
+
 def _timestamp(date_s, time_s, order):
     """ISO timestamp like build.py's iso(): date-only values get T12:00:00. None when unreadable."""
     p = _date_parts(date_s)
@@ -1080,7 +1128,7 @@ def _said(text):
     return repr(text if len(text) <= SAID_PATH else text[:SAID_PATH - 1] + "…")
 
 
-def parse(files, mapping=None, header_rows=None):
+def parse(files, mapping=None, header_rows=None, dates=None, prefer=None):
     """Lab results from every spreadsheet in the upload, as {"data": data.json shape, "warnings": [...]}.
 
     mapping: optional {field: header text or column index} for files whose headers aren't recognised, or
@@ -1089,7 +1137,9 @@ def parse(files, mapping=None, header_rows=None):
     the header row sniff() found in each mapped file: it's read with that row or not at all (_rows). Every line of a file
     with anything in it becomes a result or is said in the warnings: above the header row (but for a title over names
     known), the header again, one that can't be read (read_row), one whose value a comma split in two (_Commas), one
-    inside a quote mark left open, one after a second table's names (_names_again), one that appeared twice. Raises
+    inside a quote mark left open, one after a second table's names (_names_again), one that appeared twice. dates:
+    {relative path: "month first" or "day first"} chosen by hand in the review, and prefer, the uploader's date format
+    as one of those (read_dates, #2032); "dates" comes back, {relative path: its question}, where any was asked. Raises
     ValueError with a plain-language message when no file can be read."""
     per_file = isinstance(mapping, dict) and bool(mapping) and all(isinstance(v, dict) for v in mapping.values())
     warn = _Warnings()
@@ -1110,7 +1160,7 @@ def parse(files, mapping=None, header_rows=None):
     for rel, e in errors:
         warn.add(NotRead(f"Not read: {e}", rel, why=True))
 
-    results = []   # dicts per row, across files
+    results, asked = [], {}   # dicts per row, across files; the files whose dates the review asks about
     for rel, chosen, rows, cols, header, above, inside in found:
         delim = header.delim
         again = [_names_again(cells, header.cells, cols) for _, cells in rows]
@@ -1143,11 +1193,11 @@ def parse(files, mapping=None, header_rows=None):
             vals = [c[cols["value"]] for _, c in rows if len(c) > cols["value"]]   # thousands follow a leading 0)
             decimal_comma = any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?(?:\d+,\d{1,2}|0,\d+)\s*", v) for v in vals) and \
                 not any(re.fullmatch(r"\s*+[<>≤≥=]*+\s*+-?\d+\.\d+\s*", v) for v in vals)
-        order, guessed = _date_order(get(c, "date") for _, c in rows)
-        for sep in sorted(guessed):
-            how = "day/month" if order[sep] else "month/day"
-            warn.add(Check(f"{rel}: dates like 03{sep}04{sep}2025 could be read either way and nothing in the file "
-                                  f"settles it, so they were read as {how}. Check the dates if that's wrong."))
+        order, guessed, question = read_dates([(get(c, "date"),) for _, c in rows], (dates or {}).get(rel), prefer)
+        if question:
+            asked[rel] = question
+        for sep in guessed:
+            warn.add(Check(either_way(rel, sep, order[sep])))
         if any(v is None for v in order.values()):
             warn.add(f"{rel}: the file mixes day-first and month-first dates, so dates where both parts are 12 or "
                      f"under were skipped.")
@@ -1195,7 +1245,7 @@ def parse(files, mapping=None, header_rows=None):
     if not results:
         msgs = warn.list()
         raise ValueError("No lab results could be read from the spreadsheet." + (" " + " ".join(msgs) if msgs else ""))
-    return {"data": build(results), "warnings": warn.list()}
+    return {"data": build(results), "warnings": warn.list(), **({"dates": asked} if asked else {})}
 
 
 def read_row(get, decimal_comma=False, order=None, bounds=True):
