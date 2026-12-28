@@ -112,8 +112,10 @@ def start_update(site, to, run_id_file=None, check=False):
     if st != 200:
         print(f"the update check couldn't be turned on ({st})")
         return None
-    if check and not check_now(site, to):
-        return None
+    if check:
+        if not check_now(site, to):
+            return None
+        site.sign_in()   # Update now asks for a sign-in of the last few minutes, and the check may have taken longer
     st, got = site.req(UPDATES + "/oneclick")
     if st != 200 or not isinstance(got, dict) or got.get("available") is not True:
         print(f"Update now isn't offered ({st}): {(got or {}).get('why_not') if isinstance(got, dict) else got}")
