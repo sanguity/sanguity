@@ -1724,11 +1724,12 @@ class InTheRecords(unittest.TestCase):
         first, real = "0001-01-01", "2026-03-01"
         taken = ("Active", "", "Unknown", "Not yet finished", "Expired, still taking", "Zzyzx", "Not started", "Currently taking", "Take until finished",
                  "Active until finished", "Active, still taking", "Never stopped", "Not yet started", "Active, not paused", "Resumed", "Resumed after being paused", "Restarted 2025 after being on hold",
-                 "Taking: Yes")
+                 "Taking: Yes", "Discontinue if a rash appears", "Active, never replaced", "Not removed")
         over = ("Stopped", "Completed", "On hold", "On-hold", "Expired", "No longer taking", "Not taking", "not currently taking", "Finished", "Past", "Inactive", "Complete",
                 "Discontinued by the clinic", "Prescription expired", "Currently on hold", "Discontinued until further notice", "Entered in error", "Aborted", "Terminated",
                 "Active - on hold", "Active (not taking)", "Active; discontinued 2024", "Current, on hold", "Taking: No", "Active: no", "Paused", "Ceased", "Withdrawn", "Revoked", "No longer prescribed",
-                "Active, paused", "On hold until finished", "Stopped, not yet restarted", "Resumed, then stopped", "Resumed after being paused; stopped 2024", "Not resumed after being paused")
+                "Active, paused", "On hold until finished", "Stopped, not yet restarted", "Resumed, then stopped", "Resumed after being paused; stopped 2024", "Not resumed after being paused",
+                "Replaced", "Replaced by another strength", "Superseded", "Discontinue", "D/C", "DC'd", "Historical", "Removed", "Deleted", "Refused", "Declined", "Nullified")
         for status in (*taken, *over):
             for end in (first, first + "T00:00:00Z"):
                 for start in ("2026-01-01", first):

@@ -206,6 +206,7 @@ def _void(d):
 # (#2138) a status that says in other words than STOPPED's that a medication is over, wherever it says so ("Active - on hold"); the words that only
 # seem to ("until finished", "resumed after being paused"), left out before it's read; and one that says it's taken all the same
 _OVER = re.compile(r"(?<!not )\b(?:expired|finished|ended|completed?|discontinued|stopped|inactive|cancell?ed|suspended|terminated|on hold|paused|ceased|withdrawn|revoked)\b"
+                   r"|^(?:replaced|superseded|historical|removed|deleted|refused|declined|nullified)\b|^(?:discontinue|d/?c(?:'?d)?)$"
                    r"|^(?:past|former|previous|old|done)(?:ly)?\b(?! due)|\b(?:taking|active|current) ?[:=] ?no\b"
                    r"|\b(?:no longer|not|never)(?: currently| being)? (?:taking|taken|active|current|in use|using|used|needed|prescribed)\b", re.I)
 _NOT_OVER = re.compile(r"\bnot yet \w+|\bnever (?:stopped|ended|paused)\b|\buntil (?:finished|completed?|stopped|ended)\b"
