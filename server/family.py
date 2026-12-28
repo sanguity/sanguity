@@ -195,7 +195,7 @@ def with_entries(entries, rows):
     by_key = {}
     for x in entries or []:
         if isinstance(x, dict) and isinstance(x.get("conditions", []), list):
-            by_key[entry_key(x)] = {**x, "key": entry_key(x)}
+            by_key[entry_key(x)] = {**{k: v for k, v in x.items() if k != "own"}, "key": entry_key(x)}   # ("own": said below, of the profile's)
     hide = {r["key"]: r["id"] for r in rows if not r["own"] and r.get("hidden")}
     shown, hidden = [], []
     for k, x in by_key.items():

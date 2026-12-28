@@ -32,7 +32,7 @@ this install's pepper, noting no import: its Undo takes them as the export's oth
 """
 import json
 
-from . import crypto, db as dbm, labmap, security as sec
+from . import clock, crypto, db as dbm, labmap, security as sec
 from .importers import MAX_NAME, common
 
 CHOICES = ("apart", "alias")
@@ -196,7 +196,7 @@ def restore(db, pid, checked):
     added = here = 0
     for x, (test, unit, code, choice, to_unit) in checked:
         by = x["by"][:BY_MAX] if isinstance(x.get("by"), str) and x["by"].strip() else None
-        at = x.get("at") if isinstance(x.get("at"), int) and not isinstance(x.get("at"), bool) and 0 <= x["at"] < 2**42 else None
+        at = clock.stamp(x.get("at"))
         value = {"test": test, "unit": unit, "loinc": code, "choice": choice, "to_unit": to_unit, "by": by}
         n = db.execute("""INSERT INTO unit_choices(profile_id, lookup, value, import_id, used, created, created_by)
                           VALUES(?, ?, ?, NULL, 0, ?, NULL) ON CONFLICT(profile_id, lookup) DO NOTHING""",
