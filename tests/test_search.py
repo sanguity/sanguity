@@ -144,6 +144,17 @@ class HealthRecord(unittest.TestCase):
         self.assertEqual(pick("anemia", "Anemia", focus, rows), ["overview", "Anemia", True, True], "one behind the card's “more” is shown")
         self.assertEqual(pick("glaucoma", "Mother (Ann)", "CALLED"), ["tab overview", "relative mother|ann"])
 
+    def test_an_allergy_with_a_note_reads_as_its_row_and_opens_it(self):   # (#2140)
+        title = "No known allergies (noted: Hives with penicillin)"
+        noted = {"name": "Allergy: No known allergies", "type": "Allergy", "substance": "No known allergies", "noted": "Hives with penicillin", "status": "Active"}
+        rows = ("const c = el('div', {id: 'ovAllergies'}, el('div', {class: 'ov-row'}, el('span', {class: 'n', text: %s}))); document.body.append(c)" % json.dumps(title))
+        with mock.patch.dict(RECORDS, {"problems": [noted]}):
+            for records in (True, False):
+                got = search(["hives", "no known"], records, name="index.html" if records else "sources.html")
+                for q in got:
+                    self.assertEqual([x for x in got[q] if x[0] == "Health record"], [["Health record", title, "Allergy"]], (q, records))
+            self.assertEqual(pick("hives", title, "[state.tab, document.activeElement.className, document.activeElement.textContent]", rows), ["overview", "ov-row", title])
+
 
 class Places(unittest.TestCase):
     def test_measurements_are_found_where_theyre_charted(self):
