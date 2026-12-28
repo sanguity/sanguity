@@ -543,8 +543,6 @@ def _edit(x):
     value = x.get("value") if isinstance(x.get("value"), dict) else None
     if value is None:
         raise ValueError("it says nothing of what was changed")
-    if value.get("was") is not None and not isinstance(value["was"], dict):
-        raise ValueError("what it changed can't be read")
     other = _str(x.get("other"), KEY_MAX, "other key") if action == "merge" else None
     if other == key:
         raise ValueError("it merges a record into itself")
@@ -560,6 +558,8 @@ def _edit(x):
             raise ValueError("it doesn't say when the result was") from None
     elif action in ("kind", edits.RULE) and value.get("k") not in edits.MOVABLE:
         raise ValueError("it moves the record to a category Sanguity doesn't have")
+    if value.get("was") is not None and not isinstance(value["was"], dict):
+        raise ValueError("what it changed can't be read")
     if action == edits.RULE:
         _str(value.get("source"), KEY_MAX, "source")
         _str(value.get("title"), edits.TITLE_MAX, "title", empty=True)
