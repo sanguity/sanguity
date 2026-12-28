@@ -9,7 +9,7 @@ What changed in each release of Sanguity, and what to do when upgrading to it. T
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-23
+## [0.4.0] - 2026-12-28
 
 ### Added
 - Off-site copies (Settings → Install → Backups → Off-site copies): each backup encrypted again and sent to S3-compatible
