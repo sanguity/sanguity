@@ -1511,7 +1511,9 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None, columns=None
                 _refuse_not_preview(db, pid, jid)
             _remove_preview(pid, jid)
         now = _date_columns({"csv_columns": checked})   # an answer holds only for the column it was chosen for
-        chosen = {rel: v for rel, v in chosen.items() if rel not in then or then[rel] == now.get(rel)}
+        # (a remembered map names its header row's first file alone, so the others go by that one's)
+        before = {rel: then.get(rel, then.get(first)) for first, x in checked.items() for rel in x["files"]}
+        chosen = {rel: v for rel, v in chosen.items() if before.get(rel) in (None, now.get(rel))}
         _opts[jid] = {"columns": checked, **({"dates": chosen, "date_columns": then} if chosen else {})}
         _ips[jid] = ip
         if _q is not None:
@@ -2095,10 +2097,11 @@ def _check_dates(raw, files):
 
 
 def _date_columns(summary):
-    """(#2032) {file: the index of the column its dates were read from}, for a file read with matched columns."""
-    maps = [(rel, m["columns"]) for rel, m in (summary.get("csv_map_used") or {}).items()]
-    maps += [(rel, x["columns"]) for x in (summary.get("csv_columns") or {}).values() for rel in x["files"]]
-    return {rel: str(i) for rel, columns in maps for i, field in columns.items() if field == "date"}
+    """(#2032) {file: the index of the column its dates were read from}, for a file read with matched columns. A stored
+    entry without "files" or "columns" says nothing. csv_map_used names only the first file of each header row."""
+    maps = [(rel, m.get("columns")) for rel, m in (summary.get("csv_map_used") or {}).items()]
+    maps += [(rel, x.get("columns")) for x in (summary.get("csv_columns") or {}).values() for rel in x.get("files") or ()]
+    return {rel: str(i) for rel, columns in maps for i, field in (columns or {}).items() if field == "date"}
 
 
 def _maps_changed(db, pid, used):

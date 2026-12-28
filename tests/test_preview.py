@@ -738,6 +738,29 @@ class Preview(unittest.TestCase):
                 j = self.reread(pid, jid, self.columns("drawn.csv", date=date))
                 self.assertEqual(self.asked(j), {"drawn.csv": answer}, j)
 
+    def test_2032_a_second_file_of_one_header_row_keeps_its_answer_only_with_its_date_column(self):
+        head = "Drawn on,Sent on,What,Got,In\n"
+        cols = lambda file, date: {"columns": {file: {str(date): "date", "2": "test", "3": "value", "4": "unit"}}}
+        files = {"a.csv": head + "4/12/2026,5/6/2026,Ferritin,85,ng/mL\n", "b.csv": head + "7/8/2026,9/10/2026,Ferritin,90,ng/mL\n"}
+        for date, answered, notes, day in ((1, False, 2, "2026-09-10"), (0, True, 1, "2026-08-07")):
+            with self.subTest(date=date):
+                pid = self.profile(f"Two of one header {date}")
+                j, _ = self.previewed(pid, {"first.csv": head + "1/2/2026,3/4/2026,Ferritin,80,ng/mL\n"})
+                self.save(pid, self.reread(pid, j["id"], cols("first.csv", 0)))
+                j, _ = self.previewed(pid, files)
+                self.assertEqual(list(j["csv_map_used"]), ["a.csv"], j)   # named by its header row's first file alone
+                jid = j["id"]
+                self.reread(pid, jid, self.pick("b.csv"))
+                self.reread(pid, jid, {"match_again": True}, lambda j: j["columns"])
+                j = self.reread(pid, jid, cols("a.csv", date))
+                self.assertEqual((self.asked(j)["b.csv"], len(j["check"]), self.days(j)[1]),
+                                 (("day first" if answered else "month first", answered), notes, day), j)
+
+    def test_2032_date_columns_of_a_summary_missing_parts(self):
+        self.assertEqual(jobs._date_columns({"csv_map_used": {"a.csv": {}}, "csv_columns": {
+            "b.csv": {"columns": {"0": "date"}}, "c.csv": {"files": {"c.csv": 1}},
+            "d.csv": {"files": {"d.csv": 1}, "columns": {"2": "date"}}}}), {"d.csv": "2"})
+
     def test_2032_the_child_s_questions_are_checked(self):
         q = {"sample": "3/11/2026", "items": ["a", "b"], "n": 1, "as": "day first", "chosen": False}
         self.assertEqual(jobs._check_dates({"a.csv": {"/": q}}, {"a.csv": "x"}), {"a.csv": {"/": q}})
