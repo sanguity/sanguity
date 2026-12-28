@@ -350,8 +350,8 @@ def _ref_key(kind, ref):
 def candidates(db, pid, uid, prep_id, today):
     """(§5.3) What may be pulled into a prep (prep_id; None: the general one) since the last visit: the journal's
     entries (newest first, at most JOURNAL_MOST), the results (one per lab and unit since then: its newest flagged
-    result, as the visit summary's out of range rows, else its newest, one dated ahead of today only where all are (#2033);
-    read as _resolve reads a reference to that day,
+    result, as the visit summary's out of range rows, else its newest; either up to today, one dated ahead only without one
+    ("ahead", #2033); read as _resolve reads a reference to that day,
     its newest result that day; the flagged first, then as the summary orders them, at most RESULTS_MOST) and the open
     follow-ups (due first). Each says whether it's in the prep as this person sees it (_visible: another's private one
     never marks it). An appointment's prep starts from its day as the records' upcoming list has it now (_appt: a
@@ -378,22 +378,23 @@ def candidates(db, pid, uid, prep_id, today):
     rows, moved = [], _moved(data)
     there = lambda name, unit, d, p, words: any(("result", name, unit, x, words) in have for x in (d, moved.get((name, str(p["t"])))))   # noqa: E731
     now = today.isoformat()
-    recent = lambda ps: (lambda ps: [p for p in ps if p["d"] <= now] or ps)([p for p in ps if p["d"] > s["date"]])   # noqa: E731
+    recent = lambda ps: [p for p in ps if p["d"] > s["date"]]   # noqa: E731
+    ahead = lambda p: {"ahead": True} if p["d"] > now else {}   # noqa: E731
     for x in summary.each(series):
         pts = recent(x["pts"])
         if pts:
             # (review) its newest flagged one, as the summary's out of range row, else its newest; read as a reference to
             # that day reads it (_resolve: the newest result that day)
-            d = next((p["w"] for p in reversed(pts) if summary.out_of_range(p)), pts[-1]["w"])
+            d = summary._latest([p for p in pts if summary.out_of_range(p)] or pts, now)["w"]
             p = next(p for p in reversed(pts) if p["w"] == d)
-            rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), "value": summary.value_text(p),
+            rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), **ahead(p), "value": summary.value_text(p),
                          "range": summary.range_text(p), "flag": summary.out_of_range(p),
                          "in": there(x["name"], x["unit"], d, p, False)})
     for name, ps in summary.words(data, day_of).items():   # (#1236) those given in words, as the numbers: its newest flagged, else its newest
         ps = recent(ps)
         if ps:
-            p = _words_on(ps, next((p["w"] for p in reversed(ps) if p["flag"]), ps[-1]["w"]))
-            rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
+            p = _words_on(ps, summary._latest([p for p in ps if p["flag"]] or ps, now)["w"])
+            rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), **ahead(p), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
                          "words": True, "in": there(name, "", p["w"], p, True)})
     rows.sort(key=lambda r: r["name"].casefold())
     rows.sort(key=lambda r: (lambda d: (d <= now, d))(r.get("on") or r["d"]), reverse=True)

@@ -264,6 +264,9 @@ function ovKeyLabs(lastDraw) {
   if (ovInfo) ovInfo.dataset.place = "overview-keylabs";
   // (#2033) every result dated ahead: none is a latest one, and that's what's said, not that nothing is outside
   const allAhead = !newest.size && !words.size && SERIES.some(s => !s.watch && (s.pts.length || s.txt?.length));
+  // a key lab with only such results has no tile: named under the line instead
+  const onlyAhead = allAhead ? [] : [...new Set(keyLabs.filter(n => { const of = SERIES.filter(s => !s.watch && (s.name === n || testOf(s) === n));
+    return of.some(s => s.pts.length) && !of.some(s => newest.get(testOf(s)) || words.has(testOf(s))); }).map(nice))];
   const outSay = el("p", {class: "ov-out-say", text: allAhead ? "Every lab result is dated ahead of today." : RANGES_LOST && !out.length ? rangesUnsaid("anything") + "." : out.length
     ? `${capFirst(flaggedWords(out.map(o => o.words ? "Flagged" : o.last[4]), "its"))} at its latest result (${out.length}):`
     : (bare && bare === looked ? "No latest result here has a reference range to be outside of"
@@ -284,6 +287,7 @@ function ovKeyLabs(lastDraw) {
       el("span", {class: "r", text: refText(o.last)}),
       el("span", {class: "s", text: (o.streak > 1 ? `${word} on the last ${o.streak} results, since ${fmtD(o.since)}` : `${word} on ${fmtD(o.last.ts)}`) + (o.last.crit ? `, ${o.streak > 1 ? "the latest " : ""}${CRITICAL_SAID}` : "") + (o.old ? ", not repeated since" : "")})));
   }
+  if (onlyAhead.length) flags.append(el("p", {class: "hint", text: `${listOf(onlyAhead)} ${onlyAhead.length > 1 ? "have" : "has"} only results dated ahead of today.`}));
   for (const x of before) flags.append(el("p", {class: "ov-out-say ov-before"}, ...keepDates(flaggedBeforeSaid([x]).slice(2) + ".")));   // not counted: its latest is the words
   if (out.length && unsure.length) flags.append(el("p", {class: "hint", text: wordsNotJudged(unsureNames) + "."}));
   if (out.length && bare + vague) flags.append(el("p", {class: "hint ov-bare", text: (noRangeWords(bare, looked) + unplacedWords(vague)).slice(2) + "."}));

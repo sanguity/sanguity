@@ -261,10 +261,15 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   return card;
 }
 /* the finding over a lab's chart, of its results with a number in the period (shown): from those up to today, how many
-   are dated ahead said after it; with all of them ahead, that alone (#2033) */
+   are dated ahead said after it; with all of them ahead, that, and the
+   test's latest result in words up to today where there is one, with its report's flag (#2033) */
 function labFound(s, shown) {
   const pts = ovUpToday(shown), last = pts.at(-1).ts, n = shown.length - pts.length;
-  if (ovAheadSaid(last)) return `${nice(s.name)}: ${nResults(pts.length)} in this period, ${pts.length > 1 ? "all " : ""}dated ahead of today.`;
+  if (ovAheadSaid(last)) {
+    const to = Math.min(state.to, ovTodayEnd() - 1), w = ovWords().get(testOf(s)), said = w && w.ts <= to && !(ovNewest().get(testOf(s))?.pts.at(-1).ts > w.ts) ? w : null;   // (not where another unit's number is later)
+    return `${nice(s.name)}: ${nResults(pts.length)}${said ? " given in numbers" : ""} in this period, ${pts.length > 1 ? "all " : ""}dated ahead of today`
+      + (said ? `; its latest result, on ${fmtD(said.ts)}, is given in words: “${said.p[1]}”${said.p.flag ? ", " + flagWord(said.p.flag) : ""}.` : ".");
+  }
   return labFinding({...s, pts: s.pts.filter(p => p.ts <= last && Number.isFinite(p[1]))}, pts, Math.min(state.to, ovTodayEnd())) + "." + (n ? ` ${nResults(n)} ${n === 1 ? "is" : "are"} dated ahead of today.` : "");
 }
 /* a lab chart's words, its name (chartKeys): its results in the period from first to latest (both of two at that time,
