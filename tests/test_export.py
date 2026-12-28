@@ -850,6 +850,17 @@ class Export(unittest.TestCase):
                 marks({"hsa": "HSA"}, v)
             self.assertEqual(str(r.exception), "The export's Costs mark 2 can't be loaded: it isn't a mark the Costs tab makes.")
 
+    def test_a_correction_that_says_what_was_there_in_another_kind_refuses_the_export(self):
+        def sent(**value):
+            return export.check_parts({"events": [], "corrections": {"edits": [
+                {"action": "hide", "key": "f:v1", "value": {"was": {"k": "visit", "t": D(-60), "title": "Visit (fictional)"}}, "at": 5},
+                {"action": "hide", "key": "f:v2", "value": value, "at": 5}]}})["edits"]
+        self.assertEqual([len(sent()), len(sent(was=None))], [2, 2], "one that doesn't say loads")
+        for was in ("text", 5, True, ["a"], []):
+            with self.subTest(was), self.assertRaises(ValueError) as r:
+                sent(was=was)
+            self.assertEqual(str(r.exception), "The export's correction 2 can't be loaded: what it changed can't be read.")
+
     def test_a_damaged_export_is_refused_whole(self):
         z = zipfile.ZipFile(io.BytesIO(self.export()))
         data = json.loads(z.read("data.json"))
