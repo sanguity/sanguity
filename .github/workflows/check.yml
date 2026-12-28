@@ -487,6 +487,14 @@ jobs:
         if: matrix.shard == 1
         run: python tests/test_app_test_accounts.py
 
+      - name: The test runner's files compile
+        if: matrix.shard == 1
+        run: python -m py_compile tools/run_tests.py tests/test_run_tests.py
+
+      - name: "tools/run_tests.py (any test file, Python or Rust: every one run after a failure too, a file it can't run or no cargo never a pass; a fake cargo)"
+        if: matrix.shard == 1
+        run: python tests/test_run_tests.py
+
       - name: A new spelling or code in lab-aliases.json (a remembered choice still applied, a file uploaded again still all here)
         if: matrix.shard == 1
         run: python tests/test_lab_aliases_change.py
