@@ -1213,6 +1213,26 @@ class UpdaterPathCheckTests(unittest.TestCase):
         ok, n, _ = self.check(("0.4.1", "GitHub answered 403"), ("0.4.1", None))
         self.assertEqual((ok, n), (True, 2))
 
+    def test_it_signs_in_again_before_update_now(self):
+        """The check may take longer than the few minutes a sign-in counts as recent for Update now."""
+        import updater_path
+        did = []
+
+        class Site:
+            def sign_in(_, again=False):
+                did.append("sign in")
+                return True
+
+            def req(_, path, body=None, method=None):
+                did.append(path.rsplit("/", 1)[1])
+                return {"check": (200, {"updates": {"latest": "0.4.1", "problem": None}}), "oneclick": (200, {"available": True}),
+                        "apply": (202, {"run": "r1"})}.get(did[-1], (200, {}))
+        for check, between in ((True, ["check", "sign in"]), (False, [])):
+            did.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(updater_path.start_update(Site(), "0.4.1", check=check), "r1")
+            self.assertEqual(did, ["updates.check", *between, "oneclick", "apply"])
+
 
 class UnraidTemplatesJob(unittest.TestCase):
     """(#1759) release.yml pushes the release's unraid/ folder to sanguity/unraid-templates, after the deploy test ran it,
