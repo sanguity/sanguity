@@ -1076,6 +1076,20 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
         self.assertEqual(got((old, "Pending", ""), (new, "Seen", "")), ("Pending", True, None))
         self.assertEqual(got((new, "Seen", "")), ("Seen", True, True))
 
+    def test_a_result_dated_ahead_keeps_its_mark_in_the_prep(self):   # #2033: and where it's printed
+        pid, old, new = self.lab_profile([]), "2026-11-20T08:00:00", "2099-05-01T08:00:00"
+        with dbm.transaction(DB):
+            records.store(DB, pid, {"events": [], "labs": [
+                {"name": "Sodium", "unit": "mmol/L", "panel": "", "n": 2, "txt": [], "pts": [[old, 140, 135, 145, ""], [new, 160, 135, 145, "H"]]},
+                {"name": "Strep", "unit": "", "panel": "", "n": 0, "pts": [], "txt": [[old, "Not detected"], [new, "Detected"]]}]}, "upload", fmt="csv")
+        for n, (name, unit, d) in enumerate([("Sodium", "mmol/L", old), ("Sodium", "mmol/L", new), ("Strep", "", old), ("Strep", "", new)]):
+            item(None, "", pid=pid, position=n, kind="result", ref={"name": name, "unit": unit, "d": d[:10], **({} if unit else {"words": True})})
+        marks = lambda today: [i["target"].get("ahead") for i in visitprep.preps(DB, pid, UID["robin"], today)["general"]["items"]]   # noqa: E731
+        self.assertEqual(marks(T), [None, True, None, True])
+        self.assertEqual(marks(date(2099, 5, 1)), [None] * 4, "from that day on, none")
+        lines = [visitprep.ref_line(m, lambda d: d) for m in visitprep.print_rows(DB, pid, UID["robin"], None, T)["mention"]]
+        self.assertEqual([", dated ahead of today" in x for x in lines], [False, True, False, True], lines)
+
     def test_at_most_fifty_results_the_flagged_first(self):   # review M4: a prep holds 60 at most; the list as long as the journal's
         labs = [(f"Lab {n:02} (fictional)", "U", [["2026-11-10T08:00:00", 5, 1, 9, ""]]) for n in range(51)]
         labs += [(f"Zinc {n} (fictional)", "U", [["2026-11-01T08:00:00", 20, 1, 9, "H"]]) for n in range(2)]
@@ -1744,6 +1758,7 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
                  {"kind": "result", "target": {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30", "value": "14", "range": "15–150", "flag": "Low"}},
                  {"kind": "result", "target": {"name": "Ferritin", "unit": "", "d": "2026-11-30", "value": "14", "range": "", "flag": None}},
                  {"kind": "followup", "target": {"text": "Repeat ferritin (fictional)", "due": "2027-02-01", "done": True}},
+                 {"kind": "result", "target": {"name": "Sodium", "unit": "mmol/L", "d": "2099-05-01", "value": "160", "range": "", "flag": "High", "ahead": True}},
                  {"kind": "followup", "target": {"text": "No day (fictional)", "due": None, "done": False}},
                  {"kind": "followup", "target": None, "gone": "No longer in the records"},
                  {"kind": "result", "target": None}]
@@ -1751,6 +1766,7 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
                       pre="var dayTs = d => Date.parse(d), fmtD = t => new Date(t).toISOString().slice(0, 10);")
         self.assertEqual(got, [visitprep.ref_line(i, day=lambda d: d) for i in items])
         self.assertEqual(got[-1], "Result · No longer in the records")
+        self.assertIn("Result · 2099-05-01, dated ahead of today · Sodium 160 mmol/L · High", got)
 
     def test_which_prep_a_host_draws(self):   # visit-prep 5: the appointment's (by its identity), or the general one with none chosen
         view = {"general": {"items": [{"id": 1}]}, "preps": [{"id": 7, "appt": {"ident": "upcoming|k"}, "items": [{"id": 2}]}]}
