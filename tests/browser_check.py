@@ -24944,6 +24944,62 @@ def doc_list_again_1398_check(check, browser, base, cookies):
     return errs
 
 
+def import_dates_asked_check(check, browser, base, cookies):
+    """(#2032) An import's review of a spreadsheet whose dates read either way asks how, the way they were read ticked
+    (the account's date format, set here), month first listed first; by keyboard the other is picked, the upload read
+    again, focus kept in the card and the note gone; saved, the result is on that day. It fits 320 px with text at 200 %
+    with no serious axe finding. On a new profile of the owner's (deleted after). Returns script errors."""
+    errs, name, pid, fmt = [], "Rae 2032 (fictional)", None, None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    card = "document.querySelector('#importer .import-job')"
+    state = f"""(c => [c.querySelector('.imp-dates legend')?.textContent, [...c.querySelectorAll('.imp-dates label')].map(l =>
+        [l.textContent, l.querySelector('input').checked]), c.querySelectorAll('.imp-check').length, c.contains(document.activeElement),
+        !!c.querySelector('.imp-dates')?.closest('details')])({card})"""
+    set_fmt = "v => fetch('api/settings/user/dates.format', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: v})}).then(r => r.status)"
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        fmt = js("api('settings/user').then(r => r.json()).then(u => u['dates.format'])")
+        js(set_fmt, "mdy")
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible", timeout=10000)
+        page.set_input_files("#pickFiles", files=[{"name": "either-2032.csv", "mimeType": "text/csv",
+                                                   "buffer": b"Date,Test,Result,Units\n3/11/2026,Ferritin,85,ng/mL\n"}])
+        page.wait_for_function(f"!!{card}?.querySelector('.imp-dates') && /^Ready to import/.test({card}.textContent)", timeout=30000)
+        first = js(state)
+        check("an import's review asks how dates that read either way do, the reading ticked, month first first (#2032)",
+              first[0] == "Dates such as 3/11/2026 mean" and first[1] == [["11 March 2026, month first (1)", True],
+              ["3 November 2026, day first (1)", False]] and first[2] == 1 and not first[4], first)
+        page.set_viewport_size({"width": 320, "height": 700})
+        js("() => { const r = document.documentElement; for (let i = 1; i <= 7; i++) r.style.setProperty(`--fs-${i}`, "
+           "`${2 * parseFloat(getComputedStyle(r).getPropertyValue(`--fs-${i}`))}px`); }")
+        wide = js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        serious, _ = axe_check(page, "the dates question at 320 px")
+        check("…it fits 320 px with text at 200%, with no serious axe finding", wide <= 0 and not serious, [wide, serious])
+        js(f"{card}.querySelector('.imp-dates input:checked').focus()")
+        page.keyboard.press("ArrowDown")   # the other one, picked by keyboard
+        page.wait_for_function(f"/^Ready to import/.test({card}.textContent) && !{card}.querySelector('.imp-check')", timeout=30000)   # (drawn again: the note gone)
+        read = js(state)
+        check("…the other picked by keyboard: the upload read again, that one ticked, the note gone, focus kept in the card",
+              [x[1] for x in read[1]] == [False, True] and read[2] == 0 and read[3], read)
+        js(f"{card}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({card}.textContent)", timeout=30000)
+        days = js(f"api('profiles/{pid}/data').then(r => r.json()).then(j => j.labs.flatMap(s => s.pts.map(p => p[0].slice(0, 10))))")
+        check("…and added, the result is on the day chosen", days == ["2026-11-03"], days)
+    finally:
+        if fmt is not None:
+            js(set_fmt, fmt)
+        if pid:
+            docs1401_gone(page, base, pid, name)
+        ctx.close()
+    return errs
+
+
 def import_review_said_check(check, browser, base, cookies):
     """(#497, #1383) An import's review says what Add will do and shows what to look at, on a new profile of the owner's
     (deleted after): a spreadsheet whose dates read either way has that note in the open, its others collapsed; a review
@@ -48258,6 +48314,8 @@ def main():
             check("…and no script fails while waiting for a document to be read (#1401)", not errs1401w, errs1401w)
             errs1383 = import_review_said_check(check, browser, base, page.context.cookies())
             check("…and no script fails in what an import's review says (#497, #1383)", not errs1383, errs1383)
+            errs2032 = import_dates_asked_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in how an import asks about its dates (#2032)", not errs2032, errs2032)
             # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
             errs1766 = doc_links_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Linked records and the picker (documents 3b, #1766)", not errs1766, errs1766)
