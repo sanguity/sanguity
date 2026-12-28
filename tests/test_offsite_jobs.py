@@ -576,6 +576,33 @@ class Sending(Base):
                 offsite_jobs.run_due()
                 self.assertEqual(len(runs(self.db, "upload")), 2, "sent once")
 
+    def test_a_lone_backup_dated_ahead_is_sent_once(self):
+        """The only backup here is dated ahead of the clock: it's sent once, and again only while its copy isn't there whole."""
+        for send in ("every", "daily", "weekly"):
+            for older in (False, True):   # whether an ordinary copy was sent long before it
+                with self.subTest(send, older=older):
+                    reset_install(self.db)
+                    for p in glob.glob(os.path.join(FOLDER, "sanguity-backup-*")):
+                        os.remove(p)
+                    configure(self.db, self.fake, send=send)
+                    now, n = int(time.time()), 1
+                    if older:
+                        [name] = self.backups(D1)
+                        offsite_jobs.run_due(now - 30 * DAY)
+                        os.remove(os.path.join(FOLDER, name))
+                        n = 2
+                    self.backups("20990101-030000")
+                    for look in range(4):
+                        offsite_jobs.run_due(now + 60 * look)
+                    n = n if send != "every" or not older else 1   # (with "every", one dated ahead waits beside an ordinary copy)
+                    self.assertEqual([r["state"] for r in runs(self.db, "upload")], ["done"] * n)
+                    if n == 1 + older:
+                        for i, why in enumerate(("check_ok=0", "state='missing'"), start=1):
+                            self.db.execute(f"UPDATE offsite_copies SET {why} WHERE name LIKE '%2099%'")
+                            for look in range(3):
+                                offsite_jobs.run_due(now + 600 * i + 60 * look)
+                            self.assertEqual(len(runs(self.db, "upload")), n + i, why)
+
     def test_a_copy_sent_while_the_clock_was_ahead(self):
         """An ordinary backup, its time sent noted by a clock that was in 2099: the next day's or week's copy is sent when
         it's due by the time in the copy's name, and late is said."""

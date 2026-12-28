@@ -468,7 +468,15 @@ def _retry_at(db):
 def _to_send(db, cfg, tid, now):
     """The backups due to be sent now, oldest first: the newest alone to a target that has none; then with "every"
     each one newer than the newest copy there; with "daily" or "weekly" the newest, when it's newer than the newest
-    copy there and that was sent SEND_EVERY ago or more."""
+    copy there and that was sent SEND_EVERY ago or more. Never one that's there already (a lone backup dated ahead of the
+    clock, which _newest_sent doesn't count), unless its copy failed its check: that one is sent again."""
+    there = {r["name"] for r in db.execute("""SELECT name FROM offsite_copies WHERE target=? AND state='present'
+                                              AND check_ok IS NOT 0""", (tid,))}
+    return [n for n in _newer(db, cfg, tid, now) if n not in there]
+
+
+def _newer(db, cfg, tid, now):
+    """_to_send's, by the names' dates alone."""
     local = _local(now)
     newest = _newest_sent(db, tid, now)
     if not local:
