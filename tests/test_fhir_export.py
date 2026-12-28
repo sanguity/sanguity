@@ -669,6 +669,18 @@ class FhirExport(unittest.TestCase):
         finally:
             profiles.delete_profile(self.db, pid)
 
+    def test_a_fill_with_no_line_goes_out(self):
+        """A pharmacy fill whose line ("sub") is null, the pharmacy said in its details or nowhere."""
+        ev = lambda n, sub: {"id": n, "t": "2026-01-03T12:00:00", "k": "rx", "title": f"Fictaprin {n}0 mg", "sub": sub, "key": f"x:{n}"}   # noqa: E731
+        pid = profiles.create_profile(self.db, "A fill (fictional)", owner_id=self.uids["robin"])
+        with dbm.transaction(self.db):
+            records.store(self.db, pid, {"events": [ev(1, None), ev(2, "Filled · 30 days · Fictional Pharmacy")], "labs": [], "costs": [],
+                                         "details": {"1": {"type": "med", "status": "Filled"}, "2": {"type": "med", "status": "Filled"}}}, "upload", fmt="sanguity")
+        res = [e["resource"] for e in self.bundle(self.export(pid))[0]["entry"]]
+        fills = {r["medicationCodeableConcept"]["text"]: "performer" in r for r in res if r["resourceType"] == "MedicationDispense"}
+        self.assertEqual(fills, {"Fictaprin 10 mg": False, "Fictaprin 20 mg": True})
+        profiles.delete_profile(self.db, pid)
+
     def test_ids_are_stable_and_unique(self):
         a, _, _ = self.bundle(self.export())
         b, _, _ = self.bundle(self.export())

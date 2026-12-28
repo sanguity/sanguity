@@ -874,7 +874,8 @@ def _meds(b, data):
                                          "medicationCodeableConcept": cc(e.get("title") or "Medication"), "subject": b.subject(),
                                          "requester": b.party("Practitioner", d.get("prescriber"))}))
                 auth.append({"reference": "#rx"})
-            pharmacy = d.get("pharmacy") or (e.get("sub", "").split(" · ")[1] if e.get("sub", "").count(" · ") >= 2 else None)
+            said = (e.get("sub") or "").split(" · ")
+            pharmacy = d.get("pharmacy") or (said[1] if len(said) > 2 else None)
             yield _clean({"resourceType": "MedicationDispense", "id": b.rid("MedicationDispense", b.keyed(e)), "contained": contained,
                           "status": "completed", "medicationCodeableConcept": cc(e.get("title") or "Medication", coding(RXNORM, d.get("rxnorm"))),
                           "subject": b.subject(), "performer": [{"actor": b.party("Organization", pharmacy)}] if _text(pharmacy) else [],
