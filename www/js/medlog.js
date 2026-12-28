@@ -119,11 +119,11 @@ function doseMatch(sched, ds) {
    the day before them and the day after matched too, so a dose taken across midnight is the one it's nearest:
    {sched: those days' [{day, at, amount, unit}], got: [the dose logged for each, or null], other: the doses logged on
    those days that aren't one of them, away: [{d, s}] those logged on those days for the day before's or after's s} */
-function doseMatchDays(m, days, lines = mrOf(m)) {
+function doseMatchDays(m, days, lines = mrOf(m), ds = dosesOf(m)) {
   const shift = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10), on = new Set(days);
   const around = [shift(days[0], -1), ...days, shift(days.at(-1), 1)], near = new Set(around);
   const all = around.flatMap(day => mrDoses(m, day, lines).map(s => ({...s, day})));
-  const {got, other} = doseMatch(all, dosesOf(m).filter(d => near.has(doseDay(d))));
+  const {got, other} = doseMatch(all, ds.filter(d => near.has(doseDay(d))));
   const mine = all.map((s, i) => i).filter(i => on.has(all[i].day));
   return {sched: mine.map(i => all[i]), got: mine.map(i => got[i]), other: other.filter(d => on.has(doseDay(d))),
     away: all.flatMap((s, i) => !on.has(s.day) && got[i] && on.has(doseDay(got[i])) ? [{d: got[i], s}] : [])};
@@ -237,18 +237,24 @@ function doseForm(m, d, preset = {}) {
   showDrawer();
   first.focus({preventScroll: true});
 }
-/* (#1669) the ids of a medication's typed doses on a day among ds: what a dose logged says the person was shown; and
-   (#2060) those of the day before or after given for one of the day's scheduled times, or for one within DOSE_WINDOW of
-   the day, as the server finds them (med_log.unseen) */
-function doseSeen(ds, key, day) {
-  const mine = ds.filter(d => d.key === key), m = MEDS.find(x => x.key === key), shift = n => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-  const around = [shift(-1), day, shift(1)], sched = m ? around.flatMap(on => mrDoses(m, on).map(s => ({...s, day: on}))) : [];
-  const {got} = doseMatch(sched, mine.filter(d => around.includes(doseDay(d)))), a = doseMin(day, "00:00") - DOSE_WINDOW, b = a + 1440 + 2 * DOSE_WINDOW;
-  const across = new Set(got.filter((d, i) => { const x = doseMin(sched[i].day, sched[i].at); return d && x >= a && x <= b; }));
-  return mine.filter(d => d.id != null && (d.t.slice(0, 10) === day || across.has(d))).map(d => d.id);
+/* (#1669) a medication's doses among ds that a dose logged on a day says the person was shown: the day's, and (#2060) of
+   the day before's and after's those that count across midnight (server/med_log.unseen). doseDrawn: what Today's rows
+   draw, one given for a time of the day's. doseHeld: what the drawer lists, for its form, where they're near enough to
+   matter: within DOSE_NEAR of the day, or given for a time within DOSE_WINDOW of it (the 12:00 AM's, taken late at 9) */
+const DOSE_NEAR = 360, doseOn = d => d.phone ? doseDay(d) : d.t.slice(0, 10);
+function doseDrawn(ds, key, day) {
+  const m = MEDS.find(x => x.key === key), mine = ds.filter(d => d.key === key), got = new Set(m ? doseMatchDays(m, [day], mrToday(m), mine).got : []);
+  return mine.filter(d => doseOn(d) === day || got.has(d));
 }
-/* and the phone's, which have none, by their minute (doserow.js) */
-const dosePhoneSeen = (ds, key, day) => ds.filter(d => d.phone && d.key === key && doseDay(d) === day).map(doseSentAt);
+function doseHeld(ds, key, day) {
+  const m = MEDS.find(x => x.key === key), mine = ds.filter(d => d.key === key), from = doseMin(day, "00:00"), beside = (x, by) => x >= from - by && x <= from + 1440 + by;
+  const days = [-1, 0, 1].map(n => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10)), {sched, got} = m ? doseMatchDays(m, days, mrOf(m), mine) : {sched: [], got: []};
+  const given = new Set(got.filter((d, i) => d && beside(doseMin(sched[i].day, sched[i].at), DOSE_WINDOW)));
+  return mine.filter(d => doseOn(d) === day || given.has(d) || beside(doseMin(doseDay(d), doseHM(d)), DOSE_NEAR));
+}
+/* the ids of the typed ones, and the phone's, which have none, by their minute (doserow.js) */
+const doseSeen = (ds, key, day, of = doseHeld) => of(ds, key, day).filter(d => d.id != null).map(d => d.id);
+const dosePhoneSeen = (ds, key, day, of = doseHeld) => of(ds, key, day).filter(d => d.phone).map(doseSentAt);
 /* (#1669) the profile's typed doses read again and, if they changed, put in the records in place; not over a change that
    came meanwhile, or another profile. One that fails leaves the page as it is */
 async function doseRead() {
@@ -331,7 +337,7 @@ function todayDoses({id = "ovDoses", head = el("h3", {text: "Today's medication 
   const open = m => el("button", {class: "cell-btn dose-med", type: "button", text: m.name, "data-tip": "Its details and log", onclick: () => openMedication(m)});
   const pid = PROFILE?.id, L = doseList({pid, role: PROFILE?.role, day: today, away, scope: () => document.querySelector(`#view-${state.tab}`), open,
     sheet: (m, preset) => doseForm(m, null, preset), saved: j => { if (PROFILE && PROFILE.id === pid) storePut("doses", j); }, newDay: doseNewDay,
-    seen: key => doseSeen(held, key, today), seenPhone: key => dosePhoneSeen(held, key, today), again: doseRead});   // (#1669) which of the day's the person was shown, as Household's
+    seen: key => doseSeen(held, key, today, doseDrawn), seenPhone: key => dosePhoneSeen(held, key, today, doseDrawn), again: doseRead});   // (#1669) which of the day's the person was shown, as Household's
   const write = L.write, rows = [], held = DOSES;   // [its time, its row, {key, li, button, ds: the doses it draws}]
   const add = (time, m, li, button, ds) => rows.push([time, li, {key: m.key, li, button, ds}]);
   for (const m of cur) {

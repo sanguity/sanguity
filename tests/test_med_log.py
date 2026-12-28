@@ -368,7 +368,7 @@ class Log(unittest.TestCase):
 
     def test_a_dose_given_across_midnight_is_said_too(self):   # #2060
         """One logged on the day before or after, given for the same scheduled time as Today counts it: refused, saying which"""
-        day = lambda n: (lambda x: f"{x:%b} {x.day}")(TODAY + timedelta(days=n))
+        day = lambda n: (lambda x: f"{x:%b} {x.day}" + (f" {x.year}" if x.year != TODAY.year else ""))(TODAY + timedelta(days=n))   # (its year on 1 and 2 January)
         midnight = {"t": D(-1) + "T00:00", "slot": "00:00", "day": D(-1)}
         for zone in ("UTC", "Pacific/Auckland"):
             self.scheduled_at({"times": ["00:00"], "tz": zone})
@@ -417,16 +417,65 @@ class Log(unittest.TestCase):
         self.log("robin", t="0001-01-02T00:00")
         self.log(seen=[], t="0001-01-01T23:55")
 
-    def test_a_typed_dose_across_midnight_is_found_beside_the_phones(self):   # #2060
-        self.scheduled_at(["22:30", "00:00"])
+    def phoned(self, *times):
+        """The phone's file, holding a dose of the medication at each of times ("YYYY-MM-DDTHH:MM", UTC), and the person's zone set"""
         zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)
         self.addCleanup(zone, "")
         self.assertEqual(zone("UTC").status_code, 200)
-        for phone, t in (("T22:30:00Z", "T23:20"), ("T23:50:00Z", "T23:58")):   # the phone's 10:30 PM leaves 12:00 AM to it; the phone's own for 12:00 AM hides it not
+        return mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": [[t + ":00Z", "Fictionamide 10 mg tablet", "taken", 1, "tablet", "Apple Health"] for t in times]})   # weakened: stands in for the phone's file; what's tested is which dose is said
+
+    def test_a_phones_dose_across_midnight_is_said_too(self):   # #2060
+        minute = lambda t: int(datetime.fromisoformat(t + "+00:00").timestamp() // 60)
+        midnight = {"t": D(-1) + "T00:00", "slot": "00:00"}
+        self.scheduled_at(["00:00"])
+        with self.phoned(D(-2) + "T23:55"):
+            no = self.log(code=409, seen=[], **midnight)
+            self.assertIn("A dose of this came from Apple Health (", no["said"])
+            self.assertIn("11:55 PM, taken)", no["said"])
+            self.assertEqual(no["unseen"], [-minute(D(-2) + "T23:55")])
+            self.log(seen=no["unseen"], **midnight)                             # pressed again
+            self.emptied()
+            self.log(seen=[], seen_phone=[minute(D(-2) + "T23:55")], **midnight)   # one the page showed
+        self.emptied()
+        with self.phoned(D(-1) + "T00:04"):
+            self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:55")["unseen"], [-minute(D(-1) + "T00:04")], "the other way round")
+        with self.phoned(D(-2) + "T20:00"):
+            self.log(seen=[], **midnight)                                       # not near
+        # beside a typed one: the phone's 10:30 PM leaves 12:00 AM to it, or the phone's is 12:00 AM's own and the typed one another
+        self.scheduled_at(["22:30", "00:00"])
+        for phone, t in ((D(-2) + "T22:30", "T23:20"), (D(-2) + "T23:50", "T23:58")):
             self.emptied()
             a = self.log("robin", t=D(-2) + t)["id"]
-            with mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": [[D(-2) + phone, "Fictionamide 10 mg tablet", "taken"]]}):   # weakened: stands in for the phone's file; what's tested is which typed dose is said
-                self.assertEqual(self.log(code=409, seen=[], t=D(-1) + "T00:00", slot="00:00")["unseen"], [a], phone)
+            with self.phoned(phone):
+                self.assertEqual(self.log(code=409, seen=[], **midnight)["unseen"], [a] if t == "T23:20" else [-minute(phone)], phone)
+
+    def test_the_time_a_dose_is_for_is_the_one_open_beside_those_shown(self):   # #2060
+        """A form's dose with no time of the schedule's, the page showing the evening's: it's for the next one, given since"""
+        for early, late, t in (("22:30", "00:30", "T23:55"), ("22:00", "00:00", "T23:25"), ("21:00", "00:00", "T22:50")):
+            self.scheduled_at([early, late])
+            self.emptied()
+            a = self.log("robin", t=D(-2) + "T" + early, slot=early)["id"]
+            b = self.log("robin", t=D(-1) + "T" + late, slot=late)["id"]
+            no = self.log(code=409, seen=[a], t=D(-2) + t)
+            self.assertEqual(no["unseen"], [b], (early, late))
+            self.log(seen=[a, b], t=D(-2) + t)
+        self.scheduled_at(["00:00", "02:00"])
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:55")["id"]
+        self.log(seen=[a], t=D(-1) + "T00:50")                                  # 12:00 AM shown as given: for 2:00 AM
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:55")["id"]
+        self.assertEqual(self.log(code=409, seen=[], t=D(-1) + "T00:50")["unseen"], [a], "not shown: for all the page says, 12:00 AM's")
+
+    def test_a_second_press_logs_whatever_its_next_time_holds(self):   # #2060
+        """With the time it was for known as given, a dose moves to the next, given since too: both are said at once"""
+        self.scheduled_at(["23:30", "00:00"])
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:30", slot="23:30")["id"]
+        b = self.log("robin", t=D(-1) + "T00:00", slot="00:00")["id"]
+        no = self.log(code=409, seen=[], t=D(-1) + "T00:05")
+        self.assertEqual(no["unseen"], [a, b])
+        self.log(seen=no["unseen"], t=D(-1) + "T00:05")
 
     def test_two_at_once_that_know_the_same_log_one(self):   # #1669
         import threading, time, unittest.mock
@@ -1670,7 +1719,23 @@ class TodayRows(unittest.TestCase):
           await null; const row = CALLS[0][2].seen;
           return {row, day: doseSeen(DOSES, "a", "2026-12-11"), before: doseSeen(DOSES, "a", "2026-12-10"),
                   after: doseSeen([dose(5, "a", name, "2026-12-11T00:00", {slot: "00:00"}), dose(6, "a", name, "2026-12-11T20:00", {slot: "20:00"})], "a", "2026-12-10")}; })()"""
-        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"row": [4], "day": [4], "before": [3, 4], "after": [5]})
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"row": [4], "day": [3, 4], "before": [3, 4], "after": [5]})
+
+    def test_a_row_says_only_what_it_draws_and_the_form_what_the_drawer_lists(self):   # #2060
+        """The page knows a 23:20 dose, the 22:30's: today's 00:00 row draws none, so says none, while the drawer's form, whose
+        log lists it, does; the phone's 23:50 given for 00:00 is said by both, a typed 23:55 beside it by the form"""
+        expr = "(async () => {" + SCENE + """
+          const name = "Fictionamide 10 mg tablet", at = t => zParse(t) / 6e4;
+          const taps = async (times, ds) => { CALLS.length = 0; DOSE_AT.clear(); DOSE_OWN.clear(); DOSES = ds; MEDS = [m("a", name)]; DATA.reminders = [line(1, "a", times)];
+            find(todayDoses(), x => x.attrs && x.attrs["aria-label"]?.startsWith("Mark taken: " + name + ", 1 tablet at 12:00")).attrs.onclick();
+            await null; const row = CALLS[0][2];
+            drawerForget = () => {}; medAgain = () => {}; drawerHeld = () => false; drawerHead = () => ({append() {}}); showDrawer = () => {}; drawerStill = null;
+            let send; doseSheet = o => { send = o.send; return {form: {}, first: {focus() {}}}; };
+            CALLS.length = 0; doseForm(MEDS[0], null); await send({med: "a", t: "2026-12-11T00:05"}, {}); const form = CALLS[0][2];
+            return [row, form].map(b => [b.seen, (b.seen_phone || []).map(x => x - at("2026-12-10T23:50"))]); };
+          return [await taps(["22:30", "00:00"], [dose(3, "a", name, "2026-12-10T23:20")]),
+                  await taps(["00:00", "00:00"], [dose(null, "a", name, "2026-12-10T23:50+00:00", {phone: true, app: "Apple Health", ts: zParse("2026-12-10T23:50")}), dose(4, "a", name, "2026-12-10T23:55", {asneeded: true})])]; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), [[[[], []], [[3], []]], [[[], [0]], [[4], [0]]]])
 
     def test_a_correction_says_which_it_was_and_a_refusal_can_be_loaded_again(self):
         expr = "(async () => {" + SCENE + """
