@@ -10,7 +10,7 @@ a share link; in an export and the visit summary only when ticked. All data here
 
   python3 tests/test_cycle.py
 """
-import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, unittest, urllib.request, zipfile
+import datetime, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, time, unittest, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-cycle-test-")
@@ -252,6 +252,14 @@ class Records(unittest.TestCase):
             self.assertEqual([(int(s["from"][8:]), int(s["to"][8:])) for s in got], sorted((a, b) for a, b, _ in apart), "each as logged")
             self.assertEqual([cycle.words(s)[0] for s in got], [f"Period, {b - a + 1} days" for a, b in sorted((a, b) for a, b, _ in apart)])
         self.assertEqual(days(period(1, 5, "A"), period(4, 8, "B"), period(7, 11, "C")), [(1, 5), (4, 8), (7, 11)], "a chain isn't one")
+
+    def test_thousands_of_periods_that_overlap_dont_hold_up_the_page(self):
+        day = lambda n: (datetime.date(2020, 1, 1) + datetime.timedelta(days=n)).isoformat()   # noqa: E731
+        recs = [{"kind": "period", "day": day(n % 30), "end": day(30 + n // 30), "app": "Health Connect", "source": f"App {n}"} for n in range(12000)]
+        began = time.monotonic()
+        one, = cycle.view(recs)["spans"]
+        self.assertLess(time.monotonic() - began, 3)
+        self.assertEqual((one["from"], one["to"], len(one["periods"])), (day(0), day(30), 12000))
 
     def test_the_page_says_each_apps_dates(self):
         from tests.pagejs import DOM_PAGE, page_js
