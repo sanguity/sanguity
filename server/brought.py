@@ -51,7 +51,7 @@ def _as_left(table, row, said):
     """Whether a row still says what it was noted with (said, its _print); one that can't be read doesn't, and stays."""
     try:
         return _print(table, row) == said
-    except ValueError:
+    except (ValueError, TypeError, AttributeError):   # (or it holds another kind of value)
         return False
 
 
@@ -141,10 +141,13 @@ def noted(db, iid):
     r = db.execute("SELECT note FROM imports WHERE id=? AND origin='upload'", (iid,)).fetchone()
     try:
         note = json.loads(crypto.dec(r["note"])) if r and r["note"] else {}
-    except ValueError:   # (one that can't be read notes nothing: the corrections stay)
-        note = {}
-    rows = {t: {int(i): p for i, p in x.items()} for t, x in (note.get("brought") or {}).items() if t in TABLES}
-    return rows, note.get("hung"), note.get("counts") or {}
+        rows = {t: {int(i): p for i, p in x.items()} for t, x in (note.get("brought") or {}).items() if t in TABLES}
+        hung, counts = note.get("hung"), note.get("counts") or {}
+        if not (hung is None or isinstance(hung, dict)) or not all(isinstance(x, dict) for x in (counts, *counts.values())):
+            raise ValueError
+    except (ValueError, TypeError, AttributeError):   # (one that can't be read notes nothing: the corrections stay)
+        return {}, None, {}
+    return rows, hung, counts
 
 
 def take_back(db, pid, iid, rows, counts):
