@@ -9,7 +9,7 @@ watch data imported before #24. Fictional data only.
 
   python3 tests/test_import_history.py
 """
-import io, json, os, shutil, sys, tempfile, time, unittest, unittest.mock, zipfile
+import datetime, io, json, os, shutil, sys, tempfile, time, unittest, unittest.mock, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-history-test-")
@@ -22,8 +22,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, export, history, jobs, labmap, main,   # noqa: E402
-                    med_reminders, medications, oop, pdfdoc, profiles as prof, records, rowprint, unitchoices, uploads, watch_store)
+from server import (accounts, activity, brought, crossmatch, crypto, csvmap, db as dbm, documents, edits, export, history, jobs, labmap, main, med_log,   # noqa: E402
+                    med_reminders, medications, notify, oop, pdfdoc, profiles as prof, records, rowprint, supply, unitchoices, uploads, watch_store)
 from tests.pagejs import page_js   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
@@ -1631,6 +1631,38 @@ class History(unittest.TestCase):
         since, sup = kept("Otheramide"), {"med_supply": supply("otheramide")}
         self.undo(pid, j["import_id"])
         self.assertEqual((on(old), on(other), on(since), on(sup)), (["fictionamide"] * 3, ["otheramide"] * 3, ["fictionamide"] * 3, ["fictionamide"]))
+
+    def test_a_medication_that_ends_on_a_day_no_calendar_has(self):
+        """An export's medication whose days aren't on the calendar: read by their text, as Today counts them, so its schedule's
+        last day is the last real one up to its end, and the calendar feed, the supply count and Today are served."""
+        day = datetime.date.today
+        line = {"times": ["08:00"], "amounts": [{"amount": 1, "unit": "tablet"}], "days": list(med_reminders.DAYS), "from": day().isoformat(), "until": None, "tz": "UTC", "on": True}
+        cases = (("2031-13-45", None, ["20311231"]), ("2031-02-30", None, ["20310228"]), ("2031-00-10", None, ["20301231"]),
+                 ("9999-13-45", None, [None]), ("0000-00-00", None, []), ("2020-13-45", None, []),
+                 ("2020-02-30", "2031-02-30", ["20310331"]))   # (listed again from a day that isn't one either)
+        for end, again, untils in cases:
+            with self.subTest(end=end, again=again):
+                pid = self.profile()
+                meds = [("2020-01-05", end)] + ([(again, "2031-03-99")] if again else [])
+                self.sent(pid, {**BASE, "events": [{"id": 90 + i, "t": t, "k": "med", "title": "Fictorin 5 mg tablet", "sub": ""} for i, (t, _) in enumerate(meds)],
+                                "labs": [], "details": {str(90 + i): {"type": "med", "status": "Stopped" if e[:4] < "2031" else "Active", "end": e} for i, (_, e) in enumerate(meds)},
+                                "reminders": [{"med": "fictorin", "name": "Fictorin", "at": 1700000000, **line}],
+                                "supply": [{"med": "fictorin", "name": "Fictorin", "remind": True, "at": 1700000000}]})
+                served = json.loads(records.served(self.db, pid))
+                [m] = served["medications"]
+                [r] = [{**x, "on": True} for x in med_reminders.listing(self.db, pid)]
+                self.db.execute("UPDATE med_reminders SET remind=1, paused=0 WHERE profile_id=?", (pid,))
+                events, _ = med_reminders.feed_events(self.db, pid, True, day())
+                got = [next((p[6:14] for p in x["lines"][-1].split(";") if p.startswith("UNTIL=")), None) for x in events]
+                self.assertEqual(got, untils)
+                if got and got[0]:   # as Today and the counts give it
+                    last = datetime.datetime.strptime(got[0], "%Y%m%d").date()
+                    gives = lambda d: len(med_log.scheduled([r], d, m.get("stop"), medications.gaps(m), m["start"], m.get("ended"), m.get("ended_by")))   # noqa: E731
+                    self.assertEqual([gives(last), gives(last + datetime.timedelta(days=1))], [1, 0])
+                supply.feed_events(self.db, pid, True, day())
+                supply.remind_due(self.db, pid, day())
+                now = time.time()
+                notify._open_doses(self.db, pid, notify._dose_times(self.db, pid, now - 86400, now))
 
     def test_an_exports_journal_and_doses_stay_after_its_undo(self):
         pid, _ = self.there_before()

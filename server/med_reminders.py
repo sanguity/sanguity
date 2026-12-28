@@ -384,6 +384,15 @@ def _real(day):
             return None
 
 
+def _real_last(day):
+    """The last real day of a time that ends on a "YYYY-MM-DD", itself or the one before it when it names none (2031-02-30:
+    2031-02-28), as the counts read it, by its text; the calendar's last after 9999."""
+    d = _real(day)
+    if d is None:
+        return date.max
+    return d if d == date.min or d.isoformat() == day[:10] else d - timedelta(days=1)
+
+
 def ends(r, med):
     """(the last day a reminder runs, why: "until" | "stopped") or (None, None) while it has no end. med: its
     medication from medications.history (its "stop": the day the records say it stopped; "ended": the day they stopped
@@ -640,7 +649,7 @@ def feed_events(db, pid, full, today):
         again = max((b for _, b in r.get("resumed") or () if b), default=None)   # turned on again: from that day
         begin = max(begin, date.fromisoformat(again)) if again else begin
         last, _ = ends(r, m)
-        last_day = date.fromisoformat(last) if last else None
+        last_day = _real_last(last) if last else None
         if last_day and last_day > calendar.LAST_DAY:   # (#1217) kept until 9999-12-31 before such dates were refused:
             last_day = None                             # no end (its UNTIL in UTC was past the calendar's last day)
         if last_day and last_day < today:
@@ -659,8 +668,8 @@ def feed_events(db, pid, full, today):
         # (#1161) one event for each time it was taken, the days between them left out: those not over
         ps = medications.periods(m)
         windows = [(None, last_day)] if len(ps) < 2 else [
-            (date.fromisoformat(a), min([x for x in (last_day, date.fromisoformat(b) if b else None) if x], default=None))
-            for a, b in ps if not b or date.fromisoformat(b) >= today]
+            (_real(a), min([x for x in (last_day, _real_last(b) if b else None) if x], default=None))
+            for a, b in ps if _real(a) and (not b or _real_last(b) >= today)]
         pressed = stopped_at(m)   # Stopped taking pressed on its last day: its times still to come then aren't listed
         cut = datetime.fromtimestamp(clock.shown(pressed), zone).strftime("%Y-%m-%dT%H:%M") if pressed is not None else None
         for at, amounts in at_times.items():
