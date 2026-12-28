@@ -237,8 +237,16 @@ function doseForm(m, d, preset = {}) {
   showDrawer();
   first.focus({preventScroll: true});
 }
-/* (#1669) the ids of a medication's typed doses on a day among ds: what a dose logged says the person was shown */
-const doseSeen = (ds, key, day) => ds.filter(d => d.id != null && d.key === key && d.t.slice(0, 10) === day).map(d => d.id);
+/* (#1669) the ids of a medication's typed doses on a day among ds: what a dose logged says the person was shown; and
+   (#2060) those of the day before or after given for one of the day's scheduled times, or for one within DOSE_WINDOW of
+   the day, as the server finds them (med_log.unseen) */
+function doseSeen(ds, key, day) {
+  const mine = ds.filter(d => d.key === key), m = MEDS.find(x => x.key === key), shift = n => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const around = [shift(-1), day, shift(1)], sched = m ? around.flatMap(on => mrDoses(m, on).map(s => ({...s, day: on}))) : [];
+  const {got} = doseMatch(sched, mine.filter(d => around.includes(doseDay(d)))), a = doseMin(day, "00:00") - DOSE_WINDOW, b = a + 1440 + 2 * DOSE_WINDOW;
+  const across = new Set(got.filter((d, i) => { const x = doseMin(sched[i].day, sched[i].at); return d && x >= a && x <= b; }));
+  return mine.filter(d => d.id != null && (d.t.slice(0, 10) === day || across.has(d))).map(d => d.id);
+}
 /* and the phone's, which have none, by their minute (doserow.js) */
 const dosePhoneSeen = (ds, key, day) => ds.filter(d => d.phone && d.key === key && doseDay(d) === day).map(doseSentAt);
 /* (#1669) the profile's typed doses read again and, if they changed, put in the records in place; not over a change that

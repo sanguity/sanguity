@@ -349,6 +349,85 @@ class Log(unittest.TestCase):
         r = self.c["lee"].put(self.path(f"/{c}"), json={"med": "fictionamide", "t": D(-1) + "T08:15", "status": "late"}, headers=H)
         self.assertEqual(r.status_code, 200, "a correction asks nothing")
 
+    def scheduled_at(self, *lines):
+        """The medication's schedule for these tests: lines of times, or {a line's fields}"""
+        left = dbm.connect()
+        self.addCleanup(left.close)
+        self.addCleanup(left.execute, "DELETE FROM med_reminders")
+        left.execute("DELETE FROM med_reminders")
+        for x in lines:
+            x = x if isinstance(x, dict) else {"times": x}
+            r = self.c["lee"].post(f"/api/profiles/{self.pid}/medications/reminders", headers=H, json={
+                "med": "fictionamide", "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": D(-30), "tz": "UTC", "on": False, **x})
+            self.assertEqual(r.status_code, 201, r.text)
+
+    def emptied(self):
+        db = dbm.connect()
+        db.execute("DELETE FROM med_doses")
+        db.close()
+
+    def test_a_dose_given_across_midnight_is_said_too(self):   # #2060
+        """One logged on the day before or after, given for the same scheduled time as Today counts it: refused, saying which"""
+        day = lambda n: (lambda x: f"{x:%b} {x.day}")(TODAY + timedelta(days=n))
+        midnight = {"t": D(-1) + "T00:00", "slot": "00:00", "day": D(-1)}
+        for zone in ("UTC", "Pacific/Auckland"):
+            self.scheduled_at({"times": ["00:00"], "tz": zone})
+            self.emptied()
+            a = self.log("robin", t=D(-2) + "T23:55")["id"]
+            no = self.log(code=409, seen=[], **midnight)
+            self.assertEqual(no["said"], f"Not logged. robin logged a dose of this ({day(-2)}, 11:55 PM, taken), which this page didn't show.")
+            self.assertEqual(no["unseen"], [a])
+            self.assertEqual(self.log(code=409, seen=[], t=D(-1) + "T00:10")["unseen"], [a], "typed in the form, at no time of the schedule's")
+            self.log(seen=[a], **midnight)                                      # another, having read that
+        self.emptied()
+        b = self.log("robin", **midnight)["id"]
+        self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:55")["unseen"], [b], "the other way round")
+        self.scheduled_at(["23:30"])
+        self.emptied()
+        c = self.log("robin", t=D(-1) + "T00:10", status="skipped")["id"]       # just after midnight, for 11:30 PM
+        self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:30", slot="23:30")["unseen"], [c])
+        e = self.log("robin", t=D(-2) + "T09:00")["id"]
+        self.assertEqual(self.log(code=409, seen=[], t=D(-2) + "T23:30", slot="23:30")["unseen"], [e, c], "with that day's own, in order")
+
+    def test_a_second_dose_near_midnight_isnt_refused_for_another_times(self):   # #2060
+        midnight = {"t": D(-1) + "T00:00", "slot": "00:00"}
+        self.scheduled_at(["00:00"])
+        for kw in ({"t": D(-2) + "T20:00"}, {"t": D(-2) + "T23:55", "asneeded": True}, {"t": D(-2) + "T23:55", "slot": "00:00", "status": "late"}):
+            self.emptied()
+            self.log("robin", **kw)                                             # not near, As needed, or the evening's before's own 12:00 AM
+            self.log(seen=[], **midnight)
+        self.emptied()
+        self.log("robin", t=D(-2) + "T23:55")
+        self.log(seen=[], t=D(-1) + "T00:05", asneeded=True)
+        self.log(seen=[], t=D(-2) + "T12:00", code=409)                         # (the day's own, as before)
+        self.scheduled_at(["23:30"], ["00:00", "01:00"])                        # due close together
+        for slot, t in (("23:30", D(-2) + "T23:30"), (None, D(-2) + "T23:35")):
+            self.emptied()
+            self.log("robin", t=t, slot=slot)
+            m = self.log(seen=[], **midnight)["id"]
+            self.log(seen=[m], t=D(-1) + "T01:00", slot="01:00")
+        self.emptied()
+        a = self.log("robin", t=D(-2) + "T23:50")["id"]                         # the 12:00 AM's, nearer
+        self.log(seen=[], t=D(-1) + "T01:00", slot="01:00")
+        self.assertIn(a, self.log(code=409, seen=[], **midnight)["unseen"])
+        self.scheduled_at()                                                     # none: any two doses are two
+        self.emptied()
+        self.log("robin", t=D(-2) + "T23:55")
+        self.log(seen=[], t=D(-1) + "T00:00")
+        self.log("robin", t="0001-01-02T00:00")
+        self.log(seen=[], t="0001-01-01T23:55")
+
+    def test_a_typed_dose_across_midnight_is_found_beside_the_phones(self):   # #2060
+        self.scheduled_at(["22:30", "00:00"])
+        zone = lambda v: self.c["lee"].put("/api/settings/user/dates.timeZone", json={"value": v}, headers=H)
+        self.addCleanup(zone, "")
+        self.assertEqual(zone("UTC").status_code, 200)
+        for phone, t in (("T22:30:00Z", "T23:20"), ("T23:50:00Z", "T23:58")):   # the phone's 10:30 PM leaves 12:00 AM to it; the phone's own for 12:00 AM hides it not
+            self.emptied()
+            a = self.log("robin", t=D(-2) + t)["id"]
+            with mock.patch.object(watch_store, "load", return_value={"tz": "UTC", "med_doses": [[D(-2) + phone, "Fictionamide 10 mg tablet", "taken"]]}):   # weakened: stands in for the phone's file; what's tested is which typed dose is said
+                self.assertEqual(self.log(code=409, seen=[], t=D(-1) + "T00:00", slot="00:00")["unseen"], [a], phone)
+
     def test_two_at_once_that_know_the_same_log_one(self):   # #1669
         import threading, time, unittest.mock
         slow, got, go = med_log.add, [], threading.Barrier(2)
@@ -1579,6 +1658,19 @@ class TodayRows(unittest.TestCase):
         got = page_js(expr, PAGE_FILES, PAGE)
         self.assertEqual(got["calls"], [["POST", [7]], ["GET", None], ["POST", [7]], ["GET", None], ["POST", [3, 12]], ["GET", None], ["POST", [7, 12, 14]], ["storePut", "doses"]])
         self.assertEqual(got["said"], ["Not logged. (fictional)", True])
+
+    def test_a_log_knows_of_a_dose_the_page_showed_across_midnight(self):   # #2060
+        """Two due at 12:00 AM, one given the evening before and shown so: the second, logged from its row or the form, says it
+        knows of it; one of the evening before's own times isn't among them"""
+        expr = "(async () => {" + SCENE + """
+          DATA.reminders = [line(1, "a", ["00:00", "00:00", "20:00"])]; MEDS = MEDS.slice(0, 1);
+          const name = "Fictionamide 10 mg tablet";
+          DOSES = [dose(3, "a", name, "2026-12-10T20:00", {slot: "20:00"}), dose(4, "a", name, "2026-12-10T23:55")];
+          find(todayDoses(), x => x.attrs && x.attrs["aria-label"]?.startsWith("Mark taken: " + name + ", 1 tablet at 12:00")).attrs.onclick();
+          await null; const row = CALLS[0][2].seen;
+          return {row, day: doseSeen(DOSES, "a", "2026-12-11"), before: doseSeen(DOSES, "a", "2026-12-10"),
+                  after: doseSeen([dose(5, "a", name, "2026-12-11T00:00", {slot: "00:00"}), dose(6, "a", name, "2026-12-11T20:00", {slot: "20:00"})], "a", "2026-12-10")}; })()"""
+        self.assertEqual(page_js(expr, PAGE_FILES, PAGE), {"row": [4], "day": [4], "before": [3, 4], "after": [5]})
 
     def test_a_correction_says_which_it_was_and_a_refusal_can_be_loaded_again(self):
         expr = "(async () => {" + SCENE + """
