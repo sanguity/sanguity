@@ -217,6 +217,15 @@ class Journal(unittest.TestCase):
             self.assertIn(r.status_code, (200, 201), r.text)
             self.assertEqual(r.headers["X-Records-Rev"], rev())
 
+    def test_a_group_far_over_its_limit_is_counted_first(self):
+        """Refused for its length before its symptoms are read (the first is no text); one with repeats is still taken."""
+        group = lambda *syms: [{"name": "Fictional day", "symptoms": list(syms)}]   # noqa: E731
+        with self.assertRaisesRegex(journal.JournalError, "at most 12 symptoms"):
+            journal.check_groups(group(5, *["Headache"] * 120))
+        self.assertEqual(journal.check_groups(group(*["Headache"] * 24)), group("Headache"))
+        with self.assertRaisesRegex(journal.JournalError, "at most 12 symptoms"):
+            journal.check_groups(group(*(f"Symptom {i}" for i in range(13))))
+
     def test_a_journal_with_nothing_imported(self):
         """#472: a profile with journal entries but no records has its journal as its records' data (no records but
         the journal), so the records page shows it and the palette finds it; with none, it has no records yet (204)"""

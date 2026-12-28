@@ -2296,6 +2296,15 @@ class Settings(unittest.TestCase):
                 self.assertEqual(settings.time_zone(v), v)
         self.assertEqual(read.call_count, 1)
 
+    def test_a_list_far_over_its_limit_is_counted_first(self):
+        """Refused for its length before its names are read (the first is no name); one with repeats is still taken."""
+        check = settings.lab_list()
+        with self.assertRaisesRegex(settings.SettingError, "At most 50 labs"):
+            check([5] + ["Ferritin"] * 500)
+        self.assertEqual(check(["Ferritin"] * 100), ["Ferritin"])
+        with self.assertRaisesRegex(settings.SettingError, "At most 50 labs"):
+            check([f"Lab {i}" for i in range(51)])
+
     def test_the_time_zones_words_name_the_tabs(self):
         self.assertIn("Days on the Timeline, Body and activity, and Costs tabs start at midnight here", settings.SETTINGS["dates.timeZone"].help)
 
