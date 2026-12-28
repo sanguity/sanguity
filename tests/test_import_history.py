@@ -952,6 +952,25 @@ class History(unittest.TestCase):
         self.assertEqual(data["details"][str(e["id"])]["notes"], "cut \ufffd off")
         self.assertEqual(data["source"], "Portal \ufffd")
 
+    def test_undo_where_a_row_holds_another_kind_of_value(self):
+        """As above, of a row that opens but holds a list, a number or a text where an object is kept."""
+        rows = [(t, t, col, "profile_id") for t in brought.TABLES for col in sorted(rowprint.sealed(t)) if col in ("value", "body")]
+        for table, of, col, by in (*rows, ("note", "imports", "note", "id"), ("summary", "jobs", "summary", "import_id")):
+            for odd in ("[1]", "5", '"x"', '{"brought": [1], "hung": 5, "counts": [2], "series": [1]}'):
+                with self.subTest(table=table, col=col, odd=odd):
+                    pid, _ = self.there_before()
+                    iid = self.sent(pid, {**BASE, "events": [EXTRA], "corrections": BROUGHT, "medEntries": [{"key": "fictionamide", "own": False, "hidden": True, "at": 6}],
+                                          "supply": [{"med": "fictionamide", "name": "Fictionamide", "off": True, "at": 7}]})["import_id"]
+                    r = self.db.execute(f"SELECT id FROM {of} WHERE {by}=? AND {col} IS NOT NULL ORDER BY id DESC",
+                                        (pid if by == "profile_id" else iid,)).fetchone()
+                    self.db.execute(f"UPDATE {of} SET {col}=? WHERE id=?", (crypto.enc(odd), r["id"]))
+                    records.forget(pid)
+                    self.assertIn(iid, [e["id"] for e in self.history(pid)["imports"]])
+                    r2 = self.ines.post(f"/api/profiles/{pid}/imports/{iid}/undo", headers=H)
+                    self.assertIn(r2.status_code, (200, 409), r2.text[:200])
+                    if of not in ("imports", "jobs"):
+                        self.assertIsNotNone(self.db.execute(f"SELECT 1 FROM {of} WHERE id=?", (r["id"],)).fetchone())
+
     # ---------------------------------------------------------------- the corrections an export brought
 
     TABLES = ("edits", "same_results", "cost_marks", "look_marks", "labmaps", "labmap_changes", "csv_maps", "unit_choices")

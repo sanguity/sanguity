@@ -129,7 +129,7 @@ def _entry(db, pid, imp):
     iid, origin = imp["id"], imp["origin"]
     job = db.execute("""SELECT j.id, j.upload_id, j.summary, j.created_by, u.username FROM jobs j
                         LEFT JOIN users u ON u.id = j.created_by WHERE j.import_id=? ORDER BY j.id LIMIT 1""", (iid,)).fetchone()
-    summary = (_read(job["summary"], records._dec) if job else None) or {}   # (one that can't be read says nothing)
+    summary = (_object(job["summary"]) if job else None) or {}   # (one that can't be read says nothing)
     if job and (job["username"] or origin != "sync"):
         by = job["username"] or "a removed account"
     elif origin == "manual":   # typed in: no job; the import names its account (imports.created_by, #325). None for one
@@ -148,7 +148,7 @@ def _entry(db, pid, imp):
     note = None
     if origin in ("sync", "manual"):   # typed in: the save's own counts, of what was typed (routes_manual.py, #517)
         r = db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()
-        note = _read(r["note"], records._dec) if r else None
+        note = _object(r["note"]) if r else None
     if note:
         summary = {**summary, "counts": note.get("counts")}
     if not summary.get("counts") and watch_store.has_import(pid, iid):   # typed in (no job): its watch data counted too (#224)
@@ -182,7 +182,7 @@ def entries(db, pid):
     also = {}
     for r in db.execute("""SELECT j.summary FROM jobs j JOIN imports i ON i.id = j.import_id
                            WHERE i.profile_id=? AND j.profile_id=? AND j.summary IS NOT NULL""", (pid, pid)):
-        for iid, n in ((_read(r["summary"], records._dec) or {}).get("held_by") or {}).items():
+        for iid, n in ((_object(r["summary"]) or {}).get("held_by") or {}).items():
             n = n if isinstance(n, dict) else {}
             also[int(iid)] = max(also.get(int(iid), {}), n, key=lambda x: sum(x.values()))
     from . import rec_requests
@@ -246,6 +246,12 @@ def _read(text, how):
         return how(text)
     except UNREADABLE:
         return None
+
+
+def _object(text):
+    """_read's, of a job's summary or an import's note: None too where it holds something other than an object."""
+    v = _read(text, records._dec)
+    return v if isinstance(v, dict) else None
 
 
 def _can_show(db, pid):
