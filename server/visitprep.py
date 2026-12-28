@@ -201,10 +201,17 @@ def _on(p):
     return {"on": p["d"]} if p["d"] != p["w"] else {}
 
 
-def _resolve(db, pid, uid, data, items):   # data: the records, or a function giving them (read only for a result's reference)
+def _ahead(p, today):
+    """{"ahead": True} for a result dated after today (YYYY-MM-DD, the reader's; None: not asked), else {} (#2033)."""
+    return {"ahead": True} if today and p["d"] > today else {}
+
+
+def _resolve(db, pid, uid, data, items, today=None):   # data: the records, or a function giving them (read only for a result's reference)
     """Each reference item given its "target", read live from this profile's records ({...}, or None with "gone" said):
     a journal entry's kind, day, title and severity; a follow-up's text, due day and done; a result's value on that
-    day (the newest that day), the report's range and its flag, as the visit summary reads them (#752)."""
+    day (the newest that day), the report's range and its flag, as the visit summary reads them (#752),
+    "ahead" where it's dated after today (#2033; a date, the reader's: None marks nothing)."""
+    now = today and today.isoformat()
     from . import followups, journal, ranges, settings   # (here: followups imports calendar, which imports this module)
     refs = [i for i in items if i["kind"] in REFS]
     if not refs:
@@ -233,7 +240,7 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
                 xs = (said.get(name) if isinstance(name, str) else None) or []
                 x = _words_on(xs, d) or _words_on([{**p, "w": d} for p in xs if isinstance(d, str) and was(p) == d], d)
                 if x is not None:
-                    target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on({**x, "w": d})}
+                    target = {"name": name, "unit": "", "d": d, "value": x["text"], "range": x["range"], "flag": summary.out_of_range(x), **_on({**x, "w": d}), **_ahead(x, now)}
                 i["target"] = target
                 if target is None:
                     i["gone"] = _gone(ref, xs, was)
@@ -242,7 +249,7 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
             pt = next((p for p in ps if p["w"] == d), None) or next((p for p in ps if d and was(p) == d), None)
             if pt is not None and isinstance(d, str):
                 target = {"name": name, "unit": unit, "d": d, "value": summary.value_text(pt), "range": summary.range_text(pt),
-                          "flag": summary.out_of_range(pt), **_on({**pt, "w": d})}
+                          "flag": summary.out_of_range(pt), **_on({**pt, "w": d}), **_ahead(pt, now)}
             if target is None:
                 i["gone"] = _gone(ref, ps, was)
         i["target"] = target
@@ -273,7 +280,7 @@ def preps(db, pid, uid, today, data=None, results=True):
         for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
             i["position"] = n
     _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)),
-             [i for i in general + [i for its in by_prep.values() for i in its] if results or i["kind"] != "result"])
+             [i for i in general + [i for its in by_prep.values() for i in its] if results or i["kind"] != "result"], today)
     for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
         r = dict(zip(_PREP_COLS.split(", "), r))
         b = _open(r["body"])
@@ -302,7 +309,7 @@ def ref_line(i, day):
         return " · ".join(x for x in (k, day(t.get("t")) if t.get("t") else "",
                                       (t.get("title") or "") + (f" (severity {t['severity']})" if t.get("severity") is not None else "")) if x)
     if i["kind"] == "result":
-        return " · ".join(x for x in (k, day(t.get("on") or t["d"]) if t.get("d") else "",
+        return " · ".join(x for x in (k, day(t.get("on") or t["d"]) + (", dated ahead of today" if t.get("ahead") else "") if t.get("d") else "",
                                       " ".join(str(v) for v in (t.get("name"), t.get("value"), t.get("unit")) if v),
                                       t.get("flag"), t.get("range") and f"range {t['range']}") if x)
     return " · ".join(x for x in (k, t.get("text"), t.get("due") and f"by {day(t['due'])}", t.get("done") and "done") if x)
@@ -379,7 +386,6 @@ def candidates(db, pid, uid, prep_id, today):
     there = lambda name, unit, d, p, words: any(("result", name, unit, x, words) in have for x in (d, moved.get((name, str(p["t"])))))   # noqa: E731
     now = today.isoformat()
     recent = lambda ps: [p for p in ps if p["d"] > s["date"]]   # noqa: E731
-    ahead = lambda p: {"ahead": True} if p["d"] > now else {}   # noqa: E731
     for x in summary.each(series):
         pts = recent(x["pts"])
         if pts:
@@ -387,14 +393,14 @@ def candidates(db, pid, uid, prep_id, today):
             # that day reads it (_resolve: the newest result that day)
             d = summary._latest([p for p in pts if summary.out_of_range(p)] or pts, now)["w"]
             p = next(p for p in reversed(pts) if p["w"] == d)
-            rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), **ahead(p), "value": summary.value_text(p),
+            rows.append({"name": x["name"], "unit": x["unit"], "d": d, **_on(p), **_ahead(p, now), "value": summary.value_text(p),
                          "range": summary.range_text(p), "flag": summary.out_of_range(p),
                          "in": there(x["name"], x["unit"], d, p, False)})
     for name, ps in summary.words(data, day_of).items():   # (#1236) those given in words, as the numbers: its newest flagged, else its newest
         ps = recent(ps)
         if ps:
             p = _words_on(ps, summary._latest([p for p in ps if p["flag"]] or ps, now)["w"])
-            rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), **ahead(p), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
+            rows.append({"name": name, "unit": "", "d": p["w"], **_on(p), **_ahead(p, now), "value": p["text"], "range": p["range"], "flag": summary.out_of_range(p),
                          "words": True, "in": there(name, "", p["w"], p, True)})
     rows.sort(key=lambda r: r["name"].casefold())
     rows.sort(key=lambda r: (lambda d: (d <= now, d))(r.get("on") or r["d"]), reverse=True)
