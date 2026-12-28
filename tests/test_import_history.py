@@ -971,6 +971,19 @@ class History(unittest.TestCase):
                     if of not in ("imports", "jobs"):
                         self.assertIsNotNone(self.db.execute(f"SELECT 1 FROM {of} WHERE id=?", (r["id"],)).fetchone())
 
+    def test_undo_where_only_the_counts_of_what_was_noted_cant_be_read(self):
+        """The corrections noted are taken back all the same, and the log says that a part couldn't be read."""
+        for odd in (5, [1], {"edits": 5}, {"edits": {"1": "x"}}):
+            with self.subTest(odd=odd):
+                pid, _ = self.there_before()
+                before = self.corrected(pid)
+                iid = self.sent(pid, {**BASE, "events": BASE["events"] + [EXTRA], "corrections": BROUGHT})["import_id"]
+                note = records._dec(self.db.execute("SELECT note FROM imports WHERE id=?", (iid,)).fetchone()[0])
+                self.db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({**note, "counts": odd}), iid))
+                with self.assertLogs("sanguity.brought", "WARNING"):
+                    self.undo(pid, iid)
+                self.assertEqual(self.corrected(pid)["edits"], before["edits"])
+
     def test_a_correction_brought_here_keeps_nothing_of_what_it_moved_there(self):
         """What a rename took along (moved) names rows of the install it was made on: no correction brought here keeps it, and
         each can be undone."""

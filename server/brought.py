@@ -14,9 +14,11 @@ What an import found in the profile already isn't noted: it goes with the import
 had does. An import saved before this was kept, one of server.manage and any other than an export's have no such note, and
 their undo leaves the corrections as they are.
 """
-import json
+import json, logging
 
 from . import crypto, edits, rowprint
+
+log = logging.getLogger("sanguity.brought")
 
 # the tables, each with what the app changes by itself in a row: its columns, and the parts of its sealed value or body
 TABLES = {"edits": (("target", "target_key", "other", "other_key"), ("was", "holds", "other_holds")),   # (edits.follow_rebuild, follow_result)
@@ -143,10 +145,14 @@ def noted(db, iid):
         note = json.loads(crypto.dec(r["note"])) if r and r["note"] else {}
         rows = {t: {int(i): p for i, p in x.items()} for t, x in (note.get("brought") or {}).items() if t in TABLES}
         hung, counts = note.get("hung"), note.get("counts") or {}
-        if not (hung is None or isinstance(hung, dict)) or not all(isinstance(x, dict) for x in (counts, *counts.values())):
+        if not (hung is None or isinstance(hung, dict)):   # (without it, what hung on a renamed medication can't be told apart)
             raise ValueError
     except (ValueError, TypeError, AttributeError):   # (one that can't be read notes nothing: the corrections stay)
+        log.warning("import %s: what was noted of its corrections can't be read, so they stay after its undo", iid)
         return {}, None, {}
+    if not isinstance(counts, dict) or not all(isinstance(x, dict) and all(isinstance(n, int) for n in x.values()) for x in counts.values()):
+        log.warning("import %s: how its corrections were counted can't be read; each counts as one", iid)
+        counts = {}
     return rows, hung, counts
 
 
