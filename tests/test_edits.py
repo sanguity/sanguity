@@ -1215,6 +1215,29 @@ class Edits(unittest.TestCase):
         title = {e["id"]: e["title"] for e in data["events"]}
         return {e["id"]: sorted(title[i] for i in data["details"][str(e["id"])]["ids"]) for e in data["events"] if e["k"] == "lab"}
 
+    def test_thousands_of_reports_of_one_day_each_with_its_date_fixed_dont_hold_up_the_page(self):
+        day = lambda n: f"2026-02-{1 + n % 27:02d}"   # noqa: E731
+        pid, _ = self._file([("2026-01-03T08:00:00", "Panel", "Glucose", "95")])
+        t, many = "2026-01-04T08:00:00", range(8000)
+        data = {"events": [{"id": 9000, "t": t, "k": "lab", "title": "x", "sub": "", "key": "m:d"},
+                           *({"id": n, "t": t, "k": "labitem", "title": f"Panel {n}", "sub": "", "key": f"m:i:{n}"} for n in many)],
+                "details": {"9000": {"type": "labday", "ids": list(many)}, **{str(n): {"type": "result", "rows": [[f"Fictional {n}", "4", "u", "", ""]]} for n in many}},
+                "labs": [{"name": f"Fictional {n}", "unit": "u", "key": f"m:s:{n}", "n": 1, "pts": [[t, 4.0, None, None, "", "4", "lab"]]} for n in many], "costs": []}
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        with dbm.transaction(db):
+            records.store(db, pid, data, "upload", "fhir")
+            for n in many:
+                edits._insert(db, pid, None, "date", f"m:i:{n}", {"was": {}, "t": day(n) + "T08:00:00"})
+            edits._insert(db, pid, None, "date", "m:d", {"was": {}, "t": "2026-01-10T08:00:00"})
+        began = time.monotonic()
+        data = records.assemble(db, pid)
+        took = time.monotonic() - began
+        moved = lambda n: day(n) if day(n) != day(7999) else "2026-01-10"   # noqa: E731   (the lab day went along with the last, then took that day's along)
+        self.assertEqual({s["name"]: s["pts"][0][0] for s in data["labs"]},
+                         {"Glucose": "2026-01-03T08:00:00", **{f"Fictional {n}": moved(n) + "T08:00:00" for n in many}})
+        self.assertLess(took, 8)
+
     def test_a_report_moved_leaves_the_rest(self):
         pid, ids, _ = self._file_two_draws()
         before = self._assembled(pid)
