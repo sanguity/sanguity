@@ -736,7 +736,8 @@ def build(db, pid, uid, profile_name, opts):
     out["left_out_conditions"] = len(every) - len(kept)   # (#1373) how many, never which: the log's
     if "allergies" in wanted:
         rows, nka, nka_src = problems.allergies(data)
-        a = {"rows": [{**r, "level": allergy_level(r)} for r in rows], "nka": nka, "nka_src": nka_src}
+        a = {"rows": [{**r, "name": problems.noted(r["name"], r.get("note", ""), 200), "level": allergy_level(r)} for r in rows],   # (#2140)
+             "nka": nka, "nka_src": nka_src}
         out["allergies"] = {**a, "empty": allergy_none(a)}
     if "conditions" in wanted:
         other = [c for c in kept if not c["active"]]

@@ -616,7 +616,7 @@ function ovRecord() {
     const ac = el("div", {class: "card", id: "ovAllergies"}, el("h2", {text: `Allergies and intolerances (${allergies.length - allergies.filter(ovNoneKnown).length})`}),
       listOf(allergies.map(p => p.src)) ? el("p", {class: "hint", text: "As recorded by " + listOf(allergies.map(p => p.src))}) : null);
     for (const p of allergies) ac.append(el("div", {class: "ov-row still"},
-      el("span", {class: "n plain", text: p.substance || p.name.replace(/^Allergy: /, "")}),
+      el("span", {class: "n plain", text: (p.substance || p.name.replace(/^Allergy: /, "")) + (p.noted ? ` (noted: ${p.noted})` : "")}),   // (#2140) why one that says none is known is listed
       el("span", {class: "r", text: p.date ? fmtD(dayTs(p.date)) : ""}),
       el("span", {class: "s", text: [reactionsOf(p).length ? "Reaction: " + reactionsOf(p).join(", ") : "", p.severity ? "Severity: " + p.severity : "",
         p.criticality ? "Criticality: " + p.criticality : "", p.status && p.status !== "Active" ? p.status : ""].filter(Boolean).join(" · ")})));

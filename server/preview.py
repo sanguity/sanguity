@@ -999,7 +999,10 @@ def _changed(db, pid, data, dups):
             for target, old, base in [y for k in (x.get("key"), was is not None and x.get(BEFORE)) if isinstance(k, str) for y in have.get((path, k)) or []]:
                 if not _same_source(x["key"], sent, old, base, saved=made.get(target)) or was is None and _older(sent, old):
                     continue
-                now = _kept(old, sent) if was is None else _amounts(old, sent, was)
+                # (#2140) an allergy that says none is known is listed for these: what a file known to be newer no longer sends of them goes
+                gone = ("note", "reactions", "severity", "criticality") if x.get("type") == "Allergy" and common.says_none_known(x) and common.says_none_known(old) \
+                    and _age(sent.get(VER) or {}, old.get(VER) or {}) == "newer" else ()
+                now = _kept(old, sent, gone) if was is None else _amounts(old, sent, was)
                 if _canon(_bare(old)) != _canon(_bare(now)):
                     meta.setdefault(path, set()).add(n)
                     entries[(path, n)] = (target, old["key"], now, _what([(old, now)]))

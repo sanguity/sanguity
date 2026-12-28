@@ -1602,6 +1602,154 @@ def allergy(substance, reactions=(), severity="", criticality="", status="", dat
     return p
 
 
+# ---- allergies that say none is known (#2140): the words and codes, for server/problems.py, which reads the records, and for
+# the importers, which keep what an entry says beside them. Here as build.py's importers load nothing but the standard library and this
+
+# SNOMED CT's codes for none known, each in words for a record whose own don't say it (the Overview's ovNoneKnown too)
+NKA_CODES = {"716186003": "No known allergies", "409137002": "No known drug allergies", "429625007": "No known food allergies",
+             "428607008": "No known environmental allergies"}
+
+def _said_text(v):
+    return " ".join(str(v or "").split())
+
+
+# words that say only that none is known, of all kinds or of some, each part of them read alone: "NKDA (No known drug
+# allergies)", "No known food or drug allergies", "No known allergies to medications". Anything more may name one
+_KIND = r"(?:drug|medication|medicine|food|environmental|medicinal|medical|latex|seasonal|contrast|insect)s?"
+_KINDS = rf"{_KIND}(?:(?:, {_KIND})*,? (?:or|and|&) {_KIND}|(?: ?/ ?{_KIND})+)?"   # (a comma only in a list that ends in "or": "drug, latex allergy" may be one)
+_WHAT = r"(?:allerg(?:y|ies)|intolerances?|sensitivit(?:y|ies)|adverse reactions?)"
+NONE_SAID = re.compile(rf"nk[df]?a(?:(?:, ?| ?/ ?| and )nk[df]?a)*|no(?: known| current| active| reported| recorded| documented){{0,3}}(?: {_KINDS})? {_WHAT}(?:(?: (?:or|and|&) | ?/ ?){_WHAT})?"
+                        rf"(?: to (?:any )?{_KINDS})?(?: (?:on file|on record|known|reported|recorded|documented|at this time))?", re.I)
+_NKA = re.compile(r"(?:no known|nka\b|nkda\b|no allerg)", re.I)   # how one starts, where NONE_SAID is of all its parts
+_BESIDE = re.compile(r"situation|finding|confirmed|verified", re.I)   # (says nothing by itself)
+# (#2140) other words that state none is known: NKFA, "None known", "No drug allergies", those of SNOMED CT's codes, also after a label. Those that say only
+# that nobody wrote or said one ("None recorded", "Allergies: no allergies reported", "Denies allergies") are listed: what stood beside them may be lost
+_BROAD = r"(?:drug|medication|medicine|food|environmental)s?"
+_BROADS = rf"{_BROAD}(?:(?:, {_BROAD})*,? (?:or|and|&) {_BROAD}| ?/ ?{_BROAD})?"
+_ALLERGY = r"allerg(?:y|ies)(?:(?: (?:or|and|&) | ?/ ?)intolerances?)?"
+_NONE_KNOWN = re.compile(r"none known", re.I)
+_STATED = re.compile(rf"nk[df]?a(?:(?:, ?| ?/ ?| and )nk[df]?a)*|no known(?: history of)?(?: (?:{_KINDS}|animal|hevea brasiliensis latex))? {_ALLERGY}(?: to (?:any )?{_BROADS})?"
+                     rf"|no(?: {_BROADS})? allerg(?:y|ies)|none known", re.I)
+_LABEL = re.compile(rf"(?:known )?(?:{_BROADS} )?{_ALLERGY} ?: ?(?=\S)", re.I)   # "Allergies: none known", "Drug allergies: NKDA"
+_LETTERS = re.compile(r"\bn\. ?k\. ?(?:([df])\. ?)?a\b\.?", re.I)   # N.K.D.A.
+_PARTS = re.compile(r"[.;:()\[\]–—]| - ")
+_NO_NAME = re.compile(r"\W*(?:(?:none(?: known)?|allerg(?:y|ies)|not on file|unknown|n/?a)\W*)?", re.I)
+
+
+def no_name(words):
+    """Whether these words name nothing ("None", "Allergies", ""). Over 200 characters: no, unread, as a long one is slow."""
+    return len(words) <= 200 and bool(_NO_NAME.fullmatch(words))
+
+
+def spelled(words):
+    """Words with N.K.D.A. and the like as NKDA."""
+    return _LETTERS.sub(lambda m: f"nk{m[1] or ''}a", words)
+
+
+def all_none(words, none):
+    """The parts of words that say none is known by the pattern none, [] where any of them says anything else. "Confirmed" and the
+    like count only straight after one that does ("NKDA (confirmed)"): first, or after a label, they may be of an allergy."""
+    out, said = [], False   # said: the part before does
+    for x in (x for part in _PARTS.split(words) if (x := part.strip(" ,"))):
+        now = bool(none.fullmatch(x))
+        if not now and not (said and _BESIDE.fullmatch(x)):
+            return []
+        out += [x] if now else []
+        said = now
+    return out
+
+
+def none_parts(words):
+    """The parts of words that state that no allergy is known, [] where any of them says more, or none states that. A label's
+    kind is its value's too: "Drug allergies: NKFA" isn't one."""
+    if len(words) > 200:
+        return []
+    words = " ".join(words.split())
+    if _NKA.match(words) and (out := all_none(words, NONE_SAID)):
+        return out
+    words, of = spelled(words), None
+    if label := _LABEL.match(words):
+        words, of = words[label.end():], kinds(label[0])
+    out = all_none(words, _STATED)
+    return [] if of and out and kinds(out[0]) != of and not _NONE_KNOWN.fullmatch(out[0]) else out
+
+
+def kinds(words):
+    """The kinds of allergy words name: food, drug, environment."""
+    return [k for k, rx in (("food", r"food|nkfa"), ("drug", r"drug|medic|nkda"), ("environment", r"environment")) if re.search(rf"\b(?:{rx})", words, re.I)]
+
+
+# (#2140) SNOMED CT's other codes for none known (its older one for any, latex, animals, insects): they name no allergy either
+NONE_CODES = {*NKA_CODES, "160244002", "716184000", "1003774007", "716220001", "428197003"}
+# the code systems, by name, address or OID, that name drugs, foods, substances or diagnoses; a portal's own ids are in none of them
+_NAMING = re.compile(r"snomed|rxnorm|\b(?:ndc|atc|unii|fdb|cvx|air|sct)\b|whocc|fdasis|\bndf-?rt|\bmed-?rt|first ?data ?bank|medi-?span|multum|\bicd|"
+                     r"(?<!\d)(?<!\.)2\.16\.840\.1\.113883\.(?:6\.|12\.292\b|4\.9\b|3\.26\.1\b)", re.I)
+_SNOMED = re.compile(r"snomed|(?<!\d)(?<!\.)2\.16\.840\.1\.113883\.6\.96\b", re.I)
+
+
+def names_something(code, system):
+    """Whether a code beside a record's words names an allergy: one of a system of drugs, foods or substances that isn't SNOMED CT's for none known."""
+    system = _said_text(system)
+    return bool(_said_text(code) and _NAMING.search(system)) and not (_said_text(code) in NONE_CODES and _SNOMED.search(system))
+
+
+# says nothing beside a record of none known (in a record's own words these are read as ever): also words that only name a kind
+_SILENT = re.compile(r"\W*(?:not specified|no(?: known)? reactions?|nkma|no active allergies|(?:drug|medication|medicine|food|environmental)(?: allerg(?:y|ies))?|other)\W*", re.I)
+_REPORTS = re.compile(r"^patient report(?:s|ed) ", re.I)
+
+
+def says_more(words):
+    """Whether words beside a record of none known (a note, a reaction) say anything but that, or nothing."""
+    words = _REPORTS.sub("", _said_text(words))
+    return not no_name(words) and not (len(words) <= 200 and _SILENT.fullmatch(words)) and not none_parts(words) \
+        and not none_parts(words.replace("-", " - "))   # ("NKA-NO KNOWN ALLERGIES")
+
+
+def allergy_name(p):
+    """An allergy record's substance, else its name without "Allergy:"."""
+    return _said_text(p.get("substance")) or re.sub(r"^Allergy:\s*", "", _said_text(p.get("name")))
+
+
+def says_none_known(p):
+    """Whether an allergy record's words or code say that none is known, whatever else it says."""
+    return bool(none_parts(allergy_name(p))) or str(p.get("code") or "") in NKA_CODES
+
+
+# the code systems a code with no words of its own is named by, never a bare OID
+_KNOWN_SYSTEMS = {**{x: x for x in ("RxNorm", "SNOMED CT", "NDC", "ATC", "AIR")}, **dict.fromkeys(("ICD-10-CM", "http://hl7.org/fhir/sid/icd-10-cm",
+                 "urn:oid:2.16.840.1.113883.6.90", "2.16.840.1.113883.6.90", "ICD-10", "http://hl7.org/fhir/sid/icd-10", "urn:oid:2.16.840.1.113883.6.3",
+                 "2.16.840.1.113883.6.3"), "ICD-10"), "http://fdasis.nlm.nih.gov": "UNII", "urn:oid:2.16.840.1.113883.4.9": "UNII",
+                 "2.16.840.1.113883.4.9": "UNII", "urn:oid:2.16.840.1.113883.3.26.1.5": "NDF-RT", "2.16.840.1.113883.3.26.1.5": "NDF-RT"}
+
+
+def second_code(shown, code, system):
+    """What a coding beside a record's words says: its display, whatever its system, else "Coded as RxNorm 7980" for a system known by name; ""
+    for a none-known code (its display is that code's in other words) and for one with neither."""
+    system, code = _said_text(system), _said_text(code)
+    if code in NONE_CODES and (not system or _SNOMED.search(system)):
+        return ""
+    if _said_text(shown):
+        return shown
+    return f"Coded as {_KNOWN_SYSTEMS[system]} {code}" if system in _KNOWN_SYSTEMS and names_something(code, system) else ""
+
+
+def with_note(p, said):
+    """An allergy as an importer read it. Where its words or code say that none is known, the words its entry holds beside them (said, read only
+    as far as needed) that say more (says_more) are its note, each once, at most 500 characters, so it's listed and says why. What's already
+    its substance or a reaction isn't said again. Any other allergy, or one with nothing more, is as it was."""
+    if not says_none_known(p):
+        return p
+    out, size = {}, 0
+    had = {_said_text(x).casefold() for x in (p.get("substance"), *(p.get("reactions") or []))}
+    for x in said:
+        t = _said_text(x[:2000])[:500] if isinstance(x, str) else ""
+        if (k := t.casefold()) not in out and k not in had and says_more(t):
+            out[k], size = t, size + len(t) + 2
+            if size > 500:
+                break
+    return {**p, "note": "; ".join(out.values())[:500]} if out else p
+
+
 # ---- family history (#1134): who in the family had what, as the records say it. HL7 v3 RoleCode's family codes
 # (FHIR's FamilyMemberHistory.relationship, a C-CDA Family History Organizer's relatedSubject code) in plain words
 RELATIONS = {"FAMMEMB": "Family member", "CHILD": "Child", "CHLDADOPT": "Adopted child", "DAUADOPT": "Adopted daughter",

@@ -16,6 +16,7 @@ before they're read into a tree, so entity expansion (billion laughs) and extern
 """
 import collections
 import hashlib
+import itertools
 import io
 import re
 import xml.etree.ElementTree as ET
@@ -324,6 +325,7 @@ class Doc:
     def __init__(self, rel, root):
         self.rel, self.root = rel, root
         self.ids = {el.get("ID"): el for el in root.iter() if el.get("ID")}
+        self.rows_read, self.act_comments = {}, {}   # (_beside_words)
         self.org = org_of(root)
         self.src = self.org or "C-CDA"
 
@@ -784,6 +786,74 @@ def _has_template(el, root):
     return any(x.get("root") == root for x in _all(el, "h:templateId"))
 
 
+COMMENT = "2.16.840.1.113883.10.20.22.4.64"   # a comment on an entry (LOINC 48767-8)
+
+
+def _start(el, most=600):
+    """The first `most` characters of an element's words, reading at most 200 elements: a row of the narrative may be any size."""
+    out, size, left, todo = [], 0, 200, [(el, False)] if el is not None else []
+    while todo and left and size <= most:
+        x, after = todo.pop()
+        words = (x.tail if after else x.text) or ""
+        out.append(words[:most])
+        size += len(words)
+        if not after:
+            left -= 1
+            for child in reversed(x[:50]):
+                todo += [(child, True), (child, False)]
+    return " ".join(" ".join(out).split())[:most]   # (cells and elements apart)
+
+
+def _words_at(doc, el):
+    """The words of a text or originalText element: of the narrative element it refers to (each read once), else its own. Not of a whole table row,
+    whose other cells (an onset "Not Indicated") aren't what the entry says."""
+    r = _f(el, "h:reference")
+    ref = (r.get("value") or "") if r is not None else ""
+    if ref.startswith("#") and ref[1:] in doc.ids and doc.ids[ref[1:]].tag != H + "tr":
+        if ref not in doc.rows_read:
+            doc.rows_read[ref] = _start(doc.ids[ref[1:]])
+        return doc.rows_read[ref]
+    return _start(el)
+
+
+def _is_comment(a):
+    return _has_template(a, COMMENT) or any(c.get("code") == "48767-8" for c in _all(a, "h:code"))
+
+
+def _beside_words(doc, obs, act):
+    """(#2140) The words an allergy entry holds beside its own, in the places a portal puts them: comments on it or on its concern, its
+    reactions' names and text, a further participant's name, and its substance's translations."""
+    if act not in doc.act_comments:   # (read once, however many observations the concern holds; enough of them for a note)
+        found = (_words_at(doc, _f(a, "h:text")) for a in itertools.islice(act.iterfind(H + "entryRelationship/" + H + "act"), 200) if _is_comment(a))
+        doc.act_comments[act] = list(itertools.islice((w for w in found if common.says_more(w)), 20))
+    yield from doc.act_comments[act]
+    for a in obs.iter(H + "act"):
+        if _is_comment(a):
+            yield _words_at(doc, _f(a, "h:text"))
+    for rel in obs.iter(H + "entryRelationship"):
+        for r in _all(rel, "h:observation"):
+            if rel.get("typeCode") == "MFST" or _has_template(r, REACTION):
+                v = _f(r, "h:value")
+                if v is not None:
+                    yield v.get("displayName")
+                    yield _words_at(doc, _f(v, "h:originalText"))
+                yield _words_at(doc, _f(r, "h:text"))
+    agent = None
+    for n, p in enumerate(_all(obs, "h:participant")):
+        entity = _f(p, "h:participantRole/h:playingEntity")
+        code = _f(entity, "h:code")
+        if not n:
+            agent = code
+        else:
+            yield _start(_f(entity, "h:name"))
+            if code is not None:
+                yield code.get("displayName")
+                yield _words_at(doc, _f(code, "h:originalText"))
+    if agent is not None:   # its translations, and its own code where that has no name
+        for t in (*([] if agent.get("displayName") else [agent]), *itertools.islice(agent.iter(H + "translation"), 50)):
+            yield common.second_code(t.get("displayName"), t.get("code"), CODE_SYSTEMS.get(t.get("codeSystem"), t.get("codeSystem")))
+
+
 def _allergies(doc, out):
     for obs, act in _problem_rows(doc, "allergies"):
         agent = _f(obs, "h:participant/h:participantRole/h:playingEntity/h:code")
@@ -800,8 +870,9 @@ def _allergies(doc, out):
             kind = _f(obs, "h:value")
             said = NO_KNOWN.get(kind.get("code") if kind is not None else "", "No known allergies")
             p = common.allergy(said, status="Active", date=(_when(obs) or _when(act) or "")[:10] or None, src=doc.src)
-            if (said.lower(), p["date"]) not in out.seen_problems:
-                out.seen_problems.add((said.lower(), p["date"]))
+            p = common.with_note(p, _beside_words(doc, obs, act))
+            if (key := (said.lower(), p["date"], p.get("note"))) not in out.seen_problems:   # (#2140) one that says more isn't dropped
+                out.seen_problems.add(key)
                 p["key"] = out.unique(_idkey(act) or _hkey(p["date"], "allergy", said), p["date"], "allergy", said, said)
                 out.problems.append(p)
             continue
@@ -819,7 +890,8 @@ def _allergies(doc, out):
         p = common.allergy(name, reactions, severity=said(SEVERITY), criticality=said(CRITICALITY), status=status,
                            date=(_when(obs) or _when(act) or "")[:10] or None, src=doc.src, code=agent_code,
                            system=CODE_SYSTEMS.get(agent.get("codeSystem"), agent.get("codeSystem")) if agent_code else None)
-        key = (p["name"].lower(), p["date"])
+        p = common.with_note(p, _beside_words(doc, obs, act))
+        key = (p["name"].lower(), p["date"], p.get("note"))
         if key not in out.seen_problems:
             out.seen_problems.add(key)
             p["key"] = out.unique(_idkey(act) or _hkey(p["date"], "allergy", agent_code or name),
@@ -1000,6 +1072,10 @@ def parse(files):
         for x in out.events[had[0]:] + out.problems[had[1]:] + out.family[fam:]:
             if doc.org and x.get("k") != "lab" and str(x.get("key") or "").startswith("ccda:") and ":h:" not in x["key"]:
                 x["ver"] = {"source": doc.org}
+        if made := _when(doc.root):   # (#2140) the document's own date, as the version of an allergy that says none is known (preview._changed)
+            for x in out.problems[had[1]:]:
+                if x.get("type") == "Allergy" and common.says_none_known(x):
+                    x["ver"] = {**x.get("ver", {}), "at": made}
         del doc   # before the next is parsed
     if not read:
         raise ValueError("None of the C-CDA documents could be read. " + " ".join(errors))

@@ -572,6 +572,10 @@ class Parse(Tmp):
         self.assertEqual(self.lists(V.visit("20260314", med("1 daily")), V.visit("20260614", med("half daily", "completed")))[0], {("Warfarin 5 mg", "half daily"): "Completed"})
         none = lambda day: V.visit(day, V.allergies(V.allergy(None, day, never=True)))   # noqa: E731
         self.assertEqual(self.lists(none("20260314"), none("20260614"))[1], [("Allergy: No known allergies", "Active")])
+        more = none("20260314").replace("</observation>", '<entryRelationship typeCode="SUBJ"><act><code code="48767-8"/><text>rash with sulfa</text></act></entryRelationship></observation>')   # #2140
+        for first, then in ((more, none("20260614")), (none("20260314"), more.replace("20260314", "20260614"))):
+            self.assertEqual(self.lists(first, then)[1], [("Allergy: No known allergies", "Active")] * 2, "one whose comment says more isn't the plain one")
+        self.assertEqual(self.lists(more, more.replace("20260314", "20260614"))[1], [("Allergy: No known allergies", "Active")], "the same said twice")
         # two schedules under one id stay two; the one no longer listed is said so
         two = [V.med("Insulin glargine", "20250110", sig, i="m1") for sig in ("10 units every morning", "22 units at bedtime")]
         self.assertEqual(len(self.lists(V.visit("20260314", V.meds(*two)), V.visit("20260614", V.meds(*two)))[0]), 2)

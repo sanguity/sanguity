@@ -749,15 +749,26 @@ def _problems(b, data, card_allergy=False):
         date = str(p.get("date") or "")[:10] or None
         if p.get("type") == "Allergy":
             sev, told = str(p.get("severity") or "").lower(), problems.reactions(p)
-            crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower())
+            crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower()) \
+                or ("high" if problems.high(str(p.get("criticality") or "")) else None)   # ("High criticality", "CRITH": listed by it, so it goes out)
             system = {"SNOMED CT": "http://snomed.info/sct", "RxNorm": RXNORM}.get(p.get("system"), p.get("system")
                                                                                    if str(p.get("system") or "").startswith(("http", "urn:")) else None)
             none = None if allergic or system and p.get("code") else problems.none_code(p)   # (none known, and no record of one: coded as that)
+            note = None
+            if problems.listed_though_none_known(p):   # (#2140) its note goes out with it, and no code of none known
+                if str(p.get("code")) in common.NONE_CODES:
+                    system = None
+                note = p["note"] if isinstance(p.get("note"), str) and common.says_more(p["note"]) else None
+                if sev and not any(_text(r) for r in told):   # (R4 has nowhere else for a severity without a reaction)
+                    note = "; ".join(x for x in (note, f"Severity recorded: {_text(p['severity'])}") if x)
+                coded = system and common.names_something(p.get("code"), system)
+                if not (note or crit == "high" or coded or any(common.says_more(r) for r in told)):
+                    note = "Listed as an allergy in Sanguity."   # (nothing else that goes out would keep it listed when loaded back)
             yield _clean({"resourceType": "AllergyIntolerance", "id": b.rid("AllergyIntolerance", key),
                           "clinicalStatus": cc(status, coding("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
                                                               ALLERGY_STATUS.get(status.lower()))) if status.lower() in ALLERGY_STATUS else None,
                           "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding("http://snomed.info/sct", none) if none else coding(system, p.get("code")) if system else None),
-                          "patient": b.subject(), "onsetDateTime": date,
+                          "patient": b.subject(), "onsetDateTime": date, "note": [{"text": note}] if note else [],
                           "reaction": [{"manifestation": [cc(r) for r in told if _text(r)],
                                         "severity": sev if sev in ("mild", "moderate", "severe") else None}] if told else []})
             continue

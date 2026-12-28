@@ -4,7 +4,7 @@ a truncated file and hostile entity files).
 
   python3 -m pytest tests/test_importer_ccda.py
 """
-import html, json, os, shutil, sys, tempfile, unittest
+import html, json, os, shutil, sys, tempfile, time, unittest
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -784,6 +784,112 @@ class Immunizations(unittest.TestCase):
                 f.write(x)
             got[name] = [(a["name"], a["substance"], a["date"]) for a in ccda.parse({f"{name}.xml": p})["data"]["problems"]]
         self.assertEqual(got, {"none": [("Allergy: No known drug allergies", "No known drug allergies", "2010-01-01")], "named": []})
+
+    SNOMED, RXNORM, LOCAL = 'codeSystem="2.16.840.1.113883.6.96"', 'codeSystem="2.16.840.1.113883.6.88"', 'codeSystem="1.2.840.114350.1.13"'
+
+    def none_known(self, *entries, narrative=""):
+        """[(the substance, its note, whether it's listed)] of a fictional allergy section's entries, each (playing entity XML, more in its observation,
+        more in its concern, negated, the observation's value XML or None for the usual)."""
+        from server import problems
+        section = ""
+        for agent, inside, beside, never, *value in entries:
+            negated = ' negationInd="true"' if never else ""
+            section += ('<entry><act classCode="ACT" moodCode="EVN"><id root="1.2" extension="a"/><code code="CONC"/><statusCode code="active"/><effectiveTime><low value="20240110"/></effectiveTime>'
+                        f'<entryRelationship typeCode="SUBJ"><observation classCode="OBS" moodCode="EVN"{negated}><id root="1.3"/><code code="ASSERTION"/><effectiveTime><low nullFlavor="UNK"/></effectiveTime>'
+                        f'{value[0] if value else VALUE}<participant typeCode="CSM"><participantRole><playingEntity>{agent}</playingEntity></participantRole></participant>'
+                        f'{inside}</observation></entryRelationship>{beside}</act></entry>')
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "a.xml")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(document(("48765-2", "Allergies", '<text><paragraph ID="c1">rash with sulfa</paragraph><paragraph ID="n1">No Known Allergies</paragraph>'
+                                  + narrative + '</text>' + section)))
+            data = ccda.parse({"a.xml": p})["data"]
+        out = [(x["substance"], x.get("note"), not problems.marked([x])[0].get("noneKnown")) for x in data["problems"]]
+        self.assertEqual(problems.has_allergy(data), any(x[2] for x in out))
+        self.assertEqual({n for a in problems.allergies(data)[0] for n in a.get("note", "").split("; ") if n}, {n for x in out if x[1] for n in x[1].split("; ")})
+        return out
+
+    def test_the_plain_entries_portals_send_say_none_is_known(self):   # #2140
+        ref = '<text><reference value="#n1"/></text>'
+        rel = lambda x, typ="SUBJ": f'<entryRelationship typeCode="{typ}"><observation classCode="OBS" moodCode="EVN">{x}</observation></entryRelationship>'   # noqa: E731
+        nka = f'<code code="716186003" {self.SNOMED} displayName="No known allergy"><originalText><reference value="#n1"/></originalText></code>'
+        na = '<code nullFlavor="NA"/>'
+        status = rel('<templateId root="2.16.840.1.113883.10.20.22.4.28"/><code code="33999-4"/><value xsi:type="CE" code="55561003" displayName="Active"/>')
+        greenway = '<author><assignedAuthor><addr nullFlavor="UNK"/><telecom nullFlavor="UNK"/></assignedAuthor><time nullFlavor="UNK"/></author>'
+        for name, agent, inside, never, value in (
+                ("negated, nullFlavor", na, "", True, VALUE), ("negated, in the narrative", na, ref + status, True, VALUE),
+                ("Greenway's", na, greenway, True, f'<value xsi:type="CD" code="282100009" {self.SNOMED} displayName="Adverse reaction to substance"/>'),
+                ("an empty reaction", na, rel('<templateId root="2.16.840.1.113883.10.20.22.4.9"/><value xsi:type="CD" nullFlavor="UNK"/>', "MFST"), True, VALUE),
+                ("a comment that says it", nka, '<entryRelationship><act><code code="48767-8"/><text><reference value="#n1"/></text></act></entryRelationship>', False, VALUE),
+                ("a translated display of its code", f'<code code="716186003" {self.SNOMED} displayName="NKA"><translation code="716186003" {self.SNOMED} displayName="Keine bekannten Allergien"/>'
+                 f'<translation code="9" {self.LOCAL} displayName="No known allergies"/></code>', "", False, VALUE),
+                ("unknown elements", nka, "<interpretationCode code=\"A\"/><text/>", False, VALUE)):
+            with self.subTest(name):
+                ((_, note, listed),) = self.none_known((agent, inside, "", never, value))
+                self.assertEqual((note, listed), (None, False))
+
+    def test_each_place_it_keeps_words_makes_it_an_allergy_that_says_why(self):   # #2140
+        rel = lambda x, typ="SUBJ": f'<entryRelationship typeCode="{typ}">{x}</entryRelationship>'   # noqa: E731
+        comment = lambda text, by='<templateId root="2.16.840.1.113883.10.20.22.4.64"/>': rel(f'<act classCode="ACT" moodCode="EVN">{by}<text>{text}</text></act>')   # noqa: E731
+        obs = lambda x, typ="MFST", root="": rel(f'<observation classCode="OBS" moodCode="EVN">{root}{x}</observation>', typ)   # noqa: E731
+        template = '<templateId root="2.16.840.1.113883.10.20.22.4.9"/>'
+        other = '<participant typeCode="CSM"><participantRole><playingEntity><name>Sulfa</name></playingEntity></participantRole></participant>'
+        nka, words = f'<code code="716186003" {self.SNOMED} displayName="No known allergies"/>', "rash with sulfa"
+        for name, agent, inside, beside, note in (
+                ("a comment", nka, comment(words), "", words), ("on its concern", nka, "", comment(words), words), ("by its code", nka, comment(words, '<code code="48767-8"/>'), "", words),
+                ("in the narrative", nka, comment('<reference value="#c1"/>'), "", words), ("a long one", nka, comment("x" * 5000), "", "x" * 500),
+                ("a reaction's name", nka, obs('<value xsi:type="CD" code="1" displayName="Hives"/>'), "", "Hives"),
+                ("a reaction's original text", nka, obs('<value xsi:type="CD" nullFlavor="OTH"><originalText>Hives</originalText></value>'), "", "Hives"),
+                ("a reaction's text", nka, obs('<text>Hives in 2019</text>'), "", "Hives in 2019"), ("a further participant", nka, other, "", "Sulfa"),
+                ("a translation", f'<code nullFlavor="OTH"><originalText>NKA</originalText><translation code="7980" {self.RXNORM} displayName="Penicillin G"/></code>', "", "", "Penicillin G"),
+                ("one with no words", f'<code nullFlavor="OTH"><originalText>NKA</originalText><translation code="7980" {self.RXNORM}/></code>', "", "", "Coded as RxNorm 7980"),
+                ("a portal's translation", f'<code nullFlavor="OTH"><originalText>NKA</originalText><translation code="9" {self.LOCAL} displayName="Penicillin"/></code>', "", "", "Penicillin"),
+                ("an ICD-10 one", f'<code nullFlavor="OTH"><originalText>NKA</originalText><translation code="Z88.0" codeSystem="2.16.840.1.113883.6.90"/></code>', "", "", "Coded as ICD-10 Z88.0")):
+            with self.subTest(name):
+                ((_, said, listed),) = self.none_known((agent, inside, beside, False))
+                self.assertEqual((said, listed), (note, True))
+                if "reaction" not in name:   # a negated one reads none of its reactions, so they're its note too
+                    self.assertEqual(self.none_known(('<code nullFlavor="NA"/>' if agent == nka else agent, inside, beside, True)), [("No known allergies", note, True)])
+        self.assertEqual(self.none_known(('<code nullFlavor="NA"/>', obs('<value xsi:type="CD" code="1" displayName="Hives"/>', "MFST", template), "", True)),
+                         [("No known allergies", "Hives", True)])
+
+    def test_its_own_code_is_said_where_it_has_no_words(self):   # #2140
+        ((_, note, listed),) = self.none_known((f'<code code="7980" {self.RXNORM}><originalText>NKA</originalText></code>', "", "", False))
+        self.assertEqual((note, listed), ("Coded as RxNorm 7980", True))
+
+    def test_a_reference_to_a_table_row_isnt_read(self):   # #2140
+        """Practice Fusion points an entry's text at its whole row of the table; cells and elements are read apart."""
+        comment = lambda ref: f'<entryRelationship typeCode="SUBJ"><act><code code="48767-8"/><text><reference value="#{ref}"/></text></act></entryRelationship>'   # noqa: E731
+        table = ('<table><tbody><tr ID="r1"><td>No Known Drug Allergies</td><td>Onset: Not Indicated</td></tr></tbody></table>'
+                 '<paragraph ID="p1"><content>rash</content><content>with sulfa</content></paragraph>')
+        nka = '<code nullFlavor="NA"><originalText>No Known Drug Allergies</originalText></code>'
+        for ref, note in (("r1", None), ("p1", "rash with sulfa")):
+            ((_, said, _),) = self.none_known((nka, comment(ref), "", True), narrative=table)
+            self.assertEqual(said, note)
+
+    def test_the_one_that_says_more_isnt_dropped_for_a_plain_one(self):   # #2140
+        words = '<code nullFlavor="NA"><originalText>NKA</originalText></code>'
+        for never in (False, True):
+            plain = (words, "", "", never)
+            more = (words, '<entryRelationship><act><code code="48767-8"/><text>rash</text></act></entryRelationship>', "", never)
+            for rows in ((plain, more), (more, plain)):
+                self.assertEqual(sorted(x[2] for x in self.none_known(*rows)), [False, True])
+            self.assertEqual(len(self.none_known(plain, plain)), 1)
+        self.assertEqual(self.none_known((f'<code code="7980" {self.RXNORM} displayName="Penicillin G"/>', '<entryRelationship><act><code code="48767-8"/><text>As a child</text></act></entryRelationship>', "", False)),
+                         [("Penicillin G", None, True)], "an allergy that's named is stored as before")
+
+    def test_a_huge_hand_made_entry_is_read_quickly(self):   # #2140
+        """Deeply nested observations, many observations and comments in one concern, many references to one long row."""
+        comment = '<entryRelationship><act><code code="48767-8"/><text><reference value="#big"/></text></act></entryRelationship>'
+        deep = "<entryRelationship><observation>" * 2000 + "</observation></entryRelationship>" * 2000
+        many = '<entryRelationship><observation><code code="x"/></observation></entryRelationship>' * 2000
+        start = time.monotonic()
+        out = self.none_known(('<code nullFlavor="NA"/>', deep + comment * 2000, comment * 2000 + many, True), narrative='<paragraph ID="big">' + "<content>a </content>" * 100000 + "</paragraph>")
+        self.assertEqual(out[0][2], True)
+        self.assertLess(time.monotonic() - start, 10)
+
+
+VALUE = '<value xsi:type="CD" code="419199007" codeSystem="2.16.840.1.113883.6.96" displayName="Allergy to substance"/>'   # an allergy observation's: of what kind
 
 
 def document(*sections, org="Maple Grove Clinic", made="20260401"):
