@@ -1769,6 +1769,33 @@ class Jobs(unittest.TestCase):
             self.assertEqual(j["state"], "failed", j)
             self.assertTrue(any(f"import job {j['id']} " in m and "failed while" in m for m in logged.output), logged.output)
 
+    def test_a_saved_import_keeps_its_file(self):
+        """An import that's saved is done and keeps its upload and document, whatever fails while tidying up after it."""
+        remove, store = jobs._remove, records.store
+
+        def refuses(path):
+            if os.path.dirname(path) == os.path.dirname(jobs.preview_path(self.pid, 1)):
+                raise OSError("a preview that can't be removed, made up for the test")
+            remove(path)
+
+        def store_then(db, *a, **k):
+            dbm.after_commit(db, lambda: refuses(jobs.preview_path(self.pid, 1)))
+            return store(db, *a, **k)
+
+        # weakened: the failure is injected; the test is that what was saved stays whole
+        for name, patch in (("its preview", lambda: mock.patch.object(jobs, "_remove", side_effect=refuses)),
+                            ("what runs after its commit", lambda: mock.patch.object(records, "store", store_then))):
+            with self.subTest(name):
+                up = self.upload({"withdoc.txt": "x", "notes/visit.txt": f"Fictional, {name}."})
+                jid = self.start(up)
+                self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+                with patch(), self.assertLogs("sanguity.jobs", "ERROR"):
+                    self.assertEqual(self.wait(jid)["state"], "done")
+                    self.wait(self.start(self.upload({"boom.txt": "x"})))   # (one job at a time: the first is over by now)
+                self.assertEqual(self.wait(jid)["state"], "done")
+                self.assertEqual(self.upload_state(up), "ready")
+                self.assertTrue(os.listdir(uploads.folder(self.pid, up)))
+
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
         try:
