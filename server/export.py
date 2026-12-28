@@ -525,15 +525,11 @@ def _str(v, limit, what, empty=False):
     return v
 
 
-def _stamp(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 2**42 else None
-
-
 def _who(x):
     """(the username it was by, when it was made, when changed and by whom) from a listed entry, as kept."""
     by = x.get("by") if isinstance(x.get("by"), str) else ""
     changed_by = x.get("changed_by") if isinstance(x.get("changed_by"), str) else None
-    return by[:BY_MAX], _stamp(x.get("at")), _stamp(x.get("changed")), changed_by[:BY_MAX] if changed_by else None
+    return by[:BY_MAX], clock.stamp(x.get("at")), clock.stamp(x.get("changed")), changed_by[:BY_MAX] if changed_by else None
 
 
 def _edit(x):
@@ -911,18 +907,18 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     for x, (action, key, other, value, moved) in got["edits"]:
         newest.append(db.execute("SELECT MAX(id) FROM edits").fetchone()[0] or -1)
         if "first" in value:   # (corrections())
-            value = {**value, "first": newest[min(_stamp(value["first"]) or 0, len(newest) - 1)]}
+            value = {**value, "first": newest[min(clock.stamp(value["first"]) or 0, len(newest) - 1)]}
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         if action == edits.RULE:
             value.setdefault("batch", secrets.token_hex(8))   # undoing the rule undoes the entries it moved with it
-        if not add_edit(action, key, other, value, _stamp(x.get("at"))) or action != edits.RULE:
+        if not add_edit(action, key, other, value, clock.stamp(x.get("at"))) or action != edits.RULE:
             continue
         # the entries the rule moved come back from another source than the rule's, so each is moved on its own
         for k in moved:
             e = events.get(k)
             if e is not None:
                 if add_edit("kind", k, None, {"was": edits._was(e), "k": value["k"], "batch": value["batch"],
-                                              **({"by": value["by"]} if value.get("by") else {})}, _stamp(x.get("at"))):
+                                              **({"by": value["by"]} if value.get("by") else {})}, clock.stamp(x.get("at"))):
                     n["corrections"] -= 1   # counted with its rule
     pairs = {r[0] for r in db.execute("SELECT pair FROM same_results WHERE profile_id=?", (pid,))}
     for x, (a, b, same, value) in got["same"]:
@@ -934,7 +930,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         value = {**value, **({"by": x["by"][:BY_MAX]} if isinstance(x.get("by"), str) and x["by"] else {})}
         db.execute("""INSERT INTO same_results(profile_id, pair, a_key, b_key, same, value, created_by, at)
                       VALUES(?, ?, ?, ?, ?, ?, NULL, ?)""",
-                   (pid, pair, crypto.enc(a), crypto.enc(b), int(same), _enc(value), _stamp(x.get("at")) or dbm.now()))
+                   (pid, pair, crypto.enc(a), crypto.enc(b), int(same), _enc(value), clock.stamp(x.get("at")) or dbm.now()))
         n["corrections"] += 1
     # (#1097) lab name matches, and the labs charted under another test (found once the records are saved: jobs.py
     # puts these back again after them)
@@ -955,7 +951,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             continue
         marked.add(th)
         db.execute("INSERT INTO cost_marks(profile_id, target, target_key, value, created_by, at) VALUES(?, ?, ?, ?, NULL, ?)",
-                   (pid, th, crypto.enc(key), _enc(value), _stamp(x.get("at")) or dbm.now()))
+                   (pid, th, crypto.enc(key), _enc(value), clock.stamp(x.get("at")) or dbm.now()))
         n["corrections"] += 1
 
     # what people wrote: an entry made by the same person at the same moment is here already, as the profile has it

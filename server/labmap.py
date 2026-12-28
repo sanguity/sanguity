@@ -52,7 +52,7 @@ serum, urine...) is part of it: "Ketones, Blood" isn't "Ketones" written another
 """
 import collections, copy, difflib, json
 
-from . import crypto, db as dbm, kinds, security as sec, units
+from . import clock, crypto, db as dbm, kinds, security as sec, units
 from .importers import common
 
 SUGGESTIONS = 3            # per series, at most
@@ -1028,7 +1028,7 @@ def check_export(data):
                 _bad()
             maps.append((text(x.get("importer"), 80), text(x.get("name")), text(x.get("unit") or "", 200, True),
                          text(x.get("loinc") or "", 80, True), None if x.get("target") is None else text(x["target"], NAME_MAX),
-                         bool(x.get("checked")), x.get("at") if isinstance(x.get("at"), int) else None,
+                         bool(x.get("checked")), clock.stamp(x.get("at")),
                          x["by"][:200] if isinstance(x.get("by"), str) and x["by"].strip() else None))
         except ValueError:
             raise ValueError(f"The export's lab name match {n + 1} can't be loaded: it isn't one Sanguity writes.") from None

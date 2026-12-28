@@ -15,7 +15,7 @@ import datetime
 import json
 import re
 
-from . import crypto, db as dbm, edits, records, stale, summary
+from . import clock, crypto, db as dbm, edits, records, stale, summary
 
 KINDS = ("question", "note", "journal", "result", "followup")
 REFS = ("journal", "result", "followup")   # the kinds that point at a record, read live when shown
@@ -951,10 +951,6 @@ def for_export(db, pid, uid):
     return out, mine
 
 
-def _stamp(v):
-    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 2 ** 42 else None
-
-
 def _name(v):
     return v[:_NAME_MAX] if isinstance(v, str) else None
 
@@ -971,7 +967,7 @@ def _export_item(x):
             "ref": None if kind not in REFS or ref is None else _ref_shape(kind, ref),
             "state": _state(x.get("state") or "open"), "answer": _answer(x.get("answer")),
             "followup": _id({"id": x.get("followup")}), "carried_from": _id({"id": x.get("carried_from")}),
-            "by": _name(x.get("by")) or "", "at": _stamp(x.get("at")), "changed": _stamp(x.get("changed")),
+            "by": _name(x.get("by")) or "", "at": clock.stamp(x.get("at")), "changed": clock.stamp(x.get("changed")),
             "changed_by": _name(x.get("changed_by"))}
 
 
@@ -1010,8 +1006,8 @@ def from_export(x):
     done = x.get("done", False)
     if not isinstance(done, bool):
         raise PrepError(EXPORT_DONE)
-    return {"appt": appt, "visit": visit, "done": done, "done_at": _stamp(x.get("done_at")) if done else None,
-            "by": _name(x.get("by")) or "", "at": _stamp(x.get("at")), "changed": _stamp(x.get("changed")),
+    return {"appt": appt, "visit": visit, "done": done, "done_at": clock.stamp(x.get("done_at")) if done else None,
+            "by": _name(x.get("by")) or "", "at": clock.stamp(x.get("at")), "changed": clock.stamp(x.get("changed")),
             "changed_by": _name(x.get("changed_by")), "items": _export_items(x)}
 
 
